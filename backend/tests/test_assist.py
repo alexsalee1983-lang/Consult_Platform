@@ -158,7 +158,8 @@ def test_guard_blocks_and_audit_has_no_original_text(team, model):
     assert _assist(member, code, prompt="独特问题丁戊己怎么写").status_code == 200
     with SessionLocal() as db:
         logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
-                                                 AuditLog.action == "deliverable.assist")).all()
+                                                 AuditLog.action == "deliverable.assist")
+                                         .order_by(AuditLog.id)).all()
         assert [x.result for x in logs] == ["blocked", "allowed"]
         d = json.loads(logs[-1].detail)
         assert d["deliverable"] == "D4" and d["section"] == 1 and d["mode"] == "ask" and d["reply_chars"] > 0
