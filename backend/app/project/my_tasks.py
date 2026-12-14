@@ -1065,7 +1065,7 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
     db, codes, managed = c.db, c.codes, c.managed
     tasks: list[Task] = []
     today = date.today()
-    from . import meeting_returns                             # issue 1342：会后固定回流材料逾期
+    from . import meeting_returns, meetings                   # issue 1342：会后固定回流材料逾期
 
     late_by: dict[tuple[int, int], list[dict]] = {}          # 一会一张卡，列逾期的材料
     projs = {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(managed)))}
@@ -1073,7 +1073,9 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
         late_by.setdefault((p.id, r["meeting"]), []).append(r)
     for (pid, mid), rs in late_by.items():
         code = codes[pid]
-        tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/n1-meet",
+        kind = rs[0]["meeting_kind"]                          # A188（N-01）：落到这场会的“回收”页签；现场访谈回收是独立页 n2-back
+        page = "n2-back" if kind == "onsite" else meetings.page(kind)
+        tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/{page}?tab=back",
                           title=f"会后回流 {len(rs)} 项逾期：" + "、".join(r["name"] for r in rs)[:60],
                           due=date.fromisoformat(rs[0]["due"]), urgent=True, late=True, impact=1.0,
                           situation="会后固定回流材料过了截止未回流",
@@ -1186,7 +1188,10 @@ def _src_poison(c: Ctx) -> list[Task]:
 
     incs = _once(db, "poison", lambda: poison.open_incidents(db)) if roles & poison.VIEW_ROLES else []
     for p in poison.tasks(db, user, roles, incs):
-        tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link=f"/kb/poison?id={p['ref_id']}", impact=5.0,
+        # A188（N-02，总成：投毒不单列页）：知识管理员落 知识运营 › 投毒处置，业务负责人落 质量事件 › 投毒处置
+        link = (f"/kb/poison?id={p['ref_id']}" if KNOWLEDGE_ADMIN in roles
+                else f"/quality-incidents?tab=poison&id={p['ref_id']}")
+        tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link=link, impact=5.0,
                           blocked=p["blocked"], created_ts=_ts(poison._aware(p["created_at"]))))
     return tasks
 

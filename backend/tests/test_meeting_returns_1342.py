@@ -118,6 +118,7 @@ def test_overdue_returns_bubble_to_chase_and_my_tasks(proj):
         return [t for t in r.json()["tasks"] if t["kind"] == "meeting_return" and t["project_code"] == code]
 
     assert len(cards(pm)) == 1 and not cards(member)          # 一会一张卡，只给项目经理
+    assert cards(pm)[0]["link"] == f"/project/{code}/n1-meet?tab=back"   # A188（N-01）：落到该会的“回收”页签
     for k in ("minutes_signed", "sign_in", "confirm_auth", "contacts"):
         member.post(f"/api/projects/{code}/meetings/{m['id']}/returns/{k}", json={"returned": True})
     assert not cards(pm)

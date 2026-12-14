@@ -100,7 +100,7 @@ def _pending_bulk(db: Session, projects: list[Project], today: date) -> list[tup
     if ms:
         for r in db.scalars(select(MeetingReturn).where(MeetingReturn.meeting_id.in_([m.id for m in ms]))):
             done.setdefault(r.meeting_id, {})[r.key] = r
-    return [(by_id[m.project_id], {**r, "meeting": m.id}) for m in ms
+    return [(by_id[m.project_id], {**r, "meeting": m.id, "meeting_kind": m.kind}) for m in ms
             for r in rows(db, by_id[m.project_id], m, today, done.get(m.id, {})) if r["state"] != "ok"]
 
 

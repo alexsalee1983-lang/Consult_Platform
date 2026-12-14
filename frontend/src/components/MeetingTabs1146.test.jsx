@@ -1,6 +1,7 @@
 // #1146：中期汇报会、方案评审会接各自的回流接口，四页签同启动会（接口打桩，只用虚拟客户 BANK-A）
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
@@ -58,7 +59,7 @@ afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el =
 const btn = (t, scope = el) => [...scope.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (src, title) => {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MeetingTabs code="BANK-A" src={src} title={title} />); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><MeetingTabs code="BANK-A" src={src} title={title} /></MemoryRouter>); });
 };
 const tab = async (name) => { await act(async () => { btn(name, el.querySelector('[role="tablist"]')).click(); }); };
 const type = (node, v) => {
@@ -111,7 +112,7 @@ test("结项汇报会：验收对照逐条确认，回收页签标出回写收�
     { id: 1, category: "S", category_name: "结项", key: "accept_aa", label: "验收对照 1 · 培训 1 次", suggested: "培训 1 次",
       source: "验收对照", result: "", result_name: "", value: "" }] };
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MeetingTabs code="BANK-A" kind="closing" title="结项汇报会" />); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><MeetingTabs code="BANK-A" kind="closing" title="结项汇报会" /></MemoryRouter>); });
   await act(async () => { btn("开始会议").click(); });
   expect(calls).toContainEqual(["open", "closing"]);
   expect(el.textContent).toContain("验收对照 1 · 培训 1 次");

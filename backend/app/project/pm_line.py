@@ -245,7 +245,19 @@ def overview(db: Session, p: Project, today: date | None = None) -> dict:
 # ---- 6. 本周客户会（A174） ----
 
 _MEETING = re.compile(r"[一-鿿]{1,6}?(?:会议|评审会|汇报会|会|汇报|评审)")
-MEETING_PAGE = {0: "kickoff"}       # 启动会进启动页（会议模式在那里）；其余会议节点进主计划
+# A188（N-01）：会议节点进对应工序会议页——先按会名认，认不出按阶段，仍认不出进主计划
+_PAGE_BY_NAME = (("启动", "n1-meet"), ("中期", "n3-meet"), ("评审", "n4-meet"), ("结项", "n5-meet"), ("验收", "n5-meet"),
+                 ("例会", "mm"))
+_PAGE_BY_PHASE = {0: "n1-meet", 2: "n3-meet", 3: "n4-meet", 4: "n5-meet", 5: "n5-meet"}
+
+
+def meeting_page(name: str, stage: str) -> str:
+    """主计划会议节点 → 工序会议页路由段（本周会议、驾驶舱 / 项目卡“下次会议”共用）。"""
+    for word, seg in _PAGE_BY_NAME:
+        if word in (name or ""):
+            return seg
+    i = stages.phase_index(stage) if stage else None
+    return _PAGE_BY_PHASE.get(i, "plan") if i is not None else "plan"
 
 
 def meeting_name(what: str) -> str:
@@ -274,10 +286,9 @@ def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
             d = _d(m["date"] or "")
             if d is None or not mon <= d <= sun:
                 continue
-            i = stages.phase_index(m["stage"]) if m["stage"] else None
             items.append({"project_code": p.code, "strict": p.tier == "strict", "name": m["name"], "stage": m["stage"],
                           "date": d.isoformat(), "status": m["status"], "slip_days": m["slip_days"],
-                          "link": f"/project/{p.code}/{MEETING_PAGE.get(i, 'pm') if i is not None else 'pm'}"})
+                          "link": f"/project/{p.code}/{meeting_page(m['name'], m['stage'])}"})
     items.sort(key=lambda x: (x["date"], x["project_code"]))
     return {"from": mon.isoformat(), "to": sun.isoformat(), "items": items}
 

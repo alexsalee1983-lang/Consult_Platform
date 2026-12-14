@@ -21,7 +21,7 @@ function swPlugin() {
 export default defineConfig({
   plugins: [react(), swPlugin()],
   // 组件测试（Vitest + jsdom）：只收 *.test.jsx；*.test.js 仍由 node --test 跑
-  test: { include: ["src/**/*.test.jsx"], environment: "jsdom" },
+  test: { include: ["src/**/*.test.jsx"], environment: "jsdom", setupFiles: ["src/testSetup.js"] },
   server: {
     port: 5173,
     proxy: { "/api": "http://127.0.0.1:8000" },
