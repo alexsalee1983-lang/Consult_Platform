@@ -34,6 +34,7 @@ import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { delivTo } from "../cockpit/navTree.js";
+import { fmtTime } from "../localDate.js";
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -57,7 +58,7 @@ function useNewEditor() {
 // 由产品配置驱动的同一个页面，不为每个 D 写一页；规则都在后端，界面只按接口返回显示和操作。
 
 function fmt(t) {
-  return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
+  return fmtTime(t);
 }
 
 export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true, kbw = null }) {
@@ -206,6 +207,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   // A16② @ 引用与 [ 补全：证据列表进编辑态时取一次（项目成员接口），知识按查询词走已有检索接口（用户可见范围），防抖 300ms
   const [evs, setEvs] = useState(null);
   const [kbHits, setKbHits] = useState([]);
+  const [kbErr, setKbErr] = useState("");   // issue 1426：知识检索失败单独提示，不当成“没有命中”
   const kbTimer = useRef(null);
   const editing = !!edit;
   useEffect(() => {
@@ -216,7 +218,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     clearTimeout(kbTimer.current);
     if (q.length < 2) return;
     kbTimer.current = setTimeout(() => {
-      api.kbSearch({ q, limit: 8 }).then((r) => setKbHits(r.items || [])).catch(() => {});
+      api.kbSearch({ q, limit: 8 }).then((r) => { setKbErr(""); setKbHits(r.items || []); }).catch((e) => setKbErr(`@ 知识检索没取到：${e.message}`));
     }, 300);
   }, []);
   const mentionRefs = useMemo(() => ({ evidences: evs || [], kb: kbHits, sections, currentSeq: seq }), [evs, kbHits, sections, seq]);
@@ -295,6 +297,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
                 <DocEditor ref={editorRef} onAsk={(r) => setAskReq({ ...r, at: Date.now() })} value={edit.body} onChange={(body) => setEdit((e) => ({ ...e, body }))} unresolved={new Set(unresolved)}
                   refs={mentionRefs} onMentionQuery={onMentionQuery}
                   placeholder="Markdown；@ 引用证据、知识、章节，[ 补全来源编号" />
+                {kbErr && <div className="err sub" role="alert">{kbErr}</div>}
               </Suspense>
             ) : (
               <textarea ref={areaRef} className="inp mono" rows={22} aria-label="章节正文" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })}

@@ -40,8 +40,8 @@ export default function StrictCards({ code, onChange }) {
 
   const { bad, load: track } = useFails();
   const load = useCallback(() => {
-    track("consents", api.consents(code), setConsents);
-    track("cards", api.summaryCards(code), setCards);
+    track("consents", () => api.consents(code), setConsents);
+    track("cards", () => api.summaryCards(code), setCards);
   }, [code, track]);
   useEffect(load, [load]);
   useEffect(() => {

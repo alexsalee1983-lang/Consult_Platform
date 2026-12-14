@@ -1,4 +1,5 @@
 // AI 质量事件台账（四期 F3②）：页面规则，与后端 app/services/quality_incidents.py 保持一致。
+import { bjDay } from "./localDate.js";
 // 事件描述和处置说明只记长度与摘要哈希，页面不回显原文。
 export const CATEGORIES = {
   fabricated_citation: "编造或错引条款",
@@ -93,7 +94,7 @@ export function rollbackVersions(history) {
 export function versionLabel(item, history) {
   const parts = [item.version];
   if (item.md_version) parts.push(item.md_version);
-  if (item.captured_at) parts.push(item.captured_at.slice(0, 10));
+  if (item.captured_at) parts.push(bjDay(item.captured_at));
   if (history && item.version === history.current) parts.push("仓库当前");
   return parts.join(" · ");
 }
