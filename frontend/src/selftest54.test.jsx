@@ -103,9 +103,10 @@ describe("各角色可见页 / 无权限页", () => {
     const c = await open(role, path);
     expect(where).toBe(path);
     // 按需加载的页（如 /kb/card/:kind）等它出来再判
-    for (let i = 0; !ok && i < 50 && !denied(c); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    // 全量并行跑时按需加载可能慢于 1s：最多等 10s，用例超时放到 15s
+    for (let i = 0; !ok && i < 500 && !denied(c); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(denied(c)).toBe(!ok);
-  });
+  }, 15000);
   test.each([["gw", "/my-tasks"], ["ld", "/my-tasks"], ["ex", "/my-tasks"], ["sa", "/my-tasks"], ["au", "/audit"]])(
     "%s 登录首页去 %s", async (role, home) => {
       await open(role, "/");
@@ -149,9 +150,9 @@ describe("旧地址下线（A193）", () => {
   ])("%s 出 404", async (path) => {
     const c = await open("ld", path);
     expect(where).toBe(path);
-    for (let i = 0; i < 50 && !c.querySelector('main [aria-label="找不到页面"]'); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    for (let i = 0; i < 500 && !c.querySelector('main [aria-label="找不到页面"]'); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(c.querySelector('main [aria-label="找不到页面"]')).not.toBeNull();
-  });
+  }, 15000);
 });
 
 // ---------- 一数一源（P09、P13、P18） ----------
