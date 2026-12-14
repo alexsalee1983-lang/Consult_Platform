@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0103_edit_rev"
-down_revision: str | None = "0101_client_side_format"   # #1466（0102）合并后改接 0102_task_items
+down_revision: str | None = "0102_task_items"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
