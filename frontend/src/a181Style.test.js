@@ -171,3 +171,13 @@ test("组件内联样式（issue 1406 第六批）：会议页签、评估、顾
     assert.deepEqual(bad, [], `${f} 还有内联样式`);
   }
 });
+
+const COMP7 = ["PmLine.jsx", "ProjectRail.jsx", "Sidebar.jsx", "Practice.jsx", "ComponentEdit.jsx", "TeamLoad.jsx"];
+
+test("组件内联样式（issue 1406 第七批）：项目管理横线、左栏、练习项目、组件编辑、团队负载只经自定义属性传数据", () => {
+  for (const f of COMP7) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+(, "--[a-z]+": [^,]+)* \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+});

@@ -810,3 +810,13 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .rk-cell[data-tone="r"] { background: var(--crim-d); } .rk-cell[data-tone="a"] { background: var(--amber-d); }
 .mt-item { display: grid; grid-template-columns: 90px 1fr auto; gap: 10px; align-items: start; }
 .h4-sec { margin: 10px 0 var(--sp-1); } .bc { border-collapse: collapse; } .bt-ln { border-top: 1px solid var(--ln); }
+/* issue 1406 第七批：项目管理横线、左栏、练习项目、组件编辑、团队负载的内联样式收进类 */
+.tx-c { color: var(--c); } .tx-3 { color: var(--tx3); } .m0 { margin: 0; } .mt14 { margin-top: 14px; } .mb4 { margin-bottom: var(--sp-1); } .bd-cy { border-color: var(--cyan); } .bg-cy { background: var(--cyan); }
+.lg-sq { display: inline-block; width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-1); background: var(--c); }
+.ta-full { width: 100%; background: var(--s2); color: var(--tx); border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 10px; font: inherit; font-size: var(--fs-5); }
+.fly.at { top: var(--ft); left: var(--fl); }
+.prac-steps { margin: 6px 0 0; padding-left: 18px; } .prac-steps > li { margin-right: 14px; }
+.ce-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; } .ce-row { display: flex; gap: 6px; margin-top: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.ce-ppt { display: grid; grid-template-columns: 200px 1fr; gap: var(--sp-3); margin-top: var(--sp-2); } .u-btn.tl { text-align: left; width: 100%; } .u-btn.tl.d-b { display: block; }
+.rowsel.cy[aria-selected="true"] { background: var(--cyan-d); }
+.tl-row { margin: 6px 0; } .tl-name { width: 96px; }
