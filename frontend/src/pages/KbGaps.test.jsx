@@ -208,3 +208,26 @@ test("工作项1150 D24：归档候选类别（任务卡入口 ?kind=archive）�
   const c2 = await render(<KbGaps />);
   expect([...c2.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).not.toContain("归档候选");
 });
+
+test("A200（issue 1444）：知识管理员勾选“来源确认”批量确认，一次调用带全部编号；其他补法不可勾；可存视图", async () => {
+  roles = ["knowledge_admin"];
+  const decide = vi.fn(() => Promise.resolve({}));
+  const rows = [...ROWS, { ...ROWS[1], id: 3, key: "GB/T 0001" }];
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows })), kbConfirmDecide: decide });
+  const c = await render(<KbGaps />);
+  expect(c.querySelector('[aria-label="保存视图"]')).not.toBeNull();
+  expect(c.querySelector('[aria-label="列表密度"]')).not.toBeNull();
+  expect(c.querySelector('[aria-label="选择缺口 1"]')).toBeNull();   // 萃取题不可勾
+  await act(async () => { c.querySelector('[aria-label="全选来源确认"]').click(); });
+  expect(c.querySelector('[aria-label="批量操作"]').textContent).toContain("已选 2 项");
+  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "批量确认来源");
+  await act(async () => { btn.click(); });
+  expect(decide).toHaveBeenCalledWith([2, 3], "approve");
+});
+
+test("A200：业务负责人看不到批量勾选列", async () => {
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
+  const c = await render(<KbGaps />);
+  expect(c.querySelector('[aria-label="全选来源确认"]')).toBeNull();
+  expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("格子");
+});
