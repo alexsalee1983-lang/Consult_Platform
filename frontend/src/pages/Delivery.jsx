@@ -166,7 +166,7 @@ export function DeliveryManagePage({ code }) {
 }
 
 // 定制：只列与产品默认不同、仍在生效的项；待确认的去变更页办。issue 1229（54-v4 P.settings）：加默认值列、恢复默认（撤回，留痕）、数据档位行、继承自
-const TIER_NAME = { strict: "严格档", standard: "标准数据档" };
+const TIER_NAME = { strict: "严格保护", standard: "标准保护" };
 function CustomDiff({ p }) {
   const code = p.code;
   const [items, setItems] = useState(null);
@@ -259,7 +259,7 @@ function OutFormat({ p }) {
     ["术语与口径", pending || (!t ? "从启动包、调研事实清单自动建" : (t.term || t.number)
       ? `术语 ${t.term} 条、关键数字 ${t.number} 条${t.sample.length ? `（${t.sample.join("、")}${t.term > t.sample.length ? " 等" : ""}）` : ""}；起草统一用语，签署前比对`
       : "还没有：启动包、调研事实清单定稿后自动建"), "本项目 · 自动"],
-    ["交付件文字", strict ? "严格档：一律用占位符，不出现客户真名" : "标准数据档：按项目资料起草", "随数据档位"],
+    ["交付件文字", strict ? "严格保护：一律用占位符，不出现客户真名" : "标准保护：按项目资料起草", "随数据档位"],
     ["草稿标记", "未签署的交付件导出带“草稿”页眉，导出自动留痕", "公司级 · 只读"],
     ["阶段包", "交付管理 › 交付件 里按阶段一键导出", "公司级 · 只读"],
   ];

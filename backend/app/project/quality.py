@@ -20,7 +20,7 @@
   有阻断 → 不通过（fail）；没有阻断但重要 ≥ 3 → 修改后通过（revise）；其他 → 通过（pass）。
 - 输出格式不对、模型暂不可用按任务重试（最多 MAX_ATTEMPTS 次）；机密级拦截、未配置模型直接失败。
 
-签署流程（设计稿 04：Agent 起草 → 质量评审 → 顾问审核 → 咨询业务负责人签署）：
+签署流程（设计稿 04：Agent 起草 → 质量评审 → 顾问审核 → 业务负责人签署）：
 - 提交签署（submit）：项目成员；门禁 = 每章都有正文 + 最近一次评审已完成、针对当前修订、阻断为 0。状态 → review。
 - 签署（sign）：项目经理；交付件在 review 且修订号与提交时一致，门禁再查一次；项目经理可以签自己提交的（负责人 2026-11-12 定）。
   写签分离（四期 A26，负责人 2026-11-25 阻断；五期 A83 按章复核，负责人 2026-12-04）：对客户的交付件按章判断——
@@ -35,7 +35,7 @@
 - 退回（return）：项目经理，必须写理由；状态 → drafting。
 - review 状态下任何章节或大纲写入，都把状态改回 drafting（提交作废，要重新评审、重新提交）。
 - 签署后不提供撤销（一期）；需要改动时由负责人另行决定。
-- 严格档（M4 ④b）：同样评审、签署；另加平台规则“占位符”：正文出现机构名、人名、联系方式、网络标识、系统名、引号原话 → 阻断（不能驳回）。
+- 严格保护（M4 ④b）：同样评审、签署；另加平台规则“占位符”：正文出现机构名、人名、联系方式、网络标识、系统名、引号原话 → 阻断（不能驳回）。
 
 驳回阻断（负责人 2026-11-12 定，迁移 0022）：AI 给意见、人来定夺。
 - 项目经理可以逐条驳回质量评审 Agent（by = agent）提出的阻断问题，必须写理由（去掉空白至少 10 个字）；只追加，不能撤销（要恢复就重新评审）。
@@ -436,7 +436,7 @@ def rule_issues(d: Deliverable, versions: dict,
         if strict:
             kinds = cards.placeholder_problems(v.body)
             if kinds:
-                issues.append(_issue("阻断", loc, "保密", f"严格档正文没有用占位符（{'、'.join(kinds)}）",
+                issues.append(_issue("阻断", loc, "保密", f"严格保护正文没有用占位符（{'、'.join(kinds)}）",
                                      "改用【客户】【人员1】【系统A】这类占位符", "rule"))
         q = qualification_hits(v.body)
         if q:
@@ -970,15 +970,15 @@ def _gate1_block(db: Session, project: Project, d: Deliverable) -> str:
     return f"关口 1 进入条件未齐（{'、'.join(missing)}），D1 暂不能签署" if missing else ""
 
 
-# ---- 深度档知识专家审阅（六期 #1133，决策记录 2026-12-10 D08）----
-# 深度档签署链：起草 → 项目经理复核（提交后待签署状态下看稿、按章复核或退回）→ 知识专家审阅 → 签署。
+# ---- 深度交付知识专家审阅（六期 #1133，决策记录 2026-12-10 D08）----
+# 深度交付签署链：起草 → 项目经理复核（提交后待签署状态下看稿、按章复核或退回）→ 知识专家审阅 → 签署。
 # 审阅人：本项目成员中持“知识专家”系统角色、且不是本件起草人或最后修改人（写签分离同口径）。
 # 通过记 sign_offs action=expert_approve，只认最近一次提交之后、修订号等于当前的；驳回记 expert_return 并回起草。
-# 标准档、写签分离豁免件（对内件，默认 D3）不经这一环。
+# 标准深度、写签分离豁免件（对内件，默认 D3）不经这一环。
 
 EXPERT_APPROVE = "expert_approve"
 EXPERT_RETURN = "expert_return"
-EXPERT_PENDING = "深度档：须经知识专家审阅通过后才能签署"
+EXPERT_PENDING = "深度交付：须经知识专家审阅通过后才能签署"
 
 
 def expert_required(db: Session, project: Project, d: Deliverable) -> bool:
@@ -996,7 +996,7 @@ def expert_approval(db: Session, d: Deliverable) -> SignOff | None:
 
 
 def expert_block(db: Session, project: Project, d: Deliverable) -> str:
-    """深度档还没经知识专家审阅通过时返回原因；不需要或已通过返回空串。"""
+    """深度交付还没经知识专家审阅通过时返回原因；不需要或已通过返回空串。"""
     if d.status == "signed" or not expert_required(db, project, d) or expert_approval(db, d) is not None:
         return ""
     return EXPERT_PENDING
@@ -1008,7 +1008,7 @@ def expert_refusal(db: Session, project: Project, d: Deliverable, user: User,
     if KNOWLEDGE_EXPERT not in (roles if roles is not None else roles_of(db, user.id)):
         return "not_expert", 403, "只有知识专家能审阅"
     if not expert_required(db, project, d):
-        return "not_required", 409, f"{d.code} 不需要知识专家审阅（只有深度档对客户交付件需要）"
+        return "not_required", 409, f"{d.code} 不需要知识专家审阅（只有深度交付的对客户交付件需要）"
     if d.status != "review":
         return "not_submitted", 409, f"{d.code} 已签署" if d.status == "signed" else f"{d.code} 还没有提交签署"
     if expert_approval(db, d) is not None:
@@ -1070,7 +1070,7 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     sub = _last_submit(db, d)
     if sub is None or sub.revision != d.revision:
         _refuse(db, user, project, d, action, "stale", 409, f"{d.code} 提交后有修改，请重新评审并提交")
-    why = expert_block(db, project, d)        # 六期 #1133：深度档须知识专家审阅通过
+    why = expert_block(db, project, d)        # 六期 #1133：深度交付须知识专家审阅通过
     if why:
         _refuse(db, user, project, d, action, "expert_pending", 409, why)
     g = gate(db, d)
@@ -1120,7 +1120,7 @@ def merged_check(db: Session, d: Deliverable) -> list[str]:
     r = g.review
     if r is not None and not reasons and (r.major or g.waived):
         reasons.append(f"质量门禁还有问题（重要 {r.major}、已驳回阻断 {g.waived}），请回到逐条核对")
-    if why := expert_block(db, db.get(Project, d.project_id), d):     # 六期 #1133：深度档先提交、经专家审阅再签
+    if why := expert_block(db, db.get(Project, d.project_id), d):     # 六期 #1133：深度交付先提交、经专家审阅再签
         reasons.append(why)
     return reasons
 
@@ -1349,7 +1349,7 @@ def waive(db: Session, user: User, project: Project, d: Deliverable, r: QualityR
     db.add(w)
     db.flush()
     review_issues.mark_waived(db, d, issues[index], w.id)
-    from . import revision_features          # 四期 F4②：评审驳回特征（开关关、严格档、不同意回流不写）
+    from . import revision_features          # 四期 F4②：评审驳回特征（开关关、严格保护、不同意回流不写）
     revision_features.record_waiver(db, project, d, issues[index])
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, review_id=r.id, revision=r.revision, issue=index,

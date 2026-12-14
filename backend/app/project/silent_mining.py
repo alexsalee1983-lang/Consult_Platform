@@ -9,7 +9,7 @@
 - silent_master  母版推翻（六期 B51）：同一项目同一交付件 ≥ MASTER_MIN_SECTIONS 章被大改，算推翻一次母版，主题 = 交付件代号，
   次数 = 被大改的章数。B51 月度汇总（app/kb/revision_monthly.py）复用本模块的收集与派题。
 只用计数和类别，不读正文、选项文字和意见；问题表不存项目代号；证据只写项目数和次数（去标识）。
-范围与 F4 一致：非严格档、客户同意回流、近 MONTH_DAYS 天；涉及项目 < MIN_PROJECTS 不成簇；
+范围与 F4 一致：非严格保护、客户同意回流、近 MONTH_DAYS 天；涉及项目 < MIN_PROJECTS 不成簇；
 同主题 30 天内问过（含 F4 同类信号 card_override、revision_cluster）不再出；低于 MIN_SCORE 记 filtered。
 候选做法按模板生成（不调模型）；专家“一键认可”= 候选做法原样经知识投料箱进 B17 确认队列，照常去标识、起草、拍板。
 开关 SILENT_MINING 默认关，须与 F4_REVISION_MINING 同开，生产一律不生效；运维命令 python -m app.cli silent-mining（每月一次）。

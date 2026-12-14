@@ -1,4 +1,4 @@
-"""脱敏审查 Agent 复查（agents/roles/sanitizer.md 第 1～4 步）：找规则漏掉的名称，判断组合推断风险，给结论。
+"""脱敏检查 复查（agents/roles/sanitizer.md 第 1～4 步）：找规则漏掉的名称，判断组合推断风险，给结论。
 
 - 只把**规则替换之后**的文本发给模型，并且只经模型网关（gateway.complete，含机密级检测、外部模型保护）。
 - 模型按 JSON 返回：residual_terms（漏网的名称，平台拿来自动替换，**不保存**）、combination_risks、
@@ -68,7 +68,7 @@ def review(db: Session, text: str, actor: str, upload_id: int) -> AgentReview:
     try:
         doc = call.load(db, AGENT)
     except call.AgentUnavailable as e:
-        return AgentReview("skipped", note=str(e)[:200], manual_items=["脱敏审查 Agent 不可用，需人工逐段复核"])
+        return AgentReview("skipped", note=str(e)[:200], manual_items=["脱敏检查 不可用，需人工逐段复核"])
     r = AgentReview("ok")
     order = {c: i for i, c in enumerate(CONCLUSIONS)}
     for piece in _pieces(text):
@@ -77,7 +77,7 @@ def review(db: Session, text: str, actor: str, upload_id: int) -> AgentReview:
                             parse=call.json_object)
         except call.OutputInvalid as e:
             return AgentReview("failed", note="Agent 返回格式无法解析", model=e.completion.model, calls=r.calls + 1,
-                               manual_items=["脱敏审查 Agent 返回格式无法解析，需人工逐段复核"])
+                               manual_items=["脱敏检查 返回格式无法解析，需人工逐段复核"])
         except gateway.BlockedError:
             # 规则替换后仍命中机密级内容（不应出现）：不发模型，交人工
             audit.record(db, actor=actor, action="kb.deid_agent", result="blocked", upload_id=upload_id)
@@ -86,7 +86,7 @@ def review(db: Session, text: str, actor: str, upload_id: int) -> AgentReview:
         except gateway.GatewayError as e:
             audit.record(db, actor=actor, action="kb.deid_agent", result="error", upload_id=upload_id,
                          error=str(e)[:100])
-            return AgentReview("failed", note="模型调用失败", manual_items=["脱敏审查 Agent 调用失败，需人工逐段复核"])
+            return AgentReview("failed", note="模型调用失败", manual_items=["脱敏检查 调用失败，需人工逐段复核"])
         out, data = res.completion, res.data
         audit.record(db, actor=actor, action="kb.deid_agent", result="allowed", upload_id=upload_id,
                      model=out.model, demo=out.demo, external=out.external, length=len(piece))
@@ -94,7 +94,7 @@ def review(db: Session, text: str, actor: str, upload_id: int) -> AgentReview:
         r.model = out.model
         if out.demo:
             return AgentReview("skipped", note="未接入模型（演示模式）", model=out.model, calls=r.calls,
-                               manual_items=["未接入模型，脱敏审查 Agent 没有复查，需人工逐段复核"])
+                               manual_items=["未接入模型，脱敏检查 没有复查，需人工逐段复核"])
         c = data.get("conclusion", "")
         if c in order and (not r.conclusion or order[c] > order[r.conclusion]):   # 取最严的结论
             r.conclusion = c

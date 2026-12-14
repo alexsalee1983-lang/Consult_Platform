@@ -8,7 +8,7 @@
 - progress 进度（查项目卡在哪）→ 只给“去处理”跳转，不落库、不需确认。
 识别用程序规则（不调模型）：同一条提问最多一张卡，按异议 → 改稿 → 客户要求 → 进度的顺序取第一个。
 审计只记卡号、类别和长度，不记原文。
-严格档（红线 5）：落地卡不存对话原文（text 留空）；顾问确认时须填去标识摘要（用【客户】【系统A】等占位符），
+严格保护（红线 5）：落地卡不存对话原文（text 留空）；顾问确认时须填去标识摘要（用【客户】【系统A】等占位符），
 过机密级检测和摘要卡规则检查（真名、IP、系统名、原话）后，以摘要落地到归属地；不通过 422，不保存。
 """
 from __future__ import annotations
@@ -83,10 +83,10 @@ def out(x: ChatLanding) -> dict:
 
 
 def _strict_summary(summary: str | None) -> str:
-    """严格档落地前的去标识摘要检查：机密级、真名、IP、系统名、原话一律不收。只在内存里看，不保存不记日志。"""
+    """严格保护落地前的去标识摘要检查：机密级、真名、IP、系统名、原话一律不收。只在内存里看，不保存不记日志。"""
     s = (summary or "").strip()
     if not s:
-        raise LandingError(422, "严格档项目：请先填写去标识摘要（用【客户】【系统A】等占位符）再落地，对话原文不保存")
+        raise LandingError(422, "严格保护项目：请先填写去标识摘要（用【客户】【系统A】等占位符）再落地，对话原文不保存")
     if len(s) > SUMMARY_MAX:
         raise LandingError(422, f"摘要不超过 {SUMMARY_MAX} 字")
     g = guard.check(s)
@@ -113,7 +113,7 @@ def propose(db: Session, conv: Conversation, project: Project, text: str, page: 
         return [progress_card(project)]
     if d.kind == "revision" and deliverables.get_deliverable(db, project, d.deliverable_code) is None:
         return []
-    keep = "" if project.tier == "strict" else text.strip()[:confirmations.MAX_TEXT]   # 严格档不存原文
+    keep = "" if project.tier == "strict" else text.strip()[:confirmations.MAX_TEXT]   # 严格保护不存原文
     x = ChatLanding(project_id=project.id, conversation_id=conv.id, message_id=reply_id, kind=d.kind,
                     text=keep, deliverable_code=d.deliverable_code,
                     section_seq=d.section_seq)
@@ -150,7 +150,7 @@ def _suggest_card(db: Session, user: User, project: Project, x: ChatLanding) -> 
 
 def decide(db: Session, user: User, project: Project, x: ChatLanding, decision: str,
            summary: str | None = None) -> ChatLanding:
-    """confirm 确认落地 / dismiss 不用。只有待确认的能处理。严格档确认须带去标识摘要（summary）。"""
+    """confirm 确认落地 / dismiss 不用。只有待确认的能处理。严格保护确认须带去标识摘要（summary）。"""
     if decision not in ("confirm", "dismiss"):
         raise LandingError(422, "只能确认或不用")
     if x.status != PENDING:

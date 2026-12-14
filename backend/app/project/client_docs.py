@@ -3,7 +3,7 @@
 1. 客户意见 Word 批注导入 import_comments()：客户不登录；顾问把客户批注过的 Word（本平台导出的交付件）传回，
    平台按批注自动拆条，按批注所在的“序号　标题”章（与 word_return 同一切章规则）对到章节，对不上的算全文，
    再走 A26 客户意见回路（confirmations.create_feedback，每条一张确认卡 = 进修订指令队列）。
-   全部批注先整批过机密级检测，任何一条命中整批不保存；文件不保存。严格档拒收（导出件带回现场回填真名，不能传回）。
+   全部批注先整批过机密级检测，任何一条命中整批不保存；文件不保存。严格保护拒收（导出件带回现场回填真名，不能传回）。
 2. 客户签字凭证 add_proof()：范围确认单、验收单签字页回传只记“已签”状态、签字日期、页数、大小和摘要哈希，
    不存正文和文件；有文字的（PDF / Word）先过 guard，命中拒收；同一文件（同哈希）不重复登记。
    结项核对清单（closeout.checklist）要求至少一份验收单凭证。
@@ -79,7 +79,7 @@ def import_comments(db: Session, user: User, p: Project, d: Deliverable, data: b
     from .evidence import _require_auth
     _require_auth(db, user, p, action, ClientDocError)       # 五期 A79 授权不先行
     if p.tier == "strict":
-        raise ClientDocError(422, "严格档导出件带回现场回填，不能传回平台；客户意见请在现场整理成去标识摘要后逐条录入")
+        raise ClientDocError(422, "严格保护导出件带回现场回填，不能传回平台；客户意见请在现场整理成去标识摘要后逐条录入")
     items = read_comments(data, d)
     if not items:
         raise ClientDocError(422, "文件里没有批注；客户意见请用 Word 的“批注”功能写，或在下面逐条录入")

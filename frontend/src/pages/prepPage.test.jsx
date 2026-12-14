@@ -141,14 +141,14 @@ test("问卷对齐：调研包未发布时提示先发布调研包并给链接",
   expect(c.querySelector('a[href="/project/BANK-A/n2-prep?d=D2"]')).toBeTruthy();
 });
 
-test("严格档：问卷对齐页签里是摘要卡导入（D09 保持在准备层），不发客户自评包", async () => {
+test("严格保护：问卷对齐页签里是摘要卡导入（D09 保持在准备层），不发客户自评包", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, tier: "strict" });
   stub.summaryCards = async () => [];
   stub.members = async () => [];
   stub.consents = async () => [];
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
-  expect(c.textContent).toContain("严格档不发客户自评包");
+  expect(c.textContent).toContain("严格保护不发客户自评包");
   expect(c.querySelector('[aria-label="客户自评"]')).toBeNull();
 });
 
@@ -164,11 +164,11 @@ test("观察清单：取各场“现场要看”去重，列出编号、观察�
   expect(c.textContent).toContain("不拍屏、不记 IP 和拓扑");
 });
 
-test("观察清单：轻量档不做现场观察", async () => {
+test("观察清单：轻量不做现场观察", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, depth: "lite" });
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=obsl");
-  expect(c.textContent).toContain("轻量档不做现场观察");
+  expect(c.textContent).toContain("轻量深度不做现场观察");
   expect(c.querySelector('table[aria-label="观察清单"]')).toBeNull();
 });
 
@@ -197,16 +197,16 @@ test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上�
   expect(t).toContain("资料回收台账");
   expect(c.textContent).toContain("上次导出 12-15 16:05 · v2");   // issue 1426：UTC 08:05 按北京时间显示
   const modes = c.querySelector('[aria-label="现场模式"]').textContent;
-  for (const m of ["在线", "离线包", "严格档现场工具"]) expect(modes).toContain(m);
+  for (const m of ["在线", "离线包", "严格保护现场工具"]) expect(modes).toContain(m);
   expect(c.textContent).toContain("已查看，未记录");
 });
 
-test("离线包：严格档不导出，按钮灰掉并写原因", async () => {
+test("离线包：严格保护不导出，按钮灰掉并写原因", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, tier: "strict" });
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=pack");
   expect([...c.querySelectorAll("button")].find((b) => b.textContent === "导出离线包").disabled).toBe(true);
-  expect(c.textContent).toContain("严格档资料不出现场");
+  expect(c.textContent).toContain("严格保护资料不出现场");
 });
 
 test("导出离线包：下载访谈计划与提纲（含各场现场要看），给出结果提示", async () => {

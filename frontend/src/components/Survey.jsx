@@ -14,7 +14,7 @@ const blank = () => ({ respondent_role: "", answers: {} });
 // 事实确认移到 D3 页（A60）。D2 未发布时不能开始填答。
 // 四期 E3③：现场议程按受访角色分三段（快速确认 → 议程 → 补问），填答按这个顺序走；选项与答案池已有答案不一致时实时提示。
 // 证据不足由平台自动分流（补资料请求 / 进议程 / 转人工确认卡），这里只展示。
-// 普通档草稿存本机浏览器，断网可继续填，回传成功即清；严格档本机留存待负责人决定（#429），草稿只在内存、刷新即丢。
+// 普通档草稿存本机浏览器，断网可继续填，回传成功即清；严格保护本机留存待负责人决定（#429），草稿只在内存、刷新即丢。
 export default function Survey({ code, tier }) {
   const persist = canPersist(tier);
   const [packs, setPacks] = useState(null);
@@ -28,12 +28,12 @@ export default function Survey({ code, tier }) {
   const [busy, setBusy] = useState(false);
   const [agenda, setAgenda] = useState(null);
   const [phase, setPhase] = useState("quick_confirm");
-  // 严格档定时导出摘要卡提醒：计时与间隔只在内存，不写 storage（E2②b）
+  // 严格保护定时导出摘要卡提醒：计时与间隔只在内存，不写 storage（E2②b）
   const [interval, setIntervalMin] = useState(REMIND_DEFAULT_MIN);
   const [since, setSince] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
 
-  // 普通档注册离线壳（只缓存页面壳与静态资源，不缓存接口和答卷）；严格档不注册。开发模式没有 /sw.js，跳过
+  // 普通档注册离线壳（只缓存页面壳与静态资源，不缓存接口和答卷）；严格保护不注册。开发模式没有 /sw.js，跳过
   useEffect(() => {
     if (import.meta.env?.PROD) registerShell(globalThis.navigator, tier).catch(() => {});   // 可忽略：离线壳注册失败只影响断网打开，在线答卷不受影响
   }, [tier]);
@@ -134,12 +134,12 @@ export default function Survey({ code, tier }) {
     <section className="pnl pad" aria-label="调研助手">
       <div className="sb">
         <h2 className="h2">调研助手</h2>
-        <span className={`u-chip ${persist ? "c-g" : "c-v"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
+        <span className={`u-chip ${persist ? "c-g" : "c-v"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格保护 · 草稿不落盘"}</span>
       </div>
       <div className="sub">
         {persist
           ? "调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
-          : "严格档本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
+          : "严格保护本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
       </div>
       {(bad.packs || bad.agenda) && <LoadFail what={bad.packs ? "已回传的调研包" : "现场议程"} onRetry={load} />}
       {error && <div className="err sub">{error}</div>}
@@ -245,7 +245,7 @@ export default function Survey({ code, tier }) {
           {errs.length > 0 && <ul className="err sub">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
           <div className="row">
             <button className="u-btn pri" disabled={busy} onClick={submit}>回传 {open.responses.length} 份答卷</button>
-            <button className="u-btn" disabled={busy} onClick={() => setOpen(null)}>收起{persist ? "（草稿保留在本机）" : "（严格档草稿将丢失）"}</button>
+            <button className="u-btn" disabled={busy} onClick={() => setOpen(null)}>收起{persist ? "（草稿保留在本机）" : "（严格保护草稿将丢失）"}</button>
           </div>
         </div>
       )}

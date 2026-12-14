@@ -8,7 +8,7 @@ kb.basis_downgrade（downgrade）：
   （recheck_state=pending，原因以“依据已变：”开头，复用 B13 队列）：B70 对账即按“过时”算（新鲜度不合格），
   检索结果标“依据已变”（search.Hit.basis_changed），在办未签署章节按 9.3 标需更新（kb_impact，章节在降级之后改写即消失），
   复审任务进“我的任务”并派给条目负责人（my_tasks.recheck_assignee）。已在复查队列里的不重复标。
-- 解读、映射（REF / MAP）另排 kb.basis_redraft：知识库建设 Agent 经 agents/call.py 按新版起草修订稿，
+- 解读、映射（REF / MAP）另排 kb.basis_redraft：知识建设与萃取 Agent 经 agents/call.py 按新版起草修订稿，
   建待审版本走双人审核；专家认可发布后新现行版本没有待复查标记，等级随之恢复。
 - 有替代文件而库里没有的，当天进缺口池排取新版（复用 B41 外部变化信号 gap_loop._basis_signals）。
 - 当天知识健康快照按 B70 对账重算（health_snapshot.take(refresh=True)）；依据废止且无替代的，
@@ -189,7 +189,7 @@ def redraft(db: Session, version_id: int, basis_doc_id: str) -> str:
     c = VersionContent(title=v.title, body=body, source_type=v.source_type, source_detail=v.source_detail,
                        summary=v.summary, applicability=v.applicability,
                        change_note=f"依据换版：{basis_doc_id} 已{meta.REF_STATUSES.get(bv.ref_status, '变化')}，"
-                                   "知识库建设 Agent 按新版起草的修订稿，待专家认可",
+                                   "知识建设与萃取 Agent 按新版起草的修订稿，待专家认可",
                        ref_document=v.ref_document, ref_version=v.ref_version, ref_status=v.ref_status,
                        ref_code=v.ref_code, ref_replaced_by=v.ref_replaced_by, ref_replaces=v.ref_replaces,
                        ref_amends=v.ref_amends, effective_date=v.effective_date, repeal_date=v.repeal_date,

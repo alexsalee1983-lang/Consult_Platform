@@ -1,6 +1,6 @@
-"""严格档客户同意记录与去标识摘要卡（M4 ④）。
+"""严格保护客户同意记录与去标识摘要卡（M4 ④）。
 
-依据《客户数据告知模板与合同条款》严格档《数据处理计划》第四节：
+依据《客户数据告知模板与合同条款》严格保护《数据处理计划》第四节：
 - 客户书面同意后才能使用摘要卡。项目经理登记同意记录（文号 + 签署日期，不写客户名称）；同一项目同时只有一条
   有效记录；客户书面撤回后项目经理登记撤回，已上传的摘要卡内容立即清空（编号保留、不复用），之后不能再上传。
 - 摘要卡只写控制项层面的事实：评估项、现状、数量级、现场证据编号（原文留在现场）；客户对接人逐份审阅签字后
@@ -12,7 +12,7 @@
 - 离场前客户审签（六期 #1237 G2 第 6 条）：整批上传必须写客户对接人签字的审签单编号 sign_ref（如 QZ-2026-031，
   纸质原件由项目经理留存），只收字母、数字和 - _ .，不超过 64 个字符；记到本批每张卡上。
 - 上传者或项目经理可以撤下单张卡（内容清空，编号保留）。
-- Agent 经工具 project.evidence 读摘要卡（严格档项目返回摘要卡，标准档返回证据），不新增工具授权。
+- Agent 经工具 project.evidence 读摘要卡（严格保护项目返回摘要卡，标准保护返回证据），不新增工具授权。
 - 评估项随产品（二期 A8）：项目配置快照里的 card_items（产品 strict.card_items + 模块 adds.card_items）非空时，
   评估项只能取清单里的值（空白折叠后逐字比对），不在清单的记“评估项不在清单”；清单为空不限。模板带下清单，
   现场工具据此给候选值并自检。快照读不出来时拒收上传（503），模板照旧下载、清单为空并注明。
@@ -48,7 +48,7 @@ ITEM_NOT_LISTED = "评估项不在清单"
 ONSITE_REF_RE = re.compile(r"[A-Z]{1,3}-\d{1,4}(?:-\d{1,3})?")   # D-03、I-02、纪要某条 I-04-07
 SIGN_REF_MAX = 64
 SIGN_REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")         # 签字单编号：QZ-2026-031，不写名称
-STANDARD_REFUSAL = "标准档项目不使用摘要卡：资料和纪要直接录入项目区"
+STANDARD_REFUSAL = "标准保护项目不使用摘要卡：资料和纪要直接录入项目区"
 
 # 占位符：【客户】【甲方】【人员1】【系统A】【信息科技部负责人】……
 _PLACEHOLDER_RE = re.compile(r"【[一-龥]{1,12}\s?(?:[A-Z]|\d{1,2}|[一二三四五六七八九十])?】")
@@ -453,7 +453,7 @@ _CITATION_RE = re.compile(r"【依据[：:][^】]*】|【依据待核实】|\[(?
 
 
 def placeholder_problems(text: str) -> list[str]:
-    """严格档交付件（占位符版本）的检查：去掉来源标注和依据引用后，按摘要卡规则查真名、IP、系统名、原话。
+    """严格保护交付件（占位符版本）的检查：去掉来源标注和依据引用后，按摘要卡规则查真名、IP、系统名、原话。
     机密级由调用方另走 guard（返回打码摘录），这里不重复。"""
     return [k for k in card_problems(_CITATION_RE.sub(" ", text)) if k != "机密级"]
 
@@ -463,20 +463,20 @@ def active_card_codes(db: Session, project: Project) -> set[str]:
                                                          SummaryCard.withdrawn.is_(False))))
 
 
-STRICT_NOTE = ("严格档项目：只有去标识摘要卡（S-xx），没有资料和纪要原文。输出一律用占位符，"
+STRICT_NOTE = ("严格保护项目：只有去标识摘要卡（S-xx），没有资料和纪要原文。输出一律用占位符，"
                "不得补充摘要卡以外的客户事实，缺少的写“待现场补充”")
 
 
 def read_for_agent(db: Session, project: Project, code: str = "") -> dict:
-    """严格档的 project.evidence：不带 code 返回摘要卡清单，带 code 返回该卡全文。撤下的卡不返回内容。"""
+    """严格保护的 project.evidence：不带 code 返回摘要卡清单，带 code 返回该卡全文。撤下的卡不返回内容。"""
     if not code:
         cards = [summary(c) for c in list_cards(db, project) if not c.withdrawn]
         if not cards:
-            return {"evidences": [], "note": "严格档项目：还没有可用的摘要卡（客户未同意、已撤回或尚未上传）"}
+            return {"evidences": [], "note": "严格保护项目：还没有可用的摘要卡（客户未同意、已撤回或尚未上传）"}
         return {"evidences": cards, "note": STRICT_NOTE}
     card = get_card(db, project, code)
     if card is None:
-        return {"error": f"本项目没有摘要卡 {code}（严格档项目只有 S-xx 摘要卡）"}
+        return {"error": f"本项目没有摘要卡 {code}（严格保护项目只有 S-xx 摘要卡）"}
     if card.withdrawn:
         return {**summary(card), "text": "", "error": f"{card.code} 已撤下，不能使用"}
     return {**summary(card), "text": card.finding, "note": STRICT_NOTE}

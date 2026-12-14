@@ -1,9 +1,9 @@
 """六期 A108：⑦ 资料与自评回收——资料清单台账与批量拖入。要求业务角色；只有项目成员能看能写，非成员一律 404。
 
 GET  /api/projects/{code}/materials              资料清单台账：每项五种状态之一、证据编号、说明；
-                                                 未挂项的资料编号；refusal 非空时界面灰掉拖入入口（A104 授权未签回、严格档）
+                                                 未挂项的资料编号；refusal 非空时界面灰掉拖入入口（A104 授权未签回、严格保护）
 POST /api/projects/{code}/materials/intake       拖入多份（multipart：files 多个）→ guard → 按隐藏编号或文件名挂清单项；
-                                                 授权未签回、严格档整批 422；逐份结果 stored / blocked / duplicate / rejected
+                                                 授权未签回、严格保护整批 422；逐份结果 stored / blocked / duplicate / rejected
 PUT  /api/projects/{code}/materials/{item}       人工改状态：missing / offline / substitute（须写说明）/ stored（须给 D-xx）
 PUT  /api/projects/{code}/materials/{item}/due   登记 / 清除客户承诺提供日期（到期仍未提供进催收）
 POST /api/projects/{code}/materials/chase        手动排催收函起草（Agent 拟稿，后台任务）；已有未审完的直接返回；没有到期项 409

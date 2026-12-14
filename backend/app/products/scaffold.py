@@ -122,7 +122,7 @@ chain:
   instruction: 任务：交付链第 {number} 步。根据下面的 D4、D5、D7 起草 D8 高层汇报：结论先行，只用这三份文件里已有的结论并标注来源；用“差距分析、整改建议”的说法，不出具测评或认证结论。
 gates: []   # 待补：required_sections / forbidden_terms / coverage / min_sources
 strict:
-  card_items: []   # 待补：严格档摘要卡条目（一般同评估域）
+  card_items: []   # 待补：严格保护摘要卡条目（一般同评估域）
 # 输出包默认值（同 NSG 通用写法，自检 backend/tests/test_product_outputs.py）；按产品增减组件。
 outputs:
   D1:

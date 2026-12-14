@@ -7,7 +7,7 @@
   本周期已复查过（复查记录晚于复审日期）的不再排。
 - 复查 = 程序规则 + 知识审核 Agent 按同一份七项清单（agent_review.rule_failures / _agent），审的是现行版本，不改正文。
   全过且 Agent 自动发布没有暂停：复审日期从今天起顺延一个周期，复查记录 review_role=reconfirm、decision=approve；
-  Agent 审核发布的版本（auto_review=agent）且从未抽检过的，按 KB_SAMPLE_RATE_AGENT 进抽检队列。
+  Agent 审核后发布的版本（auto_review=agent）且从未抽检过的，按 KB_SAMPLE_RATE_AGENT 进抽检队列。
   否则 decision=flag，问题清单写在复查记录里，留在复审到期列表，由知识专家看标出的问题后复审确认、改版本或下线。
 - 复查记录每个版本只有一条（唯一约束 version_id + reviewer + review_role），每个周期覆盖更新。
 - 审计 kb.agent_reconfirm 只记编号、版本、结论、没过的规则、提示词版本、模型和计数，不记正文和意见。

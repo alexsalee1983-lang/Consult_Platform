@@ -54,7 +54,7 @@ export function ClientAck({ code, dcode, tick, onChanged }) {
         <details>
           <summary>详情</summary>
           {st.confirmed ? "" : `${delivName(dcode)}签署后登记客户确认；重签后需重新登记。`}
-          {st.strict ? "严格档资料不出现场：只填客户审阅过的去标识摘要卡编号（S-xx）。" : "上传客户确认邮件或会议纪要（过机密级检测后存入项目区）。"}
+          {st.strict ? "严格保护资料不出现场：只填客户审阅过的去标识摘要卡编号（S-xx）。" : "上传客户确认邮件或会议纪要（过机密级检测后存入项目区）。"}
         </details>
       </div>
       {st.acks.length > 0 && (

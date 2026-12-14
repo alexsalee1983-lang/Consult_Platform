@@ -503,7 +503,7 @@ def can_view(db: Session, user: User, item: KbItem, v: KbVersion | None = None) 
 
 
 def remind(db: Session, now: datetime | None = None) -> dict[int, int]:
-    """#1234 K2 ③b：待审版本 3 个工作日提醒、7 天升级（咨询业务负责人超期汇总卡督办）的阶段落库，参照确认卡提醒扫描。
+    """#1234 K2 ③b：待审版本 3 个工作日提醒、7 天升级（业务负责人超期汇总卡督办）的阶段落库，参照确认卡提醒扫描。
     阶段按提交时间算（与我的任务同口径）；离开待审清零，重新提交按新提交时间重算。返回本次升了级的 {版本号: 阶段}，
     有升级记一条审计（只记版本号与条数）。可重复执行，同一级只记一次。"""
     from ..project.my_tasks import remind_stage

@@ -8,7 +8,7 @@
 3. 超合同份数：合同份数取合同要点卡（A100 / A32，最新已核对卡）“交付件”里“制度……N 份”；本次份数 = 纳入且要起草的
    文件 + 待确认的增加 − 待确认的去掉。超出时清单页提示，并自动起一张变更单候选（requirements.save_change_orders，
    来源“制度清单”，项目经理在需求页处理、提交客户，A122 消费）；未处理的候选只保留一张，份数变了改写它。
-4. 导入客户批注 Word（import_comments）：按导出时的章标题“序号　标题”把每条批注挂到那份制度；严格档拒收（同 A44）。
+4. 导入客户批注 Word（import_comments）：按导出时的章标题“序号　标题”把每条批注挂到那份制度；严格保护拒收（同 A44）。
    批注先过机密级检测（命中整份拒收，只报类别）。批注提出改时限等数字（“……改为 N 小时”）而其他交付件当前正文对同一事项
    写的是别的数字的，判为“与其他交付件冲突”留人定（decide：按客户改并标需同步的交付件 / 保留原文）；其余批注按份排后台任务
    policy_pack.revise，Agent 经 agents/call.py 按批注回改整份制度，平台照旧编号写成新版本（doc.generate），
@@ -375,7 +375,7 @@ def import_comments(db: Session, user: User, project: Project, data: bytes) -> d
 
     _require(db, project)
     if project.tier == "strict":
-        refuse("strict_tier", 422, "严格档项目不收客户批注 Word：批注稿留在客户现场，按占位符在平台里改")
+        refuse("strict_tier", 422, "严格保护项目不收客户批注 Word：批注稿留在客户现场，按占位符在平台里改")
     d = deliverables.require_deliverable(db, project, DCODE)
     if d.status == "signed":
         refuse("signed", 409, "D6 已签署，不能再按批注回改")

@@ -39,9 +39,9 @@ const WEEK = { from: "2027-01-11", to: "2027-01-17", items: [
   { project_code: "BANK-A", name: "中期汇报", stage: "分析", date: "2027-01-14", status: "upcoming", slip_days: 3, strict: false,
     link: "/project/BANK-A/pm" },
 ] };
-const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|\bD[1-8]\b/;
+const BANNED = /可写率|商机|⛔|够写|有短板|把握不大|够不够|\bD[1-8]\b/;
 
-test("本周客户会：条数与接口会议节点一致，标日期、周几、项目，严格档与顺延写明", async () => {
+test("本周客户会：条数与接口会议节点一致，标日期、周几、项目，严格保护与顺延写明", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   stub.myMeetings = () => Promise.resolve(WEEK);
   const c = await render();
@@ -51,7 +51,7 @@ test("本周客户会：条数与接口会议节点一致，标日期、周几�
   expect(rows.length).toBe(WEEK.items.length);
   expect(rows[0].textContent).toMatch(/11周一.*01-11/);
   expect(rows[0].textContent).toContain("GRID-B 启动会");
-  expect(rows[0].textContent).toContain("严格档");
+  expect(rows[0].textContent).toContain("严格保护");
   expect(rows[1].textContent).toMatch(/14周四.*01-14/);
   expect(rows[1].textContent).toContain("顺延 3 天");
   expect(w.textContent).not.toMatch(BANNED);

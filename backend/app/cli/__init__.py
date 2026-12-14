@@ -19,7 +19,7 @@ create-project 立项（一期没有网页立项）：项目代号只用客户�
 retention-report 列出已验收项目的保留期和到期状态（只有代号和日期，不含客户内容），供负责人跟踪到期删除。
 loadtest-accounts 只在开发、测试环境建压测账号（凭据写文件，见 loadtest/README.md）。
 deletion-scan 立即为已到期项目发起删除申请（worker 每小时自动做）；deletion-report 列出删除申请和删除记录。
-删除本身只能由咨询业务负责人在网页上确认（规则见 app/project/deletion.py），命令行不提供直接删除。
+删除本身只能由业务负责人在网页上确认（规则见 app/project/deletion.py），命令行不提供直接删除。
 安全审计员由单独任命，只能用 grant-role / revoke-role 在服务器上授予或撤销，任何网页接口都做不到。
 口令交互输入，不出现在命令行参数和 shell 历史里。TOTP 密钥只显示一次，请当面交给用户录入认证器。
 所有操作写入审计日志（操作人记为 cli）。
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     am.set_defaults(func=add_member)
     cp = sub.add_parser("create-project", help="立项：建项目和 D1～D8 交付件，指定首位项目经理（一期没有网页立项）")
     cp.add_argument("--code", required=True, help="客户代号，如 BANK-D（不写客户真实名称）")
-    cp.add_argument("--tier", required=True, choices=sorted(TIERS), help="standard=标准档，strict=严格档（立项时必须定档）")
+    cp.add_argument("--tier", required=True, choices=sorted(TIERS), help="standard=标准保护，strict=严格保护（立项时必须定档）")
     cp.add_argument("--manager", required=True, help="首位项目经理的用户名")
     cp.add_argument("--product", default="SOC", help="服务产品代号（products/ 下 ready 的产品，默认 SOC）")
     cp.add_argument("--module", action="append", help="勾选的模块代号，可重复；只能选产品允许的 ready 模块")
@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     kx.add_argument("--sha256", required=True, help="导出时打印的清单哈希")
     kx.add_argument("--as", dest="as_user", required=True, help="以哪个知识专家或知识管理员的身份导入")
     kx.set_defaults(func=kb_import_export)
-    kd = sub.add_parser("kb-draft", help="由知识库建设 Agent 从公开资料原文起草条目文件（不直接入库）")
+    kd = sub.add_parser("kb-draft", help="由知识建设与萃取 Agent 从公开资料原文起草条目文件（不直接入库）")
     kd.add_argument("--source", required=True, help="公开资料文件：.docx / .pdf / .md / .txt")
     kd.add_argument("--source-detail", required=True, help="来源说明，如“中华人民共和国网络安全法（2016）全文”")
     kd.add_argument("--out", required=True, help="起草结果写到哪个目录")
@@ -336,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     ke.add_argument("--with-candidates", action="store_true",
                     help="影子评测（三期 B24①）：检索带上候选影子期的候选版本（同一条目用候选替换旧现行版本）；只对普通评测生效")
     ke.set_defaults(func=kb_eval)
-    kae = sub.add_parser("kb-assembly-eval", help="章节级装配评测（三期 A24）：每章应命中知识的就绪度、命中率、缺槽；"
+    kae = sub.add_parser("kb-assembly-eval", help="章节级装配评测（三期 A24）：每章应命中知识的库内覆盖率、命中率、缺槽；"
                          "给 --baseline 时命中率不低于基线 + --min-gain 退出码 0，否则 3")
     kae.add_argument("evalset", help="评测集文件（YAML，每章 3～5 条应命中知识）")
     kae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份检索（可见范围按该用户）")

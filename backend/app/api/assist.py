@@ -3,7 +3,7 @@
 POST /api/projects/{code}/deliverables/{dcode}/sections/{seq}/assist    侧栏问 / 改 / 几种改法（A35②）/ 三个一键工作流（A16③），SSE 流式返回（event: delta / done / error）
 
 停止：前端断开连接即可，服务端随之关闭模型流，不写回任何内容。
-被机密级拦截 422（不调模型）；严格档用外部模型 403；开始输出前模型不可用 502。助手只给文字，不写交付件。
+被机密级拦截 422（不调模型）；严格保护用外部模型 403；开始输出前模型不可用 502。助手只给文字，不写交付件。
 """
 from collections.abc import Iterator
 from typing import Literal

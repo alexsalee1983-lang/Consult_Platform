@@ -4,9 +4,9 @@
   封闭题选项锚定可观察状态，X 保留给“不清楚”；评分等级、锚点不入库、不进调研包；题面和选项过 guard；problem 题停用。
 - 选题：启用的题里产品代码对上项目服务产品，按题号排序；项目行业有变体时换成行业题面。
 - 调研包：JSON（项目号、档位、题目），包哈希 = 去掉 pack_hash 后规范化 JSON 的 SHA-256；
-  标准档带画像（服务产品、行业），严格档不带任何客户信息字段。
+  标准保护带画像（服务产品、行业），严格保护不带任何客户信息字段。
 - 回传：核对包哈希、题号属于本包、选项合法；任何一条不过整批拒收（不落库）。
-  封闭题程序直转“待确认事实”，“不清楚”只给题目计数；开放题过 guard，严格档还须有有效客户同意、
+  封闭题程序直转“待确认事实”，“不清楚”只给题目计数；开放题过 guard，严格保护还须有有效客户同意、
   按摘要卡规则检查（受访角色同样检查）。同一题不同角色答案不一致标“矛盾”。
 - 确认单：确认一条事实只记确认人角色；同题其他条转“被取代”，矛盾解除。
 - 答案池（四期 E3①，迁移 0057）：每条答案记来源渠道（资料预填 / 客户自评包 / 现场题卡 / 开放讨论）和可信度来源
@@ -282,7 +282,7 @@ def _check_text(db: Session, user: User, project: Project, text: str, what: str)
         problems = cards.card_problems(text)
         if problems:
             raise _reject(db, user, project, "card_rules",
-                          f"严格档只收摘要卡格式：{what}命中 " + "、".join(problems) + "，整批未收")
+                          f"严格保护只收摘要卡格式：{what}命中 " + "、".join(problems) + "，整批未收")
 
 
 def _flag_conflicts(db: Session, project: Project) -> int:
@@ -347,7 +347,7 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
                    on_rows: Callable[[list[SurveyAnswer], list[str]], None] | None = None) -> dict:
     """on_rows(新答案, “不清楚”题号)：校验全过、答案落库后在同一事务里调用（E3② 自评包记导入的答案编号）。"""
     from .evidence import _require_auth
-    _require_auth(db, user, project, "survey.results", SurveyError)     # 五期 A79 授权不先行（含严格档）
+    _require_auth(db, user, project, "survey.results", SurveyError)     # 五期 A79 授权不先行（含严格保护）
     pack = db.scalar(select(SurveyPack).where(SurveyPack.project_id == project.id, SurveyPack.code == pack_code))
     if pack is None:
         raise SurveyError(404, "调研包不存在")
@@ -358,7 +358,7 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
     if not responses or len(responses) > MAX_RESPONSES:
         raise SurveyError(422, f"回传须有 1～{MAX_RESPONSES} 份答卷")
     if project.tier == "strict" and cards.active_consent(db, project) is None:
-        raise _reject(db, user, project, "no_consent", "严格档须先登记客户书面同意，才能接收调研摘要")
+        raise _reject(db, user, project, "no_consent", "严格保护须先登记客户书面同意，才能接收调研摘要")
     qs = {q.qid: q for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_(pack.qids)))}
     rows: list[SurveyAnswer] = []
     unclear: list[str] = []

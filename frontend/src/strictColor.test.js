@@ -19,9 +19,9 @@ function files(dir) {
 const VIO = /(^|[^\w-])c-v([^\w-]|$)|--vio\b|note-vio/;
 const STRICT_CTX = /strict|严格|local_only|仅现场/;
 
-test("严格档徽标用紫（c-v）", () => {
+test("严格保护徽标用紫（c-v）", () => {
   const api = readFileSync(join(SRC, "api.js"), "utf8");
-  assert.match(api, /strict:\s*\{\s*label:\s*"严格档",\s*cls:\s*"c-v"\s*\}/);
+  assert.match(api, /strict:\s*\{\s*label:\s*"严格保护",\s*cls:\s*"c-v"\s*\}/);
 });
 
 test("紫只用于严格档：theme.css 定义之外，用到紫的行都必须是严格档语境", () => {

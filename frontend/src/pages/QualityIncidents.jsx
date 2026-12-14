@@ -15,7 +15,7 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 import { delivTo } from "../cockpit/navTree.js";
 import { fmtTime } from "../localDate.js";
 
-// AI 质量事件台账与处置（四期 F3②）：只给咨询业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
+// AI 质量事件台账与处置（四期 F3②）：只给业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
 // 六期 A143（示意 54）：投毒处置并入为页签（/kb/poison 路由保留）；P1～P3 未关闭计数带遏制倒计时、近 90 天根因环形、
 // 每行八步进度条；遏制超时进“我的任务”（后端 incident_contain 卡）。八步、回滚、只追加都不变。
 const STATUS_FILTER = [["", "全部"], ["open", "未关闭"], ["closed", "已关闭"]];
@@ -326,7 +326,7 @@ export default function QualityIncidents() {
   const go = (t) => setParams(t === "poison" ? { tab: "poison" } : {});
   return (
     <div className="col g12">
-      <PageHeader cap="咨询业务负责人 · 仅负责人" title="AI 质量事件" />
+      <PageHeader cap="业务负责人 · 仅负责人" title="AI 质量事件" />
       <div className="u-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "incidents"} className={tab === "incidents" ? "on" : undefined}
           onClick={() => go("incidents")}>质量事件</button>

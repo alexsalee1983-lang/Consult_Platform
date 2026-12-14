@@ -16,7 +16,7 @@
 - card_override 确认卡不按推荐：静默记录（judgment_events，kind=card，选了但没按推荐）按卡片类别聚合，≥ MIN_PROJECTS 成簇；
   依赖 JUDGMENT_CAPTURE，开关关时自然无信号。
 - survey_conflict 调研答案冲突：survey_answers.conflict 按题号聚合，≥ MIN_PROJECTS 成簇。
-项目范围：开关 settings.f4_revision_mining 开（生产不开）、非严格档、客户同意回流（与 F4② 一致）。
+项目范围：开关 settings.f4_revision_mining 开（生产不开）、非严格保护、客户同意回流（与 F4② 一致）。
 
 三道过滤（先查后问）：
 1. known 知识库已有：主题对应槽位已有已发布的公司做法或黄金样例（与 B17 就绪度同一口径），记 filtered。

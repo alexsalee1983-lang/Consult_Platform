@@ -2,7 +2,7 @@
 // 不再落到旧审批队列八页签。只显示编号、标题、计数与派给谁，不含检索原文和交付件正文。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api } from "../api.js";
+import { api, RUN_STATUS } from "../api.js";
 import { Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
 import PoolEntry from "./PoolEntry.jsx";
@@ -22,7 +22,7 @@ function Fail({ error, onRetry }) {
   return <><Loading error={error} /><button type="button" className="u-btn sm" onClick={onRetry}>重试</button></>;
 }
 
-// 超期汇总（咨询业务负责人督办）：卡上带明细，按已等天数排
+// 超期汇总（业务负责人督办）：卡上带明细，按已等天数排
 export function OverdueView() {
   const load = useCallback(() => api.myTasks().then((d) => d.tasks.find((t) => t.kind === "kb_overdue") || null), []);
   const { data, error, run } = useLoad(load);
@@ -120,8 +120,6 @@ export function BatchView({ kind, batch, onAllDone }) {
   );
 }
 
-const RUN_STATUS = { queued: "排队中", running: "进行中", waiting: "等确认", done: "已完成", failed: "失败", cancelled: "已停止" };
-
 // 卡住任务（交付链延迟，项目经理）：卡里看卡在哪一步，停止这次运行或暂停项目；重跑在项目交付管理页发起。
 // 权限由后端把关（非项目经理 403、非成员 404），这里不再按全局角色拦。
 export function StuckView({ refId, project, onAllDone }) {
@@ -146,10 +144,10 @@ export function StuckView({ refId, project, onAllDone }) {
   const live = ["queued", "running", "waiting"].includes(data.status);
   return (
     <section className="pnl pad g8" aria-label="卡住任务">
-      <div className="sb"><h2 className="h2">{project} · 交付链运行 #{data.id}</h2><span className="sub">{RUN_STATUS[data.status] || data.status}</span></div>
+      <div className="sb"><h2 className="h2">{project} · 交付链运行 #{data.id}</h2><span className="sub">{RUN_STATUS[data.status]?.label || data.status}</span></div>
       <ol className="lst" aria-label="各步状态">
         {(data.steps || []).map((s) => (
-          <li key={s.step}>{s.name} <span className="sub">· {RUN_STATUS[s.status] || s.status}</span></li>
+          <li key={s.step}>{s.name} <span className="sub">· {RUN_STATUS[s.status]?.label || s.status}</span></li>
         ))}
       </ol>
       {data.error && <div className="sub">出错摘要：{data.error}</div>}

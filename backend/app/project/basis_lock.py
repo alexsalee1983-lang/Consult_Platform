@@ -163,7 +163,7 @@ def start(db: Session, user: User, project: Project, d: Deliverable, *, trigger:
     if d.status != "signed":
         raise CorrectionError(409, f"{d.code} 不是已签署状态，没有可更正的签署版本")
     if project.tier == "strict" and cards.active_consent(db, project) is None:
-        raise CorrectionError(422, "严格档项目没有有效的客户书面同意，平台不收交付件内容")
+        raise CorrectionError(422, "严格保护项目没有有效的客户书面同意，平台不收交付件内容")
     found = changes(db, d)
     if not found:
         raise CorrectionError(409, f"{d.code} 签署锁定的依据都没有变化，不需要更正")

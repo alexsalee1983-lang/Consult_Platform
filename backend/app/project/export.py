@@ -14,7 +14,7 @@
    [推断] 不加脚注。
 4. 表格（内置和配置模板都适用）：表头灰底加粗并跨页重复，行不跨页拆开，列宽按内容分配，五号字。
    正文按常用 Markdown 写法排版：# 标题、- / * 列表、1. 编号列表、> 引用、| 表格 |、**加粗**；其余按普通段落。
-5. 严格档项目导出的是占位符版本（M4 ④b，写入时已查占位符）；没有大纲的交付件不能导出（409）。
+5. 严格保护项目导出的是占位符版本（M4 ④b，写入时已查占位符）；没有大纲的交付件不能导出（409）。
 
 审计只记项目、交付件编号、修订号、各章版本号、文件大小和摘要哈希、模板类别（内置 / 配置 / 客户 / 公司模板版本号）、是否草稿和导出编号，
 不记正文、章节标题和模板路径。
@@ -386,7 +386,7 @@ def _source_labels(db: Session, project: Project, d: Deliverable) -> dict[str, s
             date = f"，{e.occurred_on.isoformat()}" if e.occurred_on else ""
             labels[e.code] = f"{KIND_NAMES.get(e.kind, '证据')}《{e.title}》{extra}{date}"
         cards = {c for c in codes if c.startswith("S-")}
-        if cards:                                     # 严格档摘要卡：撤下的不给说明（脚注写“未核对到”）
+        if cards:                                     # 严格保护摘要卡：撤下的不给说明（脚注写“未核对到”）
             for sc in db.scalars(select(SummaryCard).where(SummaryCard.project_id == project.id,
                                                            SummaryCard.code.in_(cards),
                                                            SummaryCard.withdrawn.is_(False))):
@@ -443,7 +443,7 @@ def _mark_pages(doc: DocxDocument, draft: bool, footer_text: str, internal: bool
 def level_text(project: Project) -> str:
     """密级标识（程序锁定区，模板不能改写）：按项目档位。"""
     if project.tier == "strict":
-        return f"密级：敏感 · 严格档 · 仅限 {project.code} 项目使用"
+        return f"密级：敏感 · 严格保护 · 仅限 {project.code} 项目使用"
     return f"密级：敏感 · 仅限 {project.code} 项目使用"
 
 

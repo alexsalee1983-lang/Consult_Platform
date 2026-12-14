@@ -6,7 +6,7 @@
   观察点由评估项生成（提纲卡“现场要看”与关键控制项），结束时每条观察记现场观察证据编号 O-xx。
   追问建议是程序规则（点选 × 提示 × 同控制项追问题），不调模型。
 - 实时打码（mask）：顾问边记边过机密级检测，命中处换成“【已打码：类别】”返回，不保存；结束本场时再打码一遍，原文不入平台。
-- 结束本场（finish）：授权未签回拒绝（A104，与访谈纪要录入同一关口）、严格档拒绝；程序整理内部纪要（I-xx，只写角色不写姓名），
+- 结束本场（finish）：授权未签回拒绝（A104，与访谈纪要录入同一关口）、严格保护拒绝；程序整理内部纪要（I-xx，只写角色不写姓名），
   观察记 O-xx；本场逐题记录落成一次已确认的会议回流（A103 meetings，kind onsite、类别 H），
   “要证据”的题 → 刷新事件 collection（⑦ 催收，A108 消费），并把答案池里该题待确认事实标待补证；
   与自评冲突（答案池冲突或顾问现场点了“与自评不一致”）→ 刷新事件 issues（⑨ 访谈后补充，A110 消费）。
@@ -90,7 +90,7 @@ class OnsiteError(ServiceError, ValueError):
 
 
 def _gate(db: Session, user: User, project: Project, action: str) -> None:
-    """严格档与授权未签回（A104）拒绝：与访谈纪要录入同一关口。"""
+    """严格保护与授权未签回（A104）拒绝：与访谈纪要录入同一关口。"""
     try:
         ev_svc._refuse_strict(db, user, project, action)
         ev_svc._require_auth(db, user, project, action)

@@ -9,7 +9,7 @@ import RelLink from "../components/RelLink.jsx";
 
 // 指标看板（三期 F2① 起；六期 A143 改成一屏经营盘，示意 54）：北极星累计线、三条红线灯、质量 / 效率 / 知识 / 自动化四格，
 // 知识八项（A131）；v4.0 验收口径、自动化验收、卡片统计、每项口径收进默认收起的“验收与口径”。
-// 只有数字和口径，不含项目代号和内容；只给咨询业务负责人。指标仍按时间窗现算。
+// 只有数字和口径，不含项目代号和内容；只给业务负责人。指标仍按时间窗现算。
 const STATUS = {
   ok: { label: "达标", cls: "c-g" },
   breach: { label: "越红线", cls: "c-r" },
@@ -358,7 +358,7 @@ export default function Indicators() {
   const na = data ? naList(data.metrics) : [];
   return (
     <div className="col g12">
-      <PageHeader cap="咨询业务负责人 · 仅负责人" title="指标看板" />
+      <PageHeader cap="业务负责人 · 仅负责人" title="指标看板" />
       <div className="row g14 wrap">
         <div className="u-tabs" role="tablist" aria-label="时间窗">
           {WINDOWS.map(([d, label]) => (

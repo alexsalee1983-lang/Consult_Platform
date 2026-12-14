@@ -4,10 +4,10 @@
 建会 → 逐条录入评审意见 → 逐条处理 → 影响预览 → 项目经理确认 → 程序刷新。
 - 评审意见（R）：每条写明涉及（target）：方案或制度的章 D5-2 / D6-3 / D7-1、整件 D5 / D6 / D7，或路线图措施 RM:M-01；
   这些只是内部键，界面按 targets() 下拉显示中文名，target_name 与校验提示不出现内部编号（#1197）。
-  意见原文过机密级检测，是项目区内容，不进审计；严格档不回流原文（只记涉及与处理，原文留在客户现场）。
+  意见原文过机密级检测，是项目区内容，不进审计；严格保护不回流原文（只记涉及与处理，原文留在客户现场）。
 - 处理三选一：accept 接受（章 / 整件 → 已写的章标“需更新”，顾问按意见改；路线图措施 → 写新的起始月与月数，程序重排）；
-  change_order 转变更单候选（A73，项目经理在需求页处理）；rework Agent 回改待审（报告与汇报 Agent 按意见改该章，
-  经 agents/call.py，写入只经 deliverables.write_section，新版本待人审后再签；严格档不让 Agent 回改）。
+  change_order 转变更单候选（A73，项目经理在需求页处理）；rework Agent 回改待审（报告与客户沟通 Agent 按意见改该章，
+  经 agents/call.py，写入只经 deliverables.write_section，新版本待人审后再签；严格保护不让 Agent 回改）。
 - 路线图调整（reschedule）：程序按客户要的起始月重排甘特——阶段按起始月重算；依赖它的措施顺延到不早于它；
   客户要的措施排到了它所依赖措施之前的，列为依赖冲突，确认前必须改；同一责任部门时间重叠的列为资源冲突提示。
   确认后经 deliverables.write_structured 写回 D7 结构化真源（校验、渲染同结构化输出）。
@@ -44,7 +44,7 @@ CODES = ("D5", "D6", "D7")
 NAMES = {"D5": "目标方案", "D6": "制度包", "D7": "实施路线图"}   # 与前端 delivNames 一致
 RESULTS = {"accept": "接受", "change_order": "转变更单", "rework": "Agent 回改待审"}
 SOURCE = "方案评审回流"                       # 变更单来源（≤16 字）、需更新原因
-STRICT_TEXT = "（严格档不回流原文）"
+STRICT_TEXT = "（严格保护不回流原文）"
 MAX_TEXT = 1000
 MAX_OPINIONS = 200
 JOB_KIND = "plan.review_rework"
@@ -197,7 +197,7 @@ def add_opinion(db: Session, user: User, project: Project, text: str, target: st
         raise ReviewError(409, "这次方案评审回流已确认，不能再加意见")
     target = _check_target(db, project, target)
     strict = project.tier == "strict"
-    text = "" if strict else " ".join((text or "").split())      # 严格档不回流原文：只记涉及与处理
+    text = "" if strict else " ".join((text or "").split())      # 严格保护不回流原文：只记涉及与处理
     if not strict and not text:
         raise ReviewError(422, "评审意见不能为空")
     if len(text) > MAX_TEXT:
@@ -235,11 +235,11 @@ def mark(db: Session, user: User, project: Project, iid: int, result: str, value
     measure = _MEASURE.match(item.key)
     if result == "rework":
         if project.tier == "strict":
-            raise ReviewError(422, "严格档项目不让 Agent 回改：原文留在客户现场，按占位符由顾问改")
+            raise ReviewError(422, "严格保护项目不让 Agent 回改：原文留在客户现场，按占位符由顾问改")
         if not _TARGET.match(item.key) or "-" not in item.key:
             raise ReviewError(422, "Agent 回改要落到具体某一章；整件意见选“接受”或“转变更单”，路线图措施选“接受”由程序重排")
     if result == "change_order" and not (value or item.suggested):
-        raise ReviewError(422, "严格档转变更单要写去标识后的变更说明")
+        raise ReviewError(422, "严格保护转变更单要写去标识后的变更说明")
     if measure and result == "accept":
         cur = next((x for x in _measures(db, project) if str(x.get("id", "")) == measure.group(1)), {})
         months = months or int(cur.get("months") or 1)

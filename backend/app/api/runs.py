@@ -6,7 +6,7 @@ GET  /api/projects/{code}/runs                 本项目的运行列表（新的
 GET  /api/projects/{code}/runs/{rid}           某次运行：状态、每步记录、发过的确认卡、差距分析产出
 POST /api/projects/{code}/runs/{rid}/cancel    取消未结束的运行
 
-严格档 422；已有未结束的运行 409；Agent 未就绪 409。规则见 app/project/runs.py。
+严格保护 422；已有未结束的运行 409；Agent 未就绪 409。规则见 app/project/runs.py。
 四期 A29（《平台规划刷新设计》2.2）：发起（重跑）、取消（暂停）只给项目经理，项目成员只读（403）；
 自动推进（app/project/autoflow.py）照旧由平台发起，不经这里。
 """

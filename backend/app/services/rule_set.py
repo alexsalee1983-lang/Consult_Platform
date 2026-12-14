@@ -2,7 +2,7 @@
 
 - 可改的只有 knowledge/controls/health_rules_v1.yaml 里登记在 KEYS 的数值项；文件值是缺省，页面改动叠加在上面。
 - 存储复用运行层配置的版本表（runtime_config_versions / items，键名加前缀 rule:），不新增表：
-  一次改动一个版本，必须写理由，一律进 pending，咨询业务负责人批准后生效，发起人不能批自己的；批准前旧值继续生效。
+  一次改动一个版本，必须写理由，一律进 pending，业务负责人批准后生效，发起人不能批自己的；批准前旧值继续生效。
 - 版本只有规则集 r#：文件里的 reconcile.version 为起点，每生效一次改动（含回退）加一；单项只显示“自 r# 起”。
 - 审计只记项名、新旧值哈希、版本、理由长度（runtime_config._audit），不记理由原文。
 - 生效：runtime_config.sync 追上新版本时调 refresh()，reconcile.load_rules 读取时叠加本进程的覆盖值。
@@ -387,7 +387,7 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
     if v.status != PENDING:
         raise RuleError(409, "该审批卡已处理")
     if v.requested_by == actor:
-        raise RuleError(403, "发起人不能审批自己提的改动，请由另一位咨询业务负责人审批")
+        raise RuleError(403, "发起人不能审批自己提的改动，请由另一位业务负责人审批")
     v.status, v.decided_by, v.decided_at = (APPLIED if approve else "rejected"), actor, utcnow()
     db.commit()
     runtime_config.sync(db)

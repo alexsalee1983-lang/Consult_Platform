@@ -11,7 +11,7 @@
 
 边界：
 - 开关 settings.f4_revision_mining 默认关；生产环境（APP_ENV=prod）一律不开，只在测试机、试用机虚拟数据上跑。
-- 只有项目成员能触发（非成员 404）；严格档 422（资料不出现场）；客户不同意回流（flowback_allowed=False）409。
+- 只有项目成员能触发（非成员 404）；严格保护 422（资料不出现场）；客户不同意回流（flowback_allowed=False）409。
 - 候选里的摘录先把项目代号换成【客户】，再过机密级检测，命中的整条候选丢弃只计数；摘录截断到 EXCERPT_MAX 字。
 - 审计只记交付件编号、章节数、各类差异计数、候选数和特征行数，不记正文。
 - 四期 F4②：跑完同时写改稿特征表 revision_features（app/project/revision_features.py），重挖幂等。
@@ -185,7 +185,7 @@ def mine(db: Session, user: User, project: Project, d: Deliverable) -> dict:
     if not enabled():
         raise MiningError(404, "改稿差异转候选未开启（只在测试机、试用机上开）")
     if project.tier == "strict":
-        raise MiningError(422, "严格档项目资料不出现场，不做改稿差异挖掘")
+        raise MiningError(422, "严格保护项目资料不出现场，不做改稿差异挖掘")
     if not project.flowback_allowed:
         raise MiningError(409, "客户不同意回流，不从本项目生成知识候选")
     if d.status != "signed":

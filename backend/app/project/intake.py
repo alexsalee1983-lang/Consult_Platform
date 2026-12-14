@@ -2,7 +2,7 @@
 
 新建项目三步（网页立项带 intake=true 的项目才走这套规则；命令行与旧项目不受影响）：
 1. 上传依据：合同，或先行启动时的中标通知书 / 委托函 / 建议书 / 售前沟通纪要 / 客户确认范围的邮件。
-   解析与机密级检测复用 evidence.extract_text（严格档拒收，严格档不上传合同、手填要点卡），正文经 storage.py 暂存，
+   解析与机密级检测复用 evidence.extract_text（严格保护拒收，严格保护不上传合同、手填要点卡），正文经 storage.py 暂存，
    后台任务 project.contract_card 经 agents/call.py（→ gateway）请交付项目经理 Agent 抽成要点卡（复用 A28② 的做法），
    结果过机密级检测后写进 contract_cards，随后删掉正文。依据不是合同的，整卡 provisional（先行启动 · 待合同确认），
    每个要点的出处标依据名称。
@@ -13,18 +13,18 @@
 
 关口 1 进入条件（gate1_missing）：要点卡已核对；先行启动已经部门负责人确认。未满足时阶段不自动推进出“启动”。
 六期 A104：授权关口从“开工前”移到“收第一份客户资料之前”，授权书未签回不再卡开工（不再是关口 1 进入条件）。
-授权不先行（data_missing）：附件一、附件三（严格档附件二、附件三）签署前，客户资料导入、自评回收、访谈纪要录入、摘要卡
+授权不先行（data_missing）：附件一、附件三（严格保护附件二、附件三）签署前，客户资料导入、自评回收、访谈纪要录入、摘要卡
 一律拒收，提示以“授权书未签回”开头——这条与合同是否签订无关（数据保护红线），立项依据本身不受此限；起草启动包、
 开启动会、发空白问卷与资料清单不受影响。
 
 六期 A104 签字页核验（verify_signature）：项目经理上传《客户数据授权与告知书》签字页（文字版），机密级检测后正文经
 agents/call.py 请咨询协调 Agent 只回答签字、日期、档位、项目四项；程序按回答逐项判定（日期不晚于今天、档位与项目一致），
 全过则按本项目档位把必签的授权登记为已签（关口变绿），不过给出原因（原因由程序按项判定生成，不转述模型原文）。
-签字页文件与正文都不保存。严格档签字页不上传（资料不出现场），照旧手工登记授权台账。
+签字页文件与正文都不保存。严格保护签字页不上传（资料不出现场），照旧手工登记授权台账。
 承诺签回日期（set_promise）：授权台账追加一行 kind=sign_promise（signed_on 存承诺日期，不算授权种类）；
 未签回且承诺日期在一天内或已过的，“我的任务”给项目经理出提醒卡（auth_signback，过期为今天必须），签回即收卡。
 
-先行启动：立项时勾选，部门负责人（咨询业务负责人角色，且不是本项目的项目经理）一键确认；全程提示“先行启动第 N 天 · 合同未签”，
+先行启动：立项时勾选，部门负责人（业务负责人角色，且不是本项目的项目经理）一键确认；全程提示“先行启动第 N 天 · 合同未签”，
 满 EARLY_START_ESCALATE_DAYS 天未签标 overdue（待我处理升级提醒部门负责人）。合同到达：上传合同抽出正式卡后逐字段与临时卡比对，
 一致的自动转为已核对；不一致的标“待与客户澄清”，范围、交付件、验收标准有变化的发确认卡，D1 已写的章标“需更新”。
 合同未签不能签署 D8、不能登记验收（结项）。
@@ -96,7 +96,7 @@ CONTRACT_BASES = ("contract", "supplement")
 SOURCE_GROUPS = (("contract", CONTRACT_BASES), ("proposal", ("proposal",)), ("presales", ("presales",)))
 DECISIONS = {"contract": "以合同为准", "include": "纳入范围", "client": "交客户在启动会上确认"}
 
-AUTH_KINDS = {"annex3": "附件三合同条款", "annex1": "附件一（标准档）", "annex2": "附件二（严格档）",
+AUTH_KINDS = {"annex3": "附件三合同条款", "annex1": "附件一（标准保护）", "annex2": "附件二（严格保护）",
               "deid_consent": "去标识经验积累同意（X.4）", "strict_switch": "中途转严格处理通知",
               "deletion_request": "删除请求"}
 AUTH_STATUS = {"signed": "已签", "withdrawn": "已撤回"}
@@ -116,14 +116,15 @@ SIGN_TASK = """
 只输出一个 JSON 对象，键固定为：
 - signed：页上能看到客户签字或盖章为 true，否则 false；
 - signed_on：签署日期，格式 YYYY-MM-DD，看不到填空字符串；
-- tier：签字页勾选或写明的档位，只填“标准档”或“严格档”，看不出填空字符串；
+- tier：签字页勾选或写明的档位，只填“标准保护”或“严格保护”，看不出填空字符串；
 - project_match：签字页写的项目（代号或名称）与给出的项目一致为 true，否则 false。
 不要输出其他键，不要复述签字人姓名和联系方式。
 """
 
 # 五期 A78：是否参与经验积累只读授权台账（去标识经验积累同意，同步 flowback_allowed），卡上不另填
 EXPERIENCE_OF = {"signed": "客户已签去标识经验积累同意（X.4）", "withdrawn": "客户已撤回去标识经验积累同意"}
-TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
+TIER_NAMES = {"standard": "标准保护", "strict": "严格保护"}
+LEGACY_TIER_NAMES = {"标准档": "标准保护", "标准数据档": "标准保护", "严格档": "严格保护", "严格数据档": "严格保护"}
 CHANGE_KEYS = (*SCOPE_KEYS, "requirements", "confidentiality")   # 新版本与已核对卡不一致发确认卡的要点
 
 TASK = """
@@ -223,7 +224,7 @@ def experience_field(db: Session, p: Project) -> dict:
 
 
 def card_tier(card: ContractCard | None) -> str | None:
-    """要点卡写的档位：只写严格档 → strict，只写标准档 → standard，没写或两个都提到 → None（交 A40 K-06 与人判断）。"""
+    """要点卡写的档位：只写严格保护 → strict，只写标准保护 → standard，没写或两个都提到 → None（交 A40 K-06 与人判断）。"""
     value = str(((card.fields or {}).get("tier") or {}).get("value", "")) if card is not None else ""
     strict, standard = "严格" in value, "标准" in value
     return "strict" if strict and not standard else "standard" if standard and not strict else None
@@ -254,8 +255,8 @@ def data_missing(db: Session, p: Project) -> list[str]:
 
 def data_refusal(db: Session, p: Project) -> str:
     """不能导入客户资料时的提示；可以导入返回空串。"""
-    if tier_conflict(db, p) == "strict":          # 五期 A78（红线 5）：卡写严格档、项目按标准档，确认前不收资料
-        return ("合同要点卡写的是严格档，项目却按标准档立项；档位确认卡处理并改按严格档立项、"
+    if tier_conflict(db, p) == "strict":          # 五期 A78（红线 5）：卡写严格保护、项目按标准保护，确认前不收资料
+        return ("合同要点卡写的是严格保护，项目却按标准保护立项；档位确认卡处理并改按严格保护立项、"
                 "或补充协议更正要点卡之前，客户资料暂不能导入")
     missing = data_missing(db, p)
     if not missing:
@@ -657,7 +658,7 @@ def _job(payload: dict, ctx: jobs.JobContext) -> None:
 # ---- 第二步：核对要点卡 ----
 
 def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) -> ContractCard:
-    """保存要点卡。没有卡时新建手填卡（严格档、或没有依据文件）；已核对的卡不改。
+    """保存要点卡。没有卡时新建手填卡（严格保护、或没有依据文件）；已核对的卡不改。
     六期 #1296：checked=True 时只有内容没改过的低置信要点必须标状态，其余没标的按有内容“已核对”、没内容“合同未写明”补齐。"""
     from .quality import qualification_matches
 
@@ -734,7 +735,7 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
 
 
 def after_checked(db: Session, user: User, p: Project, card: ContractCard) -> None:
-    """五期 A78：要点卡核对完成后——档位与项目不一致发范围确认卡（不自动改档，推荐保住严格档）；
+    """五期 A78：要点卡核对完成后——档位与项目不一致发范围确认卡（不自动改档，推荐保住严格保护）；
     保密条款按行转定制项（客户书面要求层，同 D1 客户要求栏）。会提交。"""
     from . import customizations, loops
 
@@ -742,9 +743,9 @@ def after_checked(db: Session, user: User, p: Project, card: ContractCard) -> No
     if t is not None and t != p.tier:
         card_name, proj_name = TIER_NAMES[t], TIER_NAMES.get(p.tier, p.tier)
         if t == "strict":
-            options = ["项目改按严格档（立项设置改档位、签附件二，资料不出客户现场）", "维持标准档，补充协议更正要点卡档位"]
+            options = ["项目改按严格保护（立项设置改档位、签附件二，资料不出客户现场）", "维持标准保护，补充协议更正要点卡档位"]
         else:
-            options = ["维持严格档，补充协议更正要点卡档位", "项目改按标准档（放宽档位，须客户书面确认并经负责人同意）"]
+            options = ["维持严格保护，补充协议更正要点卡档位", "项目改按标准保护（放宽档位，须客户书面确认并经负责人同意）"]
         loops.platform_card(db, p, "范围确认", f"tier:{card.version}",
                             f"合同要点卡档位（{card_name}）与项目档位（{proj_name}）不一致", options,
                             recommendation="A", reason="档位决定资料能否离开客户现场（数据保护红线），平台不自动改档",
@@ -764,7 +765,7 @@ def record_auth(db: Session, user: User, p: Project, kind: str, status: str, ver
     if kind not in AUTH_KINDS:
         raise IntakeError(422, "授权类型只能是：" + "、".join(AUTH_KINDS.values()))
     if (kind == "annex1" and p.tier == "strict") or (kind == "annex2" and p.tier != "strict"):
-        raise IntakeError(422, "附件一用于标准档，附件二用于严格档")
+        raise IntakeError(422, "附件一用于标准保护，附件二用于严格保护")
     if status not in AUTH_STATUS:
         raise IntakeError(422, "状态只能是已签或已撤回")
     version = " ".join(version.split())[:32]
@@ -810,6 +811,7 @@ def _sign_reasons(p: Project, data: dict | None, today: date) -> tuple[list[str]
             reasons.append("签署日期晚于今天")
             signed_on = None
     tier = str(data.get("tier") or "")
+    tier = LEGACY_TIER_NAMES.get(tier, tier)      # A194：已签回的旧版签字页印的是“标准档/严格档”，照认
     expect = TIER_NAMES.get(p.tier, p.tier)
     if tier != expect:
         reasons.append(f"签字页档位（{tier if tier in TIER_NAMES.values() else '未写明'}）与项目档位（{expect}）不一致")
@@ -825,7 +827,7 @@ def verify_signature(db: Session, user: User, p: Project, filename: str, data: b
     if not p.intake:
         raise IntakeError(409, "本项目不是按新立项流程建的，没有授权台账")
     if p.tier == "strict":
-        raise IntakeError(422, "严格档签字页留在客户现场，不上传；请在授权台账手工登记附件二、附件三的签署")
+        raise IntakeError(422, "严格保护签字页留在客户现场，不上传；请在授权台账手工登记附件二、附件三的签署")
     try:
         text = evidence.extract_text(db, user, p, filename, data, action=action, label="签字页",
                                      kinds=SIGN_KINDS, kinds_msg=SIGN_KINDS_MSG)
@@ -899,7 +901,7 @@ def signback_reminders(db: Session, project_ids: set[int], today: date | None = 
 
 # ---- 先行启动 ----
 
-NOT_LEAD = "先行启动须由部门负责人（咨询业务负责人角色）确认"
+NOT_LEAD = "先行启动须由部门负责人（业务负责人角色）确认"
 SELF_APPROVE = "你是本项目项目经理，需另一位负责人确认"
 
 
@@ -914,7 +916,7 @@ def early_start_blocked(db: Session, user: User, p: Project) -> str | None:
 
 
 def approve_early_start(db: Session, user: User, p: Project) -> Project:
-    """部门负责人一键确认先行启动：须持咨询业务负责人角色，且不是本项目的项目经理（不签合同就投入人力，须由人担责）。"""
+    """部门负责人一键确认先行启动：须持业务负责人角色，且不是本项目的项目经理（不签合同就投入人力，须由人担责）。"""
     action = "project.early_start.approve"
     if why := early_start_blocked(db, user, p):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
@@ -932,7 +934,7 @@ def approve_early_start(db: Session, user: User, p: Project) -> Project:
 
 
 def pending_early_starts(db: Session, user: User) -> list[dict]:
-    """待部门负责人确认或合同超期未签的先行启动项目（只给咨询业务负责人看，只含元数据）。"""
+    """待部门负责人确认或合同超期未签的先行启动项目（只给业务负责人看，只含元数据）。"""
     rows = db.scalars(select(Project).where(Project.early_start_on.is_not(None), Project.deleted_at.is_(None))
                       .order_by(Project.early_start_on))
     out = []

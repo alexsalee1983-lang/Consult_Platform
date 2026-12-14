@@ -4,7 +4,7 @@
 - 清单项：产品配置 inputs.materials（编号用配置 id，没有时按资料名派生 M-xxxxxxxx，与 A107 Excel 隐藏编号同一规则）；
   已签 D1 的“客户配合事项”资料清单是双方确认的，以它为准（利旧 A58 / A81 d2pack.d1_cooperation）。
 - 状态只五种：未提供、已收未传、已入库、替代 / 不适用、被拦截退回（models/material.py）。
-- 拖入多份：先查 A104 授权关口与严格档（整批拒绝），再逐份走 evidence.upload_document（机密级检测、对象存储、
+- 拖入多份：先查 A104 授权关口与严格保护（整批拒绝），再逐份走 evidence.upload_document（机密级检测、对象存储、
   解析任务、去重全部利旧），按文件名里的隐藏编号、再按资料名挂清单项；被 guard 拦下的不保存文件，挂上的项记“被拦截退回”。
 - 审计只记编号、数量与类别，不记文件名和原文（红线 4）。
 
@@ -190,7 +190,7 @@ def required_open(db: Session, project: Project) -> int:
 
 
 def refusal(db: Session, project: Project) -> str:
-    """不能导入客户资料的原因（A104 授权关口、严格档）；能导入为空串。界面据此灰掉入口。"""
+    """不能导入客户资料的原因（A104 授权关口、严格保护）；能导入为空串。界面据此灰掉入口。"""
     if project.tier == "strict":
         return evidence.STRICT_REFUSAL
     from . import intake
@@ -198,7 +198,7 @@ def refusal(db: Session, project: Project) -> str:
 
 
 def intake_files(db: Session, user: User, project: Project, files: list[tuple[str, bytes, str]]) -> dict:
-    """拖入多份客户资料。files：[(文件名, 内容, content_type)]。逐份返回结果；授权未签回或严格档整批拒绝。"""
+    """拖入多份客户资料。files：[(文件名, 内容, content_type)]。逐份返回结果；授权未签回或严格保护整批拒绝。"""
     action = "project.material_intake"
     if not files:
         raise MaterialError(422, "没有选择文件")

@@ -1003,5 +1003,5 @@ def kb_draft(args: argparse.Namespace) -> int:
         print(f"  {p.name}" + (f"  待核引用 {len(todo)} 处：{'、'.join(todo[:5])}" if todo else ""))
     if report.pending:
         print(f"{len(report.pending)} 条有待核引用（库里没有对应的依据原文）：先 kb-source-split 切条入库原文，或改正引用，否则不能提交审核。")
-    print("这些只是草稿文件：专家逐条修改核对后，用 kb-import 导入，再经双人审核发布。")
+    print("这些只是草稿文件：专家逐条修改核对后，用 kb-import 导入，再经双人审核后发布。")
     return 0

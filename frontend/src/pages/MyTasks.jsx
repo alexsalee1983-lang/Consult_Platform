@@ -420,7 +420,7 @@ function NextMeetings({ today }) {
               </span>
               <span className="mw0">
                 <Link to={m.link}>{m.soon && <i className="breath" title="会议临近" />}<b>{m.project_code} {m.name}</b></Link>
-                <div className="sub mono">{m.date.slice(5)}{[m.strict && " · 严格档", m.slip_days > 0 && ` · 顺延 ${m.slip_days} 天`].filter(Boolean).join("")}</div>
+                <div className="sub mono">{m.date.slice(5)}{[m.strict && " · 严格保护", m.slip_days > 0 && ` · 顺延 ${m.slip_days} 天`].filter(Boolean).join("")}</div>
               </span>
             </li>
           ))}
@@ -608,7 +608,7 @@ export default function MyTasks() {
   const side = d.member_projects > 0;     // A174：项目成员右栏放下次会议
   const confirms = confirmByProject(inDomain).length > 0;
   const rail = side || d.week || confirms;
-  const canCreate = hasRole(user, "project_lead");   // 立项需要“咨询业务负责人”角色（与我的项目页同口径）
+  const canCreate = hasRole(user, "project_lead");   // 立项需要“业务负责人”角色（与我的项目页同口径）
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} onReturned={load} hl={t === hit}

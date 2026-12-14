@@ -182,6 +182,6 @@ def test_non_member_404_and_strict_refused(proj):
     sc = logged_in_client(app, create_user(("consultant",), {strict: "member"}))
     try:
         r = _upload(sc, strict, data)
-        assert r.status_code == 422 and "严格档" in r.json()["detail"]
+        assert r.status_code == 422 and "严格保护" in r.json()["detail"]
     finally:
         sc.__exit__(None, None, None)

@@ -24,7 +24,7 @@ from ..models import Deliverable, Project, ProjectConfig, ProjectMember, User
 from ..products import config, readiness
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")
-TIERS = {"standard": "标准档", "strict": "严格档"}
+TIERS = {"standard": "标准保护", "strict": "严格保护"}
 # 组织类型（4A v4.0 §7.2 埋点）：经验和评测按组织类型分层；可不填
 ORG_TYPES = {"central_soe": "央企", "local_soe": "地方国企", "private": "民营企业", "foreign": "外资企业",
              "government": "政府机关", "institution": "事业单位", "other": "其他"}
@@ -152,9 +152,9 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
     if not PROJECT_CODE.match(code):
         raise CreateError(422, "项目代号格式为“字母-字母或数字”，如 BANK-D、GRID-B2；只用客户代号，不写客户真实名称")
     if tier not in TIERS:
-        raise CreateError(422, "必须定档：standard 标准档或 strict 严格档")
+        raise CreateError(422, "必须定档：standard 标准保护或 strict 严格保护")
     if depth not in DEPTHS:                         # 六期 #1128 咨询档位（工序树、报价估算），与数据保护档 tier 无关
-        raise CreateError(422, "咨询档位只能选：standard（标准档）或 deep（深度档）")
+        raise CreateError(422, "咨询档位只能选：standard（标准）或 deep（深度）")
     if not 1 <= weeks <= 104:
         raise CreateError(422, "计划周数应在 1～104 之间")
     org_type = (org_type or "").strip()
@@ -163,7 +163,7 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
     if db.scalar(select(Project.id).where(Project.code == code)) is not None:
         raise CreateError(409, f"项目 {code} 已存在（代号不复用，已删除的项目也占用代号）")
     if manager is None or not manager.is_active or not roles_of(db, manager.id) & BUSINESS_ROLES:
-        raise CreateError(422, "项目经理必须是启用状态、持业务角色（顾问、咨询业务负责人、知识专家、知识管理员）的用户")
+        raise CreateError(422, "项目经理必须是启用状态、持业务角色（顾问、业务负责人、知识专家、知识管理员）的用户")
     try:
         snap = config.compose_codes(product.strip().upper(), [m.strip().upper() for m in modules], industry)
     except config.CatalogError as e:

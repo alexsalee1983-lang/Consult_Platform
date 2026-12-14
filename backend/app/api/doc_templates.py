@@ -1,11 +1,11 @@
 """六期 A168（#985）：公司模板审批（账户区 › 规则与阈值 › 公司模板）与客户模板（交付设置 › 对外格式）。
 
-GET  /api/settings/templates                    版本列表（知识管理员、咨询业务负责人；项目经理只读）
+GET  /api/settings/templates                    版本列表（知识管理员、业务负责人；项目经理只读）
 POST /api/settings/templates                    上传新版本（multipart：file、note），仅知识管理员；锁定区缺则拒收
 GET  /api/settings/templates/{vid}/trial        试导出样张（虚拟数据）
 GET  /api/settings/templates/{vid}/compare      与当前生效版逐部位对比
-POST /api/settings/templates/{vid}/approve      批准生效，仅咨询业务负责人，上传人不能自批
-POST /api/settings/templates/{vid}/reject       退回（json：reason 必填），仅咨询业务负责人
+POST /api/settings/templates/{vid}/approve      批准生效，仅业务负责人，上传人不能自批
+POST /api/settings/templates/{vid}/reject       退回（json：reason 必填），仅业务负责人
 GET    /api/projects/{code}/client-template     客户模板状态（项目成员；非成员 404）
 POST   /api/projects/{code}/client-template     上传客户模板（multipart：file），仅本项目项目经理
 DELETE /api/projects/{code}/client-template     删除客户模板，仅本项目项目经理
@@ -47,7 +47,7 @@ def _mode(db: Session, user: User, roles: set[str]) -> str:
                                                      ProjectMember.project_role == PROJECT_MANAGER).limit(1))
     if is_pm is not None:
         return "readonly"
-    raise HTTPException(403, "没有权限查看公司模板（需要知识管理员、咨询业务负责人或项目经理）")
+    raise HTTPException(403, "没有权限查看公司模板（需要知识管理员、业务负责人或项目经理）")
 
 
 def _need(roles: set[str], role: str, what: str) -> None:
@@ -83,7 +83,7 @@ def _docx(data: bytes, name: str) -> Response:
 def trial_template(vid: int, db: Session = Depends(get_db), user: User = Depends(current_user),
                    roles: set[str] = Depends(user_roles)) -> Response:
     if _mode(db, user, roles) == "readonly":
-        raise HTTPException(403, "只有知识管理员或咨询业务负责人能试导出")
+        raise HTTPException(403, "只有知识管理员或业务负责人能试导出")
     try:
         return _docx(svc.trial_export(db, user, vid), f"公司模板试导出样张-{vid}.docx")
     except svc.TemplateError as e:
@@ -103,7 +103,7 @@ def compare_template(vid: int, db: Session = Depends(get_db), user: User = Depen
 @router.post("/api/settings/templates/{vid}/approve")
 def approve_template(vid: int, db: Session = Depends(get_db), user: User = Depends(current_user),
                      roles: set[str] = Depends(user_roles)) -> dict:
-    _need(roles, PROJECT_LEAD, "咨询业务负责人")
+    _need(roles, PROJECT_LEAD, "业务负责人")
     try:
         return svc.decide(db, user, vid, True)
     except svc.TemplateError as e:
@@ -113,7 +113,7 @@ def approve_template(vid: int, db: Session = Depends(get_db), user: User = Depen
 @router.post("/api/settings/templates/{vid}/reject")
 def reject_template(vid: int, reason: str = Body(default="", embed=True), db: Session = Depends(get_db),
                     user: User = Depends(current_user), roles: set[str] = Depends(user_roles)) -> dict:
-    _need(roles, PROJECT_LEAD, "咨询业务负责人")
+    _need(roles, PROJECT_LEAD, "业务负责人")
     try:
         return svc.decide(db, user, vid, False, reason)
     except svc.TemplateError as e:

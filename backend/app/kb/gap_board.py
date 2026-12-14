@@ -2,7 +2,7 @@
 
 - 缺口：缺口池（kb_gaps，app/kb/gap_pool.py）未关闭的条目；与 B70 对账缺口（reconcile.gap_list 同一算法）按缺口键对上，
   拿到产品、行业 × 地域、产品 × 控制域格子、受益章节和排序值（紧迫度 ÷ 预估工时）。
-- 去向（流向图）：卡在人身上 = 来源确认、需人工下载、派给人的萃取题 / 征集卡；审核发布中 = 原件已上传核对中；
+- 去向（流向图）：卡在人身上 = 来源确认、需人工下载、派给人的萃取题 / 征集卡；审核中 = 原件已上传核对中；
   其余都是 Agent / 平台在补（只给数字，界面只放人要做的事）。
 - 顶部四数（负责人 12-08 定）：未补缺口 · 卡在人身上 · 本周补齐（近 7 天因入库 / 采集关闭）· 平均补齐时长（近 30 天补齐的）。
 - 清单只列卡在人身上的，按排序值从高到低；补完解锁几章 = 受益章节数，同章节还有别的未补缺口时写“离解锁还差 N 项”。
@@ -52,7 +52,7 @@ def _recon(db: Session) -> dict[str, dict[str, Any]]:
 
 
 def owner(g: KbGap) -> str:
-    """human 卡在人身上 / review 审核发布中 / agent 平台在补。"""
+    """human 卡在人身上 / review 审核中 / agent 平台在补。"""
     if g.plan in HUMAN_PLANS or (g.route in HUMAN_ROUTES and g.assignee):
         return "human"
     if g.plan == gap_pool.UPLOADED:

@@ -4,9 +4,9 @@
 
 - 中期汇报：从顾问确认过的发现取要点（briefing._finding_lines，报告此时还没客户确认，草稿发现不取）；
   方案评审：从目标方案 D5、实施路线图 D7 的真源要点取（briefing._d5_lines / _d7_lines）。
-- 报告与汇报 Agent（report-writer）经 agents/call.py 起草问答（模型只经网关），不落库：问答是汇报人的会前准备，
+- 报告与客户沟通 Agent（report-writer）经 agents/call.py 起草问答（模型只经网关），不落库：问答是汇报人的会前准备，
   人改后自用，不进客户材料。结项汇报的问答随 D8 写入，走 closing_report（A118）。
-- 没接模型（演示）问答留空；严格档不在平台起草（422）；资质边界只写差距分析、符合性初判、整改建议。
+- 没接模型（演示）问答留空；严格保护不在平台起草（422）；资质边界只写差距分析、符合性初判、整改建议。
 审计只记阶段、要点条数、问答条数，不记要点和问答原文。
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ def draft(db: Session, user: User, project: Project, stage: str) -> dict:
     if name is None:
         raise SlidesQaError(422, "只支持启动会、中期汇报、方案评审；结项汇报的问答在结项汇报材料里起草")
     if project.tier == "strict":
-        raise SlidesQaError(422, "严格档项目的汇报材料在客户现场完成，平台不起草")
+        raise SlidesQaError(422, "严格保护项目的汇报材料在客户现场完成，平台不起草")
     lines = points(db, project, stage)
     if not lines:
         need = {"kickoff": "“请您确认”清单还没有内容", "midterm": "差距分析里还没有确认过的发现"}.get(stage, "目标方案、路线图还没有内容")

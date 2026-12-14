@@ -4,7 +4,7 @@
 
 1. 只认本平台导出的本交付件：文档属性“标识”（导出时写 export.EXPORT_MARK + 导出编号）或页脚“导出编号 XXXXXXXX”，
    编号要在审计里查得到本项目、本交付件的 Word 导出记录；导出时各章版本号也从这条审计记录取（不信任文件里的内容）。
-2. 严格档一律拒收（导出的 Word 带回现场回填真名，不能再传回平台）；已签署 409；文件 ≤10MB，压缩炸弹拒收。
+2. 严格保护一律拒收（导出的 Word 带回现场回填真名，不能再传回平台）；已签署 409；文件 ≤10MB，压缩炸弹拒收。
 3. 按导出时的章节标题“序号　标题”（Heading 1）切章；{{正文}} 模板的正文结束书签之后的内容不算。
    每章转成块（标题、列表、引用、段落、表格）与导出时版本按同样规则排版出的块比较（只比文字，不比字体）；
    没改的块原样保留原 Markdown（加粗、编号、空行不丢），改过和新增的块按 Word 段落样式转回 Markdown（加粗保留）。
@@ -316,7 +316,7 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
     file_meta = {"size": len(data), "file_sha": hashlib.sha256(data).hexdigest()[:16]}
     if project.tier == "strict":
         _refuse(db, user, project, d, "strict_tier", 422,
-                "严格档项目不收回传的 Word：导出稿带回现场回填后不再进入平台，修改请在平台里按占位符写", **file_meta)
+                "严格保护项目不收回传的 Word：导出稿带回现场回填后不再进入平台，修改请在平台里按占位符写", **file_meta)
     if d.status == "signed":
         _refuse(db, user, project, d, "signed", 409, f"{d.code} 已签署，不能再修改", **file_meta)
     try:

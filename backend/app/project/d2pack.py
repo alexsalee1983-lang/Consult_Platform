@@ -10,7 +10,7 @@
 - 生成依据改了：D2 未签署时立即按新依据重新生成；已签署不动（签署版即发布版）。
 - 回传后自动收窄现场访谈：发布后现场访谈按答案池现算（agenda.build，资料和自评已答清楚的只做快速确认），
   签署版正文不改；调研助手只读这份（A59）。
-- 严格档：不收受访人称呼，排期只写角色；没有有效书面同意时写不进（deliverables 照旧拒绝），记一条 blocked 审计。
+- 严格保护：不收受访人称呼，排期只写角色；没有有效书面同意时写不进（deliverables 照旧拒绝），记一条 blocked 审计。
 审计只记章数、题数、角色数和触发规则，不记正文与依据原文。
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ def save_basis(db: Session, user: User, project: Project, focus: str, exclude: s
     if len(names) > MAX_ROLES or any(len(k) > 32 or len(v) > MAX_NAME for k, v in names.items()):
         raise D2Error(422, f"受访人最多 {MAX_ROLES} 个角色，称呼不超过 {MAX_NAME} 字")
     if names and project.tier == "strict":
-        raise D2Error(422, "严格档不填受访人称呼，排期只写角色，人员在客户现场约定")
+        raise D2Error(422, "严格保护不填受访人称呼，排期只写角色，人员在客户现场约定")
     d2 = _deliverable(project, "D2")
     if d2 is not None and d2.status == "signed":
         raise D2Error(409, "D2 已签署发布，生成依据不能再改")

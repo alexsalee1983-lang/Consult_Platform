@@ -4,7 +4,7 @@ import { delivName } from "../delivNames.js";
 
 // 六期 #1149 D14：结项汇报起草（后端 A118 closing-report 三个接口的前端）。挂在结项汇报交付件页。
 // 汇报对象（启动会回流候选）+ 时长 + 回避话题 → Agent 起草结论与预判问答（经网关，不落库）→ 人核改 → 写入四章；
-// 要点只取客户确认版差距分析与定稿方案，服务端重取；严格档在客户现场完成，平台不起草。PPT 用交付件页“导出 PPT”。
+// 要点只取客户确认版差距分析与定稿方案，服务端重取；严格保护在客户现场完成，平台不起草。PPT 用交付件页“导出 PPT”。
 const plain = (s) => String(s || "").replace(/D([1-8])/g, (_, n) => delivName(`D${n}`));
 
 export default function ClosingReport({ code, strict, onChanged }) {
@@ -46,7 +46,7 @@ export default function ClosingReport({ code, strict, onChanged }) {
   const setQa = (i, k, val) => setDr({ ...dr, qa: dr.qa.map((x, j) => (j === i ? { ...x, [k]: val } : x)) });
 
   if (strict) {
-    return <section className="pnl pad" aria-label="结项汇报起草"><div className="sub">严格档项目的结项汇报在客户现场完成，平台不起草；这里只放占位符版本。</div></section>;
+    return <section className="pnl pad" aria-label="结项汇报起草"><div className="sub">严格保护项目的结项汇报在客户现场完成，平台不起草；这里只放占位符版本。</div></section>;
   }
   return (
     <section className="pnl pad col g8" aria-label="结项汇报起草">

@@ -1,5 +1,5 @@
 // #1128：交付管理 › 变更 改咨询档位（标准 / 深度）。只有本项目项目经理能改，必须写理由，后端留审计；
-// 档位决定工序树（深度档加“验证”“月度例会”）与报价估算。规则见 backend/app/project/depth.py。
+// 档位决定工序树（深度交付加“验证”“月度例会”）与报价估算。规则见 backend/app/project/depth.py。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { blockedReason, can } from "../allowed.js";

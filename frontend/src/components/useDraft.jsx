@@ -1,6 +1,6 @@
 // 六期 A184（issue 1425）：长文本编辑的本地草稿与未保存登记。
 // const { pending, restore, discard, clear } = useDraft(key, value, base, persist)
-//   value：编辑中的值（不在编辑时传 null）；base：最后一次保存的值；persist：普通档 true、严格档 false（不落盘）
+//   value：编辑中的值（不在编辑时传 null）；base：最后一次保存的值；persist：普通档 true、严格保护 false（不落盘）
 //   编辑中且与 base 不同 → 写本机草稿并登记“未保存”；回到与 base 相同 → 清掉；保存成功或主动取消后调 clear()
 //   pending：本机有上次没保存的草稿（且本次还没改过）→ 用 <DraftNotice> 提示恢复
 import { useCallback, useEffect, useId, useRef, useState } from "react";

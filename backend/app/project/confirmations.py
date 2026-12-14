@@ -5,7 +5,7 @@ Agent 遇到需要顾问判断的事（方案取舍、来源冲突、证据不�
 处理后 Agent 再继续（暂停和继续由第 ④ 个 PR 的编排负责）。格式与 agents/roles/solution-designer.md “确认卡”一节一致。
 
 规则：
-1. 卡片所有文字过机密级检测，命中不保存。两档项目都可以发卡（严格档的卡同样只能用占位符，由 Agent 遵守公共规范）。
+1. 卡片所有文字过机密级检测，命中不保存。两档项目都可以发卡（严格保护的卡同样只能用占位符，由 Agent 遵守公共规范）。
 2. 同一个 Agent 在同一项目里重复发同一标题、仍未处理的卡，不新建，返回已有的卡（Agent 重试或重复输出时不刷屏）。
 3. 处理：选项卡可以只选选项（choice），也可以选了再补充意见；没有选项或不选时必须写意见。已处理的卡不能再处理。
 4. 审计只记项目、卡片编号、类型、Agent、处理方式，不记标题、选项和意见原文。
@@ -151,13 +151,13 @@ def create_feedback(db: Session, user: User, project: Project, d, items: list[tu
             raise ConfirmationError(422, f"{d.code} 没有第 {seq} 章")
         clean.append((seq, text))
     _guard(db, user, project, action, "\n".join(t for _, t in clean), kind=FEEDBACK_KIND)
-    if project.tier == "strict":   # 五期 A70：严格档客户意见也只收占位符版本（红线 5），审计只记命中类别
+    if project.tier == "strict":   # 五期 A70：严格保护客户意见也只收占位符版本（红线 5），审计只记命中类别
         problems = sorted({k for _, t in clean for k in summary_cards.placeholder_problems(t)})
         if problems:
             audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
                          reason="placeholder", categories=problems, kind=FEEDBACK_KIND)
             db.commit()
-            raise ConfirmationError(422, f"严格档只收占位符版本（【客户】【系统A】【人员1】），命中：{'、'.join(problems)}；没有保存")
+            raise ConfirmationError(422, f"严格保护只收占位符版本（【客户】【系统A】【人员1】），命中：{'、'.join(problems)}；没有保存")
     cards = []
     for seq, text in clean:
         c = Confirmation(project_id=project.id, kind=FEEDBACK_KIND,

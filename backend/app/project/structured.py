@@ -1,7 +1,7 @@
 """四期 A34：交付件结构化输出与程序渲染（D3 事实清单、D7 实施路线图；schema 供 A33 组件页、A36、A39 复用）。
 
 Agent 不再直接写成稿 Markdown，而是交结构化数据（真源），程序校验后渲染成固定章节的表格正文，
-再走 deliverables.write_section 的同一套规则（机密级检测、严格档占位符、来源核对、版本只追加）。
+再走 deliverables.write_section 的同一套规则（机密级检测、严格保护占位符、来源核对、版本只追加）。
 Word 导出复用 export.py 对 Markdown 表格的渲染（Word 先行）；PPT / Excel 组件由 A33 从同一真源取。
 
 校验分两级：errors（不写入，工具返回 422）、warnings（照写，返回给 Agent 和界面提示人处理）。

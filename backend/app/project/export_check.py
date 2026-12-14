@@ -3,7 +3,7 @@
 只读：导出框打开时调一次，逐项给出 ok（通过）/ warn（提示：可导出，写进修订说明并由项目经理确认）/
 block（不能导出）/ na（不适用）。全部复用已有规则，不调模型、不落库、不记审计：
 1. 资质用语与机密级：outward.check（与导出接口同一套硬规则），命中即 block；质量事件冻结导出也 block。
-2. 严格档占位符：cards.placeholder_problems（真名、IP、系统名、原话），命中 block；标准档 na。
+2. 严格保护占位符：cards.placeholder_problems（真名、IP、系统名、原话），命中 block；标准保护 na。
 3. 去标识（客户版）：正文里残留的内部批注、推断 / 依据待核实标记、项目内部成员姓名 → warn；内部版 na。
 4. 引用事实已定稿：正文引用的发现（F-xx）仍是草稿或没有证据编号 → warn（导出前人补证或在修订说明写“待客户补充证据”）。
 5. 跨文件一致：consistency.check（D4～D8 与术语表、关键数字表）有出入 → warn。
@@ -79,11 +79,11 @@ def precheck(db: Session, project: Project, d: Deliverable, edition: str = "clie
 
     if project.tier == "strict":
         bad = [seq for seq, t in texts if t and cards.placeholder_problems(t)]
-        items.append(_item("placeholder", "严格档占位符", BLOCK if bad else OK,
+        items.append(_item("placeholder", "严格保护占位符", BLOCK if bad else OK,
                            f"{_seqs(bad)}仍有真名、IP 段、系统名或原话，改为占位符后再导出" if bad
                            else "客户名、系统名、人名、IP 段全部为占位符"))
     else:
-        items.append(_item("placeholder", "严格档占位符", NA, "不适用（标准档）"))
+        items.append(_item("placeholder", "严格保护占位符", NA, "不适用（标准保护）"))
 
     if client:
         names = _member_names(db, project)

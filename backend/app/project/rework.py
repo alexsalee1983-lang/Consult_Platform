@@ -11,7 +11,7 @@
   且证据编号与本章引用相交或本章提到该事实编号）时，给 D3 发“事实更正”卡（loops.platform_card，同一处只发一次）；
   选 A 由平台把该事实陈述里的旧值改为新值，经 deliverables.write_structured 出 D3 新版本（D3 已签署的不发卡）。
 - 不满意刷新（第 8 条）：先问原因（4 类），前三类转去改事实、定制项、组件清单，只有“写得不好”才排后台任务重新起草；
-  重新起草跳过人工定稿章，经报告与汇报 Agent 改写（沿用 revise._rewrite，模型只经 agents/call.py，写入只经
+  重新起草跳过人工定稿章，经报告与客户沟通 Agent 改写（沿用 revise._rewrite，模型只经 agents/call.py，写入只经
   deliverables.write_section），生成新版本，版本差异与一键回退用已有 diff 接口和本模块 rollback；同一章连续刷新
   REFRESH_MAX 轮仍不满意转人工改写或对话整章，不无限重跑。
 审计只记编号、类别、计数，不记正文。

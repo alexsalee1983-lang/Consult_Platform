@@ -166,7 +166,7 @@ def add_member(args: argparse.Namespace) -> int:
             print(f"用户 {args.username} 已停用", file=sys.stderr)
             return 1
         if not roles_of(db, user.id) & BUSINESS_ROLES:
-            print("只有持业务角色（顾问、咨询业务负责人、知识专家、知识管理员）的用户能加入项目", file=sys.stderr)
+            print("只有持业务角色（顾问、业务负责人、知识专家、知识管理员）的用户能加入项目", file=sys.stderr)
             return 1
         m = membership(db, project.id, user.id)
         if m is not None and m.project_role == args.role:
@@ -189,7 +189,7 @@ def add_member(args: argparse.Namespace) -> int:
 
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")   # 同 app/project/configs.py
-TIERS = {"standard": "标准档", "strict": "严格档"}
+TIERS = {"standard": "标准保护", "strict": "严格保护"}
 SYSTEM_ACTORS = frozenset({"cli", "system", "platform", "agent", "worker"})   # 四期 A48：不许代批的系统账号名
 
 
@@ -279,7 +279,7 @@ def loadtest_accounts(args: argparse.Namespace) -> int:
             db.add(ProjectMember(project_id=project.id, user_id=manager.id, project_role="manager",
                                  added_by="cli"))
         elif project.deleted_at is not None or project.tier != "standard":
-            print(f"项目 {code} 已删除或不是标准档，换一个压测项目代号", file=sys.stderr)
+            print(f"项目 {code} 已删除或不是标准保护，换一个压测项目代号", file=sys.stderr)
             return 1
         for c in creds[1:]:
             u = db.scalar(select(User).where(User.username == c["username"]))

@@ -104,7 +104,7 @@ def test_system_prompt_has_common_role_and_card():
         card = runtime.project_card(db, db.merge(user), "solution-designer", "BANK-A")
     prompt = runtime.system_prompt(doc, card)
     assert prompt.index("公共规范") < prompt.index("# 角色") < prompt.index("# 项目卡（平台生成）")
-    assert "服务产品*：SOC 运营体系设计" in prompt and "数据档位*：标准档" in prompt
+    assert "服务产品*：SOC 运营体系设计" in prompt and "数据档位*：标准保护" in prompt
     assert "name: solution-designer" not in prompt  # frontmatter 不进提示
     assert card.product == "SOC" and "## 产品：SOC" in prompt and "## 产品：未就绪" not in prompt   # 二期 C1
     assert "## 产品：未就绪" in doc.body and "# 交接" in prompt and "## 新增产品" in prompt
@@ -172,7 +172,7 @@ def test_strict_project_card_has_no_deliverables():
     user = _user()
     with SessionLocal() as db:
         card = runtime.project_card(db, db.merge(user), "consultant-lead", "GRID-B")
-    assert "严格档" in card and "交付件进度" not in card and "摘要卡" in card
+    assert "严格保护" in card and "交付件进度" not in card and "摘要卡" in card
 
 
 # ---- 对话接口（模型用 MockTransport） ----
@@ -260,7 +260,7 @@ def test_strict_project_conversation_appends_strict_rules(model, client):
     conv = client.post("/api/projects/GRID-B/conversations", json={"agent_code": "consultant-lead"}).json()
     client.post(f"/api/conversations/{conv['id']}/messages", json={"message": "梳理访谈提纲"})
     system = model.requests[-1]["messages"][0]["content"]
-    assert "严格档" in system and "占位符" in system
+    assert "严格保护" in system and "占位符" in system
 
 
 def test_agents_not_ready_cannot_start_conversation(client):

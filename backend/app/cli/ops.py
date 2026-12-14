@@ -48,7 +48,7 @@ def deletion_scan(args: argparse.Namespace) -> int:
 def deletion_report(args: argparse.Namespace) -> int:
     """删除申请与删除记录（只有代号、日期、计数和回流情况）。"""
     from ..project import deletion
-    names = {"pending": "待确认", "confirmed": "执行中", "done": "已删除", "cancelled": "已撤销"}
+    names = {"pending": "待确认", "confirmed": "删除中", "done": "已删除", "cancelled": "已撤销"}
     if args.monthly:
         from ..services import ops
         with SessionLocal() as db:

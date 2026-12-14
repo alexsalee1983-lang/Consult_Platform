@@ -2,7 +2,7 @@
 
 三种方式：
 - edit    可直接改（项目经理），改动留痕；
-- change  立项后只读，只能经变更登记册改（升严格档另需客户书面同意）；
+- change  立项后只读，只能经变更登记册改（升严格保护另需客户书面同意）；
 - locked  只读，只能追加更正（签回、已外发、原件、已开的会）。
 
 后端按字段校验：PATCH /api/projects/{code} 只收 edit 字段；change / locked 字段一律 409 并指向变更登记册，
@@ -24,7 +24,7 @@ from ..core.errors import ServiceError
 
 EDIT, CHANGE, LOCKED = "edit", "change", "locked"
 MODE_NAMES = {EDIT: "可直接改", CHANGE: "立项后只读 · 经变更登记改", LOCKED: "只读 · 只能追加更正"}
-TIER_NAMES = {"standard": "标准数据档", "strict": "严格档"}
+TIER_NAMES = {"standard": "标准保护", "strict": "严格保护"}
 MAX_MILESTONE = 128
 
 
@@ -44,7 +44,7 @@ FIELDS: tuple[Field, ...] = (
     Field("code", "项目代号", CHANGE, "立项后只读，只能经变更登记改"),
     Field("client", "客户名", CHANGE, "立项后只读，只能经变更登记改"),
     Field("contract", "合同金额与付款节点", CHANGE, "立项后只读，只能经变更登记改"),
-    Field("tier", "档位", CHANGE, "立项后只读，只能经变更登记改；升严格档另需客户书面同意"),
+    Field("tier", "档位", CHANGE, "立项后只读，只能经变更登记改；升严格保护另需客户书面同意"),
     Field("scope", "范围与交付件清单", CHANGE, "立项后只读，只能经变更登记改"),
     Field("meetings", "日程与会议", EDIT, "未开的会可改；已开的会只读，纪要只能追加更正"),
     Field("signed", "签回文件、已外发记录、原件", LOCKED, "只读，只能追加更正"),

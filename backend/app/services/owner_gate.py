@@ -1,4 +1,4 @@
-"""六期 上线前 G1（#1238，总成 7.1 敏感项、知识中心定稿 §三.5）：角色授予、本体升版走咨询业务负责人审批卡。
+"""六期 上线前 G1（#1238，总成 7.1 敏感项、知识中心定稿 §三.5）：角色授予、本体升版走业务负责人审批卡。
 
 - 存储复用负责人审批卡的版本表（runtime_config_versions / items，与 rule_set 同一做法），不新增表：
   键名加前缀 role:（角色授予）/ onto:（本体升版），一张卡一个版本，status 从 pending 走到 applied / rejected；
@@ -151,7 +151,7 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
     if v.status != PENDING:
         raise GateError(409, "该审批卡已处理")
     if v.requested_by == actor:
-        raise GateError(403, "发起人不能审批自己提的改动，请由另一位咨询业务负责人审批")
+        raise GateError(403, "发起人不能审批自己提的改动，请由另一位业务负责人审批")
     if approve:
         (_apply_roles if i.key.startswith(ROLE) else _apply_ontology)(db, actor, v, i)
     v.status, v.decided_by, v.decided_at = (APPLIED if approve else REJECTED), actor, utcnow()

@@ -2,6 +2,7 @@
 // 六期 去老代码⑥（issue 924）：四期交付链左栏（环节、状态点、进度环、全景高亮）已由 A127 工序树取代，相应计算已删。
 // 只用 GET /api/projects/{code} 与 .../panorama 已有字段，纯函数，便于 node --test。
 import { delivSeg } from "./navTree.js";
+import { DELIV_STATUS } from "../api.js";
 
 const pendingCust = (c) => c.status === "proposed" || c.status === "pending_pm";
 const pendingOrder = (o) => o.status === "draft" || o.status === "agreement";   // A73 变更单：待项目经理确认 / 待补充协议
@@ -47,7 +48,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
 const BOX = {
   confirmation: (t) => ({ id: `card:${t.ref_id}`, seg: "analysis", type: "card", card_type: "确认卡", lane: "consultant", target: `drawer:card:${t.ref_id}` }),
   selfeval: (t, base) => ({ id: `selfeval:${t.ref_id}`, seg: "input", type: "selfeval", card_type: "自评包催办", lane: "consultant", target: `${base}/n2-prep?tab=survey` }),
-  deliverable_review: (t) => ({ id: `sign:${t.title.split(" ")[0]}`, seg: "output", type: "signoff", card_type: "待签署", lane: "manager", target: t.link }),
+  deliverable_review: (t) => ({ id: `sign:${t.title.split(" ")[0]}`, seg: "output", type: "signoff", card_type: DELIV_STATUS.review.label, lane: "manager", target: t.link }),
 };
 
 export function boxTodos(tasks, code, base = "") {
@@ -118,7 +119,7 @@ export function remaining(p, pano) {
     if (st === "signed") continue;
     const blocked = n.status === "blk";
     const who = st === "review" ? "签署人" : stuckOn(pano, n.id);
-    const note = blocked ? "有待确认事项" : { not_started: "未开始", drafting: "起草中", review: "待签署" }[st];
+    const note = blocked ? "有待确认事项" : DELIV_STATUS[st]?.label;
     out.push({ id: n.id, title: n.title, pct: STEP[st] ?? 0, who, note, blocked, target: n.target });
   }
   return out;

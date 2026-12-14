@@ -18,7 +18,7 @@ import { bjToday } from "../localDate.js";
 
 // 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
 // 健康不健康、在等谁。顶部一行“本项目待办 N · 逾期 M →”（待办只在“我的任务”处理，驾驶舱不列待办，54-v4 规则 7）；
-// ① 进度 = 唯一一条会议轴（节点带会议日期，点节点直达；“调整会议”去交付管理 › 计划）；② 当前节点与会前就绪度；③ 五维健康雷达；
+// ① 进度 = 唯一一条会议轴（节点带会议日期，点节点直达；“调整会议”去交付管理 › 计划）；② 当前节点与会前待办完成度；③ 五维健康雷达；
 // ④ 关键发现（差距判定分布 + 前三条）；⑤ 在等谁（等客户 / 等我们）；⑥ 团队与客户关键人（只读）；⑦ 交付件状态；⑧ 交付管理摘要。
 // 数据全用已有接口（项目、全景、主计划、/health 五灯、差距判定、成员、客户关键人）。确认卡深链（?focus=card:N）仍在右侧抽屉就地办。
 
@@ -54,6 +54,7 @@ export default function Overview({ code, focus }) {
   }, [code, track]);
   const load = useCallback(() => {
     setError(null);
+    api.cockpit(code);   // issue 1462：首屏一次取齐（左栏已发过则共用），下面各段取数共用它
     api.project(code).then(setP).catch(setError);
     loadPano();
     loadSide();
@@ -100,7 +101,7 @@ export default function Overview({ code, focus }) {
   const late = left.some((r) => r.blocked) || sched.length > 0;
   const alone = members?.length === 1;
   const card = drawer?.startsWith("drawer:card:") ? p.confirmations.find((c) => `drawer:card:${c.id}` === drawer) : null;
-  // 会前就绪度：当前关口要人做的事（交付件 + 客户资料）里已办完的件数
+  // 会前待办完成度：当前关口要人做的事（交付件 + 客户资料）里已办完的件数
   const colDel = (pano?.nodes || []).filter((n) => n.col === pano?.current && n.type === "deliverable" && n.status !== "skip");
   const ev = (pano?.nodes || []).find((n) => n.col === pano?.current && n.id === "client:evidence");
   const total = colDel.length + (ev ? 1 : 0);
@@ -117,7 +118,7 @@ export default function Overview({ code, focus }) {
 
   return (
     <>
-      <PageHeader cap={`${p.code} · ${p.service} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title="驾驶舱"
+      <PageHeader cap={`${p.code} · ${p.service} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格保护" : "标准保护"}`} title="驾驶舱"
         desc="首页只回答四件事：到哪了、现在做什么、健康不健康、在等谁">
         <span className={`u-chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </PageHeader>
@@ -173,7 +174,7 @@ export default function Overview({ code, focus }) {
         <div className="row g8"><b>② 当前：{curNode[1]} · 会前准备</b>
           {curDate && <span className="u-chip c-a">{mmdd(curDate)} · {daysTo(curDate, now) >= 0 ? `还有 ${daysTo(curDate, now)} 天` : `已过 ${-daysTo(curDate, now)} 天`}</span>}
           <span className="f1" />
-          {total > 0 && <span className="sub">会前就绪度 <b className="mono">{ready} / {total}</b></span>}
+          {total > 0 && <span className="sub">会前待办完成度 <b className="mono">{ready} / {total}</b></span>}
           <RelLink to={`${base}/${curNode[2][0][0]}`}>进入节点</RelLink>
         </div>
         {total > 0 && <svg className="bar mt6" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect className="fill-c" width={Math.round((ready / total) * 100)} height="4" /></svg>}

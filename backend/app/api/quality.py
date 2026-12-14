@@ -14,7 +14,7 @@ POST /api/projects/{code}/deliverables/{dcode}/signoff/review     五期 A83：�
 GET  /api/projects/{code}/deliverables/{dcode}/revise             一键修订状态（最近一次任务、剩余机械问题、是否转人工）
 POST /api/projects/{code}/deliverables/{dcode}/revise             一键修订（202，后台执行，最多 REVISE_MAX_ROUNDS 轮）
 POST /api/projects/{code}/deliverables/{dcode}/client-feedback    录入客户意见（每条一张确认卡）
-POST /api/projects/{code}/deliverables/{dcode}/signoff/expert     六期 #1133：深度档知识专家审阅 {decision: approve|return, comment}
+POST /api/projects/{code}/deliverables/{dcode}/signoff/expert     六期 #1133：深度交付知识专家审阅 {decision: approve|return, comment}
 POST /api/projects/{code}/deliverables/{dcode}/signoff/merged     核对与签署合并（D3 门禁 0 问题，项目经理）
 GET  /api/deliverables/batch-sign                                本人任经理的项目里待签的 D3 及能否签
 POST /api/deliverables/batch-sign                                批量签（逐份判、逐份审计）
@@ -27,7 +27,7 @@ GET  /api/projects/{code}/deliverables/{dcode}/basis              签署锁定�
 POST /api/projects/{code}/deliverables/{dcode}/correction         项目经理一键生成更正版 / 增量版草稿（只改受影响段落）
 GET  /api/projects/{code}/baseline                                基线交付包：包版本、合并依据清单、各交付件状态
 签署接口另按写签分离阻断（对客户交付件按章判断：起草人、最后修改人的章未经另一位项目经理复核不能签，403）。
-严格档 422。规则见 app/project/quality.py、app/project/revise.py。
+严格保护 422。规则见 app/project/quality.py、app/project/revise.py。
 """
 from datetime import datetime
 
@@ -123,8 +123,8 @@ class SignOffState(BaseModel):
     defaulted: int = 0                # 按推荐一键处理（按默认写法）的卡数，签署时给项目经理看
     defaulted_sections: list[int] = []  # 这些卡关联的章
     submitted_by: str = ""            # 最近一次提交人；platform = 平台自动提交
-    # 六期 #1133 深度档知识专家审阅
-    expert_required: bool = False     # 本件签署前须知识专家审阅（深度档对客户交付件）
+    # 六期 #1133 深度交付知识专家审阅
+    expert_required: bool = False     # 本件签署前须知识专家审阅（深度交付的对客户交付件）
     expert_block: str = ""            # 还没审阅通过的原因；空 = 不需要或已通过
     can_expert_review: bool = False   # 当前用户现在可以审阅
 
@@ -300,7 +300,7 @@ class ExpertReviewIn(BaseModel):
 @router.post("/{code}/deliverables/{dcode}/signoff/expert", response_model=SignOffState)
 def signoff_expert(code: str, dcode: str, body: ExpertReviewIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)):
-    """六期 #1133：深度档知识专家审阅（approve 通过 / return 驳回回起草，驳回必须写理由）。"""
+    """六期 #1133：深度交付知识专家审阅（approve 通过 / return 驳回回起草，驳回必须写理由）。"""
     p, d = _load(db, code, dcode, user)
     try:
         svc.expert_review(db, user, p, d, body.decision, body.comment)

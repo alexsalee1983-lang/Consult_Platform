@@ -189,7 +189,7 @@ export default function Evidence({ code, strict, items, onChange, only }) {
           send={(file, onProgress) => api.uploadDocument(code, file, "", onProgress)}
           onDone={() => onChange()} doneText={(ev) => `编号 ${ev.code}，正在后台解析`} />
       )}
-      {strict && <div className="sub">严格档：资料不出客户现场，平台不收客户资料和纪要，只收去标识摘要卡。</div>}
+      {strict && <div className="sub">严格保护：资料不出客户现场，平台不收客户资料和纪要，只收去标识摘要卡。</div>}
       {msg && <div className={`${msg.err ? "err sub" : "sub"}${msg.ok ? " tx-ok" : ""}`}>{msg.err || msg.ok}</div>}
       {mode === "note" && (
         <NoteForm code={code} onCancel={() => setMode(null)}
