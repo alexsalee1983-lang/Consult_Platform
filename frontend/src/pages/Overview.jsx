@@ -54,6 +54,7 @@ export default function Overview({ code, focus }) {
   }, [code, track]);
   const load = useCallback(() => {
     setError(null);
+    api.cockpit(code);   // issue 1462：首屏一次取齐（左栏已发过则共用），下面各段取数共用它
     api.project(code).then(setP).catch(setError);
     loadPano();
     loadSide();

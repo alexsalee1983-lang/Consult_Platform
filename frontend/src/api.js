@@ -107,6 +107,36 @@ function briefMyTasks() {
     ? follow(live("/api/my-tasks"), signal) : request("/api/my-tasks?brief=true", { signal })));
 }
 
+// issue 1462（A183 续）：驾驶舱首屏一次取齐。各段写进上面的共用表（路径同单独取），
+// 驾驶舱、项目栏、左栏照常调各自接口即共用这一份；某段出错或整个聚合失败，该段改取原接口（A157 卡片重试口径不变）。
+// 聚合请求不随调用方取消：其他组件可能正等着其中的段
+const COCKPIT_PARTS = {
+  project: "", members: "/members", pm: "/pm", health: "/health", panorama: "/panorama",
+  customizations: "/customizations", analysis_desk: "/analysis-desk", change_orders: "/change-orders",
+  revision_instructions: "/revision-instructions", kb_line: "/kb-line", kb_precheck: "/kb-precheck",
+  gap_judgement: "/gap-judgement?all=true", key_persons: "/key-persons",
+};
+
+function prefetchCockpit(code) {
+  const base = `/api/projects/${encodeURIComponent(code)}`;
+  const parts = Object.entries(COCKPIT_PARTS).filter(([, sub]) => !live(base + sub));
+  if (!parts.length || live(`${base}/cockpit`)) return;
+  const at = Date.now();
+  const all = send(`${base}/cockpit`).catch(() => null);   // 整个失败：各段改取原接口
+  shared.set(`${base}/cockpit`, { path: `${base}/cockpit`, at, n: 1, done: false, ctl: new AbortController(), p: all });
+  for (const [name, sub] of parts) {
+    const path = base + sub;
+    const entry = { path, at, n: 0, done: false, ctl: new AbortController() };
+    entry.p = all.then((r) => (r?.sections && name in r.sections ? r.sections[name] : send(path, { signal: entry.ctl.signal })))
+      .then((d) => { entry.done = true; return d; }, (err) => {
+        if (shared.get(path) === entry) shared.delete(path);
+        throw err;
+      });
+    entry.p.catch(() => {});   // 可忽略：各等待方自己另接
+    shared.set(path, entry);
+  }
+}
+
 async function send(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   if (UNSAFE.has(method)) dropShared();
@@ -378,6 +408,7 @@ export const api = {
   earlyStarts: () => request("/api/early-starts"),
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
   assessment: (code) => request(`/api/projects/${encodeURIComponent(code)}/assessment`),
+  cockpit: prefetchCockpit,   // issue 1462：驾驶舱首屏聚合，只预取进共用表，不返回数据
   panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 多出“Agent 运行”一行
     request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有

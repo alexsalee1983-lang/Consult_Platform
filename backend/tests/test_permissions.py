@@ -41,6 +41,9 @@ MATRIX = [
     # Agent 运行记录接口（/api/agent-activity/*）六期 #910 清单 5 已删除，一律 404
     (("GET", "/api/projects/BANK-A/panorama?runs=1", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/panorama?runs=1", None), (404, 404, 403, 403, 403)),
+    # 驾驶舱首屏聚合（六期 A183 续）：同项目可见性，成员 200、非成员 404
+    (("GET", "/api/projects/BANK-A/cockpit", None),     (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/cockpit", None),     (404, 404, 403, 403, 403)),
     (("GET", "/api/agent-activity/knowledge", None),    (404, 404, 404, 404, 404)),
     (("POST", "/api/agent-activity/knowledge/jobs/999999/retry", None), (404, 404, 404, 404, 404)),
     (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),
