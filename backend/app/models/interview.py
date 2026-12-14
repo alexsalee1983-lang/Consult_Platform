@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, utcnow
@@ -18,6 +18,7 @@ class InterviewSchedule(Base):
     auto: Mapped[list] = mapped_column(JSON, default=list)
     sessions: Mapped[list] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(16), default="draft")
+    rev: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # A199：保存修订号，每次保存加 1
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sent_by: Mapped[str] = mapped_column(String(64), default="")

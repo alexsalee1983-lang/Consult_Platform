@@ -24,7 +24,7 @@ export default function D2Pack({ code, tick, onChanged }) {
     setError("");
     setOk("");
     try {
-      const x = await api.putD2Basis(code, form);
+      const x = await api.putD2Basis(code, { ...form, base_rev: st.basis.rev });
       setSt(x);
       setOk("已保存；启动包已签署时已按新依据重新生成");
       await onChanged?.();

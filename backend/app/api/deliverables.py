@@ -92,6 +92,7 @@ class FormIn(BaseModel):
 
 class OutlineIn(BaseModel):
     titles: list[str] = Field(min_length=1, max_length=svc.MAX_SECTIONS)
+    base_rev: int | None = None        # A199：上次读到的交付件 revision，不一致返回 409
 
 
 class SectionIn(BaseModel):
@@ -355,7 +356,7 @@ def put_outline(code: str, dcode: str, body: OutlineIn, db: Session = Depends(ge
     p, d = _load(db, code, dcode, user)
     _no_manual_d2(d)
     try:
-        d = svc.set_outline(db, user, p, d, body.titles)
+        d = svc.set_outline(db, user, p, d, body.titles, base_rev=body.base_rev)
     except svc.DeliverableError as e:
         _raise(e)
     return _detail(db, d)

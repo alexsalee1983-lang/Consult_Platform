@@ -727,7 +727,7 @@ export default function Deliverable({ code, dcode }) {
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
-            onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
+            onOutline={async (titles) => { await api.putOutline(code, dcode, titles, d.revision); await load(); }} />
           {dcode === "D8" && editable && <ClosingReport code={code} strict={strict} onChanged={load} />}
           {/* 六期 A163 CS15：“现在要你做”与目录常驻，档案、依据、文件、评审等次要面板默认收起 */}
           <details className="pnl pad" aria-label="更多资料">

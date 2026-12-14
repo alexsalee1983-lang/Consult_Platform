@@ -66,7 +66,7 @@ export default function InterviewPlan({ code, view }) {
     });
   };
   const save = () => run(async () => {
-    const r = await api.interviewSave(code, { sessions: sorted(work), auto });
+    const r = await api.interviewSave(code, { sessions: sorted(work), auto, base_rev: saved ? saved.rev : 0 });
     setAuto(null);
     adopt(r);
     const c = r.changes || {};

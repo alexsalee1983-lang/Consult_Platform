@@ -37,7 +37,7 @@ from . import cards
 from . import evidence as evidence_svc
 from . import judgment
 from . import provenance
-from ..core.errors import ServiceError
+from ..core.errors import ServiceError, check_rev
 
 MAX_SECTIONS = 50
 MAX_TITLE = 200
@@ -167,11 +167,12 @@ def _touch(d: Deliverable, user: User) -> None:
 
 
 def set_outline(db: Session, user: User, project: Project, d: Deliverable, titles: list[str],
-                agent_code: str = "") -> Deliverable:
+                agent_code: str = "", base_rev: int | None = None) -> Deliverable:
     """设置大纲：titles 是完整的章节标题列表（按顺序）。已有的章按位置改标题，多出的新建；
     缩短大纲时，被去掉的章必须还没有正文（有正文的章不能从大纲里删，避免丢版本）。"""
     action = "deliverable.outline"
     _check_writable(db, user, project, d, action)
+    check_rev("大纲", d.revision, base_rev)   # A199：交付件 revision 每次写入加 1，旧页面不静默覆盖
     if any(not isinstance(t, str) for t in titles):   # 防止对象被 str() 成 Python 写法写进标题（测试 #34）
         raise DeliverableError(422, "sections 只能是章节标题字符串列表，例如 [\"现状梳理\", \"差距分析\"]")
     titles = [t.strip() for t in titles]
