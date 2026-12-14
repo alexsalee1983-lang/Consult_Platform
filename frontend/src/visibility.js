@@ -19,7 +19,13 @@ const RULES = {
   rules: (u, r) => (r.lead ? "approve" : r.kbAdmin ? "propose" : r.pm ? "read" : false),  // 项目经理只读
   indicators: (u, r) => (r.lead ? "read" : false),
   quality: (u, r) => (r.lead ? "edit" : false),
-  kbOps: (u, r) => (r.kbAdmin ? "edit" : false),
+  kbOps: (u, r) => (r.kbAdmin ? "edit" : false),                                       // 左栏“知识运营”入口
+  // 六期 A189：知识运营各页签与知识卡片页也进这张表，路由守卫（auth.jsx RequirePage）与页签都查它
+  kbSources: (u, r) => (r.kbAdmin || r.expert ? "edit" : false),
+  kbBatches: (u, r) => (r.kbAdmin ? "edit" : false),
+  kbPoison: (u, r) => (r.kbAdmin || r.lead ? "edit" : r.expert ? "report" : false),     // 专家只报告疑似投毒；顾问不可见
+  kbMetrics: (u, r) => (r.kbAdmin ? "read" : false),
+  kbReview: (u, r) => (r.kbAdmin || r.expert ? "edit" : false),                         // 单版本审阅、专家认可、槽位认可
   platform: (u, r) => (r.sysAdmin ? "edit" : false),
   audit: (u, r) => (r.auditor ? "read" : false),
 };

@@ -3,7 +3,7 @@ import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
-import { useAuth } from "../auth.jsx";
+import { NoPermission, useAuth } from "../auth.jsx";
 import { Loading, LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
@@ -306,11 +306,7 @@ export default function SettingsRules() {
   useEffect(() => { load(); }, [load]);
 
   if (denied) {
-    return (
-      <section className="pnl pad" aria-label="无权限">
-        <h1 className="h1">只有项目经理（只读）、知识管理员、咨询业务负责人能使用这个页面</h1>
-      </section>
-    );
+    return <NoPermission title="只有项目经理（只读）、知识管理员、咨询业务负责人能使用这个页面" />;
   }
   const items = (view?.items || []).filter((i) => i.group !== "delivery");
   const propose = !!view?.can_propose;

@@ -6,7 +6,7 @@ import { fmtTime } from "../localDate.js";
 
 // 入库批次（三期 B18①；#978 改为只看结果与重跑）：资料仓同步后由定时任务自动导入（scripts/kb_acquire_sync.sh），
 // 这里列出切条、导入、起草、评测、依据核对等批次的结果；失败的页面批次可重跑，手动发起降为兜底。
-// 路由上由 RequireKbAdmin 守卫（只限知识管理员）。列表有排队中、运行中的批次时每 15 秒刷新一次。
+// 路由上由 RequirePage page="kbBatches" 守卫（只限知识管理员）。列表有排队中、运行中的批次时每 15 秒刷新一次。
 const STATUS = {
   queued: ["排队中", "c-n"],
   running: ["运行中", "c-c"],
