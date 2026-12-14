@@ -1136,6 +1136,12 @@ export const TIER = {
   standard: { label: "标准保护", cls: "c-c" },
   strict: { label: "严格保护", cls: "c-v" },
 };
+export const DELIV_STATUS = {
+  signed: { label: "已签署", cls: "c-g" },
+  review: { label: "待签署", cls: "c-a" },
+  drafting: { label: "起草中", cls: "c-c" },
+  not_started: { label: "未开始", cls: "c-n" },
+};
 export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-a", 入库确认: "c-a", 范围确认: "c-a", 知识不足: "c-a" };   // A161：确认卡都是“等你确认”，一律琥珀;
 export const EVIDENCE_STATUS = {
   received: { label: "待解析", cls: "c-a" }, parsed: { label: "已解析", cls: "c-g" },

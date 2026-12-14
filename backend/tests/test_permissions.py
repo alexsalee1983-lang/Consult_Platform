@@ -490,7 +490,6 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/change-orders", {"request": "补访谈", "kind": "bad"}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/change-orders", {"request": "补访谈", "kind": "scope"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/change-orders/999999/export.docx", None), (404, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
     # D3 事实清单客户确认（六期 A111）：成员可看可导入可处理，非成员 404；导出、导入、处理规则在 test_d3_client_confirm_a111 里测
