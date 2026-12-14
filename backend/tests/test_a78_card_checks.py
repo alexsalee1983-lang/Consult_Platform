@@ -124,7 +124,7 @@ def test_card_strict_project_standard_raises_card_and_refuses_data(lead):
         assert p.tier == "standard"                                         # 不自动改档
         cards = [c for c in _cards(db, p) if c.subject.startswith("tier:")]
         assert len(cards) == 1 and cards[0].kind == "范围确认" and cards[0].status == "open"
-        assert "严格档" in cards[0].options["ABCDEF".index(cards[0].recommendation)]["text"]
+        assert "严格保护" in cards[0].options["ABCDEF".index(cards[0].recommendation)]["text"]
         assert "严格档" in intake.data_refusal(db, p)                        # 确认前不收客户资料
         assert any("档位" in m for m in intake.gate1_missing(db, p))
 
