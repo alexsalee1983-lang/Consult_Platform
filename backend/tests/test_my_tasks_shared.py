@@ -29,5 +29,5 @@ def test_shared_reads_once_per_request_regardless_of_expert_count(monkeypatch):
         assert c.get("/api/my-tasks").status_code == 200
         assert calls == {"signoff": 1, "usage": 1, "load": 0}, calls
         assert c.get("/api/my-tasks").status_code == 200
-    assert calls == {"signoff": 2, "usage": 2, "load": 0}, calls
+    assert calls == {"signoff": 1, "usage": 1, "load": 0}, calls   # 六期 A195：第二次只读待办表，不再重算
     assert mt._SHARED.get() is None                        # 请求结束即丢弃，不跨请求缓存

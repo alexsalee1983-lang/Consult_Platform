@@ -119,8 +119,14 @@ def _index() -> list[dict[str, Any]]:
     return list(json.loads(storage.get(COMPANY_AREA, INDEX_KEY).decode("utf-8")))
 
 
+TASKS_DEP = "ext:company_templates"   # 六期 A195：索引在对象存储，待办表靠这个名字判断审批卡过期
+
+
 def _save_index(items: list[dict[str, Any]]) -> None:
+    from . import task_store
+
     storage.put(COMPANY_AREA, INDEX_KEY, json.dumps(items, ensure_ascii=False).encode("utf-8"), "application/json")
+    task_store.bump({TASKS_DEP})
 
 
 def _out(v: dict[str, Any]) -> dict[str, Any]:
