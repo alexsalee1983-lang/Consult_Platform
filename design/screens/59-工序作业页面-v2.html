@@ -1,0 +1,1748 @@
+<!doctype html>
+<!--
+  59 · 工序作业页面 v2（演示稿）
+  对应文档：docs/工序作业设计-v2.md（负责人 2026-12-14 定稿）；替换 design/screens/58-作业节点页面规格-v1.html（58 只作对照）。
+  风格基线：design/screens/57-首页与品牌-v3.html（CSS 变量、字体、卡片、图表画法照抄；颜色只用 57 :root 里的令牌，对应 frontend/src/theme.css）。
+  日期：2026-12-14
+  虚拟数据声明：本稿全部为虚拟客户 BANK-A 的演示数据，人名、部门、编号、日期均为虚构，不含任何真实客户信息。
+  结构：每个页面一个 <section class="page" data-page="p59-…">；CSS 只在本 <style>，JS 只在文末 <script>，全局函数均以 p59 开头，便于并入全平台演示 v5。
+  按钮不做真实逻辑，点了只弹提示说明会发生什么。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>59 · 工序作业页面 v2 · 安全咨询 Agent 平台</title>
+<style>
+/* ===== 令牌：逐字照抄 57 稿 :root（= theme.css 暗色版 + 57 统一方案非颜色令牌）；:root 之外不写颜色字面量 ===== */
+:root {
+  --obs: #0a0d12; --s1: #10151c; --s2: #161d27; --s3: #1d2633;
+  --ln: #232d3b; --ln2: #2e3a4b;
+  --tx: #e6ebf2; --tx2: #a3aebe; --tx3: #838fa2;
+  --amber: #f5a524; --amber-d: rgba(245,165,36,.12); --amber-l: rgba(245,165,36,.4); --amber-2: #c9781a;
+  --crim: #f0454f; --crim-d: rgba(240,69,79,.13);
+  --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
+  --ok: #3dd68c; --ok-d: rgba(61,214,140,.12);
+  --vio: #b49cff; --vio-d: rgba(180,156,255,.12);
+  --glow: #122030; --shadow: rgba(0,0,0,.45);
+  --paper: #f5f3ee; --paper-tx: #1d2127; --paper-tx2: #5a6270;
+  --paper-ln: #dcd7cd; --paper-th: #ebe7df; --paper-ac: #0e7490;
+  --brand: #5b7cfa;
+  --fs-1: 28px; --fs-2: 21px; --fs-3: 16px; --fs-4: 14px; --fs-5: 13px; --fs-6: 12px; --r-1: 6px; --r-2: 10px;
+  --r-3: 14px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --fw-r: 400; --fw-m: 600; --fw-b: 700;
+  --ctl-h: 32px; --ctl-h-sm: 26px;
+  --sh-1: inset 0 1px 0 var(--ln2);
+  --sh-2: 0 12px 28px var(--shadow);
+  --sh-3: 0 30px 70px var(--shadow);
+  --dur: .16s;
+  --cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --lat: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, var(--cjk);
+  --mono: "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --acc: var(--brand);
+  /* 本稿状态语义（工序 v2 第 4.1 / 4.2 节），全部映射到已有令牌 */
+  --st-wait: var(--tx3);   /* 等前置 */
+  --st-draft: var(--cyan); /* Agent 起草中 */
+  --st-mine: var(--amber); /* 待你处理 */
+  --st-client: var(--cyan); /* 待客户：青色空心灯 + 时钟形（总成 v3 附录 B #1；紫只表示严格保护） */
+  --st-client-soft: color-mix(in srgb, var(--cyan) 40%, var(--s3)); /* 图表里“待客户”色块 */
+  --st-done: var(--ok);    /* 已定稿 */
+  --st-stale: var(--amber); /* 需更新：琥珀小点（总成 v3 附录 B #1） */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--cjk); color: var(--tx); font-size: var(--fs-4); line-height: 1.6;
+  background: radial-gradient(1200px 600px at 60% -10%, var(--glow) 0%, var(--obs) 55%) fixed, var(--obs); }
+a { color: var(--cyan); text-decoration: none; cursor: pointer; }
+button { font-family: inherit; }
+.note { font-size: var(--fs-6); color: var(--tx3); }
+.cap { font-size: var(--fs-6); letter-spacing: .12em; color: var(--tx3); font-weight: var(--fw-m); }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: var(--s3); border: 1px solid var(--ln2); color: var(--tx); padding: 8px 16px; border-radius: var(--r-2); box-shadow: var(--sh-2); font-size: var(--fs-5); transition: all .25s; z-index: 99; max-width: 720px; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+
+/* ===== 57 统一组件（照抄） ===== */
+.doc-top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 18px; padding: 10px 28px;
+  background: color-mix(in srgb, var(--obs) 84%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ln); }
+.doc-top .t { font-weight: var(--fw-b); white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.doc-top .t small { color: var(--tx3); font-weight: var(--fw-r); }
+.doc-top .t svg { width: 22px; height: 22px; }
+.pnl { background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-3); min-width: 0; }
+.pnl > .hd { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) 0; flex-wrap: wrap; }
+.pnl > .hd h3 { margin: 0; font-size: var(--fs-4); font-weight: var(--fw-b); }
+.pnl > .hd .more { margin-left: auto; font-size: var(--fs-6); color: var(--tx3); }
+.pnl > .bd { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.u-btn { height: var(--ctl-h); padding: 0 14px; border-radius: var(--r-1); border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); font-size: var(--fs-5); display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; transition: border-color var(--dur), transform .2s cubic-bezier(.2,.7,.2,1), filter .2s; }
+.u-btn:hover { border-color: var(--tx3); }
+.u-btn:active { transform: scale(.95); filter: brightness(.9); }
+.u-btn svg { width: 15px; height: 15px; color: var(--tx2); }
+.u-btn.pri { background: var(--amber); border-color: var(--amber); color: var(--obs); font-weight: var(--fw-b); }
+.u-btn.pri svg { color: var(--obs); }
+.u-btn.ghost { background: none; border-color: transparent; color: var(--tx2); }
+.u-btn.danger { background: var(--crim-d); border-color: var(--crim-d); color: var(--crim); font-weight: var(--fw-m); }
+.u-btn.sm { height: var(--ctl-h-sm); padding: 0 10px; font-size: var(--fs-6); }
+.u-btn.on { background: var(--s3); border-color: var(--tx2); }
+.u-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--ln2); border-radius: 4px; padding: 0 5px; color: var(--tx3); }
+.u-chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--r-1); font-size: var(--fs-6); font-weight: var(--fw-m); white-space: nowrap; background: var(--s3); color: var(--tx2); }
+.u-chip.a { background: var(--amber-d); color: var(--amber); } .u-chip.r { background: var(--crim-d); color: var(--crim); }
+.u-chip.c { background: var(--cyan-d); color: var(--cyan); } .u-chip.g { background: var(--ok-d); color: var(--ok); } .u-chip.v { background: var(--vio-d); color: var(--vio); }
+.u-chip.o { background: none; border: 1px solid var(--ln2); }
+.u-chip.cl { background: none; color: var(--st-client); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-client) 55%, transparent); }
+.u-chip.cl::before { content: ""; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.3px solid currentColor; background: linear-gradient(currentColor, currentColor) 3px 1.5px / 1.2px 2.6px no-repeat, linear-gradient(currentColor, currentColor) 3px 3.4px / 2.4px 1.2px no-repeat; }
+.u-chip.y { background: color-mix(in srgb, var(--st-stale) 16%, transparent); color: var(--st-stale); }
+.u-seg { display: inline-flex; border: 1px solid var(--ln); border-radius: var(--r-pill); padding: 2px; gap: 2px; }
+.u-seg button { border: 0; background: none; color: var(--tx2); border-radius: var(--r-pill); padding: 2px 10px; font-size: var(--fs-6); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.u-seg button em { font-style: normal; color: var(--tx3); }
+.u-seg button.on { background: var(--s3); color: var(--tx); }
+.u-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+.u-tbl th { text-align: left; font-weight: var(--fw-m); color: var(--tx3); font-size: var(--fs-6); letter-spacing: .06em; padding: 7px 10px; border-bottom: 1px solid var(--ln2); white-space: nowrap; }
+.u-tbl td { padding: 8px 10px; border-bottom: 1px solid var(--ln); color: var(--tx2); vertical-align: middle; }
+.u-tbl tr:hover td { background: var(--s2); }
+.u-tbl td.k { color: var(--tx); font-family: var(--lat); font-weight: var(--fw-b); letter-spacing: .02em; white-space: nowrap; }
+.u-tbl tr.grp td { background: var(--s2); color: var(--tx3); font-size: var(--fs-6); font-weight: var(--fw-m); letter-spacing: .06em; cursor: pointer; }
+.u-kpi .cap { display: block; }
+.u-kpi .n { font-family: var(--lat); font-size: var(--fs-1); font-weight: var(--fw-m); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.u-kpi .d { font-size: var(--fs-6); color: var(--tx3); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.r { background: var(--crim); } .dot.a { background: var(--amber); } .dot.n { background: var(--tx3); } .dot.g { background: var(--ok); } .dot.c { background: var(--cyan); } .dot.v { background: var(--vio); } .dot.y { background: var(--st-stale); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: var(--fs-6); color: var(--tx3); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i.sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend i.dash { width: 16px; border-top: 2px dashed var(--tx3); display: inline-block; }
+.legend i.line { width: 16px; border-top: 2px solid var(--cyan); display: inline-block; }
+.breath { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); margin-right: 7px; vertical-align: 1px; animation: breath 2.4s ease-in-out infinite; }
+@keyframes breath { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cyan) 55%, transparent); opacity: 1; } 50% { box-shadow: 0 0 0 6px transparent; opacity: .55; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ===== 外框：顶栏 + 项目栏 ===== */
+.p59-app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - 53px); background: var(--obs); }
+.side { border-right: 1px solid var(--ln); background: var(--s1); padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 53px; height: calc(100vh - 53px); overflow-y: auto; }
+.side .brandrow { display: flex; align-items: center; gap: 10px; padding: 2px 6px 12px; }
+.stile { width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--s3); border: 1px solid var(--ln2); display: grid; place-items: center; color: var(--tx); }
+.stile svg { width: 19px; height: 19px; }
+.wm { display: inline-flex; align-items: baseline; white-space: nowrap; line-height: 1; font-size: 14.5px; }
+.wm .b { font-weight: var(--fw-b); letter-spacing: .06em; }
+.wm .en { font-family: var(--lat); font-weight: var(--fw-m); font-size: .94em; margin: 0 .32em 0 .26em; }
+.wm .r { font-weight: var(--fw-r); letter-spacing: .06em; color: var(--tx2); }
+.ri { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; color: var(--tx2); font-size: var(--fs-5); white-space: nowrap; cursor: pointer; position: relative; }
+.ri:hover { background: var(--s2); color: var(--tx); }
+.ri.on { background: var(--s3); color: var(--tx); }
+.ri.on::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--tx); }
+.ri svg { width: 16px; height: 16px; flex: none; }
+.ri .bdg, .seg .bdg { margin-left: auto; font-size: 11px; font-weight: var(--fw-b); min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; padding: 0 5px; }
+.bdg.a { background: var(--amber-d); color: var(--amber); } .bdg.r { background: var(--crim-d); color: var(--crim); }
+.pj { margin: 4px 4px 8px; padding: 10px 10px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s2); }
+.pj b { font-family: var(--lat); letter-spacing: .02em; }
+.pj div { font-size: var(--fs-6); color: var(--tx3); }
+.sc { font-size: 11px; color: var(--tx3); letter-spacing: .1em; padding: 12px 10px 4px; white-space: nowrap; display: flex; align-items: center; }
+.sc .tg { margin-left: auto; letter-spacing: 0; }
+.seg { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: var(--fs-6); color: var(--tx3); letter-spacing: .08em; font-weight: var(--fw-m); cursor: pointer; user-select: none; }
+.seg:hover { background: var(--s2); color: var(--tx2); }
+.seg .chev { width: 10px; transition: transform var(--dur); display: inline-block; font-style: normal; }
+.seg.closed .chev { transform: rotate(-90deg); }
+.seg-items { display: flex; flex-direction: column; gap: 1px; }
+.seg.closed + .seg-items { display: none; }
+.ni { padding-left: 24px; }
+.lamp { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--st-wait); }
+.lamp.wait { background: var(--st-wait); } .lamp.draft { background: var(--st-draft); } .lamp.mine { background: var(--st-mine); } .lamp.client { background: linear-gradient(var(--st-client), var(--st-client)) 50% 2px / 1.3px 40% no-repeat, linear-gradient(var(--st-client), var(--st-client)) calc(50% + 1.5px) calc(50% + .3px) / 45% 1.3px no-repeat; box-shadow: inset 0 0 0 1.5px var(--st-client); width: 10px; height: 10px; } .lamp.done { background: var(--st-done); }
+.stale-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-stale); margin-left: auto; flex: none; box-shadow: 0 0 0 2px var(--s1); }
+.ni.deep { display: none; }
+.p59-app.deep .ni.deep { display: flex; }
+.acc { margin-top: auto; border-top: 1px solid var(--ln); padding-top: 8px; }
+.acc .me { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 8px; background: var(--s2); white-space: nowrap; }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--s3); display: grid; place-items: center; font-weight: var(--fw-b); font-size: var(--fs-6); flex: none; border: 1px solid var(--ln2); }
+.acc .who { flex: 1; line-height: 1.25; font-size: var(--fs-5); } .acc .who span { display: block; font-size: 11px; color: var(--tx3); }
+.main { min-width: 0; display: flex; flex-direction: column; background: radial-gradient(900px 380px at 70% -8%, var(--glow), var(--obs) 60%); }
+.topb { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 26px; border-bottom: 1px solid var(--ln); }
+.topb .crumb { font-size: var(--fs-5); color: var(--tx2); }
+.topb .crumb b { color: var(--tx); font-weight: var(--fw-m); }
+.search { flex: 0 1 340px; margin-left: auto; height: 30px; border: 1px solid var(--ln); background: var(--s1); border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--tx3); font-size: var(--fs-5); }
+.search svg { width: 15px; height: 15px; }
+.search .kbd { margin-left: auto; }
+
+/* ===== 页面 ===== */
+.page { display: none; padding: 18px 26px 70px; }
+.page.on { display: block; }
+.page.on .rise { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.mt { margin-top: 16px; }
+.demo-note { margin: 0 0 12px; padding: 8px 12px; border: 1px dashed var(--ln2); border-radius: var(--r-2); font-size: var(--fs-6); color: var(--tx3); }
+
+/* 统一页头 NodeHeader */
+.nh { margin-bottom: 14px; }
+.nh .r1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nh .crumbs { font-size: var(--fs-6); color: var(--tx3); }
+.nh h1 { margin: 0; font-size: var(--fs-2); font-weight: var(--fw-b); }
+.nh .kind { font-size: var(--fs-6); color: var(--tx3); border: 1px solid var(--ln2); border-radius: var(--r-pill); padding: 0 8px; }
+.nh .acts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.nh .r2 { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s1); font-size: var(--fs-5); flex-wrap: wrap; }
+.nh .r2 .stname { font-weight: var(--fw-b); }
+.nh .r2 .lamp { width: 9px; height: 9px; }
+.nh .r2 .sep { color: var(--ln2); }
+.nh .r2 .due { margin-left: auto; color: var(--tx3); font-size: var(--fs-6); }
+.nh .r2 .due b { color: var(--tx); font-weight: var(--fw-m); }
+.nh .r2.wait .stname { color: var(--st-wait); } .nh .r2.draft .stname { color: var(--st-draft); } .nh .r2.mine .stname { color: var(--st-mine); } .nh .r2.client .stname { color: var(--st-client); } .nh .r2.done .stname { color: var(--st-done); }
+.need { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.need a { font-size: var(--fs-6); border: 1px solid var(--ln2); border-radius: var(--r-pill); padding: 0 8px; color: var(--tx2); }
+.need a:hover { border-color: var(--cyan); color: var(--cyan); }
+.stale-bdg { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-6); color: var(--st-stale); border: 1px solid color-mix(in srgb, var(--st-stale) 45%, transparent); border-radius: var(--r-pill); padding: 0 8px; cursor: pointer; }
+
+/* 主角图条 */
+.hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; padding: 16px 18px; }
+.hero svg { display: block; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpis .u-kpi { padding: 10px 14px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s1); }
+.ring-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; font-size: var(--fs-6); color: var(--tx2); }
+.ring-legend div { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+.ring-legend div:hover, .ring-legend div.on { background: var(--s2); color: var(--tx); }
+.ring-legend em { font-style: normal; color: var(--tx3); margin-left: auto; font-family: var(--lat); }
+
+/* 工作台 Workbench */
+.wb { border: 1px solid var(--ln); border-radius: var(--r-3); background: var(--s1); overflow: hidden; }
+.wb-bar { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--ln); padding: 0 10px; overflow-x: auto; }
+.wb-tab { padding: 10px 12px; font-size: var(--fs-5); color: var(--tx3); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.wb-tab:hover { color: var(--tx2); }
+.wb-tab.on { color: var(--tx); border-bottom-color: var(--tx); font-weight: var(--fw-m); }
+.wb-tab .arr { color: var(--ln2); font-size: 11px; }
+.wb-tab .pend { font-size: 10.5px; font-weight: var(--fw-b); color: var(--amber); background: var(--amber-d); border-radius: 8px; padding: 0 5px; }
+.wb-tab .form { font-size: 10.5px; color: var(--tx3); border: 1px solid var(--ln); border-radius: 4px; padding: 0 4px; }
+.wb-body { display: grid; grid-template-columns: 190px minmax(0, 1fr) 290px; min-height: 460px; }
+.toc { border-right: 1px solid var(--ln); padding: 12px 8px; font-size: var(--fs-6); }
+.toc .ti { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; color: var(--tx2); cursor: pointer; }
+.toc .ti:hover { background: var(--s2); }
+.toc .ti.on { background: var(--s3); color: var(--tx); }
+.toc .ti .dot { margin-left: auto; }
+.ed { padding: 14px 18px 22px; min-width: 0; }
+.ed-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.ed-tools .note { margin-left: auto; }
+.rv { border-left: 1px solid var(--ln); padding: 12px 14px; font-size: var(--fs-6); display: flex; flex-direction: column; gap: 14px; }
+.rv h4 { margin: 0 0 6px; font-size: var(--fs-6); color: var(--tx3); letter-spacing: .1em; font-weight: var(--fw-m); }
+.cmt { padding: 8px 10px; border: 1px solid var(--ln); border-radius: 8px; background: var(--s2); margin-bottom: 6px; color: var(--tx2); }
+.cmt b { color: var(--tx); font-weight: var(--fw-m); }
+.cmt .act { display: flex; gap: 6px; margin-top: 6px; }
+.basis a { display: block; padding: 2px 0; }
+.ver { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--tx2); }
+.ver a { margin-left: auto; }
+.chain { display: flex; flex-direction: column; gap: 6px; }
+.chain div { display: flex; align-items: center; gap: 8px; color: var(--tx2); }
+.chain div em { font-style: normal; margin-left: auto; color: var(--tx3); }
+.doc-p { position: relative; padding: 6px 10px 6px 14px; margin: 0 0 8px; border-radius: 6px; color: var(--tx2); font-size: var(--fs-5); line-height: 1.75; outline: none; }
+.doc-p:hover { background: var(--s2); }
+.doc-p[contenteditable="true"]:focus { background: var(--s2); box-shadow: 0 0 0 1px var(--cyan); }
+.doc-h { font-size: var(--fs-4); font-weight: var(--fw-b); color: var(--tx); margin: 14px 0 6px; }
+.doc-h:first-child { margin-top: 0; }
+.src::before { content: ""; position: absolute; left: 2px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: color-mix(in srgb, var(--cyan) 55%, transparent); }
+.src .srcl { display: none; position: absolute; right: 8px; top: -10px; font-size: 11px; background: var(--s3); border: 1px solid var(--ln2); border-radius: 6px; padding: 0 6px; color: var(--cyan); z-index: 2; }
+.src:hover .srcl { display: block; }
+.stale { background: color-mix(in srgb, var(--st-stale) 10%, transparent); }
+.stale::before { background: var(--st-stale); }
+.stale .stl { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: var(--fs-6); color: var(--st-stale); }
+.lockp { position: relative; padding: 6px 10px 6px 30px; margin: 0 0 8px; border-radius: 6px; background: var(--s2); color: var(--tx3); font-size: var(--fs-5); line-height: 1.75; }
+.lockp svg { position: absolute; left: 9px; top: 10px; width: 13px; height: 13px; }
+.var { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px dashed var(--amber-l); color: var(--tx); background: var(--amber-d); cursor: text; outline: none; }
+.foot-lock { margin-top: 16px; padding-top: 8px; border-top: 1px dashed var(--ln2); font-size: 11px; color: var(--tx3); display: flex; gap: 14px; flex-wrap: wrap; }
+.fold { }
+.mine-only .fold { display: none; }
+.mine-only .ed .doc-p:not(.mineP):not(.stale) { display: none; }
+.wb .empty-mine { display: none; padding: 16px; border: 1px dashed var(--ln2); border-radius: var(--r-2); color: var(--tx3); font-size: var(--fs-6); }
+.ro-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--ok-d); color: var(--ok); font-size: var(--fs-6); border-bottom: 1px solid var(--ln); }
+.ro-bar .u-btn { margin-left: auto; }
+.pager { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 10px; font-size: var(--fs-6); color: var(--tx3); }
+
+/* 幻灯结构化编辑 */
+.sl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.sl-th { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.sl-th div { aspect-ratio: 16/9; border: 1px solid var(--ln2); border-radius: 4px; background: var(--s2); font-size: 9.5px; color: var(--tx3); padding: 3px 5px; cursor: pointer; position: relative; line-height: 1.3; }
+.sl-th div.on { border-color: var(--tx); color: var(--tx); }
+.sl-th div.st { border-color: var(--st-stale); }
+.sl-th div i { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-family: var(--lat); }
+.sl-cv { aspect-ratio: 16/9; border: 1px solid var(--ln2); border-radius: 8px; background: linear-gradient(160deg, var(--s2), var(--s1)); padding: 22px 28px; position: relative; overflow: hidden; }
+.sl-cv h5 { margin: 0 0 12px; font-size: 19px; outline: none; }
+.sl-cv ul { margin: 0; padding-left: 18px; color: var(--tx2); font-size: var(--fs-5); outline: none; }
+.sl-cv .mstr { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; border-top: 1px solid var(--ln); display: flex; align-items: center; padding: 0 12px; font-size: 10px; color: var(--tx3); gap: 12px; }
+.sl-notes { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--ln); border-radius: 8px; font-size: var(--fs-6); color: var(--tx2); outline: none; }
+
+/* 会议页 */
+.mseg { display: flex; gap: 0; border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; margin-bottom: 14px; }
+.mseg button { flex: 1; border: 0; border-right: 1px solid var(--ln); background: var(--s1); color: var(--tx2); padding: 10px 14px; font-size: var(--fs-5); cursor: pointer; text-align: left; display: flex; align-items: center; gap: 8px; }
+.mseg button:last-child { border-right: 0; }
+.mseg button small { color: var(--tx3); font-size: var(--fs-6); }
+.mseg button.on { background: var(--s3); color: var(--tx); box-shadow: inset 0 -2px 0 var(--tx); }
+.mseg .now { font-size: 10.5px; color: var(--cyan); border: 1px solid var(--cyan); border-radius: var(--r-pill); padding: 0 6px; }
+.mpart { display: none; }
+.mpart.on { display: block; }
+.rec { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 0; border: 1px solid var(--ln); border-radius: var(--r-3); overflow: hidden; background: var(--s1); }
+.rec-l { border-right: 1px solid var(--ln); max-height: 560px; overflow-y: auto; }
+.rec-l .grp { position: sticky; top: 0; background: var(--s2); padding: 5px 12px; font-size: var(--fs-6); color: var(--tx3); letter-spacing: .06em; border-bottom: 1px solid var(--ln); z-index: 1; }
+.rec-i { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 12px; border-bottom: 1px solid var(--ln); cursor: pointer; font-size: var(--fs-5); color: var(--tx2); }
+.rec-i:hover { background: var(--s2); }
+.rec-i.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--cyan); }
+.rec-i .no { font-family: var(--lat); color: var(--tx3); font-size: var(--fs-6); }
+.rec-r { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rec-top { display: flex; align-items: center; gap: 10px; font-size: var(--fs-6); color: var(--tx3); }
+.rec-top b { font-family: var(--lat); color: var(--tx); font-size: var(--fs-4); }
+.rec-cur { padding: 14px 16px; border: 1px solid var(--ln2); border-radius: var(--r-2); background: var(--s2); }
+.rec-cur .q { font-size: var(--fs-3); font-weight: var(--fw-m); }
+.rec-cur .s { font-size: var(--fs-6); color: var(--tx3); margin-top: 4px; }
+.rec-cur .sug { margin-top: 8px; font-size: var(--fs-5); color: var(--tx2); }
+.disp { display: flex; gap: 8px; flex-wrap: wrap; }
+.disp .u-btn.sel { background: var(--s3); border-color: var(--tx); }
+.quick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.quick textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--obs); color: var(--tx); border: 1px solid var(--ln2); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: var(--fs-5); }
+.quick textarea:focus { outline: none; border-color: var(--cyan); }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.notes-list { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-5); }
+.notes-list div { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid var(--ln); border-radius: 8px; color: var(--tx2); }
+.reflow-sel { background: var(--s2); color: var(--tx); border: 1px solid var(--ln2); border-radius: 6px; height: 26px; font: inherit; font-size: var(--fs-6); padding: 0 6px; }
+.agenda { counter-reset: ag; }
+.agenda li { list-style: none; display: grid; grid-template-columns: 22px 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 8px; border: 1px solid var(--ln); border-radius: 8px; margin-bottom: 6px; background: var(--s2); cursor: grab; font-size: var(--fs-5); }
+.agenda li::before { counter-increment: ag; content: counter(ag); font-family: var(--lat); color: var(--tx3); font-size: var(--fs-6); text-align: right; }
+.agenda li .h { color: var(--tx3); }
+.agenda li.dragging { opacity: .4; }
+.qa-card { padding: 10px 12px; border: 1px solid var(--ln); border-radius: 8px; margin-bottom: 8px; font-size: var(--fs-5); }
+.qa-card b { display: block; color: var(--tx); font-weight: var(--fw-m); }
+.qa-card span { color: var(--tx2); font-size: var(--fs-6); }
+.notice { white-space: pre-wrap; font-size: var(--fs-6); color: var(--tx2); background: var(--obs); border: 1px solid var(--ln); border-radius: 8px; padding: 10px 12px; margin: 0; font-family: var(--cjk); }
+
+/* 关口 GateChecklist */
+.gate { display: flex; flex-direction: column; gap: 6px; }
+.gate-i { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--ln); border-radius: 8px; font-size: var(--fs-5); color: var(--tx2); }
+.gate-i .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: var(--fw-b); }
+.gate-i.ok .ic { background: var(--ok-d); color: var(--ok); }
+.gate-i.no .ic { background: var(--crim-d); color: var(--crim); }
+.gate-i.no { border-color: color-mix(in srgb, var(--crim) 35%, var(--ln)); }
+.gate-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+
+/* 全景 */
+.ov { display: grid; grid-template-columns: 170px minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+.dims .ti { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: var(--fs-5); color: var(--tx2); cursor: pointer; }
+.dims .ti:hover { background: var(--s2); }
+.dims .ti.on { background: var(--s3); color: var(--tx); }
+.dims .ti em { margin-left: auto; font-style: normal; font-size: 11px; }
+.fc { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 12px; border: 1px solid var(--ln); border-radius: var(--r-2); margin-bottom: 6px; background: var(--s1); font-size: var(--fs-5); }
+.fc .k { color: var(--tx3); font-size: var(--fs-6); }
+.fc .v { color: var(--tx); }
+.fc .srcb { font-size: 11px; color: var(--cyan); border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent); border-radius: 4px; padding: 0 5px; margin-left: 6px; cursor: pointer; white-space: nowrap; }
+.fc.gap { border-style: dashed; }
+.fc .go3 { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.fc .go3 button { border: 1px solid var(--ln2); background: none; color: var(--tx2); font-size: 11px; border-radius: var(--r-pill); padding: 1px 8px; cursor: pointer; }
+.fc .go3 button.on { background: var(--s3); color: var(--tx); border-color: var(--tx2); }
+.fc.lockrow { background: var(--s2); }
+.heat { display: grid; gap: 3px; font-size: 10.5px; }
+.heat .hl { color: var(--tx3); display: flex; align-items: center; white-space: nowrap; }
+.heat .hc { color: var(--tx3); text-align: center; }
+.heat .cell { height: 18px; border-radius: 3px; }
+.heat .cell.w { background: color-mix(in srgb, var(--ok) 55%, var(--s2)); }
+.heat .cell.s { background: color-mix(in srgb, var(--st-stale) 55%, var(--s2)); }
+.heat .cell.n { background: var(--crim-d); border: 1px dashed var(--crim); }
+.heat .cell.x { background: var(--s2); }
+.fixcard { padding: 8px 10px; border: 1px solid var(--ln); border-radius: 8px; font-size: var(--fs-6); color: var(--tx2); margin-top: 8px; }
+.fixcard b { color: var(--tx); font-weight: var(--fw-m); }
+
+/* 矩阵 / 日历 / 步骤 / 时间线 */
+.mx { border-collapse: separate; border-spacing: 3px; font-size: var(--fs-6); }
+.mx th { color: var(--tx3); font-weight: var(--fw-m); padding: 2px 6px; white-space: nowrap; }
+.mx th.rh { text-align: left; color: var(--tx2); }
+.mx td { width: 64px; height: 26px; text-align: center; border-radius: 5px; background: var(--s2); color: var(--tx3); cursor: pointer; font-size: 11px; user-select: none; }
+.mx td.m { background: color-mix(in srgb, var(--ok) 50%, var(--s2)); color: var(--obs); font-weight: var(--fw-b); }
+.mx td.y { background: none; border: 1px solid color-mix(in srgb, var(--ok) 60%, var(--ln)); color: var(--ok); }
+.mx td.bad { box-shadow: inset 0 0 0 1px var(--crim); }
+.mx th.bad { color: var(--crim); }
+.cal { display: grid; grid-template-columns: 52px repeat(5, minmax(0, 1fr)); border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; font-size: var(--fs-6); }
+.cal .h { background: var(--s2); padding: 6px 8px; color: var(--tx2); border-bottom: 1px solid var(--ln); border-left: 1px solid var(--ln); }
+.cal .h.today { color: var(--cyan); }
+.cal .t { padding: 4px 6px; color: var(--tx3); border-bottom: 1px solid var(--ln); height: 72px; }
+.cal .slot { border-left: 1px solid var(--ln); border-bottom: 1px solid var(--ln); height: 72px; padding: 3px; display: flex; flex-direction: column; gap: 3px; }
+.cal .slot.busy { background: repeating-linear-gradient(135deg, var(--s2) 0 6px, transparent 6px 12px); }
+.cal .slot.over { background: var(--cyan-d); }
+.ev { border: 1px solid var(--ln2); border-left: 3px solid var(--cyan); border-radius: 5px; background: var(--s2); padding: 2px 6px; cursor: grab; line-height: 1.35; position: relative; }
+.ev b { font-weight: var(--fw-m); color: var(--tx); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev span { color: var(--tx3); font-size: 10.5px; }
+.ev.conf { border-color: var(--crim); border-left-color: var(--crim); }
+.ev.obs { border-left-color: var(--tx2); }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--ln); border-radius: var(--r-3); overflow: hidden; margin-bottom: 16px; }
+.step { padding: 12px 16px; border-right: 1px solid var(--ln); cursor: pointer; background: var(--s1); }
+.step:last-child { border-right: 0; }
+.step .n { font-family: var(--lat); font-size: var(--fs-3); font-weight: var(--fw-b); color: var(--tx3); }
+.step b { display: block; font-size: var(--fs-5); }
+.step span { font-size: var(--fs-6); color: var(--tx3); }
+.step.on { background: var(--s3); box-shadow: inset 0 -2px 0 var(--tx); }
+.step.done .n { color: var(--ok); }
+.step.lock { opacity: .55; cursor: not-allowed; }
+.spart { display: none; } .spart.on { display: block; }
+.diff { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr) 150px; gap: 0; border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; font-size: var(--fs-5); }
+.diff > div { padding: 8px 10px; border-bottom: 1px solid var(--ln); color: var(--tx2); }
+.diff .hd { background: var(--s2); color: var(--tx3); font-size: var(--fs-6); }
+.diff del { color: var(--crim); text-decoration: line-through; background: var(--crim-d); }
+.diff ins { color: var(--ok); text-decoration: none; background: var(--ok-d); }
+.diff .ops { display: flex; gap: 6px; align-items: center; }
+.diff .row-acc { background: var(--ok-d); }
+.diff .row-rej { opacity: .5; }
+.tl-ev { display: grid; grid-template-columns: 70px 10px minmax(0, 1fr); gap: 10px; align-items: start; font-size: var(--fs-5); color: var(--tx2); padding: 4px 0; }
+.tl-ev .d { color: var(--tx3); font-family: var(--lat); font-size: var(--fs-6); }
+.tl-ev i { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; }
+.tpl-list .ti { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: var(--fs-5); color: var(--tx2); cursor: pointer; }
+.tpl-list .ti:hover { background: var(--s2); }
+.tpl-list .ti.on { background: var(--s3); color: var(--tx); }
+.tpl-list .ti .u-chip { margin-left: auto; }
+
+/* 弹框 */
+.p59-mask { position: fixed; inset: 0; background: color-mix(in srgb, var(--obs) 70%, transparent); display: none; place-items: center; z-index: 90; backdrop-filter: blur(2px); }
+.p59-mask.on { display: grid; }
+.p59-modal { width: min(560px, 92vw); background: var(--s1); border: 1px solid var(--ln2); border-radius: var(--r-3); box-shadow: var(--sh-3); padding: 18px 20px; }
+.p59-modal h3 { margin: 0 0 10px; font-size: var(--fs-3); }
+.p59-modal .body { font-size: var(--fs-5); color: var(--tx2); }
+.p59-modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.mine-only .empty-mine { display: block; }
+.p59-app:not(.deep) .deep-only { display: none !important; }
+.mineP { box-shadow: inset 3px 0 0 var(--amber); }
+.u-tbl tr.st td { background: color-mix(in srgb, var(--st-stale) 10%, transparent); }
+.u-tbl tr.mi td:first-child { box-shadow: inset 2px 0 0 var(--amber); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="m1" viewBox="0 0 32 32">
+      <path d="M7 17.5V6.5h10" fill="none" stroke="currentColor" style="stroke-width:var(--sw,3)" stroke-linecap="square" stroke-linejoin="miter"/>
+      <path d="M25 11.5v6.2c0 5.4-3.9 9.1-9 11.3-2.6-1.1-4.8-2.6-6.4-4.6" fill="none" stroke="currentColor" style="stroke-width:var(--sw,3)" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="16.5" cy="16" r="2.6" style="fill:var(--acc)"/>
+    </symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></g></symbol>
+    <symbol id="i-proj" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></g></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-lockline" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></g></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3 19c.8-3 2.8-4.6 5-4.6s4.2 1.6 5 4.6M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2 0 3.4 1.4 4 4"/></g></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4z"/><path d="M4 13.5h4.5l1.2 2h4.6l1.2-2H20M12 3v6.5m-2.5-2 2.5 2.5 2.5-2.5"/></g></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M12 11.5v5M9.5 14h5"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="doc-top">
+  <div class="t"><svg><use href="#m1"/></svg>59 · 工序作业页面 v2<small>七段十四节点 · 四种骨架 · 虚拟客户 BANK-A · 演示稿</small></div>
+  <span class="u-seg" id="p59Tier"><button class="on" data-t="std">标准档</button><button data-t="deep">深度档（演示开关）</button></span>
+  <span class="note">深度档多“技术验证”“月度例会”；本项目为标准档，开关只用于演示。</span>
+</header>
+
+<div class="p59-app" id="p59App">
+  <aside class="side">
+    <div class="brandrow"><span class="stile"><svg><use href="#m1"/></svg></span><span class="wm"><span class="b">安全咨询</span><span class="en">Agent</span><span class="r">平台</span></span></div>
+    <div class="ri" onclick="p59Toast('回到“我的任务”首页')"><svg><use href="#i-task"/></svg><span class="lb">我的任务</span><span class="bdg a">3</span></div>
+    <div class="ri" onclick="p59Toast('回到“我的项目”列表')"><svg><use href="#i-proj"/></svg><span class="lb">我的项目</span></div>
+    <div class="pj"><b>BANK-A</b> <span class="u-chip" style="height:18px">标准档</span><div>数据安全管理体系咨询</div><div>2026-11-16 ～ 2027-03-12</div></div>
+    <div class="ri" onclick="p59Toast('打开项目驾驶舱（进度泳道、商务与付款按关口显示）')"><svg><use href="#i-chart"/></svg><span class="lb">驾驶舱</span></div>
+    <div class="sc">工序</div>
+    <nav id="p59Nav"></nav>
+    <div class="sc">交付设置</div>
+    <div class="ri" data-go="p59-team"><svg><use href="#i-team"/></svg><span class="lb">团队与转交</span></div>
+    <div class="ri" data-go="p59-import"><svg><use href="#i-inbox"/></svg><span class="lb">导入刷新</span></div>
+    <div class="acc">
+      <div class="ri" data-go="p59-templates" style="margin-bottom:4px"><svg><use href="#i-fill"/></svg><span class="lb">规则与阈值 › 公司模板库</span></div>
+      <div class="me"><div class="av">林</div><div class="who">林舟<span>项目经理</span></div><svg width="16" height="16"><use href="#i-gear"/></svg></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topb">
+      <span class="crumb" id="p59Crumb">BANK-A</span>
+      <div class="search"><svg><use href="#i-search"/></svg>搜索本项目的材料、会议条目、台账<span class="kbd">Ctrl K</span></div>
+    </div>
+
+<!-- ==================== 立项 · 项目全景（关口页） ==================== -->
+<section class="page" data-page="p59-overview">
+  <div class="nh"></div>
+  <div class="pnl hero rise">
+    <svg id="p59OvRing" width="230" height="230" viewBox="0 0 230 230"></svg>
+    <div>
+      <div class="cap" style="margin-bottom:8px">9 个维度 · 点一段只看该维度</div>
+      <div class="ring-legend" id="p59OvLegend"></div>
+      <div class="legend" style="margin:10px 0 12px"><span><i class="sq" style="background:var(--ok)"></i>已确认</span><span><i class="sq" style="background:var(--amber)"></i>Agent 抽取待核</span><span><i class="sq" style="background:var(--crim)"></i>缺口（须选去向）</span></div>
+      <div class="kpis">
+        <div class="u-kpi"><span class="cap">字段</span><div class="n">64</div><div class="d">按“产品 × 9 维度”配置</div></div>
+        <div class="u-kpi"><span class="cap">已确认</span><div class="n" style="color:var(--ok)">57</div><div class="d">含启动会确认 11 项</div></div>
+        <div class="u-kpi"><span class="cap">待核</span><div class="n" style="color:var(--amber)">2</div><div class="d">Agent 抽取，等你核</div></div>
+        <div class="u-kpi"><span class="cap">缺口</span><div class="n" style="color:var(--crim)">5</div><div class="d">均已选去向</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ov mt">
+    <div class="pnl" style="padding:10px 6px"><div class="cap" style="padding:2px 10px 6px">维度</div><div class="dims" id="p59OvDims"></div></div>
+    <div>
+      <div class="demo-note" id="p59OvHint">合同要点预览（范围、交付与验收、周期里程碑三个维度）只读，每条可点跳合同原文；放行后这三维只能经变更登记册改。</div>
+      <div id="p59OvFields"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="pnl"><div class="hd"><h3>知识准备度</h3><span class="more">交付件 × 章节</span></div><div class="bd">
+        <div class="heat" id="p59Heat"></div>
+        <div class="legend" style="margin-top:8px"><span><i class="sq" style="background:color-mix(in srgb, var(--ok) 55%, var(--s2))"></i>可写</span><span><i class="sq" style="background:color-mix(in srgb, var(--st-stale) 55%, var(--s2))"></i>短板</span><span><i class="sq" style="border:1px dashed var(--crim);background:var(--crim-d)"></i>无知识</span></div>
+        <svg id="p59KTime" width="290" height="58" viewBox="0 0 290 58" style="margin-top:8px"></svg>
+        <div class="fixcard"><span class="u-chip a">要你动手</span> <b>制度包 · 第 4 章 数据共享与对外提供</b><br>实践层短板 → 请补 1 份同类项目做法（去标识），01-20 前；方案材料起草日 01-22。<div style="margin-top:6px"><button class="u-btn sm pri" onclick="p59Toast('打开知识中心投料箱，补一份同类项目做法；去标识检查后走知识审核')">去补齐</button></div></div>
+        <div class="fixcard"><span class="u-chip g">已补齐</span> 差距分析报告 · 第 7 章缺出境办法 2025 修订版原文 → 采集机已自动抓取（12-15）</div>
+      </div></div>
+      <div class="pnl"><div class="hd"><h3>关口 0：全景放行</h3><span class="more">11-20 已放行</span></div><div class="bd"><div class="gate" data-gate="g0"></div></div></div>
+      <div class="pnl"><div class="hd"><h3>团队摘要</h3><a class="more" data-go="p59-team">维护 →</a></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">
+        林舟 · 项目经理<br>周岚 · 顾问（主访谈）<br>孟雪 · 顾问（12-18 接替陈启）<br>许然 · 技术顾问<br>王衡 · 签署人<div class="note" style="margin-top:6px">只读；客户接口人在“干系人”维度。</div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 启动 · 启动材料（工作台） ==================== -->
+<section class="page" data-page="p59-kickoff-pack">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59Ready" width="560" height="150" viewBox="0 0 560 150"></svg>
+    <div><div class="cap">材料就绪条</div><div class="legend" style="margin:8px 0"><span><i class="sq" style="background:var(--ok)"></i>已定稿</span><span><i class="sq" style="background:var(--st-client-soft)"></i>已外发 · 等签回</span><span><i class="sq" style="background:var(--amber)"></i>待你审</span><span><i class="sq" style="background:var(--cyan)"></i>Agent 起草中</span><span><i class="dot y"></i>需更新</span></div>
+    <div class="note">6 份材料按依赖顺序排；启动会 PPT 汇总前面几份。确认单、授权书签回即满足关口 ①。资料清单因 12-10 变更（范围新增信用卡中心）有 1 处需更新。</div></div>
+  </div>
+  <div class="wb mt" data-wb="kick"></div>
+</section>
+
+<!-- ==================== 启动 · 启动会（会议页） ==================== -->
+<section class="page" data-page="p59-kickoff-mtg">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59KickRing" width="200" height="200" viewBox="0 0 200 200"></svg>
+    <div><div class="cap">确认事项环 · 36 项</div>
+      <div class="legend" style="margin:8px 0 12px"><span><i class="sq" style="background:var(--ok)"></i>确认 27</span><span><i class="sq" style="background:var(--cyan)"></i>改为 5</span><span><i class="sq" style="background:var(--st-client-soft)"></i>待定 3 → 离线确认表</span><span><i class="sq" style="background:var(--crim)"></i>记为变更 1</span></div>
+      <div class="kpis"><div class="u-kpi"><span class="cap">会上定</span><div class="n">33</div><div class="d">32 条写进项目全景，1 条进变更登记册</div></div><div class="u-kpi"><span class="cap">待定已回</span><div class="n" style="color:var(--ok)">3/3</div><div class="d">离线确认表 12-01 回收</div></div><div class="u-kpi"><span class="cap">回流条目</span><div class="n">51</div><div class="d">11-26 17:40 提交</div></div><div class="u-kpi"><span class="cap">确认单</span><div class="n">v2</div><div class="d">会上改 2 处，自动升版重签</div></div></div>
+    </div>
+  </div>
+  <div class="mt" data-mt="kick"></div>
+</section>
+
+<!-- ==================== 调研 · 调研准备（工作台） ==================== -->
+<section class="page" data-page="p59-survey-prep">
+  <div class="nh"></div>
+  <div class="pnl rise" style="padding:14px 18px">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px"><span class="cap">控制项 × 部门矩阵 · 点格子切换 主责 / 印证 / 空</span>
+      <span class="legend"><span><i class="sq" style="background:color-mix(in srgb, var(--ok) 50%, var(--s2))"></i>主责</span><span><i class="sq" style="border:1px solid var(--ok)"></i>印证</span><span><i class="sq" style="box-shadow:inset 0 0 0 1px var(--crim)"></i>少于两个部门 / 重复题</span></span>
+      <span class="note" id="p59MxSum" style="margin-left:auto"></span></div>
+    <div style="overflow-x:auto"><table class="mx" id="p59Mx"></table></div>
+  </div>
+  <div class="wb mt" data-wb="survey"></div>
+</section>
+
+<!-- ==================== 调研 · 日程（日历） ==================== -->
+<section class="page" data-page="p59-schedule">
+  <div class="nh"></div>
+  <div class="pnl rise"><div class="hd"><h3>周历 · 12 月 14 日 – 18 日（第 2 周 / 共 2 周）</h3>
+    <span class="u-seg"><button onclick="p59Toast('切到第 1 周：12-09 – 12-11')">第 1 周</button><button class="on">第 2 周</button></span>
+    <span class="more">拖动场次卡片改期；放下后自动查四类冲突</span></div>
+    <div class="bd">
+      <div class="cal" id="p59Cal"></div>
+      <div class="legend" style="margin-top:10px"><span><i class="sq" style="border-left:3px solid var(--cyan);background:var(--s2)"></i>访谈场次</span><span><i class="sq" style="border-left:3px solid var(--tx2);background:var(--s2)"></i>现场观察</span><span><i class="sq" style="border:1px solid var(--crim)"></i>有冲突（悬停看原因）</span><span><i class="sq" style="background:repeating-linear-gradient(135deg, var(--s2) 0 3px, transparent 3px 6px)"></i>客户不可用</span></div>
+    </div>
+  </div>
+  <div class="g2 mt">
+    <div class="pnl"><div class="hd"><h3>冲突检查</h3><span class="more" id="p59ConfN"></span></div><div class="bd" id="p59ConfList" style="font-size:var(--fs-5);color:var(--tx2)"></div></div>
+    <div class="pnl"><div class="hd"><h3>客户确认</h3><span class="more">日程 v3 · 12-05 已导出给客户确认</span></div><div class="bd">
+      <div class="note" style="margin-bottom:8px">导出给客户确认后再改，版本 +1，需重新通知客户。平台不发邮件，复制下面的通知文本自行发送。</div>
+      <pre class="notice">【BANK-A 数据安全管理体系咨询 · 现场调研日程 v4】
+变动：12-16（周三）09:30 风险管理部访谈改至 12-17（周四）09:30。
+其余场次不变。请接口人转告受访同事，谢谢。</pre>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="u-btn sm" onclick="p59Toast('通知文本已复制到剪贴板（演示）')">复制通知文本</button><button class="u-btn sm" onclick="p59Toast('导出日程 v4（xlsx，带隐藏编号），登记“已外发”')">导出给客户确认</button></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ==================== 调研 · 现场（记录表） ==================== -->
+<section class="page" data-page="p59-onsite">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59Onsite" width="520" height="190" viewBox="0 0 520 190"></svg>
+    <div><div class="cap">场次完成进度 · 按部门</div>
+      <div class="legend" style="margin:8px 0 12px"><span><i class="sq" style="background:var(--ok)"></i>已记录</span><span><i class="sq" style="background:var(--cyan)"></i>记录中</span><span><i class="sq" style="background:var(--s3)"></i>未开始</span></div>
+      <div class="kpis"><div class="u-kpi"><span class="cap">场次</span><div class="n">22</div><div class="d">访谈 18 · 观察 4</div></div><div class="u-kpi"><span class="cap">已记录</span><div class="n" style="color:var(--ok)">22</div><div class="d">12-22 全部完成</div></div><div class="u-kpi"><span class="cap">驻场日报</span><div class="n">9</div><div class="d">内部用，已审定 9</div></div><div class="u-kpi"><span class="cap">更正</span><div class="n">2</div><div class="d">原始记录只读，单条更正</div></div></div>
+    </div>
+  </div>
+  <div class="pnl mt"><div class="hd"><span class="u-seg" id="p59OnTabs"><button class="on" data-x="rec">调研助手</button><button data-x="daily">驻场日报</button><button data-x="tv" class="deep-only">技术验证</button></span>
+    <span class="more">原文只存在项目区；日志与审计不记原文；来源只写到部门</span></div>
+    <div class="bd">
+      <div class="spart on" data-x="rec">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><span class="u-chip g">已完成</span><b>第 11 场 · 风险管理部 · 数据安全风险评估</b><span class="note">访谈人 周岚 · 记录人 孟雪 · 12-17 09:30 · 90 分钟</span>
+          <button class="u-btn sm" style="margin-left:auto" onclick="p59Toast('打开浏览器离线页：逐题记录，断网可用，联网后自动同步')">打开离线记录页</button></div>
+        <table class="u-tbl" id="p59RecTbl"></table>
+      </div>
+      <div class="spart" data-x="daily">
+        <div class="doc-p"><b>12-17 驻场日报（Agent 起草 · 周岚审定）</b></div>
+        <div class="doc-p">今日完成 3 场：风险管理部、法律合规部、个人金融部。主要发现：风险评估未覆盖数据处理活动；对外提供数据的合规审查有流程无记录。</div>
+        <div class="doc-p">明日关注：信息科技部第 2 场需核对日志留存期限（问卷自评与资料不一致）。</div>
+        <div class="doc-p">待客户补充：数据处理活动清单（已进回收台账 R-15）。</div>
+      </div>
+      <div class="spart" data-x="tv"><div class="note">深度档“技术验证”在左栏单列，<a data-go="p59-tech">打开技术验证 →</a></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 调研 · 技术验证（深度档） ==================== -->
+<section class="page" data-page="p59-tech">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59Tech" width="420" height="150" viewBox="0 0 420 150"></svg>
+    <div><div class="cap">验证项完成进度</div><div class="legend" style="margin:8px 0"><span><i class="sq" style="background:var(--ok)"></i>已验证</span><span><i class="sq" style="background:var(--cyan)"></i>进行中</span><span><i class="sq" style="background:var(--s3)"></i>未开始</span></div>
+    <div class="note">技术验证是现场段内的记录表：逐项记“已查看 / 结论要点”，遇到 IP、口令只记“已查看，未记录”。原始记录只读、可更正，不走评审签字。</div></div>
+  </div>
+  <div class="pnl mt"><div class="bd"><table class="u-tbl">
+    <tr><th>验证项</th><th>对应控制项</th><th>方式</th><th>记录</th><th>状态</th></tr>
+    <tr><td class="k">TV-01</td><td>数据库访问审计</td><td>现场查看配置</td><td>已查看，未记录具体配置；审计开启，留存 90 天</td><td><span class="u-chip g">已验证</span></td></tr>
+    <tr><td class="k">TV-02</td><td>敏感数据脱敏</td><td>抽样查看测试环境</td><td>已查看，未记录样本；测试库存在未脱敏字段</td><td><span class="u-chip g">已验证</span></td></tr>
+    <tr><td class="k">TV-03</td><td>数据防泄漏策略</td><td>查看策略清单</td><td>记录中</td><td><span class="u-chip c">进行中</span></td></tr>
+    <tr><td class="k">TV-04</td><td>备份加密</td><td>查看备份策略</td><td>—</td><td><span class="u-chip">未开始</span></td></tr>
+  </table></div></div>
+</section>
+
+<!-- ==================== 调研 · 回收（台账） ==================== -->
+<section class="page" data-page="p59-collect">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="cap">累积到货曲线</span>
+        <select class="reflow-sel" id="p59CurveDept"><option value="all">全部部门</option><option value="it">信息科技部</option><option value="risk">风险管理部</option><option value="law">法律合规部</option></select></div>
+      <svg id="p59Curve" width="460" height="200" viewBox="0 0 460 200"></svg>
+      <div class="legend"><span><i class="dash"></i>计划</span><span><i class="line"></i>实际</span><span><i class="dot r"></i>逾期</span></div>
+    </div>
+    <div>
+      <div class="kpis"><div class="u-kpi"><span class="cap">应收</span><div class="n">86</div><div class="d">资料 58 · 问卷 6 · 签回 4 · 其他 18</div></div><div class="u-kpi"><span class="cap">已收</span><div class="n" style="color:var(--ok)">79</div><div class="d">92%</div></div><div class="u-kpi"><span class="cap">逾期</span><div class="n" style="color:var(--crim)">2</div><div class="d">R-15、R-18 · 已催 2 次</div></div><div class="u-kpi"><span class="cap">待我确认</span><div class="n" style="color:var(--amber)">3</div><div class="d">Agent 低把握归类</div></div></div>
+      <div class="demo-note" style="margin:12px 0 0;cursor:pointer" onclick="p59Toast('拖入文件夹 / 压缩包 / 离线包 → 机密级检测（命中整份拦截）→ 按隐藏编号对位 → 对不上的 Agent 归类 → 只把低把握的列给你确认')">
+        <b style="color:var(--tx2)">把文件夹、压缩包或离线包拖到这里</b>　统一收：资料、问卷回填、离线记录、会后离线确认表、签回件、补证据。先过机密级检测，再按隐藏编号对位。</div>
+    </div>
+  </div>
+  <div class="pnl mt"><div class="hd"><h3>台账</h3>
+    <span class="u-seg" id="p59LedF"><button class="on" data-f="focus">只看逾期 / 待我确认 / 低把握 <em>5</em></button><button data-f="all">全部 <em>86</em></button></span>
+    <span class="more">分组：按来源</span></div>
+    <div class="bd"><table class="u-tbl" id="p59Ledger"></table><div class="pager" id="p59LedPager"></div></div>
+  </div>
+  <div class="pnl mt"><div class="hd"><h3>调研 → 分析：回收完成</h3><span class="more">12-28 已通过</span></div><div class="bd"><div class="gate" data-gate="gC"></div></div></div>
+</section>
+
+<!-- ==================== 中期 · 中期材料（工作台） ==================== -->
+<section class="page" data-page="p59-mid-pack">
+  <div class="nh"></div>
+  <div class="pnl hero rise">
+    <div><div class="cap" style="margin-bottom:6px">领域 × 来源 · 事实条数（红框 = 有冲突）</div><div class="heat" id="p59DomSrc" style="grid-template-columns:120px repeat(4, 54px)"></div></div>
+    <div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap">
+      <svg id="p59Conf" width="170" height="170" viewBox="0 0 170 170"></svg>
+      <div style="flex:1;min-width:260px"><div class="legend" style="margin-bottom:10px"><span><i class="sq" style="background:var(--ok)"></i>高置信 142</span><span><i class="sq" style="background:var(--tx3)"></i>中置信 20</span><span><i class="sq" style="background:var(--amber)"></i>低置信 6（待你确认）</span></div>
+        <div class="kpis"><div class="u-kpi"><span class="cap">事实</span><div class="n">168</div><div class="d">来源只写到部门</div></div><div class="u-kpi"><span class="cap">冲突</span><div class="n" style="color:var(--crim)">2</div><div class="d">部门说法不一</div></div><div class="u-kpi"><span class="cap">确认表</span><div class="n" style="color:var(--st-client)">0/48</div><div class="d">01-07 外发 · 01-12 回</div></div><div class="u-kpi"><span class="cap">评审意见</span><div class="n" style="color:var(--amber)">3</div><div class="d">今天 18:00 前</div></div></div></div>
+    </div>
+  </div>
+  <div class="wb mt" data-wb="mid"></div>
+</section>
+
+<!-- ==================== 中期 · 中期会（会议页） ==================== -->
+<section class="page" data-page="p59-mid-mtg">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59ObjRing" width="200" height="200" viewBox="0 0 200 200"></svg>
+    <div><div class="cap">异议处理环 · 会上记的异议（下为会后示意，会议在 01-14）</div>
+      <div class="legend" style="margin:8px 0 12px"><span><i class="sq" style="background:var(--ok)"></i>接受 4</span><span><i class="sq" style="background:var(--cyan)"></i>修改 3</span><span><i class="sq" style="background:var(--st-client-soft)"></i>补证 2（进回收台账）</span><span><i class="sq" style="background:var(--tx3)"></i>维持 1</span><span><i class="sq" style="background:var(--amber)"></i>待处理 2</span></div>
+      <div class="kpis"><div class="u-kpi"><span class="cap">异议</span><div class="n">12</div><div class="d">示意</div></div><div class="u-kpi"><span class="cap">已处理</span><div class="n" style="color:var(--ok)">10</div><div class="d">回写报告并标需更新</div></div><div class="u-kpi"><span class="cap">待处理</span><div class="n" style="color:var(--amber)">2</div><div class="d">处理完才能请客户确认</div></div><div class="u-kpi"><span class="cap">二次汇报</span><div class="n">—</div><div class="d">需要时自动出第 2 版</div></div></div>
+    </div>
+  </div>
+  <div class="mt" data-mt="mid"></div>
+</section>
+
+<!-- ==================== 方案 · 方案材料（工作台） ==================== -->
+<section class="page" data-page="p59-plan-pack">
+  <div class="nh"></div>
+  <div class="pnl rise" style="padding:14px 18px">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="cap">路线图甘特 · 拖动任务条改期，依赖线自动顺延</span>
+      <span class="legend"><span><i class="sq" style="background:var(--cyan)"></i>第一阶段 · 夯基础</span><span><i class="sq" style="background:var(--tx2)"></i>第二、三阶段</span><span><i class="sq" style="border:1px dashed var(--tx3)"></i>里程碑</span></span>
+      <span class="note" id="p59GanttMsg" style="margin-left:auto">2027 Q2 – 2029 Q1 · 9 项整改建议</span></div>
+    <svg id="p59Gantt" width="100%" height="300" viewBox="0 0 980 300" style="margin-top:8px;user-select:none"></svg>
+  </div>
+  <div class="wb mt" data-wb="plan"></div>
+</section>
+
+<!-- ==================== 方案 · 方案会（会议页） ==================== -->
+<section class="page" data-page="p59-plan-mtg">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59Vote" width="560" height="170" viewBox="0 0 560 170"></svg>
+    <div><div class="cap">取舍表决条（示意）</div><div class="legend" style="margin:8px 0"><span><i class="sq" style="background:var(--ok)"></i>客户选定</span><span><i class="sq" style="background:var(--s3)"></i>未选选项</span><span><i class="sq" style="background:var(--amber)"></i>待定</span></div>
+    <div class="note">方案会上取舍逐项表决，记录台一项一张卡；各部门对制度的批注导入后拆成单条意见，归入同一张意见处理表。</div></div>
+  </div>
+  <div class="mt" data-mt="plan"></div>
+</section>
+
+<!-- ==================== 结项 · 结项材料（工作台） ==================== -->
+<section class="page" data-page="p59-close-pack">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59DelivRing" width="200" height="200" viewBox="0 0 200 200"></svg>
+    <div><div class="cap">交付件清单环（示意）</div><div class="legend" style="margin:8px 0 12px"><span><i class="sq" style="background:var(--ok)"></i>已确认 5</span><span><i class="sq" style="background:var(--st-client-soft)"></i>已交 · 待签 2</span><span><i class="sq" style="background:var(--s3)"></i>未交 2</span></div>
+    <div class="kpis"><div class="u-kpi"><span class="cap">交付件</span><div class="n">9</div><div class="d">合同约定 6 + 制度包拆 4</div></div><div class="u-kpi"><span class="cap">已确认</span><div class="n" style="color:var(--ok)">5</div><div class="d">差距报告已于关口 ② 确认</div></div><div class="u-kpi"><span class="cap">待签</span><div class="n" style="color:var(--st-client)">2</div><div class="d">示意</div></div><div class="u-kpi"><span class="cap">验收单</span><div class="n">模板</div><div class="d">公司模板库 · 生效版</div></div></div></div>
+  </div>
+  <div class="wb mt" data-wb="close"></div>
+</section>
+
+<!-- ==================== 结项 · 结项会（会议页） ==================== -->
+<section class="page" data-page="p59-close-mtg">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59OpinRing" width="200" height="200" viewBox="0 0 200 200"></svg>
+    <div><div class="cap">意见处理环（示意）</div><div class="legend" style="margin:8px 0 12px"><span><i class="sq" style="background:var(--ok)"></i>接受 6</span><span><i class="sq" style="background:var(--cyan)"></i>修改 3</span><span><i class="sq" style="background:var(--tx3)"></i>不采纳并说明 1</span><span><i class="sq" style="background:var(--amber)"></i>待处理 2</span></div>
+    <div class="note">同中期会：记录意见 → 回写 → 支持二次汇报。验收单签回 = 关口 ③。</div></div>
+  </div>
+  <div class="mt" data-mt="close"></div>
+</section>
+
+<!-- ==================== 收尾（步骤页） ==================== -->
+<section class="page" data-page="p59-wrapup">
+  <div class="nh"></div>
+  <div class="pnl hero rise" style="grid-template-columns:minmax(0,1fr) auto">
+    <div><div class="cap">计划与实际对比 · 5 场会与收尾（示意）</div><svg id="p59PlanAct" width="100%" height="190" viewBox="0 0 560 190"></svg>
+      <div class="legend"><span><i class="dash"></i>计划</span><span><i class="line"></i>实际</span><span><i class="dot a"></i>偏差超过 3 天</span></div></div>
+    <div style="display:flex;gap:14px;align-items:center"><svg id="p59Count" width="170" height="170" viewBox="0 0 170 170"></svg>
+      <div style="max-width:200px"><div class="cap">处置倒计时</div><p class="note">按告知书“保存期限”变量计算；<span class="u-chip y">保留期待定：30 日 / 6 个月</span> 本稿按 30 日示意，到期前 7 天提醒项目经理发起。</p></div></div>
+  </div>
+  <div class="steps mt" id="p59Steps">
+    <div class="step on" data-s="1"><div class="n">①</div><b>验收</b><span>上传签回件，对照验收条款</span></div>
+    <div class="step" data-s="2"><div class="n">②</div><b>复盘与沉淀</b><span>3 个问题 + 勾选沉淀候选</span></div>
+    <div class="step lock" data-s="3"><div class="n">③</div><b>归档</b><span>一键生成归档包</span></div>
+    <div class="step lock" data-s="4"><div class="n">④</div><b>数据处置</b><span>必须最后；删除或返还</span></div>
+  </div>
+  <div class="spart on" data-s="1"><div class="pnl"><div class="hd"><h3>合同验收条款逐条对照（自动）</h3><span class="more">示意 · 结项会后进行</span></div><div class="bd"><table class="u-tbl">
+    <tr><th>合同条款</th><th>要求</th><th>对应</th><th>状态</th></tr>
+    <tr><td class="k">第 6.1 条</td><td>提交差距分析报告并经甲方确认</td><td>关口 ② 确认件</td><td><span class="u-chip g">满足</span></td></tr>
+    <tr><td class="k">第 6.2 条</td><td>提交目标方案与整改建议路线图</td><td>方案会纪要（客户版）</td><td><span class="u-chip g">满足</span></td></tr>
+    <tr><td class="k">第 6.3 条</td><td>提交数据安全管理制度 4 份</td><td>制度包定稿</td><td><span class="u-chip g">满足</span></td></tr>
+    <tr><td class="k">第 6.4 条</td><td>甲方签署验收单</td><td>验收单签回件</td><td><span class="u-chip">待上传</span></td></tr>
+  </table><div style="margin-top:10px"><button class="u-btn pri" onclick="p59Toast('上传验收单签回件：先过机密级检测，按隐藏编号对位，满足第 6.4 条后解锁第 ② 步')">上传签回件</button></div></div></div></div>
+  <div class="spart" data-s="2"><div class="g2">
+    <div class="pnl"><div class="hd"><h3>复盘数据</h3><span class="more">自动汇总</span></div><div class="bd"><div class="kpis"><div class="u-kpi"><span class="cap">返工轮次</span><div class="n">1.4</div><div class="d">每份材料平均</div></div><div class="u-kpi"><span class="cap">回流时效</span><div class="n">0.6</div><div class="d">天 · 会后到提交</div></div><div class="u-kpi"><span class="cap">变更</span><div class="n">1</div><div class="d">工期 +0 · 交付件 +0</div></div><div class="u-kpi"><span class="cap">逾期回收</span><div class="n">2</div><div class="d">均已补齐</div></div></div></div></div>
+    <div class="pnl"><div class="hd"><h3>项目经理答 3 个问题</h3></div><div class="bd">
+      <div class="note">最得意</div><div class="doc-p" contenteditable="true" style="border:1px solid var(--ln)">部门分工矩阵让问卷重复题从上个项目的 30% 降到 4%。</div>
+      <div class="note">最后悔</div><div class="doc-p" contenteditable="true" style="border:1px solid var(--ln)">信用卡中心入范围太晚，资料清单返工一轮。</div>
+      <div class="note">下次怎么改</div><div class="doc-p" contenteditable="true" style="border:1px solid var(--ln)">立项时把“集团内其他持牌机构是否在范围”列为必问缺口。</div>
+      <div class="cap" style="margin-top:10px">沉淀候选（勾选后去标识，进知识投料，走知识审核）</div>
+      <label style="display:block;font-size:var(--fs-5);color:var(--tx2)"><input type="checkbox" checked> 资料清单基线：银行业增加“信用卡中心”分组</label>
+      <label style="display:block;font-size:var(--fs-5);color:var(--tx2)"><input type="checkbox" checked> 访谈提纲：对外提供数据的合规审查追问</label>
+      <label style="display:block;font-size:var(--fs-5);color:var(--tx2)"><input type="checkbox"> 路线图模板：三阶段 8 季度</label>
+      <button class="u-btn sm mt" onclick="p59Toast('提交复盘；勾选的沉淀候选去标识后进知识投料，由知识审核流程把关，第 ③ 步解锁')">提交复盘</button>
+    </div></div>
+  </div></div>
+  <div class="spart" data-s="3"><div class="pnl"><div class="hd"><h3>归档包清单</h3></div><div class="bd"><table class="u-tbl">
+    <tr><th>类别</th><th>内容</th><th>份数</th></tr>
+    <tr><td class="k">交付件</td><td>定稿版本 + 签回件</td><td>9 + 4</td></tr>
+    <tr><td class="k">会议</td><td>5 场会纪要（客户版、内部版）、回流记录</td><td>10</td></tr>
+    <tr><td class="k">台账</td><td>回收台账、变更登记册、任务</td><td>3</td></tr>
+    <tr><td class="k">依据清单</td><td>每份交付件的依据与版本</td><td>9</td></tr>
+  </table><button class="u-btn sm mt" onclick="p59Toast('一键生成归档包；核对后确认，第 ④ 步解锁')">生成归档包</button></div></div></div>
+  <div class="spart" data-s="4"><div class="g2">
+    <div class="pnl"><div class="hd"><h3>处置规则</h3></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">四步顺序固定，处置必须最后。到期日 = 归档确认日 + 保存期限（告知书变量）。删除范围含全景、修订表、三本账、会议条目、成员事件、导入件；审计只记哈希与类别。</div></div>
+    <div class="pnl"><div class="hd"><h3>数据处置</h3></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">
+      <span class="u-seg"><button class="on">删除</button><button>返还</button></span>
+      <div style="margin-top:10px">输入项目代号确认发起：<input style="background:var(--obs);border:1px solid var(--ln2);color:var(--tx);border-radius:6px;height:28px;padding:0 8px;width:120px" placeholder="BANK-A"></div>
+      <div class="chain mt"><div><i class="lamp mine"></i>项目经理发起<em>林舟</em></div><div><i class="lamp wait"></i>业务负责人终确认<em>王衡</em></div><div><i class="lamp wait"></i>客户签收处置确认书<em>模板库 · 生效版</em></div></div>
+      <button class="u-btn danger mt" onclick="p59Toast('发起数据处置：删除范围含全景、修订表、三本账、会议条目、成员事件、导入件；业务负责人终确认后执行')">发起处置</button>
+    </div></div>
+  </div></div>
+</section>
+
+<!-- ==================== 月度例会（深度档 · 会议页轻量版） ==================== -->
+<section class="page" data-page="p59-monthly">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59Monthly" width="460" height="120" viewBox="0 0 460 120"></svg>
+    <div><div class="cap">议题来源</div><div class="note" style="margin-top:6px">只有会前议题（Agent 从任务、回收逾期、风险自动拼）和会后回流，没有材料工作台。</div></div>
+  </div>
+  <div class="mt" data-mt="monthly"></div>
+</section>
+
+<!-- ==================== 导入刷新（ImportDiff） ==================== -->
+<section class="page" data-page="p59-import">
+  <div class="nh"></div>
+  <div class="pnl hero rise"><svg id="p59ImpBar" width="520" height="90" viewBox="0 0 520 90"></svg>
+    <div><div class="cap">本次导入：差距报告_客户批注版.docx（从中期材料导出 01-05 · 修订 v3）</div><div class="note" style="margin-top:6px">先过机密级检测 → 按隐藏编号对位 → 逐单元比对 → 逐处接受 / 拒绝 → 写回对应来源。批注拆成单条意见进右栏。</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="u-btn sm" onclick="p59ImpAll(true)">全部接受</button><button class="u-btn sm" onclick="p59ImpAll(false)">全部拒绝</button><button class="u-btn sm pri" onclick="p59Toast('写回：接受的改动写进差距报告对应段落（新修订），影响的 PPT 页标需更新；批注进审阅栏')">应用到中期材料</button></div></div>
+  </div>
+  <div class="pnl mt"><div class="hd"><h3>逐处对比</h3><span class="more" id="p59ImpCnt"></span></div><div class="bd"><div class="diff" id="p59Diff"></div></div></div>
+  <div class="g2 mt">
+    <div class="pnl"><div class="hd"><h3>对不上编号的内容 · Agent 归类</h3><span class="more">低把握 1 条待你确认</span></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">
+      <div class="cmt"><b>新增段落（第 4 章末尾）</b>“建议补充对外合作方的数据安全评估。” <br><span class="note">Agent 归类：客户意见 → 项目口径 · 把握 高</span></div>
+      <div class="cmt"><b>表格外批注</b>“这页的数字和上次会上说的不一致？” <br><span class="note">Agent 归类：待确认事项 → 中期会议程 · 把握 低</span><div class="act"><button class="u-btn sm" onclick="p59Toast('确认归类：进中期会议程')">确认</button><button class="u-btn sm ghost" onclick="p59Toast('改为：进审阅栏意见')">改为意见</button></div></div>
+    </div></div>
+    <div class="pnl"><div class="hd"><h3>机密级检测</h3><span class="more">命中整段拦截</span></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">
+      <div class="cmt" style="border-color:color-mix(in srgb, var(--crim) 40%, var(--ln))"><span class="u-chip r">已拦截</span> 第 5.2 节新增 1 段 · 命中类别：网络拓扑与 IP 规划<br><span class="note">整段不进平台；审计只记长度、摘要哈希、命中类别。请让客户改为描述性文字后重新导出。</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ==================== 交付设置 › 团队与转交 ==================== -->
+<section class="page" data-page="p59-team">
+  <div class="nh"></div>
+  <div class="pnl rise"><div class="hd"><h3>成员时间线</h3><span class="more">加入、离开、换角色、转交自动记录</span></div><div class="bd"><svg id="p59TeamTl" width="100%" height="210" viewBox="0 0 980 210"></svg>
+    <div class="legend"><span><i class="sq" style="background:var(--cyan)"></i>在项目中</span><span><i class="sq" style="background:var(--s3)"></i>已离开</span><span><i class="dot a"></i>转交</span><span><i class="dot g"></i>签署</span></div></div></div>
+  <div class="g2 mt">
+    <div class="pnl"><div class="hd"><h3>我方成员</h3><span class="more">本页是项目成员唯一维护处</span>
+      <button class="u-btn sm" onclick="p59Toast('添加成员：从公司账号选人，选角色模板（规则与阈值里配置）')">添加成员</button></div><div class="bd"><table class="u-tbl">
+      <tr><th>成员</th><th>角色</th><th>作业汇总</th><th></th></tr>
+      <tr><td class="k">林舟</td><td>项目经理</td><td>主持 4 场会 · 复核 11 份</td><td><button class="u-btn sm" onclick="p59Toast('换角色：记一条成员事件；评审链里的位置随之更新')">换角色</button></td></tr>
+      <tr><td class="k">周岚</td><td>顾问</td><td>主问 12 场 · 起草审阅 9 章</td><td><button class="u-btn sm" onclick="p59Transfer('周岚')">转交</button></td></tr>
+      <tr><td class="k">孟雪</td><td>顾问</td><td>记录 10 场 · 接手 7 项任务</td><td><button class="u-btn sm" onclick="p59Transfer('孟雪')">转交</button></td></tr>
+      <tr><td class="k">许然</td><td>技术顾问</td><td>观察 4 场 · 审阅 3 章</td><td><button class="u-btn sm" onclick="p59Transfer('许然')">转交</button></td></tr>
+      <tr><td class="k">王衡</td><td>签署人</td><td>签署 3 份 · 授权书经办</td><td><button class="u-btn sm" onclick="p59Transfer('王衡')">转交</button></td></tr>
+      <tr style="opacity:.6"><td class="k">陈启</td><td>顾问 · 已离任</td><td>主问 6 场 · 12-20 转交孟雪</td><td><span class="u-chip">签回件中出现，只标离任</span></td></tr>
+    </table></div></div>
+    <div class="pnl"><div class="hd"><h3>事件记录</h3></div><div class="bd">
+      <div class="tl-ev"><span class="d">11-16</span><i style="background:var(--cyan)"></i><span>林舟、周岚、陈启、许然加入；王衡任签署人</span></div>
+      <div class="tl-ev"><span class="d">12-18</span><i style="background:var(--cyan)"></i><span>孟雪加入（顾问）</span></div>
+      <div class="tl-ev"><span class="d">12-20</span><i style="background:var(--amber)"></i><span>陈启离开 → 转交孟雪：未完成任务 7 项、第 13–18 场访谈记录审阅</span></div>
+      <div class="tl-ev"><span class="d">12-20</span><i style="background:var(--tx3)"></i><span>陈启在授权书签回件中出现，不删，只标离任</span></div>
+      <div class="tl-ev"><span class="d">01-04</span><i style="background:var(--ok)"></i><span>王衡签署：事实清单 v2 内部版</span></div>
+      <div class="note" style="margin-top:8px">签署人换人时，未签文件要求新签署人重新确认。公司级角色模板、默认评审链在 规则与阈值 配置。</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ==================== 账户区 › 规则与阈值 › 公司模板库 ==================== -->
+<section class="page" data-page="p59-templates">
+  <div class="nh"></div>
+  <div style="display:grid;grid-template-columns:270px minmax(0, 1fr);gap:16px;align-items:start">
+    <div class="pnl" style="padding:10px 6px"><div class="cap" style="padding:2px 10px 6px">公司模板</div><div class="tpl-list" id="p59TplList"></div>
+      <div class="cap" style="padding:12px 10px 6px">产品级基线</div>
+      <div class="tpl-list"><div class="ti" onclick="p59Toast('问卷基线：顾问在项目里的改动作为候选，知识管理员审、业务负责人批后回写')">问卷基线 · 数据安全<span class="u-chip g">生效</span></div><div class="ti" onclick="p59Toast('资料清单基线：候选 1 条（信用卡中心分组）待审')">资料清单基线<span class="u-chip a">候选 1</span></div><div class="ti" onclick="p59Toast('观察清单基线：专家确认定稿')">观察清单基线<span class="u-chip g">生效</span></div></div>
+      <div class="note" style="padding:10px">客户自己的模板在项目 交付设置 › 对外格式 上传，随项目删除。</div>
+    </div>
+    <div class="pnl"><div class="hd"><h3 id="p59TplName">授权与告知书</h3><span class="u-chip g" id="p59TplSt">生效 · v1.3</span><span class="more" id="p59TplUse">在用项目：BANK-A、GRID-B、MFG-C</span></div><div class="bd" id="p59TplBody"></div></div>
+  </div>
+</section>
+
+    <div style="margin:0 26px 26px" class="demo-note"><span class="legend"><b style="color:var(--tx2)">本稿颜色：</b><span><i class="lamp wait"></i>灰 = 等前置</span><span><i class="lamp draft"></i>青 = Agent 起草中 / 当前 / 实际</span><span><i class="lamp mine"></i>琥珀 = 待你处理</span><span><i class="lamp client"></i>青色空心灯（时钟）= 待客户</span><span><i class="lamp done"></i>绿 = 已定稿 / 已确认</span><span><i class="dot y"></i>琥珀小点 = 需更新</span><span><i class="dot r"></i>红 = 逾期、冲突、缺口</span></span></div>
+  </div>
+</div>
+
+<div class="p59-mask" id="p59Mask"><div class="p59-modal"><h3 id="p59MTitle"></h3><div class="body" id="p59MBody"></div><div class="foot" id="p59MFoot"></div></div></div>
+<div class="toast" id="p59ToastEl"></div>
+<script>
+/* ===================================================================
+   59 · 工序作业页面 v2 · 全部 JS（数据 + 渲染 + 交互），全局只暴露 p59* 函数
+   =================================================================== */
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var CSSP = { fill: 1, stroke: 1, "stroke-width": 1, "font-family": 1, "font-weight": 1, "font-size": 1, opacity: 1 };
+  function el(tag, a, parent) { var e = document.createElementNS(NS, tag); for (var k in a) { if (CSSP[k]) e.style.setProperty(k, String(a[k])); else e.setAttribute(k, a[k]); } if (parent) parent.appendChild(e); return e; }
+  function tx(parent, x, y, s, a) { a = a || {}; a.x = x; a.y = y; if (!a.fill) a.fill = "var(--tx3)"; if (!a["font-size"]) a["font-size"] = 11; var t = el("text", a, parent); t.textContent = s; return t; }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+
+  /* ---------- 提示与弹框 ---------- */
+  var tt;
+  window.p59Toast = function (m) { var t = $("#p59ToastEl"); t.textContent = m + "（演示）"; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove("on"); }, 2600); };
+  window.p59Modal = function (title, html, btns) {
+    $("#p59MTitle").textContent = title; $("#p59MBody").innerHTML = html;
+    var f = $("#p59MFoot"); f.innerHTML = "";
+    (btns || [{ t: "知道了" }]).forEach(function (b) {
+      var x = document.createElement("button"); x.className = "u-btn" + (b.pri ? " pri" : "") + (b.danger ? " danger" : ""); x.textContent = b.t;
+      x.onclick = function () { p59Close(); if (b.fn) b.fn(); if (b.msg) p59Toast(b.msg); }; f.appendChild(x);
+    });
+    $("#p59Mask").classList.add("on");
+  };
+  window.p59Close = function () { $("#p59Mask").classList.remove("on"); };
+  $("#p59Mask").addEventListener("click", function (e) { if (e.target.id === "p59Mask") p59Close(); });
+
+  /* ===================================================================
+     数据：左栏七段十四节点（深度档另有技术验证、月度例会）
+     状态：wait 等前置 / draft Agent 起草中 / mine 待你处理 / client 待客户 / done 已定稿
+     =================================================================== */
+  var NAV = [
+    { seg: "立项", items: [["p59-overview", "项目全景", "done", 0, 0]] },
+    { seg: "启动", items: [["p59-kickoff-pack", "启动材料", "done", 1, 0], ["p59-kickoff-mtg", "启动会", "done", 0, 0]] },
+    { seg: "调研", items: [["p59-survey-prep", "调研准备", "done", 0, 0], ["p59-schedule", "日程", "done", 0, 0], ["p59-onsite", "现场", "done", 0, 0], ["p59-tech", "技术验证", "mine", 0, 2, 1], ["p59-collect", "回收", "client", 0, 3]] },
+    { seg: "中期", items: [["p59-mid-pack", "中期材料", "mine", 1, 3], ["p59-mid-mtg", "中期会", "wait", 0, 0]] },
+    { seg: "方案", items: [["p59-plan-pack", "方案材料", "draft", 0, 0], ["p59-plan-mtg", "方案会", "wait", 0, 0]] },
+    { seg: "结项", items: [["p59-close-pack", "结项材料", "wait", 0, 0], ["p59-close-mtg", "结项会", "wait", 0, 0]] },
+    { seg: "收尾", items: [["p59-wrapup", "收尾", "wait", 0, 0]] },
+    { seg: "例会", deep: 1, items: [["p59-monthly", "月度例会", "mine", 0, 1, 1]] }
+  ];
+  var STN = { wait: "等前置", draft: "Agent 起草中", mine: "待你处理", client: "待客户", done: "已定稿" };
+
+  /* 页头（NodeHeader）：节点名、5 态状态行、需更新角标、截止日 */
+  var META = {
+    "p59-overview": { seg: "立项", name: "项目全景", kind: "关口页", st: "done", text: "关口 0 已于 11-20 放行 · 合同要点基线 v2（12-10 变更：范围新增信用卡中心）· 待核 2 项", dueL: "放行", due: "11-20", acts: "gate" },
+    "p59-kickoff-pack": { seg: "启动", name: "启动材料", kind: "工作台", st: "done", text: "6 份材料已定稿 · 确认单、授权书已签回", stale: ["s-kick"], dueL: "定稿", due: "11-24（启动会前 2 天）", acts: "wb" },
+    "p59-kickoff-mtg": { seg: "启动", name: "启动会", kind: "会议页", st: "done", text: "11-26 已开 · 回流 51 条已提交 · 关口 ① 已满足（12-03）", dueL: "会议", due: "11-26 周四 09:30", acts: "mtg" },
+    "p59-survey-prep": { seg: "调研", name: "调研准备", kind: "工作台", st: "done", text: "问卷 6 份已转调研助手 · 提纲 22 场、观察清单已定稿", dueL: "定稿", due: "12-04", acts: "wb" },
+    "p59-schedule": { seg: "调研", name: "日程", kind: "日历", st: "done", text: "日程 v4 · 22 场 · 已导出给客户确认", dueL: "现场", due: "12-09 – 12-22", acts: "cal" },
+    "p59-onsite": { seg: "调研", name: "现场", kind: "记录表", st: "done", text: "22 场已全部记录 · 驻场日报 9 份已审定", dueL: "完成", due: "12-22", acts: "rec" },
+    "p59-tech": { seg: "调研", name: "技术验证", kind: "记录表 · 深度档", st: "mine", text: "4 项中 2 项已验证 · 1 项记录中（深度档演示）", dueL: "截止", due: "示意", acts: "rec" },
+    "p59-collect": { seg: "调研", name: "回收", kind: "台账", st: "client", text: "应收 86 · 已收 79 · 逾期 2 · 待我确认 3", dueL: "事实确认表回收", due: "01-12", acts: "ledger" },
+    "p59-mid-pack": { seg: "中期", name: "中期材料", kind: "工作台", st: "mine", text: "5 份材料中 3 份待你审", stale: ["s-mid1", "s-mid2"], dueL: "内部评审截止", due: "01-11（会前 3 个工作日）", acts: "wb" },
+    "p59-mid-mtg": { seg: "中期", name: "中期会", kind: "会议页", st: "wait", need: [["中期材料定稿", "p59-mid-pack"], ["事实确认表回收", "p59-collect"]], dueL: "会议", due: "01-14 周四 14:30", acts: "mtg" },
+    "p59-plan-pack": { seg: "方案", name: "方案材料", kind: "工作台", st: "draft", text: "取舍决策卡已起草 3 项 · 目标方案起草中 · 不用等，可先看已写好的页签", dueL: "起草日", due: "01-22 · 方案会 02-04", acts: "wb" },
+    "p59-plan-mtg": { seg: "方案", name: "方案会", kind: "会议页", st: "wait", need: [["方案材料定稿", "p59-plan-pack"]], dueL: "会议", due: "02-04 周四", acts: "mtg" },
+    "p59-close-pack": { seg: "结项", name: "结项材料", kind: "工作台", st: "wait", need: [["方案会回流", "p59-plan-mtg"], ["制度包定稿", "p59-plan-pack"]], dueL: "截止", due: "02-18", acts: "wb" },
+    "p59-close-mtg": { seg: "结项", name: "结项会", kind: "会议页", st: "wait", need: [["结项材料定稿", "p59-close-pack"]], dueL: "会议", due: "02-25 周四", acts: "mtg" },
+    "p59-wrapup": { seg: "收尾", name: "收尾", kind: "步骤页", st: "wait", need: [["验收单签回（关口 ③）", "p59-close-mtg"]], dueL: "项目结束", due: "03-12", acts: "none" },
+    "p59-monthly": { seg: "例会", name: "月度例会", kind: "会议页 · 轻量 · 深度档", st: "mine", text: "1 月例会议题 6 条已由 Agent 拼好，待你确认", dueL: "会议", due: "01-15 周五 10:00", acts: "mtg" },
+    "p59-import": { seg: "中期 › 中期材料", name: "导入刷新", kind: "逐处对比", st: "mine", text: "差距报告客户批注版 · 6 处改动待你逐处接受 / 拒绝 · 1 段已拦截", dueL: "来源", due: "客户批注版 01-07 回", acts: "none" },
+    "p59-team": { seg: "交付设置", name: "团队与转交", kind: "维护页", st: null, text: "项目成员唯一维护处；立项页、驾驶舱只显示只读摘要", acts: "none" },
+    "p59-templates": { seg: "账户区 › 规则与阈值", name: "公司模板库", kind: "模板库", st: null, text: "沿用公司模板的存储与审批；告知书、确认单、验收单、处置确认书、纪要改为模板", acts: "none" }
+  };
+  var STALE = {
+    "s-kick": { where: "资料清单 · 第 4 组", what: "新增一行：信用卡中心组织架构与数据处理活动清单", from: "变更登记册 · 12-10 接受“范围新增信用卡中心”，全景范围字段升至修订 3" },
+    "s-mid1": { where: "差距报告 · 3.2 数据分类分级", what: "事实 F-031“已有分级标准草案”由“中置信”变为“属实（附件已补）”", from: "回收台账 R-12 · 01-06 客户补交《数据分级标准（征求意见稿）》" },
+    "s-mid2": { where: "汇报 PPT · 第 6 页", what: "同上一条，结论由“未建立”改为“已起草未发布”", from: "差距报告 3.2 段落修订（随上一条）" }
+  };
+
+  /* 启动会 36 项待确认事项：[分组, 事项, 建议答案, 会上定/会后定, 会上结果, 改为内容] */
+  var GRP = { A: "A 范围与对象", B: "B 交付与验收", C: "C 日程与里程碑", D: "D 资料与访谈", E: "E 干系人与接口", F: "F 约束与保密", G: "G 口径与期望" };
+  var I36 = [
+    ["A", "评估范围含总行及 3 家一级分行", "含", "会上", "确认"],
+    ["A", "信用卡中心是否纳入范围", "不纳入（合同未列）", "会上", "记为变更"],
+    ["A", "村镇银行子公司是否纳入", "不纳入", "会上", "确认"],
+    ["A", "外包数据处理方是否访谈", "访谈 2 家主要外包方", "会上", "改为", "只访谈 1 家（核心系统运维外包）"],
+    ["A", "评估对象系统清单以 2026 年台账为准", "是", "会上", "确认"],
+    ["A", "个人金融业务数据作为重点", "是", "会上", "确认"],
+    ["A", "境外分支机构不在范围", "是", "会上", "确认"],
+    ["B", "交付件 6 份，制度包拆 4 份", "是", "会上", "确认"],
+    ["B", "差距报告由信息科技部牵头确认", "是", "会上", "改为", "由数据安全领导小组办公室确认"],
+    ["B", "验收以签署验收单为准", "是", "会上", "确认"],
+    ["B", "交付件格式用客户 Word 模板", "用公司模板", "会后", "待定"],
+    ["B", "汇报材料是否需要英文版", "不需要", "会上", "确认"],
+    ["B", "交付件密级标注“内部”", "是", "会上", "确认"],
+    ["C", "现场调研 12-09 至 12-22", "是", "会上", "确认"],
+    ["C", "中期会 01-14", "是", "会上", "确认"],
+    ["C", "方案会 02-04", "是", "会上", "确认"],
+    ["C", "结项会 02-25 上午", "是", "会上", "改为", "02-25 下午"],
+    ["C", "春节前后两周不安排现场", "是", "会上", "确认"],
+    ["D", "资料清单 58 项提供时限 12-04", "是", "会上", "改为", "12-08"],
+    ["D", "问卷 6 个部门各一份，会后随纪要发出", "是", "会上", "确认"],
+    ["D", "访谈每场 90 分钟", "是", "会上", "确认"],
+    ["D", "现场观察 4 处", "是", "会上", "确认"],
+    ["D", "访谈不录音，只做笔记", "是", "会上", "确认"],
+    ["D", "资料以电子版经平台回收", "是", "会上", "确认"],
+    ["E", "客户接口人：信息科技部张经理（虚拟）", "是", "会上", "确认"],
+    ["E", "审计部接口人", "待客户指定", "会后", "待定"],
+    ["E", "签字确认人：分管副行长办公室", "是", "会上", "确认"],
+    ["E", "周报发送范围：接口人 + 领导小组办公室", "是", "会上", "确认"],
+    ["E", "各业务部门指定 1 名协调人", "是", "会上", "确认"],
+    ["F", "现场可否携带笔记本进入机房", "待客户安全部门答复", "会后", "待定"],
+    ["F", "资料不含口令、密钥、拓扑与 IP 规划", "是", "会上", "确认"],
+    ["F", "项目资料保存期限按告知书", "是", "会上", "确认"],
+    ["F", "客户数据处置方式：删除", "是", "会上", "确认"],
+    ["G", "汇报口径：先讲结论再讲依据", "是", "会上", "确认"],
+    ["G", "称谓：报告中称“贵行”", "是", "会上", "改为", "报告中称“该行”，汇报中称“贵行”"],
+    ["G", "不用“不合规”等定性措辞，用“差距”“符合性初判”", "是", "会上", "确认"]
+  ];
+
+  /* 全景 9 维度：[名称, 字段数, 已确认, 待核, 缺口] = 64 / 57 / 2 / 5 */
+  var DIMS = [
+    ["客户概况", 8, 7, 0, 1], ["驱动", 5, 5, 0, 0], ["范围", 9, 9, 0, 0], ["交付与验收", 8, 8, 0, 0], ["周期里程碑", 7, 7, 0, 0],
+    ["干系人", 9, 7, 1, 1], ["约束", 6, 4, 0, 2], ["期望与口径", 6, 5, 0, 1], ["风险假设", 6, 5, 1, 0]
+  ];
+  /* 字段卡：[维度序号, 键名, 值, 状态 ok/chk/gap, 来源, 缺口去向 self/ask/no, 是否合同要点] */
+  var FIELDS = [
+    [0, "客户名称", "BANK-A（虚拟城市商业银行）", "ok", "合同首页"], [0, "资产规模区间", "中型城商行", "ok", "售前纪要 · 10-28"], [0, "年营业收入", "（缺）", "gap", "—", "no"], [0, "监管口径", "银行业数据安全管理办法适用", "ok", "知识中心 · 法规层"],
+    [1, "项目驱动", "监管检查发现问题整改 + 数据安全领导小组年度目标", "ok", "技术应答书 · 1.1"], [1, "上一次评估", "2024 年内部自查，无外部咨询", "ok", "售前纪要 · 10-28"],
+    [2, "机构范围", "总行 + 3 家一级分行 + 信用卡中心（12-10 变更后）", "ok", "合同第 2.1 条 · 变更单 CO-01", 0, 1], [2, "业务范围", "个人金融、公司金融、运营、信息科技", "ok", "合同第 2.2 条", 0, 1], [2, "外包方", "只访谈 1 家（核心系统运维外包）", "ok", "启动会 · 第 4 项", 0, 1], [2, "不在范围", "村镇银行子公司、境外分支", "ok", "启动会 · 第 3、7 项", 0, 1],
+    [3, "交付件", "差距分析报告、目标方案、整改建议路线图、制度包（4 份）、汇报材料", "ok", "合同第 5 条", 0, 1], [3, "交付件数量", "合同写 6 份 · 技术应答书写 7 份 → 已选以合同为准", "ok", "合同第 5 条 / 应答书 3.4", 0, 1, 1], [3, "验收方式", "签署验收单", "ok", "合同第 6.4 条", 0, 1], [3, "报告确认方", "数据安全领导小组办公室", "ok", "启动会 · 第 9 项", 0, 1],
+    [4, "起止", "2026-11-16 ～ 2027-03-12", "ok", "合同第 4 条", 0, 1], [4, "5 场会计划", "启动 11-26 · 中期 01-14 · 方案 02-04 · 结项 02-25（下午） · 收尾 03-12", "ok", "合同附件 1 · 启动会第 17 项", 0, 1], [4, "现场窗口", "12-09 ～ 12-22", "ok", "启动会 · 第 14 项", 0, 1],
+    [5, "客户接口人", "信息科技部 · 张经理（虚拟）", "ok", "启动会 · 第 25 项"], [5, "签字确认人", "分管副行长办公室", "ok", "启动会 · 第 27 项"], [5, "审计部接口人", "（缺）", "gap", "—", "ask"], [5, "信用卡中心协调人", "信用卡中心风控处 · 刘经理（虚拟）", "chk", "变更单 CO-01 附件（Agent 抽取）"],
+    [6, "资料限制", "不收口令、密钥、拓扑与 IP 规划", "ok", "告知书 · 授权书"], [6, "机房携带笔记本", "（缺）", "gap", "—", "ask"], [6, "境外数据", "（缺）", "gap", "—", "no"],
+    [7, "汇报口径", "先结论后依据；多用图", "ok", "启动会速记 · 客户意见"], [7, "称谓", "报告称“该行”，汇报称“贵行”", "ok", "启动会 · 第 35 项"], [7, "领导关注点", "（缺）", "gap", "—", "self"],
+    [8, "工期风险", "信用卡中心数据量大，现场可能紧张", "ok", "启动会速记 · 风险"], [8, "假设", "客户 12-08 前提供 58 项资料", "chk", "启动会 · 第 19 项（Agent 抽取）"]
+  ];
+
+  /* 关口 */
+  var GATES = {
+    g0: { items: [[1, "每个缺口都有去向（5 / 5）", "p59-overview"], [1, "合同、技术应答书、售前纪要不一致已选定（3 / 3）", "p59-overview"], [1, "知识准备度没有“来不及补”的红格", "p59-overview"], [1, "签署人与项目经理已指定", "p59-team"], [1, "5 场会计划日期已定", "p59-overview"]], btn: "放行", done: "已放行 11-20 · 锁定合同要点基线 v1（现 v2）" },
+    g1: { items: [[1, "范围与计划确认单 v2 已签回（12-02）", "p59-collect"], [1, "授权与告知书已签回（12-03）", "p59-collect"]], btn: "通过关口 ①", done: "12-03 已满足 · 不卡开工，卡进现场" },
+    gC: { items: [[1, "资料 58 项：已收 56，2 项标“转后补”", "p59-collect"], [1, "问卷 6 份全部回填", "p59-collect"], [1, "离线记录 22 场全部导入", "p59-onsite"]], btn: "进入分析", done: "12-28 已通过" },
+    g2: { items: [[0, "会上异议全部处理完（示意：还剩 2 条）", "p59-mid-mtg"], [0, "差距报告客户确认件签回", "p59-collect"], [1, "事实确认表已外发（01-07）", "p59-mid-pack"]], btn: "通过关口 ②" },
+    g3: { items: [[0, "结项会意见全部处理完", "p59-close-mtg"], [0, "验收单签回", "p59-collect"]], btn: "通过关口 ③" }
+  };
+
+  /* ===================================================================
+     工作台数据：一个页签一份文件
+     正文条目：h 标题 / p 段落 / s 来自上游的段落 / st 需更新段落 / m 待我处理段落 / l 锁定条款 / t 表格 / sl 幻灯 / qa 问答 / svg 图 / x 原样
+     =================================================================== */
+  var CH_DONE = [["done", "Agent 起草", "Agent"], ["done", "复核", "周岚"], ["done", "项目经理审", "林舟"], ["done", "签署", "王衡"]];
+  var CH_MINE = [["done", "Agent 起草", "Agent"], ["done", "复核", "周岚"], ["mine", "项目经理审", "林舟（你）"], ["wait", "签署", "王衡"]];
+  var CH_DRAFT = [["draft", "Agent 起草", "起草中"], ["wait", "复核", "周岚"], ["wait", "项目经理审", "林舟"], ["wait", "签署", "王衡"]];
+  var CH_WAIT = [["wait", "Agent 起草", "等前置"], ["wait", "复核", "孟雪"], ["wait", "项目经理审", "林舟"], ["wait", "签署", "王衡"]];
+  var KICK_SLIDES = [["封面", ["BANK-A 数据安全管理体系咨询", "项目启动会 · 2026-11-26"], "开场 1 分钟"], ["项目背景", ["监管检查发现问题整改", "数据安全领导小组年度目标"], "先讲为什么做"], ["范围", ["总行 + 3 家一级分行", "个人金融、公司金融、运营、信息科技"], "范围以合同第 2 条为准"], ["方法", ["差距分析 → 符合性初判 → 整改建议", "问卷、访谈、资料、现场观察四类来源"], "强调只做差距分析和整改建议"], ["交付件", ["差距分析报告、目标方案、整改建议路线图", "制度包 4 份、汇报材料"], ""], ["日程", ["现场 12-09 – 12-22", "中期会 01-14 · 方案会 02-04 · 结项会 02-25"], ""], ["团队", ["项目经理 林舟 · 顾问 周岚、陈启 · 技术顾问 许然"], "客户侧接口人请会上确认"], ["资料清单", ["58 项 · 6 组", "12-04 前提供（会上待确认）"], ""], ["问卷与访谈", ["6 个部门各一份问卷，会后随纪要发出", "访谈 18 场 · 每场 90 分钟"], "问卷会后发，会上只讲分工"], ["保密与资料要求", ["不收口令、密钥、拓扑与 IP 规划", "资料经平台回收，先过机密级检测"], ""], ["待确认事项", ["36 项 · 会上逐项过", "没定的会后发离线确认表"], "记录台在顾问笔记本上，不放映"], ["下一步", ["确认单、授权书签回", "现场调研准备"], ""]];
+  var MID_SLIDES = [["封面", ["BANK-A 数据安全管理体系咨询", "中期汇报 · 2027-01-14"], ""], ["回顾", ["现场 22 场已完成", "事实 168 条 · 来源只写到部门"], ""], ["总体初判", ["部分符合", "主要差距集中在处理活动、风险评估、对外提供"], "先讲结论"], ["治理与组织", ["领导小组已设立", "部门职责未落实"], ""], ["分类分级", ["标准已起草（征求意见稿）", "尚未发布"], ""], ["分类分级 · 结论", ["结论：已起草未发布", "建议：发布并试点核心系统"], "01-06 补证后改过", 1], ["处理活动与风险评估", ["处理活动清单未建立", "风险评估未覆盖处理活动"], ""], ["对外提供", ["有审批流程，缺合规审查记录"], ""], ["日志与外包", ["日志留存说法不一（待会上确认）", "外包合同缺数据安全条款"], ""], ["下一步", ["事实确认表 01-12 回收", "方案会 02-04"], ""]];
+  var WB = {
+    kick: [
+      { n: "待确认事项", f: "表格", st: "done", toc: [["A 范围与对象 · 7"], ["B 交付与验收 · 6"], ["C 日程与里程碑 · 5"], ["D 资料与访谈 · 6"], ["E 干系人与接口 · 5"], ["F 约束与保密 · 4"], ["G 口径与期望 · 3"]],
+        body: [["p", "Agent 按 产品 × 行业 × 范围 从项目全景起草，36 项分 A～G 七类，每项标“会上定 / 会后定”。会上逐项过，结果直接写进项目全景。"], ["t", ["类", "事项", "建议答案", "定于", "会上结果"], I36.slice(0, 10).map(function (r) { return [r[0], r[1], r[2], r[3], r[4] + (r[5] ? "：" + r[5] : "")]; })], ["x", '<div class="pager">第 1–10 项 / 共 36 项 <button class="u-btn sm" data-toast="翻到第 11–20 项">下一页</button></div>']],
+        cm: [["王衡", "第 2 项“信用卡中心”会上可能被问到，建议备好变更说明。"]], bs: ["合同第 2、4、5、6 条", "技术应答书 1.1、3.4", "售前纪要 10-28"], vr: [["v3 定稿", "11-24"], ["v2", "11-22"], ["v1 Agent 起草", "11-20"]], ch: CH_DONE },
+      { n: "资料清单", f: "表格", st: "done", stale: 1, toc: [["1 制度与组织"], ["2 数据资产"], ["3 技术措施"], ["4 信用卡中心", "y"], ["5 外包与第三方"], ["6 既往检查"]],
+        body: [["p", "按产品基线清单，依行业、范围、档位裁剪。每行进回收台账；改动作为候选，专家认可后回写产品基线。"], ["st", "第 4 组 · 信用卡中心：组织架构、数据处理活动清单、个人信息保护制度（3 项，新增）", "项目全景 · 范围（修订 3）", "s-kick"], ["t", ["组", "资料", "项数", "提供部门", "截止"], [["1", "制度与组织", "12", "数据安全领导小组办公室", "12-08"], ["2", "数据资产", "11", "信息科技部", "12-08"], ["3", "技术措施", "14", "信息科技部", "12-08"], ["4", "信用卡中心", "3", "信用卡中心风控处", "01-10"], ["5", "外包与第三方", "8", "运营管理部", "12-08"], ["6", "既往检查", "10", "审计部", "12-08"]], { stale: [3] }]],
+        cm: [["Agent", "12-10 变更后自动生成第 4 组建议行，等你确认是否进清单。"]], bs: ["产品基线 · 资料清单（数据安全）", "变更登记册 · 12-10"], vr: [["v2 定稿", "11-24"], ["v1", "11-21"]], ch: CH_DONE },
+      { n: "范围与计划确认单", f: "文档", st: "done", toc: [["一 评估范围"], ["二 交付件"], ["三 计划与里程碑"], ["签署栏"]],
+        body: [["h", "一、评估范围"], ["s", "评估范围为 BANK-A 总行及 3 家一级分行，业务覆盖个人金融、公司金融、运营与信息科技；村镇银行子公司与境外分支不在本次范围。", "项目全景 · 范围"], ["h", "二、交付件"], ["s", "差距分析报告、目标方案、整改建议路线图、数据安全管理制度 4 份、汇报材料。", "项目全景 · 交付与验收"], ["h", "三、计划与里程碑"], ["s", "项目周期 2026-11-16 至 2027-03-12；现场调研 12-09 至 12-22；中期会 01-14，方案会 02-04，结项会 02-25 下午。", "项目全景 · 周期里程碑"], ["l", "签署栏：甲方确认人 / 乙方项目经理 / 日期（模板锁定）"]],
+        cm: [["客户签回", "12-02 签回 v2（结项会改为下午后升版重签）。"]], bs: ["公司模板库 · 范围与计划确认单 v1.1", "项目全景 修订 2"], vr: [["v2 签回", "12-02"], ["v1", "11-24"]], ch: CH_DONE },
+      { n: "授权与告知书", f: "文档", st: "done", toc: [["告知事项"], ["资料范围"], ["保存与处置"], ["签署栏"]],
+        body: [["x", '<div class="note" style="margin-bottom:8px">公司模板库 · 授权与告知书 v1.3：条款锁定，只填 5 个变量（虚线框）。</div>'], ["l", '致 <span class="var">BANK-A</span>：本项目按 <span class="var">标准档</span> 执行，咨询团队仅在平台内处理贵方提供的资料。'], ["l", '资料范围：<span class="var">制度文件、问卷回填、访谈记录（不含口令、密钥、拓扑与 IP 规划）</span>。'], ["l", '保存期限：<span class="var">项目结束后 30 日</span>；到期处置方式：<span class="var">删除</span>，处置后出具处置确认书。'], ["l", "平台与咨询团队不出具测评或认证意见；交付内容为差距分析、符合性初判与整改建议。"], ["l", "签署栏（模板锁定）"]],
+        cm: [["客户签回", "12-03 签回，关口 ① 满足。"]], bs: ["公司模板库 · 授权与告知书 v1.3"], vr: [["v1 签回", "12-03"]], ch: CH_DONE },
+      { n: "启动会 PPT", f: "幻灯", st: "done", toc: KICK_SLIDES.map(function (s, i) { return [(i + 1) + " " + s[0]]; }),
+        body: [["x", '<div class="note" style="margin-bottom:8px">平台里只做结构化编辑；版式由公司母版决定。导出后在会上放映，平台本身不放到客户屏幕上。</div>'], ["sl", KICK_SLIDES]],
+        cm: [["周岚", "第 4 页“方法”已按资质边界用语改过。"]], bs: ["公司 PPT 母版 v2", "以上 5 份材料"], vr: [["v3 定稿", "11-24"], ["v2", "11-23"]], ch: CH_DONE },
+      { n: "预判问答", f: "问答", st: "done", toc: [["范围类 2"], ["进度类 1"], ["保密类 1"]],
+        body: [["qa", [["信用卡中心为什么不在范围？", "合同第 2.1 条未列；如需纳入，会上记为变更，走变更登记册。", "合同第 2.1 条"], ["资料清单 58 项太多，能否分批？", "可以，按 6 组分两批，第一批 12-08 前（技术措施、数据资产）。", "资料清单"], ["现场两周会不会影响业务？", "每场 90 分钟，避开月末与周例会时段。", "日程"], ["资料会不会外传？", "平台私有化部署，不收口令、密钥、拓扑与 IP 规划；到期按告知书处置。", "授权与告知书"]]]],
+        cm: [], bs: ["项目全景", "知识中心 · 方法层 · 启动会常见问题"], vr: [["v2", "11-24"]], ch: CH_DONE }
+    ],
+    survey: [
+      { n: "部门分工矩阵", f: "矩阵", st: "done", toc: [["10 个控制项"], ["6 个部门"]],
+        body: [["p", "矩阵在页面顶部编辑。每个控制项至少两个部门（一个主责、一个印证），问卷从格子生成，重复题自动去掉。"], ["t", ["部门", "主责题", "印证题", "合计"], [["信息科技部", "5", "3", "8"], ["风险管理部", "2", "0", "2"], ["法律合规部", "2", "2", "4"], ["个人金融部", "1", "3", "4"], ["运营管理部", "0", "2", "2"], ["审计部", "0", "2", "2"]]]],
+        cm: [["Agent", "“数据安全事件应急”只有 1 个部门，建议加审计部印证。"]], bs: ["产品基线 · 控制项（数据安全）", "项目全景 · 范围"], vr: [["v2 定稿", "12-03"]], ch: CH_DONE },
+      { n: "问卷", f: "表格", st: "done", toc: [["信息科技部 · 8 题"], ["风险管理部 · 2 题"], ["法律合规部 · 4 题"], ["个人金融部 · 4 题"], ["运营管理部 · 2 题"], ["审计部 · 2 题"]],
+        body: [["p", "一部门一份，题目来自矩阵中该部门的格；每题标主责 / 印证。默认离线导出（xlsx 带隐藏编号），会后随纪要发出。"], ["t", ["题", "控制项", "题目", "性质"], [["1", "分类分级", "贵部门是否已按数据分级标准对系统数据打标？", "主责"], ["2", "处理活动", "是否维护数据处理活动清单？更新频率？", "主责"], ["3", "访问控制", "敏感数据访问是否按最小必要授权？", "主责"], ["4", "日志与审计", "核心系统日志留存多久？", "主责"], ["5", "应急", "是否有数据安全事件处置流程？", "主责"]]], ["x", '<div class="pager">第 1–5 题 / 共 8 题</div>']],
+        cm: [], bs: ["矩阵 v2"], vr: [["v1 定稿并转调研助手", "12-04"]], ch: CH_DONE },
+      { n: "问卷汇总", f: "图表", st: "done", toc: [["自评雷达"], ["不一致项"]],
+        body: [["svg", "radar", 380, 230], ["p", "6 份全部回填 · 自评均分 2.6 / 5。信息科技部“日志与审计”自评 4 分，与资料（留存 90 天）不一致，已进访谈提纲追问。"]],
+        cm: [], bs: ["问卷回填 6 份"], vr: [["自动汇总", "12-12"]], ch: CH_DONE },
+      { n: "访谈提纲", f: "文档", st: "done", toc: [["覆盖度"], ["第 11 场 风险管理部"], ["第 12 场 法律合规部"]],
+        body: [["svg", "cover", 420, 70], ["h", "第 11 场 · 风险管理部 · 数据安全风险评估"], ["s", "1. 风险评估是否覆盖数据处理活动？最近一次评估的范围与方法？", "部门分工矩阵 · 风险评估（主责）"], ["s", "2. 问卷第 2 题答“未覆盖”，请举一个计划纳入的处理活动。", "问卷汇总 · 风险管理部"], ["p", "3. 评估结果如何报告到数据安全领导小组？"]],
+        cm: [], bs: ["矩阵", "问卷汇总"], vr: [["v2 定稿", "12-06"]], ch: CH_DONE },
+      { n: "观察清单", f: "表格", st: "done", toc: [["4 处观察"]],
+        body: [["p", "导出两份：观察安排表给客户（只回收时间、地点、陪同人）；观察记录表内部用，可离线，遇到 IP、口令只记“已查看，未记录”。"], ["t", ["观察", "地点", "看什么", "陪同"], [["1", "机房", "门禁与访客登记", "信息科技部"], ["2", "运维中心", "特权账号操作流程", "信息科技部"], ["3", "柜面", "客户信息展示与遮蔽", "个人金融部"], ["4", "档案室", "纸质资料保管与销毁", "运营管理部"]]]],
+        cm: [], bs: ["产品模板 · 观察清单"], vr: [["v1 定稿", "12-04"]], ch: CH_DONE }
+    ],
+    mid: [
+      { n: "事实清单", f: "表格", st: "mine", pend: 6, toc: [["低置信 6", "a"], ["冲突 2", "r"], ["全部 168"]],
+        body: [["m", "6 条低置信事实待你确认：确认属实、改写或退回补证（补证进回收台账）。"], ["t", ["事实", "领域", "来源", "置信", "处理"], [["日志留存 90 天（资料）与 180 天（问卷）不一致", "访问与日志", "信息科技部", "低 · 冲突", "待你确认"], ["对外提供有审批无合规审查记录", "对外提供", "法律合规部", "低", "待你确认"], ["外包合同含保密条款", "应急与外包", "运营管理部", "低", "待你确认"], ["已有分级标准草案", "分类分级", "数据安全领导小组办公室", "高", "01-06 已补证"]], { mine: [0, 1, 2] }], ["x", '<div class="pager">第 1–4 条 / 共 168 条 <button class="u-btn sm" data-toast="翻页（超过 20 条的列表一律逐页）">下一页</button></div>']],
+        cm: [["Agent", "冲突 2 条已在中期会议程里列为待确认。"]], bs: ["访谈记录 22 场", "问卷 6 份", "资料 79 份"], vr: [["v2", "01-04 王衡签署内部版"], ["v1", "12-30"]], ch: CH_MINE },
+      { n: "事实确认表", f: "表格", st: "client", toc: [["已外发 · 等客户回"]],
+        body: [["p", "01-07 已导出给客户，作为会前一周的预读件；客户逐条选“属实 / 有出入 / 补证据”。导入后刷新事实，受影响的报告段落自动标需更新，补证据项进回收台账。"], ["t", ["条", "事实", "客户回填"], [["1", "数据安全领导小组已设立", "—"], ["2", "数据分级标准已起草未发布", "—"], ["3", "数据处理活动清单未建立", "—"]]], ["x", '<div class="pager">第 1–3 条 / 共 42 条 · 回收截止 01-12</div>']],
+        cm: [], bs: ["事实清单 v2"], vr: [["已外发", "01-07"]], ch: [["done", "Agent 起草", "Agent"], ["done", "项目经理审", "林舟"], ["client", "客户回填", "等客户"]] },
+      { n: "差距报告", f: "文档", st: "mine", pend: 2, stale: 1, toc: [["1 治理与组织"], ["2 范围与方法"], ["3.2 分类分级", "y"], ["3.3 处理活动", "a"], ["3.5 对外提供", "a"], ["4 符合性初判汇总"], ["5 整改建议"]],
+        body: [["h", "3.2 数据分类分级"], ["st", "该行已起草《数据分级标准（征求意见稿）》，尚未发布；核心系统数据尚未按标准打标。", "回收台账 · 01-06 补证", "s-mid1"], ["h", "3.3 数据处理活动"], ["m", "该行尚未建立数据处理活动清单；各部门对“处理活动”的理解不一致。（Agent 改写了一句，等你审）"], ["s", "符合性初判：不符合。依据见依据清单第 7 条。", "事实清单 · 处理活动"], ["h", "3.5 对外提供与共享"], ["m", "对外提供数据有审批流程，但缺少合规审查记录（法律合规部访谈、资料均印证）。"], ["p", "整改建议见第 5 章；具体排期见整改建议路线图。"]],
+        cm: [["周岚", "3.3 第一句建议加“个人金融部已有部分台账”。", 1], ["王衡", "第 4 章初判汇总口径与上次项目一致，可以。"]], bs: ["事实清单 v2", "知识中心 · 法规层 · 数据安全法", "知识中心 · 标准层 · 数据分级指南"], vr: [["v3 待审", "01-07"], ["v2", "01-04"], ["v1 Agent 起草", "12-31"]], ch: CH_MINE },
+      { n: "汇报 PPT", f: "幻灯", st: "mine", pend: 1, stale: 1, toc: MID_SLIDES.map(function (s, i) { return [(i + 1) + " " + s[0], s[3] ? "y" : ""]; }),
+        body: [["st", "第 6 页结论随差距报告 3.2 修订：由“未建立”改为“已起草未发布”。", "差距报告 · 3.2", "s-mid2"], ["sl", MID_SLIDES]],
+        cm: [], bs: ["差距报告 v3", "公司 PPT 母版 v2"], vr: [["v2 待审", "01-07"]], ch: CH_MINE },
+      { n: "预判问答", f: "问答", st: "done", toc: [["结论类 2"], ["证据类 1"]],
+        body: [["qa", [["为什么分类分级只是“部分符合”？", "标准已起草但未发布、未打标；依据数据分级指南第 5 章。", "差距报告 3.2"], ["日志到底留存多久？", "问卷 180 天、资料 90 天不一致，会上请信息科技部确认。", "事实清单 · 冲突 1"], ["这是不是检查结论？", "不是。报告是差距分析与符合性初判，提供整改建议。", "资质边界"]]]],
+        cm: [], bs: ["差距报告 v3"], vr: [["v1", "01-07"]], ch: CH_DONE }
+    ],
+    plan: [
+      { n: "取舍决策卡", f: "卡片", st: "draft", toc: [["分类分级推进方式"], ["数据安全组织"], ["日志平台"]],
+        body: [["p", "Agent 已起草 3 项取舍，每项给 2～3 个选项、利弊与建议；不用等全部写完，可先看。"], ["x", '<div class="qa-card"><b>1 数据分类分级推进方式</b><span>A 一步到位全行打标 · B 先核心系统后推广（建议） · C 按业务条线分批</span></div><div class="qa-card"><b>2 数据安全组织</b><span>A 设专职部门 · B 挂靠信息科技部、设专岗（建议）</span></div><div class="qa-card"><b>3 日志平台</b><span>A 新建 · B 扩容现有并统一留存（建议）</span></div>']],
+        cm: [], bs: ["差距报告 v3", "知识中心 · 实践层 · 同类项目做法 3 份"], vr: [["v1 起草", "01-08"]], ch: CH_DRAFT },
+      { n: "目标方案", f: "文档", st: "draft", toc: [["1 目标"], ["2 组织"], ["3 制度"], ["4 技术"], ["5–7 起草中"]],
+        body: [["x", '<div class="demo-note">Agent 起草中 · 已写 3 / 7 章 · 预计 01-22 起草完成</div>'], ["h", "1 目标"], ["s", "三年内建成覆盖全行的数据安全管理体系，先夯基础（分类分级、处理活动、风险评估），再完善对外提供与外包管理。", "差距报告 · 第 4 章"], ["h", "2 组织"], ["p", "（待取舍决策卡第 2 项定后写）"]],
+        cm: [], bs: ["差距报告 v3"], vr: [["起草中", "—"]], ch: CH_DRAFT },
+      { n: "整改建议路线图", f: "表格", st: "draft", toc: [["第一阶段"], ["第二阶段"], ["第三阶段"]],
+        body: [["p", "甘特图在页面顶部，拖动任务条改期，依赖线自动顺延。这里是同一份数据的表格视图。"], ["t", ["阶段", "整改建议", "季度"], [["一 夯基础", "发布数据分类分级标准", "2027 Q2–Q3"], ["一 夯基础", "建立数据处理活动清单", "2027 Q3–Q4"], ["二 补短板", "对外提供合规审查流程", "2027 Q4–2028 Q1"], ["三 常态化", "数据安全事件应急演练", "2029 Q1"]]]],
+        cm: [], bs: ["差距报告 · 第 5 章"], vr: [["起草中", "—"]], ch: CH_DRAFT },
+      { n: "制度包", f: "文档 · 4 份", st: "draft", toc: [["数据安全管理办法"], ["数据分类分级实施细则"], ["数据处理活动管理规程"], ["数据共享与对外提供管理规程"]],
+        body: [["h", "数据共享与对外提供管理规程（起草中）"], ["l", "制度格式：客户 Word 模板（交付设置 › 对外格式）· 版式锁定"], ["p", "第四章 对外提供的合规审查：对外提供前，由法律合规部进行合规审查并留存记录……"], ["x", '<div class="fixcard"><span class="u-chip a">要你动手</span> 本章实践层知识短板：请补 1 份同类项目做法（去标识），01-20 前。</div>']],
+        cm: [], bs: ["知识中心 · 实践层（短板）"], vr: [["起草中", "—"]], ch: CH_DRAFT },
+      { n: "评审 PPT", f: "幻灯", st: "wait", toc: [["等前三份"]], body: [["x", '<div class="demo-note">等目标方案、路线图起草完成后自动汇总。</div>']], cm: [], bs: [], vr: [], ch: CH_WAIT },
+      { n: "预判问答", f: "问答", st: "wait", toc: [["等前置"]], body: [["x", '<div class="demo-note">等取舍决策卡定稿后生成。</div>']], cm: [], bs: [], vr: [], ch: CH_WAIT }
+    ],
+    close: [
+      { n: "结项 PPT", f: "幻灯", st: "wait", toc: [["示意"]], body: [["x", '<div class="demo-note">示意：汇总差距、方案、路线图与制度包；导出后在会上放映。</div>'], ["sl", [["封面", ["BANK-A 数据安全管理体系咨询", "结项汇报 · 2027-02-25"], ""], ["交付回顾", ["9 份交付件", "5 份已确认"], ""], ["整改建议路线图", ["三阶段 · 9 项"], ""]]]], cm: [], bs: [], vr: [], ch: CH_WAIT },
+      { n: "交付件清单", f: "表格", st: "wait", toc: [["9 份"]], body: [["t", ["交付件", "状态", "确认方式"], [["差距分析报告", "已确认", "关口 ② 确认件"], ["目标方案", "已确认", "方案会纪要"], ["整改建议路线图", "已确认", "方案会纪要"], ["制度 4 份", "2 份已确认 · 2 份待签", "签回件"], ["汇报材料", "未交", "—"]]]], cm: [], bs: [], vr: [], ch: CH_WAIT },
+      { n: "验收单", f: "文档", st: "wait", toc: [["示意"]], body: [["l", '项目：<span class="var">BANK-A 数据安全管理体系咨询</span>；交付件 <span class="var">9</span> 份，已按合同第 6 条逐条对照。'], ["l", "甲方确认：□ 同意验收 □ 有保留意见（附页）（模板锁定）"]], cm: [], bs: ["公司模板库 · 验收单 v1.0"], vr: [], ch: CH_WAIT },
+      { n: "预判问答", f: "问答", st: "wait", toc: [["示意"]], body: [["x", '<div class="demo-note">示意：结项会前自动生成。</div>']], cm: [], bs: [], vr: [], ch: CH_WAIT }
+    ]
+  };
+
+  /* ---------- 工作台渲染 ---------- */
+  var CHIPC = { done: "g", mine: "a", draft: "c", client: "cl", wait: "" };
+  function chip(st, txt) { return '<span class="u-chip ' + CHIPC[st] + '">' + (txt || STN[st]) + "</span>"; }
+  var SLREG = [];
+  function bodyHTML(items, ro) {
+    var ce = ro ? "" : ' contenteditable="true"';
+    return items.map(function (x) {
+      switch (x[0]) {
+        case "h": return '<div class="doc-h">' + x[1] + "</div>";
+        case "p": return '<div class="doc-p"' + ce + ">" + x[1] + "</div>";
+        case "m": return '<div class="doc-p mineP"' + ce + ">" + x[1] + "</div>";
+        case "s": return '<div class="doc-p src"' + ce + ' data-src="' + x[2] + '">' + x[1] + '<span class="srcl" contenteditable="false">来自 ' + x[2] + "</span></div>";
+        case "st": return '<div class="doc-p src stale" data-src="' + x[2] + '"' + ce + ">" + x[1] + '<span class="srcl" contenteditable="false">来自 ' + x[2] + '</span><div class="stl" contenteditable="false"><i class="dot y"></i>需更新 · <a data-act="stale-see" data-k="' + x[3] + '">看变了什么</a><button class="u-btn sm" data-act="stale-rw">让 Agent 重写这一段</button><button class="u-btn sm ghost" data-act="stale-ign">忽略</button></div></div>';
+        case "l": return '<div class="lockp"><svg><use href="#i-lockline"/></svg>' + x[1] + "</div>";
+        case "t": var o = x[3] || {}; return '<table class="u-tbl" style="margin-bottom:10px"><tr>' + x[1].map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + x[2].map(function (r, i) { return '<tr class="' + ((o.stale || []).indexOf(i) >= 0 ? "st" : "") + ((o.mine || []).indexOf(i) >= 0 ? " mi" : "") + '">' + r.map(function (c, j) { return "<td" + (j ? "" : ' class="k"') + ">" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>";
+        case "sl": SLREG.push(x[1]); var k = SLREG.length - 1; return '<div class="sl" data-slk="' + k + '"><div class="sl-th">' + x[1].map(function (s, i) { return '<div class="' + (i ? "" : "on") + (s[3] ? " st" : "") + '" data-sl="' + i + '">' + s[0] + "<i>" + (i + 1) + "</i></div>"; }).join("") + '</div><div><div class="sl-cv"><h5' + ce + '></h5><ul' + ce + '></ul><div class="mstr"><span>公司母版</span><span>密级：内部</span><span class="sl-pg"></span></div></div><div class="sl-notes"' + ce + '></div><div class="ed-tools" style="margin-top:8px"><button class="u-btn sm" data-toast="在当前页后增加一页（套母版版式）">增页</button><button class="u-btn sm" data-toast="删除当前页">删页</button><button class="u-btn sm" data-toast="当前页上移一位">上移</button><button class="u-btn sm" data-toast="打开图表数据表，改数字后图随之更新">改图表数据</button></div></div></div>';
+        case "qa": return x[1].map(function (q) { return '<div class="qa-card"><b>' + q[0] + "</b><span>" + q[1] + '</span><div class="note" style="margin-top:4px">依据：' + q[2] + "</div></div>"; }).join("");
+        case "svg": return '<svg class="tabsvg" data-fn="' + x[1] + '" width="' + x[2] + '" height="' + x[3] + '" viewBox="0 0 ' + x[2] + " " + x[3] + '" style="display:block;margin-bottom:10px"></svg>';
+        default: return x[1];
+      }
+    }).join("");
+  }
+  function showSlide(box, i) {
+    var S = SLREG[+box.dataset.slk], s = S[i];
+    $$(".sl-th div", box).forEach(function (d) { d.classList.toggle("on", +d.dataset.sl === i); });
+    $("h5", box).textContent = s[0]; $("ul", box).innerHTML = s[1].map(function (b) { return "<li>" + b + "</li>"; }).join("");
+    $(".sl-notes", box).textContent = "演讲备注：" + (s[2] || "（无）"); $(".sl-pg", box).textContent = (i + 1) + " / " + S.length;
+  }
+  function renderTab(wb, i) {
+    var key = wb.dataset.wb, t = WB[key][i], id = wb.closest(".page").dataset.page, ro = META[id].st === "done";
+    $$(".wb-tab", wb).forEach(function (x) { x.classList.toggle("on", +x.dataset.tab === i); });
+    $(".toc", wb).innerHTML = '<div class="cap" style="padding:0 8px 6px">目录</div>' + t.toc.map(function (x, j) { return '<div class="ti' + (j ? "" : " on") + '" data-toc="' + j + '">' + x[0] + (x[1] ? '<i class="dot ' + x[1] + '"></i>' : "") + "</div>"; }).join("");
+    var tools = '<div class="ed-tools">' + chip(t.st) + (t.f.indexOf("文档") === 0 ? '<button class="u-btn sm" data-toast="选中段落后让 Agent 按口径改写，生成新修订等你审">让 Agent 改写选中段</button><button class="u-btn sm" data-toast="从知识中心插入依据，自动进依据清单">插入依据</button>' : "") + '<span class="note">蓝色竖条 = 来自上游，悬停看来源；改它会问是否写回</span></div>';
+    var foot = t.f.indexOf("文档") === 0 ? '<div class="foot-lock"><span>页脚（程序锁定）：资质边界声明 — 本文件为差距分析、符合性初判与整改建议</span><span>密级：内部</span><span>修订说明位</span></div>' : "";
+    $(".ed", wb).innerHTML = tools + bodyHTML(t.body, ro) + '<div class="empty-mine">只看待我处理：其余段落已折叠；关掉“只看待我处理”可看全文。</div>' + foot;
+    $$(".sl", wb).forEach(function (b) { showSlide(b, 0); });
+    $$(".tabsvg", wb).forEach(function (s) { CH[s.dataset.fn](s); });
+    $(".rv", wb).innerHTML = "<div><h4>评论与批注</h4>" + (t.cm.length ? t.cm.map(function (c) { return '<div class="cmt"><b>' + c[0] + "</b> " + c[1] + (c[2] ? '<div class="act"><button class="u-btn sm" data-toast="采纳：改进正文，生成新修订">采纳</button><button class="u-btn sm ghost" data-toast="不采纳：写一句理由，评论关闭">不采纳</button></div>' : "") + "</div>"; }).join("") : '<div class="note">暂无</div>') + "</div>" +
+      '<div class="basis"><h4>依据</h4>' + (t.bs.length ? t.bs.map(function (b) { return '<a data-toast="打开依据：' + b + '">' + b + "</a>"; }).join("") : '<div class="note">—</div>') + "</div>" +
+      "<div><h4>版本</h4>" + (t.vr.length ? t.vr.map(function (v) { return '<div class="ver"><span>' + v[0] + '</span><span class="note">' + v[1] + '</span><a data-toast="与当前版本左右对比">对比</a></div>'; }).join("") : '<div class="note">—</div>') + "</div>" +
+      '<div><h4>评审签署链</h4><div class="chain">' + t.ch.map(function (c) { return '<div><i class="lamp ' + c[0] + '"></i>' + c[1] + "<em>" + c[2] + "</em></div>"; }).join("") + "</div></div>" +
+      '<div class="note">改了来自上游的段落，定稿前会提示“写回项目全景”。</div>';
+  }
+  function renderWB(wb) {
+    var key = wb.dataset.wb, W = WB[key], id = wb.closest(".page").dataset.page, st = META[id].st;
+    var tabs = W.map(function (t, i) { return (i ? '<span class="arr" style="color:var(--ln2)">›</span>' : "") + '<div class="wb-tab' + (t.pend || t.stale ? "" : " fold") + '" data-tab="' + i + '">' + t.n + ' <span class="form">' + t.f + "</span>" + (t.stale ? '<i class="dot y" title="需更新"></i>' : "") + (t.pend ? '<span class="pend">' + t.pend + "</span>" : "") + "</div>"; }).join("");
+    wb.innerHTML = '<div class="wb-bar">' + tabs + "</div>" + (st === "done" ? '<div class="ro-bar">已定稿 · 只读<button class="u-btn sm" data-act="reopen">重开</button></div>' : "") + (st === "wait" ? '<div class="demo-note" style="margin:10px 12px 0">前置未完成，以下为示意内容。</div>' : "") + '<div class="wb-body"><div class="toc"></div><div class="ed"></div><div class="rv"></div></div>';
+    renderTab(wb, 0);
+  }
+
+  /* ===================================================================
+     会议页：会前 / 会上（记录台）/ 会后（回流预览）
+     =================================================================== */
+  var DISP = ["确认", "改为", "待定", "记为变更"];
+  var DCHIP = { "确认": "g", "改为": "c", "待定": "cl", "记为变更": "r" };
+  var TAGS = ["客户意见", "决定", "行动项", "风险", "敏感措辞"];
+  var DEST = ["项目全景", "回收台账", "我的任务", "变更登记册", "项目口径", "离线确认表", "只记入纪要"];
+  function destOf(it) {
+    if (it.dest) return it.dest;
+    if (it.tag) return it.dest || ({ "客户意见": "项目口径", "敏感措辞": "项目口径", "决定": "项目全景", "行动项": "我的任务", "风险": "项目全景" })[it.tag];
+    return ({ "确认": "项目全景", "改为": "项目全景", "待定": "离线确认表", "记为变更": "变更登记册" })[it.d] || "只记入纪要";
+  }
+  var KICK_NOTES = [["行动项", "我方 11-27 前发会议纪要与问卷包", "我的任务"], ["行动项", "我方 12-01 前出日程初稿", "我的任务"], ["行动项", "我方补一页信用卡中心变更说明", "我的任务"], ["行动项", "我方确认机房访问审批流程", "我的任务"], ["行动项", "我方准备观察安排表", "我的任务"], ["行动项", "我方 12-02 前发确认单 v2", "我的任务"],
+    ["行动项", "客户 12-08 前提供第一批资料", "回收台账"], ["行动项", "客户指定审计部接口人", "回收台账"], ["行动项", "客户签回授权与告知书", "回收台账"], ["行动项", "客户提供会议室与网络安排", "回收台账"],
+    ["客户意见", "汇报先讲结论再讲依据，多用图"], ["敏感措辞", "避免“不合规”，用“差距”“符合性初判”"], ["客户意见", "领导关注与同业比较"], ["敏感措辞", "报告中称“该行”"], ["客户意见", "希望路线图按季度排"]];
+  var MT = {
+    kick: { cur: "post", when: ["11-25 前", "11-26 09:30", "11-26 已提交"], place: "11-26 周四 09:30–11:30 · 客户总行会议室",
+      agenda: [["开场与介绍", "10 分钟"], ["项目背景与范围", "20 分钟 · 待确认 7 项"], ["交付件与验收", "15 分钟 · 待确认 6 项"], ["日程与资料", "25 分钟 · 待确认 11 项"], ["干系人、约束与口径", "20 分钟 · 待确认 12 项"], ["下一步", "10 分钟"]],
+      items: I36.map(function (r) { return { g: GRP[r[0]], q: r[1], sug: r[2], when: r[3], d: r[4], v: r[5] || "" }; }), notes: KICK_NOTES.map(function (n) { return { tag: n[0], q: n[1], dest: n[2] }; }),
+      pre: ["启动会 PPT", "待确认事项（客户版）", "范围与计划确认单"], qa: [["信用卡中心为什么不在范围？", "合同未列；会上记为变更。"], ["资料能否分批？", "可以，分两批。"]], submitted: "11-26 18:20", gate: "g1" },
+    mid: { cur: "pre", when: ["01-13 前", "01-14 14:30", "会后"], place: "01-14 周四 14:30–16:30 · 客户总行会议室",
+      agenda: [["开场与回顾", "5 分钟"], ["事实确认表回收情况", "10 分钟"], ["差距分析主要发现", "40 分钟 · 待确认 8 项"], ["符合性初判汇总", "15 分钟 · 待确认 1 项"], ["下一步与方案会安排", "10 分钟"]],
+      items: [["治理与组织：领导小组已设立，部门职责未落实"], ["分类分级：标准已起草（征求意见稿），尚未发布"], ["处理活动：清单未建立"], ["风险评估：未覆盖数据处理活动"], ["对外提供：有审批流程，缺合规审查记录"], ["日志留存：问卷 180 天与资料 90 天不一致"], ["外包管理：合同有保密条款，缺数据安全条款"], ["应急：数据安全事件预案未单列"], ["总体初判：部分符合，主要差距在处理活动、风险评估、对外提供", "符合性初判汇总"]].map(function (r) { return { g: r[1] || "差距分析主要发现", q: r[0], sug: "按报告口径确认；有异议记“改为”或“待定”", when: "会上", d: "", v: "" }; }),
+      notes: [], pre: ["差距报告（汇报版）", "事实确认表（01-07 已外发）", "汇报 PPT"], qa: [["为什么只是“部分符合”？", "标准已起草未发布、未打标。"], ["日志到底留存多久？", "会上请信息科技部确认。"]], gate: "g2" },
+    plan: { cur: "pre", when: ["02-03 前", "02-04 09:30", "会后"], place: "02-04 周四 09:30–11:30 · 客户总行会议室",
+      agenda: [["取舍决策", "40 分钟 · 3 项"], ["目标方案", "20 分钟"], ["整改建议路线图", "20 分钟"], ["制度包", "30 分钟 · 4 份"]],
+      items: [["分类分级推进方式：A 全行一步到位 / B 先核心系统 / C 按条线", "取舍决策", "建议 B"], ["数据安全组织：A 设专职部门 / B 挂靠信息科技部", "取舍决策", "建议 B"], ["日志平台：A 新建 / B 扩容现有", "取舍决策", "建议 B"], ["路线图第一阶段 2027 Q2–Q4 夯基础", "整改建议路线图", "确认"], ["路线图第二、三阶段", "整改建议路线图", "确认"], ["数据安全管理办法", "制度包", "确认"], ["数据分类分级实施细则", "制度包", "确认"], ["数据处理活动管理规程", "制度包", "确认"], ["数据共享与对外提供管理规程", "制度包", "确认"]].map(function (r) { return { g: r[1], q: r[0], sug: r[2] + "；取舍项点“改为”填选定的选项", when: "会上", d: "", v: "" }; }),
+      notes: [], pre: ["取舍决策卡", "目标方案", "评审 PPT"], qa: [["为什么不一步到位？", "核心系统先行，3 个季度可见效。"], ["制度谁来发？", "数据安全领导小组办公室发文。"]], policy: 1 },
+    close: { cur: "pre", when: ["02-24 前", "02-25 14:30", "会后"], place: "02-25 周四 14:30–16:30 · 客户总行会议室",
+      agenda: [["交付回顾", "20 分钟"], ["交付件逐项确认", "30 分钟 · 9 项"], ["验收与后续", "15 分钟"]],
+      items: ["差距分析报告", "目标方案", "整改建议路线图", "数据安全管理办法", "数据分类分级实施细则", "数据处理活动管理规程", "数据共享与对外提供管理规程", "汇报材料", "验收单"].map(function (n) { return { g: "交付件逐项确认", q: n, sug: "确认交付", when: "会上", d: "", v: "" }; }),
+      notes: [], pre: ["结项 PPT", "交付件清单", "验收单"], qa: [["后续还能改吗？", "验收后改动走变更登记册。"]], gate: "g3" },
+    monthly: { cur: "pre", two: 1, when: ["01-15 前", "", "会后"], place: "01-15 周五 10:00–10:45 · 线上",
+      agenda: [["任务：制度包第 4 章补料", "来自 我的任务"], ["任务：中期会准备", "来自 我的任务"], ["回收逾期：信用卡中心处理活动清单", "来自 回收台账"], ["回收逾期：外包合同条款样本", "来自 回收台账"], ["风险：方案会可能推迟", "来自 风险"], ["风险：信用卡中心资料量大", "来自 风险"]],
+      items: [], notes: [{ tag: "决定", q: "信用卡中心资料延至 01-20" }, { tag: "行动项", q: "我方 01-16 发催办", dest: "我的任务" }, { tag: "行动项", q: "客户补外包合同条款样本", dest: "回收台账" }], pre: [], qa: [] }
+  };
+  var MST = {};
+  function renderMT(box) {
+    var key = box.dataset.mt, M = MT[key], parts = M.two ? [["pre", "会前议题"], ["post", "会后回流"]] : [["pre", "会前"], ["live", "会上 · 记录台"], ["post", "会后 · 回流预览"]];
+    MST[key] = { i: 0, page: 0 };
+    var seg = '<div class="mseg">' + parts.map(function (p) { var w = M.when[p[0] === "pre" ? 0 : p[0] === "live" ? 1 : 2]; return '<button data-mp="' + p[0] + '" class="' + (M.cur === p[0] ? "on" : "") + '">' + p[1] + (w ? " <small>" + w + "</small>" : "") + (M.cur === p[0] ? '<span class="now">当前</span>' : "") + "</button>"; }).join("") + "</div>";
+    var pre = '<div class="mpart" data-mp="pre"><div class="g2"><div class="pnl"><div class="hd"><h3>' + (M.two ? "议题" : "议程") + '</h3><span class="more">Agent 起草 · 拖动排序</span></div><div class="bd"><ol class="agenda" style="padding:0;margin:0">' + M.agenda.map(function (a) { return '<li draggable="true"><span class="h">⋮⋮</span><span>' + a[0] + '</span><span class="note">' + a[1] + "</span></li>"; }).join("") + "</ol>" + (M.items.length ? '<div class="note">待确认事项 ' + M.items.length + " 项已按议程归位；会上在记录台逐项过。</div>" : "") + "</div></div>" +
+      '<div class="pnl"><div class="hd"><h3>参会与分工</h3><span class="more">' + M.place + '</span></div><div class="bd"><table class="u-tbl"><tr><th>我方</th><th>分工</th></tr><tr><td class="k">林舟</td><td>主持</td></tr><tr><td class="k">周岚</td><td>主讲</td></tr><tr><td class="k">孟雪</td><td>记录（记录台）</td></tr></table>' +
+      (M.pre.length ? '<div class="cap mt">预读件</div>' + M.pre.map(function (p, i) { return '<label style="display:block;font-size:var(--fs-5);color:var(--tx2)"><input type="checkbox"' + (i < 2 ? " checked" : "") + "> " + p + "</label>"; }).join("") : "") +
+      '<pre class="notice mt">【BANK-A 数据安全管理体系咨询 · 会议通知】\n时间地点：' + M.place + "\n议程：" + M.agenda.map(function (a) { return a[0]; }).join("、") + "\n" + (M.pre.length ? "预读件随后发送，请提前阅读。" : "") + "</pre>" +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="u-btn sm" data-toast="通知文本已复制；平台不发邮件，请自行发送">复制通知文本</button>' + (M.two ? "" : '<button class="u-btn sm" data-toast="导出离线记录表（xlsx，带隐藏编号）；现场不能联网时用，会后导入等同在线记录">导出离线记录表</button><button class="u-btn sm" data-toast="导出会议 PPT，导出后在会上放映；记录台只在顾问笔记本上">导出会议 PPT</button>') + "</div>" +
+      (M.qa.length ? '<div class="cap mt">预判问答</div>' + M.qa.map(function (q) { return '<div class="qa-card"><b>' + q[0] + "</b><span>" + q[1] + "</span></div>"; }).join("") : "") + "</div></div></div></div>";
+    var live = M.two ? "" : '<div class="mpart" data-mp="live"><div class="rec"><div class="rec-l"></div><div class="rec-r">' +
+      '<div class="rec-top">第 <b class="rc-n"></b> 项 / 共 <b>' + M.items.length + '</b> 项<span class="kbd">↑</span><span class="kbd">↓</span> 切换 · <span class="kbd">1</span>–<span class="kbd">4</span> 处置<span style="margin-left:auto;display:flex;gap:6px"><button class="u-btn sm" data-rc="prev">上一项</button><button class="u-btn sm" data-rc="next">下一项</button></span></div>' +
+      '<div class="rec-cur"><div class="q"></div><div class="s"></div><div class="sug"></div></div>' +
+      '<div class="disp">' + DISP.map(function (d, i) { return '<button class="u-btn" data-disp="' + d + '">' + (i + 1) + " · " + d + (d === "改为" ? "…" : "") + "</button>"; }).join("") + '</div><div class="chg" style="display:none"><input class="reflow-sel" style="width:100%;height:30px" placeholder="改为什么？回车保存"></div>' +
+      '<div class="quick"><span class="cap">速记（随手记，选一个标签就记一条）</span><textarea placeholder="例如：客户希望路线图按季度排"></textarea><div class="tags">' + TAGS.map(function (t) { return '<button class="u-btn sm" data-tag="' + t + '">' + t + "</button>"; }).join("") + '</div></div><div class="notes-list"></div></div></div></div>';
+    var post = '<div class="mpart" data-mp="post"><div class="pnl"><div class="hd"><h3>回流预览</h3><span class="more rf-sum"></span></div><div class="bd"><div class="note" style="margin-bottom:8px">Agent 只给建议去向，每条都可以改；会上已确认的直接写进项目全景并记入纪要，不再生成回流待办。</div><table class="u-tbl rf-tbl"></table><div class="pager rf-pg"></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' + (M.submitted ? chip("done", "已于 " + M.submitted + " 提交") : "") + '<button class="u-btn pri" data-rf="submit" style="margin-left:auto">提交回流</button></div></div></div>' +
+      (M.two ? "" : '<div class="g2 mt"><div class="pnl"><div class="hd"><h3>纪要</h3><span class="more">Agent 起草两版</span></div><div class="bd"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="u-btn sm" data-toast="打开纪要工作台 · 客户版（只含会上定的事与行动项）">客户版</button><button class="u-btn sm" data-toast="打开纪要工作台 · 内部版（含速记、敏感措辞与风险）">内部版</button></div><div class="cap mt">离线确认表（只装会上没定的）</div><div class="note">' + (key === "kick" ? "3 项 · 11-27 导出 · 12-01 全部收回" : "会后自动生成") + "</div></div></div>" +
+        '<div class="pnl"><div class="hd"><h3>会后关口</h3></div><div class="bd">' + (M.gate ? '<div class="gate" data-gate="' + M.gate + '"></div>' : '<div class="note">本场会后没有关口。</div>') + "</div></div></div>") +
+      (M.policy ? '<div class="pnl mt"><div class="hd"><h3>制度批注意见处理表</h3><span class="more">各部门批注导入后拆成单条（示意）</span></div><div class="bd"><table class="u-tbl"><tr><th>制度</th><th>部门</th><th>意见</th><th>处理</th></tr><tr><td class="k">数据安全管理办法</td><td>法律合规部</td><td>第 12 条罚则改为“按行内问责办法”</td><td><select class="reflow-sel"><option>接受</option><option>修改</option><option>不采纳并说明</option></select></td></tr><tr><td class="k">数据分类分级实施细则</td><td>信息科技部</td><td>打标工作量大，建议分批</td><td><select class="reflow-sel"><option>修改</option><option>接受</option><option>不采纳并说明</option></select></td></tr></table></div></div>' : "") + "</div>";
+    box.innerHTML = seg + pre + live + post;
+    showPart(box, M.cur);
+  }
+  function showPart(box, p) {
+    $$(".mseg button", box).forEach(function (b) { b.classList.toggle("on", b.dataset.mp === p); });
+    $$(".mpart", box).forEach(function (b) { b.classList.toggle("on", b.dataset.mp === p); });
+    if (p === "live") recRender(box);
+    if (p === "post") rfRender(box);
+  }
+  function recRender(box) {
+    var key = box.dataset.mt, M = MT[key], S = MST[key], L = $(".rec-l", box), g = "", h = "";
+    M.items.forEach(function (it, i) {
+      if (it.g !== g) { g = it.g; h += '<div class="grp">' + g + "</div>"; }
+      h += '<div class="rec-i' + (i === S.i ? " on" : "") + '" data-ri="' + i + '"><span class="no">' + (i + 1) + "</span><span>" + it.q + "</span>" + (it.d ? '<span class="u-chip ' + DCHIP[it.d] + '">' + it.d + "</span>" : "") + "</div>";
+    });
+    L.innerHTML = h;
+    var it = M.items[S.i];
+    $(".rc-n", box).textContent = S.i + 1;
+    $(".rec-cur .q", box).textContent = it.q;
+    $(".rec-cur .s", box).textContent = it.g + " · " + (it.when === "会后" ? "建议会后定" : "会上定");
+    $(".rec-cur .sug", box).textContent = "建议：" + it.sug + (it.d === "改为" && it.v ? "　｜　已改为：" + it.v : "");
+    $$(".disp .u-btn", box).forEach(function (b) { b.classList.toggle("sel", b.dataset.disp === it.d); });
+    $(".chg", box).style.display = it.d === "改为" ? "block" : "none"; $(".chg input", box).value = it.v || "";
+    var on = $(".rec-i.on", box); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest" });
+    $(".notes-list", box).innerHTML = M.notes.slice(-6).map(function (n) { return '<div><span class="u-chip o">' + n.tag + "</span>" + n.q + '<span class="note" style="margin-left:auto">→ ' + destOf(n) + "</span></div>"; }).join("") || '<div class="note">还没有速记</div>';
+  }
+  function recMove(box, d) { var key = box.dataset.mt, S = MST[key], n = MT[key].items.length; S.i = Math.max(0, Math.min(n - 1, S.i + d)); recRender(box); }
+  function recDisp(box, d) {
+    var key = box.dataset.mt, it = MT[key].items[MST[key].i]; it.d = d;
+    if (d === "改为") { recRender(box); $(".chg input", box).focus(); return; }
+    p59Toast("第 " + (MST[key].i + 1) + " 项记为“" + d + "”→ 会后去向：" + destOf(it));
+    recMove(box, 1);
+  }
+  var RFPS = 17;
+  function rfRows(M) { return M.items.filter(function (it) { return it.d; }).concat(M.notes); }
+  function rfRender(box) {
+    var key = box.dataset.mt, M = MT[key], S = MST[key], rows = rfRows(M), T = $(".rf-tbl", box);
+    if (!rows.length) { T.innerHTML = '<tr><td class="note">会上还没记任何条目。示意：在“会上 · 记录台”点几项再回来看。</td></tr>'; $(".rf-pg", box).innerHTML = ""; $(".rf-sum", box).textContent = "共 0 条"; return; }
+    var pages = Math.ceil(rows.length / RFPS); if (S.page >= pages) S.page = 0;
+    var a = S.page * RFPS, part = rows.slice(a, a + RFPS);
+    T.innerHTML = "<tr><th>序</th><th>会上记的</th><th>记为</th><th>去向（可改）</th></tr>" + part.map(function (r, j) {
+      var dst = destOf(r), k = a + j;
+      return '<tr><td class="k">' + (k + 1) + "</td><td>" + r.q + (r.d === "改为" && r.v ? '<div class="note">改为：' + r.v + "</div>" : "") + "</td><td>" + (r.tag ? '<span class="u-chip o">' + r.tag + "</span>" : '<span class="u-chip ' + DCHIP[r.d] + '">' + r.d + "</span>") + '</td><td><select class="reflow-sel" data-rk="' + k + '">' + DEST.map(function (d) { return "<option" + (d === dst ? " selected" : "") + ">" + d + "</option>"; }).join("") + "</select></td></tr>";
+    }).join("");
+    $(".rf-pg", box).innerHTML = "第 " + (a + 1) + "–" + Math.min(rows.length, a + RFPS) + " 条 / 共 " + rows.length + ' 条 <button class="u-btn sm" data-rf="prev">上一页</button><button class="u-btn sm" data-rf="next">下一页</button>';
+    var cnt = {}; rows.forEach(function (r) { var d = destOf(r); cnt[d] = (cnt[d] || 0) + 1; });
+    $(".rf-sum", box).textContent = Object.keys(cnt).map(function (k) { return k + " " + cnt[k]; }).join(" · ");
+  }
+  function rfSubmit(box) {
+    var M = MT[box.dataset.mt], rows = rfRows(M), cnt = {};
+    rows.forEach(function (r) { var d = destOf(r); cnt[d] = (cnt[d] || 0) + 1; });
+    p59Modal("提交回流", "<p>一次提交、一个事务：任一去处写入失败，整批回滚。</p><table class=\"u-tbl\"><tr><th>去处</th><th>条数</th></tr>" + Object.keys(cnt).map(function (k) { return '<tr><td class="k">' + k + "</td><td>" + cnt[k] + "</td></tr>"; }).join("") + "</table>" + (M.submitted ? '<p class="note">本场已于 ' + M.submitted + " 提交过；再次提交只写入改过去向的条目。</p>" : ""), [{ t: "取消" }, { t: "提交回流", pri: 1, msg: "回流已提交：全景字段生成新修订（来源 = 会议条目），其余进对应台账" }]);
+  }
+
+  /* ---------- 关口 ---------- */
+  function renderGate(g) {
+    var G = GATES[g.dataset.gate], all = G.items.every(function (x) { return x[0]; });
+    g.innerHTML = G.items.map(function (x) { return '<div class="gate-i ' + (x[0] ? "ok" : "no") + '"><span class="ic">' + (x[0] ? "✓" : "!") + "</span><span>" + x[1] + "</span>" + (x[0] ? '<span class="u-chip g">已满足</span>' : '<a class="u-btn sm" data-go="' + x[2] + '">去处理 →</a>') + "</div>"; }).join("") +
+      '<div class="gate-foot"><button class="u-btn ' + (all ? "pri" : "") + '"' + (all && !G.done ? "" : " disabled") + ' data-toast="放行并锁定快照">' + G.btn + '</button><span class="note">' + (G.done || "全部满足才能" + G.btn + "；还差 " + G.items.filter(function (x) { return !x[0]; }).length + " 项") + "</span></div>";
+  }
+
+  /* ---------- 左栏与页头 ---------- */
+  function isDeep() { return $("#p59App").classList.contains("deep"); }
+  function renderNav() {
+    var h = "";
+    NAV.forEach(function (g, gi) {
+      var cnt = 0; g.items.forEach(function (it) { if (!it[5] || isDeep()) cnt += it[4]; });
+      h += '<div class="seg' + (g.deep ? " deep-only" : "") + '" data-seg="' + gi + '"><i class="chev">▾</i>' + g.seg + (cnt ? '<span class="bdg a" title="待我处理">' + cnt + "</span>" : "") + "</div>";
+      h += '<div class="seg-items' + (g.deep ? " deep-only" : "") + '">' + g.items.map(function (it) { return '<div class="ri ni' + (it[5] ? " deep" : "") + '" data-go="' + it[0] + '" title="' + STN[it[2]] + '"><i class="lamp ' + it[2] + '"></i><span class="lb">' + it[1] + "</span>" + (it[3] ? '<i class="stale-dot" title="需更新"></i>' : "") + (it[4] ? '<span class="bdg a">' + it[4] + "</span>" : "") + "</div>"; }).join("") + "</div>";
+    });
+    $("#p59Nav").innerHTML = h;
+    if (cur) markNav(cur);
+  }
+  function markNav(id) { $$(".side .ri[data-go]").forEach(function (a) { a.classList.toggle("on", a.dataset.go === id); }); }
+  var ACTS = {
+    wb: function (m) { return '<button class="u-btn sm" data-act="mine">只看待我处理</button><button class="u-btn sm" data-act="export">导出编辑</button><button class="u-btn sm" data-act="import">导入刷新</button>' + (m.st === "done" ? '<button class="u-btn sm" data-act="reopen">重开</button>' : '<button class="u-btn sm pri" data-act="final"' + (m.st === "wait" ? " disabled" : "") + ">定稿</button>"); },
+    mtg: function (m) { return '<button class="u-btn sm" data-toast="导出离线记录表（xlsx，带隐藏编号）">导出离线记录表</button>' + (m.st === "done" ? '<button class="u-btn sm" data-act="reopen">重开</button>' : ""); },
+    gate: function () { return '<button class="u-btn sm" data-toast="打开变更登记册：放行后合同要点只能经变更修改">变更登记册</button><button class="u-btn sm" data-toast="导出项目全景（xlsx，带隐藏编号），离线核对后导入">导出全景</button>'; },
+    ledger: function () { return '<button class="u-btn sm" data-toast="导出资料清单填写表（xlsx，带隐藏编号）">导出填写表</button><button class="u-btn sm" data-toast="生成催办文本（逾期 2 项），复制后自行发送">催办逾期</button>'; },
+    cal: function () { return '<button class="u-btn sm" data-toast="导出日程（xlsx，带隐藏编号），登记“已外发”">导出给客户确认</button><button class="u-btn sm" data-act="reopen">重开</button>'; },
+    rec: function () { return '<button class="u-btn sm" data-toast="打开浏览器离线页：逐题记录，断网可用，联网后自动同步">打开离线记录页</button>'; },
+    none: function () { return ""; }
+  };
+  function renderNH(id) {
+    var m = META[id], box = $(".nh", sec(id));
+    var stale = m.stale ? '<span class="stale-bdg" data-act="stale"><i class="dot y"></i>需更新 ' + m.stale.length + "</span>" : "";
+    var r2;
+    if (m.st) {
+      var body = m.need ? '<span class="need">等前置：' + m.need.map(function (n) { return '<a data-go="' + n[1] + '">' + n[0] + " →</a>"; }).join("") + "</span>" : "<span>" + m.text + "</span>";
+      r2 = '<div class="r2 ' + m.st + '"><span class="cap">该谁动手</span><i class="lamp ' + m.st + '"></i><span class="stname">' + STN[m.st] + '</span><span class="sep">|</span>' + body + stale + '<span class="due">' + m.dueL + " <b>" + m.due + "</b></span></div>";
+    } else r2 = '<div class="r2"><span>' + m.text + "</span></div>";
+    box.innerHTML = '<div class="r1"><span class="crumbs">BANK-A › ' + m.seg + "</span><h1>" + m.name + '</h1><span class="kind">' + m.kind + '</span><div class="acts">' + ACTS[m.acts || "none"](m) + "</div></div>" + r2;
+  }
+  function sec(id) { return $('.page[data-page="' + id + '"]'); }
+  var cur = null, inited = {}, INIT = {};
+  window.p59Go = function (id) {
+    var s = sec(id); if (!s) return;
+    if ((id === "p59-tech" || id === "p59-monthly") && !isDeep()) setTier("deep");
+    $$(".page").forEach(function (p) { p.classList.toggle("on", p === s); });
+    cur = id; markNav(id);
+    var m = META[id]; $("#p59Crumb").innerHTML = "BANK-A · 数据安全管理体系咨询 › " + m.seg + " › <b>" + m.name + "</b>";
+    var it = $('.side .ri[data-go="' + id + '"]'); if (it) { var si = it.closest(".seg-items"); if (si && si.previousElementSibling) si.previousElementSibling.classList.remove("closed"); }
+    if (INIT[id] && !inited[id]) { inited[id] = 1; INIT[id](); }
+    if (location.hash !== "#" + id) { try { history.replaceState(null, "", "#" + id); } catch (e) { /* 本地文件 */ } }
+    window.scrollTo(0, 0);
+  };
+  function setTier(t) {
+    $("#p59App").classList.toggle("deep", t === "deep");
+    $$("#p59Tier button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === t); });
+    renderNav();
+    if (t !== "deep" && (cur === "p59-tech" || cur === "p59-monthly")) p59Go("p59-overview");
+  }
+
+  /* ===================================================================
+     主角图（内联 SVG，无外部库）
+     =================================================================== */
+  function D(s) { var p = s.split("-"), m = +p[0], d = +p[1], y = m >= 11 ? 2026 : 2027; return (Date.UTC(y, m - 1, d) - Date.UTC(2026, 10, 16)) / 864e5; }
+  function clr(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function donut(svg, cx, cy, r, w, parts, big, small) {
+    el("circle", { cx: cx, cy: cy, r: r, fill: "none", stroke: "var(--s2)", "stroke-width": w }, svg);
+    var tot = 0, off = 0, n = 0; parts.forEach(function (p) { tot += p[0]; if (p[0]) n++; });
+    parts.forEach(function (p) {
+      if (!p[0]) return; var len = p[0] / tot * 100, gap = n > 1 ? 0.8 : 0;
+      var c = el("circle", { cx: cx, cy: cy, r: r, fill: "none", stroke: p[1], "stroke-width": w, pathLength: 100, "stroke-dasharray": (len - gap) + " " + (100 - len + gap), "stroke-dashoffset": -off, transform: "rotate(-90 " + cx + " " + cy + ")" }, svg);
+      var t = el("title", {}, c); t.textContent = p[2] + " " + p[0]; off += len;
+    });
+    tx(svg, cx, cy + 4, big, { "text-anchor": "middle", fill: "var(--tx)", "font-size": 26, "font-weight": 700, "font-family": "var(--lat)" });
+    tx(svg, cx, cy + 24, small, { "text-anchor": "middle", "font-size": 11 });
+  }
+  var CH = {
+    radar: function (svg) {
+      var ax = ["组织", "分级", "处理活动", "风险评估", "个人信息", "对外提供", "日志审计", "应急"], v = [3, 2.5, 1.8, 2, 3.2, 2.1, 3.6, 2.4], cx = 190, cy = 118, R = 88;
+      function pt(i, r) { var a = -Math.PI / 2 + i * 2 * Math.PI / ax.length; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }
+      [1, 2, 3, 4, 5].forEach(function (k) { el("polygon", { points: ax.map(function (_, i) { return pt(i, R * k / 5).join(","); }).join(" "), fill: "none", stroke: "var(--ln)" }, svg); });
+      ax.forEach(function (a, i) { var p = pt(i, R + 14); tx(svg, p[0], p[1] + 4, a, { "text-anchor": "middle" }); });
+      el("polygon", { points: v.map(function (x, i) { return pt(i, R * x / 5).join(","); }).join(" "), fill: "color-mix(in srgb, var(--tx2) 18%, transparent)", stroke: "var(--tx2)", "stroke-width": 1.5 }, svg);
+      var p6 = pt(6, R * 3.6 / 5); el("circle", { cx: p6[0], cy: p6[1], r: 5, fill: "none", stroke: "var(--crim)", "stroke-width": 1.5 }, svg);
+      tx(svg, p6[0] - 8, p6[1] + 18, "与资料不一致", { fill: "var(--crim)", "text-anchor": "end" });
+    },
+    cover: function (svg) {
+      tx(svg, 0, 14, "提纲覆盖度：控制项 × 部门格子 46 / 48 已有题（2 格由观察清单覆盖）");
+      el("rect", { x: 0, y: 26, width: 420, height: 14, rx: 4, fill: "var(--s2)" }, svg);
+      el("rect", { x: 0, y: 26, width: 402, height: 14, rx: 4, fill: "var(--ok)" }, svg);
+      el("rect", { x: 402, y: 26, width: 18, height: 14, rx: 0, fill: "var(--tx3)" }, svg);
+      tx(svg, 0, 60, "96%", { fill: "var(--tx)", "font-family": "var(--lat)", "font-weight": 700 });
+    }
+  };
+
+  /* ---------- 项目全景 ---------- */
+  function renderFields(dim) {
+    var h = "";
+    DIMS.forEach(function (d, di) {
+      if (dim >= 0 && di !== dim) return;
+      var rows = FIELDS.filter(function (f) { return f[0] === di; });
+      h += '<div class="doc-h" style="margin:10px 0 6px">' + d[0] + ' <span class="note">' + d[2] + " / " + d[1] + " 已确认</span>" + (rows[0] && rows[0][6] ? ' <span class="u-chip o">合同要点 · 放行后只读</span>' : "") + "</div>";
+      rows.forEach(function (f, k) {
+        var right;
+        if (f[3] === "gap") right = '<div class="go3" data-fk="' + di + "-" + k + '">' + [["self", "我来补"], ["ask", "问客户"], ["no", "不需要"]].map(function (g) { return '<button class="' + (f[5] === g[0] ? "on" : "") + '" data-g3="' + g[1] + '">' + g[1] + "</button>"; }).join("") + "</div>";
+        else if (f[3] === "chk") right = '<div class="go3"><span class="u-chip a">待核</span><button data-toast="核对无误：字段转为已确认，记一条修订">核对无误</button><button data-toast="改值：生成新修订，来源记为“人工改”">改</button></div>';
+        else if (f[6]) right = '<span class="u-chip g">已确认</span>';
+        else right = '<span class="u-chip g">已确认</span>';
+        h += '<div class="fc' + (f[3] === "gap" ? " gap" : "") + (f[6] ? " lockrow" : "") + '"><span class="k">' + f[1] + '</span><span class="v">' + (f[3] === "gap" ? '<span style="color:var(--crim)">缺口</span>' : f[2]) + (f[4] !== "—" ? '<span class="srcb" data-toast="跳到来源原文：' + f[4] + '">' + f[4] + "</span>" : "") + "</span>" + right + "</div>";
+      });
+      var rest = d[1] - rows.length; if (rest > 0) h += '<div class="note" style="padding:0 12px 8px">另 ' + rest + " 项已确认，已折叠</div>";
+    });
+    $("#p59OvFields").innerHTML = h;
+    $("#p59OvHint").style.display = dim < 0 || dim === 2 || dim === 3 || dim === 4 ? "" : "none";
+  }
+  function ovDim(dim) {
+    $$("#p59OvDims .ti").forEach(function (t) { t.classList.toggle("on", +t.dataset.dim === dim); });
+    $$("#p59OvLegend div").forEach(function (t) { t.classList.toggle("on", +t.dataset.dim === dim); });
+    $$("#p59OvRing [data-dim]").forEach(function (t) { t.style.opacity = dim < 0 || +t.getAttribute("data-dim") === dim ? 1 : 0.25; });
+    renderFields(dim);
+  }
+  INIT["p59-overview"] = function () {
+    var svg = $("#p59OvRing"), cx = 115, cy = 115, r = 88, w = 22, off = 0;
+    el("circle", { cx: cx, cy: cy, r: r, fill: "none", stroke: "var(--s2)", "stroke-width": w }, svg);
+    DIMS.forEach(function (d, di) {
+      [[d[2], "var(--ok)"], [d[3], "var(--amber)"], [d[4], "var(--crim)"]].forEach(function (p, j) {
+        if (!p[0]) return; var len = p[0] / 64 * 100;
+        var c = el("circle", { cx: cx, cy: cy, r: r, fill: "none", stroke: p[1], "stroke-width": w, pathLength: 100, "stroke-dasharray": (len - (j === 0 ? 0 : 0) - 0.35) + " " + (100 - len + 0.35), "stroke-dashoffset": -off, transform: "rotate(-90 " + cx + " " + cy + ")", "data-dim": di }, svg);
+        c.style.cursor = "pointer"; c.addEventListener("click", function () { ovDim(di); });
+        var t = el("title", {}, c); t.textContent = d[0] + "：" + ["已确认", "待核", "缺口"][j] + " " + p[0]; off += len;
+      });
+      off += 0;
+    });
+    tx(svg, cx, cy + 2, "57/64", { "text-anchor": "middle", fill: "var(--tx)", "font-size": 26, "font-weight": 700, "font-family": "var(--lat)" });
+    tx(svg, cx, cy + 22, "字段已确认", { "text-anchor": "middle" });
+    $("#p59OvLegend").innerHTML = DIMS.map(function (d, i) { return '<div data-dim="' + i + '"><i class="dot ' + (d[4] ? "r" : d[3] ? "a" : "g") + '"></i>' + d[0] + "<em>" + d[2] + "/" + d[1] + "</em></div>"; }).join("");
+    $("#p59OvDims").innerHTML = '<div class="ti on" data-dim="-1">全部<em>57/64</em></div>' + DIMS.map(function (d, i) { return '<div class="ti" data-dim="' + i + '"><i class="dot ' + (d[4] ? "r" : d[3] ? "a" : "g") + '"></i>' + d[0] + "<em>" + d[2] + "/" + d[1] + "</em></div>"; }).join("");
+    $$("#p59OvDims .ti, #p59OvLegend div").forEach(function (t) { t.addEventListener("click", function () { ovDim(+t.dataset.dim); }); });
+    renderFields(-1);
+    var H = [["差距分析报告", "wwwwwwww"], ["目标方案", "wwswwxxx"], ["整改建议路线图", "wwwxxxxx"], ["制度包", "wwwsxxxx"]];
+    var heat = $("#p59Heat"); heat.style.gridTemplateColumns = "92px repeat(8, minmax(0, 1fr))";
+    var hh = '<div></div>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<div class="hc">' + n + "</div>"; }).join("");
+    H.forEach(function (r) { hh += '<div class="hl">' + r[0] + "</div>" + r[1].split("").map(function (c, i) { return '<div class="cell ' + c + '" title="' + r[0] + " 第 " + (i + 1) + " 章：" + ({ w: "可写", s: "短板", n: "无知识", x: "无此章" })[c] + '"></div>'; }).join(""); });
+    heat.innerHTML = hh;
+    var k = $("#p59KTime"), x0 = 6, sc = 278 / D("03-12");
+    el("line", { x1: x0, y1: 30, x2: 284, y2: 30, stroke: "var(--ln2)" }, k);
+    [["今天 01-08", "01-08", "var(--tx3)", 0], ["补料截止 01-20", "01-20", "var(--amber)", 1], ["起草日 01-22", "01-22", "var(--cyan)", 2]].forEach(function (m) {
+      var x = x0 + D(m[1]) * sc; el("line", { x1: x, y1: 22, x2: x, y2: 38, stroke: m[2], "stroke-width": 2 }, k);
+      tx(k, x + (m[3] === 2 ? 4 : m[3] === 1 ? -4 : -4), m[3] === 1 ? 16 : 52, m[0], { fill: m[2], "font-size": 10, "text-anchor": m[3] === 2 ? "start" : "end" });
+    });
+    tx(k, x0, 52, "11-16", { "font-size": 10 }); tx(k, 284, 16, "03-12", { "font-size": 10, "text-anchor": "end" });
+  };
+  $("#p59OvFields") && document.addEventListener("click", function (e) {
+    var b = e.target.closest(".go3 button[data-g3]"); if (!b) return;
+    $$("button", b.parentNode).forEach(function (x) { x.classList.toggle("on", x === b); });
+    p59Toast("缺口去向：" + b.dataset.g3 + ({ "我来补": " → 进我的任务", "问客户": " → 进启动会待确认事项 / 回收台账", "不需要": " → 记一句理由" })[b.dataset.g3]);
+  });
+
+  /* ---------- 启动 ---------- */
+  INIT["p59-kickoff-pack"] = function () {
+    var s = $("#p59Ready"), names = ["待确认事项", "资料清单", "范围与计划确认单", "授权与告知书", "启动会 PPT", "预判问答"], sub = ["已定稿", "已定稿 · 需更新", "已签回 12-02", "已签回 12-03", "已定稿", "已定稿"];
+    names.forEach(function (n, i) {
+      var x = 4 + i * 92;
+      el("rect", { x: x, y: 40, width: 80, height: 40, rx: 8, fill: "color-mix(in srgb, var(--ok) 22%, var(--s2))", stroke: "var(--ok)" }, s);
+      tx(s, x + 40, 64, n.length > 6 ? n.slice(0, 5) + "…" : n, { "text-anchor": "middle", fill: "var(--tx)", "font-size": 11 });
+      tx(s, x + 40, 100, sub[i], { "text-anchor": "middle", "font-size": 10, fill: i === 1 ? "var(--st-stale)" : "var(--tx3)" });
+      if (i === 1) el("circle", { cx: x + 76, cy: 42, r: 5, fill: "var(--st-stale)", stroke: "var(--s1)", "stroke-width": 2 }, s);
+      if (i) el("path", { d: "M" + (x - 11) + " 60 l8 0 m-3 -3 l3 3 l-3 3", fill: "none", stroke: "var(--tx3)" }, s);
+    });
+    tx(s, 4, 22, "依赖顺序 →（启动会前 2 天全部定稿：11-24）", { "font-size": 11 });
+    tx(s, 4, 132, "关口 ①：确认单、授权书签回 → 12-03 已满足", { fill: "var(--ok)", "font-size": 11 });
+  };
+  INIT["p59-kickoff-mtg"] = function () { donut($("#p59KickRing"), 100, 100, 74, 20, [[27, "var(--ok)", "确认"], [5, "var(--cyan)", "改为"], [3, "var(--st-client-soft)", "待定"], [1, "var(--crim)", "记为变更"]], "36", "待确认事项"); };
+
+  /* ---------- 调研 ---------- */
+  var MX = [["数据安全组织与职责", "ym...y"], ["数据分类分级", "m.yy.."], ["数据处理活动清单", "m..yy."], ["数据安全风险评估", "ym...."], ["个人信息保护", "..ym.."], ["对外提供与共享", "y.m.y."], ["数据访问控制", "m..y.."], ["日志与审计", "m....y"], ["外包与第三方", "y.m..."], ["数据安全事件应急", "m....."]];
+  var DEPTS = ["信息科技部", "风险管理部", "法律合规部", "个人金融部", "运营管理部", "审计部"];
+  function renderMx() {
+    var t = $("#p59Mx"), bad = 0, nm = 0, ny = 0;
+    var h = "<tr><th></th>" + DEPTS.map(function (d) { return "<th>" + d + "</th>"; }).join("") + "</tr>";
+    MX.forEach(function (r, i) {
+      var c = r[1].split(""), n = c.filter(function (x) { return x !== "."; }).length, b = n < 2 || c.indexOf("m") < 0; if (b) bad++;
+      h += '<tr><th class="rh' + (b ? " bad" : "") + '">' + r[0] + "</th>" + c.map(function (x, j) { if (x === "m") nm++; if (x === "y") ny++; return '<td class="' + (x === "m" ? "m" : x === "y" ? "y" : "") + (b ? " bad" : "") + '" data-mx="' + i + "-" + j + '">' + (x === "m" ? "主责" : x === "y" ? "印证" : "") + "</td>"; }).join("") + "</tr>";
+    });
+    t.innerHTML = h;
+    $("#p59MxSum").innerHTML = "10 个控制项 · 主责 " + nm + " · 印证 " + ny + (bad ? ' · <span style="color:var(--crim)">' + bad + " 项不满足“至少两个部门、一个主责”</span>" : " · 全部满足");
+  }
+  INIT["p59-survey-prep"] = renderMx;
+  document.addEventListener("click", function (e) {
+    var td = e.target.closest("#p59Mx td[data-mx]"); if (!td) return;
+    var p = td.dataset.mx.split("-"), r = MX[+p[0]], c = r[1].split(""), j = +p[1];
+    c[j] = c[j] === "." ? "m" : c[j] === "m" ? "y" : "."; r[1] = c.join(""); renderMx();
+  });
+
+  var SLOTS = ["09:30", "14:00", "16:00"], DAYS = ["12-14 周一", "12-15 周二", "12-16 周三", "12-17 周四", "12-18 周五"];
+  var BUSY = { "2-0": "客户行务会", "4-2": "客户周例会" };
+  var EVS = [[0, 0, "第 6 场 · 信息科技部（1）", "信息科技部", "周岚"], [0, 1, "第 7 场 · 个人金融部（1）", "个人金融部", "周岚"], [0, 2, "观察 · 机房", "信息科技部", "许然", 1], [1, 0, "第 8 场 · 运营管理部", "运营管理部", "陈启"], [1, 1, "第 9 场 · 审计部", "审计部", "陈启"], [2, 1, "第 10 场 · 法律合规部（1）", "法律合规部", "周岚"], [3, 0, "第 11 场 · 风险管理部", "风险管理部", "周岚"], [3, 1, "第 12 场 · 法律合规部（2）", "法律合规部", "周岚"], [3, 2, "第 13 场 · 个人金融部（2）", "个人金融部", "周岚"], [4, 0, "第 14 场 · 信息科技部（2）", "信息科技部", "周岚"], [4, 1, "观察 · 运维中心", "信息科技部", "许然", 1]];
+  function calConf() {
+    var out = [], bad = {};
+    EVS.forEach(function (a, i) {
+      EVS.forEach(function (b, j) { if (j > i && a[0] === b[0] && a[1] === b[1]) { out.push(["场次重叠", a[2] + " 与 " + b[2] + " 同一时段"]); bad[i] = bad[j] = 1; } if (j > i && a[0] === b[0] && a[3] === b[3] && !a[5] && !b[5]) { out.push(["同部门同日两场", DAYS[a[0]] + " " + a[3]]); bad[i] = bad[j] = 1; } });
+      if (BUSY[a[0] + "-" + a[1]]) { out.push(["客户忙时", a[2] + " 撞上“" + BUSY[a[0] + "-" + a[1]] + "”"]); bad[i] = 1; }
+    });
+    DAYS.forEach(function (d, di) { var n = EVS.filter(function (e) { return e[0] === di && e[4] === "周岚"; }).length; if (n > 3) { out.push(["访谈人当日超 3 场", d + " 周岚 " + n + " 场"]); EVS.forEach(function (e, i) { if (e[0] === di && e[4] === "周岚") bad[i] = 1; }); } });
+    return [out, bad];
+  }
+  function renderCal() {
+    var c = $("#p59Cal"), r = calConf(), h = '<div class="h"></div>' + DAYS.map(function (d) { return '<div class="h">' + d + "</div>"; }).join("");
+    SLOTS.forEach(function (s, si) {
+      h += '<div class="t">' + s + "</div>";
+      DAYS.forEach(function (_, di) {
+        var bz = BUSY[di + "-" + si];
+        h += '<div class="slot' + (bz ? " busy" : "") + '" data-slot="' + di + "-" + si + '">' + (bz ? '<span class="note">' + bz + "</span>" : "") + EVS.map(function (e, i) { return e[0] === di && e[1] === si ? '<div class="ev' + (e[5] ? " obs" : "") + (r[1][i] ? " conf" : "") + '" draggable="true" data-ev="' + i + '"><b>' + e[2] + "</b><span>" + e[4] + " · 90 分钟</span></div>" : ""; }).join("") + "</div>";
+      });
+    });
+    c.innerHTML = h;
+    var types = ["场次重叠", "客户忙时", "同部门同日两场", "访谈人当日超 3 场"];
+    $("#p59ConfN").textContent = r[0].length ? r[0].length + " 处冲突" : "四类冲突 0 处";
+    $("#p59ConfList").innerHTML = types.map(function (t) { var hit = r[0].filter(function (x) { return x[0] === t; }); return '<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><i class="dot ' + (hit.length ? "r" : "g") + '" style="margin-top:7px"></i><span><b style="color:var(--tx);font-weight:500">' + t + "</b>　" + (hit.length ? hit.map(function (x) { return x[1]; }).join("；") : "无") + "</span></div>"; }).join("") + '<div class="note" style="margin-top:6px">拖动场次卡片改期，放下后自动重查。</div>';
+  }
+  INIT["p59-schedule"] = function () {
+    renderCal();
+    var c = $("#p59Cal"), drag = null;
+    c.addEventListener("dragstart", function (e) { var ev = e.target.closest(".ev"); if (!ev) return; drag = +ev.dataset.ev; try { e.dataTransfer.setData("text/plain", String(drag)); } catch (x) { /* 忽略 */ } });
+    c.addEventListener("dragover", function (e) { var s = e.target.closest(".slot"); if (s && drag !== null) { e.preventDefault(); $$(".slot.over", c).forEach(function (x) { x.classList.remove("over"); }); s.classList.add("over"); } });
+    c.addEventListener("drop", function (e) { var s = e.target.closest(".slot"); if (!s || drag === null) return; e.preventDefault(); var p = s.dataset.slot.split("-"); EVS[drag][0] = +p[0]; EVS[drag][1] = +p[1]; var n = EVS[drag][2]; drag = null; renderCal(); var k = calConf()[0].length; p59Toast(n + " 改到 " + DAYS[+p[0]] + " " + SLOTS[+p[1]] + (k ? "；发现 " + k + " 处冲突" : "；无冲突") + "。已导出给客户确认，需版本 +1 并重新通知"); });
+    c.addEventListener("dragend", function () { drag = null; $$(".slot.over", c).forEach(function (x) { x.classList.remove("over"); }); });
+  };
+  INIT["p59-onsite"] = function () {
+    var s = $("#p59Onsite"), R = [["信息科技部", 4], ["风险管理部", 3], ["法律合规部", 3], ["个人金融部", 3], ["运营管理部", 2], ["审计部", 2], ["信用卡中心", 1], ["现场观察", 4]];
+    R.forEach(function (r, i) {
+      var y = 6 + i * 22; tx(s, 0, y + 12, r[0]);
+      for (var k = 0; k < r[1]; k++) el("rect", { x: 80 + k * 46, y: y, width: 42, height: 15, rx: 3, fill: "var(--ok)" }, s);
+      tx(s, 80 + r[1] * 46 + 4, y + 12, String(r[1]), { "font-family": "var(--lat)", fill: "var(--tx2)" });
+    });
+    $("#p59RecTbl").innerHTML = "<tr><th>题</th><th>控制项</th><th>记录要点</th><th>状态</th></tr>" + [["1", "风险评估", "2025 年评估未覆盖数据处理活动", "已记"], ["2", "风险评估", "计划纳入信贷审批数据流", "已记"], ["3", "报告路径", "季度向领导小组报告", "已记"], ["4", "追问", "问卷第 2 题与访谈一致", "已记"], ["5", "资料", "评估报告已进回收台账", "已记"]].map(function (r) { return '<tr><td class="k">' + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + '</td><td><span class="u-chip g">' + r[3] + "</span></td></tr>"; }).join("") + '<tr><td colspan="4" class="note">原始记录只读、可更正（更正留痕）；不走评审签字。</td></tr>';
+  };
+  INIT["p59-tech"] = function () {
+    var s = $("#p59Tech"), R = [["数据库访问审计", 1, "var(--ok)"], ["敏感数据脱敏", 1, "var(--ok)"], ["数据防泄漏策略", 0.5, "var(--cyan)"], ["备份加密", 0, "var(--s3)"]];
+    R.forEach(function (r, i) {
+      var y = 10 + i * 34; tx(s, 0, y + 13, r[0]);
+      el("rect", { x: 110, y: y, width: 280, height: 18, rx: 4, fill: "var(--s2)" }, s);
+      if (r[1]) el("rect", { x: 110, y: y, width: 280 * r[1], height: 18, rx: 4, fill: r[2] }, s);
+      tx(s, 396, y + 13, r[1] === 1 ? "已验证" : r[1] ? "进行中" : "未开始", { fill: r[1] ? r[2] : "var(--tx3)", "font-size": 10 });
+    });
+  };
+
+  /* 回收：累积到货曲线 + 台账 */
+  var CURVE = { all: [86, [[0, 0], [5, 20], [12, 62], [26, 76], [47, 86]], [[0, 0], [6, 12], [12, 48], [19, 66], [26, 74], [32, 77], [41, 79], [43, 79]]], it: 30, risk: 14, law: 12 };
+  function renderCurve(dep) {
+    var s = $("#p59Curve"); clr(s);
+    var tot = dep === "all" ? 86 : CURVE[dep], f = tot / 86, X = function (d) { return 36 + d / 47 * 410; }, Y = function (v) { return 170 - v / tot * 150; };
+    [0, 0.5, 1].forEach(function (k) { var y = Y(tot * k); el("line", { x1: 36, y1: y, x2: 446, y2: y, stroke: "var(--ln)" }, s); tx(s, 30, y + 4, String(Math.round(tot * k)), { "text-anchor": "end", "font-size": 10, "font-family": "var(--lat)" }); });
+    [["11-26", 0], ["12-09", 13], ["12-22", 26], ["01-08", 43], ["01-12", 47]].forEach(function (d) { tx(s, X(d[1]), 190, d[0], { "text-anchor": "middle", "font-size": 10 }); });
+    el("polyline", { points: CURVE.all[1].map(function (p) { return X(p[0]) + "," + Y(Math.round(p[1] * f)); }).join(" "), fill: "none", stroke: "var(--tx3)", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, s);
+    el("polyline", { points: CURVE.all[2].map(function (p) { return X(p[0]) + "," + Y(Math.round(p[1] * f)); }).join(" "), fill: "none", stroke: "var(--tx)", "stroke-width": 2 }, s);
+    var last = CURVE.all[2][CURVE.all[2].length - 1];
+    el("line", { x1: X(43), y1: 20, x2: X(43), y2: 170, stroke: "var(--cyan)", "stroke-dasharray": "2 3" }, s); tx(s, X(43) - 4, 16, "今天", { fill: "var(--cyan)", "text-anchor": "end", "font-size": 10 });
+    if (dep === "all" || dep === "it") { [[40, 0], [49, 1]].forEach(function (o, i) { el("circle", { cx: X(41 - i * 2), cy: Y(Math.round(last[1] * f)) + 10 + i * 10, r: 4, fill: "var(--crim)" }, s); }); tx(s, X(37), Y(Math.round(last[1] * f)) + 36, "逾期 2", { fill: "var(--crim)", "font-size": 10, "text-anchor": "end" }); }
+    tx(s, X(last[0]) + 4, Y(Math.round(last[1] * f)) - 6, Math.round(last[1] * f) + " / " + tot, { fill: "var(--tx)", "font-size": 11, "font-family": "var(--lat)" });
+  }
+  var LGRP = [["资料清单", 58, "资料第 "], ["问卷回填", 6, "问卷 · "], ["签回件", 4, "签回 · "], ["事实确认表与补证", 10, "补证 · "], ["会后离线确认表", 3, "离线确认表 · 第 "], ["驻场补充", 5, "驻场补充 · "]];
+  var LSPEC = { "资料清单": { 23: ["风险评估报告 2025", "风险管理部", "12-08", "mine", "对位把握低：可能是第 23 项或第 31 项"], 57: ["信用卡中心数据处理活动清单", "信用卡中心", "01-05", "over"], 58: ["信用卡中心个人信息保护制度", "信用卡中心", "01-10", "wait"] }, "问卷回填": { 6: ["审计部", "审计部", "12-12", "mine", "第 12 题答案与资料不一致"] }, "事实确认表与补证": { 1: ["事实确认表（客户回填）", "领导小组办公室", "01-12", "wait"], 2: ["日志留存配置说明", "信息科技部", "01-12", "wait"], 3: ["对外提供审批记录样本", "法律合规部", "01-12", "wait"], 4: ["外包合同数据安全条款", "运营管理部", "01-12", "wait"], 5: ["数据分级标准（征求意见稿）", "领导小组办公室", "01-06", "mine", "命中机密级检测拦截 1 页，其余已入库"] }, "驻场补充": { 5: ["外包合同条款样本", "运营管理部", "01-04", "over"] } };
+  var DEPN = ["信息科技部", "风险管理部", "法律合规部", "个人金融部", "运营管理部", "审计部"];
+  function ledgerRows() {
+    var rows = [], no = 0;
+    LGRP.forEach(function (g) { for (var i = 1; i <= g[1]; i++) { no++; var sp = (LSPEC[g[0]] || {})[i]; rows.push({ g: g[0], no: "R-" + (no < 10 ? "0" : "") + no, n: sp ? sp[0] : g[2] + i + (g[0] === "资料清单" || g[0] === "会后离线确认表" ? " 项" : " 份"), dep: sp ? sp[1] : DEPN[(no * 7) % 6], due: sp ? sp[2] : (g[0] === "问卷回填" ? "12-12" : "12-08"), st: sp ? sp[3] : "ok", why: sp && sp[4] }); } });
+    return rows;
+  }
+  var LED = { f: "focus", page: 0 };
+  function renderLedger() {
+    var all = ledgerRows(), rows = LED.f === "focus" ? all.filter(function (r) { return r.st === "over" || r.st === "mine"; }) : all, ps = 20, pages = Math.ceil(rows.length / ps);
+    if (LED.page >= pages) LED.page = 0;
+    var part = rows.slice(LED.page * ps, LED.page * ps + ps), g = "", h = "<tr><th>编号</th><th>名称</th><th>提供部门</th><th>到期</th><th>状态</th><th></th></tr>";
+    var STC = { ok: '<span class="u-chip g">已收</span>', over: '<span class="u-chip r">逾期</span>', mine: '<span class="u-chip a">待我确认</span>', wait: '<span class="u-chip cl">待客户</span>' };
+    part.forEach(function (r) {
+      if (r.g !== g) { g = r.g; h += '<tr class="grp"><td colspan="6">' + g + "</td></tr>"; }
+      h += '<tr><td class="k">' + r.no + "</td><td>" + r.n + (r.why ? '<div class="note">' + r.why + "</div>" : "") + "</td><td>" + r.dep + "</td><td>" + r.due + "</td><td>" + STC[r.st] + "</td><td>" + (r.st === "over" ? '<button class="u-btn sm" data-toast="生成催办文本，复制后自行发送；催办记一条事件">催办</button>' : r.st === "mine" ? '<button class="u-btn sm" data-toast="确认对位：写回台账条目，置信转为“人工确认”">确认对位</button>' : "") + "</td></tr>";
+    });
+    $("#p59Ledger").innerHTML = h;
+    $("#p59LedPager").innerHTML = "第 " + (LED.page * ps + 1) + "–" + Math.min(rows.length, LED.page * ps + ps) + " 条 / 共 " + rows.length + " 条" + (pages > 1 ? ' <button class="u-btn sm" data-led="-1">上一页</button><button class="u-btn sm" data-led="1">下一页</button>' : "");
+  }
+  INIT["p59-collect"] = function () {
+    renderCurve("all"); renderLedger();
+    $("#p59CurveDept").addEventListener("change", function (e) { renderCurve(e.target.value); });
+    $("#p59LedF").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; $$("#p59LedF button").forEach(function (x) { x.classList.toggle("on", x === b); }); LED.f = b.dataset.f; LED.page = 0; renderLedger(); });
+    $("#p59LedPager").addEventListener("click", function (e) { var b = e.target.closest("[data-led]"); if (!b) return; var tot = LED.f === "focus" ? 5 : 86; LED.page = Math.max(0, Math.min(Math.ceil(tot / 20) - 1, LED.page + +b.dataset.led)); renderLedger(); });
+  };
+
+  /* ---------- 中期 ---------- */
+  INIT["p59-mid-pack"] = function () {
+    var dom = [["治理与组织", 6, 9, 8, 0], ["分类分级", 5, 7, 6, 0], ["处理活动", 4, 8, 5, 0], ["风险评估", 5, 7, 6, 0], ["个人信息", 6, 9, 7, 2], ["对外提供", 4, 8, 6, 0], ["访问与日志", 6, 10, 9, 6], ["应急与外包", 4, 7, 5, 3]], conf = { "5-3": 1, "6-3": 1 };
+    var h = '<div></div><div class="hc">问卷</div><div class="hc">访谈</div><div class="hc">资料</div><div class="hc">观察</div>';
+    dom.forEach(function (r, i) { h += '<div class="hl">' + r[0] + "</div>" + [1, 2, 3, 4].map(function (j) { var v = r[j]; return '<div class="cell" style="height:22px;display:grid;place-items:center;color:var(--tx);background:color-mix(in srgb, var(--tx2) ' + Math.round(v / 10 * 45) + '%, var(--s2));' + (conf[i + "-" + j] ? "box-shadow:inset 0 0 0 1.5px var(--crim)" : "") + '" title="' + r[0] + " · " + v + ' 条">' + (v || "") + "</div>"; }).join(""); });
+    $("#p59DomSrc").innerHTML = h;
+    donut($("#p59Conf"), 85, 85, 62, 18, [[142, "var(--ok)", "高置信"], [20, "var(--tx3)", "中置信"], [6, "var(--amber)", "低置信"]], "168", "条事实");
+  };
+  INIT["p59-mid-mtg"] = function () { donut($("#p59ObjRing"), 100, 100, 74, 20, [[4, "var(--ok)", "接受"], [3, "var(--cyan)", "修改"], [2, "var(--st-client-soft)", "补证"], [1, "var(--tx3)", "维持原判"], [2, "var(--amber)", "待处理"]], "12", "条异议 · 示意"); };
+
+  /* ---------- 方案：路线图甘特 ---------- */
+  var GT = [["成立数据安全专岗（挂靠信息科技部）", 1, 0, 1, []], ["发布数据分类分级标准", 1, 0, 2, []], ["建立数据处理活动清单", 1, 1, 2, [1]], ["数据安全风险评估常态化", 1, 2, 2, [2]], ["对外提供合规审查流程", 2, 3, 2, [0]], ["日志平台扩容与留存统一", 2, 3, 3, []], ["个人信息保护影响评估", 2, 5, 2, [3]], ["外包方数据安全管理", 3, 6, 2, [4]], ["数据安全事件应急演练", 3, 7, 1, [5]]];
+  var QS = ["2027 Q2", "Q3", "Q4", "2028 Q1", "Q2", "Q3", "Q4", "2029 Q1"], GX = 250, GW = 90;
+  function gPush() { var moved = []; for (var pass = 0; pass < 9; pass++) GT.forEach(function (t, i) { t[4].forEach(function (d) { var e = GT[d][2] + GT[d][3]; if (t[2] < e) { t[2] = e; if (moved.indexOf(t[0]) < 0) moved.push(t[0]); } }); }); return moved; }
+  function renderGantt() {
+    var s = $("#p59Gantt"); clr(s);
+    QS.forEach(function (q, i) { var x = GX + i * GW; el("line", { x1: x, y1: 18, x2: x, y2: 292, stroke: "var(--ln)" }, s); tx(s, x + 6, 12, q, { "font-size": 10 }); });
+    [3, 6].forEach(function (q, k) { var x = GX + q * GW; el("line", { x1: x, y1: 18, x2: x, y2: 292, stroke: "var(--tx3)", "stroke-dasharray": "4 4" }, s); tx(s, x + 4, 290, ["第一阶段完成", "第二阶段完成"][k], { "font-size": 10 }); });
+    GT.forEach(function (t, i) {
+      var y = 24 + i * 29; tx(s, 0, y + 14, t[0], { fill: "var(--tx2)" });
+      t[4].forEach(function (d) { var dt = GT[d], x1 = GX + (dt[2] + dt[3]) * GW, y1 = 24 + d * 29 + 10, x2 = GX + t[2] * GW; el("path", { d: "M" + x1 + " " + y1 + " C" + (x1 + 14) + " " + y1 + " " + (x2 - 14) + " " + (y + 10) + " " + x2 + " " + (y + 10), fill: "none", stroke: "var(--tx3)" }, s); });
+      var over = t[2] + t[3] > 8, w = Math.max(20, Math.min(t[3], 8 - t[2]) * GW - 6);
+      var r = el("rect", { x: GX + t[2] * GW + 3, y: y, width: w, height: 20, rx: 5, fill: t[1] === 1 ? "var(--cyan)" : "var(--tx2)", stroke: over ? "var(--crim)" : "none", "stroke-width": 2, "data-gi": i }, s);
+      r.style.cursor = "ew-resize";
+    });
+  }
+  INIT["p59-plan-pack"] = function () {
+    renderGantt();
+    var s = $("#p59Gantt"), dragI = -1, sx = 0, s0 = 0;
+    function vx(e) { var b = s.getBoundingClientRect(); return (e.clientX - b.left) * 980 / b.width; }
+    s.addEventListener("mousedown", function (e) { var r = e.target.closest("[data-gi]"); if (!r) return; dragI = +r.getAttribute("data-gi"); sx = vx(e); s0 = GT[dragI][2]; e.preventDefault(); });
+    window.addEventListener("mousemove", function (e) { if (dragI < 0) return; var q = Math.max(0, Math.min(7, s0 + Math.round((vx(e) - sx) / GW))); if (q !== GT[dragI][2]) { GT[dragI][2] = q; renderGantt(); } });
+    window.addEventListener("mouseup", function () { if (dragI < 0) return; var n = GT[dragI][0]; dragI = -1; var m = gPush(); renderGantt(); var over = GT.filter(function (t) { return t[2] + t[3] > 8; }).length; $("#p59GanttMsg").innerHTML = "已改：" + n + (m.length ? "；依赖顺延：" + m.join("、") : "") + (over ? '；<span style="color:var(--crim)">' + over + " 项超出 2029 Q1</span>" : ""); p59Toast("路线图已改期" + (m.length ? "，" + m.length + " 项依赖自动顺延" : "") + "；整改建议路线图页签同步更新"); });
+  };
+  INIT["p59-plan-mtg"] = function () {
+    var s = $("#p59Vote"), R = [["分类分级推进方式", ["A 全行一步到位", "B 先核心系统", "C 按条线"], 1, "选定"], ["数据安全组织", ["A 设专职部门", "B 挂靠信息科技部"], -1, "待定"], ["日志平台", ["A 新建", "B 扩容现有"], 1, "选定"]];
+    R.forEach(function (r, i) {
+      var y = 14 + i * 52; tx(s, 0, y + 16, r[0], { fill: "var(--tx2)" });
+      var w = 380 / r[1].length;
+      r[1].forEach(function (o, j) { var on = r[2] === j, pend = r[2] < 0; el("rect", { x: 150 + j * w, y: y, width: w - 6, height: 26, rx: 6, fill: on ? "var(--ok)" : pend ? "var(--amber-d)" : "var(--s3)", stroke: pend ? "var(--amber)" : "none" }, s); tx(s, 150 + j * w + (w - 6) / 2, y + 17, o, { "text-anchor": "middle", fill: on ? "var(--obs)" : pend ? "var(--amber)" : "var(--tx3)", "font-weight": on ? 700 : 400 }); });
+      tx(s, 150, y + 42, r[2] < 0 ? "待定 → 进离线确认表" : "客户选定，回流写进项目全景", { "font-size": 10, fill: r[2] < 0 ? "var(--amber)" : "var(--tx3)" });
+    });
+  };
+
+  /* ---------- 结项与收尾 ---------- */
+  INIT["p59-close-pack"] = function () { donut($("#p59DelivRing"), 100, 100, 74, 20, [[5, "var(--ok)", "已确认"], [2, "var(--st-client-soft)", "已交待签"], [2, "var(--s3)", "未交"]], "9", "份交付件"); };
+  INIT["p59-close-mtg"] = function () { donut($("#p59OpinRing"), 100, 100, 74, 20, [[6, "var(--ok)", "接受"], [3, "var(--cyan)", "修改"], [1, "var(--tx3)", "不采纳并说明"], [2, "var(--amber)", "待处理"]], "12", "条意见 · 示意"); };
+  INIT["p59-wrapup"] = function () {
+    var s = $("#p59PlanAct"), R = [["启动会", "11-26", "11-26"], ["现场完成", "12-22", "12-22"], ["中期会", "01-14", "01-14"], ["方案会", "02-04", "02-09"], ["结项会", "02-25", "02-25"], ["收尾", "03-12", "03-12"]], X = function (d) { return 80 + D(d) / D("03-12") * 460; };
+    el("line", { x1: 80, y1: 170, x2: 540, y2: 170, stroke: "var(--ln2)" }, s);
+    R.forEach(function (r, i) {
+      var y = 14 + i * 26, xp = X(r[1]), xa = X(r[2]), dev = Math.abs(D(r[2]) - D(r[1])) > 3;
+      tx(s, 0, y + 4, r[0], { fill: "var(--tx2)" });
+      el("line", { x1: 80, y1: y, x2: 540, y2: y, stroke: "var(--ln)" }, s);
+      el("rect", { x: xp - 5, y: y - 5, width: 10, height: 10, fill: "none", stroke: "var(--tx3)", "stroke-dasharray": "2 2", transform: "rotate(45 " + xp + " " + y + ")" }, s);
+      el("circle", { cx: xa, cy: y, r: 4.5, fill: dev ? "var(--amber)" : "var(--tx)" }, s);
+      if (dev) tx(s, xa + 8, y + 4, "+" + (D(r[2]) - D(r[1])) + " 天", { fill: "var(--amber)", "font-size": 10 });
+    });
+    ["11-16", "12-16", "01-16", "02-16", "03-12"].forEach(function (d) { tx(s, X(d), 184, d, { "text-anchor": "middle", "font-size": 10 }); });
+    donut($("#p59Count"), 85, 85, 62, 14, [[23, "var(--cyan)", "剩余天数"], [7, "var(--s3)", "已过天数"]], "23 天", "示意 · 共 30 日");
+    var steps = $("#p59Steps");
+    steps.addEventListener("click", function (e) {
+      var st = e.target.closest(".step"); if (!st) return;
+      if (st.classList.contains("lock")) { p59Toast("前一步没完成，这一步还不能做（顺序固定，处置必须最后）"); return; }
+      $$(".step", steps).forEach(function (x) { x.classList.toggle("on", x === st); });
+      $$('.page[data-page="p59-wrapup"] .spart').forEach(function (p) { p.classList.toggle("on", p.dataset.s === st.dataset.s); });
+    });
+  };
+  INIT["p59-monthly"] = function () {
+    var s = $("#p59Monthly"), R = [["我的任务", 2, "var(--amber)"], ["回收逾期", 2, "var(--crim)"], ["风险", 2, "var(--tx2)"]], x = 0;
+    tx(s, 0, 16, "1 月例会 · 议题 6 条（Agent 自动拼）");
+    R.forEach(function (r) { var w = r[1] / 6 * 460; el("rect", { x: x, y: 28, width: w - 4, height: 26, rx: 5, fill: r[2] }, s); tx(s, x + 6, 72, r[0] + " " + r[1], { fill: "var(--tx2)" }); x += w; });
+    tx(s, 0, 104, "会后回流示意：决定 1 → 项目全景 · 行动项 2 → 我的任务 / 回收台账", { "font-size": 10 });
+  };
+
+  /* ---------- 导入刷新 ---------- */
+  var DIFF = [["2.1 范围", "总行及 3 家一级分行", "总行、3 家一级分行<ins>及信用卡中心</ins>", "事实"], ["3.2 分类分级", "<del>尚未建立</del>数据分级标准", "<ins>已起草（征求意见稿）、尚未发布</ins>数据分级标准", "事实"], ["3.5 对外提供", "合规审查<del>缺失</del>", "合规审查<ins>有流程、缺记录</ins>", "措辞"], ["4.1 日志留存", "留存 90 天", "留存 <ins>180 天（核心系统）、</ins>90 天<ins>（其他）</ins>", "事实"], ["5.3 外包管理", "建议<del>立即</del>补充数据安全条款", "建议<ins>在合同续签时</ins>补充数据安全条款", "口径"], ["附录 术语", "数据处理者", "数据处理者<ins>（含委托处理）</ins>", "措辞"]];
+  var DST = [0, 0, 0, 0, 0, 0];
+  function renderDiff() {
+    var h = '<div class="hd">位置</div><div class="hd">导出版（修订 v3）</div><div class="hd">客户批注版</div><div class="hd">处理</div>';
+    DIFF.forEach(function (d, i) { var c = DST[i] === 1 ? " row-acc" : DST[i] === -1 ? " row-rej" : ""; h += '<div class="k' + c + '">' + d[0] + '<div class="note">' + d[3] + "</div></div><div class=\"" + c + '">' + d[1] + '</div><div class="' + c + '">' + d[2] + '</div><div class="ops' + c + '"><button class="u-btn sm' + (DST[i] === 1 ? " on" : "") + '" data-df="' + i + ':1">接受</button><button class="u-btn sm' + (DST[i] === -1 ? " on" : "") + '" data-df="' + i + ':-1">拒绝</button></div>'; });
+    $("#p59Diff").innerHTML = h;
+    var a = DST.filter(function (x) { return x === 1; }).length, r = DST.filter(function (x) { return x === -1; }).length, p = 6 - a - r;
+    $("#p59ImpCnt").textContent = "已接受 " + a + " · 已拒绝 " + r + " · 待定 " + p + " / 共 6 处";
+    var s = $("#p59ImpBar"); clr(s);
+    [[a, "var(--ok)", "已接受"], [r, "var(--tx3)", "已拒绝"], [p, "var(--amber)", "待你处理"]].reduce(function (x, q) { if (q[0]) { var w = q[0] / 7 * 500; el("rect", { x: x, y: 20, width: w - 3, height: 24, rx: 4, fill: q[1] }, s); tx(s, x + 4, 62, q[2] + " " + q[0], { fill: "var(--tx2)", "font-size": 10 }); return x + w; } return x; }, 0);
+    el("rect", { x: 500 / 7 * 6, y: 20, width: 500 / 7 - 3, height: 24, rx: 4, fill: "var(--crim-d)", stroke: "var(--crim)", "stroke-dasharray": "3 2" }, s);
+    tx(s, 500 / 7 * 6 + 2, 62, "拦截 1", { fill: "var(--crim)", "font-size": 10 });
+    tx(s, 0, 12, "6 处改动 + 1 段拦截 · 对不上编号 2 条（右下）", { "font-size": 10 });
+  }
+  INIT["p59-import"] = function () {
+    renderDiff();
+    $("#p59Diff").addEventListener("click", function (e) { var b = e.target.closest("[data-df]"); if (!b) return; var p = b.dataset.df.split(":"); DST[+p[0]] = +p[1]; renderDiff(); });
+  };
+  window.p59ImpAll = function (acc) { DST = DST.map(function () { return acc ? 1 : -1; }); renderDiff(); p59Toast(acc ? "6 处全部接受（写回前还可逐处改）" : "6 处全部拒绝"); };
+
+  /* ---------- 团队与转交 ---------- */
+  INIT["p59-team"] = function () {
+    var s = $("#p59TeamTl"), X = function (d) { return 90 + D(d) / D("03-12") * 870; };
+    var R = [["林舟", "11-16", "03-12", 1, []], ["周岚", "11-16", "03-12", 1, []], ["陈启", "11-16", "12-20", 0, [["12-20", "a", "转交孟雪"]]], ["孟雪", "12-18", "03-12", 1, [["12-20", "a", "接手 7 项"]]], ["许然", "11-16", "03-12", 1, []], ["王衡", "11-16", "03-12", 1, [["12-03", "g", "授权书"], ["01-04", "g", "事实清单"]]]];
+    ["11-16", "12-01", "12-16", "01-01", "01-16", "02-01", "02-16", "03-01"].forEach(function (d) { var x = X(d); el("line", { x1: x, y1: 14, x2: x, y2: 196, stroke: "var(--ln)" }, s); tx(s, x + 3, 10, d, { "font-size": 10 }); });
+    R.forEach(function (r, i) {
+      var y = 24 + i * 28, x1 = X(r[1]), xt = Math.min(X(r[2]), X("01-08")), x2 = X(r[2]);
+      tx(s, 0, y + 12, r[0], { fill: "var(--tx2)" });
+      el("rect", { x: x1, y: y, width: Math.max(4, xt - x1), height: 16, rx: 4, fill: r[3] ? "var(--cyan)" : "var(--s3)" }, s);
+      if (r[3] && x2 > xt) el("rect", { x: xt, y: y, width: x2 - xt, height: 16, rx: 4, fill: "none", stroke: "var(--ln2)", "stroke-dasharray": "3 3" }, s);
+      r[4].forEach(function (m) { el("circle", { cx: X(m[0]), cy: y + 8, r: 6, fill: m[1] === "a" ? "var(--amber)" : "var(--ok)", stroke: "var(--s1)", "stroke-width": 2 }, s); tx(s, X(m[0]) + 9, y + 12, m[2], { "font-size": 10, fill: "var(--tx2)" }); });
+    });
+    var xn = X("01-08"); el("line", { x1: xn, y1: 14, x2: xn, y2: 196, stroke: "var(--tx3)", "stroke-dasharray": "2 3" }, s); tx(s, xn + 3, 206, "今天 01-08", { "font-size": 10 });
+  };
+  window.p59Transfer = function (name) {
+    var others = ["林舟", "周岚", "孟雪", "许然", "王衡"].filter(function (n) { return n !== name; });
+    var W = { "周岚": "未完成任务 4 项 · 待审阅 2 章 · 评审链“复核”位", "孟雪": "未完成任务 7 项 · 访谈记录审阅 6 场", "许然": "未完成任务 1 项 · 技术验证记录 2 项", "王衡": "待签文件 2 份 · 评审链“签署”位" }[name] || "";
+    p59Modal("转交 · " + name, "<p>转交内容：" + W + '</p><p>接手人：<select class="reflow-sel">' + others.map(function (o) { return "<option>" + o + "</option>"; }).join("") + "</select></p>" + (name === "王衡" ? '<p class="note">签署人换人：未签文件要求新签署人重新确认。</p>' : "") + '<p class="note">转交自动记一条成员事件；已签回件里出现的姓名不删，只标离任。</p>', [{ t: "取消" }, { t: "确认转交", pri: 1, msg: name + " 的工作已转交，成员时间线新增一条转交事件" }]);
+  };
+
+  /* ---------- 公司模板库 ---------- */
+  var TPL = [
+    { n: "授权与告知书", st: "生效 · v1.3", use: "BANK-A、GRID-B、MFG-C", vars: [["客户名", "BANK-A", "项目全景 · 客户概况"], ["档位", "标准档", "项目全景 · 范围"], ["保存期限", "项目结束后 30 日（保留期待定：30 日 / 6 个月）", "规则与阈值 · 保留期"], ["处置方式", "删除", "项目全景 · 约束"], ["资料范围", "制度文件、问卷回填、访谈记录（不含口令、密钥、拓扑与 IP 规划）", "项目全景 · 约束"]], lock: ["致 {客户名}：本项目按 {档位} 执行，咨询团队仅在平台内处理贵方提供的资料。", "资料范围：{资料范围}。", "保存期限：{保存期限}；到期处置方式：{处置方式}，处置后出具处置确认书。", "平台与咨询团队不出具测评或认证意见；交付内容为差距分析、符合性初判与整改建议。", "签署栏"], note: "告知书只改这 5 个变量；其余条款锁定，改条款须走模板审批（法务 + 业务负责人）。" },
+    { n: "范围与计划确认单", st: "生效 · v1.1", use: "BANK-A、GRID-B", vars: [["客户名", "BANK-A", "项目全景"], ["范围", "（全景 · 范围）", "项目全景 · 范围"], ["交付件", "（全景 · 交付与验收）", "项目全景"], ["里程碑", "（全景 · 周期里程碑）", "项目全景"]], lock: ["{客户名} 与咨询团队确认以下范围：{范围}。", "交付件：{交付件}。里程碑：{里程碑}。", "签署栏"], note: "有改动自动升版，要求重签。" },
+    { n: "验收单", st: "生效 · v1.0", use: "BANK-A", vars: [["项目名", "BANK-A 数据安全管理体系咨询", "项目全景"], ["交付件数", "9", "结项材料 · 交付件清单"]], lock: ["项目：{项目名}；交付件 {交付件数} 份，已按合同验收条款逐条对照。", "甲方确认：□ 同意验收 □ 有保留意见（附页）"], note: "签回即关口 ③。" },
+    { n: "处置确认书", st: "生效 · v1.0", use: "—", vars: [["客户名", "BANK-A", "项目全景"], ["处置方式", "删除", "告知书变量"], ["处置日期", "（收尾第 ④ 步）", "收尾"]], lock: ["咨询团队已于 {处置日期} 按 {处置方式} 处置 {客户名} 本项目全部资料。", "审计记录只留长度、摘要哈希与类别，不含原文。"], note: "客户签收后项目关闭。" },
+    { n: "会议纪要 · 客户版", st: "生效 · v2.0", use: "BANK-A、GRID-B、MFG-C", vars: [["会议", "（会议页）", "会议页"], ["事项", "（会上定的事）", "回流"]], lock: ["{会议} 纪要", "{事项}"], note: "只含会上定的事与行动项。" },
+    { n: "会议纪要 · 内部版", st: "修订中 · v2.1", use: "—", vars: [["会议", "（会议页）", "会议页"], ["速记", "（5 类标签）", "记录台"]], lock: ["{会议} 内部纪要", "{速记}"], note: "含敏感措辞与风险，不外发。" }
+  ];
+  function renderTpl(i) {
+    var T = TPL[i];
+    $$("#p59TplList .ti").forEach(function (t) { t.classList.toggle("on", +t.dataset.tp === i); });
+    $("#p59TplName").textContent = T.n; $("#p59TplSt").textContent = T.st; $("#p59TplSt").className = "u-chip " + (T.st.indexOf("生效") === 0 ? "g" : "c"); $("#p59TplUse").textContent = "在用项目：" + T.use;
+    var vmap = {}; T.vars.forEach(function (v) { vmap[v[0]] = v[1]; });
+    $("#p59TplBody").innerHTML = '<svg id="p59TplSvg" width="460" height="54" viewBox="0 0 460 54"></svg>' +
+      '<div class="cap mt">变量（只有这些能填）</div><table class="u-tbl"><tr><th>变量</th><th>本项目取值</th><th>来源</th></tr>' + T.vars.map(function (v) { return '<tr><td class="k">' + v[0] + '</td><td><span class="var" contenteditable="true">' + v[1] + "</span></td><td>" + v[2] + "</td></tr>"; }).join("") + "</table>" +
+      '<div class="cap mt">预览（锁定条款灰底，变量虚线框）</div>' + T.lock.map(function (l) { return '<div class="lockp"><svg><use href="#i-lockline"/></svg>' + l.replace(/\{([^}]+)\}/g, function (_, k) { return '<span class="var">' + (vmap[k] || k) + "</span>"; }) + "</div>"; }).join("") +
+      '<div class="foot-lock"><span>页脚（程序锁定）：资质边界声明</span><span>密级</span><span>修订说明位</span></div><div class="note" style="margin-top:8px">' + T.note + '</div><div style="display:flex;gap:8px;margin-top:10px"><button class="u-btn sm" data-toast="用 BANK-A 的取值试导出一份 docx 预览">试导出</button><button class="u-btn sm" data-toast="提交修订：法务 + 业务负责人审批后生效，在用项目下次导出时套新版">提交修订（走审批）</button></div>';
+    var s = $("#p59TplSvg"), parts = [[T.lock.length, "var(--s3)", "锁定条款"], [T.vars.length, "var(--amber)", "变量"]], tot = T.lock.length + T.vars.length, x = 0;
+    parts.forEach(function (p) { var w = p[0] / tot * 460; el("rect", { x: x, y: 6, width: w - 3, height: 20, rx: 4, fill: p[1] }, s); tx(s, x + 4, 44, p[2] + " " + p[0], { fill: "var(--tx2)" }); x += w; });
+  }
+  INIT["p59-templates"] = function () {
+    $("#p59TplList").innerHTML = TPL.map(function (t, i) { return '<div class="ti" data-tp="' + i + '">' + t.n + '<span class="u-chip ' + (t.st.indexOf("生效") === 0 ? "g" : "c") + '">' + t.st.split(" · ")[0] + "</span></div>"; }).join("");
+    $("#p59TplList").addEventListener("click", function (e) { var t = e.target.closest("[data-tp]"); if (t) renderTpl(+t.dataset.tp); });
+    renderTpl(0);
+  };
+
+  /* ===================================================================
+     事件委托与启动
+     =================================================================== */
+  function curBox(t) { return t.closest("[data-mt]"); }
+  document.addEventListener("click", function (e) {
+    var t = e.target, x;
+    if ((x = t.closest(".side .seg"))) { x.classList.toggle("closed"); return; }
+    if ((x = t.closest("[data-go]"))) { e.preventDefault(); p59Go(x.dataset.go); return; }
+    if ((x = t.closest(".wb-tab"))) { renderTab(x.closest(".wb"), +x.dataset.tab); return; }
+    if ((x = t.closest(".toc .ti"))) { $$(".ti", x.parentNode).forEach(function (y) { y.classList.toggle("on", y === x); }); return; }
+    if ((x = t.closest(".sl-th div"))) { showSlide(x.closest(".sl"), +x.dataset.sl); return; }
+    if ((x = t.closest(".mseg button"))) { showPart(curBox(x), x.dataset.mp); return; }
+    if ((x = t.closest(".rec-i"))) { var b = curBox(x); MST[b.dataset.mt].i = +x.dataset.ri; recRender(b); return; }
+    if ((x = t.closest("[data-rc]"))) { recMove(curBox(x), x.dataset.rc === "next" ? 1 : -1); return; }
+    if ((x = t.closest("[data-disp]"))) { recDisp(curBox(x), x.dataset.disp); return; }
+    if ((x = t.closest("[data-tag]"))) {
+      var bx = curBox(x), ta = $("textarea", bx), q = ta.value.trim();
+      if (!q) { p59Toast("先在速记框里写一句，再点标签"); return; }
+      MT[bx.dataset.mt].notes.push({ tag: x.dataset.tag, q: q }); ta.value = ""; recRender(bx);
+      p59Toast("已记一条“" + x.dataset.tag + "”→ 会后去向：" + destOf({ tag: x.dataset.tag })); return;
+    }
+    if ((x = t.closest("[data-rf]"))) {
+      var rb = curBox(x), S = MST[rb.dataset.mt], n = Math.ceil(rfRows(MT[rb.dataset.mt]).length / RFPS);
+      if (x.dataset.rf === "submit") rfSubmit(rb);
+      else { S.page = Math.max(0, Math.min(n - 1, S.page + (x.dataset.rf === "next" ? 1 : -1))); rfRender(rb); }
+      return;
+    }
+    if ((x = t.closest("#p59OnTabs button"))) {
+      $$("#p59OnTabs button").forEach(function (y) { y.classList.toggle("on", y === x); });
+      $$('.page[data-page="p59-onsite"] .spart').forEach(function (p) { p.classList.toggle("on", p.dataset.x === x.dataset.x); }); return;
+    }
+    if ((x = t.closest("[data-act]"))) { act(x, x.dataset.act); return; }
+    if ((x = t.closest("[data-toast]"))) { p59Toast(x.dataset.toast); return; }
+  });
+  function act(x, a) {
+    var page = x.closest(".page"), id = page ? page.dataset.page : cur;
+    if (a === "mine") {
+      var p = sec(id), on = p.classList.toggle("mine-only"); x.classList.toggle("on", on);
+      if (!on) return;
+      $$(".wb[data-wb]", p).forEach(function (wb) {
+        var tab = $(".wb-tab:not(.fold)", wb);
+        if (tab) renderTab(wb, +tab.dataset.tab); else p59Toast("这一步没有待你处理的内容");
+      });
+      if (!$(".wb[data-wb]", p)) p59Toast("已只看待我处理");
+      return;
+    }
+    if (a === "export") { p59Toast("导出编辑：docx / xlsx / pptx，带隐藏编号，页脚锁定资质边界声明（差距分析、符合性初判、整改建议）；改完回“导入刷新”"); return; }
+    if (a === "import") { p59Go("p59-import"); return; }
+    if (a === "final") {
+      p59Modal("定稿 · " + META[id].name, "<p>定稿后只读，进入评审签署链（编写 → 复核 → 签署）。</p><p class=\"note\">改过来自上游的段落：定稿前会逐条问你是否写回项目全景。</p>", [{ t: "取消" }, { t: "确认定稿", pri: 1, msg: META[id].name + " 已定稿，评审链已通知复核人" }]);
+      return;
+    }
+    if (a === "reopen") {
+      p59Modal("重开 · " + META[id].name, '<table class="u-tbl"><tr><th>方式</th><th>适用</th></tr><tr><td class="k">一直可改</td><td>台账、日程、记录类，随时改，留修订</td></tr><tr><td class="k">单条更正</td><td>只改一处，不动版本号，留更正记录</td></tr><tr><td class="k">版本重开</td><td>版本 +1，重走评审签署链；已外发的要重新外发</td></tr><tr><td class="k">不可重开</td><td>已签回件、处置确认书；只能走变更登记册</td></tr></table>', [{ t: "取消" }, { t: "单条更正", msg: "已进入单条更正：只改一处，留更正记录" }, { t: "版本重开", pri: 1, msg: "已版本重开：版本 +1，评审链重走" }]);
+      return;
+    }
+    if (a === "stale") {
+      var ks = META[id].stale || [];
+      p59Modal("需更新 · " + META[id].name, ks.map(function (k) { var s = STALE[k]; return '<div class="pnl" style="margin-bottom:8px"><div class="bd"><b>' + s.where + "</b><p>" + s.what + '</p><div class="note">上游：' + s.from + "</div></div></div>"; }).join("") + '<p class="note">上游变了，引用它的段落自动标“需更新”；可让 Agent 重写、自己改或忽略（记理由）。</p>', [{ t: "知道了" }]);
+      return;
+    }
+    if (a === "stale-see") { var s2 = STALE[x.dataset.k]; p59Modal("变了什么", "<p><b>" + s2.where + "</b></p><p>" + s2.what + '</p><p class="note">上游：' + s2.from + "</p>", [{ t: "关闭" }]); return; }
+    if (a === "stale-rw" || a === "stale-ign") {
+      var para = x.closest(".stale"); if (para) { para.classList.remove("stale"); var l = $(".stl", para); if (l) l.remove(); }
+      p59Toast(a === "stale-rw" ? "Agent 已按新上游重写这一段，生成新修订等你审" : "已忽略：记一句理由，这段不再提示"); return;
+    }
+    p59Toast(x.textContent.trim());
+  }
+  document.addEventListener("change", function (e) {
+    var s = e.target.closest("[data-rk]"); if (!s) return;
+    var b = curBox(s), rows = rfRows(MT[b.dataset.mt]); rows[+s.dataset.rk].dest = s.value; rfRender(b);
+    p59Toast("第 " + (+s.dataset.rk + 1) + " 条去向改为：" + s.value);
+  });
+  document.addEventListener("keydown", function (e) {
+    var tg = e.target;
+    if (tg.matches && tg.matches(".chg input") && e.key === "Enter") {
+      var b = curBox(tg), it = MT[b.dataset.mt].items[MST[b.dataset.mt].i]; it.v = tg.value.trim();
+      p59Toast("第 " + (MST[b.dataset.mt].i + 1) + " 项改为：" + (it.v || "（空）")); recMove(b, 1); return;
+    }
+    if (tg.closest && tg.closest("input, textarea, select, [contenteditable=true]")) return;
+    var live = cur && $('.page[data-page="' + cur + '"] .mpart[data-mp="live"].on'); if (!live) return;
+    var bx = curBox(live);
+    if (e.key === "ArrowDown") { e.preventDefault(); recMove(bx, 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); recMove(bx, -1); }
+    else if ("1234".indexOf(e.key) >= 0 && e.key.length === 1) recDisp(bx, DISP[+e.key - 1]);
+  });
+  /* 改了来自上游的段落 → 写回提示 */
+  document.addEventListener("input", function (e) { var s = e.target.closest && e.target.closest(".doc-p.src"); if (s) s.dataset.dirty = "1"; });
+  document.addEventListener("focusout", function (e) {
+    var s = e.target.closest && e.target.closest(".doc-p.src"); if (!s || s.dataset.dirty !== "1") return; s.dataset.dirty = "";
+    p59Modal("这段来自 " + s.dataset.src, "<p>你改了来自上游的内容，要同时改上游吗？</p>", [{ t: "只改本文件（标记偏离上游）", msg: "已标记“偏离上游”，定稿前再提醒一次" }, { t: "同时改项目全景（新修订）", pri: 1, msg: "已写回项目全景，生成新修订；引用它的其他文件标“需更新”" }]);
+  });
+  /* 议程拖动排序 */
+  var dragLi = null;
+  document.addEventListener("dragstart", function (e) { var li = e.target.closest && e.target.closest("li[draggable]"); if (li) dragLi = li; });
+  document.addEventListener("dragover", function (e) { var li = dragLi && e.target.closest && e.target.closest("li[draggable]"); if (li && li !== dragLi && li.parentNode === dragLi.parentNode) { e.preventDefault(); var r = li.getBoundingClientRect(); li.parentNode.insertBefore(dragLi, e.clientY > r.top + r.height / 2 ? li.nextSibling : li); } });
+  document.addEventListener("dragend", function () { if (dragLi) { dragLi = null; p59Toast("议程顺序已调整"); } });
+
+  /* 启动 */
+  Object.keys(META).forEach(renderNH);
+  $$(".wb[data-wb]").forEach(renderWB);
+  $$("[data-mt]").forEach(renderMT);
+  $$(".gate[data-gate]").forEach(renderGate);
+  renderNav();
+  $$("#p59Tier button").forEach(function (b) { b.addEventListener("click", function () { setTier(b.dataset.t); }); });
+  var h0 = (location.hash || "").slice(1);
+  p59Go(sec(h0) ? h0 : "p59-overview");
+})();
+</script>
+</body>
+</html>
