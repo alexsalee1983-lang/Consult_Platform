@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { hasBusinessRole, isSysAdmin, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { navActive, navGroups } from "../nav.js";
+import { onChange, TASKS } from "../push.js";
 import { notifySplit } from "../tasks/view.js";
 import { canSee } from "../visibility.js";
 import AccountMenu from "./AccountMenu.jsx";
@@ -115,7 +116,8 @@ export default function Sidebar() {
   useEffect(() => {      // 驾驶舱里办完事后重新取数
     const f = () => setTick((t) => t + 1);
     window.addEventListener(TODOS_EVENT, f);
-    return () => window.removeEventListener(TODOS_EVENT, f);
+    const off = onChange([TASKS, "quality_incidents"], f);   // 六期 A198：待办表重算、质量事件有变化时由推送通道通知，不轮询
+    return () => { window.removeEventListener(TODOS_EVENT, f); off(); };
   }, []);
   useEffect(() => {      // 我的任务角标：本人能处理的待办数（与“我的任务”同一口径），换页时刷新
     if (!business && !sa) return;

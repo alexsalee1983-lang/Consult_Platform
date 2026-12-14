@@ -50,6 +50,7 @@ from .api import client_requests as client_requests_api   # #1237 G2
 from .api import client_files as client_files_api   # 六期 D10
 from .api import practice as practice_api   # 六期 #1251 练习项目
 from .api import client_errors as client_errors_api   # 六期 A184 前端错误上报
+from .api import notifications as notifications_api   # 六期 A198 通知中心与推送通道
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_settings
@@ -216,3 +217,4 @@ app.include_router(client_requests_api.router)
 app.include_router(client_files_api.router)
 app.include_router(practice_api.router)
 app.include_router(client_errors_api.router)
+app.include_router(notifications_api.router)

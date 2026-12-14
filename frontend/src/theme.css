@@ -825,6 +825,20 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .tb-g:hover .tb-mn, .tb-g:focus-within .tb-mn { display: block; }
 .tb-mn a { display: block; padding: 6px 10px; border-radius: var(--r-1); color: var(--tx2); font-size: var(--fs-5); white-space: nowrap; text-decoration: none; }
 .tb-mn a:hover, .tb-mn a:focus { background: var(--s3); color: var(--tx); }
+/* 六期 A198（issue 1442）：通知中心——顶栏铃 + 未读数，点开列出推送给本人的卡 */
+.ntf { position: relative; margin-right: 10px; }
+.ntf-b { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-1); background: none; color: var(--tx2); cursor: pointer; }
+.ntf-b svg { width: 16px; height: 16px; }
+.ntf-b:hover, .ntf-b[aria-expanded="true"] { background: var(--s3); color: var(--tx); }
+.ntf-b .n { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--crim); color: var(--tx); font-family: "JetBrains Mono", monospace; font-size: var(--fs-6); line-height: 16px; text-align: center; }
+.ntf-p { position: absolute; top: 100%; right: 0; z-index: 50; width: 340px; max-height: 70vh; overflow: auto; padding: var(--sp-2); border: 1px solid var(--ln2); border-radius: var(--r-2); background: var(--s1); box-shadow: 0 12px 32px var(--shadow); }
+.ntf-h { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 6px var(--sp-2); }
+.ntf-l { list-style: none; margin: 0; padding: 0; }
+.ntf-l a { display: block; padding: 6px var(--sp-2); border-radius: var(--r-1); color: var(--tx2); font-size: var(--fs-5); text-decoration: none; }
+.ntf-l a:hover, .ntf-l a:focus { background: var(--s3); color: var(--tx); }
+.ntf-l li.un a { color: var(--tx); font-weight: var(--fw-m); }
+.ntf-l li.un a::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--crim); vertical-align: middle; }
+.ntf-f { padding: var(--sp-2) 6px 2px; border-top: 1px solid var(--ln); margin-top: 6px; font-size: var(--fs-5); }
 .from-back { gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .from-back .u-chip a { color: var(--cyan); }
 /* issue 1406 第五批：项目总览、修改口令、首页的内联样式收进类（57-v3 统一外壳） */

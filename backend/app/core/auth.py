@@ -38,6 +38,7 @@ def password_expired(user: User) -> bool:
 def password_change_required(user: User) -> bool:
     return user.must_change_password or password_expired(user)
 
+NO_TOUCH_PATHS = frozenset({"/api/events"})   # 六期 A198：推送长连接只读会话不续期
 NOT_LOGGED_IN = "未登录或会话已过期，请重新登录"
 
 
@@ -45,7 +46,7 @@ def authenticate(request: Request, db: Session = Depends(get_db)) -> None:
     if request.url.path in PUBLIC_PATHS:
         return
     token = request.cookies.get(sessions.COOKIE_NAME)
-    data = sessions.load(token)
+    data = sessions.load(token, touch=request.url.path not in NO_TOUCH_PATHS)
     if data is None:
         raise HTTPException(401, NOT_LOGGED_IN)
     user = db.get(User, data.user_id)
