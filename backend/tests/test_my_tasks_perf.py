@@ -19,7 +19,7 @@ from app.core.db import SessionLocal, utcnow
 from app.kb import control_link
 from app.kb.ingest_run import WITHDRAWN
 from app.models import (AuditLog, Deliverable, KbExpertProfile, KbItem, KbReview, KbReviewAssignment, KbVersion,
-                        Project, User)
+                        Project, TaskItem, User)
 from app.models.deliverable import DeliverableSection, SectionVersion
 from app.models.rbac import UserRole
 from app.project import my_tasks as mt
@@ -162,12 +162,30 @@ def test_summary_fast_and_sql_bounded_with_2000_pending(big):
             t0 = time.perf_counter()
             out = mt.summary(db, user)
             took = time.perf_counter() - t0
-    writes = [s for s in stmts if s.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))]
+    writes = [s for s in stmts if s.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+              and "task_items" not in s and "task_table_versions" not in s]   # 六期 A195：冷读只补写待办表
     print(f"\n#902 summary: {took:.2f}s, {len(stmts)} SQL, {len(writes)} writes, {out['pending']} cards")
     assert out["pending"] > 0
-    assert not writes, "读路径不写库"
+    assert not writes, "读路径不写业务表"
     assert len(stmts) <= MAX_SQL, f"SQL {len(stmts)} 次，重复最多的：{_top_sql(stmts)}"
     assert took < MAX_SECONDS, f"summary {took:.2f}s"
+
+
+def test_warm_summary_reads_task_table_only(big):
+    """六期 A195（#1439）：待办表算好后，summary 只查表——不写库、≤20 条 SQL、与数据量无关（2000 条待审照样）。"""
+    with SessionLocal() as db:
+        user = db.merge(big)
+        cold = mt.summary(db, user)
+        with _count_sql(db) as stmts:
+            t0 = time.perf_counter()
+            out = mt.summary(db, user)
+            took = time.perf_counter() - t0
+    writes = [s for s in stmts if s.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))]
+    print(f"\nA195 warm summary: {took * 1000:.0f}ms, {len(stmts)} SQL, {out['pending']} cards")
+    assert not writes, writes
+    assert len(stmts) <= 20, f"SQL {len(stmts)} 次：{_top_sql(stmts)}"
+    assert out["pending"] == cold["pending"] and [t.ref_id for t in out["tasks"]] == [t.ref_id for t in cold["tasks"]]
+    assert took < 1.0, f"热读 {took:.2f}s"   # 验收 ≤300ms；CI 负载会抖，断言留余量，实测写进 PR
 
 
 def test_capacity_trade_reuses_routing(big):
@@ -252,6 +270,8 @@ def test_summary_sql_not_growing_with_experts(big):
     def count() -> int:
         with SessionLocal() as db:
             user = db.merge(big)
+            db.execute(delete(TaskItem).where(TaskItem.user_id == user.id))   # 六期 A195：比的是重算一遍的条数
+            db.commit()
             with _count_sql(db) as stmts:
                 mt.summary(db, user)
         return len(stmts)
@@ -307,6 +327,8 @@ def test_summary_sql_not_growing_with_deid_uploads(big):
     def count() -> int:
         with SessionLocal() as db:
             user = db.merge(big)
+            db.execute(delete(TaskItem).where(TaskItem.user_id == user.id))   # 六期 A195：比的是重算一遍的条数
+            db.commit()
             with _count_sql(db) as stmts:
                 mt.summary(db, user)
         return len(stmts)

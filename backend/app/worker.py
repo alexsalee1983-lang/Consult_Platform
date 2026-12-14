@@ -32,10 +32,11 @@ from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
 from .kb import agent_review, agent_sample, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, gap_return, ingest_run, intake, month_plan, reconfirm_agent, revision_monthly, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
-from .project import autoflow, deletion, evidence, form_import, materials, my_tasks, plan_review, quality, retro, revise, rework, runs, selfeval, stages, survey_prep  # noqa: F401  注册 project.parse、project.delete 等
+from .project import autoflow, deletion, evidence, form_import, materials, my_tasks, plan_review, task_store, quality, retro, revise, rework, runs, selfeval, stages, survey_prep  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
+TASKS_SCAN_SECONDS = 30   # 六期 A195：业务表有写入后多久内刷新“我的任务”待办表
 SCAN_SECONDS = 3600        # 到期删除扫描间隔（平台规则自动发起到期删除，M4 ②）
 DAILY_SECONDS = 86400      # 每日自检、长期未登录停用（二期 C5 O5、O7）
 RECHECK_SECONDS = 86400    # 使用反馈待复查扫描间隔（二期 B13，app/kb/recheck.py）
@@ -223,6 +224,15 @@ def _scan_assign() -> None:
             expert_ux.assign_pending(db)
     except Exception as e:  # noqa: BLE001
         log.warning("按专长派卡出错：%s", type(e).__name__)
+
+
+def _scan_tasks() -> None:
+    """六期 A195：表版本变了或到兜底时长，排一个 tasks.refresh 只重算过期的来源（app/project/task_store.py）。"""
+    try:
+        with SessionLocal() as db:
+            task_store.scan(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("待办表扫描出错：%s", type(e).__name__)
 
 
 def _verify_audit() -> None:
@@ -440,6 +450,7 @@ def main() -> None:
     metrics.start_server(get_settings().metrics_port)
     hb_stop = start_heartbeat(r, wid)
     last_scan = None
+    last_tasks = 0.0
     # 每日、每周、复查扫描延后到启动宽限期之后（#1031）：把“上次做的时间”往前推到宽限期结束时正好到期
     start = time.monotonic()
     last_daily = start - DAILY_SECONDS + STARTUP_GRACE_SECONDS
@@ -457,6 +468,9 @@ def main() -> None:
             _scan_reconfirm()
             _auto_flow()
             _verify_audit()
+        if time.monotonic() - last_tasks >= TASKS_SCAN_SECONDS:
+            last_tasks = time.monotonic()
+            _scan_tasks()
         if time.monotonic() - last_assign >= ASSIGN_SECONDS:
             last_assign = time.monotonic()
             _scan_assign()
