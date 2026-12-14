@@ -86,7 +86,7 @@ const PJ_HEALTH = {
 test("我的项目 A91：卡片一行知识可写率与不能写章数，点开到健康总览对应格子", async () => {
   stub.projects = async () => [PROJECT];
   stub.confirmations = async () => [];
-  stub.projectHealth = async () => PJ_HEALTH;
+  stub.projectsHealth = async () => ({ "BANK-A": PJ_HEALTH });
   const c = await render(<Projects />);
   const row = c.querySelector('[aria-label="知识可写"]');
   expect(row?.textContent).toContain("知识可写率 40%");
@@ -99,7 +99,8 @@ test("我的项目 A91：卡片一行知识可写率与不能写章数，点开�
 
 test("工作项1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题按客户 / 我方 / 知识分，点一条直达处理页", async () => {
   stub.projects = async () => [PROJECT];
-  stub.projectHealth = async () => PJ_HEALTH;
+  stub.projectsHealth = async () => ({ "BANK-A": PJ_HEALTH });
+  stub.projectHealth = async () => { throw new Error("工作项1422：我的项目页不再逐卡取健康"); };
   const c = await render(<Projects />);
   const card = c.querySelector('[aria-label="项目 BANK-A"]');
   const radar = card.querySelector('svg[role="img"]');
