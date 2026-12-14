@@ -34,6 +34,7 @@ export default function AdvisorDrawer({ code = null }) {
   const [tab, setTab] = useState("chat");
   const [todos, setTodos] = useState(code ? null : []);
   const [convId, setConvId] = useState(undefined);   // undefined 加载中；null 新对话
+  const [draft, setDraft] = useState("");             // #1432：从搜索或页面带进来的问题，填进输入框由本人发送
   const page = code ? pageContext(pathname) : "";
 
   useEffect(() => {
@@ -53,13 +54,13 @@ export default function AdvisorDrawer({ code = null }) {
   }, [code, open]);
 
   useEffect(() => {      // 左栏“对话”入口（X15）
-    const f = () => setOpen(true);
+    const f = (e) => { setOpen(true); setDraft(e.detail?.ask || ""); };   // #1432：页面上“问顾问”带入问题文字
     window.addEventListener(ADVISOR_OPEN, f);
     return () => window.removeEventListener(ADVISOR_OPEN, f);
   }, []);
 
   useEffect(() => {      // 旧全屏对话地址、全局搜索“在顾问对话里问”带 openAdvisor 进来时自动打开抽屉（六期 A157 CS12、#1236）
-    if (state?.openAdvisor) setOpen(true);
+    if (state?.openAdvisor) { setOpen(true); setDraft(state.ask || ""); }
   }, [state, key]);
 
   const close = useCallback(() => setOpen(false), []);
@@ -74,7 +75,7 @@ export default function AdvisorDrawer({ code = null }) {
       </button>
       {open && (
         <Drawer title="顾问对话" onClose={close}>
-          {!code ? <KbAsk /> : (
+          {!code ? <KbAsk draft={draft} /> : (
             <>
               <nav className="u-tabs" aria-label="抽屉分类">
                 <button type="button" className={tab === "chat" ? "on" : undefined} onClick={() => setTab("chat")}>对话</button>
@@ -84,7 +85,7 @@ export default function AdvisorDrawer({ code = null }) {
                 <>
                   <div className="sub" role="status">当前页：{page} · 提问会带上这一页，回复均为草稿</div>
                   {convId === undefined ? <Loading inline />
-                    : <AdvisorChat code={code} page={page} convId={convId} onConv={onConv} />}
+                    : <AdvisorChat code={code} page={page} convId={convId} onConv={onConv} draft={draft} />}
                 </>
               )}
             </>
