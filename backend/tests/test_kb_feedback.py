@@ -133,7 +133,7 @@ def test_rejects_uncited_bad_rating_guard_hit_and_strict_note(people):
         assert _version(x).recheck_state == ""
         s_url = f"/api/projects/{s_code}/kb-feedback"
         r = s.post(s_url, json={"message_id": s_mid, "doc_id": x, "rating": "wrong", "note": "一句话"})
-        assert r.status_code == 422 and "严格档" in r.json()["detail"]
+        assert r.status_code == 422 and "严格保护" in r.json()["detail"]
         assert s.post(s_url, json={"message_id": s_mid, "doc_id": x, "rating": "useful"}).status_code == 200
         # 非成员看不到别的项目（404）
         assert c.get(s_url, params={"message_id": s_mid}).status_code == 404

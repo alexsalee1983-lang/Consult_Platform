@@ -120,6 +120,7 @@ SIGN_TASK = """
 # 五期 A78：是否参与经验积累只读授权台账（去标识经验积累同意，同步 flowback_allowed），卡上不另填
 EXPERIENCE_OF = {"signed": "客户已签去标识经验积累同意（X.4）", "withdrawn": "客户已撤回去标识经验积累同意"}
 TIER_NAMES = {"standard": "标准保护", "strict": "严格保护"}
+LEGACY_TIER_NAMES = {"标准档": "标准保护", "标准数据档": "标准保护", "严格档": "严格保护", "严格数据档": "严格保护"}
 CHANGE_KEYS = (*SCOPE_KEYS, "requirements", "confidentiality")   # 新版本与已核对卡不一致发确认卡的要点
 
 TASK = """
@@ -813,6 +814,7 @@ def _sign_reasons(p: Project, data: dict | None, today: date) -> tuple[list[str]
             reasons.append("签署日期晚于今天")
             signed_on = None
     tier = str(data.get("tier") or "")
+    tier = LEGACY_TIER_NAMES.get(tier, tier)      # A194：已签回的旧版签字页印的是“标准档/严格档”，照认
     expect = TIER_NAMES.get(p.tier, p.tier)
     if tier != expect:
         reasons.append(f"签字页档位（{tier if tier in TIER_NAMES.values() else '未写明'}）与项目档位（{expect}）不一致")

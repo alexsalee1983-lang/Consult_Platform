@@ -138,7 +138,7 @@ def test_strict_project_never_relaxed_by_card(lead):
         assert p.tier == "strict"                                           # 严格档不被放宽
         [card] = [c for c in _cards(db, p) if c.subject.startswith("tier:")]
         rec = card.options["ABCDEF".index(card.recommendation)]["text"]
-        assert "维持严格档" in rec
+        assert "维持严格保护" in rec
         assert intake.data_refusal(db, p) == ""
 
 

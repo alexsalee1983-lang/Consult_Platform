@@ -32,7 +32,7 @@ def test_matrix_lists_modes_per_field(proj):
         assert f[k]["can_edit"] is False
     assert f["signed"]["mode"] == "locked"
     assert f["meetings"]["mode"] == "edit" and "已开的会只读" in f["meetings"]["rule"]
-    assert f["tier"]["current"] in ("标准数据档", "严格档")
+    assert f["tier"]["current"] in ("标准保护", "严格保护")
     assert f["next_milestone"]["can_edit"] is True
     assert "升严格档另需客户书面同意" in f["tier"]["rule"]
     # 普通成员能看，不能改

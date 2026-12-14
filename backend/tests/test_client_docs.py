@@ -88,7 +88,7 @@ def test_import_comments_refuses_guard_hits_empty_and_strict(pm):
         db.scalar(select(Project).where(Project.code == code)).tier = "strict"
         db.commit()
     r = _upload(c, code, _commented_docx([("1　背景", "可以")]))
-    assert r.status_code == 422 and "严格档" in r.json()["detail"]
+    assert r.status_code == 422 and "严格保护" in r.json()["detail"]
 
 
 def _proof(c, code: str, data: bytes, kind: str = "acceptance", signed_on: str | None = None, pages: int = 1,

@@ -100,7 +100,7 @@ def test_baseline_reports_readiness_hits_and_missing(published):
     js = rep.to_json()
     assert js["chapters"][3]["missing"] == [PREFIX + "soc-ransomware-playbook"]
     text = ae.format_report(rep)
-    assert "命中率" in text and "就绪度" in text and "soc-ransomware-playbook" in text
+    assert "命中率" in text and "库内覆盖率" in text and "soc-ransomware-playbook" in text
 
 
 def test_retired_item_not_ready(published):

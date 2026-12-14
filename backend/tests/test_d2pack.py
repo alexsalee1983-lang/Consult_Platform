@@ -162,7 +162,7 @@ def test_basis_guard_and_strict():
                          .where(Project.code == code)) is None
     code, c, _ = _project("strict")
     r = c.put(f"/api/projects/{code}/survey/d2/basis", json={"interviewees": {"运营值班": "王某"}})
-    assert r.status_code == 422 and "严格档" in r.json()["detail"]
+    assert r.status_code == 422 and "严格保护" in r.json()["detail"]
 
 
 def test_submitted_d2_not_pulled_back_by_d1_sign():
