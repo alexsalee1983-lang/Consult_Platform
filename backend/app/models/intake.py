@@ -36,6 +36,7 @@ class ContractCard(Base):
     decisions: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     locked_by: Mapped[str] = mapped_column(String(64), server_default="")
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rev: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # A199：保存修订号，每次保存加 1
 
 
 class ProjectAuthorization(Base):

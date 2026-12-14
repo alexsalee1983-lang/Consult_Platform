@@ -309,8 +309,8 @@ export const api = {
     if (presales) fd.append("presales", presales);   // 六期 A100：售前材料选填，只用于背景与目标
     return request(`/api/projects/${encodeURIComponent(code)}/intake/basis`, { method: "POST", body: fd });
   },
-  saveContractCard: (code, fields, checked) => request(`/api/projects/${encodeURIComponent(code)}/intake/card`,
-    { method: "PUT", body: JSON.stringify({ fields, checked }) }),
+  saveContractCard: (code, fields, checked, baseRev) => request(`/api/projects/${encodeURIComponent(code)}/intake/card`,
+    { method: "PUT", body: JSON.stringify({ fields, checked, base_rev: baseRev ?? null }) }),   // A199：带修订号防覆盖
   recordAuthorization: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/intake/authorizations`,
     { method: "POST", body: JSON.stringify(body) }),
   // 六期 #1232（收口 #1204 A104）：授权签回——上传签字页（Agent 核验，不过给原因）、登记承诺签回日期

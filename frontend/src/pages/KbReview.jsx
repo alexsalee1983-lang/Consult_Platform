@@ -11,6 +11,7 @@ import KbFlags from "../components/KbFlags.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import { useDoneBack } from "../components/FromBack.jsx";
+import { conflictFields, conflictHint, isConflict } from "../editConflict.js";
 
 const PAGE = 100;
 const TABS = [
@@ -86,11 +87,15 @@ function Diff({ lines }) {
   );
 }
 
+const DRAFT_LABELS = { title: "标题", summary: "摘要", applicability: "适用条件", change_note: "差异说明", body: "正文" };
+
 function EditDraft({ v, onSaved, onSubmitted }) {
   const [f, setF] = useState({ title: v.title, summary: v.summary, applicability: v.applicability,
     change_note: v.change_note, body: v.body });
+  const [rev, setRev] = useState(v.rev ?? 0);        // A199：基于哪次修改，保存时带回
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [latest, setLatest] = useState(null);       // A199：冲突时他人保存的最新稿
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   async function run(fn, after = onSaved) {
@@ -98,9 +103,14 @@ function EditDraft({ v, onSaved, onSubmitted }) {
     setError("");
     try {
       await fn();
+      setLatest(null);
       await after();
     } catch (e) {
-      setError(e.message);
+      if (isConflict(e)) {
+        const cur = await api.kbVersion(v.id).catch(() => null);
+        setLatest(cur);
+        setError(`${e.message}${cur ? `。${conflictHint(conflictFields(f, cur, DRAFT_LABELS))}` : ""}`);
+      } else setError(e.message);
     } finally {
       setBusy(false);
     }
@@ -117,10 +127,23 @@ function EditDraft({ v, onSaved, onSubmitted }) {
         <textarea className="inp" rows={14} value={f.body} onChange={set("body")} />
       </label>
       {error && <div className="err" role="alert">{error}</div>}
+      {latest && (
+        <details className="pnl pad" open>
+          <summary>最新稿（他人保存，第 {latest.rev} 次修改）</summary>
+          {conflictFields(f, latest, DRAFT_LABELS).map((name) => {
+            const k = Object.keys(DRAFT_LABELS).find((x) => DRAFT_LABELS[x] === name);
+            return <div key={k} className="field"><span>{name}</span><pre className="inp">{latest[k]}</pre></div>;
+          })}
+          <button type="button" className="u-btn" disabled={busy}
+            onClick={() => run(async () => { const r = await api.kbEditVersion(v.id, { ...f, base_rev: latest.rev }); setRev(r.rev); })}>
+            以最新稿为基础保存（用我表单里的内容）</button>
+        </details>
+      )}
       <div className="row">
-        <button type="button" className="u-btn" disabled={busy} onClick={() => run(() => api.kbEditVersion(v.id, f))}>保存</button>
+        <button type="button" className="u-btn" disabled={busy}
+          onClick={() => run(async () => { const r = await api.kbEditVersion(v.id, { ...f, base_rev: rev }); setRev(r.rev); })}>保存</button>
         <button type="button" className="u-btn pri" disabled={busy}
-          onClick={() => run(async () => { await api.kbEditVersion(v.id, f); await api.kbSubmit(v.id); }, onSubmitted || onSaved)}>保存并提交审核</button>
+          onClick={() => run(async () => { await api.kbEditVersion(v.id, { ...f, base_rev: rev }); await api.kbSubmit(v.id); }, onSubmitted || onSaved)}>保存并提交审核</button>
       </div>
     </section>
   );

@@ -65,13 +65,14 @@ def upload_basis(code: str, file: UploadFile | None = File(default=None), basis_
 class CardIn(BaseModel):
     fields: dict[str, dict] = Field(default_factory=dict)
     checked: bool = False
+    base_rev: int | None = None        # A199：上次读到的 rev，不一致返回 409
 
 
 @router.put("/projects/{code}/intake/card")
 def save_card(code: str, body: CardIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        card = svc.save_card(db, user, p, body.fields, body.checked)
+        card = svc.save_card(db, user, p, body.fields, body.checked, body.base_rev)
     except svc.IntakeError as e:
         _raise(e)
     return svc.card_out(card)
