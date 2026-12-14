@@ -118,7 +118,7 @@ export default function CompanyTemplates() {
         </div>
       )}
       {msg && <div className="sub mt8" role="status">{msg}</div>}
-      <div className="sub t2" style={{ marginTop: 12, lineHeight: 1.9 }}>
+      <div className="sub t2 mt12 lh19">
         程序锁定区：{(locks || []).join("、")}——上传时自动检查，缺了就拒收；导出时由平台填写，模板不能改写。<br />
         知识管理员上传并维护版本，可“试导出”看效果并与上一版对比 → 业务负责人批准后生效（批准前旧版继续用）。<br />
         客户指定模板在项目“设置 › 对外格式”上传（客户资料，随项目删除）。系统管理员只负责模板文件存储与备份。

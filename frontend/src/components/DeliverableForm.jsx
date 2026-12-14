@@ -141,7 +141,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
         </p>
       )}
       {form.code === "D1" && !form.card && (
-        <div className="sb" style={{ marginBottom: 8 }}>
+        <div className="sb mb8">
           <label className="u-btn sm" aria-disabled={imp.busy}>
             {imp.busy ? "抽取中…" : "按合同生成（重新导入）"}
             <input type="file" hidden disabled={imp.busy || busy} onChange={importContract} accept=".docx,.pdf,.md,.txt" aria-label="合同文件" />
@@ -196,7 +196,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
           );
       })}
       {error && <div className="err" role="alert">{error}</div>}
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <div className="row g8 mt12">
         <button className="u-btn pri" onClick={submit} disabled={busy || (touched && bad)}>{busy ? "成稿中…" : "按表单成稿"}</button>
         {touched && bad && <span className="err">还有 {Object.keys(errors).length} 项未通过检查</span>}
       </div>

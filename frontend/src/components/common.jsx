@@ -4,10 +4,9 @@ import { PHASES } from "../api.js";
 
 export function PhaseBar({ phase }) {
   return (
-    <div aria-label={`阶段：${PHASES[phase]}`} style={{ display: "flex", gap: 3 }}>
+    <div aria-label={`阶段：${PHASES[phase]}`} className="ph-bar">
       {PHASES.map((name, i) => (
-        <i key={name} title={name} style={{ flex: 1, height: 4, borderRadius: "var(--r-1)",
-          background: i < phase ? "var(--ok)" : i === phase ? "var(--amber)" : "var(--s3)" }} />
+        <i key={name} title={name} className={i < phase ? "bg-ok" : i === phase ? "bg-a" : undefined} />
       ))}
     </div>
   );

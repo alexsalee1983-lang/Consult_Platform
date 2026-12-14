@@ -30,7 +30,7 @@ export function PageHeader({ cap, title, desc, children }) {
   usePageTitle(typeof title === "string" ? title : "");
   return (
     <div className="sb wrap">
-      <div style={{ lineHeight: 1.3, minWidth: 0 }}>
+      <div className="lh13 mw0">
         {cap && <div className="cap">{cap}</div>}
         <h1 className="h1">{title}</h1>
         {desc && <div className="sub">{desc}</div>}
@@ -64,7 +64,7 @@ export function TaskCard({ title, status, tone = "warn", meta, to, action = "去
       {children && <div className="sub">{children}</div>}
       {blocked && <div className="sub task-blocked">受阻：{blocked}</div>}
       {(to || extra) && (
-        <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+        <div className="row g6 je">
           {to && <Link className="u-btn pri sm" to={to}>{action}</Link>}
           {extra}
         </div>

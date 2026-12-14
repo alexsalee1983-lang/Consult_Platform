@@ -128,7 +128,7 @@ export default function Overview({ code, focus }) {
       {/* 54-v4 规则 7：驾驶舱不列待办，只给一行数字，跳“我的任务”并只看本项目（六期 F2） */}
       <Link className="pnl pad row ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
         <b>本项目待办 <span className="mono">{tally ? tally.n : "…"}</span> · 逾期{" "}
-          <span className="mono" style={tally?.overdue ? { color: "var(--crim)" } : undefined}>{tally ? tally.overdue : "…"}</span> →</b>
+          <span className={`mono${tally?.overdue ? " tx-r" : ""}`}>{tally ? tally.overdue : "…"}</span> →</b>
         <span className="sub">待办只在“我的任务”处理，这里只给数</span>
       </Link>
       {alone && <div className="sub mt6"><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>}

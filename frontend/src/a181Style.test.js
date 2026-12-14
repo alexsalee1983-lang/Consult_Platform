@@ -197,3 +197,16 @@ test("tx-c 未传 --c 时回落青色（知识健康总览“平台在补”仍�
   const defs = [...css.matchAll(/\.tx-c \{ color: ([^;]+); \}/g)].map((m) => m[1]);
   assert.equal(defs.at(-1), "var(--c, var(--cyan))");
 });
+
+const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
+
+test("全站内联样式（issue 1406 第九批收尾）：源码 jsx 只经自定义属性传数据", () => {
+  const bad = [];
+  for (const f of walk(SRC).filter((p) => p.endsWith(".jsx") && !/\.test\./.test(p))) {
+    const s = readFileSync(f, "utf8");
+    for (const x of s.match(/style=\{[^}]*\}\}?/g) || []) {
+      if (!/^style=\{\{ "--[a-z]+": [^,]+(, "--[a-z]+": [^,]+)* \}\}$/.test(x)) bad.push(`${f.slice(SRC.length + 1)}: ${x.slice(0, 80)}`);
+    }
+  }
+  assert.deepEqual(bad, [], "还有内联样式");
+});

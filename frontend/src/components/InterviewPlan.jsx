@@ -125,8 +125,8 @@ export default function InterviewPlan({ code, view }) {
               onDrop={(e) => { e.preventDefault(); if (drag !== null) setWork(moveTo(work, drag, day)); setDrag(null); }}>
               <span className="cap mono">{day}</span>
               {xs.map(({ s, i }) => (
-                <div key={i} className="row" draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
-                  style={{ flexWrap: "wrap", cursor: "grab" }} title="拖到另一天，或直接改日期与时间">
+                <div key={i} className="row wrap grab" draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
+                  title="拖到另一天，或直接改日期与时间">
                   <span className="mono" aria-hidden="true">⋮⋮</span>
                   <b>{s.name}</b><span className="sub">{s.role}</span>
                   <input className="inp" type="date" aria-label={`${s.name} 日期`} value={s.date}

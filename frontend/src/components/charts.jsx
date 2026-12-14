@@ -45,7 +45,7 @@ export function Legend({ parts }) {
     <div className="chart-legend">
       {parts.map((p) => (
         <div key={p.label} className="sub">
-          <i style={{ background: p.color }} />
+          <i style={{ "--c": p.color }} />
           {p.label} <span className="mono">{p.pct !== undefined ? `${p.pct}%` : p.value}</span>
         </div>
       ))}
