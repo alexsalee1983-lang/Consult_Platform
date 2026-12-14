@@ -508,10 +508,34 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .paper .u-chip { background: var(--paper-th); color: var(--paper-tx2); border-color: var(--paper-ln); }
 @media print {
   body { background: var(--paper); }
-  body * { visibility: hidden; }
-  .paper, .paper * { visibility: visible; }
+  body:has(.paper) * { visibility: hidden; }
+  body:has(.paper) .paper, body:has(.paper) .paper * { visibility: visible; }
   .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
 }
+/* 六期 A200（issue 1444）打印浅色版：页面上没有 .paper 纸面时，整页按浅色打印——暗色令牌换成纸面令牌，
+   只留正文，导航、顶部条、抽屉、按钮与列表工具条不印；表格不截断。颜色仍只取令牌。 */
+@media print {
+  :root {
+    color-scheme: light;
+    --obs: var(--paper); --s1: var(--paper); --s2: var(--paper-th); --s3: var(--paper-th); --glow: var(--paper); --shadow: transparent;
+    --ln: var(--paper-ln); --ln2: var(--paper-ln); --tx: var(--paper-tx); --tx2: var(--paper-tx); --tx3: var(--paper-tx2);
+    --amber: var(--paper-tx); --cyan: var(--paper-ac); --ok: var(--paper-tx); --crim: var(--paper-tx);
+  }
+  body { background: var(--paper); color: var(--paper-tx); }
+  .layout { display: block; padding: 0; }
+  .side, .topline, .drawer, .list-bar, .batch-bar, .no-print, .content .u-btn { display: none !important; }
+  .pnl { background: var(--paper); border-color: var(--paper-ln); box-shadow: none; break-inside: avoid; }
+  .tbl-wrap { overflow: visible; }
+  .tbl td, .tbl th { color: var(--paper-tx); border-color: var(--paper-ln); }
+  a { color: var(--paper-ac); }
+}
+/* 六期 A200：列表密度（舒适 / 紧凑），<html data-density> 由列表页工具条切换，全平台一个开关 */
+[data-density="compact"] .tbl th, [data-density="compact"] .tbl td { padding: 3px var(--sp-2); }
+[data-density="compact"] .lst > li { padding: var(--sp-1) 0; }
+.batch-bar { position: sticky; bottom: var(--sp-2); z-index: 5; padding: var(--sp-2) var(--sp-3); background: var(--s2); border: 1px solid var(--ln2); border-radius: var(--r-1); box-shadow: var(--sh-2); }
+.tbl .pick { width: 32px; }
+/* 六期 A200：1366×768 无横向滚动——正文列可收缩到 0，长内容在 .tbl-wrap 里横滚，不撑页面 */
+@media (min-width: 761px) and (max-width: 1440px) { .layout { grid-template-columns: 220px minmax(0, 1fr); } }
 /* 六期 A163 CX34：固定宽度类，窄屏下撑满一行 */
 .w-fill { flex: 1; min-width: 160px; }
 .w-s { width: 140px; }

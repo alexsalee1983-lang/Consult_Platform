@@ -5,6 +5,7 @@ import { canSee } from "../visibility.js";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import PoolEntry from "../components/PoolEntry.jsx";
 import { bjDay } from "../localDate.js";
 
@@ -23,6 +24,7 @@ export const GAP_KINDS = [
 ];
 const REVIEW_FIX = new Set(["来源确认", "手动下载"]);
 const FILTERS = [["product", "产品"], ["industry", "行业"], ["region", "地区"]];
+export const GAP_VIEW_KEYS = ["product", "industry", "region", "kind", "scope", "cell"];   // 六期 A200：可存成视图的地址参数
 
 export function canSeeGaps(user) {   // 六期 A189：查 visibility.js 唯一可见性表
   return canSee(user, "gaps");
@@ -121,7 +123,7 @@ function Trend({ trend }) {
 
 // #1150 D25：清单内直接处理——来源确认（知识管理员确认 / 不采纳）、手动下载（上传原件）、
 // 萃取题与征集（被派的人去投料箱回答或转给下一位）；处理完重取清单，卡在人身上的自然消失
-function GapAct({ r, onDone }) {
+function GapAct({ r, onDone, span = 8 }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -171,22 +173,50 @@ function GapAct({ r, onDone }) {
   }
   return (
     <tr aria-label={`处理 ${r.id}`}>
-      <td colSpan={8}>{body}{err && <div role="alert" className="err">{err}</div>}</td>
+      <td colSpan={span}>{body}{err && <div role="alert" className="err">{err}</div>}</td>
     </tr>
   );
 }
 
-function GapRows({ rows, onDone }) {
+// 六期 A200：知识管理员可勾选多条“来源确认”一次确认或不采纳（接口本来就收多条）
+function GapRows({ rows, onDone, admin }) {
   const [open, setOpen] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const sel = useSelection(admin ? rows.filter((r) => r.fix === "来源确认").map((r) => r.id) : []);
   if (!rows.length) return <EmptyState title="当前筛选下没有卡在人身上的缺口">换个筛选条件再看。</EmptyState>;
+  const batch = admin && sel.total > 0;
+  const decide = async (decision) => {
+    const ids = [...sel.picked];
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.kbConfirmDecide(ids, decision);
+      setMsg(`已${decision === "approve" ? "确认来源" : "不采纳"} ${ids.length} 条`);
+      sel.clear();
+      onDone();
+    } catch (e) {
+      setMsg(e.message || "提交失败");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
+    <>
+    {batch && (
+      <BatchBar sel={sel} msg={msg}>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => decide("approve")}>批量确认来源</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => decide("reject")}>批量不采纳</button>
+      </BatchBar>
+    )}
     <div className="tbl-wrap">
       <table className="tbl" aria-label="卡在人身上">
-        <thead><tr><th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
+        <thead><tr>{batch && <th className="pick"><PickAll sel={sel} label="全选来源确认" /></th>}<th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
             <Fragment key={r.id}>
               <tr>
+                {batch && <td className="pick">{r.fix === "来源确认" && <PickOne sel={sel} k={r.id} label={`选择缺口 ${r.id}`} />}</td>}
                 <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
                 <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
                 <td><span className="u-chip c-a">{r.fix}</span></td>
@@ -197,12 +227,13 @@ function GapRows({ rows, onDone }) {
                 <td><button type="button" className="u-btn sm" aria-expanded={open === r.id}
                   onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "收起" : "去处理"}</button></td>
               </tr>
-              {open === r.id && <GapAct r={r} onDone={() => { setOpen(null); onDone(); }} />}
+              {open === r.id && <GapAct r={r} span={batch ? 9 : 8} onDone={() => { setOpen(null); onDone(); }} />}
             </Fragment>
           ))}
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -396,6 +427,7 @@ export default function KbGaps() {
       <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
       {!d ? <Loading error={error} /> : (
         <>
+          <ListBar page="kb-gaps" keys={GAP_VIEW_KEYS} />
           <div className="row g10 wrap mb8" aria-label="筛选">
             {FILTERS.map(([key, label]) => (
               <label key={key} className="sub">{label}{" "}
@@ -435,7 +467,7 @@ export default function KbGaps() {
             ) : (
               <>
                 <div className="my8"><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
-                <GapRows rows={rows} onDone={() => setN((x) => x + 1)} />
+                <GapRows rows={rows} admin={isKnowledgeAdmin(user)} onDone={() => setN((x) => x + 1)} />
                 {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理</div>}
               </>
             )}
