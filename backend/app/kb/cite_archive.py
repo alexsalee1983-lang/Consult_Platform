@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -150,9 +150,46 @@ def archived(db: Session) -> list[dict[str, Any]]:
     return [_row(i, v, cites.get(i.doc_id)) for i, v in rows if v is not None]
 
 
+_SLACK = timedelta(days=1)                         # SQL 先按放宽一天的界粗筛（各库时间存法不一），再在 Python 里按原口径精确判
+
+
+def _cited_since(db: Session, cutoff: datetime) -> set[str]:
+    """近 cutoff 起有过引用的现行编号（口径同 citations：章节引用按 canonical 归到现行编号，对话按 kb_refs 的 doc_id）。
+    #1403：只读窗口内的章节版本与助手消息，不全表计数。"""
+    lo = cutoff - _SLACK
+    rows = [(src, at) for src, at in db.execute(
+        select(SectionVersion.sources, SectionVersion.created_at)
+        .where(SectionVersion.agent_code != "", SectionVersion.created_at >= lo)).tuples()
+        if (a := _aware(at)) is not None and a >= cutoff]
+    raw = {k["ref"] for src, _ in rows for k in (src or {}).get("knowledge", []) if k.get("found") and k.get("ref")}
+    canon = kb_refs.canonical(db, raw) if raw else {}
+    out = {str(canon.get(r) or r) for r in raw}
+    for refs, at in db.execute(select(Message.kb_refs, Message.created_at)
+                               .where(Message.role == "assistant", Message.created_at >= lo)).tuples():
+        if (a := _aware(at)) is not None and a >= cutoff:
+            out |= {r.get("doc_id", "") for r in (refs or []) if isinstance(r, dict) and r.get("doc_id")}
+    return out
+
+
+def candidate_count(db: Session, now: datetime | None = None, days: int = ARCHIVE_DAYS) -> int:
+    """归档候选数（与 candidates 同口径）。#1403：我的任务、指标看板只要数量——只取编号与建条时间，
+    SQL 层先排掉建条不满 days 天的，引用只看窗口内的，不读正文、不实例化条目。"""
+    cutoff = (now or utcnow()) - timedelta(days=days)
+    archived = labels.archived_ids(db)
+    live = db.execute(select(KbItem.id, KbItem.doc_id, KbItem.created_at)
+                      .join(KbVersion, KbVersion.id == KbItem.current_version_id)
+                      .where(KbItem.retired.is_(False), KbVersion.status == "published",
+                             or_(KbItem.created_at.is_(None), KbItem.created_at <= cutoff + _SLACK))).tuples()
+    old = [(i, d) for i, d, at in live if i not in archived and ((a := _aware(at)) is None or a <= cutoff)]
+    if not old:
+        return 0
+    cited = _cited_since(db, cutoff)
+    return sum(1 for _, d in old if d not in cited)
+
+
 def summary(db: Session, now: datetime | None = None) -> dict[str, int]:
     """知识健康与指标看板用：归档候选数、已归档数（不判红绿）。"""
-    return {"candidates": len(candidates(db, now)), "archived": len(labels.archived_ids(db)), "days": ARCHIVE_DAYS}
+    return {"candidates": candidate_count(db, now), "archived": len(labels.archived_ids(db)), "days": ARCHIVE_DAYS}
 
 
 def cited_by_upload(db: Session, upload_ids: list[int]) -> dict[int, int]:

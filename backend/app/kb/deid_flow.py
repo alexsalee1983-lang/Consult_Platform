@@ -63,6 +63,16 @@ def latest_report(db: Session, upload_id: int) -> KbDeidReport | None:
                       .order_by(KbDeidReport.id.desc()).limit(1)).first()
 
 
+def latest_reports(db: Session, upload_ids: list[int]) -> dict[int, KbDeidReport]:
+    """#1403：多份投料各自最近一份报告，一条 SQL 读齐（我的任务不逐份查）。"""
+    out: dict[int, KbDeidReport] = {}
+    if upload_ids:
+        for r in db.scalars(select(KbDeidReport).where(KbDeidReport.upload_id.in_(upload_ids))
+                            .order_by(KbDeidReport.id.desc())):
+            out.setdefault(r.upload_id, r)
+    return out
+
+
 def reject_reasons(db: Session, upload_ids: list[int]) -> dict[int, str]:
     """#1129 投料箱“退回加一句原因”：每份投料最近一份已退回报告的审核意见，只取第一句（≤60 字）。"""
     if not upload_ids:

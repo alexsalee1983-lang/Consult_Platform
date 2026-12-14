@@ -51,3 +51,15 @@ test("知识专家切到全组：表格列出派给谁、等了几天、超时�
   const cells = [...t.querySelectorAll("tbody td")].map((x) => x.textContent);
   expect(cells).toEqual(["知识缺口", "萃取题：k-x", "专家甲", "4 天", "已提醒", "去看"]);
 });
+
+test("全组超过上限只给前 N 条：表头写“显示前 N 条 / 共 M 条”（单 1403）", async () => {
+  roles = ["knowledge_admin"];
+  const g = vi.fn(() => Promise.resolve({ ...GROUP, total: 18000, limit: 200 }));
+  Object.assign(stub, { myTasks: () => Promise.resolve(MINE), myTasksGroup: g });
+  const c = await render();
+  await act(async () => { [...c.querySelectorAll("[role=tab]")][1].click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const t = c.querySelector('[aria-label="知识工作队列 · 全组"]');
+  expect(t.querySelector("h2").textContent).toContain("18000");
+  expect(t.textContent).toContain("显示前 1 条 / 共 18000 条");
+});

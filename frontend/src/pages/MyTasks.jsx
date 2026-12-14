@@ -375,8 +375,9 @@ function GroupQueue() {
   if (!g) return <Loading />;
   return (
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
-      <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
-        <span className="sub">按影响排；超时 3 个工作日提醒，7 天升级</span></div>
+      <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.total ?? g.rows.length}</span></h2>
+        <span className="sub">按影响排；超时 3 个工作日提醒，7 天升级
+          {g.total > g.rows.length && <>；显示前 <b className="mono">{g.rows.length}</b> 条 / 共 <b className="mono">{g.total}</b> 条</>}</span></div>
       <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>类型</th><th>事项</th><th>派给</th><th>已等</th><th>超时</th><th></th></tr></thead>
