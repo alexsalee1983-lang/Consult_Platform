@@ -31,18 +31,18 @@ function Question({ code, q, onDone }) {
       <div>{q.title}</div>
       {q.detail && <div className="sub">{q.detail}</div>}
       <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-        {q.evidence.map((e) => <span key={e} className="chip c-n mono">{e}</span>)}
+        {q.evidence.map((e) => <span key={e} className="u-chip c-n mono">{e}</span>)}
       </div>
       <div className="row g6 mt6 wrap">
         {q.options.map((o) => (
-          <button key={o.key} className="btn sm" disabled={busy} aria-pressed={pick === o.key}
+          <button key={o.key} className="u-btn sm" disabled={busy} aria-pressed={pick === o.key}
             onClick={() => (NEEDS_TEXT.has(o.key) ? setPick(pick === o.key ? "" : o.key) : send(o.key))}>{o.text}</button>
         ))}
       </div>
       {NEEDS_TEXT.has(pick) && (
         <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
           <textarea aria-label="改后的内容" rows={2} value={value} onChange={(e) => setValue(e.target.value)} />
-          <div><button className="btnp" disabled={busy || !value.trim()} onClick={() => send(pick, value.trim())}>提交</button></div>
+          <div><button className="u-btn pri" disabled={busy || !value.trim()} onClick={() => send(pick, value.trim())}>提交</button></div>
         </div>
       )}
       {error && <div className="sub err" role="alert">{error}</div>}
@@ -84,7 +84,7 @@ export default function PostInterview({ code }) {
         <summary className="sub">决定记录 · {v.history.length}</summary>
         <ul className="lst">
           {v.history.map((h) => (
-            <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
+            <li key={h.id} className="sb"><span><span className="u-chip c-n">{h.kind}</span> {h.title}</span>
               <span className="sub">{h.resolution || h.choice}</span></li>
           ))}
         </ul>

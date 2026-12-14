@@ -35,11 +35,11 @@ function Item({ x, onDone }) {
     <li className="col g6">
       <span className="mono" style={{ overflowWrap: "anywhere" }}>{x.gap_key}</span>
       <span className="row wrap g6">
-        <span className="chip c-a">{x.reason_label || "原因未记"}</span>
-        {uploading ? <span className="chip c-c">已上传，处理中</span>
-          : x.is_url && !x.in_whitelist && <span className="chip c-a">网址不在正式来源里，先登记来源</span>}
-        <span className="chip c-n">得分 {Number(x.score).toFixed(2)}</span>
-        <span className="chip c-n">权威等级 {x.authority}</span>
+        <span className="u-chip c-a">{x.reason_label || "原因未记"}</span>
+        {uploading ? <span className="u-chip c-c">已上传，处理中</span>
+          : x.is_url && !x.in_whitelist && <span className="u-chip c-a">网址不在正式来源里，先登记来源</span>}
+        <span className="u-chip c-n">得分 {Number(x.score).toFixed(2)}</span>
+        <span className="u-chip c-n">权威等级 {x.authority}</span>
         <span className="sub">登记于 {fmtDate(x.opened_at)}</span>
       </span>
       {!uploading && (
@@ -47,7 +47,7 @@ function Item({ x, onDone }) {
           <input aria-label="文件名称" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="文件名称（如：个人数据保护法 2012）" required />
           <input aria-label="官方下载网址" value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} placeholder="官方下载网址" required className="w-l" />
           <input ref={input} type="file" accept={ACCEPT} aria-label="原件" />
-          <button type="submit" className="btnp" disabled={busy}>{busy ? "上传中…" : "上传原件"}</button>
+          <button type="submit" className="u-btn pri" disabled={busy}>{busy ? "上传中…" : "上传原件"}</button>
         </form>
       )}
       {error && <div className="err" role="alert">{error}</div>}

@@ -6,7 +6,7 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 
 export function ModeBar({ mode }) {
   return (
-    <nav className="tabs" aria-label="交付件模式">
+    <nav className="u-tabs" aria-label="交付件模式">
       {MODES.map((m, i) => (
         <button key={m} type="button" className={i === mode ? "on" : undefined} aria-current={i === mode ? "step" : undefined} disabled={i !== mode}>
           {"①②③④"[i]} {m}
@@ -46,7 +46,7 @@ export function RevisePanel({ code, dcode, rv, editable, onChanged }) {
       {note && <div className={rv.handoff || rv.status === "failed" ? "note-amber" : "sub"} role="status">{note}</div>}
       {error && <div className="err" role="alert">{error}</div>}
       {editable && (
-        <button className="btn" disabled={busy || running || (rv.mechanical_open === 0 && rv.pending_feedback === 0)} onClick={start}>
+        <button className="u-btn" disabled={busy || running || (rv.mechanical_open === 0 && rv.pending_feedback === 0)} onClick={start}>
           {running ? "修订中…" : "一键修订机械问题"}
         </button>
       )}
@@ -119,8 +119,8 @@ export function ClientFeedback({ code, dcode, sections, onChanged, strict = fals
       {error && <div className="err" role="alert">{error}</div>}
       {done && <div className="sub" role="status">{done}</div>}
       <div className="row">
-        <button className="btn" disabled={busy || items.length >= 20} onClick={() => setItems((xs) => [...xs, { ...EMPTY_ITEM }])}>再加一条</button>
-        <button className="btnp" disabled={busy || filled.length === 0} onClick={submit}>录入客户意见</button>
+        <button className="u-btn" disabled={busy || items.length >= 20} onClick={() => setItems((xs) => [...xs, { ...EMPTY_ITEM }])}>再加一条</button>
+        <button className="u-btn pri" disabled={busy || filled.length === 0} onClick={submit}>录入客户意见</button>
       </div>
     </section>
   );
@@ -169,7 +169,7 @@ export function BatchSign({ onChanged }) {
       </ul>
       {error && <div className="err" role="alert">{error}</div>}
       {result && <div className="sub" role="status">{result.map((x) => `${x.project} ${x.ok ? "已签" : `未签：${x.reason}`}`).join("；")}</div>}
-      <button className="btnp" disabled={busy || chosen.length === 0} onClick={sign}>签署选中的 {chosen.length} 份</button>
+      <button className="u-btn pri" disabled={busy || chosen.length === 0} onClick={sign}>签署选中的 {chosen.length} 份</button>
     </section>
   );
 }

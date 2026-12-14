@@ -13,7 +13,7 @@ export default function KbLine({ line, inCard = false }) {
   const body = (
     <>
       {rate ? rate.text : "知识：需求未定义"}
-      {line.defined && line.knowledge_blocked > 0 && <> <span className="chip c-r">{line.knowledge_blocked} 章不能写</span></>}
+      {line.defined && line.knowledge_blocked > 0 && <> <span className="u-chip c-r">{line.knowledge_blocked} 章不能写</span></>}
     </>
   );
   const go = (e) => { e.preventDefault(); e.stopPropagation(); nav(to); };

@@ -9,7 +9,7 @@ export default function SysTabs({ tabs, label, children }) {
   return (
     <>
       {mine.length > 1 && (
-        <nav className="tabs" aria-label={`${label}页签`}>
+        <nav className="u-tabs" aria-label={`${label}页签`}>
           {mine.map((t) => <NavLink key={t.label} to={t.to} end className={({ isActive }) => (isActive ? "on" : undefined)}>{t.label}</NavLink>)}
         </nav>
       )}

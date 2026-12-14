@@ -42,7 +42,7 @@ test("操作列显示中文名、悬停看代码；越权被拒醒目；详情�
   const c = await render();
   const td = [...c.querySelectorAll("td")].find((x) => x.textContent === "查看项目");
   expect(td.title).toBe("project.read");
-  expect(c.querySelector("td .chip b").textContent).toBe("越权被拒");
+  expect(c.querySelector("td .u-chip b").textContent).toBe("越权被拒");
   expect(c.textContent).toContain("原因：not_member；长度：12");
   expect([...c.querySelectorAll("option")].map((o) => o.textContent)).toContain("资料删除");
   expect(c.textContent).toContain("最近自动校验（每小时）");

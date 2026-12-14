@@ -87,12 +87,12 @@ test("问顾问助手打开右侧顾问抽屉", async () => {
 test("可以等默认收起，点展开才列出", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   const c = await render();
-  const wait = c.querySelector('section[data-layer="wait"]');
-  expect(wait.textContent).toContain("可以等 1 件已收起");
+  const wait = c.querySelector('[data-layer="wait"]');
+  expect(wait.textContent).toContain("可以等 1 件已收起（含 1 件补资料），每日 08:30 汇总提醒");
   expect(wait.textContent).not.toContain("补访谈纪要");
   const btn = [...wait.querySelectorAll("button")].find((b) => b.textContent === "展开");
   act(() => btn.click());
-  expect(c.querySelector('section[data-layer="wait"]').textContent).toContain("补访谈纪要");
+  expect(c.querySelector('[data-layer="wait"]').textContent).toContain("补访谈纪要");
 });
 
 test("右侧窄栏：按项目的待我确认（件数、进项目）；下次会议只列今天及以后，今天的有呼吸点", async () => {
@@ -108,4 +108,38 @@ test("右侧窄栏：按项目的待我确认（件数、进项目）；下次�
   expect(m.querySelectorAll("li").length).toBe(1);
   expect(m.querySelector(".breath")).not.toBeNull();
   expect(c.querySelector("canvas")).toBeNull();
+});
+
+test("57-v3：概况并入问候、无页首 cap 行；快捷入口是带图标的按钮，问顾问助手带“/”提示", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  expect(c.textContent).not.toContain("我的任务 · ");
+  expect(c.querySelector('.greet [aria-label="任务概况"]').textContent).toBe("待处理 5 项 · 预计 25 分钟 · 每日额度 10 项");
+  const qa = c.querySelector('[aria-label="快捷入口"]');
+  expect([...qa.children].every((x) => x.classList.contains("u-btn") && x.querySelector("svg"))).toBe(true);
+  expect(qa.querySelector("button .kbd").textContent).toBe("/");
+  expect(qa.querySelector(".btn")).toBeNull();
+});
+
+test("57-v3：一个“待办”面板，表头一条分段筛选（u-seg），注明其余进每日汇总", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const hd = c.querySelector('section.pnl[aria-label="待办"] > .hd');
+  expect(hd.querySelector("h2").textContent).toBe("待办");
+  expect([...hd.querySelectorAll(".u-seg")].map((x) => x.getAttribute("aria-label"))).toEqual(["项目 / 知识", "按类型筛选"]);
+  expect(hd.textContent).toContain("其余进每日汇总（08:30）");
+  expect(hd.querySelector('[aria-label="按类型筛选"] button svg')).not.toBeNull();
+});
+
+test("57-v3：按“/”打开顾问助手，输入框里打“/”不拦", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const f = vi.fn();
+  window.addEventListener(ADVISOR_OPEN, f);
+  const inp = c.appendChild(document.createElement("input"));
+  act(() => { inp.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true })); });
+  expect(f).not.toHaveBeenCalled();
+  act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "/" })); });
+  window.removeEventListener(ADVISOR_OPEN, f);
+  expect(f).toHaveBeenCalledTimes(1);
 });

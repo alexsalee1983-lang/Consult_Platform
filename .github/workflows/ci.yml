@@ -120,10 +120,45 @@ jobs:
       - name: ESLint（推荐规则、React Hooks、禁止硬编码颜色）
         run: npm run lint
       - run: npm run build
+      # 六期 G12（#1427）：构建体积预算（js、css gzip 后合计和最大单文件），表格写进 job 摘要，超出即失败
+      - name: 前端构建体积预算
+        run: node scripts/bundle-size.mjs
       - name: 现场工具测试（离线页面的规则、加密、回填）
         run: node --test ../field-tool/test/core.test.mjs
       - name: 前端单元与组件测试（node --test：编辑器内核等；Vitest + jsdom：页面组件 *.test.jsx）
         run: npm test
+
+  # 六期 G12（#1427）：首屏接口性能预算。新的 PostgreSQL 库里造试用机量级虚拟数据（34 个项目等），逐个跑首屏接口，
+  # 断言耗时、响应字节、SQL 条数（预算表在 tests/test_perf_budget.py），实测表格写进 job 摘要
+  perf-budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: 构建并启动测试数据库
+        working-directory: .
+        run: |
+          docker build -t consult-platform-postgres:ci deploy/postgres
+          docker run -d --name testdb -e POSTGRES_DB=consult_test -e POSTGRES_USER=consult -e POSTGRES_PASSWORD=consult -p 127.0.0.1:5432:5432 consult-platform-postgres:ci
+          for i in $(seq 1 30); do docker exec testdb pg_isready -U consult -d consult_test && break; sleep 2; done
+          docker exec testdb psql -U consult -d consult_test -qc "CREATE DATABASE consult_kb_test"
+      - name: 首屏接口性能预算
+        run: pytest -q tests/test_perf_budget.py
+        env:
+          PERF_BUDGET: "1"
+          PERF_BUDGET_REPORT: perf_budget.md
+          TEST_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_test
+          TEST_KB_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_kb_test
+      - name: 实测写进 job 摘要
+        if: always()
+        run: cat perf_budget.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
 
   compose:
     runs-on: ubuntu-latest
@@ -136,6 +171,8 @@ jobs:
       - name: 生成 .env（测试账号每次随机生成，不写死口令）
         run: bash scripts/ci_env.sh
       - run: docker compose --profile mock-llm up -d --build
+        env:
+          GIT_SHA: ${{ github.sha }}   # 六期 G12 版本自证
       - name: 等待服务就绪
         run: |
           for i in $(seq 1 60); do
@@ -143,6 +180,10 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: 版本自证（镜像里的提交号就是本次提交，六期 G12）
+        run: |
+          docker compose exec -T backend head -1 /srv/VERSION | grep -qx "${{ github.sha }}"
+          docker compose exec -T frontend sh -c 'cat /usr/share/nginx/html/assets/*.js' | grep -q "${{ github.sha }}"
       - run: bash scripts/smoke_test.sh http://localhost:8080
         env:
           SMOKE_EXPECT_LLM: ok
@@ -288,6 +329,8 @@ jobs:
       - name: 监控（Prometheus 抓到 backend、worker，告警规则加载，Grafana 看板导入，指标端口不外露）
         run: |
           docker compose --profile monitoring run --rm --entrypoint /bin/promtool prometheus check config /etc/prometheus/prometheus.yml
+          # 六期 G12：告警规则单测（单个慢接口在大量快接口里也要报出来）
+          docker compose --profile monitoring run --rm --entrypoint /bin/promtool prometheus test rules /etc/prometheus/alerts_test.yml
           docker compose --profile monitoring up -d prometheus grafana
           if curl -sf --max-time 3 http://127.0.0.1:9100/metrics >/dev/null; then echo "指标端口映射到了宿主机"; exit 1; fi
           if curl -s --max-time 5 http://localhost:8080/metrics | grep -q cp_http_requests_total; then echo "业务端口暴露了指标"; exit 1; fi

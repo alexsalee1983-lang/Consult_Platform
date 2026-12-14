@@ -135,7 +135,7 @@ export function selectionAsk(onAsk) {
       create: (view) => {
         const dom = document.createElement("button");
         dom.type = "button";
-        dom.className = "btn sm assist-float";
+        dom.className = "u-btn sm assist-float";
         dom.textContent = "让助手改";
         dom.addEventListener("mousedown", (e) => {
           e.preventDefault();

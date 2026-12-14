@@ -57,7 +57,7 @@ function Chases({ code, chases, onDone }) {
         <div key={c.id} className="pnl pad mb8">
           <div className="sb"><b>催收函 · {c.items.join("、")}</b><span className="sub">{c.status_name}</span></div>
           {c.body ? <div className="sub mt6">{c.body}</div> : <div className="sub mt6">Agent 正在拟稿…</div>}
-          {c.body && <button type="button" className="btn sm mt6" disabled={busy} onClick={() => send(c.id)}>审过，登记已发接口人</button>}
+          {c.body && <button type="button" className="u-btn sm mt6" disabled={busy} onClick={() => send(c.id)}>审过，登记已发接口人</button>}
         </div>
       ))}
       {err && <div className="err" role="alert">{err}</div>}
@@ -85,13 +85,13 @@ function LedgerRow({ code, it, run }) {
         </select>
         {st === "stored" && <input className="mono" aria-label={`${it.code} 资料编号`} placeholder="D-xx" value={ev} maxLength={16} onChange={(e) => setEv(e.target.value)} />}
         <input aria-label={`${it.code} 说明`} placeholder={st === "substitute" ? "用什么替代或为什么不适用" : "说明（可空）"} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-        <button type="button" className="btn sm" disabled={!ready} onClick={() => run(() => api.markMaterial(code, it.code, { status: st, note: note.trim(), evidence_code: st === "stored" ? ev.trim() : "" }))}>保存状态</button>
+        <button type="button" className="u-btn sm" disabled={!ready} onClick={() => run(() => api.markMaterial(code, it.code, { status: st, note: note.trim(), evidence_code: st === "stored" ? ev.trim() : "" }))}>保存状态</button>
       </td>
       <td>
         <div className="cap">{it.due_on ? `承诺 ${it.due_on}` : "未登记"}{it.overdue && <> <StatusChip tone="danger">逾期</StatusChip></>}</div>
         <input type="date" aria-label={`${it.code} 承诺提供日期`} value={due} onChange={(e) => setDue(e.target.value)} />
-        <button type="button" className="btn sm" disabled={!due} onClick={() => run(() => api.setMaterialDue(code, it.code, due))}>登记日期</button>
-        {it.due_on && <button type="button" className="btn sm" onClick={() => run(async () => { await api.setMaterialDue(code, it.code, null); setDue(""); })}>清除日期</button>}
+        <button type="button" className="u-btn sm" disabled={!due} onClick={() => run(() => api.setMaterialDue(code, it.code, due))}>登记日期</button>
+        {it.due_on && <button type="button" className="u-btn sm" onClick={() => run(async () => { await api.setMaterialDue(code, it.code, null); setDue(""); })}>清除日期</button>}
       </td>
     </tr>
   );
@@ -153,9 +153,9 @@ function PendingRow({ code, ev, name, items, run }) {
           {items.map((it) => <option key={it.code} value={it.code}>{it.code} {it.name}</option>)}
         </select>
       </td>
-      <td><button type="button" className="btn sm" disabled={!item}
+      <td><button type="button" className="u-btn sm" disabled={!item}
         onClick={() => run(() => api.markMaterial(code, item, { status: "stored", note: "", evidence_code: ev }))}>确认归入</button>
-        <button type="button" className="btn sm" title="不属于资料清单（如会议签到表），不删、可撤销"
+        <button type="button" className="u-btn sm" title="不属于资料清单（如会议签到表），不删、可撤销"
           onClick={() => run(() => api.excludeMaterial(code, ev))}>不入库</button></td>
     </tr>
   );
@@ -170,7 +170,7 @@ function Excluded({ code, ids, run }) {
       <span className="sub">不属于资料清单、标为不入库 {ids.length} 份：</span>
       {ids.map((ev) => (
         <span key={ev} className="ml6"><span className="mono">{ev}</span>
-          <button type="button" className="btn sm ml6" onClick={() => run(() => api.includeMaterial(code, ev))}>撤销</button></span>
+          <button type="button" className="u-btn sm ml6" onClick={() => run(() => api.includeMaterial(code, ev))}>撤销</button></span>
       ))}
     </div>
   );
@@ -228,10 +228,10 @@ export default function MaterialImport({ code, onChange }) {
         <b>资料回流</b>
         <span className="sub">以资料清单为基线，没回流的冒泡 · 资料台账 {v.items.length} 项 · 已回收 {c.stored || 0} · 逾期 {v.overdue} · 必需未到 {v.required_open}</span>
         <span className="f1" />
-        {v.overdue > 0 && <button type="button" className="btn sm" disabled={busy || !!v.refusal} onClick={chase}>起草催收（{v.overdue}）</button>}
-        <button type="button" className="btn sm" onClick={() => api.clientMaterialsXlsx(code).catch((e) => setErr(typeof e.message === "string" ? e.message : "下载失败"))}>下载给客户的资料清单（Excel）</button>
-        <button type="button" className="btn sm" aria-expanded={rows} onClick={() => setRows(!rows)}>逐项登记</button>
-        <button type="button" className="btnp" disabled={!!v.refusal} aria-expanded={open} onClick={() => setOpen(!open)}>导入文件夹 / 压缩包 / 离线包</button>
+        {v.overdue > 0 && <button type="button" className="u-btn sm" disabled={busy || !!v.refusal} onClick={chase}>起草催收（{v.overdue}）</button>}
+        <button type="button" className="u-btn sm" onClick={() => api.clientMaterialsXlsx(code).catch((e) => setErr(typeof e.message === "string" ? e.message : "下载失败"))}>下载给客户的资料清单（Excel）</button>
+        <button type="button" className="u-btn sm" aria-expanded={rows} onClick={() => setRows(!rows)}>逐项登记</button>
+        <button type="button" className="u-btn pri" disabled={!!v.refusal} aria-expanded={open} onClick={() => setOpen(!open)}>导入文件夹 / 压缩包 / 离线包</button>
       </div>
       {v.refusal && <div className="mt6" role="note"><StatusChip tone="warn">{v.refusal}</StatusChip></div>}
       {open && !v.refusal && (

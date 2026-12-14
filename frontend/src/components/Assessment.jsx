@@ -16,11 +16,11 @@ function Scores({ scores }) {
   return (
     <ul className="lst">
       {scores.map((s) => (
-        <li key={s.domain} style={{ display: "grid", gap: 4 }}>
+        <li key={s.domain} className="d-g g4">
           <div className="sb"><span>{s.domain}</span><span className="mono">{s.current.toFixed(1)} → {s.target.toFixed(1)}</span></div>
-          <div style={{ position: "relative", height: 8, background: "var(--s3)", borderRadius: "var(--r-1)" }}>
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${s.target * 20}%`, background: "var(--cyan-d)", borderRadius: "var(--r-1)" }} />
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${s.current * 20}%`, background: "var(--cyan)", borderRadius: "var(--r-1)" }} />
+          <div className="as-score">
+            <i className="t" style={{ "--w": s.target * 20 }} />
+            <i className="c" style={{ "--w": s.current * 20 }} />
           </div>
           {s.basis && <span className="sub">依据：{s.basis}</span>}
         </li>
@@ -37,14 +37,14 @@ function Bars({ domains, findings }) {
         const total = KINDS.reduce((n, [k]) => n + d.counts[k], 0) || 1;
         const gaps = findings.filter((f) => f.domain === d.domain);
         return (
-          <li key={d.domain} style={{ display: "grid", gap: 4 }}>
-            <button className="sb" style={{ border: 0, background: "transparent", color: "var(--tx)", padding: 0, textAlign: "left" }}
+          <li key={d.domain} className="d-g g4">
+            <button className="sb btn-plain"
               onClick={() => setOpen(open === d.domain ? null : d.domain)} aria-expanded={open === d.domain}>
               <span>{d.domain}</span>
               <span className="sub">{KINDS.map(([k, n]) => d.counts[k] ? `${n} ${d.counts[k]}` : "").filter(Boolean).join(" · ")}</span>
             </button>
-            <div style={{ display: "flex", height: 8, borderRadius: "var(--r-1)", overflow: "hidden", background: "var(--s3)" }}>
-              {KINDS.map(([k, n, c]) => d.counts[k] ? <div key={k} title={`${n} ${d.counts[k]}`} style={{ width: `${d.counts[k] * 100 / total}%`, background: c }} /> : null)}
+            <div className="as-stack">
+              {KINDS.map(([k, n, c]) => d.counts[k] ? <div key={k} title={`${n} ${d.counts[k]}`} style={{ "--w": d.counts[k] * 100 / total, "--c": c }} /> : null)}
             </div>
             {open === d.domain && (
               <ul className="lst sub">
@@ -61,18 +61,18 @@ function Bars({ domains, findings }) {
 
 function Matrix({ findings }) {
   const cell = (i, l) => findings.filter((f) => f.impact === i && f.likelihood === l);
-  const tone = (a, b) => (a + b <= 1 ? "var(--crim-d)" : a + b <= 2 ? "var(--amber-d)" : "var(--s2)");
+  const tone = (a, b) => (a + b <= 1 ? "r" : a + b <= 2 ? "a" : "n");
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "auto repeat(3, 1fr)", gap: 4, alignItems: "stretch" }}>
+    <div className="rk-grid">
       <span className="sub" />
-      {LV.map((l) => <span key={l} className="sub" style={{ textAlign: "center" }}>可能性{l}</span>)}
+      {LV.map((l) => <span key={l} className="sub tc">可能性{l}</span>)}
       {LV.map((i, a) => [
-        <span key={i} className="sub" style={{ alignSelf: "center" }}>影响{i}</span>,
+        <span key={i} className="sub as-c">影响{i}</span>,
         ...LV.map((l, b) => {
           const xs = cell(i, l);
           return (
             <div key={i + l} title={xs.map((f) => `${f.code} ${f.item}`).join("\n")}
-              style={{ background: tone(a, b), border: "1px solid var(--ln)", borderRadius: "var(--r-1)", padding: 6, minHeight: 36, textAlign: "center" }}>
+              className="rk-cell" data-tone={tone(a, b)}>
               <span className="mono">{xs.length || ""}</span>
             </div>
           );
@@ -102,7 +102,7 @@ export default function Assessment({ code }) {
         <h2 className="h2">成熟度与符合性</h2>
         <span className="sub">{a.scores_source === "D4" ? "分数取自已签署的差距分析报告" : "取自最近一次差距分析"} · 初判，非测评结论</span>
       </div>
-      <div className="tabs">
+      <div className="u-tabs">
         {tabs.map(([k, n]) => <button key={k} className={cur === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>)}
       </div>
       {cur === "scores" && (a.scores.length ? <Scores scores={a.scores} /> : <span className="sub">差距分析里没有{a.scores_label}表</span>)}

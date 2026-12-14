@@ -127,7 +127,7 @@ function RevisitForm({ code, rv, onDone }) {
         ))}
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      <div className="row mt8"><button className="btnp" disabled={busy} onClick={save}>{rv.record ? "保存回访" : "登记回访"}</button></div>
+      <div className="row mt8"><button className="u-btn pri" disabled={busy} onClick={save}>{rv.record ? "保存回访" : "登记回访"}</button></div>
     </section>
   );
 }

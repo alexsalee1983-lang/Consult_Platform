@@ -63,17 +63,17 @@ function Detail({ code, ev, onChange }) {
       )}
       {!marking && !editing && (canChange || (d.kind === "document" && !d.local_only && !deleted && isManager)) && (
         <div className="row">
-          {canChange && <button className="btn sm" onClick={() => { setTitle(d.title); setEditing("rename"); }}>改名</button>}
-          {canChange && <button className="btn sm" onClick={() => setEditing("delete")}>删除</button>}
+          {canChange && <button className="u-btn sm" onClick={() => { setTitle(d.title); setEditing("rename"); }}>改名</button>}
+          {canChange && <button className="u-btn sm" onClick={() => setEditing("delete")}>删除</button>}
           {d.kind === "document" && !d.local_only && !deleted && isManager &&
-            <button className="btn sm" onClick={() => setMarking(true)}>标为仅现场使用</button>}
+            <button className="u-btn sm" onClick={() => setMarking(true)}>标为仅现场使用</button>}
         </div>
       )}
       {editing === "rename" && (
         <div className="row">
           <input className="inp" aria-label="新标题" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <button className="btnp" disabled={busy || !title.trim()} onClick={() => change(() => api.renameEvidence(code, ev.code, title.trim()))}>保存</button>
-          <button className="btn" disabled={busy} onClick={() => setEditing(null)}>取消</button>
+          <button className="u-btn pri" disabled={busy || !title.trim()} onClick={() => change(() => api.renameEvidence(code, ev.code, title.trim()))}>保存</button>
+          <button className="u-btn" disabled={busy} onClick={() => setEditing(null)}>取消</button>
         </div>
       )}
       {editing === "delete" && (
@@ -85,8 +85,8 @@ function Detail({ code, ev, onChange }) {
             客户误交（含口令、漏洞细节、拓扑、业务数据等不该收的资料）：删除后进“客户要求”台账，24 小时内告知客户
           </label>
           <div className="row">
-            <button className="btnp" disabled={busy} onClick={() => change(() => api.deleteEvidence(code, ev.code, misfiled))}>确认删除</button>
-            <button className="btn" disabled={busy} onClick={() => setEditing(null)}>取消</button>
+            <button className="u-btn pri" disabled={busy} onClick={() => change(() => api.deleteEvidence(code, ev.code, misfiled))}>确认删除</button>
+            <button className="u-btn" disabled={busy} onClick={() => setEditing(null)}>取消</button>
           </div>
         </div>
       )}
@@ -100,8 +100,8 @@ function Detail({ code, ev, onChange }) {
           </label>
           {markErr && <div className="err sub" role="alert">{markErr}</div>}
           <div className="row">
-            <button className="btnp" disabled={busy || !ref.trim()} onClick={mark}>确认标注并删除文件</button>
-            <button className="btn" disabled={busy} onClick={() => setMarking(false)}>取消</button>
+            <button className="u-btn pri" disabled={busy || !ref.trim()} onClick={mark}>确认标注并删除文件</button>
+            <button className="u-btn" disabled={busy} onClick={() => setMarking(false)}>取消</button>
           </div>
         </div>
       )}
@@ -155,10 +155,10 @@ function NoteForm({ code, onSaved, onCancel }) {
       {note && <div className="sub">{note}</div>}
       {error && <div className="err sub">{error.message}</div>}
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button className="btn sm" disabled={busy} onClick={() => fileRef.current?.click()} style={{ marginRight: "auto" }}>从文件导入</button>
+        <button className="u-btn sm" disabled={busy} onClick={() => fileRef.current?.click()} style={{ marginRight: "auto" }}>从文件导入</button>
         <input ref={fileRef} type="file" hidden onChange={importFile} accept=".docx,.txt,.md" />
-        <button className="btn sm" onClick={onCancel}>取消</button>
-        <button className="btnp" disabled={!ok || busy} onClick={save}>{busy ? "保存中…" : "保存"}</button>
+        <button className="u-btn sm" onClick={onCancel}>取消</button>
+        <button className="u-btn pri" disabled={!ok || busy} onClick={save}>{busy ? "保存中…" : "保存"}</button>
       </div>
     </div>
   );
@@ -179,7 +179,7 @@ export default function Evidence({ code, strict, items, onChange, only }) {
         <h2 className="h2">{only ? TITLE[only] : "项目证据"}</h2>
         {!strict && only !== "document" && (
           <div className="row">
-            <button className="btn sm" onClick={() => setMode(mode === "note" ? null : "note")}>录入纪要 / 观察</button>
+            <button className="u-btn sm" onClick={() => setMode(mode === "note" ? null : "note")}>录入纪要 / 观察</button>
           </div>
         )}
       </div>
@@ -194,7 +194,7 @@ export default function Evidence({ code, strict, items, onChange, only }) {
         <NoteForm code={code} onCancel={() => setMode(null)}
           onSaved={(ev) => { setMode(null); setMsg({ ok: `已保存，编号 ${ev.code}` }); onChange(); }} />
       )}
-      {!only && <div className="tabs">
+      {!only && <div className="u-tabs">
         {TABS.map(([k, n]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
             {n} {(items || []).filter((e) => k === "all" || e.kind === k).length}
@@ -210,7 +210,7 @@ export default function Evidence({ code, strict, items, onChange, only }) {
                 <span className="mono sub ev-code">{e.code}</span>
                 <span className="ev-title">{e.title || e.filename || (e.status === "deleted" ? "（已删除）" : "")}{e.interviewee_role && <span className="sub"> · {e.interviewee_role}</span>}</span>
                 <span className="sub mono">{e.occurred_on || e.created_at.slice(0, 10)}</span>
-                <span className={`chip ${st.cls}`}>{st.label}</span>
+                <span className={`u-chip ${st.cls}`}>{st.label}</span>
               </button>
               {open === e.code && <Detail code={code} ev={e} onChange={onChange} />}
             </li>

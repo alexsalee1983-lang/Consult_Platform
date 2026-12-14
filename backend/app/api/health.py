@@ -2,6 +2,8 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
+from pathlib import Path
 
 import redis
 from fastapi import APIRouter
@@ -87,3 +89,22 @@ def health() -> dict:
             "llm_external": uses_external_model(),
             # 试用机免动态码（决策记录 2026-12-03）：登录页据此隐藏动态码输入框
             "login_totp_disabled": get_settings().login_totp_disabled and not get_settings().is_prod}
+
+
+# 六期 G12（BS28）：版本自证。镜像构建时写入 /srv/VERSION（第一行提交号、第二行构建时间，见 backend/Dockerfile 的 GIT_SHA），
+# 本机开发和测试没有这个文件，返回 dev。要登录（不在 PUBLIC_PATHS），账号菜单显示并与前端构建号比对。
+VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
+
+
+@cache
+def build_version() -> dict:
+    try:
+        lines = VERSION_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {"sha": "dev", "built_at": ""}
+    return {"sha": lines[0].strip() or "unknown", "built_at": (lines[1].strip() if len(lines) > 1 else "")}
+
+
+@router.get("/api/version")
+def version() -> dict:
+    return build_version()

@@ -56,7 +56,7 @@ export default function KickoffPack({ code }) {
 
   return (
     <section className="desk" aria-label="启动会材料">
-      <div className="tabs" role="tablist" aria-label="启动会材料页签">
+      <div className="u-tabs" role="tablist" aria-label="启动会材料页签">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
         ))}
@@ -66,7 +66,7 @@ export default function KickoffPack({ code }) {
       {tab === "mat" && <>
       <div className="row">
         <span className="sub">四件会前材料与“请您确认”清单；内部评审签字后会上投屏讲，会后留档才导出（自动登记）</span>
-        <button type="button" className="btnp" disabled={!d.export?.ready || busy}
+        <button type="button" className="u-btn pri" disabled={!d.export?.ready || busy}
           onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
       </div>
       {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
@@ -83,7 +83,7 @@ export default function KickoffPack({ code }) {
                   <div className="sub">{it.note}</div>
                   {it.key === "ppt" && <Link className="sub" to={d1}>在启动包预览 ›</Link>}
                   {SINGLE.has(it.key) && (
-                    <button type="button" className="btn sm" disabled={busy}
+                    <button type="button" className="u-btn sm" disabled={busy}
                       onClick={() => run(() => api.kickoffPackFile(code, it.key))}>下载</button>
                   )}
                 </div>
@@ -108,7 +108,7 @@ export default function KickoffPack({ code }) {
           <section className="pnl pad" aria-label="请您确认清单">
             <div className="sb">
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
-              <button type="button" className="btn sm" onClick={() => setAll(!all)}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
+              <button type="button" className="u-btn sm" onClick={() => setAll(!all)}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
             </div>
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。与基线不同含会后确认项、改过在哪确认的项与待补项。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}A～G 共 {d.confirm.length} 项 · 会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
@@ -122,7 +122,7 @@ export default function KickoffPack({ code }) {
                     <td>{r.suggested || "—"}</td>
                     <td>
                       <StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>
-                      {!d.where_locked && <button type="button" className="btn sm" disabled={busy} aria-label={`${r.label}改到${r.where === "after" ? "会上" : "会后"}`} onClick={() => flip(r)}>改</button>}
+                      {!d.where_locked && <button type="button" className="u-btn sm" disabled={busy} aria-label={`${r.label}改到${r.where === "after" ? "会上" : "会后"}`} onClick={() => flip(r)}>改</button>}
                       {r.why && <div className="sub">{r.why}</div>}
                       {r.default_where && r.where !== r.default_where && <div className="sub">已改（基线默认{WHERE[r.default_where][0]}）</div>}
                     </td>

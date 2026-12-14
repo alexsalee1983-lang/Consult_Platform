@@ -3813,7 +3813,7 @@ var _kt51=ktile;ktile=function(){return UR=="sa"?sysTile():_kt51();};
 
 /* ---------- 左栏：系统管理员无项目、无知识中心；项目负责人展开 项目列表 · 项目总览 · 资料删除 ---------- */
 var PJM=["projects","portfolio","deletions"];
-inKC=function(id){return (!!KCID[id]&&id!="kops"&&id!="psettings")||id=="poison";};
+inKC=function(id){return !!KCID[id]&&id!="kops"&&id!="psettings"&&id!="poison";};
 var _rail51=rail;rail=function(){var u=USR[UR];
  if(inProj(cur)&&u.proj){_rail51();}
  else{var n=topen(),h='<div class="ri m1'+(cur=="tasks"?" on":"")+'" data-go="tasks">我的任务<span class="sp"></span>'+(n?'<span class="rn">'+n+'</span>':'')+'</div>';
@@ -3888,7 +3888,7 @@ P.deletions=function(){if(!USR[UR].pf)return deny("资料删除");
  return h;};
 P.poison=function(){if(UR!="km"&&UR!="ld")return deny("投毒处置");
  var s=K_DONE.poiap?2:K_DONE.poi?1:0;
- var h=head({crumb:"知识中心 › 投毒处置",title:"投毒处置",sub:"从任务卡进入：知识管理员处置 → 负责人审批 → 记入质量事件。处置期间该条目停止被检索"});
+ var h=head({crumb:UR=="km"?"系统 › 知识运营 › 投毒处置":"系统 › 质量事件 › 投毒处置",title:"投毒处置",sub:"不单列页，只从任务卡进入（总成 2.2、7.2）：知识管理员处置 → 负责人审批 → 记入质量事件。处置期间该条目停止被检索"});
  var S=[["发现","Agent · 两家模型审意见相反",1],["自动隔离","平台 · 停止被检索",1],["处置","知识管理员 沈越",s>=1],["审批","负责人",s>=2],["记入质量事件","平台 · QE-0108-01",s>=2]];
  h+='<div class="pnl" style="margin-bottom:12px"><div class="row" style="gap:6px">'+S.map(function(x){return '<span class="chip '+(x[2]?"c-g":"c-n")+'">'+x[0]+'</span><span class="xs t3">'+x[1]+'</span>';}).join('<span class="t3">→</span>')+'</div></div>';
  h+='<div class="g2"><div class="pnl"><b>条目 · 告警分级模板（修订）</b><div class="sm t2" style="margin-top:8px;line-height:1.9">来源：投料 · 01-06 入库 · 方法层 · SOC × 监测与运营<br>异常：修订版新增一段“高危告警可延后至季度复核”，与依据层 3 条要求冲突<br>两家模型审：一家通过、一家否决（理由：与依据冲突）<br>已被引用：2 处（BANK-A SOC 草稿 ⑫ 9.2、内部培训课件 1 份），已通知引用人</div></div>';
@@ -3930,8 +3930,8 @@ P.idx=function(){var A=["pm","gw","ex","km","sa","ld"],PJ=["pm","gw","ld"];
   ["项目交付","我的项目","projects",PJ,"知识专家经任务卡进入项目，左栏不列"],["项目交付","项目总览","portfolio",["ld"]],["项目交付","资料删除","deletions",["ld","au"],"项目负责人在收尾“处置”节点发起；业务负责人终确认；安全审计员只读"],
   ["项目","驾驶舱","home",PJ,"BANK-A 标准档"],["项目","驾驶舱 · 严格档","home",PJ,"GRID-B","","G"],["项目","交付件审阅","n3-report",["pm","gw","ex","ld"],"差距分析报告 · 专家审阅页签","expert"]];
  BOTTOM.slice(1).forEach(function(b){R.push([b[0]=="settings"?"交付设置":"交付管理",b[0]=="plan"?"计划与人日":b[0]=="settings"?"交付设置":b[1],b[0],PJ]);});
- R=R.concat([["知识中心","健康总览","health",["pm","km","ld"]],["知识中心","缺口与补齐","gap",["ex","km","ld"],"补齐方案 · 计划与进展 · 人与 Agent"],["知识中心","投料箱","intake",A.filter(function(r){return r!="sa";})],["知识中心","投毒处置","poison",["km","ld"],"从任务卡进入"],
-  ["系统","平台管理 · 运行状况","padmin",["sa","ld"],"运行状况、账号、网关","run"],["账户区","规则与阈值","rules",["pm","km","ld"],"项目负责人只读 · 知识管理员提议 · 业务负责人审批"],["账户区","个人设置","me",A],["演示","页面目录","idx",["ld"]]]);
+ R=R.concat([["知识中心","健康总览","health",["pm","km","ld"]],["知识中心","缺口与补齐","gap",["ex","km","ld"],"补齐方案 · 计划与进展 · 人与 Agent"],["知识中心","投料箱","intake",A.filter(function(r){return r!="sa";})],
+  ["系统","平台管理 · 运行状况","padmin",["sa"],"运行状况、账号、网关","run"],["账户区","规则与阈值","rules",["pm","km","ld"],"项目负责人只读 · 知识管理员提议 · 业务负责人审批"],["账户区","个人设置","me",A],["演示","页面目录","idx",["ld"]]]);
  h+='<div class="g2" style="align-items:start"><div class="pnl flat"><table><tr><th>模块</th><th>页面</th><th>以谁打开</th></tr>'+R.map(function(r){return irow(r[0],r[1],r[2],r[3],r[4],r[5],r[6]);}).join("")+'</table></div>';
  h+='<div class="pnl flat"><table><tr><th>阶段</th><th>工序页（BANK-A 标准档，以 林舟 打开）</th></tr>'+NODES.std.map(function(n){return '<tr><td class="sm"><b>'+n[1]+'</b><div class="xs t3">'+n[2]+'</div></td><td class="sm">'+n[3].map(function(x){return '<a class="oa" data-oa="pm|'+x[0]+'||A|std" onclick="openAs(\'pm\',\''+x[0]+'\',\'\',\'A\',\'std\')">'+x[1]+'</a>';}).join(" · ")+'</td></tr>';}).join("")+
   '<tr><td class="sm"><b>深度档另有</b></td><td class="sm">'+NODES.deep.reduce(function(a,n){return a.concat(n[3]);},[]).filter(function(x){return !nodeOfT("std",x[0]);}).map(function(x){return '<a class="oa" data-oa="pm|'+x[0]+'||A|deep" onclick="openAs(\'pm\',\''+x[0]+'\',\'\',\'A\',\'deep\')">'+x[1]+'</a>';}).join(" · ")+'</td></tr>'+
@@ -4013,7 +4013,7 @@ SETR.au={};RN.au="唐宁";
 var _setUR54=setUR;setUR=function(k){K_OPSTAB=k=="au"?"aud":"run";if(k=="sa")K_SETTAB="acct";_setUR54(k);};
 
 /* ---------- 新页面（12-07 第 2、3、4 条）：设计稿原样放进内嵌框，不重画 ---------- */
-var V54={kpano:["pm","gw","ex","km","ld"],kpano09:["pm","gw","ex","km","ld"],gap:["pm","gw","ex","km","ld"],metrics:["ld"],qevents:["ld"]};
+var V54={kpano:["pm","gw","ex","km","ld"],kpano09:["pm","gw","ex","km","ld"],gap:["ex","km","ld"],metrics:["ld"],qevents:["ld"]};
 var T54={kpano:"知识全景",kpano09:"知识全景 · 09 安全监测与运营",gap:"缺口与补齐",metrics:"指标看板",qevents:"质量事件"};
 var NEWSRC={
  kpano:"12-07 改动：第 2 条（知识全景） · 来源：50-知识全景-规划设计v3 ① 知识全景 · 现状模式",
@@ -4038,12 +4038,12 @@ var R_TASK=I54("tasks","我的任务","▣"),R_PRJ=I54("projects","我的项目"
  R_MT=I54("metrics","指标看板","▤"),R_QE=I54("qevents","质量事件","△",["qevents","poison"]);
 var C_KC={cap:"知识中心"},C_SYS={cap:"系统"};
 var RAIL54={
- pm:[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_GP,R_IN],
- gw:[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_GP,R_IN],
+ pm:[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_IN],
+ gw:[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_IN],
  ex:[R_TASK,C_KC,R_KP,R_HL,R_GP,R_IN],
  km:[R_TASK,C_KC,R_KP,R_HL,R_GP,R_IN,C_SYS,I54("kops","知识运营","⚙",["kops"],0,"K_OPSTAB='run'")],
  ld:[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_GP,R_IN,C_SYS,R_MT,R_QE],
- sa:[R_TASK,C_SYS,I54("psettings","平台管理","⚙",["psettings"],0,"K_SETTAB='acct'"),I54("kops","运行与审计","▤",["kops"],0,"K_OPSTAB='run'")],
+ sa:[R_TASK,C_SYS,I54("psettings","平台管理","⚙",["psettings"],0,"K_SETTAB='acct'")],
  au:[C_SYS,I54("kops","审计日志","▤",["kops"],0,"K_OPSTAB='aud'")]};
 function acc54(){var u=USR[UR],M=[["个人设置","口令 · 通知 · 默认首页","go('me')"]];
  if(UR=="pm")M.push(["规则与阈值","只读","K_SETTAB='kb';go('psettings')"]);
@@ -4155,6 +4155,7 @@ var R_RULE=I54("rules","规则与阈值","≡"),R_KOPS=I54("kopsk","知识运营
 RAIL54.pm=[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_IN];
 RAIL54.gw=[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_IN];
 RAIL54.ex=[R_TASK,C_KC,R_KP,R_HL,R_GP,R_IN];
+R_KOPS.on=["kopsk","poison"];
 RAIL54.km=[R_TASK,C_KC,R_KP,R_HL,R_GP,R_IN,C_SYS,R_KOPS];
 RAIL54.ld=[R_TASK,R_PRJ,C_KC,R_KP,R_HL,R_GP,R_IN,C_SYS,R_MT,R_QE];
 RAIL54.sa=[R_TASK,C_SYS,R_PADM];
@@ -4194,7 +4195,7 @@ P.rules=function(){var md={pm:"ro",km:"prop",ld:"ap"}[UR];if(!md)return deny("�
   tabs("rt",[["prod","产品与模块配置",prod],["dlv","交付规则",dlv],["kb","知识规则",kb],["tpl","公司模板",TPL54()],["ver","版本与审批",ver]]);};
 
 /* ---------- 第 4 条：平台管理（系统管理员；统筹修正 B6：模板库移出） ---------- */
-P.padmin=function(){if(UR!="sa"&&UR!="ld")return deny("平台管理");
+P.padmin=function(){if(UR!="sa")return deny("平台管理");
  var acct=tb([["用户","48 人 · 统一登录 · 待开通 2（新入职顾问）",""],["角色授予","顾问 / 项目负责人 / 知识管理员 / 专家 / 系统管理员 / 安全审计员 / 业务负责人",ch("敏感 · 负责人审批卡","c-a")],["项目成员","非成员看不到项目（返回 404）",""]],{h:["项","当前",""]});
  var gw=tb([["模型","公司私有化部署白名单模型 2 个 · 2 / 2 在线"],["网关","全部调用经网关；机密级检测；严格档拒外部；日志不记原文"]],{h:["项","当前"]});
  var cfg='<div class="pnl flat">'+tb([["网关排队门槛",'<input class="in" style="width:90px" value="20">',"超出出例外卡给系统管理员"],["Agent 自动重试",'<input class="in" style="width:90px" value="3">',"之后转“卡住任务”卡给项目负责人"],["备份时间",'<input class="in" style="width:90px" value="02:00">',"每日；保留 30 份"],["应用日志保留",'<input class="in" style="width:90px" value="180 天">',"缩短为敏感项"]],{h:["配置","值","说明"]})+'</div><div class="row" style="margin-top:8px"><span class="xs t3">改动写理由、升版本；敏感项生成业务负责人审批卡</span><span class="sp"></span><button class="btnp" onclick="toast(\'已保存（留痕 v+1）；敏感项已生成负责人审批卡\')">保存</button></div>';
@@ -4387,7 +4388,7 @@ var _src54v3=src54;src54=function(id){var M={rules:"v3 新画 · 负责人 12-07
 var _st54v3=st54;st54=function(){var E=[];function C(r,id,tag){UR=r;K_ROLE=r;try{go(id);}catch(e){E.push(tag+" 异常 "+e.message);return;}var tx=Q("#main").textContent;
   if(/undefined|NaN|\[object /.test(tx))E.push(tag+" undefined");if(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够/.test(tx))E.push(tag+" 禁用词");if(/看不到本页/.test(tx)!=(tag.indexOf("拒")>=0))E.push(tag+" 可见性不符");}
  [["pm","rules"],["km","rules"],["ld","rules"],["sa","padmin"],["km","kopsk"],["au","auditlog"],["ld","auditlog"],["au","deletions"],["ld","deletions"],["ex","gap"],["ld","gap"],["sa","tasks"]].forEach(function(x){C(x[0],x[1],x.join("/"));});
- [["gw","rules"],["pm","gap"],["gw","gap"],["pm","deletions"],["pm","portfolio"],["gw","padmin"],["sa","rules"]].forEach(function(x){C(x[0],x[1],x.join("/")+" 拒");});
+ [["gw","rules"],["pm","gap"],["gw","gap"],["pm","deletions"],["pm","portfolio"],["gw","padmin"],["ld","padmin"],["sa","rules"]].forEach(function(x){C(x[0],x[1],x.join("/")+" 拒");});
  PROJ="A";TIER="std";["pm","gw"].forEach(function(r){["home","settings","docs","plan","p0-team","p0-contract","n5-close","n3-report","tasks"].forEach(function(id){C(r,id,r+"/A/"+id);
   if(/[①-⑳㉑]\s?第/.test(Q("#main").textContent))E.push(r+"/"+id+" 节点编号未隐藏");});});
  UR="pm";go("home");if(!Q("#main [data-tab='pm54-biz']"))E.push("驾驶舱缺项目管理页签");if(/对话/.test(Q("#rail .gq").textContent))E.push("项目栏仍有对话");

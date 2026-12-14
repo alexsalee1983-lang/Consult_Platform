@@ -2,7 +2,7 @@
 // 选中态一律亮白（--tx），琥珀只表示“要你动手”；本文件随每页 PR 追加该页断言。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -104,4 +104,80 @@ test("系统块：内联样式清零，颜色与布局改类", () => {
   }
   for (const c of [".tx", ".bg-s2", ".brk", ".nw", ".ml-a", ".ai-e", ".fs0", ".ol-0", ".ta-72"]) rule(c);
   assert.match(rule(".tx"), /var\(--tx\)/);
+});
+
+const COMP = ["Intake.jsx", "Closeout.jsx", "Survey.jsx", "MeetingTabs.jsx", "ComponentEdit.jsx", "DirectionBar.jsx", "Evidence.jsx"];
+
+test("组件层（issue 1406 第三批）：按钮/标签/页签全换公共组件", () => {
+  for (const f of COMP) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    assert.doesNotMatch(s, /className=(\{[^}]*|"[^"]*)(?<![\w-])(btn|btnp|chip|tabs)(?![\w-])/, `${f} 仍用旧 .btn/.btnp/.chip/.tabs`);
+  }
+});
+
+test("u-chip 默认底色零优先级，组合 .c-* 时语义色生效；纸面预览覆盖到 u-*", () => {
+  assert.doesNotMatch(rule(".u-chip"), /background|color:/, ".u-chip 不直接定底色，免得压掉 .c-*");
+  assert.match(THEME, /:where\(\.u-chip\)\s*\{[^}]*var\(--s3\)/);
+  for (const c of [".paper .u-btn", ".paper .u-chip"]) rule(c);
+});
+
+test("全站（issue 1406 第四批）：源码不再用旧 .btn/.btnp/.chip/.tabs，theme.css 删掉旧类定义", () => {
+  const bad = [];
+  const walk = (d) => {
+    for (const f of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, f.name);
+      if (f.isDirectory()) walk(p);
+      else if (/\.(jsx|js)$/.test(f.name) && !/\.test\./.test(f.name)) {
+        const s = readFileSync(p, "utf8");
+        if (/className=(\{[^}]*|"[^"]*)(?<![\w$.-])(btn|btnp|chip|tabs)(?![\w$.[-])/.test(s) || /["'`](btn|btnp|chip|tabs)( [\w -]*)?["'`]/.test(s)) bad.push(f.name);
+      }
+    }
+  };
+  walk(SRC);
+  assert.deepEqual(bad, [], `仍用旧类：${bad.join("、")}`);
+  assert.doesNotMatch(THEME, /(^|[\s,}])\.(btn|btnp|chip|tabs)(?![\w-])[^{\n]*\{/m, "theme.css 仍定义旧 .btn/.btnp/.chip/.tabs");
+});
+
+const SHELL = ["Portfolio.jsx", "PlanPolicy.jsx", "Password.jsx", "MyTasks.jsx"];
+
+test("外壳（issue 1406 第五批）：项目总览、方案与制度、修改口令、首页内联样式只经自定义属性传数据", () => {
+  for (const f of SHELL) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+ \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+  assert.match(rule("[data-focus]"), /outline:\s*2px solid var\(--amber\)/, "定位高亮走属性选择器");
+  for (const c of [".bar > i.wv", ".dl-kv", ".deid-split > span", ".tx-ok", ".tx-a", ".op5", ".fw-b", ".lbl-blk", ".mt2", ".g2c", ".bg-ok", ".bg-r"]) rule(c);
+  assert.match(rule(".bar > i.wv"), /var\(--w/);
+});
+
+test("令牌落地（issue 1406 第六批）：theme.css 间距、字重、胶囊圆角、短过渡都用令牌", () => {
+  const body = THEME.replace(/:root\s*\{[^}]*\}/g, "");
+  assert.doesNotMatch(body, /font-weight:\s*\d/, "字重用 --fw-*");
+  assert.doesNotMatch(body, /999px/, "胶囊圆角用 --r-pill");
+  const raw = [...body.matchAll(/(?<![\w-])(gap|row-gap|column-gap|padding(?:-\w+)?|margin(?:-\w+)?):\s*([^;}]+)/g)]
+    .filter((m) => /(?<![-\d.])(4|8|12|16|24|32)px/.test(m[2])).map((m) => m[0]);
+  assert.deepEqual(raw, [], "4/8/12/16/24/32px 间距用 --sp-*");
+  const tr = [...body.matchAll(/transition:\s*([^;}]+)/g)].map((m) => m[1]).filter((v) => !/cubic-bezier|none|\.3s/.test(v));
+  for (const v of tr) assert.doesNotMatch(v, /\d?\.\d+s/, `短过渡用 --dur：${v}`);
+});
+
+const COMP6 = ["MeetingTabs.jsx", "Assessment.jsx", "AdvisorChat.jsx"];
+
+test("组件内联样式（issue 1406 第六批）：会议页签、评估、顾问对话只经自定义属性传数据", () => {
+  for (const f of COMP6) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+(, "--[a-z]+": [^,]+)* \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+});
+
+const COMP7 = ["PmLine.jsx", "ProjectRail.jsx", "Sidebar.jsx", "Practice.jsx", "ComponentEdit.jsx", "TeamLoad.jsx"];
+
+test("组件内联样式（issue 1406 第七批）：项目管理横线、左栏、练习项目、组件编辑、团队负载只经自定义属性传数据", () => {
+  for (const f of COMP7) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+(, "--[a-z]+": [^,]+)* \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
 });

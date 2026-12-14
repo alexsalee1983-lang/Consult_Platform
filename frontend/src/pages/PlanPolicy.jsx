@@ -34,7 +34,7 @@ export function PlanPolicyPage({ code }) {
               <Tradeoffs code={p.code} />
               <div className="sb mb8">
                 <span className="sub">先定关键方向，再分域细化目标方案；取舍结果带入目标方案与路线图。</span>
-                <Link className="btnp" to={delivTo(p.code, "D5")}>去目标方案工作台</Link>
+                <Link className="u-btn pri" to={delivTo(p.code, "D5")}>去目标方案工作台</Link>
               </div>
               <PlanRoadmap code={p.code} tick={tick} />
             </>
@@ -43,7 +43,7 @@ export function PlanPolicyPage({ code }) {
             <>
               <div className="sb mb8">
                 <span className="sub">路线图任务挂到方案域；方向改选后受影响的任务在工作页“待你处理”里列出。</span>
-                <Link className="btnp" to={delivTo(p.code, "D7")}>去路线图工作台</Link>
+                <Link className="u-btn pri" to={delivTo(p.code, "D7")}>去路线图工作台</Link>
               </div>
               <PlanRoadmap code={p.code} tick={tick} />
             </>

@@ -1,5 +1,5 @@
 # 告警规则（M5 ⑤，docs/监控.md 第 3 节）。一期不接外部通知渠道：在 Grafana“平台运行”看板顶部的“正在告警”面板查看，
-# 运维每天看一次；接公司告警平台时再加 Alertmanager。阈值与压测方案（docs/压测方案.md）一致。
+# 平台内“平台管理 · 运行状况”也列出正在触发的告警（六期 G12）；运维每天看一次；接公司告警平台时再加 Alertmanager。阈值与压测方案（docs/压测方案.md）一致。
 groups:
   - name: consult-platform
     rules:
@@ -23,12 +23,13 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "10 分钟内 5xx 超过 5%"}
-      - alert: 接口变慢
-        # 不含大模型对话（流式，耗时含整个输出）
-        expr: histogram_quantile(0.95, sum by (le) (rate(cp_http_request_duration_seconds_bucket{route!~"/api/chat.*|/api/conversations/[^/]+/messages|unmatched"}[10m]))) > 1
-        for: 15m
+      - alert: 单个接口变慢
+        # 六期 G12（BS29）：按路由各算 p95，替代原来全站合并的 p95（少数慢接口会被大量快接口稀释，我的任务 6～11 秒也报不出来）。
+        # 不含大模型对话（流式，耗时含整个输出）；route 是路由模板，不含项目代号。规则单测见 alerts_test.yml（CI 用 promtool 跑）
+        expr: histogram_quantile(0.95, sum by (le, route) (rate(cp_http_request_duration_seconds_bucket{route!~"/api/chat.*|/api/conversations/[^/]+/messages|unmatched"}[10m]))) > 3
+        for: 10m
         labels: {severity: warning}
-        annotations: {summary: "普通接口 p95 超过 1 秒（压测阈值）"}
+        annotations: {summary: "接口 {{ $labels.route }} 的 p95 超过 3 秒（持续 10 分钟）"}
       - alert: 上游调用失败多
         expr: sum by (service) (rate(cp_upstream_requests_total{outcome="error"}[10m])) / clamp_min(sum by (service) (rate(cp_upstream_requests_total[10m])), 0.001) > 0.2
         for: 10m

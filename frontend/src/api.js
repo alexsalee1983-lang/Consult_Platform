@@ -1,7 +1,8 @@
 // 登录后服务端用 HttpOnly Cookie 维持会话；修改类请求另带 CSRF 令牌（登录和 /api/auth/me 返回）。
 // 令牌只放在内存里，刷新页面后由 /api/auth/me 重新取回。
 let csrfToken = "";
-let onUnauthorized = () => {};
+// 401 处理（六期 A184）：返回 Promise<boolean>，true = 弹层重新登录成功，调用方重放原请求一次；页面不卸载
+let onUnauthorized = async () => false;
 
 export function setCsrfToken(token) {
   csrfToken = token || "";
@@ -33,7 +34,9 @@ async function request(path, options = {}) {
   const res = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && !options.skipAuthRedirect) onUnauthorized();
+    if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
+      return request(path, { ...options, replayed: true });
+    }
     throw new ApiError(res.status, data?.detail ?? data);
   }
   return data;
@@ -41,7 +44,7 @@ async function request(path, options = {}) {
 
 // 上传文件并回报进度（五期 A23）：fetch 拿不到上传进度，改用 XMLHttpRequest；
 // CSRF、401 跳登录、出错抛 ApiError 与 request() 一致；网络中断抛 status 0
-function uploadForm(path, fd, onProgress) {
+function uploadForm(path, fd, onProgress, replayed = false) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", path);
@@ -54,8 +57,12 @@ function uploadForm(path, fd, onProgress) {
       let data = null;
       try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch { /* 非 JSON 响应按无 detail 处理 */ }
       if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
-      if (xhr.status === 401) onUnauthorized();
-      reject(new ApiError(xhr.status, data?.detail ?? data));
+      const err = new ApiError(xhr.status, data?.detail ?? data);
+      if (xhr.status === 401 && !replayed) {
+        onUnauthorized().then((ok) => (ok ? uploadForm(path, fd, onProgress, true).then(resolve, reject) : reject(err)), () => reject(err));
+        return;
+      }
+      reject(err);
     };
     xhr.send(fd);
   });
@@ -74,7 +81,7 @@ export function assistSection(code, dcode, seq, body, onDelta, signal) {
   return streamPost(`${dpath(code, dcode)}/sections/${seq}/assist`, body, onDelta, undefined, signal);
 }
 
-async function streamPost(url, body, onDelta, onTool, signal) {
+async function streamPost(url, body, onDelta, onTool, signal, replayed = false) {
   const res = await fetch(url, {
     method: "POST",
     signal,
@@ -84,7 +91,7 @@ async function streamPost(url, body, onDelta, onTool, signal) {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    if (res.status === 401) onUnauthorized();
+    if (res.status === 401 && !replayed && await onUnauthorized()) return streamPost(url, body, onDelta, onTool, signal, true);
     throw new ApiError(res.status, data?.detail ?? data);
   }
   const reader = res.body.getReader();
@@ -117,14 +124,14 @@ function dpath(code, dcode) {
 
 // 下载文件（导出 Word）：出错时按接口的 detail 抛 ApiError，成功时让浏览器保存
 // init：POST 导出（五期 A72 澄清清单）时带 JSON 请求体，补 CSRF
-async function download(path, init = {}) {
+async function download(path, init = {}, replayed = false) {
   const method = (init.method || "GET").toUpperCase();
   const headers = init.body ? { "Content-Type": "application/json" } : {};
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
   const res = await fetch(path, { ...init, method, headers, credentials: "same-origin" });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    if (res.status === 401) onUnauthorized();
+    if (res.status === 401 && !replayed && await onUnauthorized()) return download(path, init, true);
     throw new ApiError(res.status, data?.detail ?? data);
   }
   const cd = res.headers.get("Content-Disposition") || "";
@@ -144,7 +151,10 @@ export const api = {
     request("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password, totp }), skipAuthRedirect: true }),
   logout: () => request("/api/auth/logout", { method: "POST", skipAuthRedirect: true }),
   me: () => request("/api/auth/me", { skipAuthRedirect: true }),
+  // 六期 A184：前端错误上报，只带类型、组件名、消息哈希、路由模板；上报本身出错不再弹重登
+  reportClientError: (body) => request("/api/client-errors", { method: "POST", body: JSON.stringify(body), skipAuthRedirect: true }),
   health: () => request("/api/health"),
+  version: () => request("/api/version"),   // 六期 G12 版本自证：后端提交号与构建时间
   projects: () => request("/api/projects"),
   projectHealth: (code) => request(`/api/projects/${encodeURIComponent(code)}/health`),   // 六期 #1149 D13：项目卡五灯与主要问题
   projectsHealth: () => request("/api/projects/health"),   // #1422：我的项目页各卡健康一次取齐 {代号: 健康卡}
@@ -613,6 +623,7 @@ export const api = {
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
   adminJobs: () => request("/api/admin/jobs"),   // #968 平台管理 · 运行状况
+  adminAlerts: () => request("/api/admin/alerts"),   // 六期 G12：Prometheus 正在触发的告警
   adminSelfcheck: () => request("/api/admin/jobs/selfcheck", { method: "POST" }),   // #1152 D39
   adminRetryJob: (id) => request(`/api/admin/jobs/${id}/retry`, { method: "POST" }),
   adminStorage: () => request("/api/admin/storage"),   // #1152 D39 模板文件与备份

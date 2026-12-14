@@ -104,7 +104,7 @@ test("theme.css 的字号只用 --fs-* 令牌、圆角只用 --r-* 令牌（0 �
   const fs = [...body.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^var\(--fs-([1-6]|d[12]|wm-en)\)$/.test(v) && v !== "inherit");
   assert.deepEqual(fs, [], `字号未用令牌：${fs.join("，")}`);
   const rs = [...body.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim())
-    .filter((v) => !v.split(/\s+/).every((x) => x === "0" || x === "50%" || x === "999px" || /^var\(--r-[12]\)$/.test(x)));
+    .filter((v) => !v.split(/\s+/).every((x) => x === "0" || x === "50%" || /^var\(--r-([12]|pill)\)$/.test(x)));
   assert.deepEqual(rs, [], `圆角未用令牌：${rs.join("，")}`);
 });
 
@@ -142,11 +142,11 @@ test("跨页链接用 RelLink 胶囊，不再手写“文字 →”链接", () =
   }
 });
 
-// CX16：每屏一个琥珀主按钮——选中态切换按钮用 .btn.on，列表每行的操作用 .btn。
-test("选中态切换按钮不用 btnp，用 btn + on", () => {
+// CX16：每屏一个琥珀主按钮——选中态切换按钮用 .u-btn.on，列表每行的操作用 .u-btn（issue 1406 起旧 .btn 已删）。
+test("选中态切换按钮不用 u-btn pri，用 u-btn + on", () => {
   const bad = [];
   for (const { p, s } of FILES) {
-    const re = /className=\{[^}]*\?\s*"btnp[^"]*"\s*:\s*"btn[^"]*"\s*\}/g;
+    const re = /className=\{[^}]*\?\s*"u-btn pri[^"]*"\s*:\s*"u-btn[^"]*"\s*\}/g;
     let m;
     while ((m = re.exec(s))) {
       const tail = s.slice(m.index, m.index + 260).split(/<\/button>|\/>/)[0];
@@ -154,14 +154,14 @@ test("选中态切换按钮不用 btnp，用 btn + on", () => {
     }
   }
   assert.deepEqual(bad, [], `切换按钮选中态用了主按钮：${bad.join("；")}`);
-  assert.match(THEME, /\.btn\.on\s*,\s*\.btn\[aria-pressed="true"\]\s*\{/, "theme.css 缺全站 .btn.on 选中态");
+  assert.match(THEME, /\.u-btn\.on\s*,\s*\.u-btn\[aria-pressed="true"\]\s*\{/, "theme.css 缺全站 .u-btn.on 选中态");
 });
 
-test("待办列表每行的操作按钮不用 btnp（MyTasks 任务行、KbReview 角色行）", () => {
+test("待办列表每行的操作按钮不用主按钮（MyTasks 任务行、KbReview 角色行）", () => {
   const my = FILES.find((f) => f.p.endsWith("MyTasks.jsx")).s;
-  assert.doesNotMatch(my, /className="btnp sm" (?:onClick=\{\(\) => onTrade|to=\{(?:fromTasks\()?t\.link\)?\})/);
+  assert.doesNotMatch(my, /className="u-btn pri sm" (?:onClick=\{\(\) => onTrade|to=\{(?:fromTasks\()?t\.link\)?\})/);
   const kr = FILES.find((f) => f.p.endsWith("KbReview.jsx")).s;
-  assert.doesNotMatch(kr, /className="btnp"[^>]*act\(role, "approve"\)/);
+  assert.doesNotMatch(kr, /className="u-btn pri"[^>]*act\(role, "approve"\)/);
 });
 
 // CX34：固定宽度改 CSS 类并加断点。

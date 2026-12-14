@@ -60,7 +60,7 @@ export default function Disposal({ code, isManager }) {
                   <td>{r.name}</td>
                   <td>{r.count ?? "—"}</td>
                   <td title={r.method_name}>{METHOD[r.method] || r.method}</td>
-                  <td><span className={`chip ${cls}`}>{label}</span></td>
+                  <td><span className={`u-chip ${cls}`}>{label}</span></td>
                 </tr>
               );
             })}
@@ -68,10 +68,10 @@ export default function Disposal({ code, isManager }) {
         </table>
       </div>
       <div className="row g8">
-        <span className={`chip ${chip[1]}`}>{chip[0]}</span>
+        <span className={`u-chip ${chip[1]}`}>{chip[0]}</span>
         <span className="sub">删除需项目经理确认，完成后生成确认书交客户签收。</span>
         <span className="f1" />
-        {isManager && !c?.valid && !open && <button className="btn sm" onClick={() => setOpen(true)}>确认处置清单</button>}
+        {isManager && !c?.valid && !open && <button className="u-btn sm" onClick={() => setOpen(true)}>确认处置清单</button>}
       </div>
       {open && (
         <div className="col g6">
@@ -79,8 +79,8 @@ export default function Disposal({ code, isManager }) {
             text="确认按删除约定删除上列客户资料" />
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
-            <button className="btnp" disabled={busy || !declared || typed.trim() !== code} onClick={confirm}>确认</button>
-            <button className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
+            <button className="u-btn pri" disabled={busy || !declared || typed.trim() !== code} onClick={confirm}>确认</button>
+            <button className="u-btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
           </div>
         </div>
       )}

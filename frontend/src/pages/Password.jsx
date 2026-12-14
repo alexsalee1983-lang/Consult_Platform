@@ -54,11 +54,11 @@ export default function Password() {
         {forced && (
           <div className="blocked" role="note">
             {expired ? <>
-              <div style={{ fontWeight: 700, color: "var(--amber)" }}>口令已超过有效期，请先修改</div>
-              <div className="sub" style={{ marginTop: 2 }}>平台要求定期更换口令，改完才能使用其他功能。动态码不变。</div>
+              <div className="fw-b tx-a">口令已超过有效期，请先修改</div>
+              <div className="sub mt2">平台要求定期更换口令，改完才能使用其他功能。动态码不变。</div>
             </> : <>
-              <div style={{ fontWeight: 700, color: "var(--amber)" }}>请先把初始口令改成只有你自己知道的口令</div>
-              <div className="sub" style={{ marginTop: 2 }}>初始口令由系统管理员转交，改完才能使用平台的其他功能。动态码不变。</div>
+              <div className="fw-b tx-a">请先把初始口令改成只有你自己知道的口令</div>
+              <div className="sub mt2">初始口令由系统管理员转交，改完才能使用平台的其他功能。动态码不变。</div>
             </>}
           </div>
         )}
@@ -81,7 +81,7 @@ export default function Password() {
           {error && <div className="err" role="alert">{error}</div>}
           {done && <div role="status" className="ok-msg">口令已修改。其他设备上的登录已失效，需要重新登录。</div>}
           <div className="row">
-            <button className="btnp" type="submit" disabled={!ready || busy} style={{ height: 36 }}>
+            <button className="u-btn pri" type="submit" disabled={!ready || busy}>
               {busy ? "正在修改……" : "修改口令"}
             </button>
           </div>

@@ -66,8 +66,8 @@ export default function PlanRoadmap({ code, tick }) {
       <div className="sb">
         <span className="cap">目标方案与实施路线图</span>
         <span className="sub">措施 {w.roadmap.measures} 项</span>
-        <button className="btn sm" disabled={busy} onClick={() => exportFile(api.exportPlanWord)}>导出合成 Word</button>
-        <button className="btn sm" disabled={busy} onClick={() => exportFile(api.exportPlanReview)}>生成评审 PPT</button>
+        <button className="u-btn sm" disabled={busy} onClick={() => exportFile(api.exportPlanWord)}>导出合成 Word</button>
+        <button className="u-btn sm" disabled={busy} onClick={() => exportFile(api.exportPlanReview)}>生成评审 PPT</button>
       </div>
       {notice && <div className="sub" role="status">{notice}</div>}
       {w.todo.length > 0 && (
@@ -75,7 +75,7 @@ export default function PlanRoadmap({ code, tick }) {
           <span className="sub">待你处理</span>
           {w.todo.map((t) => (
             <div key={t.kind} className="row wrap">
-              <span className="chip c-r">{t.count}</span>
+              <span className="u-chip c-r">{t.count}</span>
               <span className="sub">{t.text}：{t.refs.slice(0, 12).join("、")}{t.refs.length > 12 ? " 等" : ""}</span>
             </div>
           ))}
@@ -85,8 +85,8 @@ export default function PlanRoadmap({ code, tick }) {
       {bad.map((b) => (
         <div key={b.id} className="row wrap">
           <span className="mono sub">{b.id}</span>
-          {b.missing.map((m) => <span key={m} className="chip c-r">缺{m}</span>)}
-          {b.untraced.length > 0 && <span className="chip c-a">追溯不到差距分析发现：{b.untraced.join("、")}</span>}
+          {b.missing.map((m) => <span key={m} className="u-chip c-r">缺{m}</span>)}
+          {b.untraced.length > 0 && <span className="u-chip c-a">追溯不到差距分析发现：{b.untraced.join("、")}</span>}
         </div>
       ))}
     </section>
