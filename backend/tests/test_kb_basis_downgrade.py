@@ -16,11 +16,11 @@ from app.kb import reconcile as rc
 from app.kb import reg_lifecycle as rl
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
-from app.models import AuditLog, Job, KbItem, KbVersion, SectionVersion, User
+from app.models import AuditLog, Job, KbItem, KbVersion, SectionVersion
 from app.project import kb_impact
 from app.project import my_tasks as mt
 
-from .conftest import create_user
+from .conftest import user_row
 
 TAG = uuid.uuid4().hex[:6].upper()
 OLD = f"示范网络数据办法{TAG}"
@@ -33,10 +33,7 @@ def _table(doc):
     return f"## 映射\n\n| {doc} | 示范控制集 | 关系 | 说明 |\n|---|---|---|---|\n| 1.1 | C-1 | 等同 | 示范 |\n"
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 @pytest.fixture(scope="module")

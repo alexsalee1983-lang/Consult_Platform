@@ -1,4 +1,5 @@
 // 六期 A200（issue 1444）：列表页保存视图、批量操作、密度切换；抽屉焦点管理；1366×768 无横向滚动；打印浅色版。
+// 结构守卫（A196 #1440 核对）：theme.css 样式断言，其余用例是渲染断言；按源码文本断言是有意的，行为测试替代不了。
 // 接口打桩，只用虚拟账号。
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

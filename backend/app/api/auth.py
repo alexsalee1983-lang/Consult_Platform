@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..core import audit, metrics, sessions
 from ..core.auth import current_user, password_change_required, password_expired
 from ..core.config import get_settings
-from ..core.db import get_db, utcnow
+from ..core.db import aware, get_db, utcnow
 from ..core.permissions import (
     BUSINESS_ROLES,
     CONSULTANT,
@@ -112,11 +112,6 @@ def _manages_projects(db: Session, user_id: int) -> bool:
         ProjectMember.user_id == user_id, ProjectMember.project_role == PROJECT_MANAGER).limit(1)) is not None
 
 
-def _as_aware(dt):
-    # SQLite 读回来的时间不带时区；PostgreSQL 带。统一按 UTC 处理。
-    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)
-
-
 @router.post("/login", response_model=MeOut)
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     s = get_settings()
@@ -135,7 +130,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         raise HTTPException(401, LOGIN_FAILED)
 
     now = utcnow()
-    locked_until = _as_aware(user.locked_until)
+    locked_until = aware(user.locked_until)
     if locked_until and locked_until > now:
         metrics.LOGINS.labels("blocked").inc()
         audit.record(db, actor=user.username, action="auth.login", result="blocked", reason="locked")

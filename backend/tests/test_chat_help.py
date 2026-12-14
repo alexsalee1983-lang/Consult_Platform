@@ -86,6 +86,7 @@ def test_my_tasks_same_query_as_my_tasks_page():
     assert out["shown"] == len(out["tasks"]) <= 3
 
 
+# 结构守卫（A196 #1440 核对）：按源码文本断言是有意的（跨文件/跨语言契约），行为测试替代不了。
 def test_fix_covers_every_sign_check_kind():
     import inspect
     import re

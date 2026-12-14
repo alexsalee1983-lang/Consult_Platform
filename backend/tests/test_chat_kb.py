@@ -11,16 +11,13 @@ from app.core.db import SessionLocal
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
 from app.main import app
-from app.models import AuditLog, User
+from app.models import AuditLog
 from app.services import gateway
 
-from .conftest import create_user, logged_in_client
+from .conftest import create_user, logged_in_client, user_row
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 def _publish(title, body, *, layer="L2", product="SOC", doc_type="MTD", stage="设计", ref=None,

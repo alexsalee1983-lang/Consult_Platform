@@ -1,4 +1,5 @@
 // 六期 A194（#1438）：禁词扫描扩到整个 frontend/src，词表机读自 docs/术语表.md（C27 唯一词表）。
+// 结构守卫（A196 #1440 核对）：全仓禁词扫描；按源码文本断言是有意的，行为测试替代不了。
 // 解析方法与 backend/tests/test_glossary.py 的 load_glossary() 一致；范围“界面”“全仓”的禁用旧词都扫前端。
 // 只扫界面会显示的文字：测试文件、注释不扫；v4Terms.js 是禁词清单本身，不扫。
 import { test } from "node:test";

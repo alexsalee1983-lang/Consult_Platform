@@ -96,9 +96,6 @@ def listing(db: Session) -> dict[str, Any]:
     return {"month": _month(utcnow()), "summary": summarize(db), "history": history}
 
 
-@jobs.handler(JOB_KIND)
-def _job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: ARG001
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        run(db)
+@jobs.handler(JOB_KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: ARG001
+    run(db)

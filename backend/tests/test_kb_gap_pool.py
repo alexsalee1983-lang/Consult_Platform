@@ -212,7 +212,7 @@ def test_import_auto_manifest_needs_as_and_hands_csv_to_publish(tmp_path, monkey
         seen["dir"] = args.dir
         return 0
 
-    monkeypatch.setattr(cli, "kb_source_publish", fake_publish)
+    monkeypatch.setattr(cli.kb, "kb_source_publish", fake_publish)
     assert cli.main(["kb-acquire-import", str(b), "--auto-manifest", "--as", "kbadmin"]) == 0
     assert "测试来源" in seen["csv"] and seen["dir"] == str(b)
 

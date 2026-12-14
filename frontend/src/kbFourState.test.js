@@ -1,4 +1,5 @@
 // 六期 A178（X8）：存量界面知识四态统一为 可写 / 勉强 / 不能写 / 未定义；界面源码（注释除外）不出现 v4 禁用词。
+// 结构守卫（A196 #1440 核对）：全仓禁词扫描；按源码文本断言是有意的，行为测试替代不了。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";

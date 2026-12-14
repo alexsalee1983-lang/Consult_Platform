@@ -1,4 +1,5 @@
 // 六期 A179（设计稿 55-v3 B）：登录页品牌版——主标语、副标语、三个短标签、Logo 描画、节点网络；减少动效直接显示终态；表单不变
+// 结构守卫（A196 #1440 核对）：theme.css 减少动效样式断言，其余用例是渲染断言；按源码文本断言是有意的，行为测试替代不了。
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

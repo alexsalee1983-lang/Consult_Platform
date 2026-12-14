@@ -5,7 +5,7 @@ status：queued 已排队 / waiting_agent 已交给重写入口、等 Agent / do
 """
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, utcnow
@@ -23,3 +23,26 @@ class TaskReturn(Base):
     status: Mapped[str] = mapped_column(String(16), default="queued")
     job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TaskItem(Base):
+    """六期 A195（迁移 0102）：“我的任务”待办表，每人每个来源一行；payload 为该来源算出的待办（与界面所见同一口径，
+    不含资料原文），deps 为计算时读到的各表版本。读路径只查本表；依赖表有写入、跨天、设置变化或超过兜底时长的来源重算。"""
+    __tablename__ = "task_items"
+    __table_args__ = (UniqueConstraint("user_id", "source", name="uq_task_items_user_source"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(32))
+    payload: Mapped[str] = mapped_column(Text, default="[]")
+    deps: Mapped[str] = mapped_column(Text, default="{}")
+    stamp: Mapped[str] = mapped_column(String(40), default="")           # 北京日期 + 设置指纹
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TaskTableVersion(Base):
+    """六期 A195：各业务表的写入版本号（提交后加 1），判断哪些来源的待办过期。"""
+    __tablename__ = "task_table_versions"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    version: Mapped[int] = mapped_column(BigInteger, default=0)

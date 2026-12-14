@@ -13,7 +13,7 @@ from app.kb import importer
 from app.kb import review as rv
 from app.models import KbItem, User
 
-from .conftest import create_user
+from .conftest import user_row
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = ROOT / "knowledge" / "samples"
@@ -21,10 +21,7 @@ EVALSET = ROOT / "knowledge" / "eval" / "assembly_samples.yaml"
 PREFIX = "ae-"
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 def _evalset(prefix: str = PREFIX) -> dict:

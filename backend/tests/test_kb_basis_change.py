@@ -11,19 +11,16 @@ from app.core.db import SessionLocal
 from app.kb import basis_change as bc
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
-from app.models import AuditLog, KbItem, KbReview, KbVersion, User
+from app.models import AuditLog, KbItem, KbReview, KbVersion
 
-from .conftest import create_user
+from .conftest import user_row
 
 TAG = uuid.uuid4().hex[:6].upper()
 LAW = f"示范安全法{TAG}"
 STD = f"GB/T 9{TAG[:4]}"
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 @pytest.fixture(scope="module")
