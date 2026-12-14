@@ -298,12 +298,9 @@ def outcome(db: Session, month: str) -> dict[str, Any]:
             "history": plan.get("history", [])}
 
 
-@jobs.handler(JOB_KIND)
-def _job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: ARG001
-    from ..core.db import SessionLocal
-
+@jobs.handler(JOB_KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: ARG001
     day = date.fromisoformat(payload["today"]) if payload.get("today") else today()
     reason = payload.get("reason") if payload.get("reason") in REASONS else "monthly"
-    with SessionLocal() as db:
-        if due(db, day) is not None:         # 可重复执行：指纹没变就不再排
-            build(db, day, reason=reason)
+    if due(db, day) is not None:         # 可重复执行：指纹没变就不再排
+        build(db, day, reason=reason)

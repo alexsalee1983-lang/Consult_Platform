@@ -189,12 +189,9 @@ def enqueue_due(db: Session) -> int | None:
     return jobs.enqueue(db, JOB_KIND, created_by="platform", max_attempts=1)
 
 
-@jobs.handler(JOB_KIND)
-def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        run(db)
+@jobs.handler(JOB_KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> None:
+    run(db)
 
 
 def cards(db: Session) -> list[dict[str, Any]]:

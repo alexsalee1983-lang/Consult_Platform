@@ -208,9 +208,6 @@ def run_batch(db: Session, ids: list[int]) -> dict[str, int]:
     return counts
 
 
-@jobs.handler(JOB)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        run_batch(db, [int(x) for x in payload.get("version_ids", [])])
+@jobs.handler(JOB, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
+    run_batch(db, [int(x) for x in payload.get("version_ids", [])])

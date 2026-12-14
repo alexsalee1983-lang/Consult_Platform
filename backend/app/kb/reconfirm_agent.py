@@ -111,12 +111,9 @@ def run(db: Session, v: KbVersion) -> str:
     return "extended" if ok else "flagged"
 
 
-@jobs.handler(KIND)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        v = db.get(KbVersion, int(payload["version_id"]))
-        if v is not None:
-            run(db, v)
+@jobs.handler(KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
+    v = db.get(KbVersion, int(payload["version_id"]))
+    if v is not None:
+        run(db, v)
 

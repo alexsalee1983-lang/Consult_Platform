@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import SessionLocal
+from ..core.db import SessionLocal, aware
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import AuditLog, Job, User
 from ..services import jobs
@@ -178,7 +178,7 @@ def list_batches(db: Session, limit: int = LIST_LIMIT) -> list[Batch]:
             if job.status == jobs.DONE and row.result == "error":
                 b.status = "failed"
         out.append(b)
-    out.sort(key=lambda b: jobs._as_aware(b.created_at) or b.created_at, reverse=True)
+    out.sort(key=lambda b: aware(b.created_at) or b.created_at, reverse=True)
     return out[:limit]
 
 

@@ -124,9 +124,6 @@ def enqueue(db: Session) -> int | None:
     return jobs.enqueue(db, JOB, {}, created_by="platform", max_attempts=1)
 
 
-@jobs.handler(JOB)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        promote_due(db)
+@jobs.handler(JOB, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
+    promote_due(db)

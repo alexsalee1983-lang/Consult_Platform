@@ -353,9 +353,6 @@ def stats(db: Session) -> dict:
     return {**counts, "skip_rate": round(counts["skipped"] / done, 4) if done else 0.0}
 
 
-@jobs.handler(JOB_KIND)
-def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        run_week(db)
+@jobs.handler(JOB_KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> None:
+    run_week(db)

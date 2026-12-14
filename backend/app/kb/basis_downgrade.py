@@ -203,12 +203,9 @@ def redraft(db: Session, version_id: int, basis_doc_id: str) -> str:
     return "drafted"
 
 
-@jobs.handler(KIND)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        downgrade(db, list(payload.get("changes") or []), date.fromisoformat(payload["day"]), actor=ctx.created_by)
+@jobs.handler(KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
+    downgrade(db, list(payload.get("changes") or []), date.fromisoformat(payload["day"]), actor=ctx.created_by)
 
 
 @jobs.handler(REDRAFT_KIND)
