@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scoreTone } from "./colors.js";
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(SRC, p), "utf8");
@@ -75,12 +74,4 @@ test("CX5：项目代号、编辑器标题、筛选选中态不用琥珀", () =>
   assert.doesNotMatch(read("pages/Projects.jsx"), /fontWeight: 700, color: "var\(--amber\)" \}\}>\{p\.code\}/);
   assert.doesNotMatch(read("components/DocEditor.jsx"), /tags\.heading, color: "var\(--amber\)"/);
   assert.doesNotMatch(read("pages/Overview.jsx"), /onlyMine === v \? \{ borderColor: "var\(--amber\)"/);
-});
-
-test("LD27：态势分三档——<60 红、60～79 琥珀、≥80 绿，无分灰", () => {
-  assert.equal(scoreTone(null), "var(--tx3)");
-  assert.equal(scoreTone(59), "var(--crim)");
-  assert.equal(scoreTone(60), "var(--amber)");
-  assert.equal(scoreTone(79), "var(--amber)");
-  assert.equal(scoreTone(80), "var(--ok)");
 });

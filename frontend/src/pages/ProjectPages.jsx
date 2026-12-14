@@ -21,10 +21,6 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
-export function LocateLink({ code, node }) {
-  return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回驾驶舱并高亮这个节点">⌖ 驾驶舱</Link>;
-}
-
 // 页面（项目栏在左栏里，五期 A51）；交付件工作台挂在所属工序页（#1236 独立交付件页下线）
 export function ProjectLayout() {
   const { code } = useParams();

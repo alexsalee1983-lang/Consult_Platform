@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, LEGACY, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, worst } from "./navTree.js";
+import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, worst } from "./navTree.js";
 
 const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
 
 test("工序树：标准档 6 节点 18 子项，子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会与验证", () => {
-  const std = NODES.std;
+  const std = NODES.standard;
   assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = std.flatMap((n) => n[2]);
   assert.equal(kids.length, 18);
   assert.ok(kids.every(([, name]) => [...name].length <= 5));
   assert.equal(kids.find(([k]) => k === "n4-plan")[1], "方案与制度");
   assert.equal(new Set(kids.map((k) => k[0])).size, kids.length);
-  assert.deepEqual(NODES.lite.map((n) => n[0]), ["n0", "n1", "n2", "n5"]);
+  assert.deepEqual(Object.keys(NODES), ["standard", "deep"]);   // A193：轻量档不做（#1228 Q2），lite / std 键已删
   assert.ok(NODES.deep.some((n) => n[1] === "月度例会"));
   assert.deepEqual(NODES.deep[2][2].map((k) => k[1]), ["准备", "现场", "验证", "回收"]);
-  assert.equal(nodesOf(undefined), NODES.std);
+  assert.equal(nodesOf(undefined), NODES.standard);
+  assert.equal(nodesOf("lite"), NODES.standard);
   assert.deepEqual(MANAGE.map((m) => m[1]), ["交付管理", "交付设置"]);   // 示意 54 v4：项目管理只两项
   assert.deepEqual(DM_TABS.map((m) => m[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
   assert.deepEqual(CLOSE_STEPS.map((m) => m[1]), ["验收", "复盘", "归档", "处置"]);   // 收尾顺序：处置最后
@@ -42,10 +43,9 @@ test("节点灯取最要紧的子项；全未就绪为未就绪", () => {
 
 test("定位：新路由、旧路由、交付件工作台都落到对应节点或项目管理", () => {
   assert.deepEqual(locate("/project/BANK-A/n2-run"), { seg: "n2-run", node: "n2" });
-  assert.deepEqual(locate("/project/BANK-A/requirements"), { seg: "change", node: "" });
+  assert.deepEqual(locate("/project/BANK-A/change"), { seg: "change", node: "" });
   assert.deepEqual(locate("/project/BANK-A/deliverables/D4"), { seg: "docs", node: "" });
   assert.deepEqual(locate("/project/BANK-A"), { seg: "", node: "" });
-  assert.equal(LEGACY.pm, "plan");
 });
 
 test("页面标签：节点 › 子项、交付管理 › 页签、交付设置；不出现节点编号", () => {
@@ -53,8 +53,8 @@ test("页面标签：节点 › 子项、交付管理 › 页签、交付设置�
   assert.equal(stepName("plan"), "交付管理 › 计划与人日");
   assert.equal(stepName("exc"), "交付管理 › 异常处理");
   assert.equal(stepName("settings"), "交付设置");
-  for (const d of ["lite", "std", "deep"]) for (const [, , kids] of NODES[d]) for (const [seg] of kids) assert.doesNotMatch(stepName(seg, d), /[①-⑳]|D\d|n\d/);
-  assert.equal(stepName("n1-meet", "std", " · "), "启动会 · 会议");
+  for (const d of ["standard", "deep"]) for (const [, , kids] of NODES[d]) for (const [seg] of kids) assert.doesNotMatch(stepName(seg, d), /[①-⑳]|D\d|n\d/);
+  assert.equal(stepName("n1-meet", "standard", " · "), "启动会 · 会议");
   assert.equal(stepName("nope"), "");
 });
 
@@ -89,5 +89,4 @@ test("工作项 1236：独立交付件页下线，交付件工作台在所属工
   assert.equal(delivTo("BANK-A", "D2"), "/project/BANK-A/n2-prep?d=D2");
   assert.equal(delivTo("BANK-A", "D4"), "/project/BANK-A/n3-report?tab=wb");
   assert.equal(delivTo("GRID B", "X9"), "/project/GRID%20B/docs?d=X9");
-  assert.equal(LEGACY.survey, "n2-run");   // 调研助手全屏页并入 现场访谈 › 现场
 });

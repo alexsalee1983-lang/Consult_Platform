@@ -138,12 +138,12 @@ export const CASES = {
   ],
   KB_EXPERT: [
     {
-      id: "E1", title: "左栏无我的项目；我的专长页可达", anchors: ["/my-tasks", "/kb/bench?view=profile"],
+      id: "E1", title: "左栏无我的项目；我的专长页可达", anchors: ["/my-tasks", "/kb/card/practice?view=profile"],
       async run({ page, expect, open }) {
         await page.goto("/");
         await expect(side(page)).toContainText("知识中心");
         await expect(side(page)).not.toContainText("我的项目");
-        await open("/kb/bench?view=profile");
+        await open("/kb/card/practice?view=profile");
       },
     },
     {

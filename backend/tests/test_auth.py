@@ -209,7 +209,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/pages/1"),
     ("GET", "/api/projects/BANK-A/components/findings"),
     ("POST", "/api/projects/BANK-A/components/findings/F-01"),
-    ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/kb-line"),
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
@@ -378,7 +377,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/handovers/1/confirm"),
     ("POST", "/api/projects/BANK-A/gate-signoffs/D4"),
     ("GET", "/api/projects/BANK-A/gate-signoffs/D4/reminder"),
-    ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
     ("PUT", "/api/projects/BANK-A/profile"),

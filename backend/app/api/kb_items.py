@@ -112,6 +112,7 @@ class EditIn(BaseModel):
     ref_code: str | None = Field(default=None, max_length=100)
     ref_replaced_by: str | None = Field(default=None, max_length=200)
     effective_date: date | None = None
+    base_rev: int | None = None        # A199：上次读到的 rev，不一致返回 409
     review_date: date | None = None
 
 
@@ -171,6 +172,7 @@ class ReviewOut(BaseModel):
 
 class VersionOut(VersionBrief):
     doc_id: str
+    rev: int = 0                       # A199：草稿修订号，修改时作 base_rev 带回
     summary: str
     body: str
     applicability: str
@@ -271,7 +273,7 @@ def _version_out(db: Session, v: KbVersion, user: User) -> VersionOut:
                      **{k: getattr(v, k) for k in ("summary", "body", "applicability", "change_note", "source_type",
                                                    "source_detail", "ref_document", "ref_version", "ref_status",
                                                    "ref_code", "ref_replaced_by",
-                                                   "deid_status", "effective_date")})
+                                                   "deid_status", "effective_date")}, rev=v.rev or 0)
     if rv.is_knowledge_user(db, user):          # 审核信息只给知识侧角色
         out.self_review_allowed = rv.self_review_allowed(v)
         out.single_source = bool(v.single_source)
@@ -375,7 +377,8 @@ def get_version(version_id: int, db: Session = Depends(get_db), user: User = Dep
 @router.patch("/versions/{version_id}", response_model=VersionOut)
 def edit(version_id: int, body: EditIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:
-        v = rv.edit_draft(db, user, _version(db, version_id, user), body.model_dump(exclude_unset=True))
+        v = rv.edit_draft(db, user, _version(db, version_id, user), body.model_dump(exclude_unset=True, exclude={"base_rev"}),
+                          base_rev=body.base_rev)
     except rv.ReviewError as e:
         raise _err(e) from e
     return _version_out(db, v, user)

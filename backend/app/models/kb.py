@@ -139,6 +139,7 @@ class KbVersion(KbBase):
     # #1234 K2（知识区迁移 k0031）：待审超期阶段 0 / 1 已 3 个工作日未处理 / 2 已 7 天未处理升级业务负责人；
     # worker 按提交时间推进，离开待审或重新提交即按新提交时间重算
     remind_stage: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    rev: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # A199：草稿修订号，每次修改加 1
     # 单人发布（公开资料、KB_SINGLE_REVIEWER_PUBLIC 开启时作者本人审核后发布），其他知识专家补复审后清除
     single_review: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())
     # 自动发布（二期 B10）：platform = 平台核验发布的依据原文；空 = 人工审核。sample_state：抽检 pending / passed / failed

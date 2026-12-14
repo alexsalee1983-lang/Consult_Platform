@@ -59,10 +59,10 @@ test("草稿：存、取、过期、清除、退出全清", () => {
   clearLocalDraft("a", s);
   assert.equal(loadLocalDraft("a", 2, s), null);
   saveLocalDraft("b", "1", 1, s);
-  s.setItem("cp.editor", "new");
+  s.setItem("cp.other", "new");
   clearAllLocalDrafts(s);
   assert.equal(s.length, 1);
-  assert.equal(s.getItem("cp.editor"), "new");
+  assert.equal(s.getItem("cp.other"), "new");
 });
 
 test("站内跳转拦截判定", () => {

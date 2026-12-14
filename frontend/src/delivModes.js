@@ -1,6 +1,5 @@
 import { DELIV_STATUS } from "./api.js";
 // 四期 A26 交付件页四个模式：① 起草 ② 评审与修订 ③ 定稿签署 ④ 客户确认。模式由状态推出，不单独存。
-export const MODES = ["起草", "评审与修订", "定稿签署", "客户确认"];
 
 // d：交付件；so：签署状态（signoff）；rv：一键修订状态（revise，可缺）
 export function modeOf(d, so, rv) {

@@ -59,7 +59,7 @@ export default function AdvisorDrawer({ code = null }) {
     return () => window.removeEventListener(ADVISOR_OPEN, f);
   }, []);
 
-  useEffect(() => {      // 旧全屏对话地址、全局搜索“在顾问对话里问”带 openAdvisor 进来时自动打开抽屉（六期 A157 CS12、#1236）
+  useEffect(() => {      // 全局搜索“在顾问对话里问”带 openAdvisor 进来时自动打开抽屉（六期 A157 CS12、#1236）
     if (state?.openAdvisor) { setOpen(true); setDraft(state.ask || ""); }
   }, [state, key]);
 

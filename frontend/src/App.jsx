@@ -15,7 +15,7 @@ import Login from "./pages/Login.jsx";
 import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
-import { delivStep, delivTo, DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
+import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 
@@ -33,7 +33,6 @@ const Indicators = lazyPage(() => import("./pages/Indicators.jsx"));
 const QualityIncidents = lazyPage(() => import("./pages/QualityIncidents.jsx"));
 const MyTasks = lazyPage(() => import("./pages/MyTasks.jsx"));
 const KbCard = lazyPage(() => import("./pages/KbCard.jsx"));
-const LegacyKbPage = lazyPage(() => import("./pages/KbCard.jsx"), "LegacyKbPage");
 const Deliverable = lazyPage(() => import("./pages/Deliverable.jsx"));
 const KbBatches = lazyPage(() => import("./pages/KbBatches.jsx"));
 const KbIntake = lazyPage(() => import("./pages/KbIntake.jsx"));
@@ -68,7 +67,6 @@ const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日�
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
 // 六期 A189：#913 下线的旧入口（通知、书签里可能还存着）按角色回首页；其余未知地址出 404
-const RETIRED = ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage"];
 
 // 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
 function Shell() {
@@ -151,35 +149,6 @@ function Workbench({ code, dcode }) {
   );
 }
 
-// 六期 #1134 D34：旧地址转到“我的项目”页签时保留 ?focus= / ?id= 等参数，目标页才能定位到那一行
-function TabRedirect({ tab }) {
-  const { search } = useLocation();
-  const rest = search.replace(/^\?/, "");
-  return <Navigate to={`/projects?tab=${tab}${rest ? `&${rest}` : ""}`} replace />;
-}
-
-// 四期交付链的旧路由（任务箱、通知里存的链接）转到新路由，保留 ?筛选 与 #锚点
-function Legacy({ to }) {
-  const { code } = useParams();
-  const { search, hash } = useLocation();
-  return <Navigate to={`/project/${encodeURIComponent(code)}/${to}${search}${hash}`} replace />;
-}
-
-// #1236：独立交付件页下线，旧地址（通知、书签里存的）转到所属工序页的工作台，保留 ?from= 等参数
-export function DeliverableRedirect() {
-  const { code, dcode } = useParams();
-  const { search } = useLocation();
-  const to = delivTo(code, dcode);
-  const rest = search.replace(/^\?/, "");
-  return <Navigate to={`${to}${rest ? `&${rest}` : ""}`} replace />;
-}
-
-// #1236：全屏对话页下线，旧地址回到原页（项目里回驾驶舱）并打开右侧抽屉
-export function ChatRedirect() {
-  const { code } = useParams();
-  return <Navigate to={code ? `/project/${encodeURIComponent(code)}` : "/my-tasks"} state={{ openAdvisor: true }} replace />;
-}
-
 // 侧栏“交付件”入口（原名“交付件审阅”，负责人 2026-11-26 同意改名：页面已含起草、评审、签署、客户确认四模式）：先打开待签署的，其次起草中的，否则 D1
 export function DeliverableHome() {
   const { code } = useParams();
@@ -230,50 +199,33 @@ export default function App() {
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
             {STEP_SEGS.map((seg) => <Route key={seg} path={seg} element={<StepRoute seg={seg} />} />)}
-            {Object.entries(LEGACY).map(([from, to]) => <Route key={from} path={from} element={<Legacy to={to} />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
-            <Route path="deliverables/:dcode" element={<DeliverableRedirect />} />
             <Route path="*" element={<NotFound />} />
           </Route>
-          <Route path="/chat/:code" element={<ChatRedirect />} />
-          <Route path="/advisor" element={<ChatRedirect />} />
-          <Route path="/deletions" element={<TabRedirect tab="deletions" />} />
-          <Route path="/portfolio" element={<TabRedirect tab="overview" />} />
           <Route path="/indicators" element={<RequirePage page="indicators"><Indicators /></RequirePage>} />
           <Route path="/quality-incidents" element={<RequirePage page="quality"><QualityIncidents /></RequirePage>} />
           <Route path="/kb/intake" element={<KbIntake />} />
-          {/* 六期 #1234 K2 ④：单版本审阅、专家认可、槽位认可搬到 /kb/card/version|practice|signoff，旧地址带查询串跳过去 */}
-          <Route path="/kb/review" element={<RequirePage page="kbReview"><LegacyKbPage to="version" /></RequirePage>} />
-          <Route path="/kb/bench" element={<RequirePage page="kbReview"><LegacyKbPage to="practice" /></RequirePage>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
           <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
           <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGaps /></RequirePage>} />
-          <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequirePage page="kbBatches"><Ops><KbBatches /></Ops></RequirePage>} />
           <Route path="/kb/sources" element={<RequirePage page="kbSources"><Ops><KbSources /></Ops></RequirePage>} />
           <Route path="/kb/poison" element={<RequirePage page="kbPoison"><Ops><KbPoison /></Ops></RequirePage>} />
-          <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
           <Route path="/kb/ops/metrics" element={<RequirePage page="kbMetrics"><Ops><KbOpsMetrics /></Ops></RequirePage>} />
-          <Route path="/kb/signoff" element={<RequirePage page="kbReview"><LegacyKbPage to="signoff" /></RequirePage>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
-        <Route path="/settings/templates" element={<Navigate to="/settings/rules?tab=tpl" replace />} />   {/* #1150 D20：并入规则与阈值 › 公司模板 */}
         <Route path="/audit" element={<RequirePage page="audit"><AuditTabs><Audit /></AuditTabs></RequirePage>} />
         <Route path="/audit/deletion-records" element={<RequirePage page="audit"><AuditTabs><AuditDeletions /></AuditTabs></RequirePage>} />
-        <Route path="/audit/chain" element={<HomeRedirect />} />{/* #1236：只读哈希链页下线；A189（N-10）按角色回首页，审计员落审计日志 */}
         <Route path="/audit/deletions" element={<RequirePage page="audit"><Deletions readOnly /></RequirePage>} />
-        <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<RequirePage page="platform"><Admin><Users /></Admin></RequirePage>} />
         <Route path="/admin/models" element={<RequirePage page="platform"><Admin><Models /></Admin></RequirePage>} />
         <Route path="/admin/runtime-config" element={<RequirePage page="platform"><Admin><RuntimeConfig /></Admin></RequirePage>} />
         <Route path="/admin/status" element={<RequirePage page="platform"><Admin><AdminStatus /></Admin></RequirePage>} />
-        <Route path="/admin/storage" element={<Navigate to="/admin/status" replace />} />{/* #1236：模板文件与备份并入平台状态 */}
         <Route path={PASSWORD_PATH} element={<Password />} />
-        {RETIRED.map((p) => <Route key={p} path={p} element={<HomeRedirect />} />)}
         <Route path="*" element={<NotFound />} />{/* 六期 A189（N-08）：未知地址出 404，不再静默回首页 */}
       </Route>
       </Routes>

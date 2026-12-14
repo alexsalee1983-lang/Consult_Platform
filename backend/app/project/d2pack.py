@@ -28,7 +28,7 @@ from ..models.survey import D2Basis, SurveyQuestion
 from ..services import guard
 from . import agenda, intake, survey
 from . import deliverables as dsvc
-from ..core.errors import ServiceError
+from ..core.errors import ServiceError, check_rev
 
 PLATFORM = "platform"
 TITLES = ("资料清单", "客户自评", "现场访谈")
@@ -64,7 +64,7 @@ def get_basis(db: Session, project: Project) -> D2Basis | None:
 
 
 def basis_dict(b: D2Basis | None) -> dict[str, Any]:
-    return {"focus": b.focus if b else "", "exclude": b.exclude if b else "",
+    return {"rev": (b.rev or 0) if b else 0, "focus": b.focus if b else "", "exclude": b.exclude if b else "",
             "interviewees": dict(b.interviewees or {}) if b else {}}
 
 
@@ -85,7 +85,7 @@ def effective_basis(db: Session, project: Project) -> dict[str, Any]:
 
 
 def save_basis(db: Session, user: User, project: Project, focus: str, exclude: str,
-               interviewees: dict[str, str]) -> D2Basis:
+               interviewees: dict[str, str], base_rev: int | None = None) -> D2Basis:
     """保存生成依据；D1 已签、D2 未签署时立即按新依据重新生成。"""
     focus, exclude = (focus or "").strip(), (exclude or "").strip()
     names = {str(k).strip(): str(v).strip() for k, v in (interviewees or {}).items() if str(k).strip() and str(v).strip()}
@@ -105,7 +105,9 @@ def save_basis(db: Session, user: User, project: Project, focus: str, exclude: s
                      reason="guard", categories=sorted({f.kind for f in result.findings}))
         raise D2Error(422, f"{result.summary()}，没有保存")
     b = get_basis(db, project) or D2Basis(project_id=project.id)
+    check_rev("生成依据", b.rev or 0, base_rev)   # A199
     b.focus, b.exclude, b.interviewees = focus, exclude, names
+    b.rev = (b.rev or 0) + 1
     b.updated_by, b.updated_at = user.username, utcnow()
     db.add(b)
     db.commit()
