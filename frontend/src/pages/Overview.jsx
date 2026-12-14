@@ -75,7 +75,7 @@ export default function Overview({ code, focus }) {
     track("desk", () => api.analysisDesk(code), put("desk"));
     track("orders", () => api.changeOrders(code), (r) => put("orders")(r.items));   // A73
     track("revs", () => api.revisionInstructions(code), put("revs"));
-    track("box", () => api.myTasks(), (r) => { if (live) { setBox(r.tasks); put("tasks")(r.tasks); } });   // 六期 F2：本项目待办 · 逾期，与我的任务同口径
+    track("box", () => api.myTasks({ brief: true }), (r) => { if (live) { setBox(r.tasks); put("tasks")(r.tasks); } });   // 六期 F2：本项目待办 · 逾期，与我的任务同口径
     return () => { live = false; };
   }, [code, tick, track]);
   const close = useCallback(() => setDrawer(null), []);

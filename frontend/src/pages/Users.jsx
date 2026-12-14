@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
+import { batchSummary, runBatch } from "../listTools.js";
 import { fmtTime } from "../localDate.js";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
@@ -176,12 +179,21 @@ const CONFIRM = {
   "reset-totp": (u) => `为 ${u.display_name}（${u.username}）重置动态码？原手机上的动态码立即失效，账号会退出登录。`,
 };
 
+const FILTER_KEYS = ["q", "role", "status"];   // 六期 A200：筛选进地址，可存成视图
+
 export default function Users() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState(null);   // null = 加载中；[] = 真没有（A158）
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState({ q: "", role: "", status: "" });
+  const [params, setParams] = useSearchParams();
+  const filter = { q: params.get("q") || "", role: params.get("role") || "", status: params.get("status") || "" };
+  const setFilter = (k, v) => {      // 改筛选 replace（A187）
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v); else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const [batchMsg, setBatchMsg] = useState("");
   const [creating, setCreating] = useState(false);
   const [cred, setCred] = useState(null);
   const [editing, setEditing] = useState(null);   // { username, roles }
@@ -192,6 +204,8 @@ export default function Users() {
     .catch((e) => setLoadError(e.message)), []);
   const retry = () => { setLoadError(""); setUsers(null); load(); };
   const shown = (users || []).filter((u) => matches(u, filter));
+  const pickable = shown.filter((u) => u.username !== me?.username && !u.roles.includes(AUDITOR)).map((u) => u.username);
+  const sel = useSelection(pickable);
   useEffect(() => { load(); }, [load]);
 
   async function act(u, action) {
@@ -208,6 +222,21 @@ export default function Users() {
     } finally {
       setBusy("");
     }
+  }
+
+  // 六期 A200 批量停用 / 启用：只对勾选且状态需要变的账号逐个调用，一次确认；自己和审计员不可选
+  async function batch(action) {
+    const verb = action === "disable" ? "停用" : "启用";
+    const todo = (users || []).filter((u) => sel.picked.has(u.username) && u.is_active === (action === "disable"));
+    if (!todo.length) { setBatchMsg(`所选账号都已${verb}`); return; }
+    if (action === "disable" && !(await askConfirm(`停用所选 ${todo.length} 个账号？这些账号会立即退出登录，之后无法登录。`))) return;
+    setBusy(`batch:${action}`);
+    setBatchMsg("");
+    const res = await runBatch(todo, (u) => api.userAction(u.username, action));
+    setBatchMsg(batchSummary(verb, res, (u) => u.username));
+    setBusy("");
+    sel.clear();
+    await load();
   }
 
   async function saveRoles() {
@@ -241,15 +270,16 @@ export default function Users() {
           你不能修改自己的角色或停用自己。给人加角色（含新建用户时选的角色）会出业务负责人审批卡，批准后才生效；减角色立即生效。所有操作都写入审计日志。
         </div>
         {error && <div className="err" role="alert">{error}</div>}
+        <ListBar page="users" keys={FILTER_KEYS} />
         {users?.length > 0 && (
           <div className="row wrap">
             <input aria-label="按姓名或用户名筛选" placeholder="按姓名或用户名筛选" value={filter.q}
-              onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} />
-            <select aria-label="按角色筛选" value={filter.role} onChange={(e) => setFilter((f) => ({ ...f, role: e.target.value }))}>
+              onChange={(e) => setFilter("q", e.target.value)} />
+            <select aria-label="按角色筛选" value={filter.role} onChange={(e) => setFilter("role", e.target.value)}>
               <option value="">全部角色</option>
               {[...BUSINESS, SYS_ADMIN, AUDITOR].map((r) => <option key={r} value={r}>{ROLE_NAMES[r]}</option>)}
             </select>
-            <select aria-label="按状态筛选" value={filter.status} onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value }))}>
+            <select aria-label="按状态筛选" value={filter.status} onChange={(e) => setFilter("status", e.target.value)}>
               {STATUS_FILTER.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
             <span className="sub">共 {users.length} 人{shown.length !== users.length && `，筛出 ${shown.length} 人`}</span>
@@ -264,10 +294,14 @@ export default function Users() {
         {!users && !loadError && <Loading />}
         {users?.length === 0 && <EmptyState title="还没有用户">点右上角“＋ 新建用户”建第一个账号。</EmptyState>}
         {users?.length > 0 && shown.length === 0 && <EmptyState title="没有符合筛选条件的用户">换个姓名、角色或状态再试。</EmptyState>}
+        <BatchBar sel={sel} msg={batchMsg}>
+          <button type="button" className="u-btn sm" disabled={busy.startsWith("batch:")} onClick={() => batch("disable")}>批量停用</button>
+          <button type="button" className="u-btn sm" disabled={busy.startsWith("batch:")} onClick={() => batch("enable")}>批量启用</button>
+        </BatchBar>
         {shown.length > 0 && <div className="tbl-wrap">
           <table className="tbl">
             <thead>
-              <tr><th>用户名</th><th>姓名</th><th>系统角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
+              <tr><th className="pick"><PickAll sel={sel} label="全选可操作的账号" /></th><th>用户名</th><th>姓名</th><th>系统角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
             </thead>
             <tbody>
               {shown.map((u) => {
@@ -279,6 +313,7 @@ export default function Users() {
                 const isEditing = editing?.username === u.username;
                 return [
                   <tr key={u.username}>
+                    <td className="pick">{!locked && <PickOne sel={sel} k={u.username} label={`选择 ${u.username}`} />}</td>
                     <td className="mono">{u.username}{self && <span className="sub">（我）</span>}</td>
                     <td>{u.display_name}</td>
                     <td>
@@ -305,7 +340,7 @@ export default function Users() {
                   </tr>,
                   isEditing && (
                     <tr key={`${u.username}-roles`}>
-                      <td colSpan={6} className="bg-s2">
+                      <td colSpan={7} className="bg-s2">
                         <div className="col g8 py-1">
                           <RolePicker value={editing.roles} onChange={(roles) => setEditing((x) => ({ ...x, roles }))} idPrefix={`edit-${u.username}`} />
                           <div className="row">
