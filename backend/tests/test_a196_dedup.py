@@ -58,3 +58,59 @@ def test_uncaught_service_error_returns_its_status_not_500() -> None:
 def test_main_app_registers_service_error_handler() -> None:
     from app.main import app
     assert ServiceError in app.exception_handlers
+
+
+def test_no_local_is_manager_copies_left() -> None:
+    """结构守卫（CQ-05）：项目经理判断只在 core/permissions.is_manager 一份，各模块不再自写 _is_manager。"""
+    left = [f"{p.relative_to(APP)}" for p in APP.rglob("*.py")
+            for node in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+            if isinstance(node, ast.FunctionDef) and node.name == "_is_manager"]
+    assert left == []
+
+
+def test_require_manager_audits_and_raises_given_error() -> None:
+    import pytest
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.core.permissions import is_manager, require_manager
+    from app.models import AuditLog, User
+
+    from .conftest import create_user
+    from .test_runs import _new_project
+
+    code = _new_project()
+    pm, member = create_user(("consultant",), {code: "manager"}), create_user(("consultant",), {code: "member"})
+    with SessionLocal() as db:
+        from app.models import Project
+        p = db.scalar(select(Project).where(Project.code == code))
+        u_pm = db.scalar(select(User).where(User.username == pm[0]))
+        u_m = db.scalar(select(User).where(User.username == member[0]))
+        assert is_manager(db, p, u_pm) and not is_manager(db, p, u_m)
+        require_manager(db, u_pm, p, "不会抛", err=CardError, action="run.start")   # 项目经理放行、不记审计
+        with pytest.raises(CardError) as e:
+            require_manager(db, u_m, p, "只有项目经理能做", err=CardError, action="run.start", commit=True)
+        assert (e.value.status, e.value.detail) == (403, "只有项目经理能做")
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "run.start")).all()
+        assert [(r.actor, r.result) for r in rows] == [(member[0], "denied")]
+
+
+def test_run_start_by_member_now_audited() -> None:
+    """api/runs 原先拒绝成员重跑不记审计，统一后记 denied（CQ-05 统一审计）。"""
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.main import app
+    from app.models import AuditLog
+
+    from .conftest import create_user, logged_in_client
+    from .test_runs import _new_project
+
+    code = _new_project()
+    account = create_user(("consultant",), {code: "member"})
+    with logged_in_client(app, account) as c:
+        assert c.post(f"/api/projects/{code}/runs").status_code == 403
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "run.start")).all()
+        assert [(r.result, r.actor) for r in rows] == [("denied", account[0])]

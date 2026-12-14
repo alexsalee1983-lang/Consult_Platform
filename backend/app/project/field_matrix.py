@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.permissions import PROJECT_MANAGER, membership
+from ..core.permissions import is_manager
 from ..models import Meeting, Project, User
 from ..services import guard
 from . import key_persons as kp
@@ -58,11 +58,6 @@ class FieldError(ServiceError):
     pass
 
 
-def _is_manager(db: Session, p: Project, user: User) -> bool:
-    m = membership(db, p.id, user.id)
-    return m is not None and m.project_role == PROJECT_MANAGER
-
-
 def _current(db: Session, p: Project) -> dict[str, str]:
     rows: dict[str, int] = {s: n for s, n in db.execute(select(Meeting.status, func.count()).where(Meeting.project_id == p.id,
                                                                       Meeting.kind != mt.D3_KIND)
@@ -77,7 +72,7 @@ def _current(db: Session, p: Project) -> dict[str, str]:
 
 
 def matrix(db: Session, p: Project, user: User) -> dict:
-    manager = _is_manager(db, p, user)
+    manager = is_manager(db, p, user)
     cur = _current(db, p)
     return {"manager": manager, "fields": [
         {"key": f.key, "label": f.label, "mode": f.mode, "mode_name": MODE_NAMES[f.mode], "rule": f.rule,
@@ -97,7 +92,7 @@ def update(db: Session, p: Project, user: User, changes: dict[str, object]) -> P
     elsewhere = [BY_KEY[k] for k in changes if k not in PATCHABLE]
     if elsewhere:
         raise FieldError(422, "、".join(f.label for f in elsewhere) + "在各自的页面维护：" + elsewhere[0].rule)
-    if not _is_manager(db, p, user):
+    if not is_manager(db, p, user):
         audit.record(db, actor=user.username, action="project.field_edit", result="blocked", project_code=p.code,
                      reason="not_manager", fields=sorted(changes))
         raise FieldError(403, "只有本项目的项目经理能改项目主数据")

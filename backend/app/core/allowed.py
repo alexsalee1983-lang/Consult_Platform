@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from sqlalchemy.orm import Session
 
 from ..models import Project, User
-from .permissions import PROJECT_MANAGER, membership
+from .permissions import is_manager
 
 
 def pack(checks: Mapping[str, str | None]) -> dict:
@@ -24,5 +24,4 @@ def pack(checks: Mapping[str, str | None]) -> dict:
 
 def not_manager(db: Session, project: Project, user: User, reason: str) -> str | None:
     """不是本项目项目经理时返回 reason。"""
-    m = membership(db, project.id, user.id)
-    return None if m is not None and m.project_role == PROJECT_MANAGER else reason
+    return None if is_manager(db, project, user) else reason

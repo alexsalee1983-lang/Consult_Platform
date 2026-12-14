@@ -31,6 +31,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
+from ..core.permissions import is_manager
 from ..core.db import utcnow
 from ..models import Confirmation, Deliverable, Finding, Meeting, MeetingItem, Project, User
 from ..services import guard
@@ -399,7 +400,7 @@ def _customize(db: Session, user: User, project: Project, text: str) -> int:
 def confirm(db: Session, user: User, project: Project) -> dict[str, Any]:
     action = "d4.midterm_confirm"
     m = _get_open(db, project)
-    if not requirements._is_manager(db, project, user):
+    if not is_manager(db, project, user):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
                      meeting=m.id, reason="not_manager")
         db.commit()

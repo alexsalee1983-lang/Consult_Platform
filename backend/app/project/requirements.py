@@ -29,7 +29,6 @@ from sqlalchemy.orm import Session
 
 from ..core import allowed, audit
 from ..core.db import utcnow
-from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
 from ..services import guard
 from . import bulk, comments, confirmations, customizations, loops
@@ -83,11 +82,6 @@ def list_change_orders(db: Session, project: Project) -> list[ChangeOrder]:
 def get_change_order(db: Session, project: Project, oid: int) -> ChangeOrder | None:
     o = db.get(ChangeOrder, oid)
     return o if o is not None and o.project_id == project.id else None
-
-
-def _is_manager(db: Session, project: Project, user: User) -> bool:
-    m = membership(db, project.id, user.id)
-    return m is not None and m.project_role == PROJECT_MANAGER
 
 
 DECIDE_STATES = {"confirm": ("draft",), "clarify": ("draft",), "adjust": ("draft",), "formal": ("draft",),

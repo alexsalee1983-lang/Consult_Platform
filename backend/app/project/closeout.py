@@ -37,7 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
+from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, require_manager, roles_of
 from ..models import AuditLog, Confirmation, Customization, Deliverable, DeliverableSection, Project, User
 from ..services import guard
 from . import retention
@@ -317,12 +317,7 @@ def retro_info(p: Project) -> dict:
 
 
 def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
-    m = membership(db, p.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
-                     reason="not_manager")
-        db.commit()
-        raise CloseoutError(403, "只有本项目的项目经理能做结项复盘")
+    require_manager(db, user, p, "只有本项目的项目经理能做结项复盘", err=CloseoutError, action=action, commit=True)
     if p.deleted_at is not None:
         raise CloseoutError(409, "项目资料已删除")
     if p.retro_state:

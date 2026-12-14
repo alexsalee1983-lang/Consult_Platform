@@ -44,7 +44,7 @@ from ..agents import call
 from ..core import allowed, audit
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
-from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
+from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, require_manager, roles_of
 from ..models import Confirmation, ContractCard, Project, ProjectAuthorization, ProjectMember, User
 from ..services import gateway, guard, jobs, storage
 from . import bulk, contract_plan, evidence
@@ -458,12 +458,7 @@ def meeting_updates(db: Session, p: Project) -> list[dict]:
 # ---- 权限 ----
 
 def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
-    m = membership(db, p.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
-                     reason="not_manager")
-        db.commit()
-        raise IntakeError(403, "只有本项目的项目经理能维护合同要点卡和授权台账")
+    require_manager(db, user, p, "只有本项目的项目经理能维护合同要点卡和授权台账", err=IntakeError, action=action, commit=True)
 
 
 def _lock(db: Session, p: Project) -> None:

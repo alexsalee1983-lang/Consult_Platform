@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..core.permissions import PROJECT_MANAGER, membership
+from ..core.permissions import is_manager, require_manager
 from ..kb import deid
 from ..kb import refs as kb_refs_svc
 from ..models import Project, User
@@ -114,11 +114,6 @@ def card_problems(text: str) -> list[str]:
     return [k for k, _ in CARD_RULES if k in found]
 
 
-def _is_manager(db: Session, user: User, project: Project) -> bool:
-    m = membership(db, project.id, user.id)
-    return m is not None and m.project_role == PROJECT_MANAGER
-
-
 def _require_strict(db: Session, user: User, project: Project, action: str) -> None:
     if project.tier != "strict":
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
@@ -127,10 +122,7 @@ def _require_strict(db: Session, user: User, project: Project, action: str) -> N
 
 
 def _require_manager(db: Session, user: User, project: Project, action: str, what: str) -> None:
-    if not _is_manager(db, user, project):
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
-                     reason="not_manager")
-        raise CardError(403, f"只有本项目的项目经理能{what}")
+    require_manager(db, user, project, f"只有本项目的项目经理能{what}", err=CardError, action=action)
 
 
 def _clean_ref(db: Session, user: User, project: Project, action: str, ref: str, what: str) -> str:
@@ -393,7 +385,7 @@ def get_card(db: Session, project: Project, code: str) -> SummaryCard | None:
 def withdraw_card(db: Session, user: User, project: Project, card: SummaryCard) -> SummaryCard:
     """撤下单张卡（上传者或项目经理）：内容清空，编号保留。"""
     action = "project.summary_card.withdraw"
-    if card.uploaded_by != user.username and not _is_manager(db, user, project):
+    if card.uploaded_by != user.username and not is_manager(db, project, user):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
                      card=card.code, reason="not_uploader_or_manager")
         raise CardError(403, "只有上传者或项目经理能撤下摘要卡")

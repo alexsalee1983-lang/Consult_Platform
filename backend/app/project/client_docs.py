@@ -23,7 +23,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.permissions import PROJECT_MANAGER, membership
+from ..core.permissions import require_manager
 from ..models import ClientSignProof, Deliverable, Project, User
 from ..services import guard
 from . import confirmations, word_return
@@ -207,12 +207,7 @@ def delete_for_project(db: Session, project_id: int) -> int:
 # ---- 3. 项目暂停 / 恢复 ----
 
 def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
-    m = membership(db, p.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
-                     reason="not_manager")
-        db.commit()
-        raise ClientDocError(403, "只有本项目的项目经理能暂停或恢复项目")
+    require_manager(db, user, p, "只有本项目的项目经理能暂停或恢复项目", err=ClientDocError, action=action, commit=True)
 
 
 def pause(db: Session, user: User, p: Project, reason: str, today: date | None = None) -> Project:

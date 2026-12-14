@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import PROJECT_MANAGER, membership, project_for_member, require_business
+from ..core.permissions import project_for_member, require_business, require_manager
 from ..models import Agent, AgentRun, Project, User
 from ..products import config
 from ..project import runs as svc
@@ -86,9 +86,7 @@ def _run(db: Session, code: str, rid: int, user: User) -> tuple:
 
 
 def _require_manager(db: Session, project: Project, user: User) -> None:
-    m = membership(db, project.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        raise HTTPException(403, "只有项目经理能重跑或暂停交付链，项目成员只读")
+    require_manager(db, user, project, "只有项目经理能重跑或暂停交付链，项目成员只读", action="run.start")
 
 
 @router.post("/{code}/runs", response_model=RunOut, status_code=202)

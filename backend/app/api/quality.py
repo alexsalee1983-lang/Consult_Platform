@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import project_for_member, require_business
+from ..core.permissions import is_manager, project_for_member, require_business
 from ..models import Project, QualityReview, ReviewWaiver, SignOff, User
 from ..project import ask_now, basis_lock, card_model
 from ..project import confirmations as conf_svc
@@ -354,13 +354,13 @@ def gate_sign(code: str, phase: int, body: CommentIn, db: Session = Depends(get_
 @router.get("/{code}/deliverables/{dcode}/basis")
 def basis_state(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p, d = _load(db, code, dcode, user)
-    return {**basis_lock.state(db, p, d), "is_manager": svc._is_manager(db, p, user)}
+    return {**basis_lock.state(db, p, d), "is_manager": is_manager(db, p, user)}
 
 
 @router.post("/{code}/deliverables/{dcode}/correction", status_code=201)
 def correction_start(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p, d = _load(db, code, dcode, user)
-    if not svc._is_manager(db, p, user):
+    if not is_manager(db, p, user):
         raise HTTPException(403, "只有项目经理能生成更正版 / 增量版")
     try:
         out = basis_lock.start(db, user, p, d)
@@ -415,7 +415,7 @@ def reopen(code: str, dcode: str, body: ReopenIn, db: Session = Depends(get_db),
            user: User = Depends(current_user)) -> dict:
     """issue 1233（54-v4 M.reopen）：已完成的工序页重新打开 = 已签署的交付件回到起草（v+1 草稿），原因必填，只有项目经理。"""
     p, d = _load(db, code, dcode, user)
-    if not svc._is_manager(db, p, user):
+    if not is_manager(db, p, user):
         raise HTTPException(403, "只有项目经理能重新打开")
     reason = body.reason.strip()
     if len(reason) < 2:

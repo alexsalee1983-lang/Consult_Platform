@@ -65,7 +65,7 @@ from ..core import allowed, audit
 from ..kb import refs as kb_refs_svc
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
-from ..core.permissions import KNOWLEDGE_EXPERT, PROJECT_MANAGER, membership, roles_of
+from ..core.permissions import KNOWLEDGE_EXPERT, PROJECT_MANAGER, is_manager, membership, roles_of
 from ..models import (AgentRun, AgentRunStep, Deliverable, KbVersion, Project, ProjectMember, QualityReview,
                       ReviewWaiver, SignOff, User)
 from ..products import config
@@ -189,11 +189,6 @@ def _snapshot(d: Deliverable) -> dict:
 
 
 snapshot = _snapshot
-
-
-def _is_manager(db: Session, project: Project, user: User) -> bool:
-    m = membership(db, project.id, user.id)
-    return m is not None and m.project_role == PROJECT_MANAGER
 
 
 def _refuse(db: Session, user: User, project: Project, d: Deliverable, action: str, reason: str,
@@ -911,7 +906,7 @@ def separation_conflict(db: Session, project: Project, d: Deliverable, username:
 
 def reviewable_sections(db: Session, project: Project, d: Deliverable, user: User) -> list[dict]:
     """本人现在可以复核、且有项目经理等着复核才能签的章（界面只给相关的人看）。"""
-    if separation_exempt(d) or d.status == "signed" or not _is_manager(db, project, user):
+    if separation_exempt(d) or d.status == "signed" or not is_manager(db, project, user):
         return []
     reviews, managers = section_reviews(db, d), _manager_names(db, project)
     out = []
@@ -931,7 +926,7 @@ def review_section(db: Session, user: User, project: Project, d: Deliverable, se
     """五期 A83：项目经理复核某章当前版本（看过修订痕迹后点“复核通过”）。不能复核自己写的当前版本；
     version 须等于该章当前版本（防止看的是旧版）；同一人同一版本重复复核返回原记录。"""
     action = "deliverable.section_review"
-    if not _is_manager(db, project, user):
+    if not is_manager(db, project, user):
         _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能复核")
     _lock_deliverable(db, d)
     if d.status == "signed":
@@ -1055,7 +1050,7 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     """项目经理签署。"""
     action = "deliverable.sign"
     comment = _comment(comment)
-    if not _is_manager(db, project, user):
+    if not is_manager(db, project, user):
         _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能签署")
     why = separation_conflict(db, project, d, user.username)
     if why:
@@ -1133,7 +1128,7 @@ def merged_check(db: Session, d: Deliverable) -> list[str]:
 def sign_merged(db: Session, user: User, project: Project, d: Deliverable, trigger: str = MERGED) -> SignOff:
     """项目经理一步完成提交与签署（D3 门禁 0 问题）。提交、签署各记一条审计，带 trigger。"""
     action = "deliverable.sign"
-    if not _is_manager(db, project, user):
+    if not is_manager(db, project, user):
         _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能签署")
     reasons = merged_check(db, d)
     if reasons:
@@ -1305,7 +1300,7 @@ def send_back(db: Session, user: User, project: Project, d: Deliverable, comment
     comment = _comment(comment)
     if not comment:
         raise QualityError(422, "退回要写理由")
-    if not _is_manager(db, project, user):
+    if not is_manager(db, project, user):
         _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能退回")
     _lock_deliverable(db, d)
     if d.status != "review":
@@ -1331,7 +1326,7 @@ def waive(db: Session, user: User, project: Project, d: Deliverable, r: QualityR
         raise QualityError(422, "驳回要写理由")
     if len("".join(reason.split())) < MIN_WAIVE_REASON:
         raise QualityError(422, f"驳回理由至少 {MIN_WAIVE_REASON} 个字，写明为什么可以不改")
-    if not _is_manager(db, project, user):
+    if not is_manager(db, project, user):
         _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能驳回阻断问题")
     _lock_deliverable(db, d)
     if d.status == "signed":

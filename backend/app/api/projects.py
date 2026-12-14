@@ -22,6 +22,7 @@ from ..core import allowed, audit
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import (
+    require_manager,
     BUSINESS_ROLES,
     PROJECT_LEAD,
     PROJECT_MANAGER,
@@ -418,11 +419,7 @@ def _members(db: Session, p: Project) -> list[MemberOut]:
 
 
 def _require_manager(db: Session, p: Project, user: User) -> None:
-    m = membership(db, p.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        audit.record(db, actor=user.username, action="project.member", result="blocked", project_code=p.code,
-                     reason="not_manager")
-        raise HTTPException(403, "只有本项目的项目经理能调整成员")
+    require_manager(db, user, p, "只有本项目的项目经理能调整成员", action="project.member", result="blocked")
 
 
 def _managers(db: Session, p: Project) -> int:
