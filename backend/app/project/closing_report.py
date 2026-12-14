@@ -5,12 +5,12 @@
 - 结论先行；要点只取客户确认版：D4 已签署才取发现表要点（briefing._finding_lines，只取顾问确认过的发现），
   方案 D5 / D7 已签署（⑰ 方案评审后定稿签字）才取真源要点；没签署的列在 missing，不进汇报。
 - 时长定页数：每 PAGE_MINUTES 分钟一页（MIN_PAGES～MAX_PAGES），要点按页数截取（每页 LINES_PER_PAGE 行）。
-- 报告与汇报 Agent（report-writer）经 agents/call.py 写一句话结论与预判问答（模型只经网关）；没接模型时结论由程序
+- 报告与客户沟通 Agent（report-writer）经 agents/call.py 写一句话结论与预判问答（模型只经网关）；没接模型时结论由程序
   按计数拼、问答留空。要点、结论、问答里含回避话题的整行剔除，只报剔除条数。
 - 写入 D8：按固定四章（结论 / 差距分析要点 / 方案与路线图要点 / 备用页：预判问答）建大纲并逐章写新版本
   （deliverables.write_section：机密级检测、签署后拒写照旧）；D8 已有别的大纲且有正文时 409，不覆盖。
   导出 PPT 走现有导出约定 `GET /api/projects/{code}/deliverables/D8/export?format=pptx`（汇报对象与时长写在讲稿备注）。
-- 资质边界：只写差距分析、符合性初判、整改建议。严格档不在平台起草（422）。
+- 资质边界：只写差距分析、符合性初判、整改建议。严格保护不在平台起草（422）。
 审计只记页数、条数、剔除数、长度，不记汇报对象、回避话题、要点和问答原文。
 """
 from __future__ import annotations
@@ -163,7 +163,7 @@ def view(db: Session, project: Project) -> dict:
 def draft(db: Session, user: User, project: Project, audience: str, minutes: int, avoid: list[str]) -> dict:
     action = "closing_report.draft"
     if project.tier == "strict":
-        raise ClosingError(422, "严格档项目的结项汇报在客户现场完成，平台不起草")
+        raise ClosingError(422, "严格保护项目的结项汇报在客户现场完成，平台不起草")
     topics = _norm(avoid)
     audience = " ".join(audience.split())
     _check(db, user, project, "\n".join([audience, *topics]), action)
@@ -212,7 +212,7 @@ def write(db: Session, user: User, project: Project, audience: str, minutes: int
     """写入 D8：要点由服务端重新取（不信客户端），结论与问答由人核过后提交；含回避话题的行再剔一次。"""
     action = "closing_report.write"
     if project.tier == "strict":
-        raise ClosingError(422, "严格档项目的结项汇报在客户现场完成，平台不起草")
+        raise ClosingError(422, "严格保护项目的结项汇报在客户现场完成，平台不起草")
     topics = _norm(avoid)
     gap, plan, _ = sources(db, project)
     if not gap and not plan:

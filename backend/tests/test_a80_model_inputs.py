@@ -72,7 +72,7 @@ def test_strict_project_card_has_no_contract_lines() -> None:
     _checked_card(code, {"scope": {"value": "SOC 监测流程设计", "state": "verified", "source": "手填"}})
     with SessionLocal() as db:
         card = runtime.project_card(db, db.merge(user), "solution-designer", code)
-    assert "严格档" in card and "合同范围" not in card and "SOC 监测流程设计" not in card
+    assert "严格保护" in card and "合同范围" not in card and "SOC 监测流程设计" not in card
 
 
 # ---- 第 3 条：答案池进 D3 ----

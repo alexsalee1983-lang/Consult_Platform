@@ -9,7 +9,7 @@ GET /api/audit/export  按当前筛选导出 CSV（字段同列表，详情只�
 GET /api/audit/status  最近一次自动校验（worker 每小时）与未解除的校验失败（红条；同时给业务负责人推任务卡）
 GET /api/audit/heads   最近几次备份记下的链头，页面下拉选一个自动比对
 
-六期 D37（#1142，负责人选 A）：GET /api/audit/chain-status 给咨询业务负责人的只读入口（审计员也可），
+六期 D37（#1142，负责人选 A）：GET /api/audit/chain-status 给业务负责人的只读入口（审计员也可），
 只回哈希链状态与失败条目摘要（同 /audit/status，不含记录原文）；（#1236 只读页 /audit/chain 下线，前端暂无调用方，失败卡在“我的任务”里自带摘要）。
 """
 import csv

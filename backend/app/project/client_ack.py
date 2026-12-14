@@ -3,7 +3,7 @@
 轻量关口证据，不加签字流程：D4、D5 签署后，顾问登记客户已确认的证据。
 1. 一般档：上传客户确认邮件或会议纪要（PDF、Word、.eml、.txt 或图片），先过机密级检测（命中整份拒收、不保存），
    再经 storage.py 存项目区 `{项目}/client-acks/…`（项目删除时按前缀一并删除）；同一文件不重复登记。
-2. 严格档：资料不出现场，不收文件，只收一张有效的去标识摘要卡编号（S-xx，客户审阅过的）作为确认证据。
+2. 严格保护：资料不出现场，不收文件，只收一张有效的去标识摘要卡编号（S-xx，客户审阅过的）作为确认证据。
 3. 都记确认人角色（固定选项，不写姓名）、确认日期（不晚于今天）、确认范围（过 guard，≤200 字）。
 4. 冻结点（freeze.reasons，A66）：下游签署前，上游除了客户意见已处理，还须有一条晚于上游最近一次签署的确认记录；
    上游因客户意见重开、重签后，旧记录不再算数；上游还没写过或已整份去掉的不要求。
@@ -27,7 +27,7 @@ from . import cards, client_docs
 
 AREA = "project"
 CODES = ("D4", "D5")
-SOURCES = {"email": "客户确认邮件", "minutes": "会议纪要", "card": "去标识摘要卡（严格档）"}
+SOURCES = {"email": "客户确认邮件", "minutes": "会议纪要", "card": "去标识摘要卡（严格保护）"}
 ROLES = {"sponsor": "项目发起人", "security_head": "安全负责人", "it_head": "信息化负责人",
          "liaison": "项目对接人", "other": "其他客户代表"}
 MAX_BYTES = 10 * 1024 * 1024
@@ -137,10 +137,10 @@ def add(db: Session, user: User, p: Project, d: Deliverable, *, role: str, confi
 
     if p.tier == "strict":
         if data:
-            raise ClientAckError(422, "严格档资料不出现场：不收邮件或纪要原件，只填客户审阅过的去标识摘要卡编号")
+            raise ClientAckError(422, "严格保护资料不出现场：不收邮件或纪要原件，只填客户审阅过的去标识摘要卡编号")
         card = (card or "").strip().upper()
         if cards.active_consent(db, p) is None:
-            raise ClientAckError(422, "严格档项目还没有有效的客户书面同意，不能登记")
+            raise ClientAckError(422, "严格保护项目还没有有效的客户书面同意，不能登记")
         sc = db.scalar(select(SummaryCard).where(SummaryCard.project_id == p.id, SummaryCard.code == card,
                                                  SummaryCard.withdrawn.is_(False)))
         if sc is None:

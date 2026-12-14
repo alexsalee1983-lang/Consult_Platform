@@ -8,7 +8,7 @@ GET /api/projects/{code}/plan/review.pptx                    评审 PPT（复用
 ⑰ 方案评审回流（六期 A117，借 A103 会议表 kind review；规则见 app/project/plan_review.py）：
 GET  /api/projects/{code}/plan/review-return                 最近一次回流（含意见）、评审意见处理表、设计 → 验收关口
 POST /api/projects/{code}/plan/review-return                 建回流，未确认的直接返回它
-POST /api/projects/{code}/plan/review-return/opinions        录入一条评审意见 {text, target}（严格档不收原文）
+POST /api/projects/{code}/plan/review-return/opinions        录入一条评审意见 {text, target}（严格保护不收原文）
 POST /api/projects/{code}/plan/review-return/items/{iid}     处理：accept / change_order / rework（路线图措施 accept 带
                                                              start_month、months）
 GET  /api/projects/{code}/plan/review-return/preview         确认前影响预览：下游刷新、重排后的甘特、资源与依赖冲突

@@ -28,19 +28,19 @@ function type(node, value) {
   node.dispatchEvent(new Event("input", { bubbles: true }));
 }
 const CHAIN = [{ step: "发起", by: "项目经理", what: "输项目代号并勾确认声明" }, { step: "整理清单", by: "平台", what: "列清单" },
-  { step: "核对引用", by: "平台", what: "核对引用" }, { step: "终确认", by: "咨询业务负责人", what: "再输代号" }];
+  { step: "核对引用", by: "平台", what: "核对引用" }, { step: "终确认", by: "业务负责人", what: "再输代号" }];
 const state = (ready, request = null) => ({
   steps: [{ name: "验收", done: true }, { name: "复盘", done: true }, { name: "归档", done: ready }],
   ready, blocked_reason: ready ? "" : "验收、复盘、归档完成后才能发起（还差：归档）", chain: CHAIN, request,
 });
-const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]\b/;
+const BANNED = /可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]\b/;
 
 test("P03 前三步未完成：发起按钮禁用并说明；P05 处置分工链", async () => {
   stub.closingDeletion = vi.fn(async () => state(false));
   const c = await render(<ClosingDeletion code="BANK-A" isManager />);
   expect(btn(c, "发起资料删除").disabled).toBe(true);
   expect(c.textContent).toContain("还差：归档");
-  expect(c.textContent).toContain("咨询业务负责人");
+  expect(c.textContent).toContain("业务负责人");
   expect([...c.querySelectorAll('[aria-label="处置分工"] li')].map((li) => li.querySelector("b").textContent))
     .toEqual(["发起", "整理清单", "核对引用", "终确认"]);
   expect(c.textContent).not.toMatch(BANNED);
@@ -60,7 +60,7 @@ test("P02/P04 就绪后发起：须输代号并勾声明", async () => {
   stub.closingDeletion = vi.fn(async () => state(true, { id: 5, kind: "closing", status: "pending", certificate_no: "" }));
   await act(async () => go().click());
   expect(stub.startClosingDeletion).toHaveBeenCalledWith("BANK-A", "BANK-A", true);
-  expect(c.textContent).toContain("等咨询业务负责人终确认");
+  expect(c.textContent).toContain("等业务负责人终确认");
   expect(btn(c, "发起资料删除")).toBeUndefined();
 });
 
@@ -68,7 +68,7 @@ test("非项目经理看不到发起按钮", async () => {
   stub.closingDeletion = vi.fn(async () => state(true));
   const c = await render(<ClosingDeletion code="BANK-A" isManager={false} />);
   expect(btn(c, "发起资料删除")).toBeUndefined();
-  expect(c.textContent).toContain("项目经理发起，咨询业务负责人终确认");
+  expect(c.textContent).toContain("项目经理发起，业务负责人终确认");
 });
 
 const ROW = { id: 5, project_code: "BANK-A", tier: "standard", kind: "closing", status: "pending", requested_by: "pm1",
@@ -108,7 +108,7 @@ test("审计员只读：没有终确认与撤销按钮", async () => {
   await act(async () => btn(c, "查看").click());
   expect(btn(c, "终确认删除")).toBeUndefined();
   expect(btn(c, "撤销申请")).toBeUndefined();
-  expect(c.textContent).toContain("待咨询业务负责人终确认");
+  expect(c.textContent).toContain("待业务负责人终确认");
 });
 
 test("A169 收尾四节点按后端顺序显示，处置节点带保留期倒计时", async () => {

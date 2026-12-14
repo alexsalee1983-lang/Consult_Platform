@@ -2,7 +2,7 @@
 
 GET  /api/projects/{code}/deliverables/{dcode}                          交付件概览：大纲、各章当前版本、来源计数
 PUT  /api/projects/{code}/deliverables/{dcode}/outline                  设置大纲（完整的章节标题列表）
-POST /api/projects/{code}/deliverables/{dcode}/statutory-hold          标注 / 取消法定须保留的工作底稿（项目经理或咨询业务负责人；
+POST /api/projects/{code}/deliverables/{dcode}/statutory-hold          标注 / 取消法定须保留的工作底稿（项目经理或业务负责人；
      {"hold": true, "basis": "法规依据"}，删除时保留，规则见 app/project/deletion.set_statutory_hold，#1237 G2 第 8 条）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           某章正文（默认当前版本，?version= 看历史）和版本列表
 PUT  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           顾问修改某章：新建一个版本（可带 base_version 防覆盖）
@@ -17,7 +17,7 @@ GET  /api/projects/{code}/outputs/export?stage=                         阶段�
 POST /api/projects/{code}/deliverables/{dcode}/form/import              上传合同（multipart：file），后台 Agent 抽取表单要点（四期 A28②，202）
 GET  /api/projects/{code}/deliverables/{dcode}/form/import              最近一次合同导入的状态与抽取结果（回填表单，顾问核对后提交）
 
-严格档项目只收占位符版本（真名、IP、系统名 422）；已签署的交付件写入 409；机密级命中 422（不保存）。规则见 app/project/deliverables.py。
+严格保护项目只收占位符版本（真名、IP、系统名 422）；已签署的交付件写入 409；机密级命中 422（不保存）。规则见 app/project/deliverables.py。
 """
 from datetime import datetime
 from typing import Annotated
@@ -254,7 +254,7 @@ class TradeoffNoteIn(BaseModel):
 @router.post("/{code}/kb-precheck/decide")
 def kb_tradeoff_decide(code: str, body: TradeoffDecideIn, db: Session = Depends(get_db),
                        user: User = Depends(current_user)) -> dict:
-    """#1128：知识取舍卡由咨询业务负责人决定（不必是成员；非负责人一律 403，不暴露项目是否存在）。"""
+    """#1128：知识取舍卡由业务负责人决定（不必是成员；非负责人一律 403，不暴露项目是否存在）。"""
     from ..project import depth
     if why := depth.decide_blocked(db, user):
         audit.record(db, actor=user.username, action="project.kb_tradeoff.decide", result="denied", reason="not_lead")
@@ -399,7 +399,7 @@ def post_form(code: str, dcode: str, body: FormIn, db: Session = Depends(get_db)
 @router.post("/{code}/deliverables/{dcode}/form/import", status_code=202)
 def import_form(code: str, dcode: str, file: UploadFile | None = File(default=None), db: Session = Depends(get_db),
                 user: User = Depends(current_user)) -> dict:
-    """四期 A28②：上传合同，后台由 Agent 抽取表单要点；严格档 422，机密级命中 422（文件不保存）。"""
+    """四期 A28②：上传合同，后台由 Agent 抽取表单要点；严格保护 422，机密级命中 422（文件不保存）。"""
     p, d = _load(db, code, dcode, user)             # 先判成员（非成员 404），再看文件
     if file is None:
         raise HTTPException(422, "请选择合同文件")

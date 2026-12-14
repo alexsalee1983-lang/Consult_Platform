@@ -9,8 +9,8 @@
   项目经理更正保留期后不再到期的，待确认的到期申请自动撤销（retention.accept 调用 cancel_if_not_due）。
 - 提前删除：客户书面要求，由本项目的项目经理发起（写文号、收到日期，文号先过机密级检测、不写客户名称），
   应完成日期 = 收到日期起第 EARLY_WORKING_DAYS 个工作日（周一至周五，不扣法定节假日，节前请留余量）。
-  咨询业务负责人可以撤销提前删除申请（客户撤回时，写理由）；到期申请不能撤销，只能由项目经理按约定更正保留期。
-- 确认：持“咨询业务负责人”角色（project_lead）的人确认，不必是项目成员；不能是发起人。确认时必须选经验回流情况：
+  业务负责人可以撤销提前删除申请（客户撤回时，写理由）；到期申请不能撤销，只能由项目经理按约定更正保留期。
+- 确认：持“业务负责人”角色（project_lead）的人确认，不必是项目成员；不能是发起人。确认时必须选经验回流情况：
   done 已回流（填投料编号，即知识区上传编号）/ none 无可回流内容 / client_refused 客户不同意回流；
   项目标了“客户不同意回流”的只能选 client_refused。回流不阻塞删除。
 - 执行：确认后排队后台任务 project.delete（可重复执行）：删对象存储项目区“项目代号/”下的全部文件，
@@ -20,9 +20,9 @@
 - 删除记录（record）可交给客户：项目代号、档位、删除范围、计数、发起和确认人、日期、回流情况（只记编号）。
 - 审计只记编号、日期、计数和回流情况，不记文号以外的任何客户内容（文号也不进审计）。
 - 六期 A166 两步确认（54-v4 收尾“处置”节点）：验收 → 复盘 → 归档三步完成后，项目经理在处置节点发起（输项目代号 + 勾声明，
-  kind=closing）→ 咨询业务负责人在“资料删除”页终确认（再输代号 + 勾声明，所有种类都要）→ 生成删除确认书编号
+  kind=closing）→ 业务负责人在“资料删除”页终确认（再输代号 + 勾声明，所有种类都要）→ 生成删除确认书编号
   DC-月日-编号（certificate_no，按确认时间与申请编号推出，不另存）待客户签收。输入的代号与声明不进审计；安全审计员只读队列与详情。
-- 六期 #1237 G2 第 8 条（告知模板第 X.3.4 条）：法律法规要求保留的工作底稿不随删除销毁。项目经理或咨询业务负责人
+- 六期 #1237 G2 第 8 条（告知模板第 X.3.4 条）：法律法规要求保留的工作底稿不随删除销毁。项目经理或业务负责人
   （须为项目成员）把交付件标注为法定须保留并写法规依据（set_statutory_hold，过机密级检测，审计只记依据长度和摘要）；
   执行删除时该交付件及其章节、版本保留（继续按保密义务保护），计数 statutory_kept，其余照常删除。
 """
@@ -81,9 +81,9 @@ CLOSING_STEPS = ("验收", "复盘", "归档")
 CLOSING_NODES = (("accept", "验收"), ("retro", "复盘"), ("archive", "归档"), ("dispose", "处置"))
 # 处置分工链（54-v4）：只有发起和终确认由人做，清单与引用核对由平台完成
 CHAIN = (("发起", "项目经理", "输项目代号并勾确认声明"), ("整理清单", "平台", "按处置清单列出将删除的份数"),
-         ("核对引用", "平台", "核对知识区回流投料编号并预填"), ("终确认", "咨询业务负责人", "再输代号并勾确认声明，生成删除确认书"))
+         ("核对引用", "平台", "核对知识区回流投料编号并预填"), ("终确认", "业务负责人", "再输代号并勾确认声明，生成删除确认书"))
 
-SCOPE = ("对象存储中的客户资料原件与解析结果", "证据（资料、访谈纪要、现场观察）", "严格档摘要卡与客户同意记录", "交付件（含已签署的最终版本）及全部章节版本",
+SCOPE = ("对象存储中的客户资料原件与解析结果", "证据（资料、访谈纪要、现场观察）", "严格保护摘要卡与客户同意记录", "交付件（含已签署的最终版本）及全部章节版本",
          "质量评审、签署与驳回记录", "确认卡", "交付链运行记录", "顾问与 Agent 的对话", "项目成员关系")
 KEPT = ("项目代号、档位、验收日和保留期", "本删除记录", "审计日志（只有编号、计数和哈希，不含客户内容）",
         "大模型用量统计（只有次数和字数）", "经标注的法定须保留工作底稿（继续按保密义务保护）")
@@ -166,7 +166,7 @@ def closing_state(db: Session, p: Project, today: date | None = None) -> dict:
 
 def request_closing(db: Session, user: User, p: Project, project_code: str, declared: bool,
                     today: date | None = None) -> ProjectDeletion:
-    """项目经理在处置节点发起删除（第一步）；由咨询业务负责人终确认（第二步）。"""
+    """项目经理在处置节点发起删除（第一步）；由业务负责人终确认（第二步）。"""
     action = "project.deletion.request"
     m = membership(db, p.id, user.id)
     if m is None or m.project_role != PROJECT_MANAGER:
@@ -250,7 +250,7 @@ def request_early(db: Session, user: User, p: Project, request_ref: str, receive
 
 
 def cancel_if_not_due(db: Session, actor: str, p: Project) -> None:
-    """保留期更正后不再到期：撤销待确认的到期申请（已确认、执行中的不撤销）。"""
+    """保留期更正后不再到期：撤销待确认的到期申请（已确认、删除中的不撤销）。"""
     if retention.status(p).state == retention.DUE:
         return
     for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.project_id == p.id,
@@ -262,13 +262,13 @@ def cancel_if_not_due(db: Session, actor: str, p: Project) -> None:
                      deletion_id=d.id, reason="retention_corrected")
 
 
-# ---- 咨询业务负责人：确认、撤销 ----
+# ---- 业务负责人：确认、撤销 ----
 
 def get_for_lead(db: Session, user: User, deletion_id: int, action: str, read_only: bool = False) -> ProjectDeletion:
     if not (_can_view(db, user) if read_only else _is_lead(db, user)):
         audit.record(db, actor=user.username, action=action, result="denied", reason="not_project_lead",
                      deletion_id=deletion_id)
-        raise DeletionError(403, "只有咨询业务负责人能确认或撤销删除")
+        raise DeletionError(403, "只有业务负责人能确认或撤销删除")
     d = db.get(ProjectDeletion, deletion_id)
     if d is None:
         raise DeletionError(404, "删除申请不存在")
@@ -278,7 +278,7 @@ def get_for_lead(db: Session, user: User, deletion_id: int, action: str, read_on
 def confirm_blocked(d: ProjectDeletion, user: User) -> str | None:
     """六期 F1：写签分离，发起人不能确认自己发起的删除；confirm 与 allowed_actions 共用。"""
     if d.requested_by == user.username:
-        return "你是发起人，需另一位咨询业务负责人确认"
+        return "你是发起人，需另一位业务负责人确认"
     return None
 
 
@@ -490,7 +490,7 @@ def set_flowback_allowed(db: Session, user: User, p: Project, allowed: bool) -> 
 
 def list_for_lead(db: Session, user: User, status: str = "open") -> list[ProjectDeletion]:
     if not _can_view(db, user):
-        raise DeletionError(403, "只有咨询业务负责人能查看删除确认队列")
+        raise DeletionError(403, "只有业务负责人能查看删除确认队列")
     stmt = select(ProjectDeletion).order_by(ProjectDeletion.due_by, ProjectDeletion.id)
     if status == "open":
         stmt = stmt.where(ProjectDeletion.status.in_(OPEN))
@@ -505,7 +505,7 @@ def list_for_project(db: Session, p: Project) -> list[ProjectDeletion]:
 
 
 def pending_counts(db: Session, p: Project) -> dict:
-    """确认前给咨询业务负责人看的计数（不含任何内容）。"""
+    """确认前给业务负责人看的计数（不含任何内容）。"""
     pid = p.id
     dels = select(Deliverable.id).where(Deliverable.project_id == pid)
 
@@ -525,7 +525,7 @@ def pending_counts(db: Session, p: Project) -> dict:
 
 
 def set_statutory_hold(db: Session, user: User, p: Project, d: Deliverable, hold: bool, basis: str) -> Deliverable:
-    """标注 / 取消法定须保留的工作底稿（项目经理或咨询业务负责人，调用方已确认是项目成员）。
+    """标注 / 取消法定须保留的工作底稿（项目经理或业务负责人，调用方已确认是项目成员）。
 
     标注必须写法规依据（不超过 200 字，过机密级检测）；取消时清空依据。审计只记交付件编号、依据长度和摘要。"""
     action = "project.statutory_hold"
@@ -533,7 +533,7 @@ def set_statutory_hold(db: Session, user: User, p: Project, d: Deliverable, hold
     if not ((m is not None and m.project_role == PROJECT_MANAGER) or _is_lead(db, user)):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
                      deliverable=d.code, reason="not_manager_or_lead")
-        raise DeletionError(403, "只有本项目的项目经理或咨询业务负责人能标注法定须保留的工作底稿")
+        raise DeletionError(403, "只有本项目的项目经理或业务负责人能标注法定须保留的工作底稿")
     basis = (basis or "").strip() if hold else ""
     if hold:
         if not basis:

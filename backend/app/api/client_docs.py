@@ -5,7 +5,7 @@ GET  /api/projects/{code}/sign-proofs                            已登记的签
 POST /api/projects/{code}/sign-proofs                            登记签字凭证（multipart：file、kind、signed_on、pages），文件不保存
 GET  /api/projects/{code}/deliverables/{dcode}/client-acks       D4、D5 客户确认记录（五期 A69）
 POST /api/projects/{code}/deliverables/{dcode}/client-acks       登记客户确认（multipart：role、confirmed_on、scope，
-                                                                 一般档 source + file，严格档 card = S-xx）
+                                                                 一般档 source + file，严格保护 card = S-xx）
 
 暂停 / 恢复见 app/api/projects.py；规则见 app/project/client_docs.py。
 """

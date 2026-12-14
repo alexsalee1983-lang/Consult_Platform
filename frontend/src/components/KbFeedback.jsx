@@ -1,5 +1,5 @@
 // 知识使用反馈三键（三期 B29 最小版）：对一处引用（章节版本或 Agent 回复）里的每条知识标“有用 / 过时 / 不对”。
-// “过时 / 不对”由平台标待复查，进知识专家的抽检队列；附言可选、先过机密级检测，严格档项目不收附言。
+// “过时 / 不对”由平台标待复查，进知识专家的抽检队列；附言可选、先过机密级检测，严格保护项目不收附言。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { itemsById } from "../kbUsage.js";

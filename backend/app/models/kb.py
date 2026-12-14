@@ -136,10 +136,10 @@ class KbVersion(KbBase):
     submitted_by: Mapped[str] = mapped_column(String(64), default="")
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # #1234 K2（知识区迁移 k0031）：待审超期阶段 0 / 1 已 3 个工作日未处理 / 2 已 7 天未处理升级咨询业务负责人；
+    # #1234 K2（知识区迁移 k0031）：待审超期阶段 0 / 1 已 3 个工作日未处理 / 2 已 7 天未处理升级业务负责人；
     # worker 按提交时间推进，离开待审或重新提交即按新提交时间重算
     remind_stage: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # 单人发布（公开资料、KB_SINGLE_REVIEWER_PUBLIC 开启时作者本人审核发布），其他知识专家补复审后清除
+    # 单人发布（公开资料、KB_SINGLE_REVIEWER_PUBLIC 开启时作者本人审核后发布），其他知识专家补复审后清除
     single_review: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())
     # 自动发布（二期 B10）：platform = 平台核验发布的依据原文；空 = 人工审核。sample_state：抽检 pending / passed / failed
     auto_review: Mapped[str] = mapped_column(String(16), default="")
@@ -299,7 +299,7 @@ class KbDeidReport(KbBase):
     reviewed_by: Mapped[str] = mapped_column(String(64), default="")
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # 迁移 0013：脱敏审查 Agent 复查结果与人工确认（均不含原文）
+    # 迁移 0013：脱敏检查 复查结果与人工确认（均不含原文）
     created_by: Mapped[str] = mapped_column(String(64), default="")
     total: Mapped[int] = mapped_column(Integer, default=0)                    # 替换总次数
     agent_status: Mapped[str] = mapped_column(String(16), default="")         # ok / skipped / failed
@@ -527,7 +527,7 @@ class KbHealthSnapshot(KbBase):
     """知识健康每日快照（六期 B56，知识区迁移 k0028；规则只在 app/kb/health_snapshot.py）。
 
     每天一行（snap_date 唯一，UTC 日期）：cells 为 {产品: {统一控制域: {status, score, worst, dims, red_level,
-    required_missing_count}}}，writable 为每产品近期可写率；只存数值和编号，不存条目正文、检查点清单与客户信息。
+    required_missing_count}}}，writable 为每产品可写率；只存数值和编号，不存条目正文、检查点清单与客户信息。
     立项预检卡记快照编号 id（B48 接入）。"""
     __tablename__ = "kb_health_snapshots"
 

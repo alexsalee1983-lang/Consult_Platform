@@ -16,9 +16,9 @@
         expect: [soc-night-duty, soc-shift-handover, soc-metrics]
 
 指标（每章和总体）：
-- 就绪度：应命中知识里库中已发布（有现行版本、未停用）的比例；没就绪的列为“缺槽”。
+- 库内覆盖率：应命中知识里库中已发布（有现行版本、未停用）的比例；没就绪的列为“缺槽”。
 - 命中率：应命中知识里被装配进来的比例（验收口径，A12 必须高于基线）。
-- 就绪命中率：只算已就绪的，衡量检索本身。
+- 库内命中率：只算已就绪的，衡量检索本身。
 
 策略：
 - baseline：照现在交付链的做法，用步骤固定查询检索（知识 5 条 + 依据 3 条，产品、kb_tags、basis 按配置），
@@ -290,7 +290,7 @@ def gate(db: Session, user: User, evalset: dict[str, Any]) -> tuple[bool, str, A
 def format_report(r: AssemblyReport) -> str:
     grid = f"{r.product}·{r.industry}" if r.industry else r.product
     lines = [f"章节级装配评测（{grid}，策略 {r.strategy}）：{len(r.chapters)} 章、应命中知识 {r.expected} 条",
-             f"- 命中率 {r.hit_rate:.1%}；就绪度 {r.readiness:.1%}；就绪命中率 {r.ready_hit_rate:.1%}", "",
+             f"- 命中率 {r.hit_rate:.1%}；库内覆盖率 {r.readiness:.1%}；库内命中率 {r.ready_hit_rate:.1%}", "",
              "| 章节 | 步骤 | 应命中 | 就绪 | 命中 | 缺槽 | 漏装 |", "|---|---|---|---|---|---|---|"]
     for c in r.chapters:
         miss = [k for k in c.ready if k not in c.hit]

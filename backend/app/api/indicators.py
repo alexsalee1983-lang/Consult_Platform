@@ -1,4 +1,4 @@
-"""指标看板 v1（三期 F2①）：GET /api/indicators?days=30，只给咨询业务负责人（其他角色 403）。
+"""指标看板 v1（三期 F2①）：GET /api/indicators?days=30，只给业务负责人（其他角色 403）。
 四期 F5：GET /api/projects/{code}/automation?days=7 自动化账本，项目成员可看。
 五期 A65：两处都带 cards（每类卡片的待处理、卡门禁、已处理、推翻、自动确认、抽检），口径见 app/project/card_model.py。
 
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api", tags=["indicators"], dependencies=[Depends(req
 def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict:
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "指标看板只给咨询业务负责人")
+        raise HTTPException(403, "指标看板只给业务负责人")
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
     return {"days": days, **indicators.compute(db, start, end), "v4": indicators_v4.summary(db, start, end),  # 四期 F2③
@@ -44,7 +44,7 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
 def get_quarter(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """六期 A175：季度评审一页（上季度与此前两季度的可写率、签字前修改率、写稿用时、返工次数），只出数字。"""
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "季度评审只给咨询业务负责人")
+        raise HTTPException(403, "季度评审只给业务负责人")
     return quarter_review.summary(db)
 
 
@@ -52,7 +52,7 @@ def get_quarter(db: Session = Depends(get_db), user: User = Depends(current_user
 def archive_quarter(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """六期 A175：存档季度评审（审计只记季度和四个数字），我的任务里的季度评审卡随之消失。"""
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "季度评审只给咨询业务负责人")
+        raise HTTPException(403, "季度评审只给业务负责人")
     return quarter_review.archive(db, user)
 
 

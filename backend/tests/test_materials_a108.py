@@ -141,7 +141,7 @@ def test_intake_refused_before_authorization_and_strict():
 
     strict = _new_project("strict")
     c = logged_in_client(app, create_user(("consultant",), {strict: "member"}))
-    assert c.get(f"/api/projects/{strict}/materials").json()["refusal"].startswith("严格档")
+    assert c.get(f"/api/projects/{strict}/materials").json()["refusal"].startswith("严格保护")
     assert _up(c, strict, ("M-01.txt", "虚拟")).status_code == 422
     c.close()
 

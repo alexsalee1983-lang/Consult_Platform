@@ -104,7 +104,7 @@ def test_strict_tier_only_takes_summary_card(team, model, store):  # noqa: F811
                            finding="已确认", client_reviewed_on=date.today(), sha256="a" * 64, uploaded_by="mgr"))
         db.commit()
     r = _ack(member, code)
-    assert r.status_code == 422 and "严格档" in r.json()["detail"]
+    assert r.status_code == 422 and "严格保护" in r.json()["detail"]
     assert _ack(member, code, data=b"", card="S-09").status_code == 422
     r = _ack(member, code, data=b"", card="s-01")
     assert r.status_code == 201, r.text

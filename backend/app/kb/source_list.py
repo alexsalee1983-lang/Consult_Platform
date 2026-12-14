@@ -1,6 +1,6 @@
 """三期 B25①：知识源清单（缺口 → 去哪里找）。
 
-来源确认队列里的缺口连同来源登记表经 `agents/call.py` 交知识库建设 Agent（kb-builder 模式 F，经网关）列清单，
+来源确认队列里的缺口连同来源登记表经 `agents/call.py` 交知识建设与萃取 Agent（kb-builder 模式 F，经网关）列清单，
 程序逐行核对后才给知识管理员确认（来源确认页签 / decide_confirm）：
 
 - 缺口编号必须是本次输入的缺口（G<id>），否则丢弃（unknown_gap）；

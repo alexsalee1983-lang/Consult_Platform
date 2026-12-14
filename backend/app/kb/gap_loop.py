@@ -11,7 +11,7 @@
    外部变化、生命周期两类信号的产生方也在 feed：
    - 外部变化（法规换版）：现行依据写了“被谁替代”而库里没有替代文件的原文 → 按替代文件名登记，入库后自动关闭；
    - 生命周期（条目到期）：依据 90 天内废止、或依据原文（SRC）复审日期已到 → 按条目编号登记，不再到期后自动关闭。
-③ recommend_week：来源推荐。来源确认队列里还没有正文网址的缺口交知识库建设 Agent（kb-builder 模式 F，
+③ recommend_week：来源推荐。来源确认队列里还没有正文网址的缺口交知识建设与萃取 Agent（kb-builder 模式 F，
    app/kb/source_list.py，经 agents/call.py → 网关）列清单；程序硬校验：网址必须在官方域名清单（sources.is_official）
    和来源登记表前缀内、不能是来源登记的栏目页本身。通过的写进缺口 source_url（source_via=agent），来源转正式后
    每周计划直接排进下发包。命中率 = 采到的推荐 ÷ 已有结果的推荐（近 90 天）；样本够且低于 KB_RECOMMEND_MIN_HIT

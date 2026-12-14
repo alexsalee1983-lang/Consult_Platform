@@ -19,7 +19,7 @@ _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash("dummy-password-for-timing")
 
 TOTP_INTERVAL = 30
-TOTP_ISSUER = "安全咨询平台"
+TOTP_ISSUER = "安全咨询 Agent 平台"
 
 
 class PasswordPolicyError(ValueError):

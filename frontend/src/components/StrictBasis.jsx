@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 
-// 五期 A70 严格档交付件页（示意 26）：起草依据只有客户书面同意后的去标识摘要卡 S-xx，只读；
+// 五期 A70 严格保护交付件页（示意 26）：起草依据只有客户书面同意后的去标识摘要卡 S-xx，只读；
 // 上传、撤下摘要卡和登记同意在项目驾驶舱（StrictCards）。不显示客户原文，正文只写占位符。
 export default function StrictBasis({ code, tick }) {
   const [consents, setConsents] = useState(null);

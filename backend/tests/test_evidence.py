@@ -94,9 +94,9 @@ def test_strict_project_refuses_materials():
     c, _ = _member_client(code)
     try:
         r = c.post(f"/api/projects/{code}/notes", json=INTERVIEW)
-        assert r.status_code == 422 and "严格档" in r.json()["detail"]
+        assert r.status_code == 422 and "严格保护" in r.json()["detail"]
         r = c.post(f"/api/projects/{code}/documents", files={"file": ("值班.md", SOC_MD.encode(), "text/markdown")})
-        assert r.status_code == 422 and "严格档" in r.json()["detail"]
+        assert r.status_code == 422 and "严格保护" in r.json()["detail"]
         assert c.get(f"/api/projects/{code}/evidences").json() == []
         assert json.loads(_last_audit("project.document").detail)["reason"] == "strict_tier"
     finally:

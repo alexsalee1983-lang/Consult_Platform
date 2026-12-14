@@ -231,7 +231,7 @@ def test_client_template_shows_level_and_terms_1149(mem):
     assert r["level"] == f"密级：敏感 · 仅限 {code} 项目使用"
     assert r["terms"] == {"term": 2, "number": 1, "sample": ["SOC 值班组", "告警平台"]}
     s = pm.get(f"/api/projects/{strict}/client-template").json()
-    assert "严格档" in s["level"] and s["terms"] == {"term": 0, "number": 0, "sample": []}
+    assert "严格保护" in s["level"] and s["terms"] == {"term": 0, "number": 0, "sample": []}
 
 
 def test_compare_without_storage_is_503_not_500(monkeypatch):

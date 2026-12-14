@@ -1,5 +1,5 @@
 // 六期 A168（#985）：公司模板——知识管理员上传须写修订说明、负责人对待审批版本可批准/退回（退回须写理由）、
-// 项目经理只读；锁定区拒收的原因原样显示；客户模板只项目经理可传，严格档不收。接口打桩，只用虚拟客户。
+// 项目经理只读；锁定区拒收的原因原样显示；客户模板只项目经理可传，严格保护不收。接口打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
@@ -21,7 +21,7 @@ async function render(node) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
 
-const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]\b/;
+const BANNED = /可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]\b/;
 const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
 const V = [
   { id: 2, label: "v2026.2", status: "pending", status_name: "待业务负责人审批", note: "版本页加密级栏", uploaded_by: "km1", reject_reason: "" },
@@ -74,7 +74,7 @@ test("项目经理只读：没有上传、批准、试导出", async () => {
   expect(c.querySelector('input[type="file"]')).toBeNull();
 });
 
-test("对外格式：项目经理可上传客户模板；严格档不收", async () => {
+test("对外格式：项目经理可上传客户模板；严格保护不收", async () => {
   stub.members = vi.fn(async () => [{ username: "pm1", project_role: "manager" }]);
   stub.clientTemplate = vi.fn(async () => ({ storage: true, template: null, strict: false }));
   let c = await render(<ClientTemplate code="BANK-A" />);
@@ -83,7 +83,7 @@ test("对外格式：项目经理可上传客户模板；严格档不收", async
   act(() => root.unmount()); el.remove();
   stub.clientTemplate = vi.fn(async () => ({ storage: true, template: null, strict: true }));
   c = await render(<ClientTemplate code="GRID-B" />);
-  expect(c.textContent).toContain("严格档项目资料不出客户现场");
+  expect(c.textContent).toContain("严格保护项目资料不出客户现场");
   expect(btn(c, "上传客户模板")).toBeUndefined();
 });
 

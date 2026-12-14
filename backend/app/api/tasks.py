@@ -6,7 +6,7 @@ GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目�
 GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露；只给业务角色）
 GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
-POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给咨询业务负责人
+POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给业务负责人
 """
 from datetime import date
 

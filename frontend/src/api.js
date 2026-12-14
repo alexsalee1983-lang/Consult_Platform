@@ -293,7 +293,7 @@ export const api = {
   projects: () => request("/api/projects"),
   projectHealth: (code) => request(`/api/projects/${encodeURIComponent(code)}/health`),   // 六期 #1149 D13：项目卡五灯与主要问题
   projectsHealth: () => request("/api/projects/health"),   // #1422：我的项目页各卡健康一次取齐 {代号: 健康卡}
-  // 网页立项（二期 A3）：可选的产品和模块；咨询业务负责人立项
+  // 网页立项（二期 A3）：可选的产品和模块；业务负责人立项
   catalogProducts: () => request("/api/catalog/products"),
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   // 立项与合同要点卡、授权台账、先行启动（四期 A32）
@@ -484,7 +484,7 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/handovers`, { method: "POST", body: JSON.stringify(body) }),
   confirmHandover: (code, id, summary) => request(`/api/projects/${encodeURIComponent(code)}/handovers/${id}/confirm`,
     { method: "POST", body: JSON.stringify({ summary }) }),
-  // #1237 G2：客户要求与安全事件台账、改严格档、访问记录摘要导出（只计数，不含原文）
+  // #1237 G2：客户要求与安全事件台账、改严格保护、访问记录摘要导出（只计数，不含原文）
   clientRequests: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-requests`),
   addClientRequest: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/client-requests`, { method: "POST", body: JSON.stringify(body) }),
@@ -514,7 +514,7 @@ export const api = {
   setAcceptance: (code, accepted_on, retention_months, reason = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/acceptance`,
       { method: "POST", body: JSON.stringify({ accepted_on, retention_months, reason }) }),
-  // 严格档客户同意与摘要卡（M4 ④）
+  // 严格保护客户同意与摘要卡（M4 ④）
   consents: (code) => request(`/api/projects/${encodeURIComponent(code)}/consents`),
   recordConsent: (code, doc_ref, signed_on) =>
     request(`/api/projects/${encodeURIComponent(code)}/consents`, { method: "POST", body: JSON.stringify({ doc_ref, signed_on }) }),
@@ -620,7 +620,7 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/${encodeURIComponent(s)}/import`, { method: "DELETE" }),
   withdrawCard: (code, card) =>
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards/${encodeURIComponent(card)}/withdraw`, { method: "POST" }),
-  // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
+  // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
   // 五期 A79：结项逐条对照合同验收标准（项目经理勾选）
   revisit: (code, body) =>   // #1230 客户回访固定 5 题
@@ -820,9 +820,9 @@ export const api = {
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
-  // 六期 A156：负责人审批抽屉，批准 / 驳回都写理由（只许咨询业务负责人）
+  // 六期 A156：负责人审批抽屉，批准 / 驳回都写理由（只许业务负责人）
   kbDecideTrial: (id, decision, reason) => request(`/api/kb/health/trial/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
-  // #1234 K2 ②：决定采购（付费标准拿不到原件；choice buy 同意采购 / skip 暂不采购），只给咨询业务负责人
+  // #1234 K2 ②：决定采购（付费标准拿不到原件；choice buy 同意采购 / skip 暂不采购），只给业务负责人
   kbPurchase: () => request("/api/kb/gaps/purchase"),
   kbDecidePurchase: (id, choice) => request(`/api/kb/gaps/${id}/purchase`, { method: "POST", body: JSON.stringify({ choice }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
@@ -967,7 +967,7 @@ export const api = {
   acceptRecommended: (code, dcode) => request(`${dpath(code, dcode)}/cards/accept-recommended`, { method: "POST" }),
   signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
-  // 六期 #1133：深度档知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
+  // 六期 #1133：深度交付知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
   expertReview: (code, dcode, decision, comment = "") =>
     request(`${dpath(code, dcode)}/signoff/expert`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
   // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）
@@ -1103,7 +1103,7 @@ export const api = {
     fd.append("file", file);
     return request(`${dpath(code, dcode)}/client-comments`, { method: "POST", body: fd });
   },
-  // 五期 A69：D4、D5 客户确认记录（一般档传确认邮件或纪要，严格档填摘要卡编号）
+  // 五期 A69：D4、D5 客户确认记录（一般档传确认邮件或纪要，严格保护填摘要卡编号）
   clientAcks: (code, dcode) => request(`${dpath(code, dcode)}/client-acks`),
   addClientAck: (code, dcode, form, file) => {
     const fd = new FormData();
@@ -1135,8 +1135,8 @@ export const api = {
 
 export const PHASES = ["启动", "调研", "分析", "设计", "汇报", "验收"];
 export const TIER = {
-  standard: { label: "标准档", cls: "c-c" },
-  strict: { label: "严格档", cls: "c-v" },
+  standard: { label: "标准保护", cls: "c-c" },
+  strict: { label: "严格保护", cls: "c-v" },
 };
 export const DELIV_STATUS = {
   signed: { label: "已签署", cls: "c-g" },

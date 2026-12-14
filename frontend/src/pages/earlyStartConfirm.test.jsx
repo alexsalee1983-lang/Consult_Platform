@@ -11,7 +11,7 @@ vi.mock("../api.js", () => ({
     kbTradeoffs: vi.fn(() => Promise.resolve([])),   // #1128
     approveEarlyStart: vi.fn(() => Promise.resolve({})),
   },
-  DELETION_STATUS: {}, RETENTION: { active: {} }, TIER: { standard: {} },
+  DELETION_STATUS: {}, DELIV_STATUS: {}, RETENTION: { active: {} }, TIER: { standard: {} },
 }));
 import { api } from "../api.js";
 import Portfolio from "./Portfolio.jsx";

@@ -7,7 +7,7 @@ import { fmtTime } from "../localDate.js";
 import { POISON_STEPS, poisonStep } from "../kbGapCopy.js";
 
 // 五期 #632：投毒事件处置页（四期 B42 接口）。我的任务里的投毒卡点进来。
-// 知识管理员核实并提处置意见；咨询业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
+// 知识管理员核实并提处置意见；业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
 const FILTERS = [["", "全部"], ["frozen", "待核实"], ["proposed", "待批准"], ["notice", "提交过快提醒"], ["closed", "已关闭"]];
 const PROPOSALS = [["clear", "提议清除"], ["partial", "提议部分清除"], ["restore", "提议恢复"]];
 const fmt = (t) => fmtTime(t, { empty: "—" });
@@ -74,7 +74,7 @@ function Detail({ id, user, onChanged }) {
           <span className="mono">{Object.entries(d.submitter_record).map(([k, v]) => `${k} ${v}`).join(" · ")}</span></div>
       )}
       <div className="sb"><span className="sub">受影响 / 已冻结</span><span className="mono">{d.items} / {d.frozen}</span></div>
-      {d.escalated && <div className="sub">冻结已超时，咨询业务负责人也可提处置意见。</div>}
+      {d.escalated && <div className="sub">冻结已超时，业务负责人也可提处置意见。</div>}
       {d.proposal && <div className="sb"><span className="sub">处置意见</span>
         <span>{d.proposal_label}（{d.proposed_by} · {fmt(d.proposed_at)}）</span></div>}
       {d.decided_by && <div className="sb"><span className="sub">处理</span><span>{d.decided_by} · {fmt(d.decided_at)}</span></div>}
@@ -128,7 +128,7 @@ function Detail({ id, user, onChanged }) {
   );
 }
 
-// #696：报告疑似投毒（知识专家、知识管理员、咨询业务负责人），提交后当场冻结该条目所在批次；从条目页“报告疑似投毒”带 ?doc= 进来
+// #696：报告疑似投毒（知识专家、知识管理员、业务负责人），提交后当场冻结该条目所在批次；从条目页“报告疑似投毒”带 ?doc= 进来
 export function ReportForm({ onDone }) {
   const [docId, setDocId] = useState(() => new URLSearchParams(window.location.search).get("doc") || "");
   const [note, setNote] = useState("");
@@ -195,7 +195,7 @@ export default function KbPoison({ embedded = false }) {   // 六期 A143：embe
 
   return (
     <>
-      {!embedded && <PageHeader cap="知识中心 · 知识管理员、负责人" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />}
+      {!embedded && <PageHeader cap="知识中心 · 知识管理员、负责人" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位业务负责人批准后执行" />}
       <PoisonSteps status={list?.find((i) => i.id === sel)?.status} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="事件列表">
@@ -227,7 +227,7 @@ export default function KbPoison({ embedded = false }) {   // 六期 A143：embe
               </table>
             </div>
           )}
-          <div className="sub">疑似投毒的条目当场冻结、不进检索；知识管理员核实后提处置意见，另一位咨询业务负责人批准后执行。</div>
+          <div className="sub">疑似投毒的条目当场冻结、不进检索；知识管理员核实后提处置意见，另一位业务负责人批准后执行。</div>
         </section>
         <div className="col g14 mw0">
           {sel != null && <Detail id={sel} user={user} onChanged={load} />}

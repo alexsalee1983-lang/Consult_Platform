@@ -1,7 +1,7 @@
 """项目区资料与证据编号。
 
 上传客户资料（请求内，同步）：
-1. 严格档项目一律拒绝（资料不出客户现场，只收去标识摘要卡，见 app/project/cards.py）。
+1. 严格保护项目一律拒绝（资料不出客户现场，只收去标识摘要卡，见 app/project/cards.py）。
 2. 按文件内容判断类型并解析出文字；扫描件、加密文件、超限文件直接拒绝（与知识投料共用 app/kb/parse.py）。
 3. 文件名和全文过机密级检测（guard）；命中则**不存档**，只写审计（命中类别），返回打码的命中摘录。
 4. 同一项目里同一文件（sha256 相同）或正文相同（去空白后的正文哈希，另存、换格式的同一份资料）不重复上传。
@@ -46,7 +46,7 @@ MAX_NOTE_CHARS = 100_000
 READ_CHARS = 20_000            # 工具一次最多返回的正文字数，超出的用 offset 分段取
 LOCAL_ONLY_NOTE = "已标为仅现场使用：平台没有原文，只能在客户现场查阅，不能引用"
 DELETED_NOTE = "已删除：平台不再保存内容，不能引用"
-STRICT_REFUSAL = "严格档项目的资料不出客户现场，平台不保存资料和纪要原文；客户书面同意后只上传去标识摘要卡"
+STRICT_REFUSAL = "严格保护项目的资料不出客户现场，平台不保存资料和纪要原文；客户书面同意后只上传去标识摘要卡"
 
 
 class EvidenceError(ValueError):
@@ -84,7 +84,7 @@ def _refuse_strict(db: Session, user: User, project: Project, action: str) -> No
 
 def _require_auth(db: Session, user: User, project: Project, action: str,
                   error: Callable[[int, str], Exception] | None = None) -> None:
-    """四期 A32 授权不先行：附件一、附件三（严格档附件二）签署前不收客户资料（立项依据不经这里）。
+    """四期 A32 授权不先行：附件一、附件三（严格保护附件二）签署前不收客户资料（立项依据不经这里）。
     五期 A79：调研回传、会议纪要、会上勾选、客户批注与意见、签字凭证、客户确认记录同样在开头调用；error 换成调用方的异常类。"""
     from . import intake
 
@@ -231,7 +231,7 @@ def extract_note(db: Session, user: User, project: Project, filename: str, data:
 
 def extract_text(db: Session, user: User, project: Project, filename: str, data: bytes, *, action: str,
                  label: str, kinds: tuple[str, ...], kinds_msg: str, **meta) -> str:
-    """小文件 → 正文（严格档拒收、格式与大小限制、机密级检测）；文件不保存。纪要导入与合同导入（A28②）共用。"""
+    """小文件 → 正文（严格保护拒收、格式与大小限制、机密级检测）；文件不保存。纪要导入与合同导入（A28②）共用。"""
     _refuse_strict(db, user, project, action)
     if len(data) > NOTE_FILE_MAX:
         raise EvidenceError(413, f"{label}超过 {NOTE_FILE_MAX // 1024 // 1024}MB")
@@ -428,7 +428,7 @@ def read_for_agent(db: Session, project: Project, code: str = "", offset: int = 
                    limit: int = READ_CHARS) -> dict:
     """工具 project.evidence 的实现：不带 code 返回证据清单；带 code 返回该证据正文（分段）。"""
     if project.tier == "strict":
-        from . import cards                      # 严格档：只有去标识摘要卡（M4 ④）
+        from . import cards                      # 严格保护：只有去标识摘要卡（M4 ④）
         return cards.read_for_agent(db, project, code)
     if not code:
         return {"evidences": [summary(e) for e in list_evidences(db, project)]}
