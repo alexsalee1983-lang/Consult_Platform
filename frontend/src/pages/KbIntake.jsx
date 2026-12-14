@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { onChange } from "../push.js";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import BatchUpload from "../components/BatchUpload.jsx";
 import { PageHeader } from "../components/kit.jsx";
@@ -350,12 +351,12 @@ export default function KbIntake() {
 
   useEffect(() => { loadList(); }, [loadList]);
   useEffect(() => { loadDetail(selected).catch((e) => setError(e.message)); }, [selected, loadDetail]);
-  // 后台还在解析、去标识时，每 3 秒刷新一次
+  // 后台还在解析、去标识时，有变化推送就刷新（六期 A198 单一推送通道，替代 3 秒轮询）
+  const busyId = detail && BUSY.has(detail.status) ? detail.id : null;
   useEffect(() => {
-    if (!detail || !BUSY.has(detail.status)) return undefined;
-    const t = setInterval(() => { loadDetail(detail.id); loadList(); }, 3000);
-    return () => clearInterval(t);
-  }, [detail, loadDetail, loadList]);
+    if (busyId == null) return undefined;
+    return onChange(null, () => { loadDetail(busyId); loadList(); });
+  }, [busyId, loadDetail, loadList]);
 
   const reload = async () => { await loadDetail(selected); await loadList(); };
   // #1228 K1：知识角色也只看自己投的；右栏旧详情只在任务卡带编号进来处理例外时出现，点“我投的”只切进度条

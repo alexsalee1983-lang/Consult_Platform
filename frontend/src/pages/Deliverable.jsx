@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
+import { onChange } from "../push.js";
 import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
@@ -572,13 +573,12 @@ export default function Deliverable({ code, dcode }) {
     load();
   }, [code, dcode, load, loadForm, loadMembers]);
 
-  // 评审、修订、刷新在后台跑：进行中时每 3 秒刷新一次（过程不上页面，只为结果出来后“现在要你做”及时更新）
+  // 评审、修订、刷新在后台跑：进行中时有变化推送就刷新（六期 A198 单一推送通道，替代 3 秒轮询；过程不上页面，只为结果出来后“现在要你做”及时更新）
   const active = (so?.latest_review && ["queued", "running"].includes(so.latest_review.status)) || ["queued", "running"].includes(rv?.status)
     || ["queued", "running"].includes(rl?.refresh?.status);
   useEffect(() => {
     if (!active) return undefined;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return onChange(null, load);
   }, [active, load]);
 
   const precheck = useCallback((edition) => api.exportPrecheck(code, dcode, edition), [code, dcode]);   // 六期 #1277

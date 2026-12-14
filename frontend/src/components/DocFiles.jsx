@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { JOBS, nextChange } from "../push.js";
 
 // 五期 A61 多文件交付件（示意 20-D6 v2）：本次文件清单（按基线与触发条件预填，增减记定制项、项目经理确认后生效）
 // 与“导出全部”（后台打 zip）。不是多文件交付件时接口 404，本组件不显示。起草、核对由平台在后台做，这里不展示。
@@ -12,10 +13,11 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
-  const timer = useRef(null);
+  const alive = useRef(true);
 
   const load = useCallback(() => api.deliverableFiles(code, dcode).then(setData).catch(() => setData(null)), [code, dcode]);
-  useEffect(() => { load(); return () => clearTimeout(timer.current); }, [load]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   async function change(body) {
     setBusy(true);
@@ -42,7 +44,8 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
           const s = await api.deliverableFilesExport(code, dcode, jid);
           if (s.status === "done") { await api.downloadDeliverableFiles(code, dcode, jid); setExporting(false); return; }
           if (s.status === "failed") { setError(s.error || "导出失败"); setExporting(false); return; }
-          timer.current = setTimeout(poll, 3000);
+          await nextChange([JOBS]);   // 六期 A198：等任务有变化的推送再查，替代 3 秒轮询
+          if (alive.current) poll();
         } catch (e) { setError(e.message); setExporting(false); }
       };
       poll();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { onChange } from "../push.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { fmtTime } from "../localDate.js";
@@ -18,7 +19,6 @@ const COUNT_LABEL = {
   docs: "份数", entries: "条数", rejected: "退回", accepted: "起草", pending: "待核引用", calls: "模型调用",
   published: "自动发布", manual: "转人工", sampled: "抽检", status: "时效变更", new: "库内没有", review: "待复核",
 };
-const REFRESH_MS = 15000;
 const STARTED = "已开始处理，完成后在列表里看结果";
 
 function pct(x) {
@@ -129,8 +129,7 @@ export default function KbBatches() {
   const active = (list || []).some((b) => b.status === "queued" || b.status === "running");
   useEffect(() => {
     if (!active) return undefined;
-    const t = setInterval(load, REFRESH_MS);
-    return () => clearInterval(t);
+    return onChange(null, load);   // 六期 A198：有变化推送才刷新，替代定时轮询
   }, [active, load]);
 
   if (!list) return <Loading error={error} />;
