@@ -19,7 +19,16 @@ import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, sh
 const REF = "行业参考";
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项", 3: "条目" };
 // #1432（A190 N-06）：域、控制项、条目都是真链接（可新开、可复制地址）；条目进 ?item= 详情
-const href = (o) => `?${new URLSearchParams(Object.entries(o).filter(([, v]) => v))}`;
+// A187：下钻链接保留地址里的视图、筛选与对照日期，只替换 domain/control/item
+function useHref() {
+  const [p] = useSearchParams();
+  return (o) => {
+    const n = new URLSearchParams(p);
+    for (const k of ["domain", "control", "item"]) n.delete(k);
+    for (const [k, v] of Object.entries(o)) if (v) n.set(k, v);
+    return `?${n}`;
+  };
+}
 const stop = (e) => e.stopPropagation();
 
 function Cell({ n, max, industry, to }) {
@@ -96,6 +105,7 @@ function Side({ data }) {
 }
 
 function Matrix({ data, onDomain }) {
+  const href = useHref();
   const { user } = useAuth();
   const gaps = canSee(user, "gaps");
   const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
@@ -131,6 +141,7 @@ function Matrix({ data, onDomain }) {
 }
 
 function DomainView({ d, dkey, onControl }) {
+  const href = useHref();
   return (
     <section className="pnl pad" aria-label="控制项">
       <div className="cap">{d.controls.length} · {d.checkpoints} 控制项 · 检查点 · {d.items} 条目 · 用到的产品 {d.products.join(" · ") || "—"}</div>
@@ -154,6 +165,7 @@ function DomainView({ d, dkey, onControl }) {
 }
 
 function ControlView({ c, dkey }) {
+  const href = useHref();
   return (
     <section className="pnl pad" aria-label="检查点与条目">
       <div className="cap">{c.id} {c.name} › 检查点 {c.checkpoints.length} · 条目 {c.total}（到条目标题为止，正文进条目详情）</div>
@@ -209,12 +221,24 @@ function ItemView({ doc }) {
 
 export default function KbPanorama() {
   const [params, setParams] = useSearchParams();
-  const [mode, setMode] = useState("now");
-  const [asOf, setAsOf] = useState("");
-  const [view, setView] = useState("ontology");
-  const [product, setProduct] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [region, setRegion] = useState("");
+  const href = useHref();
+  // A187：视图、产品、行业、地区、现状/对照日期都记在地址里，刷新和复制链接还原同一状态；切页签 push，改筛选 replace
+  const mode = params.get("mode") === "asof" ? "asof" : "now";
+  const asOf = params.get("as_of") || "";
+  const view = params.get("view") === "product" ? "product" : "ontology";
+  const product = params.get("product") || "";
+  const industry = params.get("industry") || "";
+  const region = params.get("region") || "";
+  const setP = (next, replace = false) => setParams((cur) => {
+    const n = new URLSearchParams(cur);
+    for (const [k, v] of Object.entries(next)) { if (v) n.set(k, v); else n.delete(k); }
+    return n;
+  }, { replace });
+  const setMode = (m) => setP({ mode: m === "asof" ? m : "" });
+  const setAsOf = (v) => setP({ as_of: v }, true);
+  const setView = (v, p = "") => setP({ view: v === "product" ? v : "", product: p });
+  const setIndustry = (v) => setP({ industry: v }, true);
+  const setRegion = (v) => setP({ region: v }, true);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [domain, setDomain] = useState(null);
@@ -236,7 +260,7 @@ export default function KbPanorama() {
   }, [cid]);
 
   if (!data) return <Loading error={error} />;
-  const go = (next) => setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
+  const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
   const find = (e) => {
@@ -260,7 +284,7 @@ export default function KbPanorama() {
           <button type="button" role="tab" aria-selected={view === "ontology"} className={view === "ontology" ? "on" : undefined} onClick={() => setView("ontology")}>统一本体</button>
           {data.options.products.map((p) => (
             <button key={p.code} type="button" role="tab" title={p.name} aria-selected={view === "product" && product === p.code}
-              className={view === "product" && product === p.code ? "on" : undefined} onClick={() => { setView("product"); setProduct(p.code); }}>{p.code}</button>
+              className={view === "product" && product === p.code ? "on" : undefined} onClick={() => setView("product", p.code)}>{p.code}</button>
           ))}
         </div>
         <form onSubmit={find} className="row g4">

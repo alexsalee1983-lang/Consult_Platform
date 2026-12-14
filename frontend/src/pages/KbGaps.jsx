@@ -376,10 +376,11 @@ export default function KbGaps() {
     api.kbGapBoard(JSON.parse(qKey)).then(setD).catch(setError);
   }, [qKey, n, allowed]);
 
-  const update = useCallback((k, v) => {
+  // 改筛选 replace；切类别页签 push（A187）
+  const update = useCallback((k, v, push = false) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v); else next.delete(k);
-    setParams(next, { replace: true });
+    setParams(next, { replace: !push });
   }, [params, setParams]);
 
   if (!allowed) {
@@ -415,7 +416,7 @@ export default function KbGaps() {
               <span className="sub">类别</span>
               {GAP_KINDS.filter((k) => !k.knowledge || knowledge).map((k) => (
                 <button key={k.id || "human"} type="button" role="tab" aria-selected={kind === k.id}
-                  className={`u-btn sm${kind === k.id ? " on" : ""}`} onClick={() => update("kind", k.id)}>{k.label}</button>
+                  className={`u-btn sm${kind === k.id ? " on" : ""}`} onClick={() => update("kind", k.id, true)}>{k.label}</button>
               ))}
               {expert && !isKnowledgeAdmin(user) && (
                 <>
