@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { PHASES } from "../api.js";
+import { isCancelled, NET_EVENT, PHASES, withSignal } from "../api.js";
 
 export function PhaseBar({ phase }) {
   return (
@@ -32,10 +32,24 @@ export function LoadFail({ what = "", onRetry }) {
 }
 
 // 取数小工具：load(键, 承诺, 设值)；成功清掉该键的失败标记，失败只记标记（页面状态保持“未取到”），由 LoadFail 提示重试
+// issue 1426（A185 BS03）：p 可以是承诺，也可以是 () => api.xxx(...)；后者在组件卸载（换页）时取消在飞请求。
+// 卸载后回来的结果一律丢弃，取消不算失败。
 export function useFails() {
   const [bad, setBad] = useState({});
+  const ctl = useRef(null);
+  if (!ctl.current) ctl.current = new AbortController();
+  useEffect(() => {
+    if (ctl.current.signal.aborted) ctl.current = new AbortController();
+    const c = ctl.current;
+    return () => c.abort();
+  }, []);
   const mark = useCallback((k, v) => setBad((o) => (!!o[k] === v ? o : { ...o, [k]: v })), []);
-  const load = useCallback((k, p, set) => p.then((v) => { mark(k, false); set(v); }, () => mark(k, true)), [mark]);
+  const load = useCallback((k, p, set) => {
+    const { signal } = ctl.current;
+    const run = typeof p === "function" ? withSignal(signal, p) : p;
+    return run.then((v) => { if (!signal.aborted) { mark(k, false); set(v); } },
+      (e) => { if (!signal.aborted && !isCancelled(e)) mark(k, true); });
+  }, [mark]);
   return { bad, load };
 }
 
@@ -60,4 +74,39 @@ export function ProjectLoading({ code, error, onRetry }) {
       {onRetry && <div className="row"><button type="button" className="u-btn sm" onClick={onRetry}>重试</button></div>}
     </>
   );
+}
+
+// issue 1426（A185 BS09）：断网/恢复中文提示条。浏览器 offline 事件，或接口连续 2 次连不上（含网关 502～504）即显示；
+// 恢复后显示“已恢复”几秒再收起。各页的“没取到，重试”照旧，这条只告诉人是网络的问题。
+export const NET_DOWN_TEXT = "连接中断：网络或平台服务暂时不通，恢复后点各处的“重试”即可，已填的内容不会丢";
+export const NET_UP_TEXT = "连接已恢复";
+export function NetBanner({ upMs = 4000 }) {
+  const [st, setSt] = useState("ok");   // ok | down | up
+  useEffect(() => {
+    let fails = 0, timer = null;
+    const down = () => { clearTimeout(timer); setSt("down"); };
+    const up = () => setSt((s) => {
+      if (s !== "down") return s;
+      clearTimeout(timer);
+      timer = setTimeout(() => setSt("ok"), upMs);
+      return "up";
+    });
+    const onNet = (e) => {
+      if (e.detail?.ok) { fails = 0; up(); } else if (++fails >= 2) down();
+    };
+    const onOnline = () => { fails = 0; up(); };
+    window.addEventListener(NET_EVENT, onNet);
+    window.addEventListener("offline", down);
+    window.addEventListener("online", onOnline);
+    if (globalThis.navigator?.onLine === false) down();
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(NET_EVENT, onNet);
+      window.removeEventListener("offline", down);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [upMs]);
+  if (st === "down") return <div className="pnl pad err" role="alert">{NET_DOWN_TEXT}</div>;
+  if (st === "up") return <div className="pnl pad ok-msg" role="status">{NET_UP_TEXT}</div>;
+  return null;
 }

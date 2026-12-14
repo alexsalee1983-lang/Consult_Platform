@@ -76,7 +76,7 @@ export default function Login() {
   usePageTitle("登录");
   const [up, setUp] = useState(false);
   useEffect(() => {
-    api.health().then((h) => { setNoTotp(!!h?.login_totp_disabled); setUp(h?.status === "ok"); }).catch(() => {});
+    api.health().then((h) => { setNoTotp(!!h?.login_totp_disabled); setUp(h?.status === "ok"); }).catch(() => {});   // 可忽略：取不到健康状态时按“服务未就绪”显示、照常显示动态码框，登录本身会报真实错误
   }, []);
   const [still] = useState(prefersReducedMotion);
   const net = useMemo(() => buildNet(), []);

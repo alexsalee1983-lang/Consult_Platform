@@ -16,9 +16,9 @@ export default function DeliveryBrief({ code }) {
   const { bad, load } = useFails();   // issue 1233：取数失败不再吞掉——计划取不到不再一直转圈，显示“没取到，重试”
   useEffect(() => {
     let live = true;
-    load("pm", api.pm(code), (d) => live && setPm(d));
-    load("intake", api.intake(code), (d) => live && setIntake(d));
-    load("chg", api.changeOrders(code), (d) => live && setChg(d?.summary || null));
+    load("pm", () => api.pm(code), (d) => live && setPm(d));
+    load("intake", () => api.intake(code), (d) => live && setIntake(d));
+    load("chg", () => api.changeOrders(code), (d) => live && setChg(d?.summary || null));
     return () => { live = false; };
   }, [code, tick, load]);
   const failed = ["pm", "intake", "chg"].filter((k) => bad[k]);

@@ -19,15 +19,9 @@ const md = (d) => (d ? d.slice(5) : "");
 
 // 六期 #1149 D13（总成 v2 第五节、54-v4 PCARD）：一个项目一张卡——概况一行（总灯、当前阶段、下一场客户会）、
 // 五灯小雷达、主要问题按“客户 / 我方 / 知识”分（每类最多两条、红在前，点一条直达处理页）、下一关口与知识一行。
-// 数据只取 GET /api/projects/{code}/health（五灯按已有数据现算，阈值待专家复核）；保留期到期提示仍在卡上。
-function ProjectCard({ p }) {
+// 数据取 GET /api/projects/health（#1422：整页一次取齐各卡，不再逐卡请求；五灯按已有数据现算，阈值待专家复核）；保留期到期提示仍在卡上。
+function ProjectCard({ p, h }) {
   const tier = TIER[p.tier] || TIER.standard;
-  const [h, setH] = useState(null);
-  useEffect(() => {
-    let live = true;
-    Promise.resolve().then(() => api.projectHealth(p.code)).then((d) => live && setH(d)).catch(() => live && setH(null));
-    return () => { live = false; };
-  }, [p.code]);
   const base = `/project/${encodeURIComponent(p.code)}`;
   const to = (link) => (link === "kb" ? kbLineLink(h.kb) : `${base}/${link}`);
   const meet = h?.next_meeting;
@@ -82,10 +76,14 @@ function ProjectList() {
   const [params] = useSearchParams();   // 项目栏“＋ 新建项目”带 ?new=1 进来直接打开立项（A37）
   const [creating, setCreating] = useState(params.get("new") === "1" && hasRole(user, "project_lead"));
   const [projects, setProjects] = useState(null);
+  const [health, setHealth] = useState({});
   const [error, setError] = useState(null);
 
   // 六期 #919（#910 A7）：人要做的事只在“我的任务”出现一次，这里不再列“待我确认”，也不显示 Agent 代号
-  const load = () => api.projects().then(setProjects).catch(setError);
+  const load = () => {
+    api.projects().then(setProjects).catch(setError);
+    Promise.resolve().then(() => api.projectsHealth()).then((d) => setHealth(d || {})).catch(() => setHealth({}));   // 健康卡取不到只是不显示灯
+  };
   useEffect(() => { load(); }, []);
 
   if (!projects) return <Loading error={error} />;
@@ -109,7 +107,7 @@ function ProjectList() {
                 你是咨询业务负责人，可以立项；立项后把项目经理和顾问加入项目。
               </EmptyState>
             : <EmptyState title="你还不是任何项目的成员，请项目经理把你加入">加入后项目会出现在这里，点进去就是项目驾驶舱。</EmptyState>}
-        {projects.map((p) => <ProjectCard key={p.code} p={p} />)}
+        {projects.map((p) => <ProjectCard key={p.code} p={p} h={health[p.code] || null} />)}
         <div className="sub p-1">严格档项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
       {canSee(user, "teamLoad") && <TeamLoad />}

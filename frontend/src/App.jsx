@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
-import { Loading, ProjectLoading } from "./components/common.jsx";
+import { Loading, NetBanner, ProjectLoading } from "./components/common.jsx";
 import { EmptyState } from "./components/kit.jsx";
 import GlobalSearch from "./components/GlobalSearch.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -74,7 +74,7 @@ function Shell() {
       <div className="layout">
         <Sidebar />
         {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局图标条（A186，54-v4 P08）、全局搜索（A127）与固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /><TopIcons /><GlobalSearch /></div><FromBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
+        <main className="content"><div className="topline"><Breadcrumb /><TopIcons /><GlobalSearch /></div><NetBanner /><FromBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
       </div>
     </RequireAuth>
   );

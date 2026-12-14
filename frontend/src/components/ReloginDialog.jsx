@@ -12,7 +12,7 @@ export default function ReloginDialog({ username, onLogin, onQuit }) {
   useEffect(() => {
     const d = ref.current;
     if (d && typeof d.showModal === "function" && !d.open) d.showModal();
-    api.health().then((h) => setNoTotp(!!h?.login_totp_disabled)).catch(() => {});
+    api.health().then((h) => setNoTotp(!!h?.login_totp_disabled)).catch(() => {});   // 可忽略：取不到登录配置时按需要动态码处理
   }, []);
   const ready = form.password && (noTotp || form.totp.length === 6);
   async function submit(e) {
