@@ -51,7 +51,7 @@ export function CumChart({ s }) {
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
   const step = pts.map((p, i) => (i ? `L${x(i)},${y(pts[i - 1].v)} L${x(i)},${y(p.v)}` : `M${x(0)},${y(p.v)}`)).join(" ");
   return (
-    <figure style={{ margin: 0 }} aria-label="累计人日对照合同人日">
+    <figure className="m0" aria-label="累计人日对照合同人日">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
         <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--tx3)" strokeDasharray="4 3" />
         <text x={W - R + 6} y={y(c) + 4} fill="var(--tx3)" fontSize="11">合同 {c} 人日</text>

@@ -38,6 +38,10 @@ COPY knowledge ./knowledge
 # 使用者指导书（六期 A86 顾问对话“平台帮助”检索用；运维、部署手册不打进镜像）
 COPY docs/*指导书*.md ./help/
 COPY docs/作业指导书/作业指导书.md ./help/
+# 六期 G12（BS28）版本自证：构建时传 --build-arg GIT_SHA=$(git rev-parse --short HEAD)（compose 读 .env 或环境变量 GIT_SHA），
+# 写入 /srv/VERSION（提交号、构建时间），GET /api/version 返回；放在最后，只有这一层随提交号重建
+ARG GIT_SHA=unknown
+RUN printf '%s\n%s\n' "${GIT_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /srv/VERSION
 # 代码和 md 归 root 所有，应用用户只读
 RUN useradd -r -u 10001 app
 USER app
@@ -45,4 +49,5 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=4).status==200 else 1)"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 先单进程做一次启动初始化（迁移、初始账号等），再起 uvicorn 多 worker，worker 不再各自初始化（G11 #1423、#1450）
+CMD ["sh", "-c", "python -m app.startup && APP_INIT_DONE=1 exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

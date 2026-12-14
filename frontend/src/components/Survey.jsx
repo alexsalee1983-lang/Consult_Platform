@@ -214,7 +214,7 @@ export default function Survey({ code, tier }) {
             const prior = (item?.answers || []).find((x) => x.value);
             const clash = q.kind === "closed" ? clashes(item, a.value) : [];
             return (
-              <div key={q.qid} style={{ display: "grid", gap: 4 }}>
+              <div key={q.qid} className="gstack g4">
                 <div className="sub">
                   <span className="mono">{q.qid}</span> {q.text}
                   {item?.reason && <span className="u-chip">{REASONS[item.reason] || item.reason}</span>}

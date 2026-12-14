@@ -148,7 +148,7 @@ export default function SelfEval({ code, packs }) {
         const [label, cls] = SELFEVAL_STATUS[sp.status] || [sp.status, ""];
         const open = sp.status === "issued" || sp.status === "sent";
         return (
-          <div key={sp.code} style={{ display: "grid", gap: 4 }}>
+          <div key={sp.code} className="gstack g4">
             <div className="row wrap">
               <span className="mono sub">{sp.code} v{sp.version}</span>
               <span className="sub">{sp.pack} · {sp.respondent_role} · {sp.questions} 题 · 截止 {sp.due_date}</span>

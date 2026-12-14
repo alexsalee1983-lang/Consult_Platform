@@ -69,11 +69,11 @@ export default function Members({ code }) {
       <ul className="lst">
         {members.map((m) => (
           <li key={m.username} className="sb g6">
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span className="mw0 ov-e">
               {m.display_name}<span className="sub mono ml6">{m.username}</span>
             </span>
             {isManager ? (
-              <span className="row" style={{ gap: 4, flex: "none" }}>
+              <span className="row g4 fn">
                 <label className="field">
                   <span className="sr">{m.display_name} 的项目身份</span>
                   <select className="sm" value={m.project_role} disabled={busy} onChange={(e) => change(m, e.target.value)}>
@@ -98,7 +98,7 @@ export default function Members({ code }) {
           <ul className="lst pick" aria-label="可添加的同事">
             {found.map((u) => (
               <li key={u.username}>
-                <label className="row" style={{ gap: 8, cursor: "pointer" }}>
+                <label className="row g8 ptr">
                   <input type="checkbox" checked={picked.has(u.username)} onChange={() => toggle(u.username)} />
                   <span>{u.display_name}<span className="sub mono ml6">{u.username}</span></span>
                 </label>

@@ -45,7 +45,7 @@ export default function FieldMatrix({ code }) {
                 <td>{f.label}</td>
                 <td>
                   {f.can_edit ? (
-                    <span className="row" style={{ gap: 4 }}>
+                    <span className="row g4">
                       <label className="field">
                         <span className="sr">{f.label}</span>
                         <input value={draft[f.key] ?? (f.current === "—" ? "" : f.current)} maxLength={128} disabled={busy}

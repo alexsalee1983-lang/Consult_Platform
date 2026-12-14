@@ -51,7 +51,7 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (!disabled) add(e.dataTransfer.files); }}>
           {icon && <span className="drop-ic" aria-hidden="true">{icon}</span>}
-          <span style={{ fontWeight: 700 }}>{label}</span>
+          <span className="fw7">{label}</span>
           {children}
         </label>
       )}
@@ -76,7 +76,7 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
                     <span className={cls}>{x.status === "uploading" ? `${name} ${Math.round(x.progress * 100)}%` : name}</span>
                     {x.status === "failed" && x.fail?.retry && <button type="button" className="u-btn sm" onClick={() => retry(x.id)}>重试</button>}
                   </div>
-                  {x.status === "uploading" && <div className="bar"><i style={{ width: `${Math.round(x.progress * 100)}%`, background: "var(--amber)" }} /></div>}
+                  {x.status === "uploading" && <div className="bar"><i className="wv bg-a" style={{ "--w": Math.round(x.progress * 100) }} /></div>}
                   {x.status === "done" && x.note && <div className="sub">{x.note}</div>}
                   {x.status === "failed" && x.fail && (
                     <div className="sub" role="alert">

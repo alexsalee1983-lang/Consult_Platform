@@ -23,7 +23,7 @@ export default function TaskBack() {
   }, [back, navigate]);
   if (!back || pathname === "/my-tasks") return null;
   return (
-    <div className="row sub" role="navigation" aria-label="回到我的任务" style={{ gap: 8, marginBottom: 8 }}>
+    <div className="row sub g8 mb8" role="navigation" aria-label="回到我的任务">
       <Link to="/my-tasks" onClick={clearTaskBack}>← 回到我的任务</Link>
       <span>办完这一项会自动回去</span>
     </div>
