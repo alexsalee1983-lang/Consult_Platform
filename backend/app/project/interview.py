@@ -22,12 +22,13 @@ from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..kb import gap_plan, intake
 from ..models import ExtractionInterview, ExtractionQuestion, KbGap, ProjectMember, User
 from ..services import gateway, guard, jobs
 from . import extraction_trigger as et
 from . import silent_mining
+from ..core.errors import ServiceError
 
 AGENT = "kb-builder"
 TOPIC_DAYS = 180
@@ -44,10 +45,8 @@ TEMPLATE = ("1. 这一项在我们公司通常怎么做？分哪几步？\n"
             "（只谈公司做法和经验，不提客户名称、项目代号和客户原文。）")
 
 
-class InterviewError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class InterviewError(ServiceError):
+    pass
 
 
 def enabled() -> bool:
@@ -64,7 +63,7 @@ def _since(now: datetime, days: int) -> datetime:
 
 def _topic(db: Session, product: str, now: datetime) -> KbGap | None:
     done = {gid for gid, at in db.execute(select(ExtractionInterview.gap_id, ExtractionInterview.created_at))
-            if gid is not None and et._aware(at) >= _since(now, TOPIC_DAYS)}
+            if gid is not None and aware(at) >= _since(now, TOPIC_DAYS)}
     gaps = [g for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route == "extract",
                                                       KbGap.demand >= 1))
             if g.id not in done and product in gap_plan._key_products(g.gap_key)]
@@ -77,7 +76,7 @@ def _interviewee(db: Session, product: str, now: datetime) -> str:
     if not pids:
         return ""
     busy = {u for u, at in db.execute(select(ExtractionInterview.interviewee, ExtractionInterview.created_at))
-            if et._aware(at) >= _since(now, BURDEN_DAYS)}
+            if aware(at) >= _since(now, BURDEN_DAYS)}
     history = Counter(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
                                  .where(ProjectMember.project_id.in_(pids), User.is_active.is_(True))))
     pool = [u for u in history if u not in busy]

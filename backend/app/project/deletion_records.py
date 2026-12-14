@@ -26,6 +26,7 @@ from ..core.config import get_settings
 from ..core.permissions import CONSULTANT, PROJECT_MANAGER, membership, roles_of
 from ..models import Project, ProjectDeletion, User
 from . import deletion
+from ..core.errors import ServiceError
 
 EXPORT_ACTION = "project.deletion.export"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -43,10 +44,8 @@ COUNT_NAMES = {
 }
 
 
-class RecordsError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class RecordsError(ServiceError):
+    pass
 
 
 def is_overdue(d: ProjectDeletion, today: date | None = None) -> bool:

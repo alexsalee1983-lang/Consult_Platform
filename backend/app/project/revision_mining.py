@@ -29,6 +29,7 @@ from ..core.config import get_settings
 from ..models import Deliverable, DeliverableSection, Project, SectionVersion, SignOff, User
 from ..kb import intake
 from ..services import guard
+from ..core.errors import ServiceError
 
 REWRITE_MIN = 0.5          # 两行相似度不低于它算改写，否则拆成删除 + 新增
 EXCERPT_MAX = 200
@@ -36,10 +37,8 @@ MAX_CHANGES_PER_CANDIDATE = 10
 KINDS = {"pitfall": "候选常见坑", "review_item": "候选评审项"}
 
 
-class MiningError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
+class MiningError(ServiceError):
+    pass
 
 
 @dataclass

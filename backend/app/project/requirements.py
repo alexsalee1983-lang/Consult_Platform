@@ -33,6 +33,7 @@ from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
 from ..services import guard
 from . import bulk, comments, confirmations, customizations, loops
+from ..core.errors import ServiceError
 
 STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
                 "rejected": "未通过", "recorded": "已记录（范围内澄清）"}
@@ -49,10 +50,8 @@ MAX_REQUEST, MAX_ORIGIN, MAX_DAYS, MAX_WEEKS = 500, 64, 999.0, 52
 ROUTES = {"return": "签署人退回", "feedback": "客户意见", "upstream": "上游变更", "chat": "顾问对话"}
 
 
-class RequirementError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class RequirementError(ServiceError):
+    pass
 
 
 # ---- 变更单 ----

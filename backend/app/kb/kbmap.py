@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import AuditLog, KbItem, KbReview, KbVersion, User
 from . import labels, meta
+from ..core.db import aware
 
 GAP_LIMIT, CONTRIB_LIMIT = 5, 10
 OK_MIN = 8                                   # 充足 ≥ 8（设计稿 06）
@@ -144,7 +145,7 @@ def contributors(db: Session, live: list[tuple[KbItem, KbVersion]], since: datet
         r = row(v.created_by)
         r["published"] += 1
         r["by_source"][v.source_type] = r["by_source"].get(v.source_type, 0) + 1
-        if v.published_at and _aware(v.published_at) >= since:
+        if v.published_at and aware(v.published_at) >= since:
             r["published_30d"] += 1
     for name in db.scalars(select(KbReview.reviewer).where(KbReview.created_at >= since)):
         if name and not name.startswith(("platform", "agent:")):
@@ -159,10 +160,6 @@ def contributors(db: Session, live: list[tuple[KbItem, KbVersion]], since: datet
     for r in out:
         r["display_name"] = names.get(r["username"]) or r["username"]
     return out
-
-
-def _aware(t: datetime) -> datetime:
-    return t.replace(tzinfo=UTC) if t.tzinfo is None else t
 
 
 def overview(db: Session, live: list[tuple[KbItem, KbVersion]], since: datetime) -> dict:

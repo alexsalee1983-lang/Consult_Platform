@@ -54,7 +54,8 @@ from .core.auth import authenticate
 from .core.bootstrap import check_settings
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .core.errors import out_of_range_handler, reject_control_chars, validation_error_handler
+from .core.errors import (ServiceError, out_of_range_handler, reject_control_chars, service_error_handler,
+                          validation_error_handler)
 from .core.metrics import MetricsMiddleware, register_state_collector, start_server
 from .services import jobs, runtime_config, storage
 from .startup import init_once
@@ -113,6 +114,8 @@ app.add_exception_handler(RequestValidationError, validation_error_handler)
 # 超出数据库列范围的输入按 422 处理（渗透测试 M5 ⑦）
 app.add_exception_handler(OverflowError, out_of_range_handler)
 app.add_exception_handler(DataError, out_of_range_handler)
+# 未被接口捕获的业务异常按其状态码返回，不变成 500（A196，core/errors.py ServiceError）
+app.add_exception_handler(ServiceError, service_error_handler)
 # 审计记录来源地址（core/audit.py）
 app.add_middleware(core_audit.ClientIPMiddleware)
 app.add_middleware(MetricsMiddleware)  # 只记路由模板、方法、状态码和耗时（core/metrics.py）

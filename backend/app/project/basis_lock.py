@@ -31,6 +31,7 @@ from ..kb import refs as kb_refs
 from ..models import Deliverable, Project, SignOff, User
 from ..models.kb import KbVersion
 from . import cards, deliverables, provenance
+from ..core.errors import ServiceError
 
 SIGN, CORRECT = "sign", "correct"
 CORRECTION, INCREMENT = "correction", "increment"
@@ -42,10 +43,8 @@ STALE = "依据变更待复核"
 TRIGGER_AUTO = "basis-change"
 
 
-class CorrectionError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class CorrectionError(ServiceError):
+    pass
 
 
 def _utc(t: datetime | None) -> datetime | None:

@@ -37,6 +37,7 @@ from ..core.db import KB_BIND
 from ..models import KbChunk, KbItem, KbItemLabel, KbVersion, User
 from ..services import gateway, guard, jobs, usage
 from . import authority, basis_downgrade, review
+from ..core.errors import ServiceError
 
 RRF_K = 60
 # 向量化时片段文本的组织方式；改了组织方式就升版本号，kb-reembed 会把旧向量全部重算。
@@ -47,11 +48,8 @@ BOOST = 1.5          # 标签 / 快照依据命中时排序分数的倍数（只
 MAX_LIMIT = 20
 
 
-class SearchError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "检索被拒绝")
-        self.status = status
-        self.detail = detail
+class SearchError(ServiceError, ValueError):
+    summary = "检索被拒绝"
 
 
 @dataclass

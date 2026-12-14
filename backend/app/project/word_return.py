@@ -40,6 +40,7 @@ from ..models import AuditLog, Deliverable, Project, User
 from ..services import guard
 from . import deliverables as dsvc
 from . import export as export_svc
+from ..core.errors import ServiceError
 
 ACTION = "deliverable.word_return"
 MAX_BYTES = 10 * 1024 * 1024
@@ -55,10 +56,8 @@ _SPACE = re.compile(r"\s+")
 FACT_REF = re.compile(r"\[(?:[IDOSF]-\d{2,4})(?:-\d{1,3})?\]")   # C11：事实引用（[推断]、知识条目不算）
 
 
-class WordReturnError(ValueError):
-    def __init__(self, status: int, detail: object):
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class WordReturnError(ServiceError, ValueError):
+    pass
 
 
 @dataclass

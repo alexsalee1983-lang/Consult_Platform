@@ -40,6 +40,8 @@ from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import (AuditLog, KbControl, KbControlCheckpoint, KbExpertProfile, KbItem, KbItemLabel, KbReview, KbVersion,
                       User)
 from . import control_link, controls, labels
+from ..core.db import aware
+from ..core.errors import ServiceError
 
 CLUSTER_MIN = 3
 POOL_LIMIT = 5000
@@ -59,10 +61,8 @@ CHECK_LINK = "/kb/card/pool-check?ref={ref}"  # #1264：本体变更待核对单
 _RANK = {"中": 0, "低": 1}
 
 
-class PoolError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PoolError(ServiceError):
+    pass
 
 
 def _ref(*parts: str) -> int:
@@ -75,17 +75,13 @@ def _cands(r: KbReview) -> list[str]:
     return [str(x["id"]) for x in rows]
 
 
-def _aware(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
-
-
 def _split(db: Session, now: datetime | None = None, body: bool = False) -> tuple[list[KbReview], list[KbReview]]:
     """(60 天内的池条目, 满 60 天降为普通参考的)。body：要不要带版本正文（只有重新匹配挂点要）。"""
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=POOL_DAYS)
     live: list[KbReview] = []
     old: list[KbReview] = []
     for r in control_link.exceptions(db, POOL_LIMIT, body=body):
-        (old if _aware(r.created_at) <= cutoff else live).append(r)
+        (old if aware(r.created_at) <= cutoff else live).append(r)
     return live, old
 
 
@@ -107,7 +103,7 @@ def _entries(db: Session, now: datetime | None = None) -> tuple[list[dict[str, A
             continue
         e = {"version_id": r.version_id, "doc_id": r.doc_id, "product": r.product, "title": r.title,
              "candidates": _cands(r), "since": r.created_at}   # type: ignore[arg-type]
-        (old if _aware(r.created_at) <= cutoff else live).append(e)
+        (old if aware(r.created_at) <= cutoff else live).append(e)
         n += 1
         if n >= POOL_LIMIT:
             break

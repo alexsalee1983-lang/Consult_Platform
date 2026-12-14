@@ -40,6 +40,7 @@ from ..models.consent import ProjectConsent, SummaryCard
 from ..products import config
 from ..services import guard
 from . import configs
+from ..core.errors import ServiceError
 
 MAX_CARDS = 200                 # 一次最多上传多少张
 ITEM_MAX, FINDING_MAX, MAGNITUDE_MAX, REFS_MAX = 200, 2000, 100, 20
@@ -80,11 +81,8 @@ _DEID_KINDS = {"客户名称": "机构名称", "人名": "人员姓名", "联系
                "系统名称": "系统名称"}
 
 
-class CardError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status = status
-        self.detail = detail
+class CardError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 @dataclass

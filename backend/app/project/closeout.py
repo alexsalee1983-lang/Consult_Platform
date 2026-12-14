@@ -41,6 +41,7 @@ from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_
 from ..models import AuditLog, Confirmation, Customization, Deliverable, DeliverableSection, Project, User
 from ..services import guard
 from . import retention
+from ..core.errors import ServiceError
 
 TERMINATED_NOTE = "项目终止，自动关闭"
 OPEN_CUSTOMIZATION = ("proposed", "pending_pm")       # 未处理的修订指令 / 定制项
@@ -48,10 +49,8 @@ RETRO_FILE = "结项复盘候选.md"
 ITEM_TITLE_MAX, ITEM_TEXT_MAX, ITEMS_MAX, NOTE_MAX = 200, 4000, 50, 200
 
 
-class CloseoutError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class CloseoutError(ServiceError):
+    pass
 
 
 ACCEPT_ACTION = "closeout.acceptance"

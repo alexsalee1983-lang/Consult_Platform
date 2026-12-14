@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import KbChunk, KbVersion
 from ..services import jobs
 from . import review as rv
@@ -58,10 +58,6 @@ def return_to_review(db: Session, v: KbVersion, actor: str, reason: str) -> None
 def _blocked_by_feedback(db: Session, v: KbVersion) -> bool:  # noqa: ARG001
     """使用反馈“不对 / 过时”：反馈表还没建（另开单），先不拦。"""
     return False
-
-
-def _aware(t: datetime) -> datetime:
-    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 @dataclass
@@ -103,7 +99,7 @@ def promote_due(db: Session, *, actor: str = "platform", dry_run: bool = False,
             if not dry_run:
                 return_to_review(db, v, actor, "sample_failed")
             continue
-        due = v.candidate_since is None or _aware(v.candidate_since) + timedelta(days=days) <= _aware(now)
+        due = v.candidate_since is None or aware(v.candidate_since) + timedelta(days=days) <= aware(now)
         if not due or v.sample_state == "pending" or autopublish.suspended(db, v.auto_review or autopublish.PLATFORM):
             out.waiting.append(label)
             continue

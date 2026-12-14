@@ -25,6 +25,7 @@ from . import deliverables, findings, loops
 from .export import _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP
 from .export_pptx import _NOTES as _NOTES_RE
 from .rework import human_final
+from ..core.errors import ServiceError
 
 NOTE = "按组件改稿"
 PAGE_ACTIONS = ("edit", "delete", "move", "split", "merge")
@@ -34,11 +35,8 @@ MIN_REASON = 4
 ROW_FIELDS = {"item": "要求", "current": "现状", "recommendation": "整改", "priority": "优先级"}
 
 
-class ComponentError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class ComponentError(ServiceError):
+    pass
 
 
 # ---------------- PPT 页 ----------------

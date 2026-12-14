@@ -24,6 +24,7 @@ from app.core.yamlx import yaml_load
 from ..models import Deliverable, Project, User
 from ..products.config import catalog_dir
 from . import deliverables as dsvc
+from ..core.errors import ServiceError
 
 FIELD_TYPES = ("text", "textarea", "list", "table")
 PREFILLS = ("frameworks", "deliverables", "period", "milestones", "roles")
@@ -34,10 +35,8 @@ NOTE = "表单成稿"
 _REF = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
 
-class FormError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class FormError(ServiceError, ValueError):
+    pass
 
 
 @dataclass(frozen=True)

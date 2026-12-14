@@ -30,6 +30,7 @@ from ..core import audit
 from ..models import KbItem, KbMapping, KbVersion, User
 from ..services import guard
 from . import meta
+from ..core.errors import ServiceError
 
 RELATIONS = {"等同": "equivalent", "部分覆盖": "partial", "相关": "related",
              "equivalent": "equivalent", "partial": "partial", "related": "related"}
@@ -40,11 +41,8 @@ _SEP_RE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$")
 _REF_SPLIT = re.compile(r"[、,，;；]")
 
 
-class MappingError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "映射查询被拒绝")
-        self.status = status
-        self.detail = detail
+class MappingError(ServiceError, ValueError):
+    summary = "映射查询被拒绝"
 
 
 @dataclass

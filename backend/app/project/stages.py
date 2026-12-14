@@ -47,6 +47,7 @@ from . import export as export_svc
 from . import export_pptx
 from .export import STATUS_NAMES, TZ, ExportError, _xml_safe
 from .node_names import file_label
+from ..core.errors import ServiceError
 
 LAST = PHASES.index("验收")
 ANALYSIS = PHASES.index("分析")
@@ -70,11 +71,8 @@ AUTO_LABELS = {
 }
 
 
-class StageError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class StageError(ServiceError):
+    pass
 
 
 def phase_index(name: str) -> int | None:

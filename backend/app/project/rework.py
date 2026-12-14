@@ -33,6 +33,7 @@ from ..core.permissions import membership
 from ..models import Confirmation, Deliverable, DeliverableSection, Job, Project, User
 from ..services import gateway, jobs
 from . import deliverables, loops, quality, review_issues, revise, revision_features, structured
+from ..core.errors import ServiceError
 
 JOB_KIND = "deliverable.refresh"
 AGENT = revise.AGENT
@@ -61,11 +62,8 @@ RANK = {"门禁提醒": 0, "评审问题": 1, "来源核对不到": 1, "缺正�
 ACTIVE = ("queued", "running")
 
 
-class ReworkError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class ReworkError(ServiceError):
+    pass
 
 
 def human_final(s: DeliverableSection) -> bool:

@@ -37,6 +37,7 @@ from ..schemas import PHASES
 from ..services import guard
 from . import bulk, client_meetings, configs, intake, meetings, plan_mandays, requirements, selfeval, stages
 from .export import STATUS_NAMES, TZ
+from ..core.errors import ServiceError
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MAX_TEXT = 20000
@@ -48,10 +49,8 @@ _DATE = r"\d{4}-\d{2}-\d{2}"
 _RANGE = re.compile(rf"({_DATE})(?:\s*(?:至|～|~|到|—|-{{1,2}})\s*({_DATE}))?")
 
 
-class PmError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PmError(ServiceError):
+    pass
 
 
 def _d(s: str) -> date | None:

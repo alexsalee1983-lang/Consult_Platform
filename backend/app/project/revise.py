@@ -31,6 +31,7 @@ from ..core.permissions import membership
 from ..models import Confirmation, Deliverable, Job, Project, SignOff, User
 from ..services import gateway, injection, jobs
 from . import confirmations, deliverables, kb_impact, loops, quality, review_issues
+from ..core.errors import ServiceError
 
 JOB_KIND = "deliverable.revise"
 AGENT = "report-writer"
@@ -46,11 +47,8 @@ INSTRUCTIONS = (
 )
 
 
-class RevisionError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class RevisionError(ServiceError):
+    pass
 
 
 def max_rounds() -> int:

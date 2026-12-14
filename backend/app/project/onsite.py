@@ -34,6 +34,7 @@ from ..services import guard
 from . import evidence as ev_svc
 from . import interview_plan as iplan
 from . import survey
+from ..core.errors import ServiceError
 
 PICKS = {"yes": "符合", "partial": "部分", "no": "不符合", "unclear": "不清楚", "evidence": "要证据"}
 CATEGORY = "H"
@@ -84,11 +85,8 @@ def _held_msg(lk: _Lock) -> str:
     return f"本场记录锁在 {lk.name} 手上，同一场次同时只能一人记录；请对方结束本场或释放后再接手"
 
 
-class OnsiteError(ValueError):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status = status
-        self.detail = detail
+class OnsiteError(ServiceError, ValueError):
+    pass
 
 
 def _gate(db: Session, user: User, project: Project, action: str) -> None:

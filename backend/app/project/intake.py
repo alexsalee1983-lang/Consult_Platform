@@ -33,6 +33,7 @@ agents/call.py 请咨询协调 Agent 只回答签字、日期、档位、项目�
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import date, timedelta
 
@@ -47,6 +48,9 @@ from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_
 from ..models import Confirmation, ContractCard, Project, ProjectAuthorization, ProjectMember, User
 from ..services import gateway, guard, jobs, storage
 from . import bulk, contract_plan, evidence
+from ..core.errors import ServiceError
+
+logger = logging.getLogger(__name__)
 
 JOB_KIND = "project.contract_card"
 AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
@@ -140,10 +144,8 @@ TASK = """
 """
 
 
-class IntakeError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class IntakeError(ServiceError):
+    pass
 
 
 # ---- 查询 ----
@@ -646,8 +648,8 @@ def _job(payload: dict, ctx: jobs.JobContext) -> None:
             card.status, card.error = "failed", "抽取失败，可重新上传依据或直接手填"
             try:
                 storage.delete(evidence.AREA, str(payload.get("prefix", "")) + "basis.txt")
-            except storage.StorageError:
-                pass
+            except storage.StorageError as e:  # 依据临时件删不掉不影响失败收尾，记一笔留给存储巡检（A196 CQ-19）
+                logger.warning("抽取失败后删除依据临时件失败：%s", type(e).__name__)
             audit.record(db, actor=user.username, action=action, result="error", project_code=p.code,
                          version=card.version, reason=type(e).__name__)
             db.commit()

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.permissions import KNOWLEDGE_ADMIN, PROJECT_LEAD, PROJECT_MANAGER, roles_of
 from ..models import Project, ProjectMember, QualityIncident, QualityIncidentEvent, User
+from ..core.db import aware
 
 CATEGORIES = {
     "fabricated_citation": "编造或错引条款",
@@ -52,13 +53,9 @@ def digest(s: str) -> str:
     return hashlib.sha256(s.encode()).hexdigest()[:16] if s else ""
 
 
-def _aware(t: datetime) -> datetime:
-    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
-
-
 def contain_due(level: str, registered: datetime) -> datetime | None:
     """遏制时限：P1 4 小时；P2 1 个工作日（落在周六日顺延到周一）；P3 和未分级不设。"""
-    registered = _aware(registered)
+    registered = aware(registered)
     if level == "P1":
         return registered + timedelta(hours=4)
     if level == "P2":
@@ -77,7 +74,7 @@ def _numbers(incs: list[QualityIncident]) -> dict[int, str]:
     seq: dict[object, int] = {}
     out: dict[int, str] = {}
     for i in sorted(incs, key=lambda x: x.id):
-        day = _aware(i.created_at).astimezone(BJ).date()
+        day = aware(i.created_at).astimezone(BJ).date()
         seq[day] = seq.get(day, 0) + 1
         out[i.id] = f"QE-{day:%m%d}-{seq[day]:02d}"
     return out
@@ -100,7 +97,7 @@ class View:
 
     @property
     def contained_at(self) -> datetime | None:
-        return next((_aware(e.created_at) for e in self.events if e.step == "contain"), None)
+        return next((aware(e.created_at) for e in self.events if e.step == "contain"), None)
 
     @property
     def contain_due(self) -> datetime | None:
@@ -115,14 +112,14 @@ class View:
         d = {"id": i.id, "no": self.no, "project": i.project_code, "category": i.category,
              "category_label": CATEGORIES.get(i.category, ""), "ref_kind": i.ref_kind, "ref_id": i.ref_id,
              "description_len": i.description_len, "description_sha": i.description_sha,
-             "reported_by": i.reported_by, "created_at": _aware(i.created_at), "level": self.level,
+             "reported_by": i.reported_by, "created_at": aware(i.created_at), "level": self.level,
              "status": self.status, "contain_due": self.contain_due, "contained_at": self.contained_at,
              "overdue": self.overdue(now),
              "root_cause": next((e.root_cause for e in reversed(self.events) if e.step == "root_cause"), None)}
         if with_events:
             d["events"] = [{"step": e.step, "level": e.level or None, "action": e.action or None,
                             "root_cause": e.root_cause or None, "note_len": e.note_len, "note_sha": e.note_sha,
-                            "actor": e.actor, "created_at": _aware(e.created_at)} for e in self.events]
+                            "actor": e.actor, "created_at": aware(e.created_at)} for e in self.events]
         return d
 
 

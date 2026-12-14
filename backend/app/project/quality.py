@@ -72,6 +72,7 @@ from ..products import config
 from ..services import gateway, guard, jobs, model_catalog
 from . import card_model, cards, configs, consistency, contradictions, customizations, deliverables, review_issues
 from . import evidence as evidence_svc
+from ..core.errors import ServiceError
 
 AGENT = "qa-reviewer"
 JOB_KIND = "quality.review"
@@ -109,11 +110,8 @@ INSTRUCTIONS = (
 )
 
 
-class QualityError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status = status
-        self.detail = detail
+class QualityError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 class ReviewRetry(Exception):

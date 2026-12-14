@@ -24,6 +24,7 @@ from ..core.db import utcnow
 from ..models import ChatLanding, Confirmation, Conversation, Project, User
 from ..services import guard
 from . import cards, comments, confirmations, customizations, deliverables
+from ..core.errors import ServiceError
 
 KINDS = {"objection": "客户异议应答", "customization": "定制项", "revision": "交付件改稿建议", "progress": "进度"}
 DEST = {"objection": "进项目材料，后续写稿时可引用", "customization": "项目经理确认后生效",
@@ -44,10 +45,8 @@ _PAGE_DCODE = re.compile(r"/\s*(D[1-9])\b", re.I)
 _SEQ = re.compile(r"第\s*(\d{1,3})\s*章")
 
 
-class LandingError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class LandingError(ServiceError):
+    pass
 
 
 @dataclass

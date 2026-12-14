@@ -22,6 +22,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import ConfirmWhere, Meeting, MeetingReturn, Project, User
 from .export import TZ
+from ..core.errors import ServiceError
 
 WHERE = {"on": "会上", "after": "会后"}
 DEFAULT: dict[str, dict[str, Any]] = {"kickoff": {"days": 4, "items": [
@@ -33,10 +34,8 @@ DEFAULT: dict[str, dict[str, Any]] = {"kickoff": {"days": 4, "items": [
 ]}}
 
 
-class ReturnError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class ReturnError(ServiceError):
+    pass
 
 
 def config(project: Project, kind: str) -> tuple[int, list[dict]]:

@@ -39,6 +39,7 @@ from . import (client_ack, contract_checks, customizations, export_pptx, finding
 from . import deliverables as dsvc
 from . import meetings as mt
 from .export import STATUS_NAMES, TZ, ExportError, _xml_safe
+from ..core.errors import ServiceError
 
 KIND = "midterm"
 DCODE = "D4"
@@ -65,10 +66,8 @@ NEXT_STEPS = ("会上意见逐条记录，会后逐条处理（接受 / 修改 /
               "进入目标方案设计，方案评审会上请您决定关键取舍点")
 
 
-class MidtermError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class MidtermError(ServiceError):
+    pass
 
 
 # ---- ⑫ D4 工作页 ----

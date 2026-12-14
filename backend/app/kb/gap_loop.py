@@ -28,6 +28,7 @@
 """
 from __future__ import annotations
 
+import logging
 import hashlib
 import re
 from collections import Counter
@@ -42,10 +43,12 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import KbAlarm, KbGap, KbItem, KbSource, KbVersion
 from . import acquisition as acq
 from . import gap_pool, parse, refs, sources
+
+logger = logging.getLogger(__name__)
 
 NEEDS = ("法规", "标准", "样例", "条目")
 LIFECYCLE_DAYS = 90             # 依据多少天内废止算“到期”
@@ -266,7 +269,7 @@ def retry_unavailable(db: Session, today: date, *, actor: str = "platform") -> i
     """暂无可用来源满 RETRY_DAYS 天的缺口放回计划；再失败一次即重新标暂无可用来源（attempts 留在 MAX-1）。"""
     cutoff = today - timedelta(days=RETRY_DAYS)
     rows = [r for r in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.plan == gap_pool.UNAVAILABLE))
-            if r.unavailable_at is not None and gap_pool._aware(r.unavailable_at).date() <= cutoff]  # type: ignore[union-attr]
+            if r.unavailable_at is not None and aware(r.unavailable_at).date() <= cutoff]  # type: ignore[union-attr]
     now = utcnow()
     for r in rows:
         r.plan, r.unavailable_at, r.manual_reason = "", None, ""
@@ -327,8 +330,8 @@ def _html_text(data: bytes) -> str | None:
     if m := parse._HTML_CHARSET.search(data[:4096]):
         try:
             return data.decode(m.group(1).decode("ascii"))
-        except (LookupError, UnicodeDecodeError):
-            pass
+        except (LookupError, UnicodeDecodeError) as e:  # 声明的字符集不对：退回自动识别（A196 CQ-19）
+            logger.info("网页声明字符集不可用，退回自动识别：%s", type(e).__name__)
     try:
         return parse._decode_text(data)
     except parse.ParseError:
@@ -392,8 +395,8 @@ def classify(batch: Path, rows: list[dict[str, Any]], whitelist: tuple[str, ...]
                 fname = fname[:-6] + ".html"
             if parse.parse(fname, data).chars >= BODY_MIN_CHARS:
                 body += 1
-        except parse.ParseError:
-            pass
+        except parse.ParseError as e:  # 单个文件解析不了只是不计入正文数（A196 CQ-19，不记文件名与内容）
+            logger.info("回传文件解析失败，不计正文：%s", type(e).__name__)
     return listing, body
 
 
@@ -433,7 +436,7 @@ def recommend_stats(db: Session) -> dict[str, Any]:
     """近 RECOMMEND_WINDOW_DAYS 天的推荐命中率：命中 = 推荐的网址采到了；待定 = 推荐的网址还在等采集。"""
     since = utcnow() - timedelta(days=RECOMMEND_WINDOW_DAYS)
     rows = [r for r in db.scalars(select(KbGap).where(KbGap.rec_total > 0))
-            if r.rec_at is not None and gap_pool._aware(r.rec_at) >= since]  # type: ignore[operator]
+            if r.rec_at is not None and aware(r.rec_at) >= since]  # type: ignore[operator]
     total = sum(r.rec_total for r in rows)
     hits = sum(1 for r in rows if r.status == "closed" and r.source_via == "agent"
                and r.close_reason in ("collected", "published"))
@@ -465,7 +468,7 @@ def recommend_week(db: Session, *, actor: str = "platform") -> dict[str, Any]:
     cutoff = utcnow() - timedelta(days=RECOMMEND_EVERY_DAYS)
     gaps = [g for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.plan == "confirm",
                                                        KbGap.source_url == "").order_by(KbGap.score.desc(), KbGap.id))
-            if g.rec_at is None or gap_pool._aware(g.rec_at) < cutoff][:source_list.MAX_GAPS]  # type: ignore[operator]
+            if g.rec_at is None or aware(g.rec_at) < cutoff][:source_list.MAX_GAPS]  # type: ignore[operator]
     if not gaps or not get_settings().llm_base_url:
         return {**st, "asked": 0, "accepted": 0}
     try:

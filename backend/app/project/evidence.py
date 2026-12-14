@@ -40,6 +40,7 @@ from ..kb.intake import clean_filename
 from ..models import Evidence, Project, ProjectDocument, User
 from ..models.evidence import EVIDENCE_PREFIX
 from ..services import guard, jobs, storage
+from ..core.errors import ServiceError
 
 AREA = "project"
 MAX_NOTE_CHARS = 100_000
@@ -49,11 +50,8 @@ DELETED_NOTE = "已删除：平台不再保存内容，不能引用"
 STRICT_REFUSAL = "严格档项目的资料不出客户现场，平台不保存资料和纪要原文；客户书面同意后只上传去标识摘要卡"
 
 
-class EvidenceError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status = status
-        self.detail = detail
+class EvidenceError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 @dataclass

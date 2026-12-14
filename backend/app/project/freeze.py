@@ -15,13 +15,14 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Confirmation, Deliverable, Project, User
 from . import card_model, deliverables, loops
+from ..core.db import aware
 
 IMPACT = "影响卡"
 # 五期 A81（审计第三节第 6 条）：补 D1→D2、D3→D4、D4/D5/D7→D8，冻结点与影响卡同一套机制
@@ -35,13 +36,9 @@ def downstream_of(code: str) -> list[str]:
     return sorted(k for k, ups in UPSTREAM.items() if code in ups)
 
 
-def _aware(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
-
-
 def _written_at(s) -> datetime | None:
     v = deliverables.get_version(s) if s.current_version else None
-    return _aware(v.created_at) if v is not None else None
+    return aware(v.created_at) if v is not None else None
 
 
 def _by_code(project: Project, code: str) -> Deliverable | None:
@@ -83,7 +80,7 @@ def _last_kept(db: Session, project: Project, subject: str, exclude: int | None)
         Confirmation.project_id == project.id, Confirmation.kind == IMPACT, Confirmation.subject == subject,
         Confirmation.status == "resolved", Confirmation.id != (exclude or 0))
         .order_by(Confirmation.resolved_at.desc()).limit(1))
-    return _aware(t)
+    return aware(t)
 
 
 def affected(db: Session, project: Project, up: Deliverable, down: Deliverable,

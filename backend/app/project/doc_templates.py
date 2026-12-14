@@ -30,6 +30,7 @@ from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import Project, User
 from ..services import guard, storage
+from ..core.errors import ServiceError
 
 COMPANY_AREA = "knowledge"
 COMPANY_PREFIX = "company-templates/"
@@ -46,10 +47,8 @@ PENDING, ACTIVE, REJECTED, SUPERSEDED = "pending", "active", "rejected", "supers
 STATUS_NAMES = {PENDING: "待业务负责人审批", ACTIVE: "生效中", REJECTED: "已退回", SUPERSEDED: "已被新版替代"}
 
 
-class TemplateError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class TemplateError(ServiceError):
+    pass
 
 
 def _require_storage() -> None:

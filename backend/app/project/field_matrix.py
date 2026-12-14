@@ -20,6 +20,7 @@ from ..models import Meeting, Project, User
 from ..services import guard
 from . import key_persons as kp
 from . import meetings as mt
+from ..core.errors import ServiceError
 
 EDIT, CHANGE, LOCKED = "edit", "change", "locked"
 MODE_NAMES = {EDIT: "可直接改", CHANGE: "立项后只读 · 经变更登记改", LOCKED: "只读 · 只能追加更正"}
@@ -53,10 +54,8 @@ BY_KEY = {f.key: f for f in FIELDS}
 PATCHABLE = {"next_milestone"}
 
 
-class FieldError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class FieldError(ServiceError):
+    pass
 
 
 def _is_manager(db: Session, p: Project, user: User) -> bool:

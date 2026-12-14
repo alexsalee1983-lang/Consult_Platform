@@ -20,15 +20,14 @@ from ..core.db import utcnow
 from ..models import Project, ProjectProfileValue, User
 from ..products import config as product_config
 from ..services import guard, injection
+from ..core.errors import ServiceError
 
 MAX_VALUE = 2000
 STALE = "项目画像有变化：请按新值改写本章"
 
 
-class ProfileError(Exception):
-    def __init__(self, status: int, detail: Any):
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class ProfileError(ServiceError):
+    pass
 
 
 def asks(project: Project) -> tuple[product_config.Ask, ...]:

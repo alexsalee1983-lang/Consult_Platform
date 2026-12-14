@@ -24,6 +24,7 @@ from ..core.db import SessionLocal
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import AuditLog, Job, User
 from ..services import jobs
+from ..core.errors import ServiceError
 
 ACTION = "kb.batch"
 START_ACTION = "kb.batch_start"
@@ -38,10 +39,8 @@ SOURCE_LIMIT = 200
 QUESTION_SUFFIXES = (".yaml", ".yml")
 
 
-class BatchError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class BatchError(ServiceError):
+    pass
 
 
 def root() -> Path:

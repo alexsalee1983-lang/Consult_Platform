@@ -28,6 +28,7 @@ from ..models.survey import D2Basis, SurveyQuestion
 from ..services import guard
 from . import agenda, intake, survey
 from . import deliverables as dsvc
+from ..core.errors import ServiceError
 
 PLATFORM = "platform"
 TITLES = ("资料清单", "客户自评", "现场访谈")
@@ -43,10 +44,8 @@ TRIGGER_BASIS = "basis-changed"
 TRIGGER_SCAN = "d2-scan"
 
 
-class D2Error(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class D2Error(ServiceError, ValueError):
+    pass
 
 
 def platform_user() -> User:

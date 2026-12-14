@@ -19,6 +19,7 @@ from ..models import Project, User
 from ..services import gateway
 from . import briefing, kickoff_pack
 from .closing_report import _qa
+from ..core.errors import ServiceError
 
 AGENT = "report-writer"
 STAGES = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审"}
@@ -26,11 +27,8 @@ SOURCES = {"kickoff": "“请您确认”清单的建议值与来源", "midterm"
 MAX_POINTS = 20
 
 
-class SlidesQaError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class SlidesQaError(ServiceError):
+    pass
 
 
 def _kickoff_lines(db: Session, project: Project) -> list[str]:

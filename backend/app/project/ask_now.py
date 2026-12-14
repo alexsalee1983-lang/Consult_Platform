@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, object_session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import AskNowQuestion, Confirmation, Deliverable, ExtractionQuestion, Project, ProjectConfig, User
 from ..products.config import DEFAULT_PRODUCT
 from . import extraction_trigger as et
@@ -75,7 +75,7 @@ def view(a: AskNowQuestion) -> dict:
 
 
 def _due(at: datetime | None) -> date | None:
-    return (et._aware(at) + timedelta(days=DUE_DAYS)).date() if at else None
+    return (aware(at) + timedelta(days=DUE_DAYS)).date() if at else None
 
 
 def offer(db: Session, user: User, p: Project, trigger: str, topic: str, section: str = "",
@@ -91,9 +91,9 @@ def offer(db: Session, user: User, p: Project, trigger: str, topic: str, section
     since = now - timedelta(days=RECENT_DAYS)
     rows = list(db.execute(select(AskNowQuestion.trigger, AskNowQuestion.topic, AskNowQuestion.created_at)
                            .where(AskNowQuestion.user_id == user.id)))
-    if sum(1 for _, _, at in rows if et._aware(at) >= start) >= weekly_cap():
+    if sum(1 for _, _, at in rows if aware(at) >= start) >= weekly_cap():
         return None
-    if any(t == trigger and tp == topic and et._aware(at) >= since for t, tp, at in rows):
+    if any(t == trigger and tp == topic and aware(at) >= since for t, tp, at in rows):
         return None
     text, opts = _TEMPLATES[trigger]
     a = AskNowQuestion(user_id=user.id, trigger=trigger, product=_product(db, p)[:16], topic=topic,
@@ -141,7 +141,7 @@ def mine(db: Session, user: User, now: datetime | None = None) -> list[dict]:
     since = (now or utcnow()) - timedelta(days=RECENT_DAYS)
     rows = db.scalars(select(AskNowQuestion).where(AskNowQuestion.user_id == user.id, AskNowQuestion.status == "asked")
                       .order_by(AskNowQuestion.id.desc()))
-    return [view(a) for a in rows if et._aware(a.created_at) >= since]
+    return [view(a) for a in rows if aware(a.created_at) >= since]
 
 
 def get(db: Session, user: User, qid: int) -> dict:

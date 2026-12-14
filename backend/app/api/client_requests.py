@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
-from ..core.db import get_db
+from ..core.db import aware, get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import client_requests as svc
@@ -57,7 +57,7 @@ def register(code: str, body: RequestIn, db: Session = Depends(get_db), user: Us
         r = svc.register(db, user, p, body.kind, body.ref, body.received_at)
     except svc.RequestError as e:
         raise _err(e) from None
-    return svc.View(r, svc.aware(r.created_at)).out()
+    return svc.View(r, aware(r.created_at)).out()
 
 
 @router.post("/{code}/client-requests/{rid}/done")
@@ -67,7 +67,7 @@ def complete(code: str, rid: int, body: DoneIn, db: Session = Depends(get_db), u
         r = svc.complete(db, user, p, rid, body.done_ref)
     except svc.RequestError as e:
         raise _err(e) from None
-    return svc.View(r, svc.aware(r.done_at or r.created_at)).out()
+    return svc.View(r, aware(r.done_at or r.created_at)).out()
 
 
 @router.post("/{code}/tier")

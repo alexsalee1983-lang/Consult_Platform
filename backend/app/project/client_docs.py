@@ -27,6 +27,7 @@ from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ClientSignProof, Deliverable, Project, User
 from ..services import guard
 from . import confirmations, word_return
+from ..core.errors import ServiceError
 
 PROOF_KINDS = {"scope": "范围确认单", "acceptance": "验收单", "disposal": "数据处置确认书"}   # 六期 A120 加处置确认书
 PROOF_MAX_BYTES = 10 * 1024 * 1024
@@ -35,10 +36,8 @@ MAX_PAGES = 200
 MAX_COMMENTS = 100
 
 
-class ClientDocError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class ClientDocError(ServiceError):
+    pass
 
 
 # ---- 1. 客户意见 Word 批注导入 ----

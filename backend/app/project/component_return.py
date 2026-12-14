@@ -42,6 +42,7 @@ from .component_edit import _split_pages
 from .export import _BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, EXPORT_MARK
 from .export_pptx import _NOTES, HIDDEN_PREFIX
 from .rework import FACT, TONE, WORDING, classify
+from ..core.errors import ServiceError
 
 ACTION = "deliverable.component_return"
 MAX_BYTES = 20 * 1024 * 1024
@@ -56,10 +57,8 @@ _TAG = re.compile(r"^cp:p(\d+):(title|points|chart|notes)(?:~(\d+))?$")
 _EV_CODE = re.compile(r"\[((?:I|D|O|S)-\d+)")
 
 
-class ReturnError(ValueError):
-    def __init__(self, status: int, detail: object):
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class ReturnError(ServiceError, ValueError):
+    pass
 
 
 @dataclass

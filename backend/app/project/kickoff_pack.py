@@ -23,6 +23,7 @@ from ..models import Project, User
 from ..services import guard
 from . import agenda, contract_checks, meetings
 from .quality import qualification_hits
+from ..core.errors import ServiceError
 
 BASELINE, TIER_RULE = "产品基线", "档位规则"
 # issue 1335（54-v4 m1“在哪确认”）：需客户内部请示 / 协调的项默认会后确认（进离线确认表），其余会上当场确认
@@ -46,10 +47,8 @@ NOTICE_POINTS = (
 )
 
 
-class PackError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PackError(ServiceError):
+    pass
 
 
 def _inputs(project: Project) -> dict[str, Any]:
