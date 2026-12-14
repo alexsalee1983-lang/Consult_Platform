@@ -51,7 +51,7 @@ export default function GlobalSearch() {
     setRemote(null);
     if (!t || !business) return undefined;
     let alive = true;
-    const h = setTimeout(() => api.globalSearch(t).then((r) => alive && setRemote(r)).catch(() => {}), 250);
+    const h = setTimeout(() => api.globalSearch(t).then((r) => alive && setRemote(r)).catch(() => {}), 250);   // 可忽略：远端搜索失败时只显示本地项目/页面结果
     return () => { alive = false; clearTimeout(h); };
   }, [t, business]);
   useEffect(() => setActive(0), [t]);
