@@ -109,6 +109,7 @@ class D2Basis(Base):
     focus: Mapped[str] = mapped_column(Text, default="")              # 重点深挖
     exclude: Mapped[str] = mapped_column(Text, default="")            # 不访谈范围
     interviewees: Mapped[dict] = mapped_column(JSON, default=dict)    # 受访角色 → 受访人称呼
+    rev: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # A199：保存修订号，每次保存加 1
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

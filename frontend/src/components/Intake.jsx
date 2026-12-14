@@ -69,7 +69,7 @@ export default function Intake({ code, step, onChange }) {
     setError("");
     try { await fn(); await load(); onChange?.(); } catch (e) { setError(typeof e.message === "string" ? e.message : "保存失败"); } finally { setBusy(false); }
   };
-  const save = (checked) => run(async () => { await api.saveContractCard(code, vals, checked); draft.clear(); });
+  const save = (checked) => run(async () => { await api.saveContractCard(code, vals, checked, card?.rev); draft.clear(); });
   const upload = () => run(async () => { await api.uploadBasis(code, file, kind); setFile(null); });
   const blank = () => { const v0 = Object.fromEntries(st.fields.map((f) => [f.key, { value: "", state: "unstated" }])); setVals(v0); setBase(v0); };
   const isManager = st.is_manager;

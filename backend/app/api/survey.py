@@ -496,6 +496,7 @@ class SessionIn(BaseModel):
 class SaveIn(BaseModel):
     sessions: list[SessionIn] = Field(max_length=iplan.MAX_SESSIONS)
     auto: list[SessionIn] | None = Field(default=None, max_length=iplan.MAX_SESSIONS)
+    base_rev: int | None = None        # A199
 
 
 class ConfirmIn(BaseModel):
@@ -534,7 +535,7 @@ def interview_save(code: str, body: SaveIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     data = body.model_dump(mode="json")
-    return _with_review(db, p, _flow(iplan.save, db, user, p, data["sessions"], data["auto"]))
+    return _with_review(db, p, _flow(iplan.save, db, user, p, data["sessions"], data["auto"], data["base_rev"]))
 
 
 @router.post("/{code}/survey/interview-plan/saved/send")
@@ -664,6 +665,7 @@ class D2BasisIn(BaseModel):
     focus: str = Field("", max_length=d2pack.MAX_FOCUS)
     exclude: str = Field("", max_length=d2pack.MAX_FOCUS)
     interviewees: dict[str, str] = Field(default_factory=dict)
+    base_rev: int | None = None        # A199
 
 
 @router.get("/{code}/survey/d2")
@@ -686,7 +688,7 @@ def d2_pack(code: str, db: Session = Depends(get_db), user: User = Depends(curre
 def d2_basis(code: str, body: D2BasisIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        d2pack.save_basis(db, user, p, body.focus, body.exclude, body.interviewees)
+        d2pack.save_basis(db, user, p, body.focus, body.exclude, body.interviewees, body.base_rev)
     except d2pack.D2Error as e:
         raise HTTPException(e.status, e.detail) from e
     db.refresh(p)
