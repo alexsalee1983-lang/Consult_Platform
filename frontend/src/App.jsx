@@ -14,6 +14,7 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";   // 六期 A184 路
 import Login from "./pages/Login.jsx";
 import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
+import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { delivStep, delivTo, DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
@@ -69,6 +70,7 @@ const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">
 // 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
 function Shell() {
   const { pathname } = useLocation();
+  useHashScroll();
   return (
     <RequireAuth>
       <div className="layout">
