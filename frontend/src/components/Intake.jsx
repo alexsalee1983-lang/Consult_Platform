@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { onChange } from "../push.js";
+import { onChange as onPush } from "../push.js";
 import { Loading } from "./common.jsx";
 import { DraftNotice, useDraft } from "./useDraft.jsx";   // 六期 A184 本地草稿
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
@@ -57,7 +57,7 @@ export default function Intake({ code, step, onChange }) {
   const draft = useDraft(`intake:${code}`, vals, base, Boolean(st?.tier) && st.tier !== "strict");
   // 抽取中有变化推送就取一次结果（一次性后台任务，完成即停；六期 A198 替代 3 秒轮询）
   const extracting = st?.card?.status === "extracting";
-  useEffect(() => (extracting ? onChange(null, load) : undefined), [extracting, load]);
+  useEffect(() => (extracting ? onPush(null, load) : undefined), [extracting, load]);
 
   if (!st) return error ? <section className="pnl pad err" role="alert">{error}</section> : <Loading what="合同要点" />;
   if (!st.intake) return null;                        // 旧流程项目：合同要点仍在 D1 表单里导入
