@@ -254,6 +254,9 @@ class Settings(BaseSettings):
 
     # 运行指标端口（core/metrics.py，docs/监控.md）：容器里设 9100，只在 docker 内部网络；0 = 不开
     metrics_port: int = 0
+    # 六期 G12（BS29）：平台内“运行状况”读 Prometheus 正在触发的告警（内部网络，compose 里为 http://prometheus:9090）；
+    # 留空 = 没开 monitoring，页面提示未接入
+    prometheus_url: str = ""
     # ---- 备份（scripts/backup.sh 读同一个 .env 值）----
     # 备份保留天数：超过的备份自动删除；删除记录据此写明“备份中的副本最迟清除日”（完成日 + 天数）。
     backup_keep_days: int = 30

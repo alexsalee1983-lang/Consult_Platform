@@ -43,11 +43,11 @@ export function fmtSize(n) {
 export function BlockedNotice({ detail }) {
   return (
     <div className="blocked" role="alert">
-      <div style={{ fontWeight: 700, color: "var(--crim)" }}>已拦截：{detail.summary}</div>
-      <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+      <div className="fw-b tx-r">已拦截：{detail.summary}</div>
+      <ul className="prac-steps">
         {(detail.findings || []).map((f, i) => <li key={i}><span className="mono">{f.excerpt}</span>　{f.label}</li>)}
       </ul>
-      <div className="sub" style={{ marginTop: 4 }}>文件没有保存。请删掉机密级内容（口令、密钥、IP、个人信息等）后重新上传。</div>
+      <div className="sub mt4">文件没有保存。请删掉机密级内容（口令、密钥、IP、个人信息等）后重新上传。</div>
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function MetaForm({ value, onChange }) {
           options={Object.entries(meta.classifications)} />
       </div>
       <fieldset className="roles" aria-label="能力域标签">
-        <span className="sub" style={{ marginRight: 4 }}>能力域 *</span>
+        <span className="sub mr-1">能力域 *</span>
         {meta.capabilities.map((c) => (
           <label key={c} className="chk">
             <input type="checkbox" checked={value.capabilities.includes(c)}

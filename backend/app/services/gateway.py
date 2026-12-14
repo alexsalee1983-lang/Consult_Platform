@@ -733,6 +733,14 @@ def embed_availability() -> str:
         return f"down: {type(e).__name__}"
 
 
+def prometheus_alerts_json(url: str) -> dict:
+    """六期 G12（BS29）：读内部网络 Prometheus 的 /api/v1/alerts。红线 2 要求 HTTP 客户端只在网关，故放这里；
+    只读内部地址、不带凭据、不经代理，返回原始 JSON 由 admin.py 只取告警名、级别、说明等。"""
+    r = httpx.get(f"{url.rstrip('/')}/api/v1/alerts", timeout=3, trust_env=False)
+    r.raise_for_status()
+    return r.json()
+
+
 # ---- 重排 ----
 
 class RerankDisabled(GatewayError):

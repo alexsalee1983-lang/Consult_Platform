@@ -1,0 +1,40 @@
+# 告警规则单测（六期 G12）：promtool test rules /etc/prometheus/alerts_test.yml（CI compose 监控一步跑）。
+# 场景：/api/my-tasks 每次 6 秒（落在 5～10 秒桶），/api/auth/me 每分钟 100 次都在 0.05 秒内。
+# 全站合并 p95 会被快接口稀释到 1 秒以下；按路由的 p95 要报出 /api/my-tasks、不报 /api/auth/me。
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # 慢接口：每分钟 2 次，都大于 5 秒、小于等于 10 秒
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/my-tasks",le="5"}'
+        values: '0+0x40'
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/my-tasks",le="10"}'
+        values: '0+2x40'
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/my-tasks",le="+Inf"}'
+        values: '0+2x40'
+      # 快接口：每分钟 100 次，都在 0.05 秒内
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/auth/me",le="0.05"}'
+        values: '0+100x40'
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/auth/me",le="5"}'
+        values: '0+100x40'
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/auth/me",le="10"}'
+        values: '0+100x40'
+      - series: 'cp_http_request_duration_seconds_bucket{job="backend",method="GET",route="/api/auth/me",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      # 刚开始还没满 10 分钟持续期：不报
+      - eval_time: 5m
+        alertname: 单个接口变慢
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: 单个接口变慢
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              route: /api/my-tasks
+            exp_annotations:
+              summary: "接口 /api/my-tasks 的 p95 超过 3 秒（持续 10 分钟）"
