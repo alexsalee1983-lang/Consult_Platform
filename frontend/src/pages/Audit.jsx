@@ -1,7 +1,9 @@
 // 审计日志（安全审计员只读）。六期 A152（#967）：类别、结果、操作中文名从 /api/audit/meta 取；起止日期（默认近 7 天）；
 // 按当前筛选导出 CSV；最近自动校验与备份链头下拉；校验失败红条（同时给业务负责人推任务卡）；加载态与空态。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { ListBar } from "../components/ListTools.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 import { Loading } from "../components/common.jsx";
 import { fmtTime } from "../localDate.js";
@@ -112,12 +114,25 @@ function VerifyPanel({ status, onDone }) {
   );
 }
 
+// 六期 A200：生效的筛选写在地址里（可存成视图）；起止日期不写时默认近 7 天
+export const AUDIT_KEYS = ["from", "to", "actor", "action", "result", "project_code"];
+
 export default function Audit() {
-  const today = new Date();
-  const init = { actor: "", action: "", result: "", project_code: "", from: ymd(new Date(today.getTime() - 6 * DAY)), to: ymd(today) };
+  const [sp, setSp] = useSearchParams();
+  const qs = AUDIT_KEYS.map((k) => sp.get(k) || "").join("");
+  const filters = useMemo(() => {
+    const today = new Date();
+    const v = Object.fromEntries(AUDIT_KEYS.map((k) => [k, sp.get(k) || ""]));
+    return { ...v, from: v.from || ymd(new Date(today.getTime() - 6 * DAY)), to: v.to || ymd(today) };
+  }, [qs]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const setFilters = (f) => {
+    const next = new URLSearchParams(sp);
+    for (const k of AUDIT_KEYS) { if (f[k]) next.set(k, f[k]); else next.delete(k); }
+    setSp(next, { replace: true });
+  };
   // draft 是输入框里的值；filters 是生效的查询条件（文本框回车生效，下拉框、日期选择即生效）
-  const [draft, setDraft] = useState(init);
-  const [filters, setFilters] = useState(init);
+  const [draft, setDraft] = useState(filters);
+  useEffect(() => { setDraft(filters); }, [filters]);
   const [meta, setMeta] = useState(null);
   const [status, setStatus] = useState(null);
   const [rows, setRows] = useState(null);
@@ -183,6 +198,7 @@ export default function Audit() {
       <ChainAlert alert={status?.alert} />
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
+        <ListBar page="audit" keys={AUDIT_KEYS} />
         <form className="row wrap ai-e" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
           <label className="field"><span>起</span><input type="date" value={draft.from} max={draft.to || undefined} onChange={pick("from")} /></label>
           <label className="field"><span>止</span><input type="date" value={draft.to} min={draft.from || undefined} onChange={pick("to")} /></label>
