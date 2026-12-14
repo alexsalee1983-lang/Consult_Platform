@@ -292,14 +292,16 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
     return outcome
 
 
-def exceptions(db: Session, limit: int = 200) -> list[KbReview]:
-    """低置信例外（decision=flag），条目仍没挂控制项的；知识管理员处理（改 control_ids 后自然出队）。"""
+def exceptions(db: Session, limit: int = 200, body: bool = True) -> list[KbReview]:
+    """低置信例外（decision=flag），条目仍没挂控制项的；知识管理员处理（改 control_ids 后自然出队）。
+    #1403：body=False 不读版本正文（我的任务、挂点池计数等只用标题与编号的读路径）。"""
     # #902：原先逐条懒加载版本和条目（试用机两万条判断记录、每次 4 秒）；改为一次联表，只取当前版本、未下线的
+    eager = contains_eager(KbReview.version)
     rows = db.scalars(select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id)
                       .join(KbItem, (KbItem.id == KbVersion.item_id) & (KbItem.current_version_id == KbVersion.id))
                       .where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
                              KbReview.decision == "flag", KbItem.retired.is_(False))
-                      .options(contains_eager(KbReview.version).contains_eager(KbVersion.item))
+                      .options(eager.contains_eager(KbVersion.item), *(() if body else (eager.defer(KbVersion.body),)))
                       .order_by(KbReview.id))
     out = []
     for r in rows:

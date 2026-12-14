@@ -44,8 +44,38 @@ export function isCancelled(e) {
   return !!e?.cancelled;
 }
 
+// #1403：“我的任务”同一页侧栏、页面、驾驶舱、抽屉各取一次（试用机每次 30 秒、2.6MB）→ 在途时共用同一个请求，
+// 返回后 MY_TASKS_SHARE_MS 内再取仍用这份结果；任何修改类请求（退回、取舍、审批……）都作废，下次重取。
+export const MY_TASKS_SHARE_MS = 3000;
+let myTasksShared = null;      // 完整版（我的任务页、知识卡视图）
+let myTasksBrief = null;       // #1403 计数参数 ?brief=true：左栏角标、顾问抽屉、驾驶舱、返回条只要条目与计数
+
+const fresh = (e) => e && Date.now() - e.at < MY_TASKS_SHARE_MS;
+
+function shareGet(path, get, set) {
+  if (fresh(get())) return get().p;
+  const entry = { at: Infinity };
+  // 共用的请求不随某一个调用方卸载而取消（其他调用方还在等），只受超时约束
+  entry.p = withSignal(null, () => request(path)).then(
+    (d) => { entry.at = Date.now(); return d; },
+    (e) => { if (get() === entry) set(null); throw e; });
+  set(entry);
+  return entry.p;
+}
+
+function sharedMyTasks() {
+  return shareGet("/api/my-tasks", () => myTasksShared, (e) => { myTasksShared = e; });
+}
+
+// 精简版先让同一轮渲染里的完整版请求登记（子组件、侧栏的 effect 同一轮执行），有完整版就共用，不再另取
+function briefMyTasks() {
+  return Promise.resolve().then(() => (fresh(myTasksShared) ? myTasksShared.p
+    : shareGet("/api/my-tasks?brief=true", () => myTasksBrief, (e) => { myTasksBrief = e; })));
+}
+
 async function request(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
+  if (UNSAFE.has(method)) { myTasksShared = null; myTasksBrief = null; }
   // 上传文件（FormData）时由浏览器自动设置 multipart 边界，不能写死 JSON
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
@@ -613,7 +643,8 @@ export const api = {
   agentMdVersions: (code) => request(`/api/agent-md/${encodeURIComponent(code)}/versions`),
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
-  myTasks: () => request("/api/my-tasks"),
+  // #1403：同页共用一次请求；{ brief: true } 只要条目与计数（不带卡内明细），左栏、抽屉、驾驶舱、返回条用
+  myTasks: (o) => (o?.brief ? briefMyTasks() : sharedMyTasks()),
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里

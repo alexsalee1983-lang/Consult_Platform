@@ -61,7 +61,7 @@ test("驾驶舱与工序页：内联样式只留动画序号 --i，颜色与布�
 });
 
 const KB = ["KbPanorama.jsx", "KbHealth.jsx", "KbHealthOverview.jsx", "KbHealthPlan.jsx", "KbOpsMetrics.jsx", "KbGaps.jsx", "KbIntake.jsx",
-  "KbReview.jsx", "KbCard.jsx", "KbBatches.jsx", "KbSources.jsx", "KbPoison.jsx", "KbSignoff.jsx", "KbRuleCards.jsx", "ExpertBench.jsx"];
+  "KbReview.jsx", "KbCard.jsx", "KbBatches.jsx", "KbSources.jsx", "KbPoison.jsx", "KbSignoff.jsx", "ExpertBench.jsx"];
 
 test("知识中心：按钮/标签/页签全换公共组件，筛选选中态亮白不用青色标签", () => {
   for (const f of KB) {

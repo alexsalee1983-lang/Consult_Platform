@@ -6,16 +6,23 @@ import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
-import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath, mockCell, mockOverview,
-  parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
+import { Radar, Ring, Spark } from "../components/charts.jsx";
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
+  parseCellKey, rateTone, reasonText, trendText, trendWindow, versionMarks } from "../kbHealth.js";
 
 const SLOT_LT = { ok: "lt-ok", weak: "lt-y", missing: "lt-r" };
 const TONE_LT = { ok: "lt-ok", amber: "lt-y", crim: "lt-r" };
+// A191 一色一义：绿 = 达标，琥珀 = 勉强，红 = 不达标，灰 = 没有数据；需求已定义率是并列参考，用中性色
+const TONE_COLOR = { ok: "var(--ok)", amber: "var(--amber)", crim: "var(--crim)" };
+const TONE_BG = { ok: "bg-ok", amber: "bg-a", crim: "bg-r" };
+const TONE_LIGHT = { ok: "ok", amber: "y", crim: "r" };
 
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
 // 首屏一个数（可写率，按所选 产品 × 行业 × 地域，没选取默认组合，B78 口径 v3.4；旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
-// 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
+// 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；A191（D-01）去掉示意数据与 ?demo=1 演示模式。
+// A191（#1433，54-v4 health）：首屏三环（可写率、需求已定义率、依据层可用率）+ 30 天走势；热力图旁各域可写率雷达 + 逐产品可写率，
+// 数字全取接口（domain_rates 由后端按格 可写章节 / 影响章节 给），页面不另算。
 // 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
 // K3（#1228，54-v4 health）：依据层可用率（门槛 = 横幅线 95%）改为常驻指标，与可写率、需求已定义率并列；
 // 补“缺口去向”块（与缺口与补齐同一份数据 /api/kb/gaps/board）：等人做 / 平台在补 + 卡点前 3，只给能去处理的人看。
@@ -57,6 +64,56 @@ function Trend({ trend }) {
         </span>
       ))}
     </div>
+  );
+}
+
+function RateRing({ name, rate, color, size }) {
+  const v = rate ?? 0;
+  const text = rate == null ? "—" : `${rate}%`;
+  return <Ring size={size} label={`${name} ${text}`} center={text}
+    parts={rate == null ? [] : [{ label: name, value: v, color }, { label: "余", value: 100 - v, color: "var(--s3)" }]} />;
+}
+
+function Trend30({ trend }) {
+  const pts = trendWindow(trend?.points);
+  if (pts.length < 2) return null;
+  return (
+    <div aria-label="30 天走势" className="kb-trend30">
+      <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
+      <Spark values={pts.map((p) => p.rate)} h={48} label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
+    </div>
+  );
+}
+
+function DomainRadar({ d }) {
+  const head = d.combo?.product;
+  const row = d.cells.find((r) => r.product === head) || d.cells[0];
+  if (!row?.domain_rates) return null;
+  const items = d.domains.map((x) => {
+    const v = row.domain_rates[x.key];
+    return { axis: x.name, score: v ?? 0, light: v == null ? "g" : TONE_LIGHT[rateTone(v)], why: v == null ? "需求未定义" : `${v}%` };
+  });
+  return (
+    <section className="pnl pad" aria-label="各域可写率">
+      <b>各域可写率</b> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
+      <div className="row jcc">
+        <Radar items={items} size={260} pad={50} warn={d.trend?.target ?? 70} label={`${row.product} 各域可写率`} />
+      </div>
+    </section>
+  );
+}
+
+function ProductBars({ cells }) {
+  return (
+    <section className="pnl pad" aria-label="逐产品可写率">
+      <b>逐产品可写率</b>
+      {cells.map((r) => (
+        <div key={r.product} className="mt8">
+          <div className="sb"><span>{r.product}</span><span className="mono">{r.rate == null ? "—" : `${r.rate}%`}</span></div>
+          <div className="hbar">{r.rate != null && <i className={TONE_BG[rateTone(r.rate)]} style={{ "--w": r.rate }} />}</div>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -220,25 +277,24 @@ export default function KbHealthOverview({ fill = false }) {
   const [retry, setRetry] = useState(0);   // issue 1426（BS06）：试写校准、缺口去向取数失败显示“没取到”，不当成“没有”
   const sel = parseCellKey(params.get("cell"));
   const selKey = sel ? cellKey(...sel) : "";
-  const demo = params.get("demo") === "1";
 
-  useEffect(() => {
-    const f = JSON.parse(qKey);
-    (demo ? Promise.resolve(mockOverview(f)) : api.kbHealthOverview(f)).then(setD).catch(setError);
-  }, [qKey, demo]);
+  // A191 perf：试写校准、缺口去向与对账同一时刻发出，不串在对账之后
   useEffect(() => {
     // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
-    if (!demo && fill) api.kbTrialCalibration().then((v) => { setTrial(v); setSideFail((o) => ({ ...o, trial: false })); }, () => { setTrial(null); setSideFail((o) => ({ ...o, trial: true })); });
     // K3：缺口去向只给能去处理的人（知识专家、知识管理员、业务负责人）；取不到就不出这一块
-    if (!demo && fill) api.kbGapBoard().then((v) => { setGaps(v); setSideFail((o) => ({ ...o, gaps: false })); }, () => { setGaps(null); setSideFail((o) => ({ ...o, gaps: true })); });
-  }, [demo, fill, retry]);
+    if (!fill) return;
+    api.kbTrialCalibration().then((v) => { setTrial(v); setSideFail((o) => ({ ...o, trial: false })); }, () => { setTrial(null); setSideFail((o) => ({ ...o, trial: true })); });
+    api.kbGapBoard().then((v) => { setGaps(v); setSideFail((o) => ({ ...o, gaps: false })); }, () => { setGaps(null); setSideFail((o) => ({ ...o, gaps: true })); });
+  }, [fill, retry]);
+  useEffect(() => {
+    api.kbHealthOverview(JSON.parse(qKey)).then(setD).catch(setError);
+  }, [qKey]);
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
     const [product, domain] = parseCellKey(selKey);
-    const f = { ...JSON.parse(qKey), product, domain };
-    (demo ? Promise.resolve(mockCell(f)) : api.kbHealthCell(f)).then(setCell).catch(setError);
-  }, [selKey, qKey, demo]);
+    api.kbHealthCell({ ...JSON.parse(qKey), product, domain }).then(setCell).catch(setError);
+  }, [selKey, qKey]);
 
   const update = useCallback((k, v) => {
     const next = new URLSearchParams(params);
@@ -263,7 +319,6 @@ export default function KbHealthOverview({ fill = false }) {
       <section className="pnl pad" aria-label="健康总览">
         <div className="sb wrap g8">
           <Filters d={d} q={q} set={update} />
-          {d.mock && <span className="u-chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
         <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
         <div className="row g12 ai-b wrap" aria-label="可写率">
@@ -274,6 +329,14 @@ export default function KbHealthOverview({ fill = false }) {
           <span className="sub sep-l" aria-label="依据层可用率">依据层可用率{" "}
             <b className={d.basis_rate == null ? undefined : d.basis_rate >= (d.basis_target ?? 95) ? "lt-ok" : "lt-r"}>
               {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {d.basis_target ?? 95}%</span>
+        </div>
+        <div className="row g14 wrap" aria-label="三环">
+          <div className="row g8"><RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={96} /><span className="cap">可写率</span></div>
+          <div className="row g8"><RateRing name="需求已定义率" rate={d.defined_rate} color="var(--tx2)" size={76} /><span className="cap">需求已定义率<br /><span className="sub">并列看，防少定义刷高</span></span></div>
+          <div className="row g8"><RateRing name="依据层可用率" rate={d.basis_rate}
+            color={d.basis_rate != null && d.basis_rate >= (d.basis_target ?? 95) ? "var(--ok)" : "var(--crim)"} size={76} />
+            <span className="cap">依据层可用率<br /><span className="sub">门槛 {d.basis_target ?? 95}%</span></span></div>
+          <Trend30 trend={d.trend} />
         </div>
         <Trend trend={d.trend} />
       </section>
@@ -325,6 +388,10 @@ export default function KbHealthOverview({ fill = false }) {
         <TrialLine t={trial} />
         {sideFail.trial && <LoadFail what="试写校准" onRetry={() => setRetry((n) => n + 1)} />}
       </section>
+      <div className="grid2">
+        <DomainRadar d={d} />
+        <ProductBars cells={d.cells} />
+      </div>
       {sel && (fullView ? <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />
         : <CellBrief title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />)}
     </>

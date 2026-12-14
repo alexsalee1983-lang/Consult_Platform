@@ -29,7 +29,7 @@ from collections import Counter
 from pathlib import Path
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, defer, selectinload
 
 from ..core import audit
 from ..core.db import utcnow
@@ -244,8 +244,8 @@ def pending_of(versions: list[KbVersion]) -> list[KbVersion]:
 
 
 def _pending(db: Session) -> list[KbVersion]:
-    return pending_of(list(db.scalars(select(KbVersion).where(KbVersion.status == "in_review")
-                                      .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews)))))
+    return pending_of(list(db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(
+        defer(KbVersion.body), selectinload(KbVersion.item), selectinload(KbVersion.reviews)))))   # #1403：派单不用正文
 
 
 def _score(p: KbExpertProfile, item: KbItem) -> int:

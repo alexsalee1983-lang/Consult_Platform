@@ -68,9 +68,10 @@ def _decided(db: Session) -> set[int]:
 def pending(db: Session) -> list[dict]:
     """本周还没取舍、且有影响在办项目的卡排不上的专家。"""
     cap, w, done = _week_minutes(), mt.weights(), _decided(db)
-    experts = db.scalars(select(User).where(User.username.in_(mt.holders(db, KNOWLEDGE_EXPERT))).order_by(User.id))
+    experts = list(db.scalars(select(User).where(User.username.in_(mt.holders(db, KNOWLEDGE_EXPERT))).order_by(User.id)))
     out = []
-    with mt.shared_reads():                             # #950：逐位专家收集待办，与人无关的读取只做一次
+    with mt.shared_reads(), mt.lean():               # #950：逐位专家收集待办，与人无关的读取只做一次
+        mt.prefetch_people(db, [u for u in experts if u.id not in done])   # #1403：逐人读取也批量做一次
         for u in experts:
             if u.id in done:
                 continue

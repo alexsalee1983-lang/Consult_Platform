@@ -103,6 +103,18 @@ def pending_uploads(db: Session, username: str) -> list[tuple[int, list[str], ob
     return list(out.values())
 
 
+def pending_by_user(db: Session) -> dict[str, list[tuple[int, list[str], object]]]:
+    """pending_uploads 的全员版：{上传人: [(投料编号, 待补字段, 最早建稿时间)]}，#1403 负责人取舍卡共用一次读取。"""
+    rows = db.execute(select(KbVersion.created_by, KbVersion.upload_id, KbVersion.source_detail, KbVersion.created_at)
+                      .where(KbVersion.status == "draft", KbVersion.upload_id.is_not(None),
+                             KbVersion.source_detail.contains(PENDING))
+                      .order_by(KbVersion.id))
+    out: dict[str, dict[int, tuple[int, list[str], object]]] = {}
+    for who, uid, d, at in rows:
+        out.setdefault(who, {}).setdefault(uid, (uid, [x for x in d.split(PENDING, 1)[1].split("、") if x], at))
+    return {who: list(m.values()) for who, m in out.items()}
+
+
 class FillError(ValueError):
     def __init__(self, status: int, message: str):
         super().__init__(message)

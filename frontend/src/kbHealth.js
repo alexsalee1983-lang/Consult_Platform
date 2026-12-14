@@ -1,6 +1,6 @@
 // 六期 A64（含 A98）健康总览的口径换算：知识健康只有一个口径 B70 对账（docs/知识健康口径v3.3.md）。
 // 接口：GET /api/kb/health/overview、/api/kb/health/cell（docs/知识中心开发计划v3.3.md 第四节）。
-// 页面只做显示换算，不再自己算分；本文件的示意数据只给演示模式（地址带 ?demo=1）用，页面标“演示数据”。
+// 页面只做显示换算，不再自己算分；A191（D-01）起不带示意数据、没有演示模式，接口报错照实显示。
 
 // short 是格内小字（A137 三态：可写 / 勉强 / 不能写），label 给抽屉与读屏
 export const CELL_STATES = {
@@ -112,98 +112,10 @@ export function gapCellPath(params, key) {
 
 export const BANNER_LINKS = { basis_rate: "/kb/sources", fabricated: "/my-tasks" };
 
-// ---- 示意数据（只给演示模式 ?demo=1；产品与数字均为示意，客户只用虚拟代号） ----
-const DOMAINS = [
-  ["GOV", "治理与战略"], ["ORG", "人员与组织"], ["RSK", "风险与合规"], ["AST", "资产与配置"],
-  ["NET", "网络与边界"], ["HST", "主机与应用"], ["IAM", "身份与访问"], ["DAT", "数据安全与个人信息"],
-  ["MON", "安全监测与运营"], ["IR", "事件响应与报告"], ["BCM", "业务连续性与恢复"], ["SUP", "供应链与外包"],
-].map(([key, name]) => ({ key, name }));
-
-const G = { writable: 3 }, O = { writable: 1, weak: 2, reasons: { untrusted: 2 } };
-const R = { writable: 1, weak: 1, blocked: 1, reasons: { missing: 2, stale: 1 } }, N = { undefined: 2 };
-const rowRate = (row) => {
-  const f = row.map(cellFraction).reduce((a, x) => ({ ok: a.ok + x.ok, all: a.all + x.all }), { ok: 0, all: 0 });
-  return f.all ? Math.round((100 * f.ok) / f.all) : null;
-};
-const MOCK_ROWS = {
-  SOC: [R, O, O, G, G, O, N, G, G, R, R, O],
-  IRE: [R, O, O, N, N, N, N, O, R, G, O, O],
-  DSM: [O, O, N, N, N, N, O, G, O, N, O, N],
-  ISO: [G, O, G, O, O, O, O, O, G, O, O, O],
-  NSG: [O, N, N, N, G, O, O, N, N, N, N, N],
-};
-
-export function mockOverview({ product = "", industry = "", region = "" } = {}) {
-  const products = product ? [product] : Object.keys(MOCK_ROWS);
-  return {
-    mock: true,
-    rules_version: "r2",
-    updated_at: "每日 06:00",
-    filters: {
-      industries: ["银行", "电力", "通用"], regions: ["中国大陆", "香港", "东南亚", "非洲"],
-      products: Object.keys(MOCK_ROWS), default: { product: "SOC", industry: "银行", region: "中国大陆" },
-    },
-    applied: { industry: industry || "银行", region: region || "中国大陆", product: product || "全部" },
-    combo: { product: product || "SOC", industry: industry || "银行", region: region || "中国大陆",
-      is_default: !product && !industry && !region },
-    writable_rate: 62,
-    writable_rate_all: 54,
-    defined_rate: 74,
-    banners: [],
-    trend: {
-      points: [
-        { date: "2026-11-05", rate: 53, rules_version: "r1" },
-        { date: "2026-11-19", rate: 56, rules_version: "r1" },
-        { date: "2026-11-28", rate: 58, rules_version: "r2", note: "试算调参" },
-        { date: "2026-12-05", rate: 62, rules_version: "r2" },
-      ],
-      eta: "1 月中下旬", target: 70,
-    },
-    domains: DOMAINS,
-    cells: products.filter((p) => MOCK_ROWS[p]).map((p) => ({
-      product: p,
-      rate: rowRate(MOCK_ROWS[p]),
-      domains: Object.fromEntries(DOMAINS.map((d, i) => [d.key, MOCK_ROWS[p][i]])),
-    })),
-  };
-}
-
-export function mockCell({ product, domain, industry = "", region = "" }) {
-  const row = MOCK_ROWS[product];
-  const i = DOMAINS.findIndex((d) => d.key === domain);
-  const state = row && i >= 0 ? cellState(row[i]) : "undefined";
-  const scope = `${industry || "银行"} · ${region || "中国大陆"}`;
-  if (state === "undefined") {
-    return { mock: true, product, domain, scope, state, chapters: [], reasons: {}, other_scopes: [], todo: [], platform_filling: null,
-      basis: null, slots: [], fill: [], note: "这一格的需求（槽位）还没定义，由 Agent 起草、产品专家认可后才计入。" };
-  }
-  return {
-    mock: true, product, domain, scope, state,
-    chapters: ["差距分析报告 第 3 章", "目标方案 第 2 章"],
-    needed_by: state === "blocked" ? "BANK-A 12-15 立项要用" : "",
-    reasons: state === "writable" ? {} : state === "weak" ? { upcoming: 1 } : { missing: 2, untrusted: 1, upcoming: 1 },
-    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
-    todo: state === "writable" ? [] : [
-      { action: "认可", what: "“安全管理机构设置”公司做法", who: "SOC 专家", minutes: 15, fill: "expert" },
-      { action: "访谈", what: "银行制度体系常见异议", who: "项目顾问", minutes: 15, fill: "expert" },
-    ],
-    platform_filling: state === "writable" ? null : { count: 3, eta: "12-09" },
-    basis: {
-      have: state === "blocked" ? 5 : 7, need: 7,
-      items: [
-        { clause: "示意法规甲 第十二条", state: "ok" },
-        { clause: "示意标准乙 5.1.2", state: "ok" },
-        { clause: "示意监管丙 第八条", state: state === "blocked" ? "missing" : "ok", reason: "missing" },
-        { clause: "示意办法丁 第二十条", state: state === "blocked" ? "weak" : "ok", reason: "upcoming", effective: "2027-03-01" },
-      ],
-    },
-    slots: [
-      { layer: "method", title: "机构设置方法", state: "ok" },
-      { layer: "method", title: "职责分工模板", state: "ok" },
-      { layer: "method", title: "制度体系映射", state: state === "writable" ? "ok" : "weak", reason: "stale" },
-      { layer: "practice", title: "公司做法：安全管理机构设置", state: state === "writable" ? "ok" : "missing", reason: "missing" },
-      { layer: "practice", title: "坑点：银行制度体系常见异议", state: state === "writable" ? "ok" : "missing", reason: "untrusted" },
-    ],
-    fill: state === "writable" ? [] : ["collect", "intake", "expert"],
-  };
+// A191 健康总览“30 天走势”：只取最近一点往前 30 天内的点（数字仍是接口给的，不另算）
+export function trendWindow(points, days = 30) {
+  const pts = points || [];
+  if (!pts.length) return [];
+  const from = toTime(pts[pts.length - 1].date) - days * DAY;
+  return pts.filter((p) => toTime(p.date) >= from);
 }

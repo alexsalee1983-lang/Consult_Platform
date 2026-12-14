@@ -1,7 +1,7 @@
 // 六期 A64（含 A98）：健康总览显示口径（B70 对账结果的换算，docs/知识健康口径v3.3.md）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellState, cellTitle, cellFraction, cellReason, reasonText, rateTone, trendText, versionMarks, cellKey, parseCellKey, mockOverview, mockCell, gapCellPath, CELL_STATES } from "./kbHealth.js";
+import { cellState, cellTitle, cellFraction, cellReason, reasonText, rateTone, trendText, versionMarks, cellKey, parseCellKey, trendWindow, gapCellPath, CELL_STATES } from "./kbHealth.js";
 
 test("格子颜色取格内章节最差一档：不能写 > 勉强 > 可写 > 需求未定义", () => {
   assert.equal(cellState({ writable: 3, weak: 1, blocked: 1 }), "blocked");
@@ -41,16 +41,17 @@ test("可写率着色与格子地址", () => {
   assert.equal(parseCellKey("bad"), null);
 });
 
-test("示意数据：按接口约定的形状，产品筛选生效；灰格抽屉说明需求未定义", () => {
-  const o = mockOverview({ product: "SOC" });
-  assert.equal(o.mock, true);
-  assert.equal(o.domains.length, 12);
-  assert.deepEqual(o.cells.map((r) => r.product), ["SOC"]);
-  assert.equal(cellState(o.cells[0].domains.GOV), "blocked");
-  const c = mockCell({ product: "SOC", domain: "GOV" });
-  assert.equal(c.state, "blocked");
-  assert.equal(c.basis.have, 5);
-  assert.equal(mockCell({ product: "SOC", domain: "IAM" }).state, "undefined");
+test("A191 30 天走势：只取最近一点往前 30 天内的点", () => {
+  const pts = [{ date: "2026-10-01", rate: 40 }, { date: "2026-11-05", rate: 53 }, { date: "2026-12-05", rate: 62 }];
+  assert.deepEqual(trendWindow(pts).map((p) => p.rate), [53, 62]);
+  assert.deepEqual(trendWindow([]), []);
+  assert.deepEqual(trendWindow(undefined), []);
+});
+
+test("A191 D-01：生产前端不再带示意数据", async () => {
+  const m = await import("./kbHealth.js");
+  assert.equal(m.mockOverview, undefined);
+  assert.equal(m.mockCell, undefined);
 });
 
 test("A137 格子：大字 = 可写章节 / 影响章节，角标取最多的原因（没有 / 过时 / 不可信 / 找不到），不打分", () => {
@@ -63,8 +64,6 @@ test("A137 格子：大字 = 可写章节 / 影响章节，角标取最多的原
   assert.equal(cellReason({ weak: 1, reasons: { upcoming: 2 } }), "");                  // 角标只有四种原因，即将生效不上角标
   assert.ok(Object.values(CELL_STATES).every((x) => !x.label.includes("⛔")));          // 54-v4 禁用 ⛔
   assert.equal(cellReason({ writable: 3 }), "");
-  const o = mockOverview();
-  assert.ok(o.cells.every((r) => r.rate === null || (r.rate >= 0 && r.rate <= 100)));
 });
 
 test("54-v4 F08：点格跳缺口与补齐，带当前筛选并只显示该格", () => {
