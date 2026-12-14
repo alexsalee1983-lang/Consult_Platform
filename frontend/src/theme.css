@@ -789,6 +789,19 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .side.mini .logo-t, .side.mini .lbl, .side.mini .cap, .side.mini .n, .side.mini .sys-hd > span:not(.live), .side.mini .sb, .side.mini .side-proj .rail { display: none; }
 .side.mini .side-fold { position: static; }
 .side.mini .nav a { justify-content: center; padding: 7px 0; }
+/* 六期 A186（issue 1428）：顶部全局图标条（54-v4 P08），悬停或键盘聚焦出该组菜单；来源回跳一行 */
+.tb { display: flex; gap: var(--sp-1); align-items: center; margin-left: auto; margin-right: 10px; }
+.tb + .gsrch-w { margin-left: 0; }
+.tb-g { position: relative; }
+.tb-g > a { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--r-1); color: var(--tx2); font-size: var(--fs-5); text-decoration: none; }
+.tb-g > a svg { width: 16px; height: 16px; }
+.tb-g:hover > a, .tb-g:focus-within > a { background: var(--s3); color: var(--tx); }
+.tb-mn { display: none; position: absolute; top: 100%; left: 0; z-index: 50; min-width: 160px; padding: var(--sp-1); border: 1px solid var(--ln2); border-radius: var(--r-2); background: var(--s1); box-shadow: 0 12px 32px var(--shadow); }
+.tb-g:hover .tb-mn, .tb-g:focus-within .tb-mn { display: block; }
+.tb-mn a { display: block; padding: 6px 10px; border-radius: var(--r-1); color: var(--tx2); font-size: var(--fs-5); white-space: nowrap; text-decoration: none; }
+.tb-mn a:hover, .tb-mn a:focus { background: var(--s3); color: var(--tx); }
+.from-back { gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.from-back .u-chip a { color: var(--cyan); }
 /* issue 1406 第五批：项目总览、修改口令、首页的内联样式收进类（57-v3 统一外壳） */
 [data-focus] { outline: 2px solid var(--amber); outline-offset: 2px; }
 .bar > i.wv { width: calc(var(--w, 0) * 1%); }
