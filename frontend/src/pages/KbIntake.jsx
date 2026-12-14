@@ -131,11 +131,11 @@ function DeidReport({ upload, report, reload }) {
   const [error, setError] = useState("");
   const [comment, setComment] = useState("");
   const pending = report.status === "pending" && upload.status === "deid_pending";
-  // 六期 B62：例外涉及客户/机构时，知识管理员通过后转咨询业务负责人批准（负责人≠管理员≠上传者）
+  // 六期 B62：例外涉及客户/机构时，知识管理员通过后转业务负责人批准（负责人≠管理员≠上传者）
   const ownerPending = report.status === "owner_pending" && upload.status === "deid_pending";
   const canOwner = ownerPending && hasRole(user, "project_lead")
     && ![upload.uploaded_by, report.reviewed_by].includes(user?.username);
-  // #969 AD33：没有第二位知识管理员时转咨询业务负责人确认（负责人≠上传者）
+  // #969 AD33：没有第二位知识管理员时转业务负责人确认（负责人≠上传者）
   const canLead = pending && report.to_lead && hasRole(user, "project_lead") && upload.uploaded_by !== user?.username;
   const canDecide = (pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username)
     || canOwner || canLead;
@@ -160,7 +160,7 @@ function DeidReport({ upload, report, reload }) {
       <div className="sb">
         <h2 className="h2">去标识报告</h2>
         <span className="row g4">
-          <span className={`u-chip ${agentCls}`}>脱敏审查 Agent：{agentLabel}</span>
+          <span className={`u-chip ${agentCls}`}>脱敏检查：{agentLabel}</span>
           {report.conclusion && <span className={`u-chip ${report.conclusion === "退回" ? "c-r" : report.conclusion === "通过" ? "c-g" : "c-a"}`}>结论：{report.conclusion}</span>}
           {report.risk_level && <span className="u-chip c-n">残余风险：{report.risk_level}</span>}
         </span>
@@ -216,13 +216,13 @@ function DeidReport({ upload, report, reload }) {
         </div>
       )}
       {pending && hasRole(user, "knowledge_admin") && upload.uploaded_by === user?.username && (
-        <div className="sub">{report.to_lead ? "这是你上传的资料，没有其他知识管理员，已转咨询业务负责人确认。"
+        <div className="sub">{report.to_lead ? "这是你上传的资料，没有其他知识管理员，已转业务负责人确认。"
           : "这是你上传的资料，需由另一位知识管理员确认。"}</div>
       )}
       {pending && !hasRole(user, "knowledge_admin") && <div className="sub">{report.to_lead
-        ? "没有其他知识管理员，已转咨询业务负责人确认。" : "等待知识管理员确认去标识结果。"}</div>}
+        ? "没有其他知识管理员，已转业务负责人确认。" : "等待知识管理员确认去标识结果。"}</div>}
       {ownerPending && (
-        <div className="note-amber">知识管理员 {report.reviewed_by} 已确认 · 例外涉及客户或机构，待咨询业务负责人批准{report.comment ? ` · ${report.comment}` : ""}</div>
+        <div className="note-amber">知识管理员 {report.reviewed_by} 已确认 · 例外涉及客户或机构，待业务负责人批准{report.comment ? ` · ${report.comment}` : ""}</div>
       )}
       {!["pending", "owner_pending"].includes(report.status) && (
         <div className="sub">{report.status === "passed" ? "已通过" : "已退回"} · {report.reviewed_by} · {fmtDate(report.reviewed_at)}{report.comment ? ` · ${report.comment}` : ""}</div>
@@ -291,7 +291,7 @@ function CreateItem({ upload }) {
     <section className="pnl pad" aria-label="建知识条目">
       <h2 className="h2">建知识条目</h2>
       <div className="sub" role="note">平台没有自动起草出草稿（可能还在排队、模型暂不可用、保密协议不允许复用或内容被机密级检测拦下），可在这里手工建条目兜底。</div>
-      <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核发布，需要专家认可的会进“我的任务”。</div>
+      <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核后发布，需要专家认可的会进“我的任务”。</div>
       <form onSubmit={submit} className="col g10">
         <label className="field"><span>标题 *（简明，不含客户信息）</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
         <MetaForm value={m} onChange={setM} />

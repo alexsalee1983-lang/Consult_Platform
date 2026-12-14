@@ -1,11 +1,11 @@
-"""项目总览（负责人 11-15 定方案 A）：咨询业务负责人看全部项目的元数据，不必是成员。
+"""项目总览（负责人 11-15 定方案 A）：业务负责人看全部项目的元数据，不必是成员。
 
-GET /api/portfolio   只给咨询业务负责人（其他角色 403）。每个项目只返回代号、产品、行业、档位、阶段、周次、项目经理、
+GET /api/portfolio   只给业务负责人（其他角色 403）。每个项目只返回代号、产品、行业、档位、阶段、周次、项目经理、
                      成员数、交付件状态计数、保留期与删除状态、本人是否成员；不返回资料、纪要、交付件标题和正文、
                      确认卡、对话。进入驾驶舱仍按成员判断（非成员 404），见 app/core/permissions.py 规则 6。
                      单 1250（54-v4 PORT）：另给五维雷达（只有维度、灯、分值，不含说明文字）、下一关口、进度%、专家队列条数、
                      知识可写一行（只有计数与可写率，不含章名）；已删除项目不算。
-GET /api/portfolio/team-load  团队负载（六期 #1152 D36），同样只给咨询业务负责人，只返回人名和计数。
+GET /api/portfolio/team-load  团队负载（六期 #1152 D36），同样只给业务负责人，只返回人名和计数。
 """
 from collections import Counter
 from datetime import date, timedelta
@@ -62,7 +62,7 @@ class PortfolioItem(BaseModel):
     radar: list[RadarAxis] = []           # 单 1250：五维健康雷达（进度 / 范围 / 证据 / 客户 / 投入）
     next_gate: str = ""
     progress: int = 0                     # 主计划关口完成比例
-    expert_queue: int = 0                 # 深度档待知识专家审阅的交付件数（标准档不走专家审阅）
+    expert_queue: int = 0                 # 深度交付待知识专家审阅的交付件数（标准深度不走专家审阅）
     kb: KbRow | None = None
 
 
@@ -82,7 +82,7 @@ def _summary(db: Session, p: Project) -> dict:
 @router.get("/portfolio", response_model=list[PortfolioItem])
 def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user)):
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "项目总览只给咨询业务负责人")
+        raise HTTPException(403, "项目总览只给业务负责人")
     projects = db.scalars(select(Project).where(practice.real())   # 六期 #1251：练习项目不计入组合
                           .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
     members = db.execute(select(ProjectMember.project_id, ProjectMember.user_id, ProjectMember.project_role, User.display_name,
@@ -108,7 +108,7 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
     return out
 
 
-# ---- 六期 #1152 D36：团队负载（我的项目页底部面板，54-v4；只给咨询业务负责人） ----
+# ---- 六期 #1152 D36：团队负载（我的项目页底部面板，54-v4；只给业务负责人） ----
 # 平台没有按人人日记录，按平台内记录估算：进行中项目数 + 本周人工审阅知识条目数，界面标“以本人确认数为准”。
 # 只返回人名和计数，不返回项目代号、知识正文、审阅意见。常值是估算基准，不是考核线。
 NORMAL_PROJECTS = 3
@@ -133,7 +133,7 @@ class TeamLoad(BaseModel):
 @router.get("/portfolio/team-load", response_model=TeamLoad)
 def team_load(db: Session = Depends(get_db), user: User = Depends(current_user)):
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "团队负载只给咨询业务负责人")
+        raise HTTPException(403, "团队负载只给业务负责人")
     users = {u.id: u for u in db.scalars(select(User).where(User.is_active.is_(True)))}
     projects: Counter[int] = Counter()
     managing: Counter[int] = Counter()

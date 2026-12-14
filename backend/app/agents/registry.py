@@ -44,7 +44,7 @@ class AgentDoc:
     code: str
     display_name: str
     md_version: str            # md 自己写的 version
-    level: str                 # 模型能力档：reasoning / standard / light
+    level: str                 # 模型等级：reasoning / standard / light
     body: str                  # 角色 md 正文（去掉 frontmatter）
     common: str                # 公共规范全文
     version: str               # 公共规范 + 角色 md 的内容哈希（前 12 位）

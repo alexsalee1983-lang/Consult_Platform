@@ -8,7 +8,7 @@
 - A28①：`table` 字段带 `columns`，每行一条、格间用全角竖线“｜”，成稿为 Markdown 表格；`default` 为公司标准写法初值；
   prefill 另可取项目与成员（period 周期、milestones 按产品交付件阶段排周次、roles 项目成员），顾问只需填目标与范围。
 - 只在交付件还没有任何正文时可用（避免覆盖顾问或 Agent 已写的内容）；之后在编辑器里改。
-- 写入前整份先过机密级检测和严格档占位符检查，任何一章不过都不写；之后走 deliverables.set_outline / write_section，
+- 写入前整份先过机密级检测和严格保护占位符检查，任何一章不过都不写；之后走 deliverables.set_outline / write_section，
   版本、审计（不记原文）、判断数据埋点与手写一致。
 """
 import re
@@ -172,7 +172,7 @@ def prefill_values(product: object | None, project: Project | None = None,
     if members:
         rows = [f"我方｜{n}（{r}）｜{'统筹进度、质量与客户沟通，签署交付件' if r == '项目经理' else '调研、分析与交付件编写'}"
                 for n, r in members]
-        out["roles"] = "\n".join(rows + ["客户方｜项目负责人（待填）｜确认范围与计划、协调资源、组织验收",
+        out["roles"] = "\n".join(rows + ["客户方｜客户项目负责人（待填）｜确认范围与计划、协调资源、组织验收",
                                          "客户方｜项目对接人（待填）｜提供资料、安排访谈与现场工作"])
     return out
 

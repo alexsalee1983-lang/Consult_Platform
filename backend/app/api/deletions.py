@@ -1,9 +1,9 @@
 """项目资料删除（M4 ②）：规则见 app/project/deletion.py。
 
-咨询业务负责人（project_lead 角色，不必是项目成员）：
+业务负责人（project_lead 角色，不必是项目成员）：
 GET  /api/deletions?status=open|done|cancelled|all   删除确认队列（只有代号、档位、日期和计数）
 GET  /api/deletions/export?project=               导出已完成的删除记录 Word（六期 A151，只含编号、日期、计数、确认人、备份清除日期）
-GET  /api/deletions/{id}/certificate                 #1170 删除确认书 Word（终确认后；咨询业务负责人；导出经 client_files 登记）
+GET  /api/deletions/{id}/certificate                 #1170 删除确认书 Word（终确认后；业务负责人；导出经 client_files 登记）
 GET  /api/deletions/{id}/certificate/exports         #1170 删除确认书的外发登记（负责人、安全审计员只读）
 GET  /api/deletions/{id}                             申请详情；待确认时附将删除的计数，完成后附删除记录
 POST /api/deletions/{id}/confirm                     确认删除：必须选经验回流情况（已回流填投料编号）

@@ -59,7 +59,7 @@ export function StartChoices({ form, onForm, onContract }) {
   return (
     <span className="row" aria-label="成稿方式">
       <button className="u-btn sm" onClick={onForm} title="直接填表，平台按模板成稿">按表单成稿</button>
-      {form.code === "D1" && onContract && !form.card && (   // A70：严格档不传 onContract；A77：有已核对要点卡时按卡预填，不再导入
+      {form.code === "D1" && onContract && !form.card && (   // A70：严格保护不传 onContract；A77：有已核对要点卡时按卡预填，不再导入
         <label className="u-btn sm" title="上传合同，Agent 抽取要点回填表单，核对后成稿">
           按合同生成
           <input type="file" hidden accept=".docx,.pdf,.md,.txt" aria-label="合同文件"
@@ -146,7 +146,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
             {imp.busy ? "抽取中…" : "按合同生成（重新导入）"}
             <input type="file" hidden disabled={imp.busy || busy} onChange={importContract} accept=".docx,.pdf,.md,.txt" aria-label="合同文件" />
           </label>
-          <span className="sub">{imp.err ? <span className="err">{imp.err}</span> : imp.msg || "上传合同，Agent 抽取目标、周期、范围、角色等回填表单；严格档项目不收合同原文"}</span>
+          <span className="sub">{imp.err ? <span className="err">{imp.err}</span> : imp.msg || "上传合同，Agent 抽取目标、周期、范围、角色等回填表单；严格保护项目不收合同原文"}</span>
         </div>
       )}
       <p className="sub">填好后平台按模板直接成稿（不调模型），每章生成第 1 版；之后在编辑器里逐章修改。内容先过机密级检测，不要填口令、IP、个人信息和客户原文。</p>

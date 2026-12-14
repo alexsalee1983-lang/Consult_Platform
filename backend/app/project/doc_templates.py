@@ -1,7 +1,7 @@
 """六期 A168（#985，平台整体设计总成 v2 第 290 行、54-v4 规则与阈值 › 公司模板）：公司模板审批与客户模板。
 
 公司模板（Word 报告母版）：
-- 知识管理员上传新版本并写修订说明，可“试导出”看样张、与当前生效版对比；咨询业务负责人审批后生效
+- 知识管理员上传新版本并写修订说明，可“试导出”看样张、与当前生效版对比；业务负责人审批后生效
   （批准前旧版继续用；不需要专家认可，负责人 12-08 定）。上传人不能审批自己上传的版本；退回必须写理由。
 - 程序锁定区：模板里必须留 {{资质边界}}（页脚）、{{密级}}、{{修订说明}} 三个位置，导出时由程序填写固定内容，
   模板不能改写；缺任何一个即拒收。文件里的文字还要过机密级检测。
@@ -9,7 +9,7 @@
   系统管理员只负责存储与备份，不进审批。
 客户模板（项目 交付设置 › 对外格式）：
 - 本项目项目经理上传，存项目区 {项目代号}/templates/，项目资料删除时按前缀一并删除；同样做锁定区检查和机密级检测；
-  严格档项目资料不出客户现场，不收客户模板。
+  严格保护项目资料不出客户现场，不收客户模板。
 导出链（app/project/export.py）：客户模板 → 生效的公司模板 → EXPORT_TEMPLATE → 内置模板。
 审计只记版本号、大小、摘要哈希、说明长度，不记文件名和文字。
 """
@@ -143,7 +143,7 @@ def list_company() -> dict[str, Any]:
 
 
 def approval_tasks() -> list[dict[str, Any]]:
-    """#1150 D20：待审批的公司模板版本，给咨询业务负责人出审批卡（上传人不能自批，由调用方按 uploaded_by 滤掉本人）。
+    """#1150 D20：待审批的公司模板版本，给业务负责人出审批卡（上传人不能自批，由调用方按 uploaded_by 滤掉本人）。
     只给版本号，不带修订说明。"""
     if not storage.enabled():
         return []
@@ -203,7 +203,7 @@ def decide(db: Session, user: User, vid: int, approve: bool, reason: str = "") -
     if v["uploaded_by"] == user.username:
         audit.record(db, actor=user.username, action=action, result="denied", version=vid, reason="self")
         db.commit()
-        raise TemplateError(403, "上传人不能审批自己上传的模板，请由另一位咨询业务负责人审批")
+        raise TemplateError(403, "上传人不能审批自己上传的模板，请由另一位业务负责人审批")
     reason = (reason or "").strip()
     if not approve and not reason:
         raise TemplateError(422, "退回请写理由")
@@ -309,7 +309,7 @@ def upload_client(db: Session, user: User, p: Project, data: bytes) -> dict[str,
     _require_manager(db, user, p, action)
     _require_storage()
     if p.tier == "strict":
-        raise TemplateError(409, "严格档项目资料不出客户现场，不接收客户模板；导出使用公司模板")
+        raise TemplateError(409, "严格保护项目资料不出客户现场，不接收客户模板；导出使用公司模板")
     try:
         open_checked(data)
     except TemplateError as e:

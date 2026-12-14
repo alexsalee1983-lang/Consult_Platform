@@ -1,7 +1,7 @@
 """知识使用反馈（三期 B29 最小版，三期开发计划第九节）。
 
 - 三键：顾问在交付件审阅（章节版本里核对得上的 [L…] 引用）和顾问对话（Agent 回复附的参考知识）里标
-  “有用 / 过时 / 不对”；一处引用一人一条，再点覆盖。附言可选、≤200 字、先过机密级检测，严格档项目不收附言。
+  “有用 / 过时 / 不对”；一处引用一人一条，再点覆盖。附言可选、≤200 字、先过机密级检测，严格保护项目不收附言。
 - 进缺口池：标“过时 / 不对”的，复用二期 B13 待复查（app/kb/recheck.py）——把条目现行版本标 recheck_state=pending，
   进抽检队列；只数现行版本发布、上次复查处理之后的反馈；已在队列里的不重复标。原因只写计数。
   B70 对账（app/kb/reconcile.py）把待复查的条目算作过时，所以被标“过时 / 不对”的条目在复查通过前不计入可写率。
@@ -86,7 +86,7 @@ def submit(db: Session, project: Project, user: User, target: Target, doc_id: st
     if doc_id not in target.doc_ids:
         raise FeedbackError(404, "这里没有引用这条知识")
     if note and project.tier == "strict":
-        raise FeedbackError(422, "严格档项目不收附言，只能点选")
+        raise FeedbackError(422, "严格保护项目不收附言，只能点选")
     if len(note) > NOTE_MAX:
         raise FeedbackError(422, f"附言最多 {NOTE_MAX} 字")
     if note:

@@ -46,7 +46,7 @@ def test_create_with_deep_depth_and_default_standard():
         p = c.get(f"/api/projects/{deep}").json()
         assert p["depth"] == "deep"
         v = c.get(f"/api/projects/{deep}/depth").json()
-    assert v["name"] == "深度档" and "证据充分 · 整改可落地" in v["note"]
+    assert v["name"] == "深度" and "证据充分 · 整改可落地" in v["note"]
     assert v["allowed_actions"] == ["change"]
     text = json.dumps(v, ensure_ascii=False)
     assert not any(w in text for w in ("经得起检查", "迎检", "测评结论", "认证结论"))   # 资质边界

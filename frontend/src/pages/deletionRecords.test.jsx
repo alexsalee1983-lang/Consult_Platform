@@ -36,8 +36,8 @@ test("删除页：加载中、档位色复用 TIER、已删除的可导出删除
   const c2 = await render(<Deletions />);
   expect(c2.textContent).not.toContain("加载中…");
   const chips = [...c2.querySelectorAll(".u-chip")].map((x) => `${x.className}|${x.textContent}`);
-  expect(chips).toContain("u-chip c-v|严格档");
-  expect(chips).toContain("u-chip c-c|标准档");
+  expect(chips).toContain("u-chip c-v|严格保护");
+  expect(chips).toContain("u-chip c-c|标准保护");
   const exports = [...c2.querySelectorAll("button")].filter((b) => b.textContent === "导出删除记录");
   expect(exports).toHaveLength(1);                               // 只有已删除的那条
   await act(async () => exports[0].click());

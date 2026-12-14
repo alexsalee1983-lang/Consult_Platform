@@ -159,7 +159,7 @@ test("试写校准卡：非负责人只读，没有批准按钮", async () => {
   stub.kbTrialCalibration = vi.fn(async () => TRIAL);
   const c = await render("/kb/card/trial?ref=66");
   expect(btn(c, "批准")).toBeUndefined();
-  expect(c.textContent).toContain("由咨询业务负责人处理");
+  expect(c.textContent).toContain("由业务负责人处理");
 });
 
 test("卡已处理：空态带回我的任务；加载失败：统一出错态带重试", async () => {
@@ -176,5 +176,5 @@ test("卡已处理：空态带回我的任务；加载失败：统一出错态�
 
 test("v4 自检：单卡页文案不出现禁用词", async () => {
   const src = (await import("./KbCard.jsx?raw")).default;
-  expect(src).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|(?<![A-Z])D[1-8]|运行与审计|项目首页/);
+  expect(src).not.toMatch(/可写率|商机|⛔|够写|有短板|把握不大|够不够|(?<![A-Z])D[1-8]|运行与审计|项目首页/);
 });

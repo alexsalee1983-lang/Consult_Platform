@@ -102,7 +102,7 @@ export const FILL_LINKS = {
 };
 
 // 红线横幅的去处理入口（B70 只给 kind 与 text）：依据层缺口走采集，编造条款号进我的任务（规则校准卡）
-// 54-v4 F08：知识管理员、咨询业务负责人、知识专家点格跳“缺口与补齐”并只显示该格（带当前筛选与 cell）
+// 54-v4 F08：知识管理员、业务负责人、知识专家点格跳“缺口与补齐”并只显示该格（带当前筛选与 cell）
 export const GAP_PATH = "/kb/gaps";
 export function gapCellPath(params, key) {
   const q = new URLSearchParams(params);

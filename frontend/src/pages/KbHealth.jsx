@@ -11,7 +11,7 @@ import { MonthPlan, RevisionMonthly } from "./KbHealthPlan.jsx";
 // 取消“覆盖与缺口”页签、就绪度并入可写率。
 // K3（#1228，54-v4 health）：页名“健康总览”；月度计划、回流学习汇总、规则卡计数三块 54 没有，从本页拿掉
 // （卡在“我的任务”处理）。A191（全面优化方案第五节 #9）：月度计划（KbHealthPlan.jsx）作为页签接回，只给能处理的角色
-// （知识专家、知识管理员、咨询业务负责人）；KbRuleCards.jsx 零引用已删除。
+// （知识专家、知识管理员、业务负责人）；KbRuleCards.jsx 零引用已删除。
 // 六期 A141：库存统计（KbMap）、使用与反馈（KbUsage）两个页签由知识全景（/kb/panorama）替代，旧 ?tab=stock / usage 跳过去。
 export const HEALTH_TABS = [
   { id: "ready", label: "健康总览" },

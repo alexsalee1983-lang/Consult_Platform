@@ -58,7 +58,7 @@ def _last_audit():
 def test_strict_project_refused_before_any_request(external, client):
     conv = client.post("/api/projects/GRID-B/conversations", json={"agent_code": "consultant-lead"}).json()
     r = client.post(f"/api/conversations/{conv['id']}/messages", json={"message": "梳理访谈提纲"})
-    assert r.status_code == 403 and "严格档" in r.json()["detail"]
+    assert r.status_code == 403 and "严格保护" in r.json()["detail"]
     assert external.requests == []                                   # 没有任何请求发出
     assert client.get(f"/api/conversations/{conv['id']}").json()["messages"] == []   # 也没有保存
     a = _last_audit()

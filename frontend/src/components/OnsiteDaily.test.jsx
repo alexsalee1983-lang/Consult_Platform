@@ -82,10 +82,10 @@ test("离线确认表：下载、导入后默认取建议（按回填带客户�
   expect(el.textContent).toContain("已应用 2 项");
 });
 
-test("离线确认表严格档：提示占位符，没有“按回填”", async () => {
+test("离线确认表严格保护：提示占位符，没有“按回填”", async () => {
   strict = true;
   await render(<OfflineConfirm code="BANK-A" mid={7} />);
-  expect(el.textContent).toContain("严格档");
+  expect(el.textContent).toContain("严格保护");
   const input = el.querySelector('input[type="file"]');
   await act(async () => {
     Object.defineProperty(input, "files", { value: [new File(["x"], "back.xlsx")], configurable: true });

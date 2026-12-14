@@ -7,11 +7,11 @@ POST /api/projects/{code}/intake/authorizations        登记授权（kind、sta
 GET  /api/projects/{code}/intake/authorizations        六期 A104 授权台账只读（成员可看）：必签项、是否签回、历史、承诺签回日期
 POST /api/projects/{code}/intake/signature             六期 A104 上传签字页（multipart：file），Agent 核验后关口变绿；不过给原因
 PUT  /api/projects/{code}/intake/promise               六期 A104 登记承诺签回日期（due），到期前一天起“我的任务”出提醒卡
-POST /api/projects/{code}/early-start/approve          部门负责人一键确认先行启动（咨询业务负责人角色，不必是成员）
-GET  /api/early-starts                                 待确认或超期未签合同的先行启动项目（咨询业务负责人，只含元数据）
+POST /api/projects/{code}/early-start/approve          部门负责人一键确认先行启动（业务负责人角色，不必是成员）
+GET  /api/early-starts                                 待确认或超期未签合同的先行启动项目（业务负责人，只含元数据）
 GET  /api/kb-tradeoffs                                 #1128 待业务负责人决定的知识取舍卡（是否等补齐；项目经理抄送）
 
-项目内接口先判成员（非成员 404），写操作只给本项目的项目经理（403）；严格档上传依据 422（手填要点卡）。
+项目内接口先判成员（非成员 404），写操作只给本项目的项目经理（403）；严格保护上传依据 422（手填要点卡）。
 """
 from datetime import date
 from typing import NoReturn
@@ -156,7 +156,7 @@ def set_promise(code: str, body: PromiseIn, db: Session = Depends(get_db), user:
 
 def _require_lead(db: Session, user: User) -> None:
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "需要“咨询业务负责人”角色")
+        raise HTTPException(403, "需要“业务负责人”角色")
 
 
 @router.post("/projects/{code}/early-start/approve")
@@ -180,7 +180,7 @@ def early_starts(db: Session = Depends(get_db), user: User = Depends(current_use
 
 @router.get("/kb-tradeoffs")
 def kb_tradeoffs(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
-    """#1128：待决定的知识取舍卡（咨询业务负责人；决定走 POST /api/projects/{code}/kb-precheck/decide）。"""
+    """#1128：待决定的知识取舍卡（业务负责人；决定走 POST /api/projects/{code}/kb-precheck/decide）。"""
     from ..project import depth
     _require_lead(db, user)
     return depth.pending(db, user)

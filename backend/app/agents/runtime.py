@@ -5,7 +5,7 @@
   并写审计；知识侧 Agent 没有读项目区的授权，不能在项目里对话（知识区对话在 M2 知识服务提供）。
 - 二期 C1：md 正文按项目裁剪（registry.select_body），只拼入本项目产品的“## 产品：”段和所选模块的“### 模块：”段；
   拼了哪几段由 md 版本和项目配置快照唯一确定。
-- 模型能力档取 md 的 model_tier（推理 / 标准 / 轻量），没有写时用标准档。
+- 模型等级取 md 的 model_tier（推理 / 标准 / 轻量），没有写时用标准保护。
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from ..models import Agent, Message, User
 from ..services import agent_md
 from . import registry, tools
 
-TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
+TIER_NAMES = {"standard": "标准保护", "strict": "严格保护"}
 LEVEL_NAMES = {"reasoning": "推理", "standard": "标准", "light": "轻量"}
 
 
@@ -127,7 +127,7 @@ def project_card(db: Session, user: User, agent_code: str, project_code: str) ->
                                                    for c in data["open_confirmations"]))
     if data.get("note"):
         lines.append(f"- 平台说明：{data['note']}")
-    if "contract" in data:                         # 严格档不给（只有项目画像与摘要卡）
+    if "contract" in data:                         # 严格保护不给（只有项目画像与摘要卡）
         lines += _contract_lines(data["contract"])
     card = Card("\n".join(lines))
     card.product, card.modules = str(p.get("product") or ""), tuple(p.get("modules") or ())

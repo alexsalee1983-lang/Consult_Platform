@@ -8,7 +8,7 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { AgentGrants, EvalGate } from "./AdminRegistry.jsx";
 import { fmtTime } from "../localDate.js";
 
-// 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效，旧值在批准前保持。
+// 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），业务负责人批准后生效，旧值在批准前保持。
 function ValueInput({ item, draft, onChange }) {
   const text = draft ?? (typeof item.value === "boolean" ? String(item.value) : String(item.value ?? ""));
   if (typeof item.value === "boolean") {
@@ -85,7 +85,7 @@ export default function RuntimeConfig() {
       </PageHeader>
       <div className="sub">
         只能改运行层配置；锁定层（数据保护开关、密钥、模型地址）仍只在部署机 .env 里改。每次改动、回滚都要填理由并记审计（只记长度和哈希）。
-        标“须确认”的项（切模型、开自动发布等）提交后生成负责人审批卡，咨询业务负责人批准后才生效，批准前旧值继续生效。
+        标“须确认”的项（切模型、开自动发布等）提交后生成负责人审批卡，业务负责人批准后才生效，批准前旧值继续生效。
       </div>
       {sha && <div className="sub">当前生效配置哈希：<span className="mono">{sha}</span></div>}
       {error && <div className="err" role="alert">{error}</div>}
@@ -95,7 +95,7 @@ export default function RuntimeConfig() {
       {pending.length > 0 && (
         <section className="pnl pad" aria-label="待负责人审批">
           <h2 className="h2">待负责人审批（{pending.length}）</h2>
-          <div className="sub">敏感项改动已生成负责人审批卡，进咨询业务负责人的“我的任务”；批准前旧值继续生效。</div>
+          <div className="sub">敏感项改动已生成负责人审批卡，进业务负责人的“我的任务”；批准前旧值继续生效。</div>
           <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>版本</th><th>改动</th><th>理由</th><th>发起人</th></tr></thead>

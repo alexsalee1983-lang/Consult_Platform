@@ -87,7 +87,7 @@ export function useAuth() {
 
 // 与后端 app/core/permissions.py 一致
 export const ROLE_NAMES = {
-  consultant: "顾问", project_lead: "咨询业务负责人", knowledge_expert: "知识专家",
+  consultant: "顾问", project_lead: "业务负责人", knowledge_expert: "知识专家",
   knowledge_admin: "知识管理员", sys_admin: "系统管理员", security_auditor: "安全审计员",
 };
 const BUSINESS_ROLES = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
@@ -151,12 +151,12 @@ export function NoPermission({ title, children, label = "无权限" }) {
 const PAGE_DENY = {
   gaps: ["只有知识专家、知识管理员、业务负责人能看缺口与补齐", "顾问在立项预检里看本项目相关的缺口；健康总览所有业务角色都能只读。"],
   rules: ["只有业务负责人、知识管理员和项目经理能看规则与阈值", "项目经理只读；知识管理员提议、业务负责人审批。"],
-  indicators: ["只有咨询业务负责人能看指标看板", "项目上的事在“我的项目”和“我的任务”里处理。"],
-  quality: ["只有咨询业务负责人能看质量事件台账", "发现 AI 质量问题，在项目里登记，负责人会收到。"],
+  indicators: ["只有业务负责人能看指标看板", "项目上的事在“我的项目”和“我的任务”里处理。"],
+  quality: ["只有业务负责人能看质量事件台账", "发现 AI 质量问题，在项目里登记，负责人会收到。"],
   kbReview: ["只有知识专家、知识管理员能使用这个页面", "顾问可以在“投料箱”提交资料，在顾问对话里问公司知识（答案带依据原文卡）。"],
   kbSources: ["只有知识专家、知识管理员能使用这个页面", "顾问可以在“投料箱”提交资料。"],
   kbBatches: ["只有知识管理员能使用入库批次", "导入后需要知识专家认可的条目会出现在他们的“我的任务”里。"],
-  kbPoison: ["只有知识管理员、咨询业务负责人能处置投毒", "知识专家可以在这里报告疑似投毒；顾问发现可疑内容请在顾问对话里反馈。"],
+  kbPoison: ["只有知识管理员、业务负责人能处置投毒", "知识专家可以在这里报告疑似投毒；顾问发现可疑内容请在顾问对话里反馈。"],
   kbMetrics: ["只有知识管理员能看运营指标", ""],
   platform: ["只有系统管理员能管理账号和角色", "需要开通账号、调整角色或重置口令，请联系系统管理员。"],
   audit: ["只有安全审计员能查看审计日志", "审计员由单独任命，在服务器上授予。"],

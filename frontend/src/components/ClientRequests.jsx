@@ -3,8 +3,8 @@ import { api } from "../api.js";
 import { LoadFail } from "./common.jsx";
 
 // #1237 G2：兑现告知模板对客户的承诺（交付管理 › 异常处理）。
-// 客户书面要求 5 个工作日内落实；安全事件发现后 24 小时内通知客户；超期自动升级咨询业务负责人。
-// 项目经理登记、落实、改严格档、导出访问记录摘要；成员只看。文号只写编号，不写客户名称和事件经过。
+// 客户书面要求 5 个工作日内落实；安全事件发现后 24 小时内通知客户；超期自动升级业务负责人。
+// 项目经理登记、落实、改严格保护、导出访问记录摘要；成员只看。文号只写编号，不写客户名称和事件经过。
 // 误交资料（#1237 第 7 条）：一般在资料页删除时勾“客户误交”自动登记；上传即被拦截、没进平台的在这里手工登记。
 const KIND_ORDER = ["local_only", "to_strict", "access_log", "opt_out", "incident", "misfiled"];
 const H24 = new Set(["incident", "misfiled"]);   // 24 小时内通知 / 告知客户
@@ -57,7 +57,7 @@ export default function ClientRequests({ code, onChange }) {
   }
   async function toStrict() {
     if (await run(() => api.toStrict(code, tierRef), (r) =>
-      `已改为严格档，即时生效${r.documents_on_server ? `；服务器上还有 ${r.documents_on_server} 份资料原件，请到资料页逐份标“仅现场使用”` : ""}`)) {
+      `已改为严格保护，即时生效${r.documents_on_server ? `；服务器上还有 ${r.documents_on_server} 份资料原件，请到资料页逐份标“仅现场使用”` : ""}`)) {
       setTierRef("");
       onChange?.();
     }
@@ -71,10 +71,10 @@ export default function ClientRequests({ code, onChange }) {
     <section className="pnl pad" id="client-requests" aria-label="客户要求与安全事件">
       <div className="sb">
         <h2 className="h2">客户要求与安全事件</h2>
-        <span className="sub">客户书面要求 5 个工作日内落实；安全事件发现后 24 小时内通知客户；超期自动升级咨询业务负责人。提前删除走收尾 › 处置</span>
+        <span className="sub">客户书面要求 5 个工作日内落实；安全事件发现后 24 小时内通知客户；超期自动升级业务负责人。提前删除走收尾 › 处置</span>
       </div>
       <div className="row wrap">
-        <span className={`u-chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
+        <span className={`u-chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格保护" : "标准保护"}</span>
         <span className="u-chip c-n">待落实 {open}</span>
         {d.tier === "strict" && d.documents_on_server > 0 && (
           <span className="u-chip c-r">服务器上还有 {d.documents_on_server} 份资料原件，须逐份标“仅现场使用”</span>
@@ -85,10 +85,10 @@ export default function ClientRequests({ code, onChange }) {
       {pm && d.tier === "standard" && (
         <div className="row wrap mt8">
           <label className="field">
-            <span className="sr">改严格档的客户通知文号</span>
-            <input value={tierRef} maxLength={64} disabled={busy} placeholder="客户通知文号（改严格档）" onChange={(e) => setTierRef(e.target.value)} />
+            <span className="sr">改严格保护的客户通知文号</span>
+            <input value={tierRef} maxLength={64} disabled={busy} placeholder="客户通知文号（改严格保护）" onChange={(e) => setTierRef(e.target.value)} />
           </label>
-          <button type="button" className="u-btn sm" disabled={busy || !tierRef.trim()} onClick={toStrict}>改为严格档</button>
+          <button type="button" className="u-btn sm" disabled={busy || !tierRef.trim()} onClick={toStrict}>改为严格保护</button>
           <span className="sub">即时生效，不能改回；同时关闭经验回流，届时双方签署《数据处理计划》</span>
         </div>
       )}

@@ -1,5 +1,5 @@
 // 六期 A89 全站公共组件（平台整体设计总成第四节建议 10）：项目交付、知识中心、设置共用一套页头、任务卡、状态签、空状态、抽屉。
-// 颜色只走 theme.css 令牌类（c-g / c-a / c-r / c-c / c-n；c-v 紫只给严格档，A160），组件里不写颜色值。
+// 颜色只走 theme.css 令牌类（c-g / c-a / c-r / c-c / c-n；c-v 紫只给严格保护，A160），组件里不写颜色值。
 import { useEffect } from "react";
 import { Link } from "react-router";
 

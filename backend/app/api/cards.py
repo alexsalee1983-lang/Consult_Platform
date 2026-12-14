@@ -1,7 +1,7 @@
-"""严格档客户同意记录与去标识摘要卡（M4 ④）。要求业务角色；只有项目成员能看能写，非成员一律 404。
+"""严格保护客户同意记录与去标识摘要卡（M4 ④）。要求业务角色；只有项目成员能看能写，非成员一律 404。
 
 GET  /api/projects/{code}/consents                       客户同意记录
-POST /api/projects/{code}/consents                       登记客户书面同意（项目经理，严格档；写文号和签署日期）
+POST /api/projects/{code}/consents                       登记客户书面同意（项目经理，严格保护；写文号和签署日期）
 POST /api/projects/{code}/consents/{id}/revoke           登记客户书面撤回（项目经理）：清空依据它上传的摘要卡
 GET  /api/projects/{code}/summary-cards                  摘要卡清单（含内容）
 GET  /api/projects/{code}/summary-cards/template         空白摘要卡模板（字段和规则，现场工具离场前下载）

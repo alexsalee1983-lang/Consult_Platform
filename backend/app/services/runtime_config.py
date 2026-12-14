@@ -3,7 +3,7 @@
 - 只能改 config_registry.RUNTIME 里登记的键；值按 Settings 字段类型校验。
 - 每次改动是一个版本，必须填理由；审计只记键名和新旧值的哈希，不记值本身。
 - 含 confirm=True 键（切模型、开自动发布、调高自主度）的版本先进 pending，生成“负责人审批卡”（六期 C2，
-  与规则变更同一种卡，app/services/rule_set.py），咨询业务负责人批准后生效，发起人不能批自己的；其余版本提交即生效。
+  与规则变更同一种卡，app/services/rule_set.py），业务负责人批准后生效，发起人不能批自己的；其余版本提交即生效。
 - 规则与阈值的改动（键名前缀 rule:）也存在这两张表里，本模块的叠加、回滚、历史都排除它们。
 - 回滚到版本 N：把生效状态恢复成“版本 N 生效后”的样子（N=0 即全部恢复 .env），生成一个新版本，规则同上。
 - 五期 F7：模型、检索参数改动在开了 REGRESSION_GATE 时先跑回归评测（app/services/eval_gate.py），通过才生效或才允许确认。
@@ -204,7 +204,7 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
     if v.status != PENDING:
         raise ConfigError(409, "该改动已处理")
     if v.requested_by == actor:
-        raise ConfigError(403, "发起人不能审批自己发起的改动，请由咨询业务负责人审批")
+        raise ConfigError(403, "发起人不能审批自己发起的改动，请由业务负责人审批")
     items = list(db.scalars(select(RuntimeConfigItem).where(RuntimeConfigItem.version_id == v.id)
                             .order_by(RuntimeConfigItem.id)))
     if approve and eval_gate.gated({i.key for i in items}, v.rollback_to)             and eval_gate.passed_for(db, v.id) not in (eval_gate.PASSED, eval_gate.SKIPPED):

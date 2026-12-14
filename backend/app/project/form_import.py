@@ -1,7 +1,7 @@
 """四期 A28②：D1 启动包表单“从合同导入”（决策记录 2026-11-26：合同要点由 Agent 抽取，成稿仍由程序按表单生成）。
 
 流程：
-1. 上传合同（.docx / .pdf / .md / .txt，≤2MB）：先判成员（非成员 404），严格档一律拒收（只走摘要卡路径），
+1. 上传合同（.docx / .pdf / .md / .txt，≤2MB）：先判成员（非成员 404），严格保护一律拒收（只走摘要卡路径），
    解析出正文后过机密级检测，命中则不保存（与纪要导入共用 evidence.extract_text）。
 2. 正文经 storage.py 暂存在项目区 `<项目代号>/form_import/<随机编号>/contract.txt`，排后台任务 project.form_import。
 3. 任务经 agents/call.py（→ gateway）请咨询协调 Agent（consult-coordinator，原项目经理 delivery-pm）只抽取表单的必填项与可预填项，输出 JSON；

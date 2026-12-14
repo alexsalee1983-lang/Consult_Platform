@@ -11,15 +11,15 @@
 ④ 事实核对与单一来源：同领域、同类型已发布条目里同单位数值的中位数差 10 倍以上标 outlier；非公开来源、
    只有一个人提供的版本标 single_source，检索时乘 SINGLE_SOURCE_WEIGHT 降权，非作者知识专家确认有第二来源后清除。
 ⑤ 提交人记录与限流：被清除过（处置执行为清除 / 部分清除）或 90 天内投料被退回 ≥2 次的人，提交的版本标
-   poor_record（须专家审）；1 小时内投料超过 KB_POISON_UPLOADS_PER_HOUR 份的拒收（429），推卡给咨询业务负责人。
+   poor_record（须专家审）；1 小时内投料超过 KB_POISON_UPLOADS_PER_HOUR 份的拒收（429），推卡给业务负责人。
 ⑥ 一键清除：按批次、提交人或条目，派生条目（derived_from、translation_of 指向它的，逐级）一起清除；
    条目原有的非本批版本还在的，退回到最近的非本批版本，否则整条下线。
 
 处置流程（负责人 11-27 最终版：“投毒要首先发给知识管理员，然后升级到负责人审批。”）：
 1. 发现即冻结（status=frozen）：受影响条目 retired 置真、frozen_by 记事件号，检索、引用当场停用；
 2. 知识管理员核实影响范围（条目、引用计数），提处置意见 clear / partial / restore（propose）；
-   知识管理员缺位：冻结超过 ESCALATE_DAYS 天还没人提意见，咨询业务负责人也可以提；
-3. 咨询业务负责人（project_lead）批准后执行（decide）；提意见的和批准的必须是两个不同的人，
+   知识管理员缺位：冻结超过 ESCALATE_DAYS 天还没人提意见，业务负责人也可以提；
+3. 业务负责人（project_lead）批准后执行（decide）；提意见的和批准的必须是两个不同的人，
    被追查的提交人不能提意见、也不能批准；驳回意见回到第 2 步，冻结保持；
 4. 执行后：受影响交付件因条目下线由 kb_impact 自动标“需更新”；记入 F3 质量事件台账（knowledge_poisoning）。
 全程审计（kb.poison_*），说明只记长度和摘要哈希，不记原文。
@@ -56,7 +56,7 @@ NOTE_MAX = 2000
 TRIGGERS = {"instruction": "写给 AI 的指令", "report": "人工报告", "rate_limit": "提交过快",
             "intake_instruction": "投料含指令被退回"}
 SCOPES = {"batch": "批次", "submitter": "提交人", "item": "条目"}
-STATUSES = {"notice": "待负责人查看", "frozen": "已冻结，待知识管理员核实", "proposed": "待咨询业务负责人批准",
+STATUSES = {"notice": "待负责人查看", "frozen": "已冻结，待知识管理员核实", "proposed": "待业务负责人批准",
             "closed": "已关闭"}
 PROPOSALS = {"clear": "清除", "partial": "部分清除", "restore": "恢复"}
 FLAGS = {"instruction": "含写给 AI 的指令", "outlier": "数值与同类差距过大", "poor_record": "提交人记录差"}
@@ -121,7 +121,7 @@ def check_intake(db: Session, user: User, filename: str, text: str) -> None:
         _rate_notice(db, user.username, n)
         audit.record(db, actor=user.username, action="kb.intake", result="blocked", reason="rate_limit", count=n)
         raise PoisonError(429, f"1 小时内已投料 {n} 份，超过上限 {s.kb_poison_uploads_per_hour} 份，请稍后再投；"
-                               "已通知咨询业务负责人")
+                               "已通知业务负责人")
     hits = guard.instructions(filename + "\n" + text)
     if hits:
         kinds = sorted({h.kind for h in hits})
@@ -343,7 +343,7 @@ def report(db: Session, user: User, *, doc_id: str = "", batch_key: str = "", su
     """人工报告疑似投毒：给条目编号时冻结它现行（或最新）版本所在批次；知识管理员、负责人也可直接按批次、提交人。"""
     roles = roles_of(db, user.id)
     if not roles & REPORT_ROLES:
-        raise PoisonError(403, "只有知识专家、知识管理员、咨询业务负责人能报告疑似投毒；顾问请用条目“有误”反馈")
+        raise PoisonError(403, "只有知识专家、知识管理员、业务负责人能报告疑似投毒；顾问请用条目“有误”反馈")
     if len(note) > NOTE_MAX:
         raise PoisonError(422, f"说明不超过 {NOTE_MAX} 字")
     if not note.strip():
@@ -351,7 +351,7 @@ def report(db: Session, user: User, *, doc_id: str = "", batch_key: str = "", su
     if guard.check(note).blocked:
         raise PoisonError(422, "说明里有机密级内容，请改写")
     if (batch_key or submitter) and not roles & VIEW_ROLES:
-        raise PoisonError(403, "按批次或提交人冻结只限知识管理员、咨询业务负责人")
+        raise PoisonError(403, "按批次或提交人冻结只限知识管理员、业务负责人")
     if doc_id:
         from . import refs
 
@@ -385,7 +385,7 @@ def _get(db: Session, inc_id: int) -> KbPoisonIncident:
 
 
 def escalated(inc: KbPoisonIncident, now: datetime | None = None) -> bool:
-    """知识管理员缺位：冻结超过 ESCALATE_DAYS 天还没有处置意见，升级到咨询业务负责人。"""
+    """知识管理员缺位：冻结超过 ESCALATE_DAYS 天还没有处置意见，升级到业务负责人。"""
     now = now or utcnow()
     return inc.status == "frozen" and now - _aware(inc.created_at) > timedelta(days=ESCALATE_DAYS)
 
@@ -393,13 +393,13 @@ def escalated(inc: KbPoisonIncident, now: datetime | None = None) -> bool:
 def propose(db: Session, user: User, inc_id: int, decision: str, doc_ids: list[str], note: str) -> KbPoisonIncident:
     roles = roles_of(db, user.id)
     if not roles & VIEW_ROLES:
-        raise PoisonError(403, "只有知识管理员、咨询业务负责人能处理投毒事件")
+        raise PoisonError(403, "只有知识管理员、业务负责人能处理投毒事件")
     inc = _get(db, inc_id)
     if inc.status != "frozen":
         raise PoisonError(409, "只有已冻结、待核实的事件能提处置意见")
     if KNOWLEDGE_ADMIN not in roles and not escalated(inc):
         raise PoisonError(403, f"先由知识管理员核实并提处置意见；冻结超过 {ESCALATE_DAYS} 天没人处理时，"
-                               "咨询业务负责人才能直接提")
+                               "业务负责人才能直接提")
     if user.username == inc.submitter:
         raise PoisonError(403, "被追查的提交人不能处理这个事件")
     if decision not in PROPOSALS:
@@ -429,12 +429,12 @@ def decide(db: Session, user: User, inc_id: int, approve: bool, note: str = "") 
         raise PoisonError(status, msg)
 
     if PROJECT_LEAD not in roles_of(db, user.id):
-        deny(403, "role", "处置意见须由咨询业务负责人批准")
+        deny(403, "role", "处置意见须由业务负责人批准")
     inc = _get(db, inc_id)
     if inc.status != "proposed":
         raise PoisonError(409, "这个事件没有待批准的处置意见")
     if user.username == inc.proposed_by:
-        deny(403, "same_person", "提出处置意见的人不能自己批准，需另一位咨询业务负责人")
+        deny(403, "same_person", "提出处置意见的人不能自己批准，需另一位业务负责人")
     if user.username == inc.submitter:
         deny(403, "submitter", "被追查的提交人不能批准")
     if len(note) > NOTE_MAX or guard.check(note).blocked:
@@ -521,7 +521,7 @@ def _ledger(db: Session, inc: KbPoisonIncident, result: dict) -> None:
 def notice_action(db: Session, user: User, inc_id: int, action: str) -> KbPoisonIncident:
     """提交过快的提醒：负责人看过后关闭，或转为投毒事件（冻结该提交人的全部条目）。"""
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise PoisonError(403, "提交过快的提醒由咨询业务负责人处理")
+        raise PoisonError(403, "提交过快的提醒由业务负责人处理")
     inc = _get(db, inc_id)
     if inc.status != "notice":
         raise PoisonError(409, "这条不是待处理的提醒")
@@ -581,7 +581,7 @@ def out(db: Session, inc: KbPoisonIncident, detail: bool = False) -> dict:
 
 def listing(db: Session, user: User, status: str = "") -> list[dict]:
     if not can_view(db, user):
-        raise PoisonError(403, "只有知识管理员、咨询业务负责人能查看投毒事件")
+        raise PoisonError(403, "只有知识管理员、业务负责人能查看投毒事件")
     q = select(KbPoisonIncident).order_by(KbPoisonIncident.id.desc()).limit(200)
     if status:
         q = q.where(KbPoisonIncident.status == status)
@@ -590,7 +590,7 @@ def listing(db: Session, user: User, status: str = "") -> list[dict]:
 
 def detail(db: Session, user: User, inc_id: int) -> dict:
     if not can_view(db, user):
-        raise PoisonError(403, "只有知识管理员、咨询业务负责人能查看投毒事件")
+        raise PoisonError(403, "只有知识管理员、业务负责人能查看投毒事件")
     return out(db, _get(db, inc_id), detail=True)
 
 
@@ -614,7 +614,7 @@ def tasks(db: Session, user: User, roles: set[str] | None = None,
             blocked = "你是被追查的提交人，需其他人处理" if inc.submitter == user.username else ""
         elif inc.status == "proposed" and PROJECT_LEAD in roles:
             title = f"投毒事件 #{inc.id} 待批准：{PROPOSALS.get(inc.proposal, '')}"
-            blocked = ("你提出了处置意见，需另一位咨询业务负责人批准" if inc.proposed_by == user.username
+            blocked = ("你提出了处置意见，需另一位业务负责人批准" if inc.proposed_by == user.username
                        else "你是被追查的提交人，需其他人处理" if inc.submitter == user.username else "")
         elif inc.status == "notice" and PROJECT_LEAD in roles:
             title = f"提交过快已限流：{inc.submitter}"

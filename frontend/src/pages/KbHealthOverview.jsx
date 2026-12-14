@@ -246,7 +246,7 @@ function GapFlow({ g, undefinedCells }) {
   );
 }
 
-// 六期 B57：月度试写校准只给一行入口（上次校准日期 · 偏差格数 · 待审建议），待审卡在“我的任务”给咨询业务负责人
+// 六期 B57：月度试写校准只给一行入口（上次校准日期 · 偏差格数 · 待审建议），待审卡在“我的任务”给业务负责人
 export function TrialLine({ t }) {
   if (!t) return null;
   const last = t.last;
@@ -258,13 +258,13 @@ export function TrialLine({ t }) {
   );
 }
 
-// 六期 A91（54-v4 F11/F12）：去补、去处理链接（采集、投料箱、找专家）只给知识专家、知识管理员与咨询业务负责人；
+// 六期 A91（54-v4 F11/F12）：去补、去处理链接（采集、投料箱、找专家）只给知识专家、知识管理员与业务负责人；
 // 顾问、项目经理从项目行点开只看格子状态抽屉，不出缺口处理入口。
 export default function KbHealthOverview({ fill = false }) {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const navigate = useNavigate();
-  // 知识管理员、咨询业务负责人、知识专家（km/ld/ex）点格跳缺口与补齐；其余（项目经理、顾问）只看简要抽屉
+  // 知识管理员、业务负责人、知识专家（km/ld/ex）点格跳缺口与补齐；其余（项目经理、顾问）只看简要抽屉
   const fullView = isKnowledge(user) || hasRole(user, "project_lead");
   const q = Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
   const qKey = JSON.stringify(q);
@@ -281,7 +281,7 @@ export default function KbHealthOverview({ fill = false }) {
   // A191 perf：试写校准、缺口去向与对账同一时刻发出，不串在对账之后
   useEffect(() => {
     // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
-    // K3：缺口去向只给能去处理的人（知识专家、知识管理员、咨询业务负责人）；取不到就不出这一块
+    // K3：缺口去向只给能去处理的人（知识专家、知识管理员、业务负责人）；取不到就不出这一块
     if (!fill) return;
     api.kbTrialCalibration().then((v) => { setTrial(v); setSideFail((o) => ({ ...o, trial: false })); }, () => { setTrial(null); setSideFail((o) => ({ ...o, trial: true })); });
     api.kbGapBoard().then((v) => { setGaps(v); setSideFail((o) => ({ ...o, gaps: false })); }, () => { setGaps(null); setSideFail((o) => ({ ...o, gaps: true })); });

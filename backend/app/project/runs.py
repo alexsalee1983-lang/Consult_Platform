@@ -3,13 +3,13 @@
 SOC 的步骤（《Agent组开发项目方案》第五节，配置在 products/soc.yaml）：
   ③ facts       调研访谈 Agent：读本项目证据（纪要、资料、现场观察）→ 写 D3 事实清单
   ④ gap         依据与差距分析 Agent：读 D3、检索依据库 → 差距分析表、业务影响 TOP 5、依据库缺口（存运行记录）
-  ④ draft       报告与汇报 Agent：读差距分析和 D3 → 写 D4 现状评估报告初稿（四期 D4 从第 7 步前移；差距分析得出草稿发现时
+  ④ draft       报告与客户沟通 Agent：读差距分析和 D3 → 写 D4 现状评估报告初稿（四期 D4 从第 7 步前移；差距分析得出草稿发现时
                 平台先发“发现表确认”卡，顾问确认发现表后才起草，见 _ask_to_confirm_findings、on_card_resolved）
-  ⑤ design      方案设计 Agent：读差距分析和 D3 → 目标运营模型、路线图草案（存运行记录；方案取舍发卡暂停）
-  ⑥ policy      制度起草 Agent：读目标运营模型和 D3 → 写 D6 制度文件包
-  ⑦ design_doc  报告与汇报 Agent：读目标运营模型和差距分析 → 写 D5 设计方案
-  ⑦ roadmap     报告与汇报 Agent：同上 → 写 D7 实施路线图
-  ⑦ briefing    报告与汇报 Agent：读 D4、D5、D7 → 写 D8 高层汇报（四期 A39：先给发现表与 D5 / D7 要点，见 briefing.py）
+  ⑤ design      方案与制度设计 Agent：读差距分析和 D3 → 目标运营模型、路线图草案（存运行记录；方案取舍发卡暂停）
+  ⑥ policy      方案与制度设计 Agent：读目标运营模型和 D3 → 写 D6 制度文件包
+  ⑦ design_doc  报告与客户沟通 Agent：读目标运营模型和差距分析 → 写 D5 设计方案
+  ⑦ roadmap     报告与客户沟通 Agent：同上 → 写 D7 实施路线图
+  ⑦ briefing    报告与客户沟通 Agent：读 D4、D5、D7 → 写 D8 高层汇报（四期 A39：先给发现表与 D5 / D7 要点，见 briefing.py）
   没有 doc.generate 授权的 Agent（依据与差距分析、方案设计）产出存运行记录，按 inputs 的 run:<key> 交给后续步骤。
   输入按配置 inputs 拼（_step_inputs）：第一项是主输入，没有内容本步失败。
 
@@ -21,7 +21,7 @@ SOC 的步骤（《Agent组开发项目方案》第五节，配置在 products/s
 - 模型调用只经网关 gateway.complete；用量记 usage.record；审计只记编号、步骤、字数、用量，不记提示和产出原文。
 - 停下来问：没有任何证据时发“证据不足”卡、停在本步；模型在输出里提出的确认卡照发，本步产出照写，
   停在下一步之前。顾问把本次运行等待的卡都处理完后自动继续，处理结果作为“顾问已确认事项”交给后续步骤。
-- 严格档（M4 ④b）：证据是去标识摘要卡 S-xx（经 project.evidence），输出加 STRICT_RULES（标 [S-xx]、只用占位符）；
+- 严格保护（M4 ④b）：证据是去标识摘要卡 S-xx（经 project.evidence），输出加 STRICT_RULES（标 [S-xx]、只用占位符）；
   写入时平台查占位符，不过的本步失败（不保存）。同一项目同时只能有一个未结束的运行；
   要写入的交付件（任何一步的 output）已签署的不跑（422，测试 #41）。
 - 取消（测试 #41）：取消与 worker 改运行状态都先锁住运行这一行（SELECT … FOR UPDATE）再判断状态，
@@ -149,7 +149,7 @@ OUTPUT_RULES = (
 )
 
 STRICT_RULES = (
-    "严格档项目（占位符版本）：本项目的证据只有客户审阅过的去标识摘要卡 S-xx。来源标注写 [S-02]；"
+    "严格保护项目（占位符版本）：本项目的证据只有客户审阅过的去标识摘要卡 S-xx。来源标注写 [S-02]；"
     "摘要卡里的现场证据编号只能写成“现场 D-03”，不加方括号；机构、人员、系统一律用占位符（【客户】【人员1】【系统A】），"
     "不写真实名称、职务加姓、IP、域名、产品名和版本号，不引用原话。"
 )
@@ -183,7 +183,7 @@ def _lock(db: Session, run: AgentRun) -> str:
 def preflight(db: Session, project: Project) -> tuple[int, str, str] | None:
     """发起前检查：不能发起时返回 (状态码, 拒绝原因, 说明)，可以返回 None（自动发起也用，C5）。"""
     if project.tier == "strict" and cards_svc.active_consent(db, project) is None:
-        return 422, "no_consent", "严格档项目没有有效的客户书面同意（未登记或已撤回），交付链不能运行"
+        return 422, "no_consent", "严格保护项目没有有效的客户书面同意（未登记或已撤回），交付链不能运行"
     active = db.scalar(select(AgentRun).where(AgentRun.project_id == project.id, AgentRun.status.in_(ACTIVE)))
     if active is not None and active.status == "waiting" and _resume(db, project, active, "platform"):
         db.refresh(active)                              # #689：在等的卡已被旁路处理完，续跑而不是一直挂着
@@ -376,7 +376,7 @@ def _evidence_blocks(db: Session, user: User, agent: str, project: Project) -> l
                          project.code)
         text = r.get("text", "")
         more = "（正文较长，已截取前部）" if r.get("next_offset") else ""
-        if e.get("kind") == "summary_card":           # 严格档摘要卡：评估项、数量级、现场证据编号
+        if e.get("kind") == "summary_card":           # 严格保护摘要卡：评估项、数量级、现场证据编号
             extra = "；".join(x for x in (e.get("magnitude") and f"数量级：{e['magnitude']}",
                                          e.get("onsite_refs") and f"现场 {'、'.join(e['onsite_refs'])}") if x)
             parts.append(f"### [{e['code']}] {e['item']}{f'（{extra}）' if extra else ''}\n{text}")

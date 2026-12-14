@@ -2,7 +2,7 @@
 
 POST /api/projects/{code}/deliverables/{dcode}/revision-candidates
     对比各章 Agent 初稿与签署稿，返回候选常见坑、候选评审项（规则见 app/project/revision_mining.py）。
-    开关 F4_REVISION_MINING 关（默认）或生产环境 404；严格档 422；未签署、客户不同意回流 409。
+    开关 F4_REVISION_MINING 关（默认）或生产环境 404；严格保护 422；未签署、客户不同意回流 409。
 """
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session

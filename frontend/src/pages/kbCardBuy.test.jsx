@@ -34,7 +34,7 @@ afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) 
 const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent === text);
 const CARDS = { cards: [
   { ref_id: 7, title: "决定采购 · GB/T 99901-2091 原件", gap_key: "GB/T 99901-2091", attempts: 3, demand: 2,
-    need_by: "2091-01-20", impact: "不买：依据层该条款只能引用摘录；买：上传原件后自动审核发布" },
+    need_by: "2091-01-20", impact: "不买：依据层该条款只能引用摘录；买：上传原件后自动审核后发布" },
   { ref_id: 8, title: "决定采购 · GB/T 99903-2091 原件", gap_key: "GB/T 99903-2091", attempts: 3, demand: 0, need_by: null, impact: "x" }] };
 
 test("决定采购：只显示这一张，写明买与不买的影响，同意采购后回我的任务", async () => {
@@ -64,5 +64,5 @@ test("决定采购：非负责人只读", async () => {
   stub.kbPurchase = vi.fn(async () => CARDS);
   const c = await render("/kb/card/buy?ref=7");
   expect(btn(c, "同意采购")).toBeUndefined();
-  expect(c.textContent).toContain("由咨询业务负责人处理");
+  expect(c.textContent).toContain("由业务负责人处理");
 });

@@ -53,7 +53,7 @@ def _page(c, code, text=None):
 
 
 def _ok(code: str, **kw) -> dict:
-    return {"signed": True, "signed_on": date.today().isoformat(), "tier": "标准档", "project_match": True, **kw}
+    return {"signed": True, "signed_on": date.today().isoformat(), "tier": "标准保护", "project_match": True, **kw}
 
 
 def test_start_not_blocked_but_client_data_refused(lead):
@@ -73,6 +73,13 @@ def test_start_not_blocked_but_client_data_refused(lead):
         with pytest.raises(survey.SurveyError) as e:
             selfeval.import_answers(db, db.scalar(select(intake.User).limit(1)), p, None, 1, "", [], [])  # type: ignore[arg-type]
         assert e.value.status == 422 and str(e.value.detail).startswith("授权书未签回")
+
+
+def test_legacy_tier_name_on_signed_page_still_accepted(lead, verifier):
+    """A194：术语表改名前印好的签字页写“标准档”，核验照认（不因改名把已签回的页判不一致）。"""
+    code = _new(lead)
+    verifier["out"] = _ok(code, tier="标准档")
+    assert _page(lead, code).json()["passed"] is True
 
 
 def test_signature_page_verified_turns_gate_green(lead, verifier):

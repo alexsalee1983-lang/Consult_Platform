@@ -1,7 +1,7 @@
 """知识编号的统一识别与解析（三期 B15 第一步，docs/三期方案/B15知识数据结构迁移方案.md 第 3 节）。
 
 正文里引用知识库条目的标注只在这里识别：交付件来源解析（project/deliverables.py）、导出脚注（project/export.py）、
-严格档占位符检查前的剔除（project/cards.py）都引用本模块，前端 frontend/src/kbRef.js 复制同一个模式字符串
+严格保护占位符检查前的剔除（project/cards.py）都引用本模块，前端 frontend/src/kbRef.js 复制同一个模式字符串
 （tests/test_kb_refs.py 校验两边一致，并禁止别处再写死编号正则）。
 
 - 旧格式：L2-OPS-SOC-TPL-007（层级-目录-产品-类型-序号，中间 3～4 段）。现有数据全部是这种。

@@ -4,7 +4,7 @@ import { delivName } from "../delivNames.js";
 
 // 六期 #1149 D15：交付管理 › 异常处理“记录结论异议”（54-v4 xdispute）。
 // 不加表（Ponytail）：存为该交付件的客户意见卡（五期 A28 client-feedback），后端已做机密级检测、
-// 严格档只收占位符版本、审计只记长度；顾问在交付件审阅里逐条“采纳进入修订稿 / 不采纳保留原文”。
+// 严格保护只收占位符版本、审计只记长度；顾问在交付件审阅里逐条“采纳进入修订稿 / 不采纳保留原文”。
 const LEVELS = ["第 1 级 顾问与对接人", "第 2 级 专家复核", "第 3 级 交付总监"];
 
 export default function ConclusionDispute({ p, openSignal = 0 }) {

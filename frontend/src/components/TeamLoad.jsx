@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
-// 六期 #1152 D36：团队负载（54-v4 我的项目页底部面板，只给咨询业务负责人；可见性见 visibility.js teamLoad）。
+// 六期 #1152 D36：团队负载（54-v4 我的项目页底部面板，只给业务负责人；可见性见 visibility.js teamLoad）。
 // 平台没有按人人日记录，按平台内记录估算：进行中项目数 + 近 7 天人工审阅知识条目数；超常值标红并给一句分派建议。
 function detail(r) {
   const parts = [];

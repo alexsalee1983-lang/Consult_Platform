@@ -4,7 +4,7 @@
 （记录内容：对象、时间、操作人、确认人、备份处理）。
 - audit_rows：给安全审计员核对删除是否按期、是否双人（发起人≠确认人）。只有编号、项目代号、类型、日期、
   发起人/确认人、是否逾期、备份清除期限；不含文号、撤销理由、计数和任何资料内容。
-- export_docx：给咨询业务负责人（#1150 D18 起项目经理也可按本项目导出）交客户的《删除记录》Word，只含编号、日期、计数、确认人、备份清除日期；
+- export_docx：给业务负责人（#1150 D18 起项目经理也可按本项目导出）交客户的《删除记录》Word，只含编号、日期、计数、确认人、备份清除日期；
   只读库内数据、不调模型；审计 project.deletion.export 只记条数、大小和哈希。
 - certificate_docx（#1170）：终确认后的《删除确认书》Word（DC-编号），交客户签收；导出经 client_files.register() 登记
   （kind=deletion，ref=申请编号），在资料删除页的对客文件工作台里显示版本与哈希。只含编号、日期、范围、回流情况，不含文号与资料内容。
@@ -29,7 +29,7 @@ from . import deletion
 
 EXPORT_ACTION = "project.deletion.export"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-STATUS_NAMES = {deletion.PENDING: "待确认", deletion.CONFIRMED: "执行中", deletion.DONE: "已删除",
+STATUS_NAMES = {deletion.PENDING: "待确认", deletion.CONFIRMED: "删除中", deletion.DONE: "已删除",
                 deletion.CANCELLED: "已撤销"}
 COUNT_NAMES = {
     "files": "对象存储文件", "documents": "资料", "evidences": "证据", "summary_cards": "摘要卡", "consents": "客户同意记录",
@@ -101,7 +101,7 @@ def _require_manager(db: Session, user: User, project_code: str | None) -> None:
     if m is None or m.project_role != PROJECT_MANAGER:
         audit.record(db, actor=user.username, action=EXPORT_ACTION, result="denied", reason="not_project_lead",
                      project_code=project_code or "")
-        raise RecordsError(403, "只有咨询业务负责人或本项目的项目经理能导出删除记录")
+        raise RecordsError(403, "只有业务负责人或本项目的项目经理能导出删除记录")
 
 
 def _counts_text(counts: dict | None) -> str:
@@ -113,7 +113,7 @@ def export_docx(rows: list[ProjectDeletion]) -> bytes:
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
     doc.add_heading("项目资料删除记录", level=1)
-    doc.add_paragraph("依据合同数据处理条款（保留与删除），列出平台已完成的项目资料删除。本记录由平台自动生成并经咨询业务负责人"
+    doc.add_paragraph("依据合同数据处理条款（保留与删除），列出平台已完成的项目资料删除。本记录由平台自动生成并经业务负责人"
                       "确认，只含编号、日期、计数、确认人和备份清除日期，不含任何客户资料内容。")
     doc.add_paragraph("删除范围：" + "；".join(deletion.SCOPE) + "。")
     tbl = doc.add_table(rows=1, cols=8)
@@ -131,7 +131,7 @@ def export_docx(rows: list[ProjectDeletion]) -> bytes:
         purged = _purged_by(d)
         c[7].text = purged.isoformat() if purged else "—"
     doc.add_paragraph("备份中的副本在下一轮覆盖周期内清除，最迟为上表“备份清除日”。审计日志只有编号、计数和哈希，不含客户内容。")
-    doc.add_paragraph("乙方（咨询方）咨询业务负责人：____________　日期：____________")
+    doc.add_paragraph("乙方（咨询方）业务负责人：____________　日期：____________")
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
@@ -152,10 +152,10 @@ def certificate_docx(d: ProjectDeletion) -> bytes:
     tbl.style = "Table Grid"
     rows = (("确认书编号", no), ("项目代号", p.code), ("删除类型", deletion.KIND_NAMES.get(d.kind, d.kind)),
             ("发起人", d.requested_by), ("发起日期", d.requested_at.date().isoformat() if d.requested_at else "—"),
-            ("终确认人（咨询业务负责人）", d.confirmed_by or "—"),
+            ("终确认人（业务负责人）", d.confirmed_by or "—"),
             ("终确认日期", d.confirmed_at.date().isoformat() if d.confirmed_at else "—"),
             ("应完成日", d.due_by.isoformat()),
-            ("完成日", d.completed_at.date().isoformat() if d.completed_at else "删除执行中，完成后见删除记录"),
+            ("完成日", d.completed_at.date().isoformat() if d.completed_at else "删除中，完成后见删除记录"),
             ("删除计数", _counts_text(d.counts) if d.status == deletion.DONE else "删除完成后见删除记录"),
             ("经验回流情况", deletion.FLOWBACK.get(d.flowback, "—")
              + (f"（投料编号 {', '.join(map(str, d.flowback_refs))}）" if d.flowback_refs else "")))
@@ -170,7 +170,7 @@ def certificate_docx(d: ProjectDeletion) -> bytes:
         doc.add_paragraph(x, style="List Bullet")
     doc.add_paragraph(f"备份中的副本在下一轮覆盖周期内清除（删除完成后 {get_settings().backup_keep_days} 天内）。")
     doc.add_heading("签字", level=2)
-    doc.add_paragraph("乙方（咨询方）咨询业务负责人：____________　日期：____________")
+    doc.add_paragraph("乙方（咨询方）业务负责人：____________　日期：____________")
     doc.add_paragraph("甲方（客户）签收：____________　日期：____________")
     buf = io.BytesIO()
     doc.save(buf)

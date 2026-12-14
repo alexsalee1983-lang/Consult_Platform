@@ -1,4 +1,4 @@
-"""去标识流程：规则替换 → 脱敏审查 Agent 复查 + 工具层检测（C7，接 guard，只能更严）→ 人工确认。
+"""去标识流程：规则替换 → 脱敏检查 复查 + 工具层检测（C7，接 guard，只能更严）→ 人工确认。
 
 1. 解析完成后，后台任务 kb.deid 自动跑第一轮（规则 + Agent 复查），生成去标识报告（待确认）。
 2. 复核人（知识管理员）看报告和去标识后的预览；发现漏网的名称时，带补充词重跑（同步执行，补充词不保存、
@@ -9,11 +9,11 @@
    复核人必须是知识管理员，且不能是上传者本人（与知识发布的双人审核一致）。
 4. 六期 B52 自动化：后台第一轮结论干净（通过 / 低风险、Agent 已复查、无组合风险和人工确认项、非低置信识别件）
    且未被抽中抽检（按上传哈希确定、比例 KB_DEID_SAMPLE_RATE）的，由系统自动通过；其余照旧推人工确认（例外卡）。
-5. 六期 B52②：通过后入队 kb.intake_draft，由知识库建设 Agent 自动拆条目建草稿（app/kb/intake_draft.py）。
+5. 六期 B52②：通过后入队 kb.intake_draft，由知识建设与萃取 Agent 自动拆条目建草稿（app/kb/intake_draft.py）。
 6. 六期 B62 例外分级：只涉及人名、规模、区间的低风险例外由知识管理员一步处置；涉及客户/机构名称、残余风险高
-   或 Agent 未完成复查的（needs_owner），管理员通过后进 owner_pending，由咨询业务负责人第二步批准才生效
+   或 Agent 未完成复查的（needs_owner），管理员通过后进 owner_pending，由业务负责人第二步批准才生效
    （负责人≠管理员≠上传者）；退回一步生效。负责人另看一步处置的周汇总（weekly）。
-7. 六期 #969 AD33：上传者之外没有在用的知识管理员时（单管理员部署），待确认件自动转咨询业务负责人审批卡，
+7. 六期 #969 AD33：上传者之外没有在用的知识管理员时（单管理员部署），待确认件自动转业务负责人审批卡，
    由负责人（≠上传者）一步确认，不再卡死。
 报告、审计、日志都不记原文和“原文 → 占位符”对照（sanitizer.md“边界与禁止”）。
 """
@@ -35,7 +35,7 @@ from . import deid, deid_agent, deid_check, intake_draft, parse  # noqa: F401  i
 from .intake import AREA
 
 PENDING, PASSED, REJECTED, SUPERSEDED = "pending", "passed", "rejected", "superseded"
-OWNER_PENDING = "owner_pending"     # B62：管理员已通过，待咨询业务负责人批准
+OWNER_PENDING = "owner_pending"     # B62：管理员已通过，待业务负责人批准
 OWNER_WORDS = ("客户", "机构", "单位", "公司", "名称")
 AUTO_ACTOR = "system:deid-auto"
 
@@ -158,7 +158,7 @@ def knowledge_admins(db: Session) -> set[str]:
 
 
 def to_lead(db: Session, up: KbUpload, admins: set[str] | None = None) -> bool:
-    """AD33：待确认件的上传者之外没有在用的知识管理员 → 转咨询业务负责人审批。"""
+    """AD33：待确认件的上传者之外没有在用的知识管理员 → 转业务负责人审批。"""
     return up.status == "deid_pending" and not ((knowledge_admins(db) if admins is None else admins) - {up.uploaded_by})
 
 
@@ -188,7 +188,7 @@ def decide(db: Session, up: KbUpload, reviewer: User, decision: str, comment: st
     if decision not in ("pass", "reject"):
         raise DeidFlowError(422, "decision 只能是 pass 或 reject")
     if decision == "pass" and report.conclusion == "退回":
-        raise DeidFlowError(409, "脱敏审查 Agent 结论为退回，不能直接通过；请补充替换词重跑，或退回")
+        raise DeidFlowError(409, "脱敏检查 结论为退回，不能直接通过；请补充替换词重跑，或退回")
     if decision == "pass" and needs_owner(report):
         report.status = OWNER_PENDING
         report.reviewed_by, report.reviewed_at, report.comment = reviewer.username, utcnow(), comment[:1000]
@@ -202,11 +202,11 @@ def decide(db: Session, up: KbUpload, reviewer: User, decision: str, comment: st
 def _owner_decide(db: Session, up: KbUpload, report: KbDeidReport, reviewer: User, decision: str,
                   comment: str) -> KbDeidReport:
     if PROJECT_LEAD not in roles_of(db, reviewer.id):
-        raise DeidFlowError(403, "这份资料的例外涉及客户或机构，需咨询业务负责人批准")
+        raise DeidFlowError(403, "这份资料的例外涉及客户或机构，需业务负责人批准")
     if reviewer.username in (up.uploaded_by, report.reviewed_by):
         audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="blocked", upload_id=up.id,
                      reason="same_person")
-        raise DeidFlowError(403, "批准人不能是上传者或已确认的知识管理员，请由另一位咨询业务负责人批准")
+        raise DeidFlowError(403, "批准人不能是上传者或已确认的知识管理员，请由另一位业务负责人批准")
     if decision not in ("pass", "reject"):
         raise DeidFlowError(422, "decision 只能是 pass 或 reject")
     admin = report.reviewed_by
@@ -216,17 +216,17 @@ def _owner_decide(db: Session, up: KbUpload, report: KbDeidReport, reviewer: Use
 
 def _lead_decide(db: Session, up: KbUpload, report: KbDeidReport, reviewer: User, decision: str,
                  comment: str) -> KbDeidReport:
-    """AD33：无第二位知识管理员时由咨询业务负责人一步确认（负责人≠上传者；Agent 结论退回仍不能直接通过）。"""
+    """AD33：无第二位知识管理员时由业务负责人一步确认（负责人≠上传者；Agent 结论退回仍不能直接通过）。"""
     if PROJECT_LEAD not in roles_of(db, reviewer.id):
         raise DeidFlowError(403, "只有知识管理员能确认去标识结果")
     if reviewer.username == up.uploaded_by:
         audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="blocked", upload_id=up.id,
                      reason="self_review")
-        raise DeidFlowError(403, "不能确认自己上传的资料，请由另一位咨询业务负责人确认")
+        raise DeidFlowError(403, "不能确认自己上传的资料，请由另一位业务负责人确认")
     if decision not in ("pass", "reject"):
         raise DeidFlowError(422, "decision 只能是 pass 或 reject")
     if decision == "pass" and report.conclusion == "退回":
-        raise DeidFlowError(409, "脱敏审查 Agent 结论为退回，不能直接通过；请补充替换词重跑，或退回")
+        raise DeidFlowError(409, "脱敏检查 结论为退回，不能直接通过；请补充替换词重跑，或退回")
     note = f"无其他知识管理员，转负责人确认：{comment}" if comment else "无其他知识管理员，转负责人确认"
     return _apply(db, up, report, decision, reviewer.username, note)
 
@@ -265,7 +265,7 @@ def _holds(up: KbUpload, report: KbDeidReport) -> list[str]:
     """不能自动通过的原因（规则 + 脱敏 Agent + 工具，不看抽检和开关）；空 = 干净。只出类别和已去原文的事项。"""
     out: list[str] = []
     if report.agent_status != "ok":
-        out.append(f"脱敏审查 Agent {'未复查' if report.agent_status == 'skipped' else '复查失败'}"
+        out.append(f"脱敏检查 {'未复查' if report.agent_status == 'skipped' else '复查失败'}"
                    + (f"（{report.agent_note}）" if report.agent_note else ""))
     if report.conclusion != "通过" or report.risk_level != "低":
         out.append(f"审查结论“{report.conclusion or '无'}”、风险{report.risk_level or '未定'}")
@@ -294,7 +294,7 @@ def pending_reason(up: KbUpload, report: KbDeidReport | None) -> str:
         return ""
     s = get_settings()
     if report.status == OWNER_PENDING:
-        return "知识管理员已通过；例外涉及客户或机构，待咨询业务负责人批准"
+        return "知识管理员已通过；例外涉及客户或机构，待业务负责人批准"
     if not s.kb_deid_auto_pass:
         return "已关闭自动通过（KB_DEID_AUTO_PASS=false），逐份人工确认"
     holds = _holds(up, report)

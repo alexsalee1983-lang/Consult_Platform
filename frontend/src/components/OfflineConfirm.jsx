@@ -1,6 +1,6 @@
 // 六期 A130：会后离线确认表（示意 54 v4 m1-offline）——已确认会议里会上标“待定”的项，会后发客户填（Excel / 打印），
 // 收回导入，顾问逐项核对后应用。导入只给建议不落库；应用逐项追加更正（会议已确认只读，A167）。
-// 严格档：建议值用占位符、客户备注不收，只能“按建议确认 / 仍待定”。会上没给建议值的项不给“按建议确认”（#1097）。
+// 严格保护：建议值用占位符、客户备注不收，只能“按建议确认 / 仍待定”。会上没给建议值的项不给“按建议确认”（#1097）。
 // issue 1335：逐项卡片——清单编号（C4）、“将刷新：…”影响提示；导入后 1 / 2 / 3 选当前卡、J / K 上下。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -71,7 +71,7 @@ export default function OfflineConfirm({ code, mid }) {
           <input type="file" accept=".xlsx" hidden disabled={busy || !v.items.length} aria-label="导入客户回填的离线确认表" onChange={onFile} />
         </label>
       </ClientFileBench>
-      {strict && <div className="sub">严格档：建议值用占位符，客户备注不收，只能按建议确认或仍待定。</div>}
+      {strict && <div className="sub">严格保护：建议值用占位符，客户备注不收，只能按建议确认或仍待定。</div>}
       {msg && <div className="note-amber mt6" role="status">{msg}</div>}
       {!v.items.length && <EmptyState title="没有待定项">会上都已确认，或待定项已经应用过离线回填。</EmptyState>}
       {!back && v.items.length > 0 && (

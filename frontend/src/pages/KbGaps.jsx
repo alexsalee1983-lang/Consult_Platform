@@ -12,7 +12,7 @@ import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS } from "../kbGapCopy
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
-// 流向图（缺口池 → Agent 自动补 / 卡在人身上 → 审核发布中 → 本周补齐）与可写率累积线（实线已发生、虚线按当前补齐速度预计）；
+// 流向图（缺口池 → Agent 自动补 / 卡在人身上 → 审核中 → 本周补齐）与可写率累积线（实线已发生、虚线按当前补齐速度预计）；
 // “卡在人身上”清单按 紧迫度 ÷ 预估工时 排序，写明补完解锁几章或离解锁还差几项，“去处理”在清单内展开直接处理（#1150 D25）。
 // 待挂载池、本体变更、知识审批、归档候选不单设页，是本页的类别筛选（?kind=pool / onto / rev / archive，旧入口改道到这里）；
 // 健康总览点格跳本页并只显示该格（?cell=产品:域）。数据只取 /api/kb/gaps/board 与 /api/kb/health/link-pool。
@@ -75,7 +75,7 @@ function Flow({ f }) {
   return (
     <section className="pnl pad" aria-label="缺口流向">
       <b>缺口去哪了</b> <span className="sub">— 多数自动补，琥珀色才要人</span>
-      <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核发布中 ${f.review}，本周补齐 ${f.done_week}`}
+      <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
         className="svg-fluid">
         <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
         <path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" strokeOpacity=".35" strokeWidth="20" fill="none" />
@@ -94,7 +94,7 @@ function Flow({ f }) {
         <text x="262" y="170" fill="var(--amber)" fontSize="22" fontWeight="700">{f.human}</text>
         <text x="306" y="170" fill="var(--tx3)" fontSize="12">↓ 见下方清单</text>
         <rect x="480" y="40" width="150" height="64" rx="8" fill="var(--s3)" stroke="var(--ln2)" />
-        <text x="492" y="64" fill="var(--tx2)" fontSize="13">审核发布中</text>
+        <text x="492" y="64" fill="var(--tx2)" fontSize="13">审核中</text>
         <text x="492" y="92" fill="var(--tx)" fontSize="22" fontWeight="700">{f.review}</text>
         <rect x="660" y="40" width="92" height="64" rx="8" fill="var(--ok-d)" stroke="var(--ok)" />
         <text x="672" y="64" fill="var(--tx2)" fontSize="13">本周补齐</text>

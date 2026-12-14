@@ -29,7 +29,7 @@ class AgentOut(BaseModel):
     tools: list[str]
     ready: bool = False          # 能否在项目里发起对话
     reason: str = ""             # 不可用的原因
-    level: str = "standard"      # 模型能力档（md 的 model_tier）
+    level: str = "standard"      # 模型等级（md 的 model_tier）
     prompt_version: str = ""     # 当前提示词版本（公共规范 + 角色 md 的内容哈希）
     replaced_by: str | None = None   # 三期 C6-P：将由哪个收敛后的 Agent 取代（旧代号才有）
 

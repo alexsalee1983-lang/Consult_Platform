@@ -59,14 +59,14 @@ export default function Models() {
       {error && <div className="err" role="alert">{error}</div>}
       {!data && !error && <Loading />}
       {data?.llm.external && (
-        <div className="note-amber" role="note">当前接的是外部测试模型：只允许处理虚拟数据，严格档项目会被拒绝。</div>
+        <div className="note-amber" role="note">当前接的是外部测试模型：只允许处理虚拟数据，严格保护项目会被拒绝。</div>
       )}
       {data && (
         <>
           <Service title="大模型" data={data.llm} rows={[
-            ["推理档模型", <span className="mono">{data.llm.models.reasoning}</span>],
-            ["标准档模型", <span className="mono">{data.llm.models.standard}</span>],
-            ["轻量档模型", <span className="mono">{data.llm.models.light}</span>],
+            ["推理模型", <span className="mono">{data.llm.models.reasoning}</span>],
+            ["标准模型", <span className="mono">{data.llm.models.standard}</span>],
+            ["轻量模型", <span className="mono">{data.llm.models.light}</span>],
             ["外部模型", yes(data.llm.external)],
             ["假名化", yes(data.llm.pseudonymize || data.llm.external)],
             ["超时 / 重试", `${data.llm.timeout_seconds} 秒 / ${data.llm.max_retries} 次`],
