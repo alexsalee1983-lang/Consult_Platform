@@ -32,7 +32,7 @@ export function useTab(keys) {
   const [params, setParams] = useSearchParams();
   const t = params.get("tab");
   const tab = keys.includes(t) ? t : keys[0];
-  const set = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("tab", k); return n; }, { replace: true });
+  const set = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("tab", k); return n; });   // 切页签 push：后退回上一页签（A187）
   return [tab, set];
 }
 

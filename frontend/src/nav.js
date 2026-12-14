@@ -73,7 +73,8 @@ export function crumbs(pathname) {
   const out = [{ label: "我的项目", to: "/projects" }, { label: code, to: base, project: true }];
   const seg = LEGACY[m[2]] || m[2];
   if (seg === "deliverables") return [...out, { label: "交付管理 › 交付件", to: `${base}/docs` }];
-  const label = stepName(seg) || PAGES[seg] || PAGES[""];
+  // 深度档 / 轻量档专有段（月度例会、验证）标准档树里查不到，按其余档位兜底查名（A187，走查 N-07）
+  const label = stepName(seg) || stepName(seg, "deep") || stepName(seg, "lite") || PAGES[seg] || PAGES[""];
   return [...out, { label, to: seg && label !== PAGES[""] ? `${base}/${seg}` : base }];
 }
 

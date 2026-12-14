@@ -8,10 +8,11 @@ const u = (roles, extra = {}) => ({ roles, ...extra });
 test("逐角色可见页清单（54-v4）", () => {
   assert.deepEqual(visiblePages(u(["consultant"])), ["tasks", "projects", "panorama", "health", "intake"]);
   assert.deepEqual(visiblePages(u(["consultant"], { managesProjects: true })), ["tasks", "projects", "panorama", "health", "intake", "rules"]);
-  assert.deepEqual(visiblePages(u(["knowledge_expert"])), ["tasks", "panorama", "health", "gaps", "linkPool", "intake"]);
-  assert.deepEqual(visiblePages(u(["knowledge_admin"])), ["tasks", "panorama", "health", "gaps", "linkPool", "intake", "rules", "kbOps"]);
+  assert.deepEqual(visiblePages(u(["knowledge_expert"])), ["tasks", "panorama", "health", "gaps", "linkPool", "intake", "kbSources", "kbPoison", "kbReview"]);
+  assert.deepEqual(visiblePages(u(["knowledge_admin"])), ["tasks", "panorama", "health", "gaps", "linkPool", "intake", "rules", "kbOps",
+    "kbSources", "kbBatches", "kbPoison", "kbMetrics", "kbReview"]);
   assert.deepEqual(visiblePages(u(["project_lead"])), ["tasks", "projects", "portfolio", "teamLoad", "deletions", "panorama", "health", "gaps",
-    "intake", "rules", "indicators", "quality"]);
+    "intake", "rules", "indicators", "quality", "kbPoison"]);
   assert.deepEqual(visiblePages(u(["sys_admin"])), ["tasks", "platform"]);
   assert.deepEqual(visiblePages(u(["security_auditor"])), ["deletions", "audit"]);
   assert.deepEqual(visiblePages(u([])), []);

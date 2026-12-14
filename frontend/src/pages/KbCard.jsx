@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasRole, RequireKnowledge, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasRole, RequirePage, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
@@ -156,7 +156,7 @@ function CardItem({ spec, card, can, mine, onDone }) {
 }
 
 // 旧地址跳到单卡处理页，查询串原样带上；/kb/review 不带 version 也跳（旧页下线，审批队列只留在 /kb/card/version 下）。
-// 知识角色由 App.jsx 的路由外层 RequireKnowledge 把关
+// 知识角色由 RequirePage page="kbReview"（visibility.js）把关
 export function LegacyKbPage({ to }) {
   const { search } = useLocation();
   return <Navigate to={`/kb/card/${to}${search}`} replace />;
@@ -186,7 +186,7 @@ export default function KbCard() {
   const toTasks = <Link className="u-btn sm" to="/my-tasks">回我的任务</Link>;
   const header = <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批认可</>} title={spec?.title || "处理任务卡"} />;
   if (!spec) return <>{header}<EmptyState title="没有这类任务卡" action={toTasks} /></>;
-  if (spec.Page) return <RequireKnowledge><spec.Page /></RequireKnowledge>;
+  if (spec.Page) return <RequirePage page="kbReview"><spec.Page /></RequirePage>;
   if (spec.View) {
     return (
       <div className="col g12">

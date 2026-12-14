@@ -1,4 +1,4 @@
-// #978 CX21：入库批次在路由上用 RequireKbAdmin 守卫，复用统一无权限面板；只用虚拟账号。
+// #978 CX21 / A189：入库批次在路由上用 RequirePage page="kbBatches" 守卫，复用统一无权限面板；只用虚拟账号。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -9,7 +9,7 @@ vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => (k === "me" ? async () => ({ username: "u1", roles: who.roles }) : () => new Promise(() => {})) }),
 }));
-const { AuthProvider, RequireKbAdmin } = await import("../auth.jsx");
+const { AuthProvider, RequirePage } = await import("../auth.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -17,7 +17,7 @@ async function render() {
   el = document.body.appendChild(document.createElement("div"));
   await act(async () => {
     root = createRoot(el);
-    root.render(<MemoryRouter><AuthProvider><RequireKbAdmin><div>批次页</div></RequireKbAdmin></AuthProvider></MemoryRouter>);
+    root.render(<MemoryRouter><AuthProvider><RequirePage page="kbBatches"><div>批次页</div></RequirePage></AuthProvider></MemoryRouter>);
   });
   return el;
 }

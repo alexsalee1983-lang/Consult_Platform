@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
+import { hasBusinessRole, HomeRedirect, isSysAdmin, NotFound, PASSWORD_PATH, RequireAuth, RequireBusiness, RequirePage, useAuth } from "./auth.jsx";
 import { Loading, NetBanner, ProjectLoading } from "./components/common.jsx";
 import { EmptyState } from "./components/kit.jsx";
 import GlobalSearch from "./components/GlobalSearch.jsx";
@@ -14,6 +14,7 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";   // 六期 A184 路
 import Login from "./pages/Login.jsx";
 import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
+import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { delivStep, delivTo, DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
@@ -66,9 +67,13 @@ const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{
 const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
+// 六期 A189：#913 下线的旧入口（通知、书签里可能还存着）按角色回首页；其余未知地址出 404
+const RETIRED = ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage"];
+
 // 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
 function Shell() {
   const { pathname } = useLocation();
+  useHashScroll();
   return (
     <RequireAuth>
       <div className="layout">
@@ -228,47 +233,49 @@ export default function App() {
             {Object.entries(LEGACY).map(([from, to]) => <Route key={from} path={from} element={<Legacy to={to} />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverableRedirect />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="/chat/:code" element={<ChatRedirect />} />
           <Route path="/advisor" element={<ChatRedirect />} />
           <Route path="/deletions" element={<TabRedirect tab="deletions" />} />
           <Route path="/portfolio" element={<TabRedirect tab="overview" />} />
-          <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
-          <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
+          <Route path="/indicators" element={<RequirePage page="indicators"><Indicators /></RequirePage>} />
+          <Route path="/quality-incidents" element={<RequirePage page="quality"><QualityIncidents /></RequirePage>} />
           <Route path="/kb/intake" element={<KbIntake />} />
           {/* 六期 #1234 K2 ④：单版本审阅、专家认可、槽位认可搬到 /kb/card/version|practice|signoff，旧地址带查询串跳过去 */}
-          <Route path="/kb/review" element={<RequireKnowledge><LegacyKbPage to="version" /></RequireKnowledge>} />
-          <Route path="/kb/bench" element={<RequireKnowledge><LegacyKbPage to="practice" /></RequireKnowledge>} />
+          <Route path="/kb/review" element={<RequirePage page="kbReview"><LegacyKbPage to="version" /></RequirePage>} />
+          <Route path="/kb/bench" element={<RequirePage page="kbReview"><LegacyKbPage to="practice" /></RequirePage>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
           <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
           <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGaps /></RequirePage>} />
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
-          <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
-          <Route path="/kb/sources" element={<RequireKnowledge><Ops><KbSources /></Ops></RequireKnowledge>} />
-          <Route path="/kb/poison" element={<RequireBusiness><Ops><KbPoison /></Ops></RequireBusiness>} />
+          <Route path="/kb/batches" element={<RequirePage page="kbBatches"><Ops><KbBatches /></Ops></RequirePage>} />
+          <Route path="/kb/sources" element={<RequirePage page="kbSources"><Ops><KbSources /></Ops></RequirePage>} />
+          <Route path="/kb/poison" element={<RequirePage page="kbPoison"><Ops><KbPoison /></Ops></RequirePage>} />
           <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
-          <Route path="/kb/ops/metrics" element={<RequireKnowledge><Ops><KbOpsMetrics /></Ops></RequireKnowledge>} />
-          <Route path="/kb/signoff" element={<RequireKnowledge><LegacyKbPage to="signoff" /></RequireKnowledge>} />
+          <Route path="/kb/ops/metrics" element={<RequirePage page="kbMetrics"><Ops><KbOpsMetrics /></Ops></RequirePage>} />
+          <Route path="/kb/signoff" element={<RequirePage page="kbReview"><LegacyKbPage to="signoff" /></RequirePage>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
         <Route path="/settings/templates" element={<Navigate to="/settings/rules?tab=tpl" replace />} />   {/* #1150 D20：并入规则与阈值 › 公司模板 */}
-        <Route path="/audit" element={<RequireAuditor><AuditTabs><Audit /></AuditTabs></RequireAuditor>} />
-        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditTabs><AuditDeletions /></AuditTabs></RequireAuditor>} />
-        <Route path="/audit/chain" element={<Navigate to="/my-tasks" replace />} />{/* #1236：只读哈希链页下线，失败卡在“我的任务”里自带摘要 */}
-        <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
+        <Route path="/audit" element={<RequirePage page="audit"><AuditTabs><Audit /></AuditTabs></RequirePage>} />
+        <Route path="/audit/deletion-records" element={<RequirePage page="audit"><AuditTabs><AuditDeletions /></AuditTabs></RequirePage>} />
+        <Route path="/audit/chain" element={<HomeRedirect />} />{/* #1236：只读哈希链页下线；A189（N-10）按角色回首页，审计员落审计日志 */}
+        <Route path="/audit/deletions" element={<RequirePage page="audit"><Deletions readOnly /></RequirePage>} />
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
-        <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
-        <Route path="/admin/models" element={<RequireSysAdmin><Admin><Models /></Admin></RequireSysAdmin>} />
-        <Route path="/admin/runtime-config" element={<RequireSysAdmin><Admin><RuntimeConfig /></Admin></RequireSysAdmin>} />
-        <Route path="/admin/status" element={<RequireSysAdmin><Admin><AdminStatus /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/users" element={<RequirePage page="platform"><Admin><Users /></Admin></RequirePage>} />
+        <Route path="/admin/models" element={<RequirePage page="platform"><Admin><Models /></Admin></RequirePage>} />
+        <Route path="/admin/runtime-config" element={<RequirePage page="platform"><Admin><RuntimeConfig /></Admin></RequirePage>} />
+        <Route path="/admin/status" element={<RequirePage page="platform"><Admin><AdminStatus /></Admin></RequirePage>} />
         <Route path="/admin/storage" element={<Navigate to="/admin/status" replace />} />{/* #1236：模板文件与备份并入平台状态 */}
         <Route path={PASSWORD_PATH} element={<Password />} />
+        {RETIRED.map((p) => <Route key={p} path={p} element={<HomeRedirect />} />)}
+        <Route path="*" element={<NotFound />} />{/* 六期 A189（N-08）：未知地址出 404，不再静默回首页 */}
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
   );
 }

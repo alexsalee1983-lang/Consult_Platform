@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 let roles = ["knowledge_expert"];
 vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { username: "u1", roles } }),
-  RequireKnowledge: ({ children }) => (roles.includes("knowledge_expert") ? children : <div>只有知识专家、知识管理员能使用这个页面</div>) }));
+  RequirePage: ({ children }) => (roles.includes("knowledge_expert") ? children : <div>只有知识专家、知识管理员能使用这个页面</div>) }));
 const Fake = (name) => function FakePage() { const l = useLocation(); return <div>{name} {l.pathname}{l.search}</div>; };
 vi.mock("./KbReview.jsx", async (orig) => ({ ...(await orig()), default: Fake("单版本审阅页") }));
 vi.mock("./ExpertBench.jsx", () => ({ default: Fake("认可页") }));

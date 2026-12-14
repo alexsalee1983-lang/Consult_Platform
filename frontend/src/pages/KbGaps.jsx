@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { NoPermission, hasRole, isKnowledge, useAuth } from "../auth.jsx";
+import { canSee } from "../visibility.js";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
@@ -23,8 +24,8 @@ export const GAP_KINDS = [
 const REVIEW_FIX = new Set(["来源确认", "手动下载"]);
 const FILTERS = [["product", "产品"], ["industry", "行业"], ["region", "地区"]];
 
-export function canSeeGaps(user) {
-  return isKnowledge(user) || hasRole(user, "project_lead");
+export function canSeeGaps(user) {   // 六期 A189：查 visibility.js 唯一可见性表
+  return canSee(user, "gaps");
 }
 
 export function unlockText(r) {
@@ -375,10 +376,11 @@ export default function KbGaps() {
     api.kbGapBoard(JSON.parse(qKey)).then(setD).catch(setError);
   }, [qKey, n, allowed]);
 
-  const update = useCallback((k, v) => {
+  // 改筛选 replace；切类别页签 push（A187）
+  const update = useCallback((k, v, push = false) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v); else next.delete(k);
-    setParams(next, { replace: true });
+    setParams(next, { replace: !push });
   }, [params, setParams]);
 
   if (!allowed) {
@@ -414,7 +416,7 @@ export default function KbGaps() {
               <span className="sub">类别</span>
               {GAP_KINDS.filter((k) => !k.knowledge || knowledge).map((k) => (
                 <button key={k.id || "human"} type="button" role="tab" aria-selected={kind === k.id}
-                  className={`u-btn sm${kind === k.id ? " on" : ""}`} onClick={() => update("kind", k.id)}>{k.label}</button>
+                  className={`u-btn sm${kind === k.id ? " on" : ""}`} onClick={() => update("kind", k.id, true)}>{k.label}</button>
               ))}
               {expert && !isKnowledgeAdmin(user) && (
                 <>

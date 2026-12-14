@@ -78,7 +78,7 @@ export default function Retention({ p, onChange }) {
           {p.retention_state === "due_soon" && <span className="tx-a">30 天内到期：{prepare}到期后由业务负责人确认删除项目资料。
             {" "}<RelLink to={`/project/${encodeURIComponent(p.code)}/docs`}>去交付管理 › 交付件导出</RelLink></span>}
           {p.retention_state === "due" && <span className="err">已到期：待业务负责人确认删除项目资料并形成删除记录。
-            {hasRole(user, "project_lead") && <>{" "}<RelLink to="/deletions">去确认删除</RelLink></>}</span>}
+            {hasRole(user, "project_lead") && <>{" "}<RelLink to="/projects?tab=deletions">去确认删除</RelLink></>}</span>}
         </div>
       ) : (
         <div className="sub">项目验收后登记验收日，平台按保留期（默认 6 个月）计算到期日，到期前 30 天提醒。</div>
