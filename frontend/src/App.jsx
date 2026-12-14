@@ -12,7 +12,8 @@ import SysTabs from "./components/SysTabs.jsx";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";   // 六期 A184 路由级错误边界
 import Login from "./pages/Login.jsx";
-import TaskBack from "./components/TaskBack.jsx";
+import FromBack from "./components/FromBack.jsx";
+import TopIcons from "./components/TopIcons.jsx";
 import { delivStep, delivTo, DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
@@ -72,8 +73,8 @@ function Shell() {
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局搜索（A127）与固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><NetBanner /><TaskBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
+        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局图标条（A186，54-v4 P08）、全局搜索（A127）与固定顾问对话入口 */}
+        <main className="content"><div className="topline"><Breadcrumb /><TopIcons /><GlobalSearch /></div><NetBanner /><FromBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
       </div>
     </RequireAuth>
   );

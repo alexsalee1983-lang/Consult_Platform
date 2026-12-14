@@ -73,8 +73,9 @@ export function LandingList({ items, onDecide, busy }) {
   );
 }
 
-function Composer({ onSend, sending, placeholder }) {
-  const [text, setText] = useState("");
+function Composer({ onSend, sending, placeholder, draft = "" }) {
+  const [text, setText] = useState(draft);   // #1432：带入的问题先填进来，不自动发送
+  useEffect(() => { if (draft) setText(draft); }, [draft]);
   const go = () => { const t = text.trim(); if (t && !sending) { setText(""); onSend(t); } };
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); go(); }}>
@@ -107,7 +108,7 @@ function blockedText(e) {
 }
 
 // 项目里的对话：conv 为 null 时发第一条再建（只带当前页，平台路由 Agent）
-export default function AdvisorChat({ code, page, convId, onConv, full = false, height = "55vh" }) {
+export default function AdvisorChat({ code, page, convId, onConv, full = false, height = "55vh", draft = "" }) {
   const [conv, setConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [landings, setLandings] = useState([]);
@@ -183,7 +184,7 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
         {sending && messages[messages.length - 1]?.role === "user" && <div className="sub">正在思考……</div>}
         {error && <div className="err" role="alert">{error}</div>}
       </div>
-      <Composer onSend={send} sending={sending} placeholder="问这一页的事（Enter 发送，Shift+Enter 换行）" />
+      <Composer onSend={send} sending={sending} draft={draft} placeholder="问这一页的事（Enter 发送，Shift+Enter 换行）" />
     </>
   );
   const list = <LandingList items={landings} onDecide={decide} busy={busy} />;
@@ -197,7 +198,7 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
 }
 
 // 公司知识问答：不带任何项目资料，问答只留在本页
-export function KbAsk({ height = "55vh" }) {
+export function KbAsk({ height = "55vh", draft = "" }) {
   const [items, setItems] = useState([]);
   const [sending, setSending] = useState(false);
   async function ask(q) {
@@ -223,7 +224,7 @@ export function KbAsk({ height = "55vh" }) {
         {items.map((m, i) => <Bubble key={i} m={m} code={null} />)}
         {sending && <div className="sub">正在检索公司知识库……</div>}
       </div>
-      <Composer onSend={ask} sending={sending} placeholder="问公司知识（Enter 发送）" />
+      <Composer onSend={ask} sending={sending} draft={draft} placeholder="问公司知识（Enter 发送）" />
     </>
   );
 }
