@@ -6,6 +6,9 @@ COPY package.json package-lock.json ./
 # 只按锁文件安装，保证每次构建的依赖版本一致
 RUN npm config set registry ${NPM_REGISTRY} && npm ci
 COPY . .
+# 六期 G12（BS28）：构建号注入前端（import.meta.env.VITE_GIT_SHA），账号菜单显示并与后端 /api/version 比对
+ARG GIT_SHA=unknown
+ENV VITE_GIT_SHA=${GIT_SHA}
 RUN npm run build
 
 FROM nginx:1.30.7-alpine
