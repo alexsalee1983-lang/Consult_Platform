@@ -682,6 +682,7 @@ MATRIX = [
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("GET", "/api/admin/alerts", None),                (403, 403, 200, 403, 403)),   # 六期 G12
+    (("GET", "/api/admin/status-trend", None),          (403, 403, 200, 403, 403)),   # 六期 A192
     (("POST", "/api/admin/jobs/selfcheck", None),       (403, 403, 202, 403, 403)),
     (("GET", "/api/admin/storage", None),               (403, 403, 200, 403, 403)),   # #1152 D39 只给系统管理员
     (("GET", "/api/users/lookup?q=u_", None),           (200, 200, 403, 403, 403)),

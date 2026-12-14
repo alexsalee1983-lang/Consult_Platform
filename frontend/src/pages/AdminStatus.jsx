@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { fmtTime } from "../localDate.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import { Spark } from "../components/charts.jsx";
 import StorageBackup from "./AdminStorage.jsx";   // #1236：模板文件与备份并入本页
 
 // 六期 A142 平台管理 › 运行状况：各组件健康检查一览（取 /api/health）。告警任务视图另见 A153。
@@ -159,6 +160,42 @@ function QueueAndJobs() {
   );
 }
 
+// 六期 A192（#1435，54-v4 平台管理 › 运行状况）：四个计数 + 近 7 天小趋势（取 /api/admin/status-trend，图表复用 charts.jsx Spark）。
+// 网关排队只有当前值（排队不落库），超阈值标琥珀；其余三项按北京时间逐日计数。
+export function StatusTiles() {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
+    setD(null);
+    api.adminStatusTrend().then(setD).catch((e) => setError(e.message || String(e)));
+  }, []);
+  useEffect(load, [load]);
+  if (error) return <div className="pnl pad err" role="alert">运行计数加载失败：{error} <button type="button" className="u-btn sm" onClick={load}>重试</button></div>;
+  if (!d) return <Loading what="运行计数" />;
+  const last = (xs) => xs[xs.length - 1] ?? 0;
+  const q = d.queue || { waiting: 0, alert: 0 };
+  const tiles = [
+    ["网关排队", `${q.waiting} / ${q.alert}`, null, q.alert > 0 && q.waiting >= q.alert],
+    ["模型调用（今天）", last(d.llm_calls), d.llm_calls],
+    ["后台任务失败（今天）", last(d.job_failed), d.job_failed],
+    ["机密级拦截（近 7 天）", d.guard_blocks.reduce((a, b) => a + b, 0), d.guard_blocks],
+  ];
+  return (
+    <div className="kpis" aria-label="运行计数">
+      {tiles.map(([label, v, series, warn]) => (
+        <div key={label} className={warn ? "pnl pad bd-a" : "pnl pad"}>
+          <div className="sub">{label}</div>
+          <div className="row g8">
+            <b className="kpi-v">{v}</b>
+            {series && <div className="ml-a w-spark"><Spark values={series} w={110} h={28} area={false} label={`${label}近 7 天（${d.days[0]}～${last(d.days)}）`} /></div>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminStatus() {
   const [h, setH] = useState(null);
   const [error, setError] = useState(null);
@@ -168,6 +205,7 @@ export default function AdminStatus() {
     <>
       <PageHeader cap="平台管理 · 系统管理员" title="运行状况" desc={h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"} />
       <div className="col g12">
+      <StatusTiles />
       <div className="tbl-wrap">
       <table className="tbl" aria-label="组件状况">
         <thead><tr><th>组件</th><th>状态</th></tr></thead>
