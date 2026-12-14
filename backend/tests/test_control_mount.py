@@ -46,19 +46,18 @@ def test_section_mounts_controls_reverse_lookup_and_basis_change_locates_section
 
     code = _new_project()
     member = create_user(("consultant",), {code: "member"})
-    with logged_in_client(app, member) as c, logged_in_client(app, create_user(("consultant",))) as other:
+    with logged_in_client(app, member) as c:
         c.put(f"{_base(code)}/outline", json={"titles": ["现状", "差距"]})
         assert c.put(f"{_base(code)}/sections/1", json={"body": f"日志应集中分析 [{practice}]。"}).status_code == 201
         c.put(f"{_base(code)}/sections/2", json={"body": "差距待定。[推断]"})
 
         # 1. 挂载：顾问没填，章节自动带出引用条目的控制项
-        with SessionLocal() as db:                           # #1204：反查路由已下线，界面走 knowledge-updates 定位到章
+        with SessionLocal() as db:                           # #1204：反查路由已下线，界面走交付件详情各章 knowledge_updates 定位到章
             p = db.scalar(select(Project).where(Project.code == code))
             rows = kb_impact.control_sections(db, p, control)
             assert [(r["deliverable"], r["section"]) for r in rows] == [("D4", 1)]
             assert kb_impact.control_sections(db, p, "B67-NONE") == []
         assert c.get(f"/api/projects/{code}/control-refs/{control}").status_code == 404
-        assert other.get(f"/api/projects/{code}/knowledge-updates").status_code == 404   # 2. 只给项目成员
 
         assert _updates(code) == []
         # 3. 依据换版（B26/B5 发布新状态）：挂同一控制项的在办章节进“需更新”

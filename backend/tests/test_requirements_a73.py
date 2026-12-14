@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import AuditLog, ChangeOrder, Confirmation, Customization, Deliverable, DeliverableSection, Project, SignOff, User
-from app.project import confirmations, contract_checks, landing, loops
+from app.project import confirmations, contract_checks, landing, loops, requirements
 
 from .conftest import create_user, logged_in_client
 from .test_deliverables import _new_project
@@ -125,9 +125,8 @@ def test_decisions_include_signoffs_cards_and_change_orders():
     _seed_history(code, pm.username)
     [o] = _draft(member, code, REQ_PLAIN)
     pm.post(f"/api/projects/{code}/change-orders/{o['id']}/decide", json={"decision": "confirm"})
-    r = member.get(f"/api/projects/{code}/decisions")
-    assert r.status_code == 200
-    items = r.json()["items"]
+    with SessionLocal() as db:      # A193：GET …/decisions 前端无调用已删，服务层仍供 A78 澄清回填
+        items = requirements.decisions(db, db.scalar(select(Project).where(Project.code == code)))
     sources = {i["source"] for i in items}
     assert {"sign", "card", "change_order"} <= sources
     sign = next(i for i in items if i["source"] == "sign")

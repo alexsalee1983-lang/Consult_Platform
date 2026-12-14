@@ -80,7 +80,7 @@ test("工作项 1432 搜索命中交付件、证据、知识条目，各自一�
   await type(c, "告警");
   await wait(300);
   const hrefs = [...c.querySelectorAll('[aria-label="搜索结果"] a')].map((a) => a.getAttribute("href"));
-  expect(hrefs).toContain("/project/BANK-A/deliverables/D4");
+  expect(hrefs).toContain("/project/BANK-A/n3-report?tab=wb");   // A193：直达所属工序页工作台，不经旧地址
   expect(hrefs).toContain("/project/BANK-A/n2-back?tab=obs");
   expect(hrefs).toContain("/kb/panorama?item=KB-000001");
   for (const k of ["交付件", "证据", "条目"]) expect(c.textContent).toContain(k);

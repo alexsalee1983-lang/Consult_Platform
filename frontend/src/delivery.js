@@ -14,7 +14,6 @@ export function manageTab(pathname = "") {
   return MANAGE_TABS.some(([k]) => k === seg) ? seg : "docs";
 }
 export const settingTab = (t) => (SETTING_TABS.some(([k]) => k === t) ? t : "team");
-export const cockpitTab = (t) => (COCKPIT_TABS.some(([k]) => k === t) ? t : "plan");
 export const inManage = (pathname = "") => MANAGE_TABS.some(([k]) => pathname.replace(/\/+$/, "").endsWith(`/${k}`));
 
 // 定制只列与产品默认不同、且仍在生效的项（被后来者覆盖的不列）；待确认的只计数，去需求页办

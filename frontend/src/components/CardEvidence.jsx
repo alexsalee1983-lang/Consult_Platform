@@ -27,18 +27,3 @@ export default function EvidencePair({ items }) {
     </div>
   );
 }
-
-// 同一份资料引出的多张卡：按后端分组合成一组（card_ids），组内逐张处理
-export function groupCards(cards, groups) {
-  const byId = new Map(cards.map((c) => [c.id, c]));
-  const used = new Set();
-  const out = [];
-  for (const g of groups || []) {
-    const members = g.card_ids.map((id) => byId.get(id)).filter(Boolean);
-    if (!members.length) continue;
-    members.forEach((c) => used.add(c.id));
-    out.push({ source: g.source, title: g.title, cards: members });
-  }
-  for (const c of cards) if (!used.has(c.id)) out.push({ source: "", title: "", cards: [c] });
-  return out;
-}

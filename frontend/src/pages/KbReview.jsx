@@ -470,7 +470,7 @@ export default function KbReview() {
   }
   return (
     <>
-      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="审批队列" desc="双人审核：知识专家审内容，知识管理员审合规">
+      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="知识审核" desc="知识审核 Agent 先审，人只处理例外：知识专家看内容，知识管理员看合规">
         <button type="button" className="u-btn pri" onClick={() => { setCreating(true); setSelected(null); }}>＋ 新建公开资料条目</button>
       </PageHeader>
       {(tab === "confirm" || tab === "manual") && (

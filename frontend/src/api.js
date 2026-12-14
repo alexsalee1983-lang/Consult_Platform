@@ -402,7 +402,6 @@ export const api = {
   registerChange: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/change-orders`, { method: "POST", body: JSON.stringify(body) }),
   exportChangeOrder: (code, id) => download(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/export.docx`),
-  decisions: (code) => request(`/api/projects/${encodeURIComponent(code)}/decisions`),
   revisionInstructions: (code) => request(`/api/projects/${encodeURIComponent(code)}/revision-instructions`),
   approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
   earlyStarts: () => request("/api/early-starts"),
@@ -1133,7 +1132,6 @@ export const api = {
     request(`/api/audit/verify${expectHead ? `?expect_head=${encodeURIComponent(expectHead)}` : ""}`),
 };
 
-export const PHASES = ["启动", "调研", "分析", "设计", "汇报", "验收"];
 export const TIER = {
   standard: { label: "标准保护", cls: "c-c" },
   strict: { label: "严格保护", cls: "c-v" },
@@ -1145,8 +1143,6 @@ export const DELIV_STATUS = {
   not_started: { label: "未开始", cls: "c-n" },
 };
 export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-a", 入库确认: "c-a", 范围确认: "c-a", 知识不足: "c-a" };   // A161：确认卡都是“等你确认”，一律琥珀;
-export const CONCLUSION_CLS = { pass: "c-g", revise: "c-a", fail: "c-r" };
-export const SEVERITY_CLS = { 阻断: "c-r", 重要: "c-a", 建议: "c-n" };
 export const EVIDENCE_STATUS = {
   received: { label: "待解析", cls: "c-a" }, parsed: { label: "已解析", cls: "c-g" },
   failed: { label: "解析失败", cls: "c-r" }, ready: { label: "已录入", cls: "c-g" },
@@ -1157,7 +1153,6 @@ export const RUN_STATUS = {
   waiting: { label: "等你确认", cls: "c-a" }, done: { label: "已完成", cls: "c-g" },
   failed: { label: "失败", cls: "c-r" }, cancelled: { label: "已取消", cls: "c-n" },
 };
-export const RUN_ACTIVE = new Set(["queued", "running", "waiting"]);
 
 // 保留期状态（M4 ①）：到期前 30 天提醒，到期后待人工确认删除
 export const RETENTION = {

@@ -93,3 +93,21 @@ def test_fix_covers_every_sign_check_kind():
 
     kinds = set(re.findall(r'\("([a-z0-9_]+)", ', inspect.getsource(quality.sign_checks)))
     assert kinds and kinds <= set(chat_help.FIX)
+
+
+def test_open_deletion_links_to_projects_deletions_tab(monkeypatch):
+    """A193：旧 /deletions 地址下线，未结束删除申请的入口改到项目栏删除页签。"""
+    from types import SimpleNamespace
+
+    c, username, code, _ = _a79_project(True)
+    try:
+        from app.project import deletion
+        monkeypatch.setattr(deletion, "open_request",
+                            lambda db, pid: SimpleNamespace(status="pending", due_by="2026-12-31"))
+        out = _invoke(username, "help.why_blocked", code)
+        item = next(x for x in out["other"] if x["reasons"][0]["kind"] == "deletion_open")
+        assert item["link"] == "/projects?tab=deletions"
+        refusal = next(x for x in out["other"] if x["reasons"][0]["kind"] == "data_refusal")
+        assert refusal["link"] == f"/project/{code}/n2-back?tab=docs"
+    finally:
+        c.close()

@@ -39,19 +39,6 @@ export function fmtSize(n) {
   return `${n} B`;
 }
 
-// 机密级拦截的说明（与对话页一致：只显示打码摘录）
-export function BlockedNotice({ detail }) {
-  return (
-    <div className="blocked" role="alert">
-      <div className="fw-b tx-r">已拦截：{detail.summary}</div>
-      <ul className="prac-steps">
-        {(detail.findings || []).map((f, i) => <li key={i}><span className="mono">{f.excerpt}</span>　{f.label}</li>)}
-      </ul>
-      <div className="sub mt4">文件没有保存。请删掉机密级内容（口令、密钥、IP、个人信息等）后重新上传。</div>
-    </div>
-  );
-}
-
 // 元数据取值表（公共规范第 7 节），整个会话只取一次
 let metaCache = null;
 export function useKbMeta() {

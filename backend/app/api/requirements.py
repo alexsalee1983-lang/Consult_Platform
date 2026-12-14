@@ -100,12 +100,6 @@ def decide(code: str, oid: int, body: DecideIn, db: Session = Depends(get_db),
         _raise(e)
 
 
-@router.get("/{code}/decisions")
-def decisions(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    return {"items": svc.decisions(db, p)}
-
-
 @router.get("/{code}/revision-instructions")
 def revision_instructions(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)

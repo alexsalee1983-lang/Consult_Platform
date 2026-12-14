@@ -1,6 +1,6 @@
 // 六期 A139 左栏 v3（docs/平台整体设计总成.md 2.1，示意 52）的纯逻辑：五块按角色、账户区菜单、项目面包屑。
 // 左栏只是按角色把入口藏起来，路由与后端权限不变。这里不引 auth.jsx，便于 node --test 直接跑。
-import { LEGACY, stepName } from "./cockpit/navTree.js";
+import { stepName } from "./cockpit/navTree.js";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
@@ -71,10 +71,10 @@ export function crumbs(pathname) {
   try { code = decodeURIComponent(code); } catch { /* 非法编码照原样 */ }
   const base = `/project/${encodeURIComponent(code)}`;
   const out = [{ label: "我的项目", to: "/projects" }, { label: code, to: base, project: true }];
-  const seg = LEGACY[m[2]] || m[2];
+  const seg = m[2];
   if (seg === "deliverables") return [...out, { label: "交付管理 › 交付件", to: `${base}/docs` }];
-  // 深度档 / 轻量档专有段（月度例会、验证）标准档树里查不到，按其余档位兜底查名（A187，走查 N-07）
-  const label = stepName(seg) || stepName(seg, "deep") || stepName(seg, "lite") || PAGES[seg] || PAGES[""];
+  // 深度档专有段（月度例会、验证）标准档树里查不到，按深度档兜底查名（A187，走查 N-07）
+  const label = stepName(seg) || stepName(seg, "deep") || PAGES[seg] || PAGES[""];
   return [...out, { label, to: seg && label !== PAGES[""] ? `${base}/${seg}` : base }];
 }
 
