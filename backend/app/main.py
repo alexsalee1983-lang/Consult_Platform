@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DataError
 
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
-                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
+                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, kb_health, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import settings_rules   # 六期 C2
 from .api import search as search_api   # 六期 #1432 全局搜索
@@ -170,7 +170,7 @@ app.include_router(kb_items.router)
 app.include_router(kb_batches.router)
 app.include_router(kb_poison_api.router)   # 四期 B42 投毒处置
 app.include_router(kb_gaps_api.router)   # 五期 B45 缺口萃取题、征集卡
-app.include_router(readiness.router)
+app.include_router(kb_health.router)
 app.include_router(kb_feedback.router)
 app.include_router(kb_panorama.router)   # 六期 A141 知识全景
 app.include_router(search_api.router)   # 六期 #1432 全局搜索

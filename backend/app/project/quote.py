@@ -1,7 +1,7 @@
 """六期 #1090 C10：立项页报价估算（只作对照，以合同为准；框架 v0.5 D3、示意 54-v4 新建项目“咨询档位”）。
 
 估算 = 档位基准人日 × 规模系数；估算金额 = 估算人日 × 人日单价；与合同金额偏差超过阈值（默认 15%）提示项目经理。
-- 输入全取合同要点卡（JSON 字段，无迁移）：consult_tier 咨询档位（轻量 / 标准 / 深度）、amount 合同金额、
+- 输入全取合同要点卡（JSON 字段，无迁移）：consult_tier 咨询档位（标准 / 深度）、amount 合同金额、
   scale 规模（如“机构 3 家 · 系统 23 个 · 受访部门 6 个”）。
 - 数值是试行 r1，代码里给默认值；产品配置 `quote:` 可逐项覆盖（专家复核后生效，见 products/README.md）。
 - 纯程序计算，不调模型、不落库、不出正式报价；不记审计（只读）。
@@ -11,10 +11,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-CONSULT_TIERS = {"lite": "轻量", "standard": "标准", "deep": "深度"}
+CONSULT_TIERS = {"standard": "标准", "deep": "深度"}   # 轻量档不做（负责人 12-11 #1228 Q2，A193 清残留）
 DEFAULTS: dict[str, Any] = {
     "rev": "r1",
-    "base_days": {"lite": 24, "standard": 70, "deep": 120},   # 档位基准人日（单机构、≤10 个系统、≤5 个受访部门）
+    "base_days": {"standard": 70, "deep": 120},   # 档位基准人日（单机构、≤10 个系统、≤5 个受访部门）
     "day_rate": 0.5,          # 人日单价（万元 / 人日），产品配置覆盖
     "per_org": 0.1,           # 每多一家机构 +10%
     "per_system": 0.01,       # 系统超出 free_systems 的每个 +1%

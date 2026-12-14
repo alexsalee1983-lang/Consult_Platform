@@ -142,9 +142,9 @@ def test_deletion_card_links_to_the_request_and_early_start_card_for_lead():
     with SessionLocal() as db:
         tasks = mt.collect(db, _user(lead), routed=True)
     dl = next(t for t in tasks if t.kind == "deletion" and t.ref_id == did)
-    assert dl.link == f"/deletions?id={did}"
+    assert dl.link == f"/projects?tab=deletions&id={did}"   # A193：旧地址 /deletions 已下线
     es = next(t for t in tasks if t.kind == "early_start" and t.ref_id == pid)
-    assert es.link == f"/portfolio?focus=early:{code}" and mt.GROUP_OF[es.kind] == "sign"
+    assert es.link == f"/projects?tab=overview&focus=early:{code}" and mt.GROUP_OF[es.kind] == "sign"
     assert es.minutes <= mt.CARD_MAX_MINUTES and es.action == "去确认"
 
 
