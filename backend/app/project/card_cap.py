@@ -25,16 +25,15 @@ from ..core.db import utcnow
 from ..models import Confirmation, Project, User
 from ..services import automation_ledger
 from . import card_model
+from ..core.errors import ServiceError
 
 CAPPABLE = frozenset({"方案取舍", "来源冲突", "证据不足", "范围确认"})
 AUTO_BY = card_model.AUTO_BY
 PENDING, PASSED, FAILED = "pending", "passed", "failed"
 
 
-class CardCapError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class CardCapError(ServiceError, ValueError):
+    pass
 
 
 def cappable(kind: str) -> bool:

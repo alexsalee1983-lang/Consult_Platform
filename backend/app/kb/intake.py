@@ -28,15 +28,13 @@ from ..core.permissions import project_for_member
 from ..models import AuditLog, KbGap, KbUpload, User
 from ..services import guard, jobs, storage
 from . import parse
+from ..core.errors import ServiceError
 
 AREA = "knowledge"
 
 
-class IntakeError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "投料被拒绝")
-        self.status = status
-        self.detail = detail
+class IntakeError(ServiceError, ValueError):
+    summary = "投料被拒绝"
 
 
 @dataclass

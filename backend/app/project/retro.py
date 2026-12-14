@@ -25,6 +25,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import Deliverable, FollowupOpportunity, Job, Project, ProjectMember, RetroAnswer, User
 from ..services import guard, jobs, storage
+from ..core.errors import ServiceError
 
 QUESTIONS = {"diff": "哪里和预期不一样", "keep": "做得好、下次保持", "next": "下次怎么做（会变成候选）"}
 TEAM = "team"
@@ -34,10 +35,8 @@ ARCHIVE_EXCLUDES = "不含：访谈纪要、客户原始资料、内部记录"
 ARCHIVE_NOTE = "终版交付件含客户信息，公司能否留存、留存多久要与告知书承诺一致（Q9 待法务）；在此之前，归档包同样受保留期和删除约定管理。"
 
 
-class RetroError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class RetroError(ServiceError):
+    pass
 
 
 def _manager(db: Session, user: User, p: Project, action: str) -> None:

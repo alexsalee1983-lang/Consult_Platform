@@ -13,6 +13,7 @@ from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import Project, ProjectKeyPerson, User
 from ..services import guard
+from ..core.errors import ServiceError
 
 ACTIVE, LEFT = "active", "left"
 MAX_LEN = 64
@@ -21,10 +22,8 @@ VIA_CHANGE = "授权书签字人只能经变更登记改（变更登记册）"
 SIGNED_RULE = "已出现在签回文件里，不能删、不能改名，只能标离任 / 换人"
 
 
-class KeyPersonError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class KeyPersonError(ServiceError):
+    pass
 
 
 def _audit(db: Session, p: Project, user: User, op: str, result: str, **kw: object) -> None:

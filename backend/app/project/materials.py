@@ -41,6 +41,7 @@ from ..models import (Evidence, MaterialChase, MaterialReceipt, Meeting, Meeting
 from ..models.material import CHASE_STATUS, MATERIAL_STATUS
 from ..services import gateway, guard, jobs
 from . import evidence, survey
+from ..core.errors import ServiceError
 
 MANUAL = ("missing", "offline", "substitute", "stored")   # 人工可改的状态；stored 须给已有的资料证据编号
 _CODE = re.compile(r"M-[0-9A-Z]{2,8}", re.IGNORECASE)
@@ -72,11 +73,8 @@ FACTS_TASK = """
 """
 
 
-class MaterialError(ValueError):
-    def __init__(self, status: int, detail: str | dict):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status = status
-        self.detail = detail
+class MaterialError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 @dataclass

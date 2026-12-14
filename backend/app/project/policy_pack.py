@@ -34,6 +34,7 @@ from ..models import ChangeOrder, Customization, DeliverableFile, Project, User
 from ..services import gateway, guard, injection, jobs
 from . import deliverables, multifile, requirements
 from . import word_return as wr
+from ..core.errors import ServiceError
 
 DCODE = "D6"
 JOB_REVISE = "policy_pack.revise"
@@ -57,10 +58,8 @@ REVISE_RULES = (
 SOURCE_NAMES = {"master": "制度库 · 公司母版", "baseline": "制度库", "custom": "定制增加"}
 
 
-class PackError(ValueError):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class PackError(ServiceError, ValueError):
+    pass
 
 
 # ---- 合同份数与变更单 ----

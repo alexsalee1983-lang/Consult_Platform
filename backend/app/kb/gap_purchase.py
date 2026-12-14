@@ -20,6 +20,7 @@ from ..core.permissions import PROJECT_LEAD, roles_of
 from ..models import KbGap, User
 from . import gap_pool
 from .compliance_auto import GB_RE
+from ..core.errors import ServiceError
 
 KIND = "kb_purchase"
 LINK = "/kb/card/buy?ref={ref}"
@@ -28,10 +29,8 @@ CHOICES = {"buy": "同意采购", "skip": "暂不采购"}
 IMPACT = "不买：依据层该条款只能引用摘录；买：上传原件后自动审核后发布"
 
 
-class PurchaseError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PurchaseError(ServiceError):
+    pass
 
 
 def is_standard(row: KbGap) -> bool:

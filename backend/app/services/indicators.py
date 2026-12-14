@@ -15,13 +15,14 @@ import re
 import statistics
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import (AgentRun, AuditLog, Deliverable, DeliverableSection, Evidence, Job, JudgmentEvent, KbItem, KbReview,
                       KbVersion, Project, SectionVersion, SignOff)
+from ..core.db import aware
 
 EVAL_ACTION = "kb.eval_compare"
 EVAL_FLOOR = 0.9
@@ -44,10 +45,6 @@ class Indicator:
     status: str = "trend"             # ok / breach（红线）/ trend（只看趋势）/ na（暂无数据）
     note: str = ""
     detail: dict[str, float | int] = field(default_factory=dict)
-
-
-def _aware(t: datetime) -> datetime:
-    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 def _ratio(n: int, d: int) -> float | None:
@@ -86,7 +83,7 @@ def _signed(db: Session, start: datetime, end: datetime, project_ids: list[int] 
         if "sign" in history:                       # 只看这次签署之前、上一次签署之后
             history = history[len(history) - history[::-1].index("sign"):]
         r = _Signed(sign.deliverable_id, first_pass=history.count("submit") == 1 and "return" not in history,
-                    project_id=project.id, at=_aware(sign.created_at))
+                    project_id=project.id, at=aware(sign.created_at))
         for seq, ver in (sign.versions or {}).items():
             body = db.scalar(select(SectionVersion.body).join(DeliverableSection).where(
                 DeliverableSection.deliverable_id == sign.deliverable_id, DeliverableSection.seq == int(seq),
@@ -162,18 +159,18 @@ def _draft_points(db: Session, start: datetime, end: datetime,
         q = q.where(Deliverable.project_id.in_(project_ids))
     firsts: dict[tuple[int, int], list[datetime | None]] = defaultdict(list)
     for did, pid, _sid, at in db.execute(q).all():
-        firsts[(did, pid)].append(_aware(at) if at is not None else None)
+        firsts[(did, pid)].append(aware(at) if at is not None else None)
     out = []
     for (_did, pid), ats in firsts.items():
         if not ats or any(a is None for a in ats):
             continue
         done = max(a for a in ats if a is not None)
-        if not (_aware(start) <= done < _aware(end)):
+        if not (aware(start) <= done < aware(end)):
             continue
         last = db.scalar(select(Evidence.created_at).where(Evidence.project_id == pid, Evidence.created_at <= done)
                          .order_by(Evidence.created_at.desc()).limit(1))
         if last is not None:
-            out.append((done, round((done - _aware(last)).total_seconds() / 3600, 1)))
+            out.append((done, round((done - aware(last)).total_seconds() / 3600, 1)))
     return out
 
 
@@ -286,7 +283,7 @@ def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] 
                   "窗内发起的后台任务（含知识侧 kb.*）与交付链运行中失败的个数；只出计数，不出项目代号和任务明细",
                   "趋势", runs["jobs_failed"] + runs["runs_failed"], "次", detail=runs),
     ]
-    return {"start": _aware(start).isoformat(), "end": _aware(end).isoformat(), "metrics": [asdict(m) for m in out],
+    return {"start": aware(start).isoformat(), "end": aware(end).isoformat(), "metrics": [asdict(m) for m in out],
             "series": series(start, end, [(s.at, s.first_pass, s.qualified) for s in signed if s.at], points)}
 
 
@@ -306,7 +303,7 @@ def kb_board(db: Session, start: datetime, end: datetime) -> dict[str, float | i
                              KnowledgeFeedback.rating.in_(FLAGS),
                              KnowledgeFeedback.updated_at >= start, KnowledgeFeedback.updated_at < end))
     return {"sign_edit_rate": sign_edit(db, start, end), "feedback_flags": int(flags or 0),
-            "zero_hit_proposals": len(demand_discovery.proposals(db, now=_aware(end))), "expert_agreement": None}
+            "zero_hit_proposals": len(demand_discovery.proposals(db, now=aware(end))), "expert_agreement": None}
 
 
 def qualified_count(db: Session, start: datetime, end: datetime) -> int:
@@ -319,12 +316,12 @@ def series(start: datetime, end: datetime, signs: list[tuple[datetime, bool, boo
            drafts: list[tuple[datetime, float]], max_buckets: int = 12) -> dict:
     """六期 A143 经营盘的分段趋势：时间窗按天数切成至多 max_buckets 段（近 7 天 7 段）。
     signs = (签署时刻, 一次通过, 合格)，drafts = (初稿齐时刻, 小时)。只出数字，不出项目和内容。"""
-    start, end = _aware(start), _aware(end)
+    start, end = aware(start), aware(end)
     n = max(2, min(max_buckets, round((end - start) / timedelta(days=1))))
     width = (end - start) / n
 
     def idx(t: datetime) -> int | None:
-        t = _aware(t)
+        t = aware(t)
         return min(n - 1, int((t - start) / width)) if start <= t < end else None
 
     signed, passed, qual = [0] * n, [0] * n, [0] * n

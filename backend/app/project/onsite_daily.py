@@ -34,6 +34,7 @@ from ..models import Evidence, Meeting, MeetingEvent, MeetingItem, Project, Proj
 from . import client_excel, materials
 from . import interview_plan as iplan
 from . import meetings as mt
+from ..core.errors import ServiceError
 
 WEEKDAYS = "一二三四五六日"
 CHOICES = {"confirm": "确认", "follow": "按备注修改", "pending": "仍待定"}
@@ -44,10 +45,8 @@ MAX_MISSING = 10
 MAX_DECISIONS = 200
 
 
-class OfflineError(ValueError):
-    def __init__(self, status: int, detail: str | dict) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class OfflineError(ServiceError, ValueError):
+    pass
 
 
 def _day(v: date | datetime | None) -> date | None:

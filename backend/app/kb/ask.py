@@ -12,6 +12,7 @@ from ..core import audit
 from ..models import User
 from ..services import gateway, guard
 from . import search as kb_search
+from ..core.errors import ServiceError
 
 MAX_ITEMS = 6
 SNIPPET = 300
@@ -20,10 +21,8 @@ SYSTEM = ("你是公司安全咨询团队的知识助手，只依据下面给出
           "不出具或暗示等保测评结论、密评结论、认证结论，只给差距分析、符合性初判、整改建议。")
 
 
-class AskError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class AskError(ServiceError):
+    pass
 
 
 def ask(db: Session, user: User, question: str, history: list[dict] | None = None) -> dict:

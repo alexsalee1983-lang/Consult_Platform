@@ -27,9 +27,10 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..core.permissions import PROJECT_MANAGER, membership
+from ..core.permissions import require_manager
 from ..models import Project, User
 from ..services import guard, storage
+from ..core.errors import ServiceError
 
 COMPANY_AREA = "knowledge"
 COMPANY_PREFIX = "company-templates/"
@@ -46,10 +47,8 @@ PENDING, ACTIVE, REJECTED, SUPERSEDED = "pending", "active", "rejected", "supers
 STATUS_NAMES = {PENDING: "待业务负责人审批", ACTIVE: "生效中", REJECTED: "已退回", SUPERSEDED: "已被新版替代"}
 
 
-class TemplateError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class TemplateError(ServiceError):
+    pass
 
 
 def _require_storage() -> None:
@@ -296,12 +295,7 @@ def client_state(p: Project) -> dict[str, Any]:
 
 
 def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
-    m = membership(db, p.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
-                     reason="not_manager")
-        db.commit()
-        raise TemplateError(403, "只有本项目的项目经理能维护客户模板")
+    require_manager(db, user, p, "只有本项目的项目经理能维护客户模板", err=TemplateError, action=action, commit=True)
 
 
 def upload_client(db: Session, user: User, p: Project, data: bytes) -> dict[str, Any]:

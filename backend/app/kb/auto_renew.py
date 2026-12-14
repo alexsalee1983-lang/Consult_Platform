@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..agents import call
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import AuditLog, KbItem, KbVersion, KnowledgeFeedback
 from ..services import gateway
 from . import agent_review as ar
@@ -57,15 +57,11 @@ class Signals:
         return f"签字改动 {self.removed + self.rewritten} 处（删引用 {self.removed}、改写 {self.rewritten}），顾问反馈“过时 / 不对” {self.feedback} 条"
 
 
-def _aware(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=UTC) if t is not None and t.tzinfo is None else t
-
-
 def cycle_start(v: KbVersion) -> datetime:
     """本周期起点：上一个复审日往前一个周期，且不早于现行版本发布、上一次复查处理。"""
     rd = v.review_date or date.today()
     start = meta.add_months(rd, -meta.review_months(v.item.layer, v.item.doc_type))
-    cands = [datetime.combine(start, time.min, tzinfo=UTC), _aware(v.published_at), _aware(v.recheck_at)]
+    cands = [datetime.combine(start, time.min, tzinfo=UTC), aware(v.published_at), aware(v.recheck_at)]
     return max(t for t in cands if t is not None)
 
 

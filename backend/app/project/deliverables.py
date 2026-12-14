@@ -37,6 +37,7 @@ from . import cards
 from . import evidence as evidence_svc
 from . import judgment
 from . import provenance
+from ..core.errors import ServiceError
 
 MAX_SECTIONS = 50
 MAX_TITLE = 200
@@ -49,11 +50,8 @@ _EVIDENCE_REF = re.compile(r"\[((?:I|D|O|S)-\d{2,4})(-\d{1,3})?\]")
 _INFERRED = re.compile(r"\[(?:推断|模型推断)\]")
 
 
-class DeliverableError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status = status
-        self.detail = detail
+class DeliverableError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 @dataclass

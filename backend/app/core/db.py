@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from datetime import datetime, timezone
+from typing import overload
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -13,6 +14,17 @@ class Base(DeclarativeBase):
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+@overload
+def aware(t: datetime) -> datetime: ...
+@overload
+def aware(t: None) -> None: ...
+@overload
+def aware(t: datetime | None) -> datetime | None: ...
+def aware(t: datetime | None) -> datetime | None:
+    """SQLite 读回的时间不带时区（按 UTC 存）：补成 UTC；已带时区或 None 原样返回。全仓唯一一份（A196）。"""
+    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
 
 
 class KbBase(Base):

@@ -56,6 +56,7 @@ from ..models import Deliverable, Evidence, KbVersion, Project, SummaryCard, Use
 from . import deliverables as dsvc
 from . import doc_templates
 from .node_names import file_label
+from ..core.errors import ServiceError
 
 TZ = ZoneInfo("Asia/Shanghai")
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -76,11 +77,8 @@ _NUMBERED = re.compile(r"^\s*\d{1,3}[.、)）]\s*(.*)$")
 _TABLE_SEP = re.compile(r"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$")
 
 
-class ExportError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class ExportError(ServiceError, ValueError):
+    pass
 
 
 @dataclass

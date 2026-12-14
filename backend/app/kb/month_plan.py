@@ -32,6 +32,7 @@ from ..models import Job, KbGap, User, UserRole
 from ..models.kb import KbHealthSnapshot
 from ..services import jobs
 from . import gap_pool, health_snapshot
+from ..core.errors import ServiceError
 
 KEY = "__b50__"
 JOB_KIND = "kb.month_plan"
@@ -43,10 +44,8 @@ REASONS = ("monthly", "refresh", "priority")
 NEXT_SHOWN = 20
 
 
-class MonthPlanError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class MonthPlanError(ServiceError):
+    pass
 
 
 def today() -> date:

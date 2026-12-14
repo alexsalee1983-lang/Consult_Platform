@@ -13,13 +13,14 @@
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Project, ProjectMember, User, UserRole
+from . import audit
 from .auth import current_user
 from .db import get_db
 
@@ -123,3 +124,24 @@ def project_for_member(db: Session, code: str, user: User, *options) -> Project:
     if p is None:
         raise HTTPException(404, NOT_FOUND)
     return p
+
+
+def is_manager(db: Session, project: Project, user: User) -> bool:
+    """当前用户是不是本项目的项目经理。全仓项目经理判断只经这里（A196 CQ-05）。"""
+    m = membership(db, project.id, user.id)
+    return m is not None and m.project_role == PROJECT_MANAGER
+
+
+def require_manager(db: Session, user: User, project: Project, message: str, *,
+                    err: Callable[[int, str], Exception] = HTTPException, action: str | None = None,
+                    result: str = "denied", commit: bool = False) -> None:
+    """不是项目经理就抛 err(403, message)。给了 action 时先记一条审计（reason=not_manager，不记原文）；
+    commit=True 用于业务层在抛错前要把审计落库、接口层会回滚的场合。"""
+    if is_manager(db, project, user):
+        return
+    if action:
+        audit.record(db, actor=user.username, action=action, result=result, project_code=project.code,
+                     reason="not_manager")
+        if commit:
+            db.commit()
+    raise err(403, message)

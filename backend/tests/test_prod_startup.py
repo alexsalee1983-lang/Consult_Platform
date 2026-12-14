@@ -36,6 +36,8 @@ def test_prod_baseline_starts() -> None:
     ({"llm_base_url": "http://mock-llm:8000/v1"}, "模拟模型"),
     ({"embed_base_url": "http://mock-llm:8000/v1"}, "模拟模型"),
     ({"rerank_base_url": "http://mock-llm:8000/v1"}, "模拟模型"),
+    ({"kb_candidate_days": -1}, "KB_CANDIDATE_DAYS"),
+    ({"kb_candidate_days": 0}, "KB_INGEST_DIR"),   # A196：生产观察期 0 时必须有入库流水线整批撤回兜底
 ])
 def test_prod_refuses_unsafe_setting(override: dict[str, object], message: str) -> None:
     with pytest.raises(BootstrapError, match=message):
@@ -48,3 +50,15 @@ def test_prod_refuses_unsafe_setting(override: dict[str, object], message: str) 
 ])
 def test_test_env_allows_dev_settings(override: dict[str, object]) -> None:
     check_settings(Settings(_env_file=None, **{**PROD_OK, "app_env": "test", **override}))
+
+
+def test_prod_candidate_days_zero_with_ingest_starts() -> None:
+    """生产按决策保持 KB_CANDIDATE_DAYS=0（#1228 Q1），配齐入库流水线即可启动（A196）。"""
+    check_settings(Settings(_env_file=None, **{**PROD_OK, "kb_candidate_days": 0,
+                                               "kb_ingest_dir": "/srv/knowledge/downloads/returns",
+                                               "kb_ingest_user": "kb-expert"}))
+
+
+def test_negative_candidate_days_refused_in_any_env() -> None:
+    with pytest.raises(BootstrapError, match="负数"):
+        check_settings(Settings(_env_file=None, **{**PROD_OK, "app_env": "test", "kb_candidate_days": -3}))

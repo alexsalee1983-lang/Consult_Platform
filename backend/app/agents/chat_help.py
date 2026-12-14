@@ -15,6 +15,7 @@ from urllib.parse import quote
 from sqlalchemy.orm import Session
 
 from ..models import Project, User
+from ..core.permissions import is_manager
 
 # 原因代号 → 解法（原因本身由平台规则给出，这里只说去哪里处理）
 FIX = {
@@ -44,7 +45,7 @@ def why_blocked(db: Session, user: User, project: Project, dcode: str = "") -> d
     from ..project import deletion, intake, quality
 
     base = f"/project/{project.code}"
-    manager = quality._is_manager(db, project, user)
+    manager = is_manager(db, project, user)
     ds = sorted(project.deliverables, key=lambda d: d.code)
     if dcode:
         ds = [d for d in ds if d.code == dcode.strip().upper()]

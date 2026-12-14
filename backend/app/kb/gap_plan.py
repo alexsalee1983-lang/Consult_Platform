@@ -23,10 +23,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import KbGap, KbItem, KbUpload, KbVersion, Project, ProjectConfig, ProjectMember, User
 from ..products.config import DEFAULT_PRODUCT
 from . import assembly_eval, gap_pool, gap_route, reconcile
+from ..core.errors import ServiceError
 
 ROUTES = {"collect": "自动获取", "draft": "认可卡", "extract": "萃取题", "solicit": "征集卡", "project": "等项目沉淀"}
 _KIND_ROUTE = {"basis": "collect", "template": "draft", "practice": "extract", "case": "solicit"}
@@ -49,10 +50,8 @@ NEXT = {"none": ("再投料", "仍没有可用条目：投的料没补上这个�
         "notfound": ("去挂载", "条目在库里但按槽位检索找不到，请给它挂上控制项")}
 
 
-class GapPlanError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class GapPlanError(ServiceError):
+    pass
 
 
 def _products(db: Session) -> dict[int, str]:
@@ -167,7 +166,7 @@ def remind(db: Session, now: datetime | None = None) -> int:
     n = 0
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED), KbGap.assignee != "",
                                             KbGap.remind_stage < 2)):
-        at = gap_pool._aware(g.routed_at) or now
+        at = aware(g.routed_at) or now
         stage = 2 if now - at >= timedelta(days=ESCALATE_DAYS) else (
             1 if workdays_between(at.date(), now.date()) >= REMIND_WORKDAYS else 0)
         if stage > g.remind_stage:
@@ -202,7 +201,7 @@ def tasks(db: Session, user: User, roles: set[str], pool: list[KbGap] | None = N
                      "link": f"/kb/intake?gap={g.id}", "act": "", "mine": mine, "need_by": g.need_by,
                      "demand": g.demand, "stage": g.remind_stage,
                      "situation": ACTION[g.route] if mine else f"派给 {g.assignee}，超时未处理，请改派或自己补",
-                     "created_at": gap_pool._aware(g.routed_at) or gap_pool._aware(g.opened_at), "_gap": g})
+                     "created_at": aware(g.routed_at) or aware(g.opened_at), "_gap": g})
     _after_intake(db, rows)
     for r in rows:
         del r["_gap"]

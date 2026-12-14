@@ -28,6 +28,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import AuditLog, User
 from ..models.kb import KbHealthSnapshot
+from ..core.errors import ServiceError
 
 SEARCH_ACTIONS = ("kb.search", "kb.basis")
 PROPOSAL_ACTION = "kb.slot_proposal"
@@ -40,10 +41,8 @@ USER_SOURCE = "user"                                  # 顾问本人在界面上
 NOISE = "noise"                                       # kb-discovery-clean：系统噪声已清理
 
 
-class DiscoveryError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class DiscoveryError(ServiceError):
+    pass
 
 
 def _ref(*parts: str) -> int:

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import ExtractionQuestion, JudgmentEvent, Project, RevisionFeature, User
 from ..services import jobs
 from . import extraction_trigger as et
@@ -111,7 +111,7 @@ def collect(db: Session, now: datetime) -> list[et.Signal]:
                JudgmentEvent.section_seq, JudgmentEvent.attrs, JudgmentEvent.created_at).where(
         JudgmentEvent.project_id.in_(ids), JudgmentEvent.kind.in_(("card", "edit")))
     for pid, kind, cat, dcode, seq, attrs, at in db.execute(q):
-        if et._aware(at) < since:
+        if aware(at) < since:
             continue
         a = attrs or {}
         if kind == "edit":
@@ -132,7 +132,7 @@ def collect(db: Session, now: datetime) -> list[et.Signal]:
     for pid, key, at in db.execute(select(RevisionFeature.project_id, RevisionFeature.section_key,
                                           RevisionFeature.created_at)
                                    .where(RevisionFeature.project_id.in_(ids), RevisionFeature.source == "comment")):
-        if key and et._aware(at) >= since:
+        if key and aware(at) >= since:
             add("silent_comment", key, pid)
     return [et.Signal(s, t, len(ps), c) for (s, t), (ps, c) in sorted(acc.items()) if len(ps) >= et.MIN_PROJECTS]
 

@@ -25,6 +25,7 @@ from ..core import audit
 from ..models import AuditLog, Project, User
 from ..services import guard
 from . import word_return
+from ..core.errors import ServiceError
 
 EXPORT_ACTION = "client_file.export"
 IMPORT_ACTION = "client_file.import"
@@ -41,11 +42,8 @@ KINDS: dict[str, tuple[str, str]] = {
 }
 
 
-class ClientFileError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class ClientFileError(ServiceError):
+    pass
 
 
 def _same(detail: dict, kind: str, ref: str) -> bool:

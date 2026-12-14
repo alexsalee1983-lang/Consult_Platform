@@ -35,6 +35,7 @@ from ..models import Confirmation, Customization, Deliverable, Project, User
 from ..products import config
 from ..services import guard
 from . import configs, deliverables
+from ..core.errors import ServiceError
 
 SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单",
            "change": "变更单", "card": "合同要点卡保密条款", "meeting": "启动会回流",
@@ -76,10 +77,8 @@ _SPLIT = re.compile(r"[\n；;]+")
 _BULLET = re.compile(r"^\s*(?:[-*•·]|\d+[.．、)）]|[（(]\d+[)）])\s*")
 
 
-class CustomizationError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status, self.detail = status, detail
+class CustomizationError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 @dataclass(frozen=True)

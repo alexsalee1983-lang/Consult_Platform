@@ -30,6 +30,7 @@ from ..models import Confirmation, Finding, Project, User
 from ..services import guard
 from . import assessment, card_model, component_edit, findings
 from . import survey as ssvc
+from ..core.errors import ServiceError
 
 GROUPS = (("conflict", "矛盾定案", "定案"), ("evidence", "证据不足处置", "补证"), ("unsure", "拿不准的发现", "认可"),
           ("priority", "优先级例外", "例外说明"), ("wording", "客户口径敏感点", "改口径"),
@@ -45,11 +46,8 @@ MIN_REASON, MAX_REASON = component_edit.MIN_REASON, 200
 WORDING_FIELDS = ("current", "recommendation")
 
 
-class DeskError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class DeskError(ServiceError, ValueError):
+    pass
 
 
 def rule_priority(impact: str, likelihood: str) -> str:

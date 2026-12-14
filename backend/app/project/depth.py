@@ -24,6 +24,7 @@ from ..models import Project, ProjectConfig, ProjectMember, User
 from ..products import config
 from ..services import guard
 from . import configs
+from ..core.errors import ServiceError
 
 DEPTHS = {"standard": "标准", "deep": "深度"}
 DEFAULT = "standard"
@@ -38,10 +39,8 @@ NOT_CC = "只有本项目项目经理（抄送人）能补充意见"
 CHOICES = {"wait": "等补齐", "go": "先开工"}
 
 
-class DepthError(Exception):
-    def __init__(self, status: int, detail: Any):
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class DepthError(ServiceError):
+    pass
 
 
 def options() -> list[dict[str, str]]:

@@ -27,6 +27,7 @@ from ..models import Confirmation, Finding, Job, Project, SurveyAnswer, User
 from ..services import gateway, guard, jobs, storage
 from . import findings
 from .analysis_desk import rule_priority
+from ..core.errors import ServiceError
 
 SCORES = {"met": 1.0, "partial": 0.5, "unmet": 0.0}
 LABELS = {"met": "符合", "partial": "部分符合", "unmet": "不符合", "insufficient": "证据不足", "na": "不适用", "": "未判"}
@@ -49,11 +50,8 @@ TASK = """
 """
 
 
-class GapJudgementError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class GapJudgementError(ServiceError, ValueError):
+    pass
 
 
 def rule_score(conclusion: str) -> float | None:

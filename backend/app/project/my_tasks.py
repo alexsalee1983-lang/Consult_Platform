@@ -65,6 +65,8 @@ from ..services import jobs
 from . import task_store
 from .card_model import OWNER_OF
 from .loops import REMIND_TEXT
+from ..core.db import aware
+from ..core.errors import ServiceError
 
 KINDS: dict[str, str] = {
     "confirmation": "确认卡",
@@ -218,10 +220,8 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
 WEEK_DAYS = 7
 
 
-class TaskError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class TaskError(ServiceError):
+    pass
 
 
 @dataclass
@@ -510,21 +510,20 @@ def _confirm_queue(db: Session) -> list[dict]:
 def _kb_overdue(db: Session, now: datetime, submitted: list[datetime | None] | None = None) -> list[Task]:
     """#1151 D31：超 7 天没人处理的知识待审版本与来源确认缺口，只给条数，业务负责人督办。
     submitted：本次已读过的待审版本提交时间（知识角色的待审路由），没有才另查一次。"""
-    from ..kb import gap_pool
     from .loops import ESCALATE_DAYS
 
     cut = now - timedelta(days=ESCALATE_DAYS)
     versions = submitted if submitted is not None else db.scalars(
         select(KbVersion.submitted_at).where(KbVersion.status == "in_review", KbVersion.submitted_at.is_not(None))).all()
     gaps = [i["opened_at"] for g in _confirm_queue(db) for i in g["items"]]
-    old = [t for t in (*versions, *gaps) if (gap_pool._aware(t) or now) <= cut]
+    old = [t for t in (*versions, *gaps) if (aware(t) or now) <= cut]
     if not old:
         return []
-    n_v = sum(1 for t in versions if (gap_pool._aware(t) or now) <= cut)
+    n_v = sum(1 for t in versions if (aware(t) or now) <= cut)
     return [Task(kind="kb_overdue", ref_id=0, title=f"知识待办超 7 天未处理 {len(old)} 条", link="/kb/card/overdue",
                  items=_overdue_items(db, now, cut),
                  count=len(old), impact=1.0 + min(len(old), 10) * 0.2, urgent=True, late=True,
-                 created_ts=_ts(min(gap_pool._aware(t) or now for t in old)),
+                 created_ts=_ts(min(aware(t) or now for t in old)),
                  situation=f"待审条目 {n_v} 条、来源确认 {len(old) - n_v} 条超过 7 天",
                  impact_text="知识审批积压会拖慢可写率与在办项目写稿")]
 
@@ -534,7 +533,6 @@ OVERDUE_ROWS = 50                                      # 超期汇总卡卡内�
 
 def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
     """#1234 K2：超期汇总卡卡内督办的明细，与卡上条数同口径（待审版本 + 来源确认）；只给标题、派给谁、已等几天。"""
-    from ..kb import gap_pool
 
     pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
     late = sorted(version_rows(db, select(KbVersion.id).where(KbVersion.status == "in_review", KbVersion.submitted_at <= cut)
@@ -549,12 +547,12 @@ def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
                 who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
                 kind = _content_kind(v) if role == "content" else REVIEW_KIND[role]
                 rows.append({"kind": kind, "kind_name": KINDS.get(kind, kind), "title": f"{v.item.doc_id} v{v.version} {v.title}",
-                             "assignee": who, "days": (now - (gap_pool._aware(v.submitted_at) or now)).days})
+                             "assignee": who, "days": (now - (aware(v.submitted_at) or now)).days})
     admins = pools[KNOWLEDGE_ADMIN]
     for g in _confirm_queue(db):
-        late = [i for i in g["items"] if (gap_pool._aware(i["opened_at"]) or now) <= cut]
+        late = [i for i in g["items"] if (aware(i["opened_at"]) or now) <= cut]
         if late:
-            first = min(gap_pool._aware(i["opened_at"]) or now for i in late)
+            first = min(aware(i["opened_at"]) or now for i in late)
             who = pick(min(i["id"] for i in g["items"]), set(), admins)
             rows.append({"kind": "source_confirm", "kind_name": KINDS["source_confirm"],
                          "title": f"来源确认：{g['group']}（{len(late)} 条）", "assignee": who,
@@ -568,7 +566,6 @@ def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
 
 def _source_confirm(db: Session, admins: list[str], me: str, routed: bool) -> list[Task]:
     """#1151 D30：来源确认按网站聚成一张卡（与审批队列“来源确认”页签同口径），轮转派给一位知识管理员。"""
-    from ..kb import gap_pool
 
     out = []
     for g in _confirm_queue(db):
@@ -578,7 +575,7 @@ def _source_confirm(db: Session, admins: list[str], me: str, routed: bool) -> li
             continue
         out.append(Task(kind="source_confirm", ref_id=ref, title=f"来源确认：{g['group']}（{len(items)} 条）",
                         link=f"/kb/card/source?ref={ref}", count=len(items), impact=1.0 + min(len(items), 10) * 0.1,
-                        created_ts=_ts(min(gap_pool._aware(i["opened_at"]) for i in items)),
+                        created_ts=_ts(min(aware(i["opened_at"]) for i in items)),
                         why=f"{len(items)} 个缺口等这个来源"))
     return out
 
@@ -705,8 +702,6 @@ def _once(db: Session, key: object, fn: Callable[[], T]) -> T:
 def holders(db: Session, role: str) -> list[str]:
     """持有某系统角色的在用账号（排好序，轮转派卡用）。"""
     return _once(db, ("holders", role), lambda: _holders(db, role))
-
-
 
 
 class Row:
@@ -1192,7 +1187,7 @@ def _src_poison(c: Ctx) -> list[Task]:
         link = (f"/kb/poison?id={p['ref_id']}" if KNOWLEDGE_ADMIN in roles
                 else f"/quality-incidents?tab=poison&id={p['ref_id']}")
         tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link=link, impact=5.0,
-                          blocked=p["blocked"], created_ts=_ts(poison._aware(p["created_at"]))))
+                          blocked=p["blocked"], created_ts=_ts(aware(p["created_at"]))))
     return tasks
 
 
@@ -1212,7 +1207,7 @@ def _src_incident_contain(c: Ctx) -> list[Task]:
         i = v.incident
         tasks.append(Task(kind="incident_contain", ref_id=i.id, title=f"质量事件 {v.no} {v.level} 遏制超时",
                           link=f"/quality-incidents?id={i.id}", project_code=i.project_code, impact=5.0,
-                          created_ts=_ts(qi._aware(i.created_at)), situation=qi.CATEGORIES.get(i.category, i.category),
+                          created_ts=_ts(aware(i.created_at)), situation=qi.CATEGORIES.get(i.category, i.category),
                           impact_text="先遏制（冻结导出、下线条目、回滚 Agent 版本或降自主度），再走后续步骤"))
     return tasks
 
@@ -1656,7 +1651,7 @@ def _group(db: Session, only: str | None = None) -> list[dict]:
         rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at, False),
                      recheck_assignee(v, pools[KNOWLEDGE_EXPERT]), 0))
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))) if want("kb_gap") else ():
-        at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
+        at = aware(g.routed_at) or aware(g.opened_at)
         rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
                           link=f"/kb/intake?gap={g.id}", impact=1.0 + g.remind_stage + min(g.demand or 0, 3) * 0.5,
                           created_ts=_ts(at)), g.assignee, g.remind_stage))
@@ -1718,7 +1713,7 @@ def _client_requests(db: Session, managed: set[int], codes: dict[int, str]) -> l
     now = _utcnow()
     out: list[Task] = []
     for r in cr.open_for(db, managed):
-        code, due = codes[r.project_id], cr.aware(r.due_at)
+        code, due = codes[r.project_id], aware(r.due_at)
         late, incident = due < now, r.kind in cr.HOURS_24
         out.append(Task(kind="client_request", ref_id=r.id, project_code=code, link=f"/project/{code}/exc#client-requests",
                         title=f"{cr.KINDS[r.kind]}（{r.ref}）" + ("已超期" if late else ""),
@@ -1737,7 +1732,7 @@ def _client_overdue(db: Session) -> list[Task]:
     out: list[Task] = []
     for r in cr.overdue(db, _utcnow()):
         p = db.get(Project, r.project_id)
-        code, due = p.code if p else "", cr.aware(r.due_at)
+        code, due = p.code if p else "", aware(r.due_at)
         out.append(Task(kind="client_overdue", ref_id=r.id, project_code=code, link=f"/project/{code}/exc#client-requests",
                         title=f"{code} {cr.KINDS[r.kind]}超期未落实", impact=5.0, created_ts=_ts(r.created_at),
                         urgent=True, late=True, situation=f"期限 {beijing(due):%m-%d %H:%M}（北京时间）已过",
