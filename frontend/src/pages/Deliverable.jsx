@@ -38,20 +38,8 @@ import { useDoneBack } from "../components/FromBack.jsx";
 import { fromOf } from "../fromBack.js";
 import { fmtTime } from "../localDate.js";
 
-// A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
+// A15：编辑器按需加载（旧文本框于六期 A193 下线）
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
-const EDITOR_PREF = "cp.editor";   // localStorage："textarea" = 用旧文本框；其他 = 新编辑器
-function useNewEditor() {
-  const [on, setOn] = useState(() => {
-    try { return localStorage.getItem(EDITOR_PREF) !== "textarea"; } catch { return true; }
-  });
-  function toggle() {
-    const next = !on;
-    try { localStorage.setItem(EDITOR_PREF, next ? "new" : "textarea"); } catch { /* 无痕模式等：只本次生效 */ }
-    setOn(next);
-  }
-  return [on, toggle];
-}
 
 // 交付件页（五期 A55，示意 15～22，docs/交付链人机分工与页面.md 第一节）：只放四样——
 // 现在要你做（左，一行一件，做完消失）/ 交付件预览（中，按产品配置的组件分页签）/ 待确认卡（右）/ 一个状态标签（顶栏）。
@@ -157,10 +145,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   const [edit, setEdit] = useState(null);             // {body, note, inserted}
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [newEditor, toggleEditor] = useNewEditor();
   const [askReq, setAskReq] = useState(null);   // A16① 选区浮层“让助手改”
-  const editorRef = useRef(null);     // 新编辑器：selection() / insert()
-  const areaRef = useRef(null);       // 文本框兜底
+  const editorRef = useRef(null);     // 编辑器：range() / insert()；未加载完时按正文末尾处理
   const bodyRef = useRef("");
   bodyRef.current = edit?.body ?? "";
   // 六期 A184：正文本机暂存（严格保护不落盘），保存成功或取消清除；回来时提示恢复
@@ -169,14 +155,12 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
 
   // 写稿助手（A15②）：取选中文字、插入回复（来源标注原样保留），修改说明记一笔“含写稿助手插入内容”
   function selectionRange() {
-    if (newEditor) return editorRef.current?.range() || null;
-    const a = areaRef.current;
-    return a ? { from: a.selectionStart, to: a.selectionEnd, text: a.value.slice(a.selectionStart, a.selectionEnd) } : null;
+    return editorRef.current?.range() || null;
   }
   // A16① 接受 / 回退改写：原区间文字没变才替换
   function replaceReply(range, snippet) {
     let ok;
-    if (newEditor && editorRef.current) ok = editorRef.current.replaceRange(range.from, range.to, range.text, snippet);
+    if (editorRef.current) ok = editorRef.current.replaceRange(range.from, range.to, range.text, snippet);
     else {
       const r = applyReplace(bodyRef.current, range, snippet);
       ok = r.ok;
@@ -186,10 +170,9 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     return ok;
   }
   function insertReply(snippet) {
-    if (newEditor && editorRef.current) editorRef.current.insert(snippet);
+    if (editorRef.current) editorRef.current.insert(snippet);
     else {
-      const a = areaRef.current;
-      const r = spliceText(bodyRef.current, a?.selectionStart, a?.selectionEnd, snippet);
+      const r = spliceText(bodyRef.current, undefined, undefined, snippet);
       setEdit((e) => ({ ...e, body: r.text }));
     }
     setEdit((e) => ({ ...e, note: noteAfterInsert(e.note), inserted: withInserted(e.inserted, snippet) }));
@@ -291,23 +274,15 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         {edit ? (
           <div className="assist-grid">
           <div className="col g8 mw0">
-            <div className="row je">
-              <button className="u-btn sm" onClick={toggleEditor}>{newEditor ? "切回文本框" : "用新编辑器"}</button>
-            </div>
-            {newEditor ? (
-              <Suspense fallback={<Loading inline what="编辑器" />}>
-                <DocEditor ref={editorRef} onAsk={(r) => setAskReq({ ...r, at: Date.now() })} value={edit.body} onChange={(body) => setEdit((e) => ({ ...e, body }))} unresolved={new Set(unresolved)}
-                  refs={mentionRefs} onMentionQuery={onMentionQuery}
-                  placeholder="Markdown；@ 引用证据、知识、章节，[ 补全来源编号" />
-                {kbErr && <div className="err sub" role="alert">{kbErr}</div>}
-              </Suspense>
-            ) : (
-              <textarea ref={areaRef} className="inp mono" rows={22} aria-label="章节正文" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })}
-                placeholder="Markdown；来源标注如 [I-01] [推断]" />
-            )}
+            <Suspense fallback={<Loading inline what="编辑器" />}>
+              <DocEditor ref={editorRef} onAsk={(r) => setAskReq({ ...r, at: Date.now() })} value={edit.body} onChange={(body) => setEdit((e) => ({ ...e, body }))} unresolved={new Set(unresolved)}
+                refs={mentionRefs} onMentionQuery={onMentionQuery}
+                placeholder="Markdown；@ 引用证据、知识、章节，[ 补全来源编号" />
+              {kbErr && <div className="err sub" role="alert">{kbErr}</div>}
+            </Suspense>
             <details className="sub">
               <summary>来源标注写法</summary>
-              写成 [I-01] [D-12] [O-05] [S-02] [L4-…] [推断]；新编辑器里显示为标签，退格整体删除。
+              写成 [I-01] [D-12] [O-05] [S-02] [L4-…] [推断]；编辑器里显示为标签，退格整体删除。
             </details>
             <input className="inp" maxLength={500} aria-label="修改说明" value={edit.note} placeholder="修改说明（可选）" onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
             <div className="sub">保存会新建一个版本，旧版本保留。正文先过机密级检测，命中不保存。{signed ? "" : "待签署时修改会退回起草中。"}</div>
@@ -727,7 +702,7 @@ export default function Deliverable({ code, dcode }) {
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
-            onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
+            onOutline={async (titles) => { await api.putOutline(code, dcode, titles, d.revision); await load(); }} />
           {dcode === "D8" && editable && <ClosingReport code={code} strict={strict} onChanged={load} />}
           {/* 六期 A163 CS15：“现在要你做”与目录常驻，档案、依据、文件、评审等次要面板默认收起 */}
           <details className="pnl pad" aria-label="更多资料">

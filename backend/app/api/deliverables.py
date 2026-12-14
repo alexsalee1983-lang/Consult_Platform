@@ -92,6 +92,7 @@ class FormIn(BaseModel):
 
 class OutlineIn(BaseModel):
     titles: list[str] = Field(min_length=1, max_length=svc.MAX_SECTIONS)
+    base_rev: int | None = None        # A199：上次读到的交付件 revision，不一致返回 409
 
 
 class SectionIn(BaseModel):
@@ -168,19 +169,6 @@ def _section(d: Deliverable, seq: int, version: int | None = None) -> SectionDet
                          blocks=provenance.for_review(v) if v else [])
 
 
-class KnowledgeUpdate(BaseModel):
-    deliverable: str
-    deliverable_title: str
-    status: str
-    section: int
-    section_title: str
-    section_version: int
-    doc_id: str
-    change: str                  # updated 条目发布了新版本 / retired 条目已下线 / basis 挂的控制项上依据换版（B67）
-    current_version: int | None
-    control_ids: list[str] = []  # 六期 B67：change=basis 时，本章与换版依据共同挂的控制项
-
-
 class Score(BaseModel):
     domain: str
     current: float
@@ -215,12 +203,6 @@ class Assessment(BaseModel):
 @router.get("/{code}/assessment", response_model=Assessment)
 def project_assessment(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     return assessment.view(db, project_for_member(db, code, user))
-
-
-@router.get("/{code}/knowledge-updates", response_model=list[KnowledgeUpdate])
-def knowledge_updates(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    return kb_impact.project_updates(db, project_for_member(db, code, user))
-
 
 
 @router.get("/{code}/kb-line")
@@ -355,7 +337,7 @@ def put_outline(code: str, dcode: str, body: OutlineIn, db: Session = Depends(ge
     p, d = _load(db, code, dcode, user)
     _no_manual_d2(d)
     try:
-        d = svc.set_outline(db, user, p, d, body.titles)
+        d = svc.set_outline(db, user, p, d, body.titles, base_rev=body.base_rev)
     except svc.DeliverableError as e:
         _raise(e)
     return _detail(db, d)

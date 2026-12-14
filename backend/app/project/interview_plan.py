@@ -31,7 +31,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import InterviewSchedule, Meeting, MeetingItem, Project, User
 from ..products.config import catalog_dir
-from ..core.errors import ServiceError
+from ..core.errors import ServiceError, check_rev
 
 DEFAULT_MINUTES = 60
 GAP_MINUTES = 15
@@ -334,7 +334,7 @@ def get_saved(db: Session, project: Project) -> InterviewSchedule | None:
 def saved_out(row: InterviewSchedule | None) -> dict | None:
     if row is None:
         return None
-    return {"status": row.status, "status_name": STATUSES.get(row.status, row.status), "sessions": row.sessions,
+    return {"rev": row.rev or 0, "status": row.status, "status_name": STATUSES.get(row.status, row.status), "sessions": row.sessions,
             "auto": row.auto, "changes": diff_counts(row.auto or [], row.sessions or []),
             "updated_by": row.updated_by, "updated_at": row.updated_at.isoformat() if row.updated_at else None,
             "sent_by": row.sent_by, "sent_at": row.sent_at.isoformat() if row.sent_at else None,
@@ -346,10 +346,12 @@ class FlowError(ServiceError):
     pass
 
 
-def save(db: Session, user: User, project: Project, sessions: list[dict], auto: list[dict] | None = None) -> dict:
+def save(db: Session, user: User, project: Project, sessions: list[dict], auto: list[dict] | None = None,
+         base_rev: int | None = None) -> dict:
     """保存顾问拖动后的日程。带 auto 表示刚重新自动排过，替换基线；已发 / 已确认后有改动回到草稿，要重新发。"""
     cleaned = _clean(sessions)
     row = get_saved(db, project)
+    check_rev("访谈日程", (row.rev or 0) if row else 0, base_rev)   # A199
     if row is None:
         row = InterviewSchedule(project_id=project.id, auto=[], sessions=[], status="draft")
         db.add(row)
@@ -358,6 +360,7 @@ def save(db: Session, user: User, project: Project, sessions: list[dict], auto: 
     if cleaned != (row.sessions or []) and row.status != "draft":
         row.status, row.sent_by, row.sent_at, row.confirmed_by, row.confirmed_at = "draft", "", None, "", None
     row.sessions, row.updated_by, row.updated_at = cleaned, user.username, utcnow()
+    row.rev = (row.rev or 0) + 1
     changes = diff_counts(row.auto or [], cleaned)
     audit.record(db, actor=user.username, action="survey.interview_save", result="ok", project_code=project.code,
                  sessions=len(cleaned), b73_candidate=any(changes.values()), **changes)   # B73 候选：只记计数

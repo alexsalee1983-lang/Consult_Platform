@@ -48,7 +48,7 @@ from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, requir
 from ..models import Confirmation, ContractCard, Project, ProjectAuthorization, ProjectMember, User
 from ..services import gateway, guard, jobs, storage
 from . import bulk, contract_plan, evidence
-from ..core.errors import ServiceError
+from ..core.errors import ServiceError, check_rev
 
 logger = logging.getLogger(__name__)
 
@@ -300,7 +300,7 @@ def contract_block(db: Session, p: Project) -> str:
 
 def card_out(c: ContractCard) -> dict:
     fields = c.fields or {}
-    return {"id": c.id, "version": c.version, "provisional": c.provisional, "basis_kind": c.basis_kind,
+    return {"id": c.id, "version": c.version, "rev": c.rev or 0, "provisional": c.provisional, "basis_kind": c.basis_kind,
             "basis_name": BASIS_KINDS.get(c.basis_kind, c.basis_kind), "status": c.status, "error": c.error,
             "created_by": c.created_by, "created_at": c.created_at.isoformat() if c.created_at else None,
             "checked_by": c.checked_by, "checked_at": c.checked_at.isoformat() if c.checked_at else None,
@@ -657,7 +657,8 @@ def _job(payload: dict, ctx: jobs.JobContext) -> None:
 
 # ---- 第二步：核对要点卡 ----
 
-def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) -> ContractCard:
+def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool,
+              base_rev: int | None = None) -> ContractCard:
     """保存要点卡。没有卡时新建手填卡（严格保护、或没有依据文件）；已核对的卡不改。
     六期 #1296：checked=True 时只有内容没改过的低置信要点必须标状态，其余没标的按有内容“已核对”、没内容“合同未写明”补齐。"""
     from .quality import qualification_matches
@@ -672,6 +673,7 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
         raise IntakeError(409, "依据还在抽取，请稍候")
     if card is not None and card.status == "checked":
         raise IntakeError(409, "已核对的要点卡不改；补充协议或合同到达请上传，出新版本")
+    check_rev("要点卡", card.rev if card is not None else 0, base_rev)   # A199：并发保存不静默覆盖
     clean: dict[str, dict] = {}
     for k in FIELD_KEYS:
         raw = fields.get(k) or {}
@@ -717,6 +719,7 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
                             basis_kind="manual", status="draft", fields={}, created_by=user.username)
         db.add(card)
     card.fields = clean
+    card.rev = (card.rev or 0) + 1
     if checked:
         earlier = _checked(db, p)                  # 核对前已有核对过的旧版：本版是新版本
         card.status, card.checked_by, card.checked_at = "checked", user.username, utcnow()

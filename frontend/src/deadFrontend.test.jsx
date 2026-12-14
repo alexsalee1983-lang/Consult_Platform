@@ -1,6 +1,7 @@
 // 六期 去老代码①（#912，对应 #910 第 4 项）：无人调用的前端封装、死组件和“审批队列 / 两人审核”旧文案不得回来。
 // 结构守卫（A196 #1440 核对）：已删代码与旧文案不得回来（文件存在性、源码扫描）；按源码文本断言是有意的，行为测试替代不了。
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { api } from "./api.js";
@@ -24,16 +25,30 @@ test("六期 A141：知识地图 KbMap、使用统计 KbUsage 由知识全景替
   expect(existsSync(here("./pages/KbUsage.jsx"))).toBe(false);
 });
 
-test("知识批次、知识地图、投料箱、角色说明不再提审批队列和两人审核", () => {
-  for (const f of ["./pages/KbBatches.jsx", "./pages/KbIntake.jsx", "./auth.jsx"]) {
-    const s = readFileSync(here(f), "utf8");
-    expect(s, f).not.toMatch(/审批队列|两人审核/);
-  }
+// A193（L-09）：扫全部非测试源码（注释除外），界面不再出现“审批队列 / 两人审核 / 双人审核”
+test("界面文案不再提审批队列和两人（双人）审核", () => {
+  const bad = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.jsx?$/.test(e.name) && !/\.test\.jsx?$/.test(e.name)) {
+        readFileSync(p, "utf8").split("\n").forEach((l, i) => {
+          if (!/^\s*(\/\/|\*|\/\*)/.test(l) && /审批队列|两人审核|双人审核/.test(l.replace(/\/\/.*$/, ""))) bad.push(`${e.name}:${i + 1}`);
+        });
+      }
+    }
+  };
+  walk(here("."));
+  expect(bad).toEqual([]);
 });
 
 test("去老代码③：旧跳转路由（工作台、知识检索、知识地图、就绪度、使用情况）已删，旧地址落到兜底首页", () => {
   const s = readFileSync(here("./App.jsx"), "utf8");
-  for (const p of ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage"]) {
+  for (const p of ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage",
+    // A193：旧地址兼容跳转全部下线
+    "/portfolio", "/deletions", "/advisor", "/chat/:code", "/kb/review", "/kb/bench", "/kb/signoff", "/kb/rules", "/kb/ops",
+    "/settings/templates", "/audit/chain", "/admin", "/admin/storage", "deliverables/:dcode"]) {
     expect(s, p).not.toContain(`path="${p}"`);
   }
 });

@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import KB_BIND, utcnow
+from ..core.errors import check_rev
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
 from ..models import KbChunk, KbDeidReport, KbItem, KbReview, KbUpload, KbVersion, User
 from ..services import guard, storage
@@ -183,10 +184,11 @@ EDITABLE = ("title", "summary", "body", "applicability", "change_note", "source_
             "ref_version", "ref_status", "ref_code", "ref_replaced_by", "effective_date", "review_date")
 
 
-def edit_draft(db: Session, user: User, v: KbVersion, changes: dict) -> KbVersion:
+def edit_draft(db: Session, user: User, v: KbVersion, changes: dict, base_rev: int | None = None) -> KbVersion:
     require_knowledge(db, user)
     if v.status != "draft":
         raise ReviewError(409, "只有草稿能修改；已提交的版本请等审核结果，退回的版本请建新版本")
+    check_rev("这份草稿", v.rev or 0, base_rev)            # A199：并发编辑不静默覆盖
     for k, val in changes.items():
         if k in EDITABLE and val is not None:
             setattr(v, k, val)
@@ -200,6 +202,7 @@ def edit_draft(db: Session, user: User, v: KbVersion, changes: dict) -> KbVersio
         db.rollback()
         raise ReviewError(422, str(e)) from e
     _check_text(v.title, v.body)
+    v.rev = (v.rev or 0) + 1
     db.commit()
     audit.record(db, actor=user.username, action="kb.edit", result="allowed", doc_id=v.item.doc_id, version=v.version,
                  fields=sorted(k for k in changes if k in EDITABLE))

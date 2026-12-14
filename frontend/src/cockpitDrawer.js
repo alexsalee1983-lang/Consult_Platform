@@ -3,9 +3,9 @@
 // 后端只收单行短标签（字母数字汉字、空格、/ · ～ -，≤40 字），这里先按同一规则清洗。
 // 六期 A127：页标签随左栏工序树（节点 · 子项 / 交付管理 · 页签 / 交付设置）；旧交付链路由按转到的新段取名。
 // 示意 54 v4：顾问界面不显示交付件内部编号，交付件页带标题不带编号
-import { LEGACY, stepName } from "./cockpit/navTree.js";
+import { stepName } from "./cockpit/navTree.js";
 
-const label = (seg) => (seg === "" ? "驾驶舱" : seg === "deliverables" ? "交付管理 · 交付件" : stepName(LEGACY[seg] || seg, undefined, " · ") || "驾驶舱");
+const label = (seg) => (seg === "" ? "驾驶舱" : seg === "deliverables" ? "交付管理 · 交付件" : stepName(seg, undefined, " · ") || "驾驶舱");
 const MAX = 40;
 const clean = (s) => (s || "").replace(/[^\p{L}\p{N}_ /·～-]/gu, "").replace(/\s+/g, " ").trim();
 

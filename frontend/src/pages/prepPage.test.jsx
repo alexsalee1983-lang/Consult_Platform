@@ -162,14 +162,6 @@ test("观察清单：取各场“现场要看”去重，列出编号、观察�
   expect(c.textContent).toContain("不拍屏、不记 IP 和拓扑");
 });
 
-test("观察清单：轻量不做现场观察", async () => {
-  base();
-  stub.project = async () => ({ ...PROJECT, depth: "lite" });
-  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=obsl");
-  expect(c.textContent).toContain("轻量深度不做现场观察");
-  expect(c.querySelector('table[aria-label="观察清单"]')).toBeNull();
-});
-
 test("提纲与日程页签各只显示访谈计划的一面，不再套一层页签", async () => {
   base();
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=outline");

@@ -85,3 +85,18 @@ async def service_error_handler(request: Request, exc: Exception) -> JSONRespons
     """未被接口捕获的业务异常：与 HTTPException(status, detail) 返回形状一致。"""
     assert isinstance(exc, ServiceError)
     return JSONResponse(status_code=exc.status, content={"detail": exc.detail})
+
+
+class EditConflict(ServiceError):
+    """六期 A199（#1443）：并发编辑保护。客户端带上次读到的修订号 base_rev，与当前修订号不一致返回 409，
+    detail 带 current_rev，前端据此刷新、并排显示差异并提示合并后再存；不带 base_rev 的旧调用照旧可存。"""
+
+    def __init__(self, what: str, current: int, base: int) -> None:
+        self.summary = f"{what}已被他人更新（第 {current} 次修改，你基于第 {base} 次），请刷新查看差异、合并后再保存"
+        super().__init__(409, {"conflict": True, "current_rev": current, "base_rev": base, "summary": self.summary})
+
+
+def check_rev(what: str, current: int, base: int | None) -> None:
+    """A199：base 为 None 不校验（兼容旧调用）；不一致抛 EditConflict。"""
+    if base is not None and base != current:
+        raise EditConflict(what, current, base)
