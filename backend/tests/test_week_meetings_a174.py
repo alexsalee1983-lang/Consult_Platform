@@ -49,7 +49,7 @@ def test_week_lists_member_projects_meetings_only():
     assert w["from"] == "2027-01-11" and w["to"] == "2027-01-17"
     assert [(m["project_code"], m["name"], m["date"]) for m in w["items"]] == [(mine, "启动会", "2027-01-17")]
     item = w["items"][0]
-    assert item["link"] == f"/project/{mine}/kickoff"
+    assert item["link"] == f"/project/{mine}/n1-meet"   # A188（N-01）：落到会议页，不再落材料页
     assert "D1" not in item["name"]                                  # 顾问界面不出现 D1～D8
     assert all(m["project_code"] != other for m in w["items"])       # 非成员项目不列
 
@@ -69,7 +69,7 @@ def test_week_count_matches_project_meeting_nodes():
                              and x["predicted"] and w["from"] <= x["predicted"] <= w["to"])
         assert len(w["items"]) == nodes, today
     got = [(m["project_code"], m["name"], m["link"]) for m in _week(me, WED)["items"]]
-    assert set(got) == {(a, "启动会", f"/project/{a}/kickoff"), (b, "中期汇报", f"/project/{b}/pm")}
+    assert set(got) == {(a, "启动会", f"/project/{a}/n1-meet"), (b, "中期汇报", f"/project/{b}/n3-meet")}
 
 
 def test_api_week_meetings_shape_and_auth():
@@ -79,3 +79,18 @@ def test_api_week_meetings_shape_and_auth():
     assert r.status_code == 200, r.text
     body = r.json()
     assert set(body) >= {"from", "to", "items"}
+
+
+def test_meeting_page_by_name_and_stage():
+    """A188（N-01）：会议名 / 会议类别 → 工序会议页（54-v4 n1/n3/n4/n5-meet、mm），认不出的会退回主计划。"""
+    from app.project import meetings
+
+    assert pm_line.meeting_page("启动会", "启动") == "n1-meet"
+    assert pm_line.meeting_page("中期汇报", "调研") == "n3-meet"
+    assert pm_line.meeting_page("方案评审会", "设计") == "n4-meet"
+    assert pm_line.meeting_page("结项汇报", "验收") == "n5-meet"
+    assert pm_line.meeting_page("月度例会", "分析") == "mm"
+    assert pm_line.meeting_page("汇报会", "启动") == "n1-meet"           # 名字认不出按阶段
+    assert pm_line.meeting_page("汇报会", "") == "plan"
+    assert [meetings.page(k) for k in ("kickoff", "midterm", "review", "closing", "monthly", "onsite")] == \
+        ["n1-meet", "n3-meet", "n4-meet", "n5-meet", "mm", "n2-run"]

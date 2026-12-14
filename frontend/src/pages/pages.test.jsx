@@ -260,6 +260,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
+  stub.myTasks = async () => ({ tasks: [{ project_code: "BANK-A", kind: "confirmation", ref_id: 1 }, { project_code: "BANK-A", kind: "selfeval", ref_id: 2, overdue: true }, { project_code: "GRID-B", kind: "confirmation", ref_id: 3 }, { project_code: "BANK-A", kind: "poison", ref_id: 4, blocked: true }] });
   const c = await render(
     <Routes><Route path="/project/:code" element={<><ProjectRail code="BANK-A" /><ProjectLayout /></>}><Route path="deliverables/:dcode" element={<p>交付件页</p>} /><Route path="n2-run" element={<p>现场页</p>} /></Route></Routes>,
     "/project/BANK-A/deliverables/D1");
@@ -269,7 +270,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目在“我的项目”页
   expect(rail.querySelector('a.rail-back[href="/projects"]')).toBeTruthy();  // 六期 A139：顶部固定“← 我的项目”
   expect(rail.querySelector(".pjt").textContent).toBe("标准 · 标准保护");   // issue 1223：咨询档 · 数据档
-  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱2");   // A188：与驾驶舱“本项目待办 N”同源（我的任务里本项目、本人可处理的件数）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   expect(rail.querySelector('[aria-label="交付链"]')).toBeNull();
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];

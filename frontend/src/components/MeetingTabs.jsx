@@ -6,6 +6,7 @@
 // #1146：中期汇报（发现逐条 接受 / 补证 / 改措辞）、方案评审（评审意见逐条处理）各有自己的回流接口，
 // 由 src 适配（MIDTERM / REVIEW），四页签与启动会同一套；结项汇报会、月度例会走 A103 通用接口（kind closing / monthly）。
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
@@ -466,7 +467,10 @@ function AddOpinion({ onAdd, targets = [] }) {
 export default function MeetingTabs({ code, kind, title, onChanged, src: given, strict = false }) {
   const [src] = useState(() => given || generic(kind));
   const [m, setM] = useState(undefined);       // undefined 加载中，null 还没开会
-  const [tab, setTab] = useState("live");
+  // A188（N-01）：页签进地址 ?tab=（切页签 push，同 useTab），任务卡“会后回流逾期”直达 ?tab=back
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "live";
+  const setTab = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("tab", k); return n; });
   const [pv, setPv] = useState(null);
   const [err, setErr] = useState("");
   const load = useCallback(async () => {

@@ -46,6 +46,12 @@ class Spec:
 
 KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈",
          "closing": "结项汇报会", "monthly": "月度例会"}   # onsite：A109 结束本场时直接建成已确认
+PAGES = {"kickoff": "n1-meet", "midterm": "n3-meet", "review": "n4-meet", "closing": "n5-meet", "monthly": "mm",
+         "onsite": "n2-run"}     # A188（N-01）：会议类别 → 工序会议页（54-v4），任务卡、本周会议、下次会议共用
+
+
+def page(kind: str) -> str:
+    return PAGES.get(kind, "plan")
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
               "G": "沟通机制", "H": "现场访谈",
               "K": "发现", "L": "新增章节", "M": "口径",     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈

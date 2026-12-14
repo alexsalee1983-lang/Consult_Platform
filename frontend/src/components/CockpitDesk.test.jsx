@@ -87,11 +87,12 @@ test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四�
 
 test("待你做件数与左栏待办数、全景总数同源；需求页已删，待确认的要求只算进驾驶舱件数、不点亮会议（issue 924）", async () => {
   stubAll();
+  stub.myTasks = async () => ({ tasks: [{ project_code: "BANK-A", kind: "confirmation", ref_id: 1 }, { project_code: "BANK-A", kind: "selfeval", ref_id: 2, overdue: true }, { project_code: "GRID-B", kind: "confirmation", ref_id: 3 }, { project_code: "BANK-A", kind: "poison", ref_id: 4, blocked: true }] });
   const c = await render(<><ProjectRail code="BANK-A" /><OutputPage code="BANK-A" /></>, "/project/BANK-A/n3-report");
   const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));
   expect([lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
   expect(lamps["n1-meet"]).not.toBe("y");
-  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱2");   // A188：左栏待办数只取我的任务（本项目、本人可处理）
 });
 
 test("输出页待你做：待签署来自全景签署节点；确认卡回全景抽屉办", async () => {
