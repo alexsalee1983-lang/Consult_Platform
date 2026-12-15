@@ -1,0 +1,211 @@
+/* ============================================================================
+   报告设计系统 v1 · 咨询交付件（差距分析报告、报告框架）共享样式
+   来源：通用模型生成 ｜ 状态：v1 待专家复核 ｜ 2026-12-15
+   - 客户文档用浅色版式；颜色只在本文件 :root 定义，页面与内联 SVG 只引用类名或变量，不写颜色值。
+   - 色值取自 frontend/src/theme.css 的纸面令牌（--paper*）与语义色，按印刷对比度加深。
+   - 一色一义：红=尚未符合 / 高风险；琥珀=部分符合 / 中风险；绿=基本符合 / 低风险；
+     紫=证据不足 / 待核；青=依据、目标值与导航结构；墨=现状值与正文。路线图阶段只用青色深浅，不借状态色。
+   - 不引用任何外网资源（字体、CDN、图片）；字体只用系统字体栈。
+   ========================================================================== */
+
+:root {
+  /* 纸面与墨色 */
+  --canvas: #e7e3da;          /* 屏幕预览底色（打印不出） */
+  --sheet: #ffffff;
+  --ink: #1d2127;             /* = theme --paper-tx */
+  --ink-2: #5a6270;           /* = theme --paper-tx2 */
+  --ink-3: #8a919c;
+  --rule: #dcd7cd;            /* = theme --paper-ln */
+  --rule-2: #ece8e0;
+  --paper-2: #faf9f6;  --zebra: #fcfbf9;
+  --th: #f1eee8;              /* 表头底，接近 theme --paper-th */
+  --band: #14202e;            /* 封面与章首色带（结构色，不表达状态） */
+  --band-tx: #f5f3ee;         /* = theme --paper */
+  --band-tx2: #c9d2dc;
+
+  /* 结构色：依据、目标、导航 */
+  --acc: #0e7490;             /* = theme --paper-ac */
+  --acc-2: #3d93a9;
+  --acc-3: #9cc9d4;
+  --acc-4: #e3f1f4;  --acc-5: #f7fbfc;
+
+  /* 语义色：符合性初判 / 风险等级（一色一义） */
+  --c-unmet: #c0353f;  --c-unmet-bg: #fbe9ea;
+  --c-partial: #b86e14; --c-partial-bg: #fcf1e1;
+  --c-met: #1f8a5b;    --c-met-bg: #e4f4ec;
+  --c-insuf: #6d55c4;  --c-insuf-bg: #efebfb;
+  --c-na: #8a919c;     --c-na-bg: #f0f0ee;
+  --c-cur: #33475b;           /* 现状值（雷达、柱） */
+
+  /* 字体与尺度 */
+  --cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --lat: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, var(--cjk);
+  --mono: "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --fs-body: 10.2pt; --fs-small: 8.4pt; --fs-h1: 22pt; --fs-h2: 13.5pt; --fs-h3: 11pt;
+  --pad-x: 18mm; --pad-y: 16mm;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--canvas); }
+body { margin: 0; padding: 12mm 0 20mm; font-family: var(--cjk); font-size: var(--fs-body); line-height: 1.68; color: var(--ink);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; font-feature-settings: "tnum" 1; }
+.num, .kpi .v, .score, td.n { font-family: var(--lat); font-variant-numeric: tabular-nums; }
+
+/* ---------- 纸张：每张固定 A4，构建时按内容自动分页（不溢出） ---------- */
+.sheet { width: 210mm; height: 297mm; margin: 0 auto 10mm; background: var(--sheet); padding: 13mm var(--pad-x) 0;
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.10); }
+.sheet > .run { flex: none; display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-small); color: var(--ink-3);
+  border-bottom: 0.5pt solid var(--rule); padding-bottom: 2.2mm; margin-bottom: 6mm; letter-spacing: .02em; }
+.sheet > .run b { color: var(--ink-2); font-weight: 600; }
+.sheet > .body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.sheet > .body > :last-child { margin-bottom: 0; }
+.sheet > .lock { flex: none; height: 15mm; font-size: 7.2pt; color: var(--ink-3); line-height: 1.45;
+  border-top: 0.5pt solid var(--rule); padding-top: 2mm; display: flex; gap: 4mm; justify-content: space-between; }
+.sheet > .lock span:first-child { flex: 1; }
+.sheet > .lock .pg { font-family: var(--lat); white-space: nowrap; color: var(--ink-2); }
+
+/* ---------- 封面 ---------- */
+.sheet.cover { padding: 0; }
+.cover .top { background: var(--band); color: var(--band-tx); padding: 22mm var(--pad-x) 18mm; flex: 0 0 auto; position: relative; }
+.cover .top::after { content: ""; position: absolute; left: var(--pad-x); bottom: 0; width: 28mm; height: 2.2mm; background: var(--acc-2); }
+.cover .kicker { font-size: 9pt; letter-spacing: .28em; color: var(--acc-3); text-transform: uppercase; }
+.cover h1 { font-size: 27pt; line-height: 1.28; margin: 9mm 0 5mm; font-weight: 700; letter-spacing: .01em; }
+.cover .sub { font-size: 12.5pt; color: var(--band-tx2); max-width: 150mm; }
+.cover .mid { flex: 1 1 auto; padding: 14mm var(--pad-x) 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; align-content: start; }
+.cover .art { grid-column: 1 / -1; }
+.cover .art svg { width: 100%; height: auto; display: block; }
+.cover dl { margin: 0; display: grid; grid-template-columns: 24mm 1fr; row-gap: 2.6mm; font-size: 9.6pt; }
+.cover dt { color: var(--ink-3); }
+.cover dd { margin: 0; font-weight: 600; }
+.cover .bottom { padding: 8mm var(--pad-x) 12mm; font-size: 7.8pt; color: var(--ink-3); border-top: 0.5pt solid var(--rule); margin: 0 var(--pad-x); padding-left: 0; padding-right: 0; }
+.chip { display: inline-block; font-size: 8pt; padding: .4mm 2.4mm; border-radius: 99px; border: 0.6pt solid currentColor; line-height: 1.6; white-space: nowrap; }
+.cover .chip { color: var(--acc-3); margin-right: 2mm; }
+
+/* ---------- 目录 ---------- */
+.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+.toc li { display: grid; grid-template-columns: 12mm auto 1fr 9mm; column-gap: 3mm; align-items: baseline; padding: 2.6mm 0; border-bottom: 0.5pt dashed var(--rule); }
+.toc li .no { font-family: var(--lat); font-weight: 700; color: var(--acc); font-size: 12pt; }
+.toc li .t { font-weight: 600; }
+.toc li .d { color: var(--ink-3); font-size: var(--fs-small); text-align: right; }
+.toc li .p { text-align: right; font-weight: 700; color: var(--ink-2); }
+.toc li.sub { grid-template-columns: 12mm 1fr; padding: 1.2mm 0; border: 0; color: var(--ink-2); font-size: 9pt; }
+
+/* ---------- 标题 ---------- */
+h1, h2, h3, h4 { line-height: 1.32; margin: 0; }
+.chap { display: grid; grid-template-columns: auto 1fr; gap: 5mm; align-items: end; margin: 0 0 6mm; padding-bottom: 4mm; border-bottom: 1.4pt solid var(--ink); }
+.chap .no { font-family: var(--lat); font-size: 34pt; font-weight: 800; color: var(--acc); line-height: .9; }
+.chap h1 { font-size: var(--fs-h1); font-weight: 700; }
+.chap .en { display: block; font-size: 8.2pt; color: var(--ink-3); letter-spacing: .2em; font-weight: 400; margin-top: 1mm; }
+h2 { font-size: var(--fs-h2); margin: 7mm 0 3mm; padding-left: 3mm; border-left: 1.6mm solid var(--acc); }
+h3 { font-size: var(--fs-h3); margin: 5mm 0 2mm; color: var(--ink); }
+h4 { font-size: 10pt; margin: 4mm 0 1.5mm; color: var(--ink-2); }
+p { margin: 0 0 2.6mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin: .6mm 0; }
+li::marker { color: var(--acc); }
+strong { font-weight: 700; }
+code { font-family: var(--mono); font-size: .88em; background: var(--th); padding: 0 1mm; border-radius: 1mm; }
+hr { border: 0; border-top: 0.5pt solid var(--rule); margin: 5mm 0; }
+
+/* ---------- 结论先行 ---------- */
+.lead { background: var(--acc-4); border-left: 1.6mm solid var(--acc); padding: 3.6mm 5mm; margin: 0 0 5mm; font-size: 10.6pt; }
+.lead p:last-child { margin: 0; }
+.lead strong:first-child { color: var(--acc); }
+.callout { border: 0.6pt solid var(--rule); background: var(--paper-2); padding: 3mm 4.5mm; margin: 3mm 0 4mm; font-size: 9.4pt; border-radius: 1.2mm; }
+.callout p:last-child { margin: 0; }
+.callout.warn { border-color: var(--c-unmet); background: var(--c-unmet-bg); }
+.callout.meta { font-size: 8.4pt; color: var(--ink-2); }
+
+/* ---------- KPI ---------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(38mm, 1fr)); gap: 3mm; margin: 2mm 0 5mm; }
+.kpi { border: 0.6pt solid var(--rule); border-top: 1.2mm solid var(--c-cur); padding: 3mm 3.5mm 3.2mm; border-radius: 0 0 1.2mm 1.2mm; background: var(--sheet); }
+.kpi .v { font-size: 20pt; font-weight: 700; line-height: 1.1; display: block; }
+.kpi .v small { font-size: 9pt; font-weight: 600; color: var(--ink-2); margin-left: .6mm; }
+.kpi .l { font-size: 8.6pt; font-weight: 600; display: block; margin-top: 1.2mm; }
+.kpi .d { font-size: 7.8pt; color: var(--ink-3); display: block; line-height: 1.45; margin-top: .8mm; }
+.kpi.unmet { border-top-color: var(--c-unmet); } .kpi.unmet .v { color: var(--c-unmet); }
+.kpi.partial { border-top-color: var(--c-partial); } .kpi.partial .v { color: var(--c-partial); }
+.kpi.met { border-top-color: var(--c-met); } .kpi.met .v { color: var(--c-met); }
+.kpi.insuf { border-top-color: var(--c-insuf); } .kpi.insuf .v { color: var(--c-insuf); }
+.kpi.acc { border-top-color: var(--acc); } .kpi.acc .v { color: var(--acc); }
+
+/* ---------- 表格 ---------- */
+.tw { margin: 2mm 0 4.5mm; }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; line-height: 1.5; table-layout: auto; }
+th { background: var(--th); text-align: left; font-weight: 700; padding: 1.8mm 2.2mm; border-bottom: 0.9pt solid var(--ink); white-space: nowrap; }
+td { padding: 1.7mm 2.2mm; border-bottom: 0.5pt solid var(--rule); vertical-align: top; word-break: break-word; }
+tr:nth-child(even) td { background: var(--zebra); }
+td.n, th.n { text-align: right; white-space: nowrap; }
+table.compact { font-size: 8.2pt; }
+.caption { font-size: 8.2pt; color: var(--ink-2); margin: 0 0 1.5mm; font-weight: 600; }
+
+/* 状态胶囊：符合性初判与风险等级共用一套语义色 */
+.pill { display: inline-block; padding: .1mm 2mm; border-radius: 99px; font-size: 7.8pt; font-weight: 700; white-space: nowrap; line-height: 1.65; }
+.pill.unmet { color: var(--c-unmet); background: var(--c-unmet-bg); }
+.pill.partial { color: var(--c-partial); background: var(--c-partial-bg); }
+.pill.met { color: var(--c-met); background: var(--c-met-bg); }
+.pill.insuf { color: var(--c-insuf); background: var(--c-insuf-bg); }
+.pill.na { color: var(--c-na); background: var(--c-na-bg); }
+.pill.acc { color: var(--acc); background: var(--acc-4); }
+.ev { font-family: var(--mono); font-size: 7.4pt; color: var(--acc); background: var(--acc-4); padding: 0 .8mm; border-radius: .8mm; white-space: nowrap; }
+.tbd { color: var(--c-insuf); font-weight: 700; }
+
+/* ---------- 图 ---------- */
+figure { margin: 3mm 0 5mm; padding: 0; break-inside: avoid; }
+figure svg { width: 100%; height: auto; display: block; overflow: visible; }
+figcaption { display: flex; justify-content: space-between; gap: 4mm; font-size: 8pt; color: var(--ink-2); border-top: 0.5pt solid var(--rule); margin-top: 2mm; padding-top: 1.4mm; }
+figcaption b { color: var(--ink); font-weight: 700; }
+figcaption span:last-child { color: var(--ink-3); text-align: right; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+.cols > * { min-width: 0; }
+.cols.w3 { grid-template-columns: 3fr 2fr; }
+.cols figcaption { flex-direction: column; gap: 0.6mm; } .cols figcaption span:last-child { text-align: left; }
+
+/* 内联 SVG 的颜色只经类名取变量 */
+svg text { font-family: var(--cjk); fill: var(--ink); }
+svg .t-num { font-family: var(--lat); }
+svg .t-2 { fill: var(--ink-2); } svg .t-3 { fill: var(--ink-3); } svg .t-w { fill: var(--sheet); } svg .t-acc { fill: var(--acc); }
+svg .t-b { font-weight: 700; }
+svg .grid { stroke: var(--rule); fill: none; stroke-width: .7; }
+svg .grid-2 { stroke: var(--rule-2); fill: none; stroke-width: .7; }
+svg .axis { stroke: var(--ink-3); stroke-width: .8; fill: none; }
+svg .f-unmet { fill: var(--c-unmet); } svg .f-partial { fill: var(--c-partial); } svg .f-met { fill: var(--c-met); }
+svg .f-insuf { fill: var(--c-insuf); } svg .f-na { fill: var(--c-na-bg); } svg .f-cur { fill: var(--c-cur); }
+svg .f-unmet-bg { fill: var(--c-unmet-bg); } svg .f-partial-bg { fill: var(--c-partial-bg); } svg .f-met-bg { fill: var(--c-met-bg); } svg .f-insuf-bg { fill: var(--c-insuf-bg); }
+svg .f-acc { fill: var(--acc); } svg .f-acc2 { fill: var(--acc-2); } svg .f-acc3 { fill: var(--acc-3); } svg .f-acc4 { fill: var(--acc-4); }
+svg .f-band { fill: var(--band); } svg .f-th { fill: var(--th); } svg .f-sheet { fill: var(--sheet); } svg .f-rule { fill: var(--rule); }
+svg .s-unmet { stroke: var(--c-unmet); } svg .s-partial { stroke: var(--c-partial); } svg .s-met { stroke: var(--c-met); }
+svg .s-insuf { stroke: var(--c-insuf); } svg .s-acc { stroke: var(--acc); } svg .s-cur { stroke: var(--c-cur); } svg .s-ink { stroke: var(--ink); }
+svg .s-sheet { stroke: var(--sheet); } svg .s-rule { stroke: var(--rule); }
+svg .cur-area { fill: var(--c-cur); fill-opacity: .16; stroke: var(--c-cur); stroke-width: 1.6; }
+svg .tgt-area { fill: none; stroke: var(--acc); stroke-width: 1.4; stroke-dasharray: 4 3; }
+svg .ind-area { fill: none; stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 1.5 2.5; }
+svg .dot-cur { fill: var(--c-cur); } svg .dot-tgt { fill: var(--acc); }
+
+/* ---------- 建议卡 ---------- */
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm; margin: 2mm 0 5mm; }
+.card { border: 0.6pt solid var(--rule); border-radius: 1.4mm; padding: 3.2mm 3.8mm; break-inside: avoid; background: var(--sheet); position: relative; }
+.card .id { font-family: var(--mono); font-size: 7.6pt; color: var(--acc); font-weight: 700; }
+.card h4 { margin: .6mm 0 1.6mm; color: var(--ink); font-size: 10pt; }
+.card p { font-size: 8.8pt; margin: 0 0 1.6mm; color: var(--ink-2); }
+.card .meta { display: flex; flex-wrap: wrap; gap: 1.2mm 3mm; font-size: 7.8pt; color: var(--ink-3); border-top: 0.5pt dashed var(--rule); padding-top: 1.6mm; }
+.card .meta b { color: var(--ink-2); font-weight: 600; }
+.card.p1 { border-left: 1.2mm solid var(--acc); } .card.p2 { border-left: 1.2mm solid var(--acc-2); } .card.p3 { border-left: 1.2mm solid var(--acc-3); }
+
+/* ---------- 模板说明专用（报告框架） ---------- */
+.spec { border: 0.6pt dashed var(--acc-2); background: var(--acc-5); border-radius: 1.2mm; padding: 3mm 4mm; margin: 2mm 0 4mm; font-size: 8.8pt; }
+.spec .tag { display: inline-block; font-size: 7.4pt; font-weight: 700; color: var(--acc); letter-spacing: .12em; margin-bottom: 1mm; }
+.var { font-family: var(--mono); font-size: .86em; color: var(--acc); background: var(--acc-4); padding: 0 .8mm; border-radius: .8mm; }
+.sample { border-left: 0.9mm solid var(--rule); padding: 1mm 0 1mm 3.5mm; color: var(--ink-2); font-size: 9.2pt; margin: 2mm 0 3mm; }
+
+/* ---------- 打印 ---------- */
+@page { size: A4; margin: 0; }
+@media print {
+  html, body { background: none; padding: 0; }
+  .sheet { margin: 0; box-shadow: none; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  tr, .kpi, .card, figure, .lead { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+.nw { white-space: nowrap; }
