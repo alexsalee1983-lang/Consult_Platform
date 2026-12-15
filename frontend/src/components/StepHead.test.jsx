@@ -89,7 +89,7 @@ test("取数失败不吞：页头和交付管理摘要都显示“没取到，�
   stub.intake = vi.fn(async () => ({}));
   stub.changeOrders = vi.fn(async () => ({}));
   c = await render(<MemoryRouter><DeliveryBrief code="BANK-A" /></MemoryRouter>);
-  expect(c.querySelector('[role="alert"]').textContent).toContain("计划与人日：这部分没取到");
+  expect(c.querySelector('[role="alert"]').textContent).toContain("计划：这部分没取到");
   await act(async () => { btn(c, "重试").click(); });
   expect(stub.pm).toHaveBeenCalledTimes(2);
 });
