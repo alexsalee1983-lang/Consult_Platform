@@ -62,7 +62,7 @@ export default function CockpitDesk({ code, seg, counts, queue, records, desk, o
         </details>
       )}
 
-      <Timeline code={code} title="项目动态" />
+      <Timeline key={code} code={code} title="项目动态" />
     </div>
   );
 }

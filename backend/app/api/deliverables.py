@@ -27,7 +27,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..agents.knowledge import product_code
 from ..core import audit
@@ -168,7 +168,9 @@ def _section(d: Deliverable, seq: int, version: int | None = None) -> SectionDet
                          author=v.author if v else "", agent_code=v.agent_code if v else "",
                          created_at=v.created_at if v else None, versions=metas,
                          blocks=provenance.for_review(v) if v else [],
-                         marks=timeline.section_marks(v.agent_code, v.sources, d.status == "signed") if v else {})
+                         marks=timeline.section_marks(
+                             v.agent_code, v.sources,
+                             timeline.signed_version(object_session(d), d, s.seq) == v.version) if v else {})
 
 
 class Score(BaseModel):

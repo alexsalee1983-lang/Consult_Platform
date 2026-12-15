@@ -1,10 +1,10 @@
 """六期 A197（#1441）：项目与对象“动态”时间线。
 
-- 不建表、不加迁移：数据只取审计记录（`audit_logs`，按 project_code），自动推进的规则名取审计 detail 的 `trigger`
+- 不建表：数据只取审计记录（`audit_logs`，按 project_code，迁移 0104 加 (project_code, id) 索引），自动推进的规则名取审计 detail 的 `trigger`
   （app/project/autoflow.py、stages.py 写入），没有 trigger 的自动动作按动作名查 RULES。
   工序 v2（PR #1473 第 9 条）落地后，全景字段修订记录与成员事件作为第二个来源并进来（见 SOURCES 说明），不另起事件表。
 - 每条自动推进写明规则名、原因与规则版本号（RULES 的 version；审计 detail 里带 `rule_version` 的以它为准）。
-- 只出“做了什么”：查看、导出、列表等只读动作和被拒绝、出错的记录不进时间线；Agent 内部的工具调用（tool.call）不上页面。
+- 只出“做了什么”：READ_ONLY 清单里的纯查看动作和被拒绝、出错的记录不进时间线（导出、打包照常上）；Agent 内部的工具调用（tool.call）不上页面。
 - 只返回白名单字段（时间、操作人显示名、动作中文名、对象编号、阶段起止、规则），审计 detail 的其余内容（ip、哈希、计数）不外露；
   审计本来不记原文，这里也不出原文。
 - 成员可见：接口用 project_for_member，非成员 404。
@@ -13,19 +13,19 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit_names
-from ..models import AuditLog, User
+from ..models import AuditLog, SignOff, User
 from ..services.automation_ledger import is_auto
 
 PLATFORM = "platform"
 MAX_LIMIT = 100
 SCAN_FACTOR = 4                       # 过滤掉只读动作后不够数时，单次最多多扫几倍，免得一页翻遍全表
+OBJ_SCAN_MAX = 5000                   # 按交付件过滤时 LIKE 只扫本项目最近这么多条（走 (project_code, id) 索引定下界），更早的翻下一页再扫
 
 # 产出标识代码（中文名与配色只在 frontend/src/outputMarks.json）
 SOURCE_AGENT, SOURCE_PLATFORM, SOURCE_HUMAN = "agent", "platform", "human"
@@ -57,7 +57,11 @@ RULES: dict[str, dict[str, str]] = {
                                     "why": "客户自评到期未交，平台按催办规则自动提醒"},
 }
 
-_READ_ONLY = re.compile(r"(^|_)(view|read|list|search|export|download|preview|get|open|query|pack|verify)(_|$)")
+# 只读动作显式清单（#1478）：不按词根猜——导出、打包、发起回流（*_export、*_pack、*_open）都是有意义的事件，照常上时间线。
+# 新增纯查看类审计动作时在这里登记；tests/test_timeline.py 核对清单里的动作都已登记中文名。
+READ_ONLY: frozenset[str] = frozenset({
+    "project.read", "project.deletion.view", "project.retro_preview", "kb.search", "audit.verify",
+})
 _HIDDEN = {"tool.call"}               # Agent 内部过程不上页面（负责人 11-27：界面只放人要做的事与结果）
 _DROP_RESULTS = {"blocked", "denied", "error", "rejected"}
 _SHOWN = ("deliverable", "section", "version", "from_phase", "to_phase", "kind", "revision")
@@ -66,8 +70,7 @@ _SHOWN = ("deliverable", "section", "version", "from_phase", "to_phase", "kind",
 
 
 def _visible(row: AuditLog) -> bool:
-    last = row.action.rsplit(".", 1)[-1]
-    return row.action not in _HIDDEN and row.result not in _DROP_RESULTS and not _READ_ONLY.search(last)
+    return row.action not in _HIDDEN and row.action not in READ_ONLY and row.result not in _DROP_RESULTS
 
 
 def _detail(row: AuditLog) -> dict[str, Any]:
@@ -109,32 +112,60 @@ def _item(row: AuditLog, names: dict[str, str]) -> dict[str, Any]:
 
 def timeline(db: Session, project_code: str, *, obj: str = "", before: int | None = None,
              limit: int = 30) -> dict[str, Any]:
-    """按时间倒序取一页动态；obj 给交付件编号时只出该对象的。next_before 为 None 表示没有更早的了。"""
+    """按时间倒序取一页动态；obj 给交付件编号时只出该对象的。next_before 为 None 表示没有更早的了。
+
+    多取一条可见记录判断是否还有更早的，末页不再给 next_before；本批扫满或按对象扫到下界时仍给 next_before 接着往下翻。
+    """
     limit = max(1, min(limit, MAX_LIMIT))
+    base = select(AuditLog.id).where(AuditLog.project_code == project_code)
+    if before:
+        base = base.where(AuditLog.id < before)
     q = select(AuditLog).where(AuditLog.project_code == project_code)
     if before:
         q = q.where(AuditLog.id < before)
-    if obj:   # 交付件编号只由字母数字组成，按 JSON 片段预筛，命中后再精确比对
+    floor: int | None = None
+    if obj:   # 交付件编号只由字母数字组成，按 JSON 片段预筛，命中后再精确比对；只扫最近 OBJ_SCAN_MAX 条
+        floor = db.scalar(base.order_by(AuditLog.id.desc()).offset(OBJ_SCAN_MAX - 1).limit(1))
+        if floor is not None:
+            q = q.where(AuditLog.id >= floor)
         q = q.where(AuditLog.detail.contains(f'"deliverable": "{obj}"'))
-    batch = limit * SCAN_FACTOR
+    batch = (limit + 1) * SCAN_FACTOR
     rows = list(db.scalars(q.order_by(AuditLog.id.desc()).limit(batch)))
     picked: list[AuditLog] = []
     last: int | None = None
     for r in rows:
-        last = r.id
         if _visible(r) and (not obj or _detail(r).get("deliverable") == obj):
+            if len(picked) == limit:          # 第 limit+1 条可见记录：确有更早的
+                return _page(db, picked, picked[-1].id)
             picked.append(r)
-            if len(picked) == limit:
-                break
-    more = len(picked) == limit or len(rows) == batch
+        last = r.id
+    if len(rows) == batch:                    # 本批扫满还没凑够，从扫到的位置接着翻
+        return _page(db, picked, last)
+    return _page(db, picked, floor)           # 窗口内扫完；按对象被下界截住时从下界接着翻，否则到底了
+
+
+def _page(db: Session, picked: list[AuditLog], next_before: int | None) -> dict[str, Any]:
     actors = {r.actor for r in picked if r.actor != PLATFORM}
     names = {u.username: u.display_name for u in db.scalars(select(User).where(User.username.in_(actors)))
              if u.display_name} if actors else {}
-    return {"items": [_item(r, names) for r in picked], "next_before": last if more else None}
+    return {"items": [_item(r, names) for r in picked], "next_before": next_before}
+
+
+def signed_version(db: Session, d: Any, seq: int) -> int | None:
+    """已签署交付件某章签署时的版本号（最近一次签署记录的快照）；未签署或无记录返回 None。"""
+    if d.status != "signed":
+        return None
+    v = db.scalar(select(SignOff.versions).where(SignOff.deliverable_id == d.id, SignOff.action == "sign")
+                  .order_by(SignOff.id.desc()).limit(1))
+    got = (v or {}).get(str(seq))
+    return int(got) if got is not None else None
 
 
 def section_marks(agent_code: str, sources: dict | None, signed: bool) -> dict[str, str]:
-    """章节当前版本的产出标识：来源（Agent / 人工）、依据（有引用且都核对得上）、待人确认（Agent 写的、交付件未签）。"""
+    """章节某一版本的产出标识：来源（Agent / 人工）、依据（有引用且都核对得上）、待人确认（Agent 写的、这一版未经签署）。
+
+    signed 只对“签署时那一版”为真（signed_version 比对），历史版本和签后草稿仍标待确认（#1478）。
+    """
     sources = sources or {}
     counts = sources.get("counts") or {}
     cited = counts.get("evidence", 0) + counts.get("knowledge", 0) > 0 and not sources.get("unresolved")
