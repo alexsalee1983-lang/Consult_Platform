@@ -1,7 +1,7 @@
 """脱敏检查 复查（agents/roles/sanitizer.md 第 1～4 步）：找规则漏掉的名称，判断组合推断风险，给结论。
 
 - 定位（六期 #1490）：去标识工具内的模型复查（入库第 3 步），sanitizer 不计入 9 个、名册外保留启用，
-  只经 agents/call.py 调用、不经工具层，不授权任何工具（迁移 0106）。
+  只经 agents/call.py 调用、不经工具层，不授权任何工具（迁移 0108）。
 - 只把**规则替换之后**的文本发给模型，并且只经模型网关（gateway.complete，含机密级检测、外部模型保护）。
 - 模型按 JSON 返回：residual_terms（漏网的名称，平台拿来自动替换，**不保存**）、combination_risks、
   manual_items、conclusion、risk_level。组合风险描述会再过一遍替换，避免把名称写进报告。

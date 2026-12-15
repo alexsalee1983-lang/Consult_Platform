@@ -1251,7 +1251,7 @@ def test_f2_confirmation_card_only_in_owner_my_tasks():
 
 def test_sanitizer_is_tool_internal_review_without_grants():
     """六期 #1490（审视建议 8）：脱敏审查是去标识工具内的模型复查（入库第 3 步），不在 9 个里、名册外保留启用，
-    只经 agents/call.py 被 kb/deid_agent.py 调用，不授权任何工具（迁移 0106 收回未使用的 kb.stage_write）。"""
+    只经 agents/call.py 被 kb/deid_agent.py 调用，不授权任何工具（迁移 0108 收回未使用的 kb.stage_write）。"""
     from app.agents import roster
     from app.kb import deid_agent
     from app.models import Agent, AgentToolGrant
