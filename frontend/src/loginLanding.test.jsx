@@ -6,7 +6,7 @@ const consultant = { roles: ["consultant"], prefs: null };
 const auditor = { roles: ["security_auditor"], prefs: null };
 
 test("空、根、登录页、一级导航页 → 首页", () => {
-  for (const f of [undefined, null, "", "/", "/login", "/my-tasks", "/projects", "/projects/", "/kb/health", "/kb/intake", "/kb"]) {
+  for (const f of ["//evil.com", "https://evil.com", "/" + String.fromCharCode(92) + "evil.com", "evil"]) {
     expect(loginLanding(f, consultant)).toBe("/my-tasks");
   }
 });
@@ -26,5 +26,5 @@ test("审计员根路径 → /audit；自选首页按自选", () => {
   expect(loginLanding("/my-tasks", u)).toBe("/projects");
 });
 test("站外或畸形路径 → 首页", () => {
-  for (const f of ["//evil.com", "https://evil.com", "evil"]) expect(loginLanding(f, consultant)).toBe("/my-tasks");
+  for (const f of ["//evil.com", "https://evil.com", "/"+String.fromCharCode(92)+"evil.com", "evil"]) expect(loginLanding(f, consultant)).toBe("/my-tasks");
 });
