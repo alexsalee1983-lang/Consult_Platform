@@ -8,7 +8,7 @@
 - md frontmatter 的 replaces 必须与 ALIASES 一致（tests/test_roster.py 校验），md 不写也以本表为准。
 - 降为工具层的（脱敏审查 → deid.check）和储备的（售前、带教）不在 9 个里，也不做别名。
 - 脱敏审查 sanitizer 是去标识工具内的模型复查（入库第 3 步，规则替换之后由 kb/deid_agent.py 经 agents/call.py
-  调用）：名册外保留启用，不授权任何工具（六期 #1490，迁移 0105 收回未使用的 kb.stage_write）。
+  调用）：名册外保留启用，不授权任何工具（六期 #1490，迁移 0106 收回未使用的 kb.stage_write）。
 """
 from __future__ import annotations
 
