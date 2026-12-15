@@ -11,6 +11,7 @@ from .api import (admin, agents, assist, audit, auth, cards, chat, conversations
                   tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, kb_health, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import cockpit   # 六期 A183 续（issue 1462）驾驶舱首屏聚合
+from .api import timeline as timeline_api   # 六期 A197（#1441）动态时间线
 from .api import settings_rules   # 六期 C2
 from .api import search as search_api   # 六期 #1432 全局搜索
 from .api import survey_prep as survey_prep_api   # 六期 A105
@@ -50,6 +51,7 @@ from .api import client_requests as client_requests_api   # #1237 G2
 from .api import client_files as client_files_api   # 六期 D10
 from .api import practice as practice_api   # 六期 #1251 练习项目
 from .api import client_errors as client_errors_api   # 六期 A184 前端错误上报
+from .api import notifications as notifications_api   # 六期 A198 通知中心与推送通道
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_settings
@@ -151,6 +153,7 @@ app.include_router(portfolio.router)
 app.include_router(indicators.router)
 app.include_router(panorama.router)
 app.include_router(cockpit.router)
+app.include_router(timeline_api.router)
 app.include_router(deletions.router)
 app.include_router(evidence.router)
 app.include_router(cards.router)
@@ -216,3 +219,4 @@ app.include_router(client_requests_api.router)
 app.include_router(client_files_api.router)
 app.include_router(practice_api.router)
 app.include_router(client_errors_api.router)
+app.include_router(notifications_api.router)

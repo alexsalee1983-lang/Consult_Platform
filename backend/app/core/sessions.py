@@ -140,8 +140,9 @@ def create(user_id: int, username: str) -> tuple[str, SessionData]:
     return token, data
 
 
-def load(token: str | None) -> SessionData | None:
-    """读取并续期会话；不存在、无操作超时或超过最长有效期时返回 None。"""
+def load(token: str | None, touch: bool = True) -> SessionData | None:
+    """读取并续期会话；不存在、无操作超时或超过最长有效期时返回 None。
+    touch=False 只读不续期（六期 A198：推送通道 /api/events 长连接与自动重连不算“有操作”，不能让开着的页面永不超时）。"""
     if not token:
         return None
     store = get_store()
@@ -152,7 +153,8 @@ def load(token: str | None) -> SessionData | None:
     if now() - data.created_at > get_settings().session_absolute_hours * 3600:
         store.delete(key)
         return None
-    store.touch(key, _idle_ttl())
+    if touch:
+        store.touch(key, _idle_ttl())
     return data
 
 

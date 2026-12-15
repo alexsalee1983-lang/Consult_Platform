@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     tasks_daily_quota: int = 20         # 对话带工具时用的模型；空为按 Agent 等级选（工具调用不稳的轻量模型可换掉）
     tasks_knowledge_cap: int = 20       # 五期 A84：每人知识任务卡按排序值只显示前 N 张，其余排队由平台按序派发
     tasks_expert_week_minutes: int = 960  # 六期 A97：知识专家每周可用工时上限（分钟；负责人 2026-12-06 定每周 16 小时），超出的知识卡排队
+    push_poll_seconds: float = 2.0      # 六期 A198：推送通道每个进程查一次变更快照的间隔（秒）；多进程各查各的，以库为准
+    push_heartbeat_seconds: float = 15.0  # 推送通道心跳（秒），同时复核会话是否还在
+    push_stream_seconds: float = 300.0  # 一条推送连接最长保持（秒），到时断开由浏览器自动重连
     tasks_store_ttl_seconds: int = 600  # 六期 A195：“我的任务”待办表兜底时长（秒），超过即重算；worker 也按它定时全量刷新
 
     # 向量服务（OpenAI 兼容 /embeddings），同样只经网关调用。决策记录 2026-11-08：公司模型平台的 embedding

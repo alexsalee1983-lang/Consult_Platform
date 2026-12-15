@@ -44,6 +44,9 @@ MATRIX = [
     # 驾驶舱首屏聚合（六期 A183 续）：同项目可见性，成员 200、非成员 404
     (("GET", "/api/projects/BANK-A/cockpit", None),     (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/cockpit", None),     (404, 404, 403, 403, 403)),
+    # 动态时间线（六期 A197）：同项目可见性，成员 200、非成员 404
+    (("GET", "/api/projects/BANK-A/timeline", None),    (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/timeline?deliverable=D1", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/agent-activity/knowledge", None),    (404, 404, 404, 404, 404)),
     (("POST", "/api/agent-activity/knowledge/jobs/999999/retry", None), (404, 404, 404, 404, 404)),
     (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),
@@ -89,6 +92,9 @@ MATRIX = [
     # 我的任务（三期 B17②）：业务角色可用；退回不在本人待办里的对象 404，无业务角色 403
     # 六期 #922：系统管理员也能看我的任务（只有“网关排队”卡），退回、全组、取舍仍 403
     (("GET", "/api/my-tasks", None),                    (200, 200, 200, 403, 403)),
+    # 六期 A198 通知中心：与我的任务同口径（业务角色、系统管理员）
+    (("GET", "/api/notifications", None),               (200, 200, 200, 403, 403)),
+    (("POST", "/api/notifications/read", {}),           (200, 200, 200, 403, 403)),
     # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     # 二轮渗透 R2-01：定位卡在谁那里只给业务角色；系统管理员、审计员、无角色 403（三权分立，不看知识侧待办标题）

@@ -60,6 +60,9 @@ PROTECTED = [
     ("GET", "/api/agent-md/BANK-A/versions/abc"),
     ("POST", "/api/agent-md/BANK-A/unpin"),
     ("GET", "/api/my-tasks"),
+    ("GET", "/api/notifications"),
+    ("POST", "/api/notifications/read"),
+    ("GET", "/api/events"),
     ("GET", "/api/my-tasks/group"),
     ("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1"),
     ("GET", "/api/my-tasks/meetings"),
@@ -77,6 +80,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/panorama"),
     ("GET", "/api/projects/BANK-A/cockpit"),   # 六期 A183 续驾驶舱首屏聚合
+    ("GET", "/api/projects/BANK-A/timeline"),   # 六期 A197 动态时间线
     ("POST", "/api/projects"),
     ("GET", "/api/catalog/products"),
     ("GET", "/api/confirmations"),

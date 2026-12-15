@@ -12,6 +12,7 @@ export const ICONS = {
   server: <><rect x="4" y="4" width="16" height="6" rx="1.5" /><rect x="4" y="14" width="16" height="6" rx="1.5" /><path d="M8 7h.01M8 17h.01" /></>, // 系统（分组）
   chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,                                                                         // 指标看板
   flag: <path d="M5 21V4M5 4h12l-2 4 2 4H5" />,                                                                                  // 质量事件
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,                         // 通知中心（六期 A198）
   layers: <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></>,                                                       // 知识运营
   audit: <><path d="M6 3h9l4 4v14H6z" /><path d="M9 10h6M9 14h3" /><circle cx="15" cy="16.5" r="2" /><path d="M16.5 18l1.5 1.5" /></>, // 审计日志（不用盾牌，免得与 Logo 撞形）
   console: <><rect x="3" y="4" width="18" height="14" rx="1.5" /><path d="M7 9l3 2.5L7 14M12 14h5M9 21h6" /></>,                // 平台管理

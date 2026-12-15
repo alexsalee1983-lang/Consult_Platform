@@ -408,6 +408,11 @@ export const api = {
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
   assessment: (code) => request(`/api/projects/${encodeURIComponent(code)}/assessment`),
   cockpit: prefetchCockpit,   // issue 1462：驾驶舱首屏聚合，只预取进共用表，不返回数据
+  // 六期 A197（#1441）：项目与对象动态时间线；deliverable 给编号只出该交付件的，before 取上一页 next_before
+  timeline: (code, { deliverable = "", before = null, limit = 30 } = {}) => {
+    const q = new URLSearchParams({ limit: String(limit), ...(deliverable ? { deliverable } : {}), ...(before ? { before: String(before) } : {}) });
+    return request(`/api/projects/${encodeURIComponent(code)}/timeline?${q}`);
+  },
   panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 多出“Agent 运行”一行
     request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
@@ -712,6 +717,8 @@ export const api = {
   // #1403：同页共用一次请求；{ brief: true } 只要条目与计数（不带卡内明细），左栏、抽屉、驾驶舱、返回条用
   myTasks: (o) => (o?.brief ? briefMyTasks() : request("/api/my-tasks")),
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
+  notifications: () => request("/api/notifications"),            // 六期 A198 通知中心：推送给本人的卡与未读数
+  readNotifications: (keys) => request("/api/notifications/read", { method: "POST", body: JSON.stringify(keys ? { keys } : {}) }),
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里
     request(`/api/my-tasks/locate?kind=${encodeURIComponent(kind)}&ref_id=${refId}`),

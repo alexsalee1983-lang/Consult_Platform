@@ -2,6 +2,7 @@
 // 资质边界段落由平台固定写入，Agent 起草的章节只进大纲。成稿后表单只读，之后在编辑器里改。
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
+import { JOBS, nextChange } from "../push.js";
 import { checkForm, emptyValues, joinRows, listCount, MAX_LIST_ITEMS, splitRows } from "../editor/form.js";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -95,8 +96,9 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
     setImp({ busy: true, msg: "合同已上传，正在抽取要点…", err: "" });
     try {
       await api.importContract(code, dcode, file);
-      for (let i = 0; i < 60 && alive.current; i++) {
-        if (i) await new Promise((r) => setTimeout(r, 3000));
+      const until = Date.now() + 180000;   // 最多等 3 分钟
+      for (let i = 0; Date.now() < until && alive.current; i++) {
+        if (i) await nextChange([JOBS]);   // 六期 A198：等任务有变化的推送再查（兜底 30 秒），替代 3 秒轮询
         const st = await api.contractImport(code, dcode);
         if (st.status === "failed") throw new Error(st.error || "抽取失败，可直接填表");
         if (st.status === "done") {

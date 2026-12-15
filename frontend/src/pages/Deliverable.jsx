@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
+import { onChange } from "../push.js";
 import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
@@ -17,6 +18,8 @@ import ClosingReport from "../components/ClosingReport.jsx";   // 六期 #1149 D
 import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
+import OutputMarks from "../components/OutputMarks.jsx";   // 六期 A197：Agent 产出统一标识
+import Timeline from "../components/Timeline.jsx";         // 六期 A197：对象动态时间线
 import { sectionMark, tocDot } from "../kbWritable.js";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
@@ -245,6 +248,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         <div className="sb wrap g8">
           <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
           {s.version > 0 && !s.agent_code && docClass && <span className="u-chip c-g">人工定稿</span>}
+          {s.version > 0 && s.agent_code && <OutputMarks marks={s.marks} />}
           {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
@@ -569,13 +573,12 @@ export default function Deliverable({ code, dcode }) {
     load();
   }, [code, dcode, load, loadForm, loadMembers]);
 
-  // 评审、修订、刷新在后台跑：进行中时每 3 秒刷新一次（过程不上页面，只为结果出来后“现在要你做”及时更新）
+  // 评审、修订、刷新在后台跑：进行中时有变化推送就刷新（六期 A198 单一推送通道，替代 3 秒轮询；过程不上页面，只为结果出来后“现在要你做”及时更新）
   const active = (so?.latest_review && ["queued", "running"].includes(so.latest_review.status)) || ["queued", "running"].includes(rv?.status)
     || ["queued", "running"].includes(rl?.refresh?.status);
   useEffect(() => {
     if (!active) return undefined;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return onChange(null, load);
   }, [active, load]);
 
   const precheck = useCallback((edition) => api.exportPrecheck(code, dcode, edition), [code, dcode]);   // 六期 #1277
@@ -719,6 +722,7 @@ export default function Deliverable({ code, dcode }) {
               {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
             </div>
           </details>
+          <Timeline key={`${code}/${dcode}`} code={code} deliverable={dcode} title="本交付件动态" />
         </div>
         <div className="mw0">
           {d.sections.length > 0 && !formOpen && (
