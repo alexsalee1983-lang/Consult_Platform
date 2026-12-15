@@ -762,8 +762,9 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
         exclude = generator_families(db, project, d, r.versions)
         res = _ask(db, user, project, doc, f"{INSTRUCTIONS}{review_issues.profile_block(level)}{body}", system, exclude)
         agent_issues, counts = res.data
-        used = (res.completion.prompt_tokens, res.completion.completion_tokens)
+        used = (0, 0)                                  # 只有升签级重评才有第一次调用的用量要累加
         if level == "review" and review_issues.self_check_failed(agent_issues):   # #1489：审级自检不过，升签级重评
+            used = (res.completion.prompt_tokens, res.completion.completion_tokens)
             level, escalated = "sign", True
             res = _ask(db, user, project, doc, f"{INSTRUCTIONS}{review_issues.profile_block(level)}{body}",
                        system, exclude)
@@ -785,8 +786,8 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
             report = (f"（增量评审：本轮只评改过的第 {'、'.join(sorted(changed, key=int))} 章，"
                       f"复核上轮问题 {len(recheck)} 条，沿用未改章节的问题 {len(carried)} 条。）\n\n{report}")[:INPUT_CHARS]
         meta = {"prompt_version": doc.version, "model": c.model[:64],
-                "prompt_tokens": c.prompt_tokens + (used[0] if escalated else 0),
-                "completion_tokens": c.completion_tokens + (used[1] if escalated else 0)}
+                "prompt_tokens": c.prompt_tokens + used[0],
+                "completion_tokens": c.completion_tokens + used[1]}
         if c.family:                                   # 配置了模型目录（G2）
             hetero = {"model": c.model[:64], "model_family": c.family, "degraded": c.degraded}
             if c.degraded:

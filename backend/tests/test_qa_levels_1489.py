@@ -113,6 +113,7 @@ def test_review_level_self_check_fail_escalates_to_sign(team, model, monkeypatch
     assert "已升签级" in rv["report"]
     a = _last_audit(code)
     assert a["level"] == "sign" and a["escalated"]
+    assert (a["prompt_tokens"], a["completion_tokens"]) == (200, 100)   # 两次调用都计
     assert len(quality.challenges(rv["report"])) == 2
 
 
@@ -125,6 +126,7 @@ def test_review_level_program_check_fail_escalates(team, model, monkeypatch):  #
     assert "签级" in _task(model.requests[-1]) and len(model.requests) == 1
     a = _last_audit(code)
     assert a["level"] == "sign" and a["escalated"]
+    assert (a["prompt_tokens"], a["completion_tokens"]) == (100, 50)    # 只调一次，不重复计
 
 
 REVIEW_WITH_CHALLENGES = LIGHT_OK + CHALLENGES
