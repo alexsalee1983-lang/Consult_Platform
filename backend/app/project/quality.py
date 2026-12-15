@@ -81,6 +81,7 @@ ACTIVE = ("queued", "running")
 INPUT_CHARS = 40000
 MAX_ISSUES = 100
 MAX_COMMENT = 2000
+MAX_CHALLENGES = 10
 MIN_WAIVE_REASON = 10  # 驳回阻断是接受风险的决定，理由不能用“ok”之类打发（去掉空白后计字数）
 SEVERITIES = ("阻断", "重要", "建议")
 CONCLUSIONS = {"pass": "通过", "revise": "修改后通过", "fail": "不通过"}
@@ -105,7 +106,7 @@ INSTRUCTIONS = (
     "输出格式（平台据此解析，必须遵守）：\n"
     "1. 第一部分“# 评审意见”，写“评审结论：通过 / 修改后通过 / 不通过”和“统计：阻断 X 项，重要 X 项，建议 X 项”。\n"
     "2. 问题清单用 Markdown 表格，列依次为：# | 位置 | 维度 | 严重度 | 问题 | 修改建议；严重度只能写 阻断、重要、建议。\n"
-    "3. 然后是挑战预判表（挑战者角色 | 可能的问题 | 当前稿件能否应对 | 建议补充），列出最可能的 5 个。\n"
+    "3. 评审深度、是否出挑战清单，按下面的“评审档案”（审阅分级）。\n"
     "4. 问题描述只写位置和问题，不要大段照抄正文；只写客户代号，不写客户真实名称、人名、口令、IP 等机密级内容。"
 )
 
@@ -271,7 +272,8 @@ def gate(db: Session, d: Deliverable) -> Gate:
     reasons.extend(freeze.reasons(db, d))
     r = latest_done_review(db, d)
     if r is None:
-        reasons.append("还没有完成的质量评审")
+        if review_profile(db, d.project, d) not in review_issues.NOT_REVIEWED:   # #1489：看级、免级不设评审门
+            reasons.append("还没有完成的质量评审")
     else:
         if r.revision != d.revision:
             reasons.append(f"质量评审针对 v{r.revision}，交付件已改到 v{d.revision}，请重新评审")
@@ -308,6 +310,10 @@ def request_review(db: Session, user: User, project: Project, d: Deliverable, tr
         _refuse(db, user, project, d, action, "signed", 409, f"{d.code} 已签署，不再评审")
     if not any(s.current_version for s in d.sections):
         _refuse(db, user, project, d, action, "empty", 409, f"{d.code} 还没有正文，不能评审")
+    level = review_profile(db, project, d)
+    if level in review_issues.NOT_REVIEWED:          # #1489：看级用前过目、免级程序生成
+        _refuse(db, user, project, d, action, f"level:{level}", 409,
+                f"{d.code} 属{review_issues.LEVELS[level]}级材料，不评审（看级用前过目，免级出异常才出卡）")
     active = db.scalar(select(QualityReview.id).where(QualityReview.deliverable_id == d.id,
                                                       QualityReview.status.in_(ACTIVE)))
     if active is not None:
@@ -528,11 +534,32 @@ def project_gates(db: Session, project: Project) -> list[dict] | None:
 
 
 def review_profile(db: Session, project: Project, d: Deliverable) -> str:
-    """本交付件的评审档案（A13）；快照读不出来按 full。"""
+    """本交付件的审阅级（A13 档案，#1489 四级 sign / review / glance / exempt）；快照读不出来按签。"""
     try:
         return review_issues.profile_of(configs.snapshot(db, project), d.code)
     except config.CatalogError:
-        return "full"
+        return "sign"
+
+
+_CHALLENGE_HEAD = re.compile(r"^#+\s*(?:挑战清单|客户可能的挑战|挑战预判)")
+
+
+def challenges(report: str) -> list[dict]:
+    """从签级评审意见里取挑战清单（#1489；旧评审意见的“客户可能的挑战 / 挑战预判”标题也认）。
+    预判问答以它为输入，由报告与客户沟通 Agent 执笔（app/project/slides_qa.py）。"""
+    out: list[dict] = []
+    inside = False
+    for line in (report or "").splitlines():
+        if line.lstrip().startswith("#"):
+            inside = bool(_CHALLENGE_HEAD.match(line.strip()))
+            continue
+        if not inside or not line.lstrip().startswith("|"):
+            continue
+        cells = _cells(line)
+        if len(cells) < 4 or not cells[1] or set(cells[0]) <= set("-: ") or cells[1] == "可能的问题":
+            continue
+        out.append({"role": cells[0], "question": cells[1], "coverage": cells[2], "supplement": cells[3]})
+    return out[:MAX_CHALLENGES]
 
 
 # ---- 质量评审：解析 Agent 输出 ----
@@ -668,6 +695,31 @@ def generator_families(db: Session, project: Project, d: Deliverable, versions: 
     return model_catalog.families_of(models) | recorded
 
 
+def _ask(db: Session, user: User, project: Project, doc, message: str, system: str,
+         exclude: set[str]) -> call.Result:
+    """调评审 Agent 一次（经 agents/call.py → 网关）；审级自检不过升签级时再调一次（#1489）。"""
+    try:
+        res = call.call(db, AGENT, message, actor=user.username, doc=doc, project=project, system=system,
+                        level=doc.level, parse=_parse_review_strict, role="review", exclude_families=exclude)
+    except gateway.BlockedError as e:
+        raise ReviewFailed("输入命中机密级内容，未发往模型") from e
+    except gateway.ExternalModelForbidden as e:
+        raise ReviewFailed("当前配置不允许把本项目发往外部模型") from e
+    except gateway.GatewayError as e:
+        db.commit()
+        raise ReviewRetry(f"模型暂不可用（{e}）") from e   # 网关原因只有异常类型或 HTTP 状态码
+    except call.OutputInvalid as e:
+        db.commit()
+        raise ReviewRetry("评审输出格式不对") from e
+    db.commit()
+    c = res.completion
+    if c.demo:
+        raise ReviewFailed("未配置大模型，不能做质量评审")
+    if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+        raise ReviewFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
+    return res
+
+
 def _execute(db: Session, user: User, project: Project, d: Deliverable, r: QualityReview) -> None:
     issues, confidential = rule_issues(d, r.versions, evidence_svc.withdrawn_codes(db, project),
                                        strict=project.tier == "strict",
@@ -685,6 +737,9 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
     report, counts, downgraded, capped, incremental = "", {s: 0 for s in SEVERITIES}, 0, 0, {}
     meta: dict = {}
     hetero: dict = {}
+    level, escalated = review_issues.level_of(profile), False
+    if level == "review" and review_issues.self_check_failed(issues):   # #1489：程序判的资质用语、机密级不过，升签级
+        level, escalated = "sign", True
     if confidential:
         report = "（交付件正文命中机密级检测，未发往模型评审。请先处理阻断项，再重新评审。）"
     else:
@@ -699,36 +754,27 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
                                               {str(s.seq): s.title for s in d.sections})
         text = _text_for_review(d, r.versions, plan[0] if plan else None)
         kb_block, _ = knowledge.retrieve(db, user, AGENT, project, f"{d.title} 质量评审 依据 {text[:200]}")
-        message = f"{INSTRUCTIONS}{review_issues.profile_block(profile)}\n\n# 交付件 {d.code} {d.title}（修订 v{r.revision}）\n\n{text}"
-        message += customizations.checklist_block(db, project, d.code)   # 四期 A30
+        body = f"\n\n# 交付件 {d.code} {d.title}（修订 v{r.revision}）\n\n{text}"
+        body += customizations.checklist_block(db, project, d.code)   # 四期 A30
         if plan:
-            message += review_issues.recheck_block(plan[1])
-        try:
-            res = call.call(db, AGENT, message, actor=user.username, doc=doc, project=project,
-                            system=runtime.system_prompt(doc, card, kb_block), level=doc.level,
-                            parse=_parse_review_strict, role="review",
-                            exclude_families=generator_families(db, project, d, r.versions))
-        except gateway.BlockedError as e:
-            raise ReviewFailed("输入命中机密级内容，未发往模型") from e
-        except gateway.ExternalModelForbidden as e:
-            raise ReviewFailed("当前配置不允许把本项目发往外部模型") from e
-        except gateway.GatewayError as e:
-            db.commit()
-            raise ReviewRetry(f"模型暂不可用（{e}）") from e   # 网关原因只有异常类型或 HTTP 状态码
-        except call.OutputInvalid as e:
-            db.commit()
-            raise ReviewRetry("评审输出格式不对") from e
-        db.commit()
-        c = res.completion
-        if c.demo:
-            raise ReviewFailed("未配置大模型，不能做质量评审")
-        if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
-            raise ReviewFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
+            body += review_issues.recheck_block(plan[1])
+        system = runtime.system_prompt(doc, card, kb_block)
+        exclude = generator_families(db, project, d, r.versions)
+        res = _ask(db, user, project, doc, f"{INSTRUCTIONS}{review_issues.profile_block(level)}{body}", system, exclude)
         agent_issues, counts = res.data
+        used = (res.completion.prompt_tokens, res.completion.completion_tokens)
+        if level == "review" and review_issues.self_check_failed(agent_issues):   # #1489：审级自检不过，升签级重评
+            level, escalated = "sign", True
+            res = _ask(db, user, project, doc, f"{INSTRUCTIONS}{review_issues.profile_block(level)}{body}",
+                       system, exclude)
+            agent_issues, counts = res.data
+        c = res.completion
         downgraded = review_issues.apply_closed_categories(agent_issues, counts)
-        capped = review_issues.apply_profile(agent_issues, counts, profile)     # 按交付件评审档案（A13）
+        capped = review_issues.apply_profile(agent_issues, counts, level)     # 按审阅级（A13 档案，#1489）
         issues += agent_issues
         report = c.text[:INPUT_CHARS]
+        if escalated:
+            report = f"（审级自检不过，已升签级全维度评审。）\n\n{report}"[:INPUT_CHARS]
         if plan:                                   # 增量评审：未改章节的上轮问题原样沿用（A13②）
             changed, recheck, carried = plan
             for i in carried:
@@ -739,7 +785,8 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
             report = (f"（增量评审：本轮只评改过的第 {'、'.join(sorted(changed, key=int))} 章，"
                       f"复核上轮问题 {len(recheck)} 条，沿用未改章节的问题 {len(carried)} 条。）\n\n{report}")[:INPUT_CHARS]
         meta = {"prompt_version": doc.version, "model": c.model[:64],
-                "prompt_tokens": c.prompt_tokens, "completion_tokens": c.completion_tokens}
+                "prompt_tokens": c.prompt_tokens + (used[0] if escalated else 0),
+                "completion_tokens": c.completion_tokens + (used[1] if escalated else 0)}
         if c.family:                                   # 配置了模型目录（G2）
             hetero = {"model": c.model[:64], "model_family": c.family, "degraded": c.degraded}
             if c.degraded:
@@ -764,6 +811,7 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
                  deliverable=d.code, review_id=r.id, revision=r.revision, conclusion=r.conclusion,
                  blocking=blocking, major=major, minor=minor, rule_issues=sum(rule_counts.values()),
                  downgraded=downgraded, profile=profile, profile_capped=capped, calibrated=calibrated,
+                 level=level, escalated=escalated,
                  **{f"incremental_{k}": v for k, v in incremental.items()},
                  **{f"issues_{k}": v for k, v in ledger.items()},
                  length=len(report), prompt_tokens=r.prompt_tokens, completion_tokens=r.completion_tokens,
