@@ -1,17 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { Navigate, useLocation } from "react-router";
-import { hasBusinessRole, isAuditor, isSysAdmin, useAuth } from "../auth.jsx";
+import { loginLanding, useAuth } from "../auth.jsx";
 import { usePageTitle } from "../components/kit.jsx";
 import { LogoMark, Wordmark } from "../components/Logo.jsx";
-
-// 登录前想去的页面，新登录的账号有权限才回去，否则去首页（同一浏览器换了不同角色的账号时）
-function allowed(path, user) {
-  if (path.startsWith("/audit")) return isAuditor(user);
-  if (path.startsWith("/admin")) return isSysAdmin(user);
-  if (/^\/(projects|project\/|chat\/|kb\/)/.test(path)) return hasBusinessRole(user);
-  return true;
-}
 
 // 六期 A179（设计稿 55-v3 B 页签）：登录页按品牌页重做——一句主标语、一行副标语、三个短标签；Logo 逐笔画出，
 // 背后知识节点网络缓慢漂移、单点信标蓝光晕，表单获得焦点时卡片泛光。减少动效时不播任何动画，直接显示终态。
@@ -81,12 +73,11 @@ export default function Login() {
   const [still] = useState(prefersReducedMotion);
   const net = useMemo(() => buildNet(), []);
 
-  // 只接受站内路径，防止跳转到外部地址
-  const from = typeof location.state?.from === "string" && location.state.from.startsWith("/") &&
-    !location.state.from.startsWith("//") ? location.state.from : "/";
+  // 落点：正常登录进首页，链接进来（有权限）回原页面；只接受站内路径，见 loginLanding
+  const from = location.state?.from;
 
   // 登录成功后 status 变为 authed，在这里跳转
-  if (status === "authed") return <Navigate to={allowed(from, user) ? from : "/"} replace />;
+  if (status === "authed") return <Navigate to={loginLanding(from, user)} replace />;
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: k === "totp" ? e.target.value.replace(/\D/g, "").slice(0, 6) : e.target.value }));
 
