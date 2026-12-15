@@ -9,7 +9,7 @@ replaces: [consultant-lead, delivery-pm]
 knowledge_access:
   read: [L1 方法论、客户管理工具与质量门禁, L2 工作分解与排期模板, L3, L4, L5 已发布区]
   write: []
-tools: [知识检索, 读项目区, 控制映射查询, 文档生成, 转交 Agent]
+tools: [知识检索, 读项目区, 控制映射查询, 文档生成, 转交 Agent, 建议回流去向, 导入归类]
 depends_on: [01_公共规范.md]
 handoff_to: [research-interview, compliance-basis, solution-designer, policy-drafter, report-writer, qa-reviewer]
 ---
