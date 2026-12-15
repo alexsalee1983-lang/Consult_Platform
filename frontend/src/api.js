@@ -1062,6 +1062,13 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/profile${dcode ? `?deliverable=${encodeURIComponent(dcode)}` : ""}`),
   saveProjectProfile: (code, values) =>
     request(`/api/projects/${encodeURIComponent(code)}/profile`, { method: "PUT", body: JSON.stringify({ values }) }),
+  // 六期 工序 v2 项目全景（issue 1499）：改一项带 If-Match 修订号，冲突 409
+  projectFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/facts`),
+  saveFact: (code, key, body, revision) =>
+    request(`/api/projects/${encodeURIComponent(code)}/facts/${encodeURIComponent(key)}`,
+      { method: "PUT", body: JSON.stringify(body), headers: { "If-Match": String(revision) } }),
+  factRevisions: (code, key) =>
+    request(`/api/projects/${encodeURIComponent(code)}/facts/${encodeURIComponent(key)}/revisions`),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),

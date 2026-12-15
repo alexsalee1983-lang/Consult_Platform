@@ -17,7 +17,7 @@ PREFIXES: list[tuple[str, str]] = [
     ("d2.", "D2 依据清单"), ("d3.", "D3 事实表"), ("d4.", "D4 差距分析"), ("f4.", "经验萃取"),
     ("plan.", "计划"), ("gap.", "差距判断"), ("analysis.", "分析"), ("tradeoff.", "取舍建议"),
     ("acceptance.", "验收"), ("kickoff_pack.", "启动包"), ("slides_qa.", "汇报材料"), ("outputs.", "阶段产出"), ("post_interview.", "访谈后补问"),
-    ("conversation.", "顾问对话"), ("chat.", "顾问对话"), ("profile.", "个人设置"), ("storage.", "对象存储"),
+    ("conversation.", "顾问对话"), ("chat.", "顾问对话"), ("profile.", "个人设置"), ("facts.", "项目全景"), ("storage.", "对象存储"),
     ("b46.", "静默萃取"), ("b49.", "专家补经验"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
     ("template.", "交付件模板"),
 ]
@@ -158,6 +158,7 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
+    "facts.save": "修改项目全景",
     "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.authorization.record": "登记授权书", "project.authorization.verify": "核验授权书",
