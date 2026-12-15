@@ -2,8 +2,8 @@
 <!--
   60 · 全平台规划设计演示 v7（演示稿）
   日期：2026-12-15（v6 留作历史：60-全平台规划设计演示-v6.html）
-  v7 相对 v6：12-15 决定——Agent 分工（只在 平台管理›Agent 运行 看结果）、模板刷新（公司模板 新版候选与产品模板包 SOC / IRE、版本与审批、交付件“有新版”与按新版重套）、
-        严格保护五步与不回流（GRID-B › 严格保护）、保留期结项后 6 个月、调研材料由程序组装、延期两方案由程序算。
+  v7 相对 v6：12-15 决定——Agent 分工（只在 指标看板 › Agent 运行结果 看结果）、模板刷新（公司模板 新版候选与产品模板包 SOC / IRE、版本与审批、交付件“有新版”与按新版重套）、
+        严格保护五步与不回流（GRID-B › 严格保护）、保留期结项后 6 个月、调研包由程序组装、延期两方案由程序算。
   对应文档：docs/平台整体设计总成.md v3.2（第二、三、四、五、九、十节与附录 B）；工序作业页面沿用 59-工序作业页面-v2.html（工序页 section 保留 p59 前缀）。
   取代：design/screens/54-全平台规划设计演示-v4.html（54 只作对照，不再更新）。
   风格基线：design/screens/57-首页与品牌-v3.html（CSS 变量、字体、卡片、图表画法照抄；颜色只用 :root 令牌，对应 frontend/src/theme.css）。
@@ -638,6 +638,8 @@ body.gb #v5P .ri[data-go]:not([data-go="p59-overview"]):not([data-go="p59-collec
 body:not(.gb) .v5-gbonly { display: none !important; }
 .pk-doc { background: var(--paper); color: var(--paper-tx); border-radius: 8px; padding: 14px 16px; }
 .pk-doc h4 { margin: 0 0 6px; color: var(--paper-tx); }
+.pk-doc .u-tbl td, .pk-doc .u-tbl th { color: var(--paper-tx); border-color: var(--paper-ln); background: transparent; }
+.pk-doc .u-tbl th { color: var(--paper-tx2); background: var(--paper-th); }
 .pk-doc .pk-k { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .pk-doc .pk-k div { border: 1px solid var(--paper-ln); border-radius: 6px; padding: 6px 8px; }
 .pk-doc .pk-k b { display: block; font-size: 18px; color: var(--paper-ac); }
@@ -853,8 +855,8 @@ body:not(.gb) .v5-gbonly { display: none !important; }
 <!-- ==================== 调研 · 调研准备（工作台） ==================== -->
 <section class="page" data-page="p59-survey-prep">
   <div class="nh"></div>
-  <div class="pnl rise"><div class="hd"><h3>调研材料流水线</h3><span class="more">程序依据 项目全景（范围、干系人、周期）和产品基线组装；你只处理“审”级差异</span><a class="lnk" data-go="p59-sources" style="margin-left:12px">信息源地图 →</a></div><div class="bd">
-    <svg class="ch" viewBox="0 0 980 100" data-ch="steps" data-d='{"steps":[["来源","done","启动会回流 · 部门 6+1"],["生成","done","调研材料 6 件 · 12-03"],["审阅","done","问卷差异 3 题 · 12-04"],["发放","done","问卷 7 份 · 12-04 / 12-10"],["回收","done","7/7 已回（陪填 1）"]]}'></svg></div></div>
+  <div class="pnl rise"><div class="hd"><h3>调研包流水线</h3><span class="more">程序依据 项目全景（范围、干系人、周期）和产品基线组装；你只处理“审”级差异</span><a class="lnk" data-go="p59-sources" style="margin-left:12px">信息源地图 →</a></div><div class="bd">
+    <svg class="ch" viewBox="0 0 980 100" data-ch="steps" data-d='{"steps":[["来源","done","启动会回流 · 部门 6+1"],["生成","done","调研包 6 件 · 12-03"],["审阅","done","问卷差异 3 题 · 12-04"],["发放","done","问卷 7 份 · 12-04 / 12-10"],["回收","done","7/7 已回（陪填 1）"]]}'></svg></div></div>
   <div class="mt" style="display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start">
     <div class="pnl rise" style="padding:14px 18px">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px"><span class="cap">控制项 × 部门矩阵 · 点格子切换 主责 / 印证 / 空</span>
@@ -1285,11 +1287,11 @@ body:not(.gb) .v5-gbonly { display: none !important; }
     <div class="note mt">四个入口：公司模板（本页，版本与审批）· 产品与模块配置（问卷、资料清单、观察清单等产品基线）· 项目 交付设置 › 对外格式（客户自己的模板，随项目删除）· 投料箱只收知识，误投的模板识别后转“模板候选”到本页审核。</div>
   </div></div>
   <div class="mt" style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start">
-    <div class="pnl rise"><div class="hd"><h3>产品模板包</h3><span class="more">v1 首稿由统筹主导，之后按候选流程迭代</span></div><div class="bd"><table class="u-tbl"><tr><th>产品</th><th>文件</th><th>签 · 审 · 看</th><th>示例项目</th><th>版本</th><th></th></tr>
+    <div class="pnl rise"><div class="hd"><h3>产品模板包</h3><span class="more">SOC、IRE 于 12-15 作为 v1 生效（统筹首稿，待专家复核）；新立项默认套 v1，之后按候选流程迭代</span></div><div class="bd"><table class="u-tbl"><tr><th>产品</th><th>文件</th><th>签 · 审 · 看</th><th>示例项目</th><th>版本</th><th></th></tr>
       <tr><td class="k">DSM 数据安全管理体系</td><td>41 项 · 基线样例</td><td>10 · 15 · 10</td><td>BANK-A</td><td><span class="u-chip g">v1 · 生效</span></td><td><button class="u-btn sm" onclick="p59Pack('DSM')">预览</button></td></tr>
-      <tr class="mi"><td class="k">SOC 运营体系设计</td><td>6 份 + 示例报告</td><td>2 · 2 · 3</td><td>BANK-A</td><td><span class="u-chip a">v1 · 待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack('SOC')">预览</button></td></tr>
-      <tr class="mi"><td class="k">IRE 事件后评估与整改</td><td>6 份 + 示例报告</td><td>2 · 2 · 3</td><td>MFG-C</td><td><span class="u-chip a">v1 · 待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack('IRE')">预览</button></td></tr>
-    </table><div class="note mt">每包：产品说明 · 评分模型 · 自评问卷 · 访谈提纲 · 现场观察与资料清单 · 报告框架与汇报大纲；示例报告只用虚拟客户，内容为差距分析与整改建议。</div></div></div>
+      <tr><td class="k">SOC 运营体系设计</td><td>6 份 + 示例报告</td><td>2 · 2 · 3</td><td>BANK-A</td><td><span class="u-chip g">已生效 v1</span> <span class="u-chip a">待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack('SOC')">预览</button></td></tr>
+      <tr><td class="k">IRE 事件后评估与整改</td><td>6 份 + 示例报告</td><td>2 · 2 · 3</td><td>MFG-C</td><td><span class="u-chip g">已生效 v1</span> <span class="u-chip a">待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack('IRE')">预览</button></td></tr>
+    </table><div class="note mt">每包：产品说明 · 评分模型 · 自评问卷 · 访谈提纲 · 现场观察与资料清单 · 报告框架与汇报大纲；示例报告只用虚拟客户，内容为差距分析与整改建议。“待专家复核”不挡使用：复核意见按新版候选流程进 v1.1。</div></div></div>
     <div class="pnl rise"><div class="hd"><h3>新版候选 · 4 种触发</h3><a class="lnk" data-go="rules-ver" style="margin-left:auto">去 版本与审批 →</a></div><div class="bd">
       <svg class="ch" viewBox="0 0 460 150" data-ch="hbar" data-d='{"max":4,"rows":[["依据变了",1,"var(--cyan)"],["项目里改过（移交候选）",1,"var(--amber)"],["复盘沉淀",1,"var(--ok)"],["主动上传",1,"var(--tx3)"]]}'></svg>
       <div class="chartnote"><b>结论：</b>本周 4 条候选待审，其中 1 条含版式变更，需知识专家认可；GRID-B 为严格保护，不产生候选。</div></div></div>
@@ -1350,7 +1352,7 @@ body:not(.gb) .v5-gbonly { display: none !important; }
 
 <!-- ==================== 我的项目 · 项目列表 ==================== -->
 <section class="page" data-page="projects">
-  <div class="nh"><div class="r1"><span class="crumbs">我的项目</span><h1>项目列表</h1><div class="acts"><button class="u-btn sm" data-toast="保存当前筛选为视图，地址可复制">保存视图</button><button class="u-btn sm pri" data-toast="新建项目：上传合同包后 Agent 抽取项目全景 9 维度">新建项目</button></div></div></div>
+  <div class="nh"><div class="r1"><span class="crumbs">我的项目</span><h1>项目列表</h1><div class="acts"><button class="u-btn sm" data-toast="保存当前筛选为视图，地址可复制">保存视图</button><button class="u-btn sm pri" onclick="p59NewProj()">新建项目</button></div></div></div>
   <div class="v5tabs"><button class="on" data-go="projects">项目列表</button><button data-go="portfolio" data-r="ld">项目总览</button><button data-go="deletions" data-r="ld">资料删除</button></div>
   <div class="pnl rise" data-r="gw pm"><div class="hd"><h3>本周客户会</h3><span class="more">只列你参加的</span></div><div class="bd"><div class="wkmtg">
     <div data-r="gw" data-go="p59-onsite" style="cursor:pointer"><b>01-11 周一 10:00</b>GRID-B · 现场第 6 场 <span class="u-chip v" style="height:18px">严格保护</span></div>
@@ -1492,7 +1494,7 @@ body:not(.gb) .v5-gbonly { display: none !important; }
       <tr><td class="k">事实清单</td><td>事实确认表</td><td>v2.0</td><td><span class="u-chip g">已外发 · 不动</span></td></tr>
       <tr><td class="k">授权与告知书</td><td>授权与告知书</td><td>v1.3</td><td><span class="u-chip g">已签回 · 不动</span></td></tr>
     </table><div class="note mt">公司模板升版不会自动替换；客户模板不受影响。</div></div></div>
-    <div class="pnl rise"><div class="hd"><h3>模板与样例</h3><a class="lnk" data-go="p59-templates" style="margin-left:auto">公司模板 →</a></div><div class="bd"><div class="kv"><span>本产品</span><span>DSM 数据安全管理体系 · 模板包 v1</span><span>签 · 审 · 看</span><span>10 · 15 · 10</span><span>示例</span><span>BANK-A 基线样例（虚拟）</span></div><div class="row mt"><button class="u-btn sm" onclick="p59Pack('DSM')">预览模板包</button><button class="u-btn sm ghost" onclick="p59Pack('SOC')">看 SOC 样例</button><button class="u-btn sm ghost" onclick="p59Pack('IRE')">看 IRE 样例</button></div></div></div>
+    <div class="pnl rise"><div class="hd"><h3>模板与样例</h3><a class="lnk" data-go="p59-templates" style="margin-left:auto">公司模板 →</a></div><div class="bd"><div class="kv"><span>本产品</span><span>DSM 数据安全管理体系 · 模板包 v1</span><span>签 · 审 · 看</span><span>10 · 15 · 10</span><span>示例</span><span>BANK-A 基线样例（虚拟）</span></div><div class="row mt"><button class="u-btn sm" onclick="p59Pack('DSM')">预览模板包</button><button class="u-btn sm ghost" onclick="p59Pack('SOC')">SOC 包 v1</button><button class="u-btn sm ghost" onclick="p59Pack('IRE')">IRE 包 v1</button></div><div class="note mt">SOC、IRE 模板包 v1 已生效（待专家复核）；新立项选这两个产品默认套 v1，报告、问卷、访谈提纲可在包内打开预览。</div></div></div>
   </div>
 </section>
 
@@ -1762,6 +1764,7 @@ body:not(.gb) .v5-gbonly { display: none !important; }
       <tr><td class="k">差距报告写法 · SOC v1.1</td><td>复盘沉淀 · INS-D 签署终版去标识</td><td>只改内容写法，不动版式</td><td><span class="u-chip c">待业务负责人批</span></td><td><button class="u-btn sm" onclick="p59Cand(3)">看差异</button> <button class="u-btn sm pri" data-r="ld" data-toast="已批准：SOC 报告写法升 v1.1">批准</button></td></tr>
     </table><div class="row mt"><button class="u-btn sm" data-r="km" data-toast="已审：转业务负责人审批">知识管理员审过</button><button class="u-btn sm ghost" data-r="km ld" data-toast="已退回候选：记一句理由，候选保留可再提">退回</button></div>
     <div class="note mt">候选不进投料箱、不走知识审核；严格保护项目不产生候选；客户模板不受影响。</div></div></div>
+  <div class="pnl mt rise"><div class="hd"><h3>产品模板包 · 版本记录</h3><span class="more">负责人 12-15：“放进去，现在做为第一版本。”</span></div><div class="bd"><table class="u-tbl"><tr><th>模板包</th><th>版本</th><th>日期</th><th>来源</th><th>状态</th><th></th></tr><tr><td class="k">SOC 运营体系设计</td><td>v1 首版</td><td>2026-12-15</td><td>统筹首稿 · 通用模型补</td><td><span class="u-chip g">已生效</span> <span class="u-chip a">待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack('SOC')">预览</button></td></tr><tr><td class="k">IRE 事件后评估与整改</td><td>v1 首版</td><td>2026-12-15</td><td>统筹首稿 · 通用模型补</td><td><span class="u-chip g">已生效</span> <span class="u-chip a">待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack('IRE')">预览</button></td></tr><tr><td class="k">DSM 数据安全管理体系</td><td>v1</td><td>12-14</td><td>BANK-A 基线样例</td><td><span class="u-chip g">已生效</span></td><td><button class="u-btn sm" onclick="p59Pack('DSM')">预览</button></td></tr></table><div class="note mt">“待专家复核”不挡使用；复核意见走上方新版候选，生效为 v1.1。</div></div></div>
 </section>
 
 <!-- ==================== 系统 · 知识运营 ==================== -->
@@ -1778,15 +1781,9 @@ body:not(.gb) .v5-gbonly { display: none !important; }
 <!-- ==================== 系统 · 平台管理 ==================== -->
 <section class="page" data-page="padmin">
   <div class="nh"><div class="r1"><span class="crumbs">系统</span><h1>平台管理</h1><span class="kind">系统管理员</span></div></div>
-  <div class="v5tabs" data-v5tabs="padmin"><button data-v5tab="users">用户与权限</button><button data-v5tab="model">模型与网关</button><button data-v5tab="cfg">运行配置</button><button class="on" data-v5tab="run">运行状况 <em>1</em></button><button data-v5tab="agent">Agent 运行</button></div>
+  <div class="v5tabs" data-v5tabs="padmin"><button data-v5tab="users">用户与权限</button><button data-v5tab="model">模型与网关</button><button data-v5tab="cfg">运行配置</button><button class="on" data-v5tab="run">运行状况 <em>1</em></button></div>
   <div class="v5tp on" data-v5tp="run"><div class="g4 rise"><div class="u-kpi pnl" style="padding:12px"><span class="cap">今日请求</span><span class="n">18,420</span></div><div class="u-kpi pnl" style="padding:12px"><span class="cap">后台任务</span><span class="n">312</span><span class="d">失败 0</span></div><div class="u-kpi pnl" style="padding:12px"><span class="cap">网关调用</span><span class="n">2,904</span><span class="d">拒绝 6（机密级）</span></div><div class="u-kpi pnl" style="padding:12px"><span class="cap">正在触发的告警</span><span class="n" style="color:var(--crim)">1</span></div></div>
     <div class="pnl mt rise"><div class="hd"><h3>接口 p95 · 近 24 小时</h3><span class="more">超阈值告警</span></div><div class="bd"><svg class="ch" viewBox="0 0 980 200" data-ch="line" data-d='{"x":["10:00","14:00","18:00","22:00","02:00","06:00","10:00"],"min":0,"max":3000,"unit":"ms","th":[2000,"阈值 2000ms"],"series":[{"v":[620,780,710,540,480,2300,860],"c":"var(--cyan)","label":"模型接口 p95"},{"v":[180,210,190,150,140,170,200],"c":"var(--ok)","label":"我的任务 p95"}]}'></svg><div class="chartnote"><b>结论：</b>06:00 模型接口 p95 超阈值（批量起草排队），已回落；例外卡已进你的任务。</div></div></div></div>
-  <div class="v5tp" data-v5tp="agent"><div class="rise" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start"><div class="pnl"><div class="hd"><h3>成功率 · 近 7 天</h3><span class="more">低于 98.5% 标琥珀</span></div><div class="bd"><svg class="ch" viewBox="0 0 460 300" data-ch="hbar" data-d='{"max":100,"rows":[["咨询协调",99.0,"var(--ok)"],["调研访谈",98.7,"var(--ok)"],["依据与差距分析",97.6,"var(--amber)"],["方案与制度设计",98.9,"var(--ok)"],["报告与客户沟通",99.5,"var(--ok)"],["质量评审",100.0,"var(--ok)"],["知识采集",99.8,"var(--ok)"],["知识建设与萃取",98.2,"var(--amber)"],["知识审核",99.1,"var(--ok)"]]}'></svg><div class="chartnote"><b>结论：</b>9 个 Agent 均在运行；依据与差距分析、知识建设与萃取成功率略低，失败的已自动重试并进入质量事件统计，无需处理。</div></div></div>
-    <div class="pnl"><div class="hd"><h3>名册与负责节点</h3><span class="more">只看结果，不在业务页面显示 Agent</span></div><div class="bd"><table class="u-tbl"><tr><th>Agent</th><th>负责</th><th>运行</th><th>成功率</th><th>平均用时</th><th>自检升级</th><th>评测分</th></tr><tr><td class="k">咨询协调</td><td>立项抽取、合同验收映射三关口、D1、催收、签回件与纪要归类、延期确认文字</td><td>412</td><td>99%</td><td>18 秒</td><td>6</td><td>0.91</td></tr><tr><td class="k">调研访谈</td><td>部门主责 / 印证建议、题目改写、追问措辞、调研记录归类</td><td>538</td><td>98.7%</td><td>12 秒</td><td>9</td><td>0.89</td></tr><tr><td class="k">依据与差距分析</td><td>差距分析与符合性初判</td><td>126</td><td>97.6%</td><td>64 秒</td><td>5</td><td>0.87</td></tr><tr><td class="k">方案与制度设计</td><td>取舍决策卡、目标方案、制度包</td><td>88</td><td>98.9%</td><td>71 秒</td><td>3</td><td>0.88</td></tr><tr><td class="k">报告与客户沟通</td><td>中期材料、方案终稿与路线图、结项、预判问答</td><td>204</td><td>99.5%</td><td>42 秒</td><td>4</td><td>0.90</td></tr><tr><td class="k">质量评审</td><td>签级全维度 + 挑战清单；审级轻查</td><td>310</td><td>100%</td><td>9 秒</td><td>—</td><td>0.92</td></tr><tr><td class="k">知识采集</td><td>公开资料初筛（平台内经网关）</td><td>1,240</td><td>99.8%</td><td>3 秒</td><td>—</td><td>0.94</td></tr><tr><td class="k">知识建设与萃取</td><td>13 种模式；模板与基线候选（模式 L）</td><td>760</td><td>98.2%</td><td>22 秒</td><td>11</td><td>0.88</td></tr><tr><td class="k">知识审核</td><td>方法层、实践层初审；依据原文抽检</td><td>690</td><td>99.1%</td><td>15 秒</td><td>—</td><td>0.90</td></tr></table>
-    <div class="note mt">程序负责（不用 Agent）：调研材料组装、日程与冲突、回流分发、四类追问触发、延期两方案、收尾四步主体。调研助手是现场离线页，不是 Agent。去标识工具内的模型复查属工具层，不计入名册。</div></div></div></div></div>
-  <div class="v5tp" data-v5tp="users"><div class="pnl rise"><div class="bd"><table class="u-tbl"><tr><th>用户</th><th>角色</th><th>状态</th></tr><tr><td class="k">林舟</td><td>项目经理</td><td>正常</td></tr><tr><td class="k">陈岩</td><td>知识专家</td><td>正常</td></tr><tr><td class="k">韩露</td><td>安全审计员</td><td>正常 · 与系统管理员互斥</td></tr><tr class="mi"><td class="k">宋可</td><td>顾问（新增）</td><td><span class="u-chip a">角色授予已批准 · 待执行</span></td></tr></table><div class="note mt">角色授予属敏感项，先出业务负责人审批卡。</div></div></div></div>
-  <div class="v5tp" data-v5tp="model"><div class="pnl rise"><div class="bd"><table class="u-tbl"><tr><th>用途</th><th>绑定</th><th>说明</th></tr><tr><td class="k">起草</td><td>私有化模型 A</td><td>白名单部署，全部经网关</td></tr><tr><td class="k">知识审核初审</td><td>私有化模型 B（异家族）</td><td>方法层、实践层初审</td></tr><tr><td class="k">检索向量</td><td>部署机本地</td><td>—</td></tr></table><div class="note mt">模型绑定改动须业务负责人审批；外部模型只在开发测试环境处理虚拟数据。</div></div></div></div>
-  <div class="v5tp" data-v5tp="cfg"><div class="pnl rise"><div class="bd"><div class="kv"><span>备份</span><span>每日 02:00 · 保留 14 份</span><span>模板文件</span><span>只管存储与备份；模板内容由知识管理员维护</span><span>首屏预算</span><span>接口 ≤300ms、≤100KB、SQL ≤20 条</span><span>推送通道</span><span>平台原生 SSE</span></div></div></div></div>
 </section>
 
 <!-- ==================== 系统 · 审计日志 ==================== -->
@@ -1812,6 +1809,8 @@ body:not(.gb) .v5-gbonly { display: none !important; }
     <div class="pnl rise"><div class="hd"><h3>交付</h3></div><div class="bd"><svg class="ch" viewBox="0 0 300 150" data-ch="hbar" data-d='{"max":100,"unit":"%","rows":[["关口按期率",92,"var(--ok)"],["一次签回率",78,"var(--cyan)"],["回流按时率",88,"var(--cyan)"]]}'></svg></div></div>
     <div class="pnl rise"><div class="hd"><h3>质量事件</h3><a class="lnk" data-go="qevents" style="margin-left:auto">质量事件 →</a></div><div class="bd"><div class="row"><span class="big" style="color:var(--crim)">0</span><span class="note">P1</span><span class="big" style="color:var(--amber)">1</span><span class="note">P2</span><span class="big">3</span><span class="note">P3</span></div></div></div>
   </div>
+  <div class="pnl mt rise"><div class="hd"><h3>Agent 运行结果 · 近 7 天</h3><span class="more">只看结果；失败或卡住照常推卡，不在业务页面显示 Agent</span></div><div class="bd" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start"><div><svg class="ch" viewBox="0 0 460 300" data-ch="hbar" data-d='{"max":100,"rows":[["咨询协调",99.0,"var(--ok)"],["调研访谈",98.7,"var(--ok)"],["依据与差距分析",97.6,"var(--amber)"],["方案与制度设计",98.9,"var(--ok)"],["报告与客户沟通",99.5,"var(--ok)"],["质量评审",100.0,"var(--ok)"],["知识采集",99.8,"var(--ok)"],["知识建设与萃取",98.2,"var(--amber)"],["知识审核",99.1,"var(--ok)"]]}'></svg><div class="chartnote"><b>结论：</b>成功率低于 98.5% 标琥珀；失败已自动重试并计入质量事件，无需处理。</div></div>
+    <table class="u-tbl"><tr><th>Agent</th><th>运行</th><th>成功率</th><th>平均耗时</th><th>异常</th></tr><tr><td class="k">咨询协调</td><td>412</td><td>99%</td><td>18 秒</td><td>6</td></tr><tr><td class="k">调研访谈</td><td>538</td><td>98.7%</td><td>12 秒</td><td>9</td></tr><tr><td class="k">依据与差距分析</td><td>126</td><td>97.6%</td><td>64 秒</td><td>5</td></tr><tr><td class="k">方案与制度设计</td><td>88</td><td>98.9%</td><td>71 秒</td><td>3</td></tr><tr><td class="k">报告与客户沟通</td><td>204</td><td>99.5%</td><td>42 秒</td><td>4</td></tr><tr><td class="k">质量评审</td><td>310</td><td>100%</td><td>9 秒</td><td>0</td></tr><tr><td class="k">知识采集</td><td>1,240</td><td>99.8%</td><td>3 秒</td><td>0</td></tr><tr><td class="k">知识建设与萃取</td><td>760</td><td>98.2%</td><td>22 秒</td><td>11</td></tr><tr><td class="k">知识审核</td><td>690</td><td>99.1%</td><td>15 秒</td><td>0</td></tr></table></div></div>
 </section>
 
 <!-- ==================== 系统 · 质量事件 ==================== -->
@@ -1907,7 +1906,7 @@ body:not(.gb) .v5-gbonly { display: none !important; }
     "p59-overview": { seg: "立项", name: "项目全景", kind: "关口页", st: "done", text: "关口 0 已于 11-20 放行 · 合同要点基线 v2（12-10 变更：范围新增信用卡中心）· 待核 2 项", dueL: "放行", due: "11-20", acts: "gate" },
     "p59-kickoff-pack": { seg: "启动", name: "启动材料", kind: "工作台", st: "done", text: "6 份材料已定稿 · 确认单、授权书已签回", stale: ["s-kick"], dueL: "定稿", due: "11-24（启动会前 2 天）", acts: "wb" },
     "p59-kickoff-mtg": { seg: "启动", name: "启动会", kind: "会议页", st: "done", text: "11-26 已开 · 回流 51 条已提交 · 关口 ① 已满足（12-03）", dueL: "会议", due: "11-26 周四 09:30", acts: "mtg" },
-    "p59-survey-prep": { seg: "调研", name: "调研准备", kind: "工作台", st: "done", text: "调研材料 6 件已定稿 · 问卷 7 份已发已回（含陪填 1）· 提纲 22 场", dueL: "定稿", due: "12-04", acts: "wb" },
+    "p59-survey-prep": { seg: "调研", name: "调研准备", kind: "工作台", st: "done", text: "调研包 6 件已定稿 · 问卷 7 份已发已回（含陪填 1）· 提纲 22 场", dueL: "定稿", due: "12-04", acts: "wb" },
     "p59-schedule": { seg: "调研", name: "日程", kind: "日历", st: "done", text: "日程 v4 · 22 场 · 已导出给客户确认", dueL: "现场", due: "12-09 – 12-22", acts: "cal" },
     "p59-onsite": { seg: "调研", name: "现场", kind: "记录表", st: "done", text: "22 场已全部同步 · 追问 31 条：已问 29、转书面补问 2", dueL: "完成", due: "12-22", acts: "rec" },
     "p59-tech": { seg: "调研", name: "技术验证", kind: "记录表 · 深度交付", st: "mine", text: "4 项中 2 项已验证 · 1 项记录中（深度交付演示）", dueL: "截止", due: "示意", acts: "rec" },
@@ -2745,17 +2744,37 @@ body:not(.gb) .v5-gbonly { display: none !important; }
   /* ---------- v7：产品模板包预览与候选差异 ---------- */
   var PACK = {
     DSM: { n: "DSM 数据安全管理体系 · 模板包 v1", st: "生效", files: [["模板库清单 41 项", "—"], ["授权与告知书", "签"], ["问卷基线 · 数据安全", "审"], ["资料清单基线", "审"], ["观察清单基线", "看"], ["差距报告框架", "签"]], doc: '<h4>BANK-A 基线样例 · 虚拟</h4><p class="pk-n">模板 = 壳（公司版式与锁定条款）× 基线（产品默认内容）× 知识（条款依据）。</p>' },
-    SOC: { n: "SOC 运营体系设计 · 模板包 v1", st: "待专家复核", files: [["00 产品说明与适用范围", "看"], ["01 成熟度与评分模型", "看"], ["02 自评问卷（7 份）", "审"], ["03 访谈提纲", "看"], ["04 现场观察与资料清单", "审"], ["05 报告框架与汇报大纲", "签"]],
+    SOC: { n: "SOC 运营体系设计 · 模板包 v1", st: "已生效 v1", ex: "SOC", files: [["00 产品说明与适用范围", "看"], ["01 成熟度与评分模型", "看"], ["02 自评问卷（7 份）", "审", "q"], ["03 访谈提纲", "看", "i"], ["04 现场观察与资料清单", "审"], ["05 报告框架与汇报大纲", "签", "r"]],
       doc: '<h4>BANK-A · 现状评估与差距分析报告 · 摘要（虚拟样例）</h4><div class="pk-k"><div><b>2.3 / 5</b><span>总体成熟度 → 12 个月目标 3.4</span></div><div><b>12 / 20</b><span>控制项有差距（未满足 4、部分满足 8）</span></div><div><b>4</b><span>高风险差距</span></div></div><div class="pk-n">夜间分诊中位用时 6.4 小时（白天 38 分钟）</div><span class="pk-n">夜间 6.4 小时</span><div class="pk-bar"><i style="width:100%;background:var(--crim)"></i></div><span class="pk-n">白天 38 分钟</span><div class="pk-bar"><i style="width:10%;background:var(--ok)"></i></div><p class="pk-n">高风险：夜间值守、渠道异常、监管报送、合作方监督；整改建议 9 项，待管理层决定 4 项。</p>' },
-    IRE: { n: "IRE 事件后评估与整改 · 模板包 v1", st: "待专家复核", files: [["00 产品说明与适用范围", "看"], ["01 评分模型", "看"], ["02 自评问卷", "审"], ["03 访谈提纲", "看"], ["04 现场核查与资料清单", "审"], ["05 报告框架与汇报大纲", "签"]],
+    IRE: { n: "IRE 事件后评估与整改 · 模板包 v1", st: "已生效 v1", ex: "IRE", files: [["00 产品说明与适用范围", "看"], ["01 评分模型", "看"], ["02 自评问卷", "审", "q"], ["03 访谈提纲", "看", "i"], ["04 现场核查与资料清单", "审"], ["05 报告框架与汇报大纲", "签", "r"]],
       doc: '<h4>MFG-C · 事件复盘与差距评估报告 · 摘要（虚拟样例）</h4><div class="pk-k"><div><b>46 小时</b><span>核心业务中断</span></div><div><b>2 小时 10 分</b><span>发现到升级</span></div><div><b>23 / 25</b><span>控制项有差距</span></div></div><div class="pk-n">首次口头报告第 3 天、书面报告第 9 天</div><span class="pk-n">口头报告 第 3 天</span><div class="pk-bar"><i style="width:33%;background:var(--amber)"></i></div><span class="pk-n">书面报告 第 9 天</span><div class="pk-bar"><i style="width:100%;background:var(--crim)"></i></div><p class="pk-n">高风险差距 13 项；整改建议按“先止血、再补体系”排序。</p>' }
+  };
+  var PKEX = {
+    SOC: {
+      q: '<h4>02 自评问卷 · 摘录（客户版首页 + 问卷 A）</h4><p class="pk-n">锁定区：本问卷用于〔客户简称〕安全运营现状的差距分析，结果只用于本项目，不作考核。请按实际做法作答；不清楚请选“不清楚”。</p><table class="u-tbl"><tr><th>问卷</th><th>填写部门</th><th>题数</th></tr><tr><td>A 安全运营</td><td>安全运营中心负责人</td><td>24</td></tr><tr><td>B 信息科技管理</td><td>信息科技部安全管理岗</td><td>16</td></tr><tr><td>C 系统运维</td><td>运维主管</td><td>14</td></tr><tr><td>D 运营服务合作方</td><td>合作方负责人</td><td>12</td></tr><tr><td>E 风险与合规</td><td>内控合规岗</td><td>10</td></tr><tr><td>F 业务条线（可选）</td><td>渠道系统负责人</td><td>8</td></tr><tr><td>G 值班分析员（匿名，深度）</td><td>一线、二线分析员</td><td>12</td></tr></table><p class="pk-n">题型：成熟度 0～5 · 是否 + 证据 · 数值 · 不适用须写原因 · 开放题 1 题。成熟度锚定：0 未开展 ｜ 3 成文覆盖主要范围 ｜ 5 量化持续改进。</p>',
+      i: '<h4>03 访谈提纲 · 摘录（四段结构与追问触发）</h4><p class="pk-n">每场四段：必问 → 追问（平台按问卷结果自动生成）→ 证据核对 → 场末确认。</p><table class="u-tbl"><tr><th>追问触发</th><th>条件</th><th>示例</th></tr><tr><td>自评低</td><td>某题 ≤ 1 级</td><td>“告警分级您选了 1，是没有标准，还是有但不好用？”</td></tr><tr><td>高分无证据</td><td>≥ 4 级未附证据</td><td>“能打开上周夜班那一页值班记录看看吗？”</td></tr><tr><td>部门间矛盾</td><td>两部门差 ≥ 2 级</td><td>“周六凌晨出现高等级告警，第一个电话打给谁？”</td></tr><tr><td>与资料不一致</td><td>口述与资料不符</td><td>“流程写 30 分钟内升级，工单里有隔天升级的，当时是什么情况？”</td></tr></table><p class="pk-n">只记角色不记姓名；IP、账号、口令、主机名一律不记，用类别代替。</p>',
+      r: '<h4>05 报告框架 · 摘录（写作总则与章节）</h4><p class="pk-n">每章先给结论，再给数据，最后给行动；初判须两源印证，单一来源写“证据不足”；条款只引知识中心入库条款。</p><table class="u-tbl"><tr><th>章</th><th>标题</th><th>写什么</th></tr><tr><td>1</td><td>执行摘要</td><td>总体结论、4 个关键数字、四域雷达、需管理层决策事项</td></tr><tr><td>2</td><td>背景、范围与方法</td><td>范围与不在范围、证据规模</td></tr><tr><td>3</td><td>现状评估</td><td>四域：已有基础 → 主要问题 → 关键数据</td></tr><tr><td>4</td><td>差距分析</td><td>差距总表；重点差距五段结构</td></tr><tr><td>5</td><td>整改建议与路线图</td><td>做什么、谁牵头、多久、关闭哪条差距</td></tr></table>'
+    },
+    IRE: {
+      q: '<h4>02 自评问卷 · 摘录（事件前情况了解）</h4><p class="pk-n">锁定段：请相关部门在访谈前用约 20 分钟填写，提前了解情况。请不要填写或上传口令和密钥、IP 地址与网络拓扑、漏洞利用细节、业务数据和个人信息样本。</p><table class="u-tbl"><tr><th>客户版选项</th><th>内部</th></tr><tr><td>A. 还没有开展</td><td>0</td></tr><tr><td>B. 有人在做，主要靠个人经验</td><td>1</td></tr><tr><td>C. 有固定做法，未成文或未覆盖主要范围</td><td>2</td></tr><tr><td>D. 已成文，覆盖主要范围，职责清楚</td><td>3</td></tr><tr><td>E. 按文件执行，有记录，定期检查或演练</td><td>4</td></tr><tr><td>F. 有量化指标，定期复盘并持续改进</td><td>5</td></tr></table>',
+      i: '<h4>03 访谈提纲 · 摘录（场次与原则）</h4><p class="pk-n">问卷问“有没有”，访谈问“怎么发生的、为什么”；对事不对人；按时间线问；只记角色不记人名。</p><table class="u-tbl"><tr><th>场次</th><th>角色</th><th>分钟</th><th>主责域</th></tr><tr><td>S2</td><td>安全分析</td><td>60</td><td>事件经过与影响、检测与监测</td></tr><tr><td>S3</td><td>IT 运维</td><td>45</td><td>防护、恢复与业务连续性</td></tr><tr><td>S1</td><td>安全负责人</td><td>60</td><td>响应与处置、通报与报告</td></tr><tr><td>S4</td><td>业务负责人</td><td>30</td><td>恢复与业务连续性</td></tr><tr><td>S5</td><td>合规风控</td><td>30</td><td>通报与报告</td></tr><tr><td>S6</td><td>管理层</td><td>30</td><td>治理与改进</td></tr></table><p class="pk-n">顺序先技术后管理，管理层放最后。S1-01：您第一次知道这起事件是什么时候、通过什么途径？当时做了哪几个决定？</p>',
+      r: '<h4>05 报告框架 · 摘录（写作总则与章节）</h4><p class="pk-n">回答三个问题：为什么能发生、为什么没早发现、为什么恢复慢，再回答先改哪几件事。不作责任认定；攻击手法只写 ATT&amp;CK 编号，不写利用细节。</p><table class="u-tbl"><tr><th>章</th><th>标题</th><th>写什么</th></tr><tr><td>1</td><td>执行摘要</td><td>一句话结论、4 个关键数字、七域雷达、立即整改四件事</td></tr><tr><td>2</td><td>评估范围与方法</td><td>四法互证与证据规模、证据缺口</td></tr><tr><td>3</td><td>事件经过与时间线</td><td>节点到分钟，标确定 / 推测 / 回忆</td></tr><tr><td>4</td><td>根本原因与差距</td><td>防护、检测与响应差距</td></tr><tr><td>5</td><td>整改建议方案</td><td>先止血、再补体系</td></tr></table>'
+    }
+  };
+  var PKVER = '<table class="u-tbl mt"><tr><th>版本</th><th>日期</th><th>来源</th><th>状态</th></tr><tr><td class="k">v1 首版</td><td>2026-12-15</td><td>统筹首稿 · 通用模型补</td><td><span class="u-chip g">已生效</span> <span class="u-chip a">待专家复核</span></td></tr></table><div class="note">负责人 12-15：“放进去，现在做为第一版本。”新立项选该产品默认套 v1；复核意见走新版候选进 v1.1。</div>';
+  window.p59PackDoc = function (k, f) {
+    p59Modal(PACK[k].n + " · 预览", '<div class="pk-doc">' + PKEX[k][f] + '<p class="pk-n">虚拟样例；本报告为差距分析、符合性初判与整改建议，不构成测评或认证结论。</p></div>', [{ t: "返回模板包", fn: function () { p59Pack(k); } }, { t: "关闭" }]);
   };
   window.p59Pack = function (k) {
     var P = PACK[k];
-    p59Modal(P.n, '<div class="row" style="gap:8px;margin-bottom:8px"><span class="u-chip ' + (P.st === "生效" ? "g" : "a") + '">' + P.st + '</span><span class="note">只读预览；改动走 公司模板 › 新版候选</span></div>' +
-      '<table class="u-tbl"><tr><th>文件</th><th>审阅级别</th></tr>' + P.files.map(function (f) { return '<tr><td class="k">' + f[0] + '</td><td>' + f[1] + '</td></tr>'; }).join("") + '</table>' +
+    p59Modal(P.n, '<div class="row" style="gap:8px;margin-bottom:8px"><span class="u-chip ' + (P.st.indexOf("生效") >= 0 ? "g" : "a") + '">' + P.st + '</span>' + (P.ex ? '<span class="u-chip a">待专家复核</span>' : '') + '<span class="note">只读预览；改动走 公司模板 › 新版候选</span></div>' +
+      '<table class="u-tbl"><tr><th>文件</th><th>审阅级别</th><th></th></tr>' + P.files.map(function (f) { return '<tr><td class="k">' + f[0] + '</td><td>' + f[1] + '</td><td>' + (f[2] ? '<button class="u-btn sm" onclick="p59PackDoc(\'' + k + '\',\'' + f[2] + '\')">打开</button>' : '') + '</td></tr>'; }).join("") + '</table>' +
+      (P.ex ? PKVER : '') +
       '<div class="pk-doc mt">' + P.doc + '<p class="pk-n">本报告为差距分析、符合性初判与整改建议，不构成测评或认证结论。</p></div>',
       [{ t: "关闭" }, { t: "试导出 docx", msg: "已用虚拟样例试导出一份预览" }]);
+  };
+  window.p59NewProj = function () {
+    p59Modal("新建项目 · 选产品", '<p class="note">上传合同包后 Agent 抽取项目全景 9 维度；所选产品的模板包按当前生效版本套用，项目只记版本号。</p><table class="u-tbl"><tr><th>产品</th><th>默认模板包</th><th>状态</th><th></th></tr><tr><td class="k">DSM 数据安全管理体系</td><td>v1</td><td><span class="u-chip g">已生效</span></td><td><button class="u-btn sm" onclick="p59Pack(\'DSM\')">预览</button></td></tr><tr class="mi"><td class="k">SOC 运营体系设计</td><td>v1</td><td><span class="u-chip g">已生效 v1</span> <span class="u-chip a">待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack(\'SOC\')">预览</button></td></tr><tr class="mi"><td class="k">IRE 事件后评估与整改</td><td>v1</td><td><span class="u-chip g">已生效 v1</span> <span class="u-chip a">待专家复核</span></td><td><button class="u-btn sm" onclick="p59Pack(\'IRE\')">预览</button></td></tr></table>', [{ t: "取消" }, { t: "下一步：上传合同包", msg: "已按所选产品套用模板包 v1，进入立项抽取" }]);
   };
   var CAND = [["报告框架 · 数据安全 v1.2 → v1.3", [["封面", "单色版", "品牌色带 + 密级角标"], ["页眉", "项目名", "项目名 + 交付件编号"], ["锁定区", "资质边界声明、密级、修订说明位", "不变"]]],
     ["问卷基线 · 数据安全 v2.0 → v2.1", [["F-07", "是否开展风险评估", "改为成熟度单选 + 证据"], ["F-15", "—", "新增：委托处理方监督"], ["F-22", "开放题", "移入访谈提纲"]]],
