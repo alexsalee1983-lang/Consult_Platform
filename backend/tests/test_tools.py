@@ -38,7 +38,7 @@ EXPECTED = {
     "report-writer":      (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1),
     "qa-reviewer":        (1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1),
     "kb-builder":         (1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0),
-    "sanitizer":          (0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "sanitizer":          (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 六期 #1490（迁移 0105）：去标识工具内的模型复查，只经 call.call，收回 kb.stage_write
     "kb-reviewer":        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 二期 B11（迁移 0036）：平台直接交材料，不授权工具
     "consult-coordinator": (1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1),
     "solution-policy-designer": (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1),
@@ -276,7 +276,7 @@ def test_admin_sees_grant_matrix_read_only():
     c = logged_in_client(app, create_user(("sys_admin",)))
     try:
         rows = {r["agent"]: r for r in c.get("/api/admin/agent-grants").json()}
-        assert rows["sanitizer"]["tools"] == ["kb.stage_write"] and rows["coach"]["enabled"] is False
+        assert rows["sanitizer"]["tools"] == [] and rows["coach"]["enabled"] is False
         assert c.post("/api/agents/consultant-lead/tools/kb.search", json={}).status_code == 403
     finally:
         c.__exit__(None, None, None)

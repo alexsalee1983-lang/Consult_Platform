@@ -7,6 +7,8 @@
   所以本模块合并前后行为不变，合并一步切一步。已有对话、运行记录里存的代号不改写（按立项时的版本追溯）。
 - md frontmatter 的 replaces 必须与 ALIASES 一致（tests/test_roster.py 校验），md 不写也以本表为准。
 - 降为工具层的（脱敏审查 → deid.check）和储备的（售前、带教）不在 9 个里，也不做别名。
+- 脱敏审查 sanitizer 是去标识工具内的模型复查（入库第 3 步，规则替换之后由 kb/deid_agent.py 经 agents/call.py
+  调用）：名册外保留启用，不授权任何工具（六期 #1490，迁移 0105 收回未使用的 kb.stage_write）。
 """
 from __future__ import annotations
 
@@ -35,7 +37,7 @@ ALIASES: dict[str, str] = {
     "solution-designer": "solution-policy-designer",   # C6②：方案设计 + 制度起草 → 方案与制度设计
     "policy-drafter": "solution-policy-designer",
 }
-TOOL_LAYER = {"sanitizer": "deid.check"}         # 脱敏审查降为工具层（决策记录 2026-11-18）
+TOOL_LAYER = {"sanitizer": "deid.check"}         # 脱敏审查降为工具层（决策记录 2026-11-18）：工具内模型复查，名册外启用、无工具授权
 RESERVED = ("coach", "presales")                 # 售前、带教暂作储备
 
 

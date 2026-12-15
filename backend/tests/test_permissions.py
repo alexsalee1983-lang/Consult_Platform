@@ -1247,3 +1247,18 @@ def test_f2_confirmation_card_only_in_owner_my_tasks():
     assert cid not in mine(other)
     with logged_in_client(app, outsider) as c:
         assert c.get(f"/api/projects/{code}").status_code == 404
+
+
+def test_sanitizer_is_tool_internal_review_without_grants():
+    """六期 #1490（审视建议 8）：脱敏审查是去标识工具内的模型复查（入库第 3 步），不在 9 个里、名册外保留启用，
+    只经 agents/call.py 被 kb/deid_agent.py 调用，不授权任何工具（迁移 0105 收回未使用的 kb.stage_write）。"""
+    from app.agents import roster
+    from app.kb import deid_agent
+    from app.models import Agent, AgentToolGrant
+
+    assert deid_agent.AGENT == "sanitizer" and "sanitizer" not in roster.NINE_CODES
+    assert roster.TOOL_LAYER == {"sanitizer": "deid.check"}
+    with SessionLocal() as db:
+        agent = db.get(Agent, "sanitizer")
+        assert agent is not None and agent.enabled and agent.side == "knowledge"
+        assert list(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == "sanitizer"))) == []
