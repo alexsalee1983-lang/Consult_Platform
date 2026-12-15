@@ -34,7 +34,7 @@ export default function NodeHeader({ code, step, isPm = false, children }) {
       <div className={`nh2 st-${step.state}`} aria-label="该谁动手" data-state={step.state}>
         <span className="cap">该谁动手</span>
         <NodeLamp state={step.state} />
-        <span className="stn">{who(step, { isPm })}</span>
+        <span className="nhs">{who(step, { isPm })}</span>
         {step.state === "blocked" && step.missing?.length > 0 && (
           <span className="need" aria-label="还缺什么">等前置：{step.missing.map((m) => <RelLink key={m.to} to={`${base}/${m.to}`}>{m.label}</RelLink>)}</span>
         )}
