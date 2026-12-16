@@ -107,6 +107,8 @@ def save(db: Session, user: User, project: Project, new: dict[str, str]) -> dict
     if changed:
         db.flush()
         _stale(db, project, changed)
+        from . import facts   # 六期 工序 v2：画像与全景双写
+        facts.from_profile(db, user, project, {a.key: clean[a.key] for a in changed})
         audit.record(db, actor=user.username, action="profile.save", result="allowed", project_code=project.code,
                      keys=[a.key for a in changed], lengths=[len(clean[a.key]) for a in changed])
     db.commit()
