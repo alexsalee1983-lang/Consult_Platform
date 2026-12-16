@@ -136,8 +136,8 @@ def test_issue_1333_baseline_check_column():
     code, member, pm = _clients()
     _reg(member, code)
     _reg(member, code, request="顾问请假一周", kind="staff", commercial=False, affects=[])
-    _reg(member, code, request="中期汇报提前一周", kind="time", commercial=False, affects=[])
-    _reg(member, code, request="中期汇报后移两周", kind="time", commercial=False, weeks=2, affects=[])
+    _reg(member, code, request="中期汇报提前一周", kind="time", commercial=False, affects=[], duration_days=None)
+    _reg(member, code, request="中期汇报后移两周", kind="time", commercial=False, weeks=2, affects=[], duration_days=None)
     _reg(member, code, request="分行补 1 场访谈", kind="scope", commercial=False, affects=[])
     got = {i["request"]: i["baseline_check"] for i in pm.get(f"/api/projects/{code}/change-orders").json()["items"]}
     assert got[ASK] == "超出（范围基线 v1 不含）"
