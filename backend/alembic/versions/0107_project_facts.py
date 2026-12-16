@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0107_project_facts"
-down_revision: str | None = "0104_audit_project_idx"
+down_revision: str | None = "0106_baseline_propose_tool"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
