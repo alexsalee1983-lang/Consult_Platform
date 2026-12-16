@@ -4,6 +4,9 @@ GET  /api/projects/{code}/mandays                         人日：合同 / 已�
 POST /api/projects/{code}/mandays                         本人确认一周人日 {week（周一）, days}
 GET  /api/projects/{code}/plan/versions                   计划版本与调整记录
 POST /api/projects/{code}/plan/versions                   调整计划 / 日程（项目经理）：版本 +1，超合同工期自动登记变更
+GET  /api/projects/{code}/plan/adjust                     进度泳道：基线虚影、当前计划、可能延期预警（六期 A217，app/project/plan_adjust.py）
+POST /api/projects/{code}/plan/adjust/preview             调整计划四步向导：{reason, origin, days} → 两方案与影响预览
+POST /api/projects/{code}/plan/adjust/confirm             确认（项目经理）{reason, origin, days, choice}：改当前计划并级联，超合同登记变更
 GET  /api/projects/{code}/client-schedule                 客户侧安排：访谈日程按角色 × 周
 POST /api/projects/{code}/gate-signoffs/{dcode}           D4、D5 约定签回日期或拒签（项目经理）
 GET  /api/projects/{code}/gate-signoffs/{dcode}/reminder  迟签提醒文本（平台只出文本，由人发出）
@@ -32,7 +35,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
-from ..project import client_meetings, client_side, handover
+from ..project import client_meetings, client_side, handover, plan_adjust
 from ..project import plan_mandays as svc
 
 router = APIRouter(prefix="/api/projects", tags=["plan_mandays"], dependencies=[Depends(require_business)])
@@ -48,6 +51,13 @@ class AdjustIn(BaseModel):
     shift_days: int = 0
     end_shift_days: int = 0
     client_meeting: bool = False
+
+
+class PlanAdjustIn(BaseModel):
+    reason: str = Field(max_length=16)
+    origin: date
+    days: int
+    choice: str = Field(default="", max_length=16)
 
 
 class SignoffIn(BaseModel):
@@ -134,6 +144,25 @@ def post_version(code: str, body: AdjustIn, db: Session = Depends(get_db), user:
     p = project_for_member(db, code, user)
     v = _run(svc.adjust, db, user, p, body.summary, body.shift_days, body.end_shift_days, body.client_meeting)
     return svc.version_out(v)
+
+
+@router.get("/{code}/plan/adjust")
+def get_plan_adjust(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return plan_adjust.state(db, user, project_for_member(db, code, user))
+
+
+@router.post("/{code}/plan/adjust/preview")
+def post_plan_adjust_preview(code: str, body: PlanAdjustIn, db: Session = Depends(get_db),
+                             user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _run(plan_adjust.preview, db, p, body.reason, body.origin, body.days)
+
+
+@router.post("/{code}/plan/adjust/confirm")
+def post_plan_adjust_confirm(code: str, body: PlanAdjustIn, db: Session = Depends(get_db),
+                             user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _run(plan_adjust.confirm, db, user, p, body.reason, body.origin, body.days, body.choice)
 
 
 @router.get("/{code}/client-schedule")

@@ -903,3 +903,9 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
 .bd-a .kpi-v { color: var(--amber); }
 .w-spark { width: 110px; }
+/* 六期 A217 进度泳道：实条为当前计划，虚框为基线（基线虚影），竖线为今天 */
+svg.lanes { display: block; width: 100%; height: auto; }
+.lane-cur { fill: var(--cyan); }
+.lane-base { fill: none; stroke: var(--tx3); stroke-dasharray: 4 3; }
+.lane-today { stroke: var(--amber); stroke-width: 1.5; }
+.lane-tx { fill: var(--tx2); font-size: 11px; }

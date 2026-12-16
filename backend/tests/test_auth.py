@@ -366,6 +366,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/mandays"),
     ("GET", "/api/projects/BANK-A/plan/versions"),
     ("POST", "/api/projects/BANK-A/plan/versions"),
+    ("GET", "/api/projects/BANK-A/plan/adjust"),                 # 六期 A217 调整计划四步向导
+    ("POST", "/api/projects/BANK-A/plan/adjust/preview"),
+    ("POST", "/api/projects/BANK-A/plan/adjust/confirm"),
     ("GET", "/api/projects/BANK-A/client-schedule"),
     ("POST", "/api/projects/BANK-A/client-schedule/tasks"),             # issue 1372 客户侧安排
     ("DELETE", "/api/projects/BANK-A/client-schedule/tasks/1"),
