@@ -649,6 +649,11 @@ export const api = {
   },
   companyTemplateTrial: (id) => download(`/api/settings/templates/${id}/trial`),
   companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
+  // 六期 A209：新版候选、知识管理员审、知识专家认可版式变更
+  companyTemplateCandidates: () => request("/api/settings/templates/candidates"),
+  reviewCompanyTemplate: (id, approve, reason = "") =>
+    request(`/api/settings/templates/${id}/review`, { method: "POST", body: JSON.stringify({ approve, reason }) }),
+  expertAckCompanyTemplate: (id) => request(`/api/settings/templates/${id}/expert-ack`, { method: "POST" }),
   approveCompanyTemplate: (id) => request(`/api/settings/templates/${id}/approve`, { method: "POST" }),
   rejectCompanyTemplate: (id, reason) =>
     request(`/api/settings/templates/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
