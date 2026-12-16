@@ -27,7 +27,7 @@ class Tool(Base):
 
     code: Mapped[str] = mapped_column(String(32), primary_key=True)     # 如 project.read、kb.search
     name: Mapped[str] = mapped_column(String(32))
-    zone: Mapped[str] = mapped_column(String(16))                       # knowledge 知识区 / project 项目区 / staging 待入库区 / none
+    zone: Mapped[str] = mapped_column(String(16))                       # knowledge 知识区 / project 项目区 / staging 待入库区 / config 配置区（#1485） / none
     access: Mapped[str] = mapped_column(String(8))                      # read / write
 
 

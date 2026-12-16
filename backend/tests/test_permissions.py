@@ -37,6 +37,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B", None),             (404, 404, 403, 403, 403)),
     # 项目全景（四期 A25①）：项目成员可看，非成员 404
     (("GET", "/api/projects/BANK-A/panorama", None),    (200, 404, 403, 403, 403)),
+    # 节点状态（六期 issue 1498）：同项目可见性，成员 200、非成员 404
+    (("GET", "/api/projects/BANK-A/node-states", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/node-states", None), (404, 404, 403, 403, 403)),
     # Agent 运行情况（四期 A29）：全景多出“Agent 运行”行，成员可看，非成员 404；
     # Agent 运行记录接口（/api/agent-activity/*）六期 #910 清单 5 已删除，一律 404
     (("GET", "/api/projects/BANK-A/panorama?runs=1", None), (200, 404, 403, 403, 403)),
@@ -1252,3 +1255,13 @@ def test_f2_confirmation_card_only_in_owner_my_tasks():
     assert cid not in mine(other)
     with logged_in_client(app, outsider) as c:
         assert c.get(f"/api/projects/{code}").status_code == 404
+
+
+def test_config_zone_hard_rule_1485():
+    """#1485 配置区（模板 / 产品基线升版候选）：知识侧可写候选；交付侧不可写；采集机区一律不可用。
+    候选不可直接生效、越区调用审计不含原文的端到端校验见 tests/test_baseline_propose.py。"""
+    from app.agents.tools import violates_hard_rule
+
+    assert violates_hard_rule("knowledge", "config", "write") is None
+    assert violates_hard_rule("delivery", "config", "write") == "交付侧 Agent 不能写配置区"
+    assert violates_hard_rule("collector", "config", "write") is not None
