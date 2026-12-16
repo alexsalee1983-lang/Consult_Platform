@@ -66,7 +66,7 @@ def test_md_objection_mode_pins_failed_eval_points():
 
 def test_qa_reviewer_only_reviews_now():
     qa = _doc("qa-reviewer")
-    assert qa.display_name == "质量评审 Agent" and qa.md_version.startswith("0.2")
+    assert qa.display_name == "质量评审 Agent" and qa.md_version.startswith("0.3")
     assert "模式二" not in qa.body and "口头版" not in qa.body and "书面版" not in qa.body
     for word in ("评审维度", "严重程度", "客户可能的挑战", "评审结论的判定规则", "报告与客户沟通 Agent"):
         assert word in qa.body, word
