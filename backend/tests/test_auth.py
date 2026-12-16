@@ -439,6 +439,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/closeout/archive"),
     ("POST", "/api/projects/BANK-A/closeout/archive"),
     ("GET", "/api/projects/BANK-A/closeout/archive/1/download"),
+    ("GET", "/api/projects/BANK-A/voice"),                     # 六期 A223 项目口径
+    ("POST", "/api/projects/BANK-A/voice"),
+    ("PUT", "/api/projects/BANK-A/voice/1"),
+    ("DELETE", "/api/projects/BANK-A/voice/1"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/voice-check"),
     ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
     ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
