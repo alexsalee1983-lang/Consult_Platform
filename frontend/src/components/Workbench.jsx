@@ -26,13 +26,13 @@ function Modal({ title, children, onClose, actions = [] }) {
 function Para({ it, ro, onSrc, onStale, onRewrite, onIgnore, onEdit }) {
   const [edit, setEdit] = useState(null);
   const cls = ["wb-p", it.src ? "wb-src" : "", it.stale ? "wb-stale" : "", it.mine ? "wb-mine" : ""].filter(Boolean).join(" ");
-  if (it.kind === "h") return <h3 className="wb-h" id={`wb-${it.id}`}>{it.text}</h3>;
+  if (it.kind === "h") return <h3 className="h2" id={`wb-${it.id}`}>{it.text}</h3>;
   return (
     <div className={cls} id={`wb-${it.id}`} data-item={it.id}>
       {edit === null ? <span>{it.text}</span> : (
         <textarea className="inp" rows={3} aria-label="改这一段" value={edit} onChange={(e) => setEdit(e.target.value)} />
       )}
-      <span className="wb-pa">
+      <span className="row wrap">
         {it.src && <button type="button" className="u-btn sm ghost wb-srcl" onClick={() => onSrc(it)}>来自 {it.src.label}</button>}
         {!ro && edit === null && <button type="button" className="u-btn sm ghost" onClick={() => setEdit(it.text)}>改</button>}
         {edit !== null && <>
@@ -41,7 +41,7 @@ function Para({ it, ro, onSrc, onStale, onRewrite, onIgnore, onEdit }) {
         </>}
       </span>
       {it.stale && (
-        <div className="wb-stl" role="group" aria-label="需更新">
+        <div className="row wb-stl" role="group" aria-label="需更新">
           <i className="l-st" aria-hidden="true" />需更新 · <button type="button" className="u-btn sm ghost" onClick={() => onStale(it)}>看变了什么</button>
           {!ro && <>
             <button type="button" className="u-btn sm" onClick={() => onRewrite(it)}>让 Agent 重写这一段</button>
@@ -72,7 +72,7 @@ function Editor({ tab, rows, ro, handlers }) {
   }
   if (tab.form === "slides") {
     return (
-      <ol className="wb-slides" aria-label="幻灯结构化编辑">
+      <ol className="col g8" aria-label="幻灯结构化编辑">
         {rows.map((s) => (
           <li key={s.id} data-item={s.id} className={s.stale ? "wb-stale" : undefined}>
             <b>{s.text}</b>
@@ -104,7 +104,7 @@ function Pager({ items, children }) {
     const i = Math.min(one, items.length - 1);
     return (
       <>
-        <div className="wb-pager" aria-label="逐条过">
+        <div className="row" aria-label="逐条过">
           <span>第 {i + 1} 项 / 共 {items.length} 项</span>
           <button type="button" className="u-btn sm" disabled={i === 0} onClick={() => setOne(i - 1)}>上一项</button>
           <button type="button" className="u-btn sm" disabled={i >= items.length - 1} onClick={() => setOne(i + 1)}>下一项</button>
@@ -116,7 +116,7 @@ function Pager({ items, children }) {
   }
   return (
     <>
-      <div className="wb-pager" aria-label="分页">
+      <div className="row" aria-label="分页">
         <span>第 {pg.page + 1} 页 / 共 {pg.pages} 页 · 共 {pg.total} 项</span>
         <button type="button" className="u-btn sm" disabled={pg.page === 0} onClick={() => setPage(pg.page - 1)}>上一页</button>
         <button type="button" className="u-btn sm" disabled={pg.page >= pg.pages - 1} onClick={() => setPage(pg.page + 1)}>下一页</button>
@@ -130,7 +130,7 @@ function Pager({ items, children }) {
 export function ReviewPane({ tab, chain, hints, onBatchPass }) {
   const rv = tab.review || {};
   return (
-    <aside className="wb-rv" aria-label="审阅 · 依据 · 版本">
+    <aside className="col g8" aria-label="审阅 · 依据 · 版本">
       {hints?.length > 0 && (
         <section aria-label="口径提示"><h4>口径提示</h4><ul className="lst">{hints.map((h) => <li key={h}>{h}</li>)}</ul></section>
       )}
@@ -145,11 +145,11 @@ export function ReviewPane({ tab, chain, hints, onBatchPass }) {
       </section>
       <section aria-label="版本">
         <h4>版本</h4>
-        {rv.versions?.length ? rv.versions.map((v) => <div key={v.v} className="wb-ver"><span>{v.v}</span> <span className="sub">{v.note}</span></div>) : <div className="sub">—</div>}
+        {rv.versions?.length ? rv.versions.map((v) => <div key={v.v}><span>{v.v}</span> <span className="sub">{v.note}</span></div>) : <div className="sub">—</div>}
       </section>
       <section aria-label="评审签署链">
         <h4>评审签署链</h4>
-        <ol className="wb-chain">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
+        <ol className="lst">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
       </section>
       <div className="sub">改了来自上游的段落，定稿前会提示“写回项目全景”。</div>
     </aside>
@@ -188,10 +188,10 @@ export default function Workbench({
   const [reason, setReason] = [dlg?.reason || "", (r) => setDlg({ ...dlg, reason: r })];
 
   return (
-    <section className="wb-shell pnl" aria-label={`工作台 · ${title || tab.name}`}>
-      <div className="wb-head row">
+    <section className="pnl pad" aria-label={`工作台 · ${title || tab.name}`}>
+      <div className="sb wrap">
         <h2 className="h2">{title || tab.name}</h2>
-        <span className="wb-acts">
+        <span className="row wrap">
           <button type="button" className="u-btn sm" aria-pressed={mine} onClick={toggleMine}>只看待我处理</button>
           <button type="button" className="u-btn sm" disabled={!onExport} onClick={() => onExport?.(tab)}>导出编辑</button>
           <button type="button" className="u-btn sm" disabled={!onImport} title={onImport ? undefined : "统一导入页上线后可用"} onClick={() => onImport?.(tab)}>导入刷新</button>
@@ -201,12 +201,12 @@ export default function Workbench({
         </span>
       </div>
       {guide && (
-        <details className="wb-guide" open>
+        <details className="sub wb-guide" open>
           <summary>首次作业指导</summary>
           {guide.text} {guide.to && <RelLink to={guide.to}>查看完整指导</RelLink>}
         </details>
       )}
-      <div className="u-tabs wb-tabs" role="tablist" aria-label="文件页签">
+      <div className="u-tabs" role="tablist" aria-label="文件页签">
         {tabs.map((t, i) => {
           const m = tabMarks(t);
           return (
@@ -218,15 +218,15 @@ export default function Workbench({
           );
         })}
       </div>
-      {ro && <div className="wb-ro">已定稿 · 只读</div>}
-      {state === "blocked" && <div className="sub wb-ro">前置未完成，先看已有内容。</div>}
+      {ro && <div className="sub">已定稿 · 只读</div>}
+      {state === "blocked" && <div className="sub">前置未完成，先看已有内容。</div>}
       <div className="wb-body">
-        <nav className="wb-toc" aria-label="目录">
+        <nav className="col g4 sub" aria-label="目录">
           {(tab.items || []).filter((i) => tab.form !== "doc" && tab.form ? true : i.kind === "h").map((i) => (
             <div key={i.id} className={i.mine || i.stale ? "wb-tdot" : undefined}>{i.date ? `${i.date} ` : ""}{i.text}</div>
           ))}
         </nav>
-        <div className="wb-ed" aria-label="编辑区">
+        <div className="col g8" aria-label="编辑区">
           {mine && items.length === 0 ? <div className="sub">没有待我处理的；关掉“只看待我处理”可看全文。</div> : (
             <Pager key={`${tab.key}-${mine}`} items={items}>{(rows) => <Editor tab={tab} rows={rows} ro={ro} handlers={handlers} />}</Pager>
           )}
@@ -260,7 +260,7 @@ export default function Workbench({
           { text: "确认定稿", pri: true, disabled: !chain.ok, run: () => { onFinal?.(chain); close(); } },
         ]}>
           <p>定稿后只读，进入评审签署链：</p>
-          <ol className="wb-chain">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
+          <ol className="lst">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
           {!chain.ok && <p className="err" role="note">团队表缺少复核人或签署人，先到团队表指定。</p>}
           <p className="sub">改过来自上游的段落：定稿前会逐条问你是否写回项目全景。</p>
         </Modal>
