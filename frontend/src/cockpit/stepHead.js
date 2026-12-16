@@ -4,7 +4,7 @@ import { STEP_DELIV } from "./navTree.js";
 
 // 第三格按工序定（底稿 ROLES 第 3 列）；{pm} 换成项目经理
 const SIGN = {
-  "p0-contract": "客户 · 确认单签回即锁定", "p0-team": "—（内部）", "p0-kb": "—（内部）",
+  "p0-facts": "{pm} · 关口 0 放行", "p0-contract": "客户 · 确认单签回即锁定", "p0-team": "—（内部）", "p0-kb": "—（内部）",
   "n1-mat": "{pm}签署 · 客户会上确认", "n1-meet": "客户 · 授权书与确认单签回（关口①）",
   "n2-prep": "客户 · 日程确认", "n2-run": "受访人确认", "n2-verify": "客户 · 抽样范围同意", "n2-back": "客户 · 按基线提供",
   "n3-facts": "客户 · 中期会上按域确认", "n3-report": "{pm}签署 · 客户确认", "n3-slides": "{pm}签署", "n3-meet": "客户 · 会上确认",
@@ -25,6 +25,7 @@ export function raci(seg, members) {
   const sign = SIGN[seg].replace("{pm}", pm);
   const input = seg === "p0-kb" ? "自动预检"
     : seg === "p0-contract" || seg === "p0-team" ? `${pm}（项目经理）`
+      : seg === "p0-facts" ? `${pm}（项目经理）· 成员补缺口`
       : seg === "n5-close" ? `${pm}（项目经理）发起处置`
         : `${writers}（${isMeet(seg) ? "会上记录" : "顾问起草"}）`;
   const review = seg === "p0-team" ? "—（团队表本身）"
