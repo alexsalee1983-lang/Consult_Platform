@@ -1134,17 +1134,18 @@ export const api = {
     if (file) fd.append("file", file);
     return request(`${dpath(code, dcode)}/client-acks`, { method: "POST", body: fd });
   },
-  wordReturn: (code, dcode, file) => {
+  // 六期 A210（#1497）统一导入：一个入口，按隐藏编号对位出变更集；逐处接受后再带同一份文件写回
+  importFile: (code, file) => {
     const fd = new FormData();
     fd.append("file", file);
-    return request(`${dpath(code, dcode)}/word-return`, { method: "POST", body: fd });
+    return request(`/api/projects/${encodeURIComponent(code)}/import`, { method: "POST", body: fd });
   },
-  // 四期 A43：下载改完传回（PPT；decisions 为 {改动编号: 处理方式}）
-  componentReturn: (code, dcode, file, decisions = {}) => {
+  importApply: (code, batch, file, accept, reject) => {
     const fd = new FormData();
     fd.append("file", file);
-    fd.append("decisions", JSON.stringify(decisions));
-    return request(`${dpath(code, dcode)}/component-return`, { method: "POST", body: fd });
+    fd.append("accept", JSON.stringify(accept));
+    fd.append("reject", JSON.stringify(reject));
+    return request(`/api/projects/${encodeURIComponent(code)}/import/${encodeURIComponent(batch)}/apply`, { method: "POST", body: fd });
   },
   comments: (code, dcode) => request(`${dpath(code, dcode)}/comments`),   // 五期 A22 评审意见挂原文
   disposeComment: (code, dcode, key, decision, reason) =>

@@ -1,0 +1,117 @@
+// 六期 A210（#1497）：统一导入面板——页头与回收页复用同一面板；逐处接受 / 拒绝；旧入口已移除。接口打桩，只用虚拟客户
+import { readFileSync, existsSync } from "node:fs";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+const calls = [];
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => (...a) => { calls.push([k, ...a]); return (stub[k] || (() => new Promise(() => {})))(...a); } }),
+}));
+const real = (await vi.importActual("../api.js")).api;
+const { default: ImportPanel, ImportButton } = await import("./ImportPanel.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+async function render(node) {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(node); });
+  await tick();
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; calls.length = 0; });
+const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith(t));
+const click = async (b) => { await act(async () => { b.click(); }); await tick(); };
+async function drop(c, files) {
+  const input = c.querySelector('[aria-label="导入面板"] input[type="file"]');
+  Object.defineProperty(input, "files", { value: files, configurable: true });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await tick();
+}
+const src = (p) => readFileSync(new URL(p, import.meta.url), "utf-8");
+
+const EDIT = {
+  batch: "abc123", filename: "D4 现状评估报告.docx", format: "docx", type: "edit", type_name: "材料编辑稿", target: "D4",
+  status: "matched", note: "", items: [
+    { id: "s1", where: "第 1 章 现状", old: "值班 2 人", new: "值班 3 人", source: "EX-0001", status: "matched" },
+    { id: "s2", where: "第 2 章 差距", old: "旧", new: "新", source: "EX-0001", status: "conflict" },
+  ],
+};
+
+test("材料编辑稿：逐处接受 / 拒绝后带同一份文件写回，只传所选", async () => {
+  stub.importFile = async () => EDIT;
+  let sent;
+  stub.importApply = async (...a) => { sent = a; return { target: "D4", changed: [{ seq: 1, version: 3 }], review: true, review_note: "已自动发起质量评审" }; };
+  const changed = vi.fn();
+  const c = await render(<ImportPanel code="BANK-A" onChanged={changed} />);
+  const f = new File(["x"], "D4 现状评估报告.docx");
+  await drop(c, [f]);
+  const diff = c.querySelector('[aria-label="导入变更集"]');
+  expect(diff.textContent).toContain("值班 2 人");
+  expect(diff.textContent).toContain("值班 3 人");
+  expect(diff.textContent).toContain("EX-0001");
+  expect(diff.textContent).toContain("平台里也改过");
+  expect(btn(c, "写回已接受的").disabled).toBe(true);
+  const row = (w) => c.querySelector(`[aria-label="变更 ${w}"]`);
+  await click([...row("第 1 章 现状").querySelectorAll("button")].find((b) => b.textContent === "接受"));
+  await click([...row("第 2 章 差距").querySelectorAll("button")].find((b) => b.textContent === "拒绝"));
+  expect(diff.textContent).toContain("接受 1 · 拒绝 1");
+  await click(btn(c, "写回已接受的 1 处"));
+  expect(sent).toEqual(["BANK-A", "abc123", f, ["s1"], ["s2"]]);
+  expect(changed).toHaveBeenCalled();
+  expect(c.textContent).toContain("已写回：第 1 章 v3；已自动发起质量评审");
+});
+
+test("写回遇并发修改（409）给出原因；全部接受一键", async () => {
+  stub.importFile = async () => EDIT;
+  stub.importApply = async () => { throw Object.assign(new Error("导出后平台里已改过第 2 章，请先核对"), { status: 409 }); };
+  const c = await render(<ImportPanel code="BANK-A" />);
+  await drop(c, [new File(["x"], "a.docx")]);
+  await click(btn(c, "全部接受"));
+  await click(btn(c, "写回已接受的 2 处"));
+  expect(c.querySelector('[role="alert"]').textContent).toContain("导出后平台里已改过第 2 章");
+});
+
+test("机密级命中整份拦截、别的项目导出拒收：都写明原因", async () => {
+  stub.importFile = async (code, f) => {
+    if (f.name === "a.docx") throw Object.assign(new Error("x"), { detail: { blocked: true, summary: "命中口令 1 处，整份未收" } });
+    throw new Error("这份文件不是本项目导出的：请用本项目导出的模板或文件改好后再导入");
+  };
+  const c = await render(<ImportPanel code="BANK-A" />);
+  await drop(c, [new File(["x"], "a.docx"), new File(["y"], "b.pptx")]);
+  expect(c.textContent).toContain("命中口令 1 处，整份未收");
+  expect(c.textContent).toContain("用本项目导出的模板");
+});
+
+test("客户 Excel 按隐藏编号对上：显示类型与去哪写回，不出逐处写回按钮", async () => {
+  stub.importFile = async () => ({ batch: "x1", filename: "问卷.xlsx", type: "questionnaire", type_name: "问卷回填", target: "P-02",
+    status: "matched", items: [], note: "已按隐藏编号对上（不看行号，旧版条目也照样对上）；到调研页“导入回填”逐题核对写回" });
+  const c = await render(<ImportPanel code="BANK-A" />);
+  await drop(c, [new File(["x"], "问卷.xlsx")]);
+  expect(c.textContent).toContain("问卷回填");
+  expect(c.textContent).toContain("旧版条目也照样对上");
+  expect(btn(c, "写回已接受的")).toBeUndefined();
+});
+
+test("页头“导入”打开的是同一个导入面板", async () => {
+  const c = await render(<ImportButton code="BANK-A" />);
+  expect(c.querySelector('[aria-label="导入面板"]')).toBeNull();
+  await click(btn(c, "导入"));
+  expect(document.querySelector('[aria-label="导入面板"]')).not.toBeNull();
+});
+
+test("旧入口已移除：页头、回收页、PPT 改稿都只用统一导入面板", () => {
+  expect(existsSync(new URL("./PptReturn.jsx", import.meta.url))).toBe(false);
+  for (const k of ["wordReturn", "componentReturn"]) expect(real[k]).toBeUndefined();
+  for (const k of ["importFile", "importApply"]) expect(typeof real[k]).toBe("function");
+  const all = Object.values(real).map((f) => f.toString()).join("\n");
+  for (const gone of ["/word-return", "/component-return"]) expect(all).not.toContain(gone);
+  expect(src("../pages/Deliverable.jsx")).toContain("<ImportButton");
+  expect(src("../pages/Deliverable.jsx")).not.toMatch(/改完传回|回传 Word 文件/);
+  expect(src("./MaterialImport.jsx")).toContain("<ImportPanel");
+  expect(src("./MaterialImport.jsx")).not.toMatch(/拖入回收资料|选择回收资料/);
+  expect(src("./ComponentEdit.jsx")).not.toMatch(/PptReturn|传回改好的 PPT/);
+});
