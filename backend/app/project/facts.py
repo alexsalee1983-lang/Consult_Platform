@@ -30,11 +30,15 @@ from ..products.config import catalog_dir
 from ..services import guard
 
 MAX_VALUE = 2000
-STATUSES = {"confirmed": "已确认", "pending": "Agent 抽取待核", "gap_self": "缺口·我来补", "gap_client": "缺口·问客户",
-            "gap_na": "缺口·不需要", "assumption": "假设"}
+STATUSES = {"confirmed": "已确认", "pending": "Agent 抽取待核", "gap": "缺口·待选去向", "gap_self": "缺口·我来补",
+            "gap_client": "缺口·问客户", "gap_na": "缺口·不需要", "assumption": "假设"}
+# 缺口三去向（工序 v2 6.1，#1502）：没有值也没选去向的是 gap（关口 0 放行前必须选）；“不需要”必填理由
+GAP_CHOICES = ("gap_self", "gap_client", "gap_na")
+GAP_STATUSES = ("gap", *GAP_CHOICES)
+MAX_REASON = 200
 # 完整度环三段：已确认（含“不需要”）/ 待核（含假设）/ 缺口（我来补、问客户、没有值）
 GROUP = {"confirmed": "confirmed", "gap_na": "confirmed", "pending": "pending", "assumption": "pending",
-         "gap_self": "gap", "gap_client": "gap"}
+         "gap": "gap", "gap_self": "gap", "gap_client": "gap"}
 SOURCES = {"contract": "合同", "proposal": "技术应答书", "presales": "售前纪要", "knowledge": "知识中心",
            "consultant": "顾问", "meeting": "会议条目", "return": "回收件", "change": "变更单"}
 READONLY = "合同要点只读：范围、交付与验收、周期里程碑改动走变更登记册"
@@ -61,6 +65,7 @@ class Dimension:
     name: str
     readonly: bool
     fields: tuple[Field, ...]
+    client_side: bool = False   # 客户侧事实维度（关口 0 预分类 C 的依据，#1502）
 
 
 def _path() -> Path:
@@ -81,7 +86,8 @@ def _load(path: str, mtime: float) -> tuple[Dimension, ...]:
             fields.append(Field(key=f["key"], label=f["label"], dimension=d["key"], origin=origin, ref=ref,
                                 readonly=ro and origin == "contract" and not f.get("editable"),
                                 products=tuple(str(x).upper() for x in f.get("products") or ())))
-        dims.append(Dimension(key=d["key"], name=d["name"], readonly=ro, fields=tuple(fields)))
+        dims.append(Dimension(key=d["key"], name=d["name"], readonly=ro, fields=tuple(fields),
+                              client_side=bool(d.get("client_side"))))
     return tuple(dims)
 
 
@@ -92,8 +98,8 @@ def dimensions(project: Project | None = None) -> list[Dimension]:
     if project is None:
         return list(dims)
     code = product_code(project.service).upper()
-    return [Dimension(d.key, d.name, d.readonly, tuple(f for f in d.fields if not f.products or code in f.products))
-            for d in dims]
+    return [Dimension(d.key, d.name, d.readonly, tuple(f for f in d.fields if not f.products or code in f.products),
+                      d.client_side) for d in dims]
 
 
 def field_of(project: Project, key: str) -> Field | None:
@@ -123,7 +129,7 @@ def _prefill(f: Field, card: ContractCard | None, prof: dict[str, ProjectProfile
             return None
         value, state = str(item.get("value") or ""), item.get("state") or ""
         if not value:
-            return {"value": "", "status": "gap_client" if state == "clarify" else "gap_self", "source_type": "contract",
+            return {"value": "", "status": "gap_client" if state == "clarify" else "gap", "source_type": "contract",
                     "source_ref": f"合同要点卡第 {card.version} 版"}
         ok = state == "verified" and card.status == "checked"
         return {"value": value, "status": "confirmed" if ok else "pending", "source_type": "contract",
@@ -140,12 +146,13 @@ def _field_out(f: Field, row: ProjectFact | None, pre: dict[str, Any] | None) ->
     elif pre is not None:
         cur = {**pre, "updated_by": "", "updated_at": None}
     else:
-        cur = {"value": "", "status": "gap_self", "source_type": "", "source_ref": "", "updated_by": "", "updated_at": None}
+        cur = {"value": "", "status": "gap", "source_type": "", "source_ref": "", "updated_by": "", "updated_at": None}
     return {"key": f.key, "label": f.label, "dimension": f.dimension, **cur,
             "status_name": STATUSES.get(cur["status"], cur["status"]), "group": GROUP.get(cur["status"], "gap"),
             "source_name": SOURCES.get(cur["source_type"], ""), "revision": row.revision if row is not None else 0,
             "active": row.active if row is not None else True, "prefilled": row is None and pre is not None,
-            "readonly": f.readonly, "origin": f.origin}
+            "readonly": f.readonly, "origin": f.origin,
+            "reason": cur["source_ref"] if cur["status"] == "gap_na" else ""}
 
 
 def view(db: Session, project: Project) -> dict[str, Any]:
@@ -189,14 +196,35 @@ def _write(db: Session, user: User, project: Project, f: Field, row: ProjectFact
     return row
 
 
+def _current_value(db: Session, project: Project, f: Field) -> str:
+    row = rows(db, project).get(f.key)
+    if row is not None:
+        return row.value or ""
+    pre = None if project.tier == "strict" else _prefill(f, _card(db, project), {})
+    return (pre or {}).get("value") or ""
+
+
+def _guard(db: Session, user: User, project: Project, key: str, text: str) -> None:
+    result = guard.check(text)
+    if result.blocked:
+        audit.record(db, actor=user.username, action="facts.save", result="blocked", project_code=project.code,
+                     reason="guard", key=key, categories=sorted({x.kind for x in result.findings}))
+        db.commit()
+        raise FactsError(422, {"blocked": True, "summary": f"{result.summary()}，没有保存",
+                               "findings": [{"kind": x.kind, "label": x.label} for x in result.findings[:10]]})
+
+
 def save(db: Session, user: User, project: Project, key: str, if_match: str | None, value: str | None,
-         status: str | None, source_type: str | None = None, source_ref: str = "", active: bool | None = None
-         ) -> dict[str, Any]:
+         status: str | None, source_type: str | None = None, source_ref: str = "", active: bool | None = None,
+         reason: str | None = None) -> dict[str, Any]:
     f = field_of(project, key)
     if f is None:
         raise FactsError(404, "全景里没有这个字段")
-    if f.readonly:
-        raise FactsError(422, READONLY)
+    if f.readonly and not (value is None and status in GAP_CHOICES and not _current_value(db, project, f)):
+        raise FactsError(422, READONLY)   # 例外：合同没写明的只读字段可以选缺口去向（关口 0，#1502）
+    from . import gate0
+    if key in gate0.locked_keys(db, project):
+        raise FactsError(422, gate0.LOCKED)
     row = rows(db, project).get(key)
     current = row.revision if row is not None else 0
     if if_match is None or not if_match.strip().strip('"').isdigit():
@@ -212,17 +240,21 @@ def save(db: Session, user: User, project: Project, key: str, if_match: str | No
     if len(text) > MAX_VALUE:
         raise FactsError(422, f"每项不超过 {MAX_VALUE} 字")
     if value is not None and text:
-        result = guard.check(text)
-        if result.blocked:
-            audit.record(db, actor=user.username, action="facts.save", result="blocked", project_code=project.code,
-                         reason="guard", key=key, categories=sorted({x.kind for x in result.findings}))
-            db.commit()
-            raise FactsError(422, {"blocked": True, "summary": f"{result.summary()}，没有保存",
-                                   "findings": [{"kind": x.kind, "label": x.label} for x in result.findings[:10]]})
+        _guard(db, user, project, key, text)
     if status is None:
-        status = "confirmed" if text else "gap_self"
-    st = source_type or ("consultant" if value is not None else (row.source_type if row is not None else "consultant"))
-    ref = source_ref or ("" if value is not None or row is None else row.source_ref)
+        status = "confirmed" if text else "gap"
+    why = (reason or "").strip()
+    if status == "gap_na":
+        # “不需要”必填理由（只此一项必填，#1502）；理由记在来源位置上（来源 = 顾问），同样过机密级检测
+        if not why:
+            raise FactsError(422, "选“不需要”请写一句理由")
+        if len(why) > MAX_REASON:
+            raise FactsError(422, f"理由不超过 {MAX_REASON} 字")
+        _guard(db, user, project, key, why)
+    st = source_type or ("consultant" if value is not None or status == "gap_na"
+                         else (row.source_type if row is not None else "consultant"))
+    ref = why if status == "gap_na" else (
+        source_ref or ("" if value is not None or row is None or status in GAP_CHOICES else row.source_ref))
     row = _write(db, user, project, f, row, text, status, st, ref,
                  active if active is not None else (row.active if row is not None else True))
     if f.origin == "profile" and value is not None:
@@ -263,7 +295,7 @@ def from_profile(db: Session, user: User, project: Project, changed: dict[str, s
         row = got.get(f.key)
         if row is not None and row.value == value:
             continue
-        _write(db, user, project, f, row, value, "confirmed" if value else "gap_self", "consultant", "项目画像",
+        _write(db, user, project, f, row, value, "confirmed" if value else "gap", "consultant", "项目画像",
                row.active if row is not None else True)
 
 

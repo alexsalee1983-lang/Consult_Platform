@@ -13,6 +13,9 @@
   材料截止天数、延期预警两条阈值登记为交付规则项，同一套审批卡；文件里没有时取 DELIVERY_DEFAULTS（与改前写死的值一致）。
   读取处一律经 delivery_value()（worker 与接口进程都按 runtime_config.sync 追到的覆盖值）。默认签署链、公司级角色模板
   是流程结构不是数值，交付规则页签只读展示，项目内在 交付设置 › 团队与转交 维护。
+- #1523 A224 审阅分级默认表（总成 v3.2 7.1、附录 B #10）：交付规则页签按交付件类型（review_tier.D1～D8）
+  定签 / 审 / 看 / 免，同一套审批卡；文件里没有 = 按产品配置的 review_profile。降级是敏感项。读取见
+  review_tier_default()，交付件当前级别见 app/project/review_tier.py。
 """
 from __future__ import annotations
 
@@ -70,6 +73,13 @@ DELIVERY_DEFAULTS: dict[str, int] = {
 DELIVERY_KEYS = {RETENTION_KEY, *DELIVERY_DEFAULTS}   # 交付规则页签的项；其余是知识规则
 SHORTEN_SENSITIVE = {RETENTION_KEY}        # 改小即为敏感项（对客户的承诺）
 
+# #1523 A224：审阅分级默认表（键 → 交付件类型名；界面不显示内部编号）。值为级名，None = 按产品配置
+TIER_KEYS: dict[str, str] = {f"review_tier.{c}": n for c, n in (
+    ("D1", "启动包"), ("D2", "调研包"), ("D3", "事实清单"), ("D4", "现状评估报告"), ("D5", "设计方案"),
+    ("D6", "制度文件包"), ("D7", "实施路线图"), ("D8", "高层汇报"))}
+TIER_ORDER = ("exempt", "glance", "review", "sign")        # 免 < 看 < 审 < 签
+TIER_NAMES = {"sign": "签", "review": "审", "glance": "看", "exempt": "免"}
+
 # X21（54-v4）：可写率默认组合（产品 × 行业 × 地域），业务负责人设定、写理由、直接生效并升 r#；空 = 全部 / 近期涉及
 DEFAULT_KEYS: dict[str, str] = {"writable_default.product": "产品", "writable_default.industry": "行业",
                                 "writable_default.region": "地域"}
@@ -121,6 +131,9 @@ def _file_raw() -> dict[str, Any]:
 
 def _sensitive(key: str, value: Any, old: Any) -> bool:
     """改小即敏感（保留期缩短）；值 None = 恢复文件值，按文件值比。"""
+    if key in TIER_KEYS:                      # 审阅分级降级即敏感（按产品配置 = 不比）
+        new = _get(_file_raw(), key) if value is None else value
+        return new in TIER_ORDER and old in TIER_ORDER and TIER_ORDER.index(new) < TIER_ORDER.index(old)
     if key not in SHORTEN_SENSITIVE:
         return False
     new = _get(_file_raw(), key) if value is None else value
@@ -154,6 +167,22 @@ def default_retention_months(db: Session | None = None) -> int:
 def task_timeouts(db: Session | None = None) -> tuple[int, int]:
     """任务超时：（几个工作日未处理提醒，几天未处理升级）。确认卡、知识待办、缺口派单共用。"""
     return delivery_value(TASK_REMIND_KEY, db), delivery_value(TASK_ESCALATE_KEY, db)
+
+
+def review_tier_default(code: str, db: Session | None = None) -> str | None:
+    """审阅分级默认表里某类交付件的级名（#1523）；没设 = None（按产品配置）。"""
+    if db is not None:
+        from . import runtime_config
+
+        runtime_config.sync(db)
+    key = f"review_tier.{code}"
+    v = _state.get(key)
+    if v is None:
+        try:
+            v = _get(_file_raw(), key)
+        except FileNotFoundError:
+            v = None
+    return v if v in TIER_ORDER else None
 
 
 def overlay(raw: Mapping[str, Any], state: Mapping[str, Any] | None = None, bumps: int | None = None) -> dict:
@@ -221,10 +250,16 @@ def reset_process_state() -> None:
 def _label(key: str) -> str:
     if key in KEYS:
         return KEYS[key][0]
+    if key in TIER_KEYS:
+        return f"审阅分级 · {TIER_KEYS[key]}"
     return f"可写率默认组合 · {DEFAULT_KEYS[key]}" if key in DEFAULT_KEYS else key
 
 
 def _validate(path: str, value: Any) -> Any:
+    if path in TIER_KEYS:
+        if value is not None and value not in TIER_ORDER:
+            raise RuleError(422, f"“{_label(path)}”须为 签 / 审 / 看 / 免 之一（sign / review / glance / exempt）")
+        return value
     if path not in KEYS:
         raise RuleError(422, f"{path} 不是可在页面修改的规则项")
     if value is None:
@@ -354,6 +389,9 @@ def view(db: Session) -> dict:
               "group": "delivery" if k in DELIVERY_KEYS else "kb",
               "since": f"r{base + since[k]}" if k in since and k in state else ""}
              for k, (name, *_rest) in KEYS.items()]
+    items += [{"key": k, "label": _label(k), "value": _get(cur, k), "default": _get(raw, k), "group": "delivery",
+               "options": [{"value": t, "label": TIER_NAMES[t]} for t in reversed(TIER_ORDER)],
+               "since": f"r{base + since[k]}" if k in since and k in state else ""} for k in TIER_KEYS]
     applied = _rule_versions(db)
     ruleset = {v.id: f"r{base + i}" for i, v in enumerate(applied, start=1)}
     recent = _rule_versions(db, status=None)[-50:]

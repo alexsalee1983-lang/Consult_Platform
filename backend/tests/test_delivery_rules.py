@@ -61,7 +61,7 @@ def test_defaults_match_previous_behaviour_and_listed_in_delivery_tab(people):
     assert rule_set.delivery_value(rule_set.MATERIAL_LEAD_KEY) == 3
     assert loops.remind_text(1) == loops.REMIND_TEXT[1] and loops.remind_text(2) == loops.REMIND_TEXT[2]
     body = c["pm"].get(RULES).json()
-    delivery = {i["key"]: i for i in body["items"] if i["group"] == "delivery"}
+    delivery = {i["key"]: i for i in body["items"] if i["group"] == "delivery" and i["key"] not in rule_set.TIER_KEYS}
     assert set(rule_set.DELIVERY_DEFAULTS) | {rule_set.RETENTION_KEY} == set(delivery)
     for k, v in rule_set.DELIVERY_DEFAULTS.items():
         assert delivery[k]["value"] == delivery[k]["default"] == v and delivery[k]["label"]
