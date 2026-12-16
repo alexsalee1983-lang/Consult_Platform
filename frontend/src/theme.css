@@ -903,3 +903,26 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
 .bd-a .kpi-v { color: var(--amber); }
 .w-spark { width: 110px; }
+/* issue 1528（A229）：工作台外壳 Workbench —— 三栏 目录 / 编辑区 / 审阅·依据·版本；来源色带青 = 上游在推进，需更新琥珀 = 要你动手 */
+.wb-shell { padding: var(--sp-3) var(--sp-4); margin-top: var(--sp-3); }
+.wb-head { justify-content: space-between; flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.wb-acts { display: inline-flex; gap: var(--sp-2); flex-wrap: wrap; }
+.wb-guide { margin: 0 0 var(--sp-2); font-size: var(--fs-5); color: var(--tx2); }
+.wb-tabs > button { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.wb-ro { margin: 0 0 var(--sp-2); color: var(--tx3); font-size: var(--fs-5); }
+.wb-body { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px; gap: var(--sp-3); align-items: start; }
+.wb-toc { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-5); color: var(--tx2); }
+.wb-toc .wb-tdot::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); margin-left: var(--sp-1); }
+.wb-ed { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.wb-h { margin: var(--sp-2) 0 0; font-size: var(--fs-5); font-weight: var(--fw-b); }
+.wb-p { padding: var(--sp-1) var(--sp-2); border-left: 3px solid transparent; line-height: 1.8; }
+.wb-p.wb-src { border-left-color: var(--cyan); }
+.wb-p.wb-stale, .wb-slides > li.wb-stale, .wb-cal > li.wb-stale { background: var(--s2); }
+.wb-pa { display: inline-flex; gap: var(--sp-1); margin-left: var(--sp-2); }
+.wb-stl { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); color: var(--amber); font-size: var(--fs-6); }
+.wb-pager { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-5); color: var(--tx2); }
+.wb-slides { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--sp-2); }
+.wb-rv { display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-5); }
+.wb-rv h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-6); color: var(--tx3); }
+.wb-chain { margin: 0; padding-left: 18px; }
+@media (max-width: 1100px) { .wb-body { grid-template-columns: minmax(0, 1fr); } }
