@@ -103,3 +103,15 @@ def test_brief_with_secret_is_blocked():
     assert r.status_code == 422 and "机密级" in r.text
     with SessionLocal() as db:
         assert db.scalar(select(Conversation).where(Conversation.handoff_from == cid)) is None
+
+
+def test_parse_matches_roster_new_names():
+    """六期 #1483：咨询协调 md 写名册新名时能匹配到目标 Agent。"""
+    text = "\n".join(["【交接】目标 Agent：报告与客户沟通 Agent ｜ 任务：写报告",
+                      "【交接】目标 Agent：方案与制度设计 Agent ｜ 任务：起草制度",
+                      "【交接】目标 Agent：质量评审 Agent ｜ 任务：评审"])
+    with SessionLocal() as db:
+        got = handoff.parse(db, text, "consult-coordinator")
+    assert [(h.agent_code, h.agent_name) for h in got] == [
+        ("report-writer", "报告与客户沟通"), ("solution-policy-designer", "方案与制度设计"), ("qa-reviewer", "质量评审")]
+    assert handoff.draft(got[0].agent_name, "x").startswith("（由报告与客户沟通 Agent 转交）")
