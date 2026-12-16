@@ -4,7 +4,12 @@ GET  /api/settings/templates                    版本列表（知识管理员�
 POST /api/settings/templates                    上传新版本（multipart：file、note），仅知识管理员；锁定区缺则拒收
 GET  /api/settings/templates/{vid}/trial        试导出样张（虚拟数据）
 GET  /api/settings/templates/{vid}/compare      与当前生效版逐部位对比
-POST /api/settings/templates/{vid}/approve      批准生效，仅业务负责人，上传人不能自批
+GET  /api/settings/templates/candidates         新版候选（A209：来源、涉及项目数、阶段），涉及项目多的排前
+POST /api/settings/templates/candidates         登记候选（multipart：file、note、origin、source_ref、project_count、
+                                                layout_change、sign_level），仅知识管理员；依据修订等触发走服务函数
+POST /api/settings/templates/{vid}/review       知识管理员审（json：approve、reason；退回须写理由）
+POST /api/settings/templates/{vid}/expert-ack   知识专家认可版式变更或签级模板
+POST /api/settings/templates/{vid}/approve      批准生效，仅业务负责人，须已审、版式变更须有专家认可，上传人不能自批
 POST /api/settings/templates/{vid}/reject       退回（json：reason 必填），仅业务负责人
 GET    /api/projects/{code}/client-template     客户模板状态（项目成员；非成员 404）
 POST   /api/projects/{code}/client-template     上传客户模板（multipart：file），仅本项目项目经理
@@ -23,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import (KNOWLEDGE_ADMIN, PROJECT_LEAD, PROJECT_MANAGER, project_for_member,
+from ..core.permissions import (KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, project_for_member,
                                 require_business, user_roles)
 from ..models import ProjectMember, User
 from ..project import doc_templates as svc
@@ -43,11 +48,13 @@ def _mode(db: Session, user: User, roles: set[str]) -> str:
         return "maintain"
     if PROJECT_LEAD in roles:
         return "approve"
+    if KNOWLEDGE_EXPERT in roles:
+        return "expert"        # A209：看候选与差异、认可版式变更
     is_pm = db.scalar(select(ProjectMember.project_id).where(ProjectMember.user_id == user.id,
                                                      ProjectMember.project_role == PROJECT_MANAGER).limit(1))
     if is_pm is not None:
         return "readonly"
-    raise HTTPException(403, "没有权限查看公司模板（需要知识管理员、业务负责人或项目经理）")
+    raise HTTPException(403, "没有权限查看公司模板（需要知识管理员、业务负责人、知识专家或项目经理）")
 
 
 def _need(roles: set[str], role: str, what: str) -> None:
@@ -70,6 +77,53 @@ def upload_template(file: UploadFile | None = File(default=None), note: str = Fo
     data = file.file.read(svc.MAX_BYTES + 1) if file is not None else b""
     try:
         return svc.upload_company(db, user, data, note)
+    except svc.TemplateError as e:
+        raise _err(e) from e
+
+
+@router.get("/api/settings/templates/candidates")
+def list_candidates(db: Session = Depends(get_db), user: User = Depends(current_user),
+                    roles: set[str] = Depends(user_roles)) -> dict:
+    mode = _mode(db, user, roles)
+    return {"mode": mode, "origins": svc.ORIGINS, "candidates": svc.list_candidates()}
+
+
+@router.post("/api/settings/templates/candidates", status_code=201)
+def register_candidate(file: UploadFile | None = File(default=None), note: str = Form(default=""),
+                       origin: str = Form(default="upload"), source_ref: str = Form(default=""),
+                       project_count: int = Form(default=0), layout_change: bool = Form(default=False),
+                       sign_level: bool = Form(default=False), db: Session = Depends(get_db),
+                       user: User = Depends(current_user), roles: set[str] = Depends(user_roles)) -> dict:
+    _need(roles, KNOWLEDGE_ADMIN, "知识管理员")
+    data = file.file.read(svc.MAX_BYTES + 1) if file is not None else b""
+    try:
+        return svc.register_candidate(db, user.username, data, note, origin, source_ref, project_count,
+                                      layout_change, sign_level)
+    except svc.TemplateError as e:
+        raise _err(e) from e
+
+
+class ReviewIn(BaseModel):
+    approve: bool = True
+    reason: str = Field(default="", max_length=svc.MAX_NOTE)
+
+
+@router.post("/api/settings/templates/{vid}/review")
+def review_template(vid: int, body: ReviewIn, db: Session = Depends(get_db), user: User = Depends(current_user),
+                    roles: set[str] = Depends(user_roles)) -> dict:
+    _need(roles, KNOWLEDGE_ADMIN, "知识管理员")
+    try:
+        return svc.review(db, user, vid, body.approve, body.reason)
+    except svc.TemplateError as e:
+        raise _err(e) from e
+
+
+@router.post("/api/settings/templates/{vid}/expert-ack")
+def expert_ack_template(vid: int, db: Session = Depends(get_db), user: User = Depends(current_user),
+                        roles: set[str] = Depends(user_roles)) -> dict:
+    _need(roles, KNOWLEDGE_EXPERT, "知识专家")
+    try:
+        return svc.expert_ack(db, user, vid)
     except svc.TemplateError as e:
         raise _err(e) from e
 

@@ -19,13 +19,19 @@
 群会话只收一行结论，不在群会话里跑测试；大输出只进日志文件。
 环境变量（都可不设）：
     RUNNER_HOME     状态与日志目录，默认 ~/pr-runner
-    RUNNER_MODEL    claude 模型，默认 sonnet
+    RUNNER_MODEL    模型名，替换命令模板里的 {model}。默认 sonnet 只对默认的 claude 命令有意义；
+                    测试机用 DeepSeek 时按 OpenClaw 里配置的模型名设（如 deepseek/deepseek-chat），不要依赖默认值
     RUNNER_TIMEOUT  单 PR 最长分钟数，默认 150
     RUNNER_ENVS     启用的环境，默认 A,B,C,D
     RUNNER_AGENT_CMD 起一次性测试会话的命令模板，默认用 claude -p。可用占位符（按空格拆分后逐段替换，
                     每个占位符保持为一个参数）：{prompt} 提示词全文、{prompt_file} 提示词文件、
                     {session} 本单会话名 pr<号>-<提交前 7 位>（同一提交重试复用同一会话）、{model} RUNNER_MODEL。
                     例（OpenClaw，每单新会话）：openclaw agent --session-id {session} --message {prompt}
+                    测试机实际用 DeepSeek（经 OpenClaw），必须配：RUNNER_AGENT_CMD="openclaw agent --session-id {session}
+                    --message {prompt} --json" 与 RUNNER_MODEL=<OpenClaw 里的 DeepSeek 模型名>；默认的 claude 命令在测试机不可用。
+                    用量读取兼容 OpenAI/DeepSeek 字段（prompt_tokens、completion_tokens、prompt_cache_hit_tokens、
+                    prompt_cache_miss_tokens）和 Claude 字段；读不到用量时 STATS 行标“未读到用量”，只按调用次数上限 RUNNER_MAX_CALLS 兜底。
+                    提示词固定前缀（规则）在前、每单变量在后，利于缓存命中；usage.csv 记缓存命中/未命中，--usage-summary 输出命中率
     RUNNER_CTX_MAX  单次调用总上下文上限（输入 + 缓存，token），默认 30000：超限立即结束本会话，
                     PR 仍是“待测试”就开新会话只带 summary.md 接着测（负责人 2026-11-25 费用要求，#450）。
                     要读到用量，代理命令须输出逐次调用 usage 的 JSON 行（默认 claude -p 已加 stream-json）
@@ -48,6 +54,10 @@
                     “环境问题未测”、释放环境、只通知一次，不自动重派（#1294）
     RUNNER_STALL_MIN 卡死判定分钟数，默认 45：本单日志目录里所有文件超过这么久没有任何增长视为卡死，
                     整组停掉、释放环境、PR 评论并通知“环境问题未测”（#1294：gh 挂起 3 天占住槽位）
+    RUNNER_USAGE_CSV 每单记账文件，默认 $RUNNER_HOME/usage.csv；字段：时间,PR,环境,结论,是否起会话,调用次数,输入token,输出token,耗时秒。
+                    汇总：python3 pr_test_runner.py --usage-summary [YYYY-MM-DD]（按天聚合，不写日期给全部天），供每日静默汇总
+    RUNNER_STEP_TIMEOUT test-plan 每条命令最长秒数，默认 900
+    RUNNER_FLAKY_RETRY 失败自动重跑次数，默认 1（偶发判定）；0 关闭
     NOTIFY_CMD      发群通知的命令，消息作为最后一个参数追加；须“直接发群消息”而不是回复某条消息
 """
 from __future__ import annotations
@@ -86,8 +96,6 @@ CTX_MAX = int(os.environ.get("RUNNER_CTX_MAX", "30000"))
 MAX_SESSIONS = int(os.environ.get("RUNNER_MAX_SESSIONS", "3"))
 MAX_CALLS = int(os.environ.get("RUNNER_MAX_CALLS", "60"))
 TOKEN_BUDGET = int(os.environ.get("RUNNER_TOKEN_BUDGET", "2000000"))
-SUM_KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
-            "cache_read_tokens", "cache_write_tokens", "prompt_tokens", "completion_tokens")
 TOOL_OUTPUT_MAX = int(os.environ.get("RUNNER_TOOL_OUTPUT_MAX", "4000"))
 RUNNER_AGENT_TMPL = os.environ.get("RUNNER_AGENT_CMD") or (
     "claude -p {prompt} --model {model} --dangerously-skip-permissions --output-format stream-json --verbose")
@@ -96,36 +104,55 @@ GH_TIMEOUT = int(os.environ.get("RUNNER_GH_TIMEOUT", "120"))
 GH_RETRIES = int(os.environ.get("RUNNER_GH_RETRIES", "2"))
 GH_BACKOFF = float(os.environ.get("RUNNER_GH_BACKOFF", "5"))
 STALL_MIN = int(os.environ.get("RUNNER_STALL_MIN", "45"))
+USAGE_CSV = Path(os.environ.get("RUNNER_USAGE_CSV") or str(RUNNER_HOME / "usage.csv"))
+STEP_TIMEOUT = int(os.environ.get("RUNNER_STEP_TIMEOUT", "900"))
+FLAKY_RETRY = int(os.environ.get("RUNNER_FLAKY_RETRY", "1"))
+USAGE_FIELDS = ["时间", "PR", "环境", "结论", "是否起会话", "调用次数", "输入token", "输出token", "耗时秒",
+                "缓存命中token", "缓存未命中token"]
 
-PROMPT = """你是测试机上的测试助手，这是一次性会话：只测 PR #{pr}，测完即结束。
-环境 {env}：目录 {dir}，网页端口 {web}。日志目录 {logdir}。
-调度脚本已跑完 pr_test.sh（检出 PR 头提交 {head}、独立 compose 项目新库起整套、冒烟、迁移头、数据保护、PR 测试机命令块），
-不要重跑这些步骤。脚本结论：{verdict}。起会话的原因：{why}。服务{up}。
-摘要在 {logdir}/summary.md，各项日志在 {logdir}/ 下，需要时只看 tail -50 / grep。
+# 提示词固定前缀在前、可变内容在后（DeepSeek 等按前缀命中缓存，命中的输入很便宜）：
+# PROMPT_FIXED 只能用配置常量（gh、ctx_max、tool_max、max_calls），不得出现 PR 号、提交、路径等每单不同的内容。
+PROMPT_FIXED = """你是测试机上的测试助手，这是一次性会话：只测下方“本单信息”里的那个 PR，测完即结束。
+调度脚本已跑完 pr_test.sh（检出 PR 头提交、独立 compose 项目新库起整套、冒烟、迁移头、数据保护、PR 测试机命令块），
+不要重跑这些步骤。摘要在本单日志目录的 summary.md，各项日志在该目录下，需要时只看 tail -50 / grep。
 
-PR 描述“怎么测”段（全文 {logdir}/howto.md，超长时下面只给开头）：
-{howto}
-{recheck}
-失败日志（{logdir}/failed.txt 末尾，无失败则为空）：
-{failed}
+测试交接规范要点（全文 docs/测试交接规范.md，只读需要的节）：
+- 回报写成 PR 评论，格式见规范第 3 节；结论只有 通过 / 不通过 / 环境问题未测，环境问题不判 PR 不通过。
+- 真实模型评测、人工核对的多轮规则见第 5 节；会话与通信、评测预算见第 6 节。
+- 红线：不出现真实客户信息，只用虚拟客户；日志与评论不记客户原文。
 
 要做的事：
 1. 有失败项：看对应日志 tail -50 定位原因，把一句话原因写进 summary.md 对应行的“说明”。
-2. 补做“怎么测”里的人工核对项和真实模型评测（多轮规则见 docs/测试交接规范.md 第 5 节，只读需要的节），
+2. 补做“怎么测”里的人工核对项和真实模型评测，
    结果替换 summary.md 里“（待填）”行，改写首行总结论。额外 pytest 一律走 scripts/pytest_iso.sh
-   （--repo {dir} --tag {env}-<标签>，PostgreSQL 加 --pg），不要在环境目录里直接跑 pytest。
+   （--repo <环境目录> --tag <环境>-<标签>，PostgreSQL 加 --pg），不要在环境目录里直接跑 pytest。
 规则：
 - 不改代码、不推送、不写数据库（只经平台接口和 app.cli）；需要清库、删数据卷先停下，评论里写明需要负责人决定。
-- 命令输出一律重定向到 {logdir}/ 下的文件，只用 tail -50 / grep 看；不用 tmux、screen、nohup、& 等后台方式。
+- 命令输出一律重定向到日志目录下的文件，只用 tail -50 / grep 看；不用 tmux、screen、nohup、& 等后台方式。
 - 同一项试两次不达预期就记现象、测下一项；数据保护或冒烟失败如实写，不为通过而改动。
+- 禁止轮询：不 sleep 循环等待、不反复查状态；要等的事（CI、构建）由脚本命令自己等完，一次调用拿结论。
 - 上限：单次调用上下文超 {ctx_max} token 调度脚本直接结束本会话、开新会话只带 summary.md 接着测；
   单次工具输出不超过 {tool_max} 字符（先落文件再 tail / grep）。
 - 一单最多 {max_calls} 次模型调用（每次工具调用算一次），用完即被结束：先测最关键的项，每测完一项立即把结论追加进 summary.md，不要等最后一起写。
 - 防上下文超限：每测完一项立刻把结果写进 summary.md；文件只按需 grep / 按行号读，不整份读入；
   觉得上下文快满时先发 PR 评论（已测项 + 未测项写“未测，会话上下文将满”）再结束。
-- 结束前必须：`{gh} pr comment {pr} --body-file - < {logdir}/summary.md`（正文走标准输入，Windows 版 gh 读不到 WSL 路径）；再换标签
-  `{gh} pr edit {pr} --remove-label 待测试 --add-label 测试通过`（或 测试未通过）。
-最后一行只输出：RESULT: 通过 / RESULT: 不通过 / RESULT: 环境问题未测 —— 一句话原因（环境问题未测时不换标签，只评论）。"""
+- 结束前必须：`{gh} pr comment <PR号> --body-file - < <日志目录>/summary.md`（正文走标准输入，Windows 版 gh 读不到 WSL 路径）；再换标签
+  `{gh} pr edit <PR号> --remove-label 待测试 --add-label 测试通过`（或 测试未通过）。
+最后一行只输出：RESULT: 通过 / RESULT: 不通过 / RESULT: 环境问题未测 —— 一句话原因（环境问题未测时不换标签，只评论）。
+"""
+
+PROMPT_VAR = """
+======== 本单信息（以下每单不同） ========
+PR #{pr}，环境 {env}：目录 {dir}，网页端口 {web}。日志目录 {logdir}。头提交 {head}。
+脚本结论：{verdict}。起会话的原因：{why}。服务{up}。
+
+PR 描述“怎么测”段（全文 {logdir}/howto.md，超长时下面只给开头）：
+{howto}
+{recheck}
+失败日志（{logdir}/failed.txt 末尾，无失败则为空）：
+{failed}"""
+
+PROMPT = PROMPT_FIXED + PROMPT_VAR
 
 # 首个提示的长度上限（#438：PR 描述、复核说明、日志过长曾把 OpenClaw 会话一开始就撑爆）
 PROMPT_MAX = 8000
@@ -306,8 +333,33 @@ def continue_prompt(env: str, pr: int, head: str, logdir: Path, n: int) -> str:
                            ctx_max=CTX_MAX, tool_max=TOOL_OUTPUT_MAX, max_calls=MAX_CALLS or "不限")
 
 
-def context_of(line: str) -> int | None:
-    """代理输出的一行 JSON 里单次调用的总上下文（输入 + 缓存读写）；result 行是累计值，不算。"""
+def norm_usage(u: object) -> tuple[int, int, int, int] | None:
+    """一个 usage 字典 -> (输入合计, 输出, 缓存命中, 缓存未命中)；兼容 OpenAI/DeepSeek 与 Claude 两种字段，不是 usage 返回 None。
+    DeepSeek：prompt_tokens（= hit + miss）、completion_tokens、prompt_cache_hit_tokens、prompt_cache_miss_tokens；
+    Claude：input_tokens（不含缓存）、cache_read_input_tokens、cache_creation_input_tokens、output_tokens。"""
+    if not isinstance(u, dict):
+        return None
+
+    def num(k: str) -> int:
+        v = u.get(k)
+        return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+    hit = num("prompt_cache_hit_tokens") or num("cache_read_input_tokens") or num("cache_read_tokens")
+    miss = num("prompt_cache_miss_tokens")
+    if "prompt_tokens" in u:
+        tin = num("prompt_tokens")
+        miss = miss or max(tin - hit, 0)
+    else:
+        fresh = num("input_tokens")
+        tin = fresh + hit + num("cache_creation_input_tokens") + num("cache_write_tokens")
+        miss = miss or tin - hit
+    tout = num("completion_tokens") or num("output_tokens")
+    if not (tin or tout):
+        return None
+    return tin, tout, hit, miss
+
+
+def _line_obj(line: str) -> dict | None:
     line = line.strip()
     if not line.startswith("{"):
         return None
@@ -315,65 +367,96 @@ def context_of(line: str) -> int | None:
         obj = json.loads(line)
     except ValueError:
         return None
-    if not isinstance(obj, dict) or obj.get("type") == "result":
-        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def _call_usage(obj: dict) -> tuple[int, int, int, int] | None:
     msg = obj.get("message")
-    usage = (msg.get("usage") if isinstance(msg, dict) else None) or obj.get("usage")
-    if not isinstance(usage, dict):
+    return norm_usage((msg.get("usage") if isinstance(msg, dict) else None) or obj.get("usage"))
+
+
+def context_of(line: str) -> int | None:
+    """代理输出的一行 JSON 里单次调用的总上下文（输入含缓存）；result 行是累计值，不算。"""
+    obj = _line_obj(line)
+    if obj is None or obj.get("type") == "result":
         return None
-    keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "prompt_tokens")
-    vals = [usage.get(k) for k in keys if isinstance(usage.get(k), int)]
-    return sum(vals) if vals else None
+    u = _call_usage(obj)
+    return u[0] if u else None
 
 
-def _usage_total(obj: object) -> int:
-    """JSON 对象里第一个 usage 字典的 token 合计（深度优先）；没有返回 0。"""
+def call_of(line: str) -> bool:
+    """这一行是否算一次模型调用/工具调用（读不到用量时按调用次数兜底限额）。"""
+    obj = _line_obj(line)
+    if obj is None or obj.get("type") == "result":
+        return False
+    return obj.get("type") in ("assistant", "tool_use", "tool_call", "function_call") or '"tool_use"' in line
+
+
+def usage_detail(out: Path) -> tuple[int, int, int, int]:
+    """整单 (输入合计, 输出, 缓存命中, 缓存未命中)。优先级：最终汇总（Claude 的 result 行、OpenClaw 末尾整段 JSON）
+    > 逐次 usage 累加（同一 message id 只算一次）；两者不叠加，避免重复计。读不到返回全 0。"""
+    try:
+        lines = out.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return 0, 0, 0, 0
+    for ln in reversed(lines):
+        obj = _line_obj(ln)
+        if obj and obj.get("type") == "result" and norm_usage(obj.get("usage")):
+            return norm_usage(obj.get("usage"))  # type: ignore[return-value]
+    for i in range(len(lines) - 1, -1, -1):
+        if not lines[i].startswith("{"):
+            continue
+        text = "\n".join(lines[i:])
+        try:
+            obj, end = json.JSONDecoder().raw_decode(text)
+        except ValueError:
+            continue
+        if "\n" not in text[:end]:
+            continue  # 单行 JSON 按逐次 usage 处理，下面累加
+        found = _find_usage(obj)
+        if found:
+            return found
+    seen: set[str] = set()
+    acc = [0, 0, 0, 0]
+    for ln in lines:
+        obj = _line_obj(ln)
+        if not obj:
+            continue
+        u = _call_usage(obj)
+        if not u:
+            continue
+        msg = obj.get("message")
+        mid = (msg.get("id") if isinstance(msg, dict) else None) or obj.get("id")
+        if isinstance(mid, str):
+            if mid in seen:
+                continue
+            seen.add(mid)
+        acc = [a + b for a, b in zip(acc, u)]
+    return acc[0], acc[1], acc[2], acc[3]
+
+
+def _find_usage(obj: object) -> tuple[int, int, int, int] | None:
+    """JSON 对象里第一个 usage 字典（深度优先）。"""
     if isinstance(obj, dict):
-        u = obj.get("usage")
-        if isinstance(u, dict):
-            vals = [u[k] for k in SUM_KEYS if isinstance(u.get(k), int)]
-            if vals:
-                return sum(vals)
+        u = norm_usage(obj.get("usage"))
+        if u:
+            return u
         children = list(obj.values())
     elif isinstance(obj, list):
         children = obj
     else:
-        return 0
+        return None
     for v in children:
-        t = _usage_total(v)
-        if t:
-            return t
-    return 0
+        r = _find_usage(v)
+        if r:
+            return r
+    return None
 
 
 def session_usage(out: Path) -> int:
-    """一个会话输出里的整单汇总用量：claude stream-json 取最后一条 result 行；
-    OpenClaw --json 取最后一段从行首 { 开始、能整体解析的 JSON（可能跨多行）。读不到返回 0。"""
-    try:
-        text = out.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return 0
-    lines = text.splitlines()
-    for ln in reversed(lines):
-        ln = ln.strip()
-        if ln.startswith("{") and '"result"' in ln:
-            try:
-                obj = json.loads(ln)
-            except ValueError:
-                continue
-            if isinstance(obj, dict) and obj.get("type") == "result":
-                return _usage_total(obj)
-    for i in range(len(lines) - 1, -1, -1):
-        if not lines[i].startswith("{"):
-            continue
-        try:
-            obj, _ = json.JSONDecoder().raw_decode("\n".join(lines[i:]))
-        except ValueError:
-            continue
-        t = _usage_total(obj)
-        if t:
-            return t
-    return 0
+    """整单 token 合计（输入含缓存 + 输出）；读不到返回 0。"""
+    tin, tout, _, _ = usage_detail(out)
+    return tin + tout
 
 
 def agent_env(base: dict) -> dict:
@@ -395,6 +478,7 @@ def _stop(proc: subprocess.Popen) -> None:
 def run_agent(cmd: list[str], cwd: str, env: dict, out: Path, cap: int, max_calls: int = 0) -> dict:
     """起一个代理会话，输出全部落 out；逐行读 usage，单次上下文超 cap 或调用满 max_calls 次立即结束会话。"""
     ctxs: list[int] = []
+    calls = 0
     capped = call_capped = False
     with out.open("w", encoding="utf-8") as fh:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env or None, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -405,26 +489,41 @@ def run_agent(cmd: list[str], cwd: str, env: dict, out: Path, cap: int, max_call
             fh.write(line)
             fh.flush()
             c = context_of(line)
-            if c is None:
+            if c is None and not call_of(line):
                 continue
-            ctxs.append(c)
-            if c > cap:
-                capped = True
-                _stop(proc)
-                break
-            if max_calls and len(ctxs) >= max_calls:
+            calls += 1
+            if c is not None:
+                ctxs.append(c)
+                if c > cap:
+                    capped = True
+                    _stop(proc)
+                    break
+            if max_calls and calls >= max_calls:  # 读不到用量时也按调用次数兜底
                 call_capped = True
                 _stop(proc)
                 break
         proc.wait()
-    return {"calls": len(ctxs), "max_ctx": max(ctxs, default=0),
-            "avg_ctx": sum(ctxs) // len(ctxs) if ctxs else 0, "capped": capped, "call_capped": call_capped}
+    return {"calls": calls, "max_ctx": max(ctxs, default=0),
+            "avg_ctx": sum(ctxs) // len(ctxs) if ctxs else 0, "ctx_calls": len(ctxs), "capped": capped, "call_capped": call_capped}
+
+
+def stats_line(total: dict) -> str:
+    """STATS 行；读不到用量时醒目标出，并说明兜底：逐次用量缺失只能靠调用次数上限和整单预算。"""
+    rate = f"，缓存命中率 {total['hit'] * 100 // (total['hit'] + total['miss'])}%" if total.get("hit") else ""
+    line = (f"STATS: 会话 {total['sessions']} 个，调用 {total['calls']} 次，单次平均上下文 {total['avg_ctx']}，"
+            f"最大 {total['max_ctx']}，整单用量 {total['tokens']} token{rate}")
+    if not total["tokens"] and not total["ctx_calls"]:
+        line += (f"  【!!! 未读到用量 !!!】代理输出没有 usage（须含 prompt_tokens/completion_tokens 或 Claude 字段），"
+                 f"token 与上下文上限未生效，仅按调用次数上限 {MAX_CALLS or '不限'} 兜底")
+    elif not total["ctx_calls"]:
+        line += f"  【!!! 未读到逐次用量 !!!】逐次上限未生效，按整单预算 {TOKEN_BUDGET or '不限'} 与调用次数上限 {MAX_CALLS or '不限'} 兜底"
+    return line
 
 
 def agent_sessions(env: str, pr: int, head: str, logdir: Path, prompt: str) -> dict:
     """首个会话超限且 PR 仍待测试就换新会话接着测，最多 MAX_SESSIONS 个；用量写 usage.json。"""
     total = {"sessions": 0, "calls": 0, "max_ctx": 0, "avg_ctx": 0, "capped": False, "call_capped": False,
-             "tokens": 0, "token_capped": False}
+             "tokens": 0, "token_capped": False, "tin": 0, "tout": 0, "hit": 0, "miss": 0, "ctx_calls": 0}
     ctx_sum = 0
     for n in range(1, MAX_SESSIONS + 1):
         text = prompt if n == 1 else continue_prompt(env, pr, head, logdir, n)
@@ -437,10 +536,17 @@ def agent_sessions(env: str, pr: int, head: str, logdir: Path, prompt: str) -> d
         out = logdir / f"agent{n}.jsonl"
         st = run_agent(cmd, ENVS[env]["dir"], agent_env(dict(os.environ)), out, CTX_MAX, max_calls=left)
         total["tokens"] += session_usage(out)
+        ti, to, hit, miss = usage_detail(out)
+        total["tin"] += ti
+        total["tout"] += to
+        total["hit"] += hit
+        total["miss"] += miss
         total["sessions"] = n
         total["calls"] += st["calls"]
         total["max_ctx"] = max(total["max_ctx"], st["max_ctx"])
-        ctx_sum += st["avg_ctx"] * st["calls"]
+        cc = st.get("ctx_calls", st["calls"])
+        ctx_sum += st["avg_ctx"] * cc
+        total["ctx_calls"] += cc
         total["capped"] = st["capped"]
         total["call_capped"] = bool(st.get("call_capped"))
         if TOKEN_BUDGET and total["tokens"] >= TOKEN_BUDGET:
@@ -453,13 +559,9 @@ def agent_sessions(env: str, pr: int, head: str, logdir: Path, prompt: str) -> d
             break
         if not st["capped"] or "待测试" not in pr_labels(pr):
             break
-    total["avg_ctx"] = ctx_sum // total["calls"] if total["calls"] else 0
+    total["avg_ctx"] = ctx_sum // total["ctx_calls"] if total["ctx_calls"] else 0
     (logdir / "usage.json").write_text(json.dumps(total, ensure_ascii=False), encoding="utf-8")
-    print(f"STATS: 会话 {total['sessions']} 个，调用 {total['calls']} 次，单次平均上下文 {total['avg_ctx']}，"
-          f"最大 {total['max_ctx']}，整单用量 {total['tokens']} token"
-          + ((f"（未读到逐次用量，逐次上限未生效，按整单预算 {TOKEN_BUDGET or '不限'} 兜底）" if total["tokens"]
-              else "（未读到逐次用量，上下文与调用次数上限未生效）") if not total["calls"] else ""),
-          flush=True)
+    print(stats_line(total), flush=True)
     return total
 
 
@@ -733,13 +835,178 @@ def down(env: str, pr: int) -> None:
                    env={**os.environ, "COMPOSE_PROJECT_NAME": f"cp{env.lower()}-pr{pr}"})
 
 
+# ---- Token 硬约束（负责人 2026-12-16）：记账、机读测试计划、失败分诊 ----
+PLAN_RE = re.compile(r"^[ \t]*```test-plan[^\n]*\n(.*?)\n[ \t]*```", re.S | re.M)
+EXPECT_RE = re.compile(r"^(exit\s+(-?\d+)|contains\s+(.+)|not-contains\s+(.+))$")
+# 环境问题特征：命中即不是代码的错，不重跑、不起会话
+ENV_ERR_RE = re.compile(
+    r"Cannot connect to the Docker daemon|no space left on device|Temporary failure in name resolution|"
+    r"Network is unreachable|TLS handshake timeout|toomanyrequests|i/o timeout|Could not resolve host|"
+    r"port is already allocated|address already in use|ENOSPC|Read timed out", re.I)
+
+
+def parse_test_plan(body: str) -> list[dict] | None:
+    """PR 描述里的 ```test-plan 块：每行 `命令 => 期望`，期望为 exit N / contains 文本 / not-contains 文本；
+    `#` 开头为注释。没有块、块为空或任何一行解析不了都返回 None（交给会话处理）。"""
+    m = PLAN_RE.search(body)
+    if not m:
+        return None
+    steps: list[dict] = []
+    for ln in m.group(1).splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        cmd, sep, exp = ln.rpartition("=>")
+        em = EXPECT_RE.match(exp.strip()) if sep else None
+        if not cmd.strip() or not em:
+            return None
+        if em.group(2) is not None:
+            steps.append({"cmd": cmd.strip(), "kind": "exit", "val": int(em.group(2))})
+        elif em.group(3) is not None:
+            steps.append({"cmd": cmd.strip(), "kind": "contains", "val": em.group(3).strip()})
+        else:
+            steps.append({"cmd": cmd.strip(), "kind": "not-contains", "val": em.group(4).strip()})
+    return steps or None
+
+
+def step_ok(step: dict, rc: int, out: str) -> bool:
+    if step["kind"] == "exit":
+        return rc == step["val"]
+    if step["kind"] == "contains":
+        return step["val"] in out
+    return step["val"] not in out
+
+
+def run_step(step: dict, cwd: str, env: dict | None = None) -> tuple[int, str]:
+    """跑一条命令，返回 (退出码, 输出)；超时返回 (124, 输出)。"""
+    try:
+        r = subprocess.run(step["cmd"], shell=True, cwd=cwd, capture_output=True, text=True, errors="replace",
+                           timeout=STEP_TIMEOUT, env=env)
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        got = e.stdout if isinstance(e.stdout, str) else (e.stdout or b"").decode("utf-8", "replace")
+        return 124, got
+
+
+def triage(step: dict, rc: int, out: str, rerun) -> tuple[str, str]:
+    """失败分诊，返回 (类别, 末尾 50 行)：通过 / 环境问题 / 偶发 / 真失败。
+    环境问题特征（或超时、被信号杀掉）不重跑；其余失败自动重跑 FLAKY_RETRY 次，重跑过了算偶发，仍败才是真失败。
+    rerun() 返回 (rc, out)。"""
+    tail = "\n".join(out.splitlines()[-50:])
+    if step_ok(step, rc, out):
+        return "通过", tail
+    if rc in (124, 137, 143) or rc < 0 or ENV_ERR_RE.search(out):
+        return "环境问题", tail
+    for _ in range(FLAKY_RETRY):
+        rc, out2 = rerun()
+        if step_ok(step, rc, out2):
+            return "偶发", tail
+        out = out2
+        if rc in (124, 137, 143) or rc < 0 or ENV_ERR_RE.search(out):
+            return "环境问题", "\n".join(out.splitlines()[-50:])
+    return "真失败", "\n".join(out.splitlines()[-50:])
+
+
+def run_plan(steps: list[dict], cwd: str, logdir: Path) -> tuple[str, str]:
+    """跑完整个测试计划，返回 (结论, summary 表格行文本)；结论：通过 / 不通过 / 环境问题未测。
+    某条环境问题就停（后面的没有意义）；真失败继续跑完，把失败尾 50 行写进 failed.txt。"""
+    rows, verdict, failed = [], "通过", []
+    for i, st in enumerate(steps, 1):
+        rc, out = run_step(st, cwd)
+        cls, tail = triage(st, rc, out, lambda st=st: run_step(st, cwd))
+        (logdir / f"plan{i}.log").write_text(out, encoding="utf-8")
+        mark = {"通过": "通过", "偶发": "通过", "环境问题": "未测", "真失败": "失败"}[cls]
+        note = {"偶发": "偶发失败，自动重跑后通过", "环境问题": "环境问题（见 plan 日志）",
+                "真失败": "重跑仍失败"}.get(cls, "")
+        rows.append(f"| P{i} | `{st['cmd'][:80]}` 期望 {st['kind']} {st['val']} | {mark} | {note} |")
+        if cls == "环境问题":
+            verdict = "不通过" if failed else "环境问题未测"  # 已有真失败不被环境问题覆盖
+            break
+        if cls == "真失败":
+            verdict = "不通过"
+            failed.append(f"## P{i} {st['cmd']}\n{tail}")
+    if failed:
+        (logdir / "failed.txt").write_text("\n\n".join(failed), encoding="utf-8")
+    return verdict, "\n".join(rows)
+
+
+def usage_split(out: Path) -> tuple[int, int]:
+    """整单 (输入含缓存, 输出) token；读不到 (0, 0)。"""
+    d = usage_detail(out)
+    return d[0], d[1]
+
+
+def record_usage(pr: int, env: str, verdict: str, session: bool, calls: int, tin: int, tout: int,
+                 secs: int, path: Path | None = None, hit: int = 0, miss: int = 0) -> None:
+    """每单追加一行到 usage.csv（首次写表头）。"""
+    import csv
+    path = path or USAGE_CSV
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = not path.exists() or path.stat().st_size == 0
+    with path.open("a", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        if new:
+            w.writerow(USAGE_FIELDS)
+        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), pr, env, verdict, "是" if session else "否",
+                    calls, tin, tout, secs, hit, miss])
+
+
+def _hit_rate(a: dict) -> str:
+    tot = a["hit"] + a["miss"]
+    return f"缓存命中 {a['hit']} / 未命中 {a['miss']}，命中率 {a['hit'] * 100 // tot}%" if tot else "缓存命中率 无数据"
+
+
+def usage_summary(path: Path | None = None, day: str = "") -> str:
+    """按天聚合 usage.csv：单数、起会话数、各结论数、调用次数、token、耗时；day 非空只看那一天。"""
+    import csv
+    path = path or USAGE_CSV
+    if not path.exists():
+        return "无记账数据"
+    agg: dict[str, dict] = {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            d = (r.get("时间") or "")[:10]
+            if not d or (day and d != day):
+                continue
+            a = agg.setdefault(d, {"n": 0, "sess": 0, "calls": 0, "in": 0, "out": 0, "secs": 0, "hit": 0, "miss": 0, "v": {}})
+            a["n"] += 1
+            a["sess"] += r.get("是否起会话") == "是"
+            for k, f in (("calls", "调用次数"), ("in", "输入token"), ("out", "输出token"), ("secs", "耗时秒"), ("hit", "缓存命中token"),
+                         ("miss", "缓存未命中token")):
+                a[k] += int(r.get(f) or 0)
+            v = r.get("结论") or "?"
+            a["v"][v] = a["v"].get(v, 0) + 1
+    if not agg:
+        return "无记账数据"
+    lines = []
+    for d in sorted(agg):
+        a = agg[d]
+        vs = "、".join(f"{k}{n}" for k, n in sorted(a["v"].items()))
+        lines.append(f"{d}：{a['n']} 单（{vs}），起会话 {a['sess']} 单，调用 {a['calls']} 次，"
+                     f"输入 {a['in']} / 输出 {a['out']} token，{_hit_rate(a)}，耗时 {a['secs'] // 60} 分钟")
+    return "\n".join(lines)
+
+
+_RUN: dict = {}  # 本单 run_one 的记账暂存：verdict、session、calls、tin、tout
+
+
 def run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     """后台进程入口：任何异常（gh 超时 / 被杀等）都打 RESULT: 环境问题未测 后退出，不留挂起进程（#1294）。"""
+    t0 = time.time()
+    _RUN.clear()
     try:
-        return _run_one(env, pr, head, logdir)
+        rc = _run_one(env, pr, head, logdir)
     except Exception as e:  # noqa: BLE001
         print(f"RESULT: 环境问题未测 —— 调度脚本出错：{str(e)[:200]}", flush=True)
-        return 1
+        _RUN["verdict"] = "环境问题未测"
+        rc = 1
+    try:
+        record_usage(pr, env, _RUN.get("verdict", "?"), bool(_RUN.get("session")), _RUN.get("calls", 0),
+                     _RUN.get("tin", 0), _RUN.get("tout", 0), int(time.time() - t0),
+                     hit=_RUN.get("hit", 0), miss=_RUN.get("miss", 0))
+    except OSError as e:
+        print(f"记账失败：{e}", flush=True)
+    return rc
 
 
 def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
@@ -751,19 +1018,42 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     rechecks = [latest] if latest else []
     if latest:
         (logdir / "recheck.md").write_text(latest, encoding="utf-8")
-    why = needs_session(body, bool(rechecks), latest)
+    plan = None if latest else parse_test_plan(body)  # 机读测试计划：解析得了就不起会话（0 token）
+    why = "" if plan else needs_session(body, bool(rechecks), latest)
     scope = dict(os.environ)
     if latest and RECHECK_ONLY:
         blocks = command_blocks(body)
         if blocks:
             scope["PR_CMD_ONLY"] = ",".join(str(i) for i in named_blocks(latest, blocks))
-    keep = "1" if why else os.environ.get("KEEP_UP", "0")
+    keep = "1" if (why or plan) else os.environ.get("KEEP_UP", "0")
     run_log = logdir / "run.log"
-    with run_log.open("w", encoding="utf-8") as fh:
-        subprocess.run(["bash", "scripts/pr_test.sh", str(pr), env, str(logdir)], cwd=cfg["dir"],
-                       stdout=fh, stderr=subprocess.STDOUT, env={**scope, "KEEP_UP": keep})
-    verdict = verdict_of(run_log.read_text(encoding="utf-8", errors="replace"))
+
+    def run_script() -> str:
+        with run_log.open("w", encoding="utf-8") as fh:
+            subprocess.run(["bash", "scripts/pr_test.sh", str(pr), env, str(logdir)], cwd=cfg["dir"],
+                           stdout=fh, stderr=subprocess.STDOUT, env={**scope, "KEEP_UP": keep})
+        return verdict_of(run_log.read_text(encoding="utf-8", errors="replace"))
+
     summary = logdir / "summary.md"
+    verdict = run_script()
+    flaky = ""
+    if verdict == "不通过" and FLAKY_RETRY > 0:  # 分诊：先自动重跑一次，过了算偶发，仍败才是真失败
+        first = verdict
+        verdict = run_script()
+        if verdict == "通过":
+            flaky = "首次失败、自动重跑后通过（偶发）"
+        print(f"失败分诊：首次 {first}，重跑 {verdict}", flush=True)
+    plan_rows = ""
+    if verdict == "通过" and plan:
+        verdict, plan_rows = run_plan(plan, cfg["dir"], logdir)
+        if summary.exists():
+            text = summary.read_text(encoding="utf-8")
+            text = text.replace("| | 人工核对项 | （待填） |", plan_rows + "\n| | 人工核对项 | （待填） |", 1)
+            summary.write_text(text.replace("## 测试结果：通过", f"## 测试结果：{verdict}", 1), encoding="utf-8")
+    if flaky and summary.exists():
+        summary.write_text(summary.read_text(encoding="utf-8").replace("\n- 冒烟测试", f"\n- 分诊：{flaky}\n- 冒烟测试", 1),
+                           encoding="utf-8")
+    _RUN["verdict"] = verdict
     if verdict == "环境问题未测":
         if keep == "1":
             down(env, pr)
@@ -772,6 +1062,8 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
         print("RESULT: 环境问题未测 —— 见 summary（脚本判定，未起模型会话）", flush=True)
         return 0
     if verdict == "通过" and not why:
+        if keep == "1":
+            down(env, pr)
         summary.write_text(finalize_summary(summary.read_text(encoding="utf-8")), encoding="utf-8")
         comment_file(pr, summary)
         sh(["gh", "pr", "edit", str(pr), "--remove-label", "待测试", "--add-label", "测试通过"])
@@ -781,8 +1073,12 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     before = summary.read_text(encoding="utf-8") if summary.exists() else ""
     print(f"起模型会话：{why or verdict}", flush=True)
     total: dict = {}
+    _RUN["session"] = True
     try:
         total = agent_sessions(env, pr, head, logdir, prompt)
+        _RUN.update(calls=total.get("calls", 0), tin=total.get("tin", 0), tout=total.get("tout", 0),
+                    hit=total.get("hit", 0), miss=total.get("miss", 0),
+                    verdict="调用额度用完" if total.get("call_capped") else verdict)
     finally:
         if keep == "1":
             down(env, pr)
@@ -795,6 +1091,9 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
 
 
 def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--usage-summary":
+        print(usage_summary(day=sys.argv[2] if len(sys.argv) > 2 else ""))
+        return 0
     if len(sys.argv) == 6 and sys.argv[1] == "--run-one":
         return run_one(sys.argv[2], int(sys.argv[3]), sys.argv[4], Path(sys.argv[5]))
     RUNNER_HOME.mkdir(parents=True, exist_ok=True)

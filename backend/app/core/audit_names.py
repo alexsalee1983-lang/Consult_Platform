@@ -30,7 +30,7 @@ RESULTS: list[tuple[str, str, str]] = [
     ("queued", "已排队", "muted"), ("recorded", "已记录", "muted"), ("skipped", "已跳过", "muted"),
     ("selected", "已选定", "muted"), ("stored", "已保存", "muted"), ("rewritten", "已重写", "muted"),
     ("paused", "已暂停", "muted"), ("drafted", "已起草", "muted"),
-    ("archived", "已归档", "muted"),
+    ("archived", "已归档", "muted"), ("merged", "已合并", "muted"),
 ]
 
 # 详情里常见的键名（详情只有元数据：长度、哈希、类别、编号）
@@ -163,6 +163,7 @@ NAMES: dict[str, str] = {
     "facts.save": "修改项目全景",
     "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
+    "project.facts": "读项目全景",   # 六期 A206（#1492）：工具名被审计名扫描收进，登记中文名
     "project.voice_add": "项目口径新增", "project.voice_update": "项目口径修改", "project.voice_delete": "项目口径删除",
     "project.authorization.record": "登记授权书", "project.authorization.verify": "核验授权书",
     "project.client_ack": "客户告知回执", "project.config_backfill": "补项目配置", "project.consent": "客户同意",
@@ -210,6 +211,8 @@ NAMES: dict[str, str] = {
     "template.client.delete": "删除客户模板", "template.client.upload": "上传客户模板",
     "template.company.approve": "批准公司模板", "template.company.reject": "退回公司模板",
     "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
+    "template.company.candidate": "提交公司模板新版候选", "template.company.review": "公司模板新版专业审核",
+    "template.company.expert": "公司模板新版业务负责人审批",
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
     "tradeoff.change": "改选关键方向",

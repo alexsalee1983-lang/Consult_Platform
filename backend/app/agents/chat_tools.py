@@ -77,6 +77,22 @@ SPECS: dict[str, tuple[str, dict[str, Any]]] = {
                   {"type": "object", "properties": {
                       "chapter": {"type": "string", "description": "可选：章节编号或标题关键词"},
                       "deliverable": {"type": "string", "description": "可选：交付件代号，如 D3"}}}),
+    "project.facts": ("读当前项目的项目全景（定下来的事：合同要点与项目画像，每项带状态与来源）。"
+                      "引用项目事实先查这里；只读，要改请用户到页面上改。严格保护项目只返回说明。",
+                      {"type": "object", "properties": {
+                          "dimension": {"type": "string", "description": "可选：维度，如 范围、周期里程碑、干系人"}}}),
+    "reflow.suggest": ("查会议条目的建议去向（主计划、通讯录、催收计划、问题清单、授权台账等），与会后确认刷新同一套规则；"
+                       "会上记录等自由条目标 needs_judgement，按 targets 给出建议。只出建议，提交由项目经理在会议页确认。",
+                       {"type": "object", "properties": {
+                           "meeting": {"type": "integer", "description": "可选：会议号；不给则取本项目最近一次会议"}}}),
+    "import.match": ("离线导入件编号丢失时给归类候选和把握度：问卷回填、访谈、观察归调研访谈判，签回件、会议记录归咨询协调判；"
+                     "内容先过机密级检测，命中整段拦截。只出建议，不写回；把握度低的交顾问人工归类。",
+                     {"type": "object", "properties": {
+                         "kind": {"type": "string", "enum": ["问卷回填", "访谈", "观察", "签回件", "会议记录"]},
+                         "text": {"type": "string", "description": "导入件内容摘录"},
+                         "date": {"type": "string", "description": "可选：日期 YYYY-MM-DD"},
+                         "department": {"type": "string", "description": "可选：部门或受访角色"}},
+                      "required": ["kind", "text"]}),
     "quality.check": ("检查一段文字是否含机密级内容（口令、密钥、IP 规划、漏洞细节、个人信息样本）。",
                       {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}),
 }
