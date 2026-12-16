@@ -222,12 +222,12 @@ export default function Workbench({
       {state === "blocked" && <div className="sub">前置未完成，先看已有内容。</div>}
       <div className="wb-body">
         <nav className="col g4 sub" aria-label="目录">
-          {(tab.items || []).filter((i) => tab.form !== "doc" && tab.form ? true : i.kind === "h").map((i) => (
+          {(tab.toc || (tab.items || []).filter((i) => tab.form !== "doc" && tab.form ? true : i.kind === "h")).map((i) => (
             <div key={i.id} className={i.mine || i.stale ? "wb-tdot" : undefined}>{i.date ? `${i.date} ` : ""}{i.text}</div>
           ))}
         </nav>
         <div className="col g8" aria-label="编辑区">
-          {mine && items.length === 0 ? <div className="sub">没有待我处理的；关掉“只看待我处理”可看全文。</div> : (
+          {tab.render ? tab.render() : mine && items.length === 0 ? <div className="sub">没有待我处理的；关掉“只看待我处理”可看全文。</div> : (
             <Pager key={`${tab.key}-${mine}`} items={items}>{(rows) => <Editor tab={tab} rows={rows} ro={ro} handlers={handlers} />}</Pager>
           )}
         </div>
