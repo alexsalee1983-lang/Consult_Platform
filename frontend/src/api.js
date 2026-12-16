@@ -51,7 +51,7 @@ export function isCancelled(e) {
 export const GET_SHARE_MS = 2500;
 export const PROJECT_SHARE_MS = 15000;
 export const MY_TASKS_SHARE_MS = GET_SHARE_MS;   // #1403 起的口径，测试沿用
-const PROJECT_DATA = /^\/api\/projects\/[^/?]+(\/(members|pm|customizations|analysis-desk|change-orders|revision-instructions|panorama|health))?(\?|$)/;
+const PROJECT_DATA = /^\/api\/projects\/[^/?]+(\/(members|pm|customizations|analysis-desk|change-orders|revision-instructions|panorama|health|node-states))?(\?|$)/;
 const shared = new Map();   // 路径 → { at 发出时刻, p 结果 }
 
 export function dropShared() {
@@ -413,6 +413,8 @@ export const api = {
     const q = new URLSearchParams({ limit: String(limit), ...(deliverable ? { deliverable } : {}), ...(before ? { before: String(before) } : {}) });
     return request(`/api/projects/${encodeURIComponent(code)}/timeline?${q}`);
   },
+  // 六期 issue 1498：各工序子项 5 态、需更新、截止日、还缺什么、待我处理数（页头状态行与左栏灯同源）
+  nodeStates: (code) => request(`/api/projects/${encodeURIComponent(code)}/node-states`),
   panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 多出“Agent 运行”一行
     request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
