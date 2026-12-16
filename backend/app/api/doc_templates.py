@@ -4,6 +4,9 @@ GET  /api/settings/templates                    版本列表（知识管理员�
 POST /api/settings/templates                    上传新版本（multipart：file、note），仅知识管理员；锁定区缺则拒收
 GET  /api/settings/templates/{vid}/trial        试导出样张（虚拟数据）
 GET  /api/settings/templates/{vid}/compare      与当前生效版逐部位对比
+GET  /api/settings/templates/kinds              模板库五类文本模板（A214）：变量表、锁定区、生效版本、内置文本、各版本在用项目数
+POST /api/settings/templates/kinds/{kind}       登记某类新版（json：sections、note、clause_change），仅知识管理员；锁定区被改拒收，
+                                                授权与告知书、数据处置确认书条款改动须声明，业务负责人批准后才生效
 GET  /api/settings/templates/candidates         新版候选（A209：来源、涉及项目数、阶段），涉及项目多的排前
 POST /api/settings/templates/candidates         登记候选（multipart：file、note、origin、source_ref、project_count、
                                                 layout_change、sign_level），仅知识管理员；依据修订等触发走服务函数
@@ -32,6 +35,7 @@ from ..core.permissions import (KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD,
                                 require_business, user_roles)
 from ..models import ProjectMember, User
 from ..project import doc_templates as svc
+from ..project import template_kinds
 from ..project import client_side, consistency
 from ..project.plan_mandays import PlanError
 from ..project.export import MIME, level_text
@@ -66,7 +70,33 @@ def _need(roles: set[str], role: str, what: str) -> None:
 def list_templates(db: Session = Depends(get_db), user: User = Depends(current_user),
                    roles: set[str] = Depends(user_roles)) -> dict:
     mode = _mode(db, user, roles)
-    return {"mode": mode, "locks": list(svc.LOCKS.values()), **svc.list_company()}
+    data = svc.list_company()
+    used = template_kinds.usage(db)
+    for v in data["versions"]:
+        v["used_by"] = used.get(v["id"], 0)     # A214：哪些项目在用（只给项目数）
+    return {"mode": mode, "locks": list(svc.LOCKS.values()), **data}
+
+
+@router.get("/api/settings/templates/kinds")
+def list_kinds(db: Session = Depends(get_db), user: User = Depends(current_user),
+               roles: set[str] = Depends(user_roles)) -> dict:
+    return {"mode": _mode(db, user, roles), **template_kinds.catalog(db)}
+
+
+class KindIn(BaseModel):
+    sections: dict[str, str] = Field(default_factory=dict)
+    note: str = Field(default="", max_length=svc.MAX_NOTE)
+    clause_change: bool = False
+
+
+@router.post("/api/settings/templates/kinds/{kind}", status_code=201)
+def upload_kind(kind: str, body: KindIn, db: Session = Depends(get_db), user: User = Depends(current_user),
+                roles: set[str] = Depends(user_roles)) -> dict:
+    _need(roles, KNOWLEDGE_ADMIN, "知识管理员")
+    try:
+        return template_kinds.upload(db, user, kind, body.sections, body.note, body.clause_change)
+    except svc.TemplateError as e:
+        raise _err(e) from e
 
 
 @router.post("/api/settings/templates", status_code=201)

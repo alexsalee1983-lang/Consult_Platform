@@ -155,18 +155,22 @@ def after_proof(db: Session, user: User, p: Project) -> None:
         db.commit()
 
 
-def export_docx(p: Project, inv: dict) -> bytes:
+def export_docx(p: Project, inv: dict, db: Session | None = None, actor: str = "") -> bytes:
+    """A214：标题、声明、保留期行、处置说明与签字栏取模板库“数据处置确认书”生效版（无则内置版，文本未改）；
+    保存期限读项目保留月数（retention.py 单一来源）。给了 actor 时审计记下所用模板版本。"""
+    from . import template_kinds
+    ret = inv["retention"]
+    r = template_kinds.render(db, "disposal", {
+        "客户名": p.code, "保存期限": template_kinds.months(p), "验收日": ret["accepted_on"] or "未登记",
+        "到期删除日": ret["deletion_due_on"] or "验收登记后确定"}, p.code if actor else "", actor)
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
-    doc.add_heading(f"{p.code} 数据处置确认书", level=1)
-    doc.add_paragraph("依据《客户数据授权与告知书》及合同数据处理条款，列出本项目平台留存的客户资料类别、数量与处置方式，"
-                      "请双方核对后签字。本确认书只记录数据处置事实。")
+    doc.add_heading(r["title"], level=1)
+    doc.add_paragraph(r["intro"])
     doc.add_heading("一、授权台账与保留承诺", level=2)
     for r in inv["ledger"]:
         doc.add_paragraph(f"{r['kind_name']}：{r['status_name']}（{r['signed_on']}）")
-    ret = inv["retention"]
-    doc.add_paragraph(f"保留期：验收后 {ret['retention_months']} 个月；验收日 {ret['accepted_on'] or '未登记'}；"
-                      f"到期删除日 {ret['deletion_due_on'] or '验收登记后确定'}。")
+    doc.add_paragraph(r["retention"])
     doc.add_heading("二、处置清单", level=2)
     tbl = doc.add_table(rows=1, cols=5)
     tbl.style = "Table Grid"
@@ -178,11 +182,10 @@ def export_docx(p: Project, inv: dict) -> bytes:
         cells[2].text = "—" if r["count"] is None else str(r["count"])
         cells[3].text, cells[4].text = r["method_name"], r["proof"]
     doc.add_heading("三、说明", level=2)
-    doc.add_paragraph("删除完成后，平台生成删除记录（编号、日期、计数、确认人），甲方需要时由乙方提供；"
-                      "备份中的副本在下一轮覆盖周期内清除。法律法规要求保留的工作底稿按合同保密义务继续保护。")
+    doc.add_paragraph(r["note"])
     doc.add_heading("四、签字", level=2)
-    doc.add_paragraph("甲方（客户）代表：____________　日期：____________")
-    doc.add_paragraph("乙方（咨询方）项目经理：____________　日期：____________")
+    doc.add_paragraph(r["sign_a"])
+    doc.add_paragraph(r["sign_b"])
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

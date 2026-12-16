@@ -3,6 +3,8 @@
 // 程序锁定区（资质边界页脚、密级标识、修订说明位）缺一项即拒收。系统管理员只管存储与备份，不在这里。
 // 六期 A209（#1496）：页签“版本与审批”——新版候选（四种来源、涉及项目数，多的排前）、与生效版逐处差异、
 // 审批流状态条（审 → 批 → 生效）；知识管理员审、业务负责人批、版式变更或签级模板另需知识专家认可；项目经理只读。
+// 六期 A214（#1501）：版本按类分组——公司 Word 母版 + 模板库五类文本模板（授权与告知书、范围与计划确认单、验收单、
+// 数据处置确认书、会议纪要客户版 / 内部版）；每类显示变量表与锁定区（只读）、各版本“在用项目”数（读导出时记下的版本号）。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
@@ -154,6 +156,58 @@ export default function CompanyTemplates() {
   );
 }
 
+// 变量表与锁定区只读展示：变量由项目数据填，锁定区项目里不能改
+function KindSpec({ g }) {
+  const locked = g.sections.filter((s) => s.locked).map((s) => (s.text.length > 12 ? `${s.text.slice(0, 12)}…` : s.text));
+  return (
+    <div className="mb8">
+      {g.note && <div className="sub t2 mb8">{g.note}</div>}
+      <div className="tbl-wrap">
+        <table className="tbl" aria-label={`${g.name}变量表`}>
+          <thead><tr><th>变量</th><th>来源</th><th>必填</th></tr></thead>
+          <tbody>
+            {g.variables.map((x) => (
+              <tr key={x.name}><td>{`{{${x.name}}}`}</td><td className="t3">{x.source}</td><td>{x.required ? "是" : "否"}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="sub t3 mt8">锁定区 {locked.length} 段：{locked.join("；")}</div>
+    </div>
+  );
+}
+
+function VersionRows({ rows, word, mode, busy, setMsg, setCmp, onApprove, onReject }) {
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>版本</th><th>状态</th><th>修订说明</th><th>在用项目</th><th>上传</th><th /></tr></thead>
+        <tbody>
+          {rows.map((v) => (
+            <tr key={v.id}>
+              <td>{v.label}</td>
+              <td><StatusChip tone={TONE[v.status] || "muted"}>{v.status_name}</StatusChip></td>
+              <td>{v.note}{v.clause_change ? "（含条款改动）" : ""}{v.reject_reason ? `（退回理由：${v.reject_reason}）` : ""}</td>
+              <td data-testid="used-by">{v.used_by || 0} 个</td>
+              <td className="t3">{v.uploaded_by}</td>
+              <td className="row g6">
+                {word && mode !== "readonly" && mode !== "expert" && <button className="u-btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
+                <button className="u-btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>对比</button>
+                {mode === "approve" && v.status === "pending" && v.stage !== "candidate" && (
+                  <>
+                    <button className="u-btn pri sm" disabled={busy} onClick={() => onApprove(v)}>批准</button>
+                    <button className="u-btn sm" disabled={busy} onClick={() => onReject(v)}>退回</button>
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function TemplateVersions() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -164,9 +218,13 @@ function TemplateVersions() {
   const [cmp, setCmp] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [reason, setReason] = useState("");
+  const [kinds, setKinds] = useState([]);
 
-  const load = () => api.companyTemplates().then((d) => { setData(d); setError(""); })
-    .catch((e) => setError(e?.status === 403 ? "没有权限查看公司模板" : errText(e)));
+  const load = () => {
+    api.companyTemplateKinds().then((d) => setKinds(d.kinds || [])).catch(() => setKinds([]));
+    return api.companyTemplates().then((d) => { setData(d); setError(""); })
+      .catch((e) => setError(e?.status === 403 ? "没有权限查看公司模板" : errText(e)));
+  };
   useEffect(() => { load(); }, []);
 
   async function run(fn, ok) {
@@ -186,43 +244,33 @@ function TemplateVersions() {
 
   if (!data) return <Loading error={error} what="公司模板" />;
   const { mode, versions, locks } = data;
+  const groups = [{ kind: "word", name: "公司 Word 母版" }, ...kinds];
   return (
     <section className="pnl pad" aria-label="公司模板">
       <div className="row mb8">
-        <b className="sm">公司模板（Word 报告母版）</b>
+        <b className="sm">公司模板（Word 报告母版与模板库文本模板）</b>
         <span className="sp" />
         {mode === "readonly" && <StatusChip>只读</StatusChip>}
       </div>
       {!data.storage && <div className="sub" role="status">对象存储未启用，暂不能上传模板，导出使用内置模板。</div>}
-      {versions.length === 0
-        ? <EmptyState title="还没有公司模板">导出使用内置模板。</EmptyState>
-        : (
-          <div className="tbl-wrap">
-          <table className="tbl">
-            <thead><tr><th>版本</th><th>状态</th><th>修订说明</th><th>上传</th><th /></tr></thead>
-            <tbody>
-              {versions.map((v) => (
-                <tr key={v.id}>
-                  <td>{v.label}</td>
-                  <td><StatusChip tone={TONE[v.status] || "muted"}>{v.status_name}</StatusChip></td>
-                  <td>{v.note}{v.reject_reason ? `（退回理由：${v.reject_reason}）` : ""}</td>
-                  <td className="t3">{v.uploaded_by}</td>
-                  <td className="row g6">
-                    {mode !== "readonly" && mode !== "expert" && <button className="u-btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
-                    <button className="u-btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>对比</button>
-                    {mode === "approve" && v.status === "pending" && v.stage !== "candidate" && (
-                      <>
-                        <button className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.approveCompanyTemplate(v.id), `${v.label} 已批准，新导出起用这一版`)}>批准</button>
-                        <button className="u-btn sm" disabled={busy} onClick={() => { setRejecting(v.id); setReason(""); }}>退回</button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {groups.map((g) => {
+        const rows = versions.filter((v) => (v.kind || "word") === g.kind);
+        return (
+          <div key={g.kind} className="mt12" role="group" aria-label={g.name}>
+            <div className="row g6 mb8">
+              <b className="sm">{g.name}</b>
+              {g.clause_change && <StatusChip tone="warn">条款改动须业务负责人批准</StatusChip>}
+              {g.outward === false && <StatusChip>不外发</StatusChip>}
+            </div>
+            {g.variables && <KindSpec g={g} />}
+            {rows.length === 0
+              ? <EmptyState title={g.kind === "word" ? "还没有公司模板" : `还没有${g.name}模板`}>{g.kind === "word" ? "导出使用内置模板。" : "生成时使用内置版文本。"}</EmptyState>
+              : <VersionRows rows={rows} word={g.kind === "word"} mode={mode} busy={busy} setMsg={setMsg} setCmp={setCmp}
+                  onApprove={(v) => run(() => api.approveCompanyTemplate(v.id), `${v.label} 已批准，新导出起用这一版`)}
+                  onReject={(v) => { setRejecting(v.id); setReason(""); }} />}
           </div>
-        )}
+        );
+      })}
       {rejecting && (
         <div className="row mt8 g6">
           <input aria-label="退回理由" placeholder="退回理由（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />

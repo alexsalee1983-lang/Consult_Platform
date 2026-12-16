@@ -30,7 +30,7 @@ def table(code: str, db: Session = Depends(get_db), user: User = Depends(current
 def export(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
     p = project_for_member(db, code, user)
     t = svc.table(db, p)
-    data = svc.export_docx(p, t)
+    data = svc.export_docx(p, t, db, user.username)
     audit.record(db, actor=user.username, action="acceptance.export", result="allowed", project_code=p.code,
                  rows=len(t["deliverables"]) + len(t["criteria"]), missing=t["missing"], size=len(data),
                  sha256=svc.digest(data)[:16])

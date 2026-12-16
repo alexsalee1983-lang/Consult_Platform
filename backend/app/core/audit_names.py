@@ -214,6 +214,7 @@ NAMES: dict[str, str] = {
     "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
     "template.company.candidate": "提交公司模板新版候选", "template.company.review": "公司模板新版专业审核",
     "template.company.expert": "公司模板新版业务负责人审批",
+    "template.kind.use": "生成文件取用模板库模板", "template.kind.upload": "登记模板库文本模板新版",
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
     "tradeoff.change": "改选关键方向",
