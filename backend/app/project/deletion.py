@@ -431,6 +431,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["summary_cards"] = drop(SummaryCard, SummaryCard.project_id == pid)
     counts["consents"] = drop(ProjectConsent, ProjectConsent.project_id == pid)
     counts["documents"] = drop(ProjectDocument, ProjectDocument.project_id == pid)
+    from . import member_events
+    counts["member_events"] = member_events.delete_for_project(db, pid)   # 六期 A225 成员事件
     counts["members"] = drop(ProjectMember, ProjectMember.project_id == pid)
     return counts
 

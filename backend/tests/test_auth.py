@@ -123,6 +123,7 @@ PROTECTED = [
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
+    ("GET", "/api/projects/BANK-A/members/x/work"),
     ("GET", "/api/projects/BANK-A/field-matrix"),
     ("PATCH", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/key-persons"),

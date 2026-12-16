@@ -3,6 +3,8 @@
 - 不建表：数据只取审计记录（`audit_logs`，按 project_code，迁移 0104 加 (project_code, id) 索引），自动推进的规则名取审计 detail 的 `trigger`
   （app/project/autoflow.py、stages.py 写入），没有 trigger 的自动动作按动作名查 RULES。
   工序 v2（PR #1473 第 9 条）落地后，全景字段修订记录与成员事件作为第二个来源并进来（见 SOURCES 说明），不另起事件表。
+  六期 A225（#1524）已并入成员事件（member_events，加入 / 离开 / 换角色 / 转交）：项目级动态（不按交付件过滤时）
+  按审计页的时间窗 [本页最早一条, 上一页最早一条) 并入，翻页不重不漏；同一动作的审计条不再重复出。
 - 每条自动推进写明规则名、原因与规则版本号（RULES 的 version；审计 detail 里带 `rule_version` 的以它为准）。
 - 只出“做了什么”：READ_ONLY 清单里的纯查看动作和被拒绝、出错的记录不进时间线（导出、打包照常上）；Agent 内部的工具调用（tool.call）不上页面。
 - 只返回白名单字段（时间、操作人显示名、动作中文名、对象编号、阶段起止、规则），审计 detail 的其余内容（ip、哈希、计数）不外露；
@@ -13,14 +15,16 @@
 from __future__ import annotations
 
 import json
+from datetime import timezone
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit_names
-from ..models import AuditLog, SignOff, User
+from ..models import AuditLog, Project, SignOff, User
 from ..services.automation_ledger import is_auto
+from . import member_events
 
 PLATFORM = "platform"
 MAX_LIMIT = 100
@@ -66,11 +70,18 @@ _HIDDEN = {"tool.call"}               # Agent 内部过程不上页面（负责�
 _DROP_RESULTS = {"blocked", "denied", "error", "rejected"}
 _SHOWN = ("deliverable", "section", "version", "from_phase", "to_phase", "kind", "revision")
 
-# SOURCES：时间线的数据来源。当前只有审计；工序 v2 底座（全景修订、成员事件）上线后在这里并入同形条目、按时间合并。
+# SOURCES：时间线的数据来源，按时间合并成同形条目。全景修订上线后在这里并入。
+SOURCES = ("audit", "member")
+
+
+def _member_dup(row: AuditLog) -> bool:
+    """成员维护、转交确认的审计条：时间线改由成员事件出（A225）。"""
+    return row.action in member_events.MEMBER_AUDIT_ACTIONS or (
+        row.action == "project.handover" and _detail(row).get("op") == "confirm")
 
 
 def _visible(row: AuditLog) -> bool:
-    return row.action not in _HIDDEN and row.action not in READ_ONLY and row.result not in _DROP_RESULTS
+    return row.action not in _HIDDEN and row.action not in READ_ONLY and row.result not in _DROP_RESULTS         and not _member_dup(row)
 
 
 def _detail(row: AuditLog) -> dict[str, Any]:
@@ -136,19 +147,34 @@ def timeline(db: Session, project_code: str, *, obj: str = "", before: int | Non
     for r in rows:
         if _visible(r) and (not obj or _detail(r).get("deliverable") == obj):
             if len(picked) == limit:          # 第 limit+1 条可见记录：确有更早的
-                return _page(db, picked, picked[-1].id)
+                return _page(db, picked, picked[-1].id, project_code, obj, before)
             picked.append(r)
         last = r.id
     if len(rows) == batch:                    # 本批扫满还没凑够，从扫到的位置接着翻
-        return _page(db, picked, last)
-    return _page(db, picked, floor)           # 窗口内扫完；按对象被下界截住时从下界接着翻，否则到底了
+        return _page(db, picked, last, project_code, obj, before)
+    return _page(db, picked, floor, project_code, obj, before)   # 窗口内扫完；按对象被下界截住时从下界接着翻，否则到底了
 
 
-def _page(db: Session, picked: list[AuditLog], next_before: int | None) -> dict[str, Any]:
+def _page(db: Session, picked: list[AuditLog], next_before: int | None, project_code: str, obj: str,
+          before: int | None) -> dict[str, Any]:
     actors = {r.actor for r in picked if r.actor != PLATFORM}
     names = {u.username: u.display_name for u in db.scalars(select(User).where(User.username.in_(actors)))
              if u.display_name} if actors else {}
-    return {"items": [_item(r, names) for r in picked], "next_before": next_before}
+    items = [_item(r, names) for r in picked]
+    if not obj:                                # 成员事件只在项目级动态里出（不挂交付件）
+        p = db.scalar(select(Project).where(Project.code == project_code))
+        if p is not None:
+            upper = db.scalar(select(AuditLog.at).where(AuditLog.id == before)) if before else None
+            lower = db.scalar(select(AuditLog.at).where(AuditLog.id == next_before)) if next_before else None
+            extra = member_events.timeline_items(db, p, lower, upper, names)
+            if extra:
+                items = sorted(items + extra, key=lambda i: _ts(i["at"]), reverse=True)
+    return {"items": items, "next_before": next_before}
+
+
+def _ts(at: Any) -> float:
+    """审计与成员事件的时间可能一个带时区一个不带（SQLite），统一按 UTC 比较。"""
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
 
 
 def signed_version(db: Session, d: Any, seq: int) -> int | None:

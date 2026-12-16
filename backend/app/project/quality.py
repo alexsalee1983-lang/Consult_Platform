@@ -1112,6 +1112,10 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     why = _gate1_block(db, project, d)
     if why:
         _refuse(db, user, project, d, action, "gate1_missing", 409, why)
+    from . import member_events
+    why = member_events.sign_block(db, project, d)    # 六期 A225：签署人换人后先由新签署人重新确认
+    if why:
+        _refuse(db, user, project, d, action, "signer_changed", 409, why)
     _lock_deliverable(db, d)
     if d.status != "review":
         _refuse(db, user, project, d, action, "not_submitted", 409,

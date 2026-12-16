@@ -126,6 +126,8 @@ MATRIX = [
     (("PUT", "/api/expert-bench/profile", {"products": ["SOC"], "industries": []}),
                                                         (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/members", None),     (200, 404, 403, 403, 403)),
+    # 六期 A225：每人作业汇总，成员可看（不在本项目的人 404）、非成员 404（200 在 test_member_events_a225 里测）
+    (("GET", "/api/projects/BANK-A/members/nobody-a225/work", None), (404, 404, 403, 403, 403)),
     # 六期 A167：按字段可改矩阵，成员可看、非成员 404；立项后只读的字段项目经理改也 409（经变更登记）
     (("GET", "/api/projects/BANK-A/field-matrix", None), (200, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A", {"tier": "strict"}), (409, 404, 403, 403, 403)),

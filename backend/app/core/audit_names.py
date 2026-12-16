@@ -180,7 +180,7 @@ NAMES: dict[str, str] = {
     "project.kb_draft_gap": "写稿知识缺口转任务", "project.kb_precheck.fill": "立项知识预检补齐", "project.material_chase": "催资料", "project.material_chase_send": "发出催资料",
     "project.material_due": "资料到期", "project.material_facts": "资料事实抽取", "project.material_intake": "资料入项目",
     "project.material_mark": "资料标注", "project.meeting_minutes": "会议纪要", "project.member": "添加成员",
-    "project.member_handover": "成员交接", "project.member_remove": "移除成员", "project.note": "项目笔记",
+    "project.member_handover": "成员交接", "project.member_remove": "移除成员", "project.signer_change": "签署人换人", "project.note": "项目笔记",
     "project.note_extract": "笔记抽取", "project.parse": "解析资料", "project.pause": "暂停项目",
     "project.phase_auto": "阶段自动推进", "project.plan_writeback": "计划回写", "project.read": "查看项目",
     "project.resume": "恢复项目", "project.retro_preview": "复盘预览", "project.retro_skip": "跳过复盘",
