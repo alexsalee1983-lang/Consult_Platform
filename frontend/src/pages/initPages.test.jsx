@@ -186,7 +186,7 @@ test("立项 › 合同：已核对要点卡默认只列前 7 项，“显示其
   expect(btn(c, "收起")).toBeTruthy();
 });
 
-test("立项 › 合同（54 v4）：要点卡 ｜ 范围基线两页签；范围基线表（条目 / 来源 / 锁定），范围怎么改链到计划与人日、变更登记册", async () => {
+test("立项 › 合同（54 v4）：要点卡 ｜ 范围基线两页签；范围基线表（条目 / 来源 / 锁定），范围怎么改链到计划、变更登记册", async () => {
   stub.project = async () => PROJECT;
   stub.intake = async () => ({ intake: true, tier: "standard", is_manager: true, fields: [{ key: "goal", name: "目标", drives: "D1" }],
     states: { verified: "已核对", unstated: "合同未写明" }, basis_kinds: { contract: "合同" }, versions: [], history: [],

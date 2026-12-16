@@ -1,7 +1,5 @@
-"""issue 1229 ③④：计划与人日、关口拒签 / 迟签（规则见 app/project/plan_mandays.py）。
+"""issue 1229 ③④：计划、关口拒签 / 迟签（六期 A207：人日接口 /mandays 已下线）（规则见 app/project/plan_mandays.py）。
 
-GET  /api/projects/{code}/mandays                         人日：合同 / 已用 / 预计完工、累积线、本周每人估算与确认
-POST /api/projects/{code}/mandays                         本人确认一周人日 {week（周一）, days}
 GET  /api/projects/{code}/plan/versions                   计划版本与调整记录
 POST /api/projects/{code}/plan/versions                   调整计划 / 日程（项目经理）：版本 +1，超合同工期自动登记变更
 GET  /api/projects/{code}/client-schedule                 客户侧安排：访谈日程按角色 × 周
@@ -36,11 +34,6 @@ from ..project import client_meetings, client_side, handover
 from ..project import plan_mandays as svc
 
 router = APIRouter(prefix="/api/projects", tags=["plan_mandays"], dependencies=[Depends(require_business)])
-
-
-class MandayIn(BaseModel):
-    week: date
-    days: float
 
 
 class AdjustIn(BaseModel):
@@ -110,18 +103,6 @@ def _run(fn, *a):  # noqa: ANN001, ANN202
         return fn(*a)
     except svc.PlanError as e:
         raise HTTPException(e.status, e.detail) from e
-
-
-@router.get("/{code}/mandays")
-def get_mandays(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return svc.mandays(db, project_for_member(db, code, user))
-
-
-@router.post("/{code}/mandays")
-def post_manday(code: str, body: MandayIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    r = _run(svc.confirm_manday, db, user, p, body.week, body.days)
-    return {"week": r.week.isoformat(), "confirmed": r.confirmed}
 
 
 @router.get("/{code}/plan/versions")

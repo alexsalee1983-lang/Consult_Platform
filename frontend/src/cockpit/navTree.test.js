@@ -19,7 +19,7 @@ test("工序树：标准档 6 节点 19 子项（立项含全景），子项名 
   assert.equal(nodesOf(undefined), NODES.standard);
   assert.equal(nodesOf("lite"), NODES.standard);
   assert.deepEqual(MANAGE.map((m) => m[1]), ["交付管理", "交付设置"]);   // 示意 54 v4：项目管理只两项
-  assert.deepEqual(DM_TABS.map((m) => m[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
+  assert.deepEqual(DM_TABS.map((m) => m[1]), ["交付件", "计划", "变更", "异常处理"]);
   assert.deepEqual(CLOSE_STEPS.map((m) => m[1]), ["验收", "复盘", "归档", "处置"]);   // 收尾顺序：处置最后
 });
 
@@ -51,7 +51,7 @@ test("定位：新路由、旧路由、交付件工作台都落到对应节点�
 
 test("页面标签：节点 › 子项、交付管理 › 页签、交付设置；不出现节点编号", () => {
   assert.equal(stepName("n3-facts"), "中期汇报 › 事实");
-  assert.equal(stepName("plan"), "交付管理 › 计划与人日");
+  assert.equal(stepName("plan"), "交付管理 › 计划");
   assert.equal(stepName("exc"), "交付管理 › 异常处理");
   assert.equal(stepName("settings"), "交付设置");
   for (const d of ["standard", "deep"]) for (const [, , kids] of NODES[d]) for (const [seg] of kids) assert.doesNotMatch(stepName(seg, d), /[①-⑳]|D\d|n\d/);

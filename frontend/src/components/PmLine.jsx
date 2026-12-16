@@ -109,15 +109,12 @@ function Panel({ title, n, children }) {
   );
 }
 
-// part：all = 全部（旧横线）；plan = 交付管理 › 计划与人日；change = 交付管理 › 变更（六期 A171）
+// part：all = 全部（旧横线）；plan = 交付管理 › 计划；change = 交付管理 › 变更（六期 A171）
 export default function PmLine({ code, part = "all" }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
-  const [dev, setDev] = useState(null);
   const load = useCallback(() => { api.pm(code).then(setD).catch(setError); }, [code]);
   useEffect(load, [load]);
-  // issue 1333：人日偏差（issue 1298，超 0.5 天）只在“问题与风险”冒一行，工时不统计、不展示
-  useEffect(() => { if (part === "plan") api.mandays(code).then((m) => setDev(m?.deviation?.over ? m.deviation : null), () => setDev(null)); }, [code, part]);
   if (!d) return <Loading error={error} />;
   const { plan, issues, change_orders: co, chase, summary } = d;
   const fin = summary.finish;
@@ -170,12 +167,11 @@ export default function PmLine({ code, part = "all" }) {
                   {m.slip_days > 0 && <span className={m.status === "late" ? "c-r" : "c-a"}>，顺延 {m.slip_days} 天{m.reason ? `（${m.reason}）` : ""}</span>}</div>))}
             </section>
             <section className="pnl pad" aria-label="问题与风险"><span className="cap">问题与风险</span>
-              {dev && <div className="c-a" aria-label="人日偏差">{dev.text}</div>}
               {issues.items.map((x, i) => <div key={i} className="sub">{x.kind === "risk" ? "风险" : "问题"}：{x.text}</div>)}
-              {!dev && !issues.items.length && <div className="sub">没有问题与风险</div>}
+              {!issues.items.length && <div className="sub">没有问题与风险</div>}
             </section>
             <section className="pnl pad" aria-label="工时"><span className="cap">工时</span>
-              <div className="sub">不统计（Q12）；人日偏差超过 0.5 天才在“问题与风险”提醒</div>
+              <div className="sub">不统计（Q12）；人日已下线（六期 A207）</div>
             </section>
           </div>
         </>

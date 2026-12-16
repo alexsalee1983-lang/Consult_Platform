@@ -367,8 +367,6 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("GET", "/api/projects/health"),                             # #1422 我的项目卡批量健康
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
-    ("GET", "/api/projects/BANK-A/mandays"),
-    ("POST", "/api/projects/BANK-A/mandays"),
     ("GET", "/api/projects/BANK-A/plan/versions"),
     ("POST", "/api/projects/BANK-A/plan/versions"),
     ("GET", "/api/projects/BANK-A/client-schedule"),
