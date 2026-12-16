@@ -1,0 +1,292 @@
+// issue 1528（A229；总成 v3.2 5.4、5.11 第 4 条；工序 v2 4.3、第八节 Workbench / ReviewPane / Pager；v7 data-act mine / export / import / final / reopen / stale*）。
+// 工作台公共外壳：页签按依赖顺序、一页签一份文件；三栏 目录 / 编辑区 / 审阅·依据·版本；编辑区四形态（文档、幻灯结构化、表格、日历）。
+// 页头四按钮：只看待我处理（地址 ?mine=1，与 NodeHeader 同一开关）、导出编辑、导入刷新（统一导入页上线前置灰）、定稿（定稿链从团队表取）。
+// 上游段落带来源色带，点开“这段来自”可回跳；改它时问是否同时写回项目全景。“需更新”琥珀小点：看变了什么、让 Agent 重写或忽略。
+// 纯外壳：数据与动作都由各工作台传入（onExport / onImport / onFinal / onReopen / onRewrite / onIgnore / onEdit），外壳不直接调接口。
+import { useState } from "react";
+import { useSearchParams } from "react-router";
+import { FORMS, mineOnly, paginate, REOPEN, reopenChoices, signChain, tabMarks } from "../bench/workbench.js";
+import RelLink from "./RelLink.jsx";
+
+function Modal({ title, children, onClose, actions = [] }) {
+  return (
+    <dialog open className="confirm-dlg pnl pad wb-dlg" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <h2 className="h2">{title}</h2>
+      {children}
+      <div className="row je">
+        <button type="button" className="u-btn" onClick={onClose}>{actions.length ? "取消" : "关闭"}</button>
+        {actions.map((a) => (
+          <button key={a.text} type="button" className={`u-btn${a.pri ? " pri" : ""}`} disabled={a.disabled} onClick={a.run}>{a.text}</button>
+        ))}
+      </div>
+    </dialog>
+  );
+}
+
+function Para({ it, ro, onSrc, onStale, onRewrite, onIgnore, onEdit }) {
+  const [edit, setEdit] = useState(null);
+  const cls = ["wb-p", it.src ? "wb-src" : "", it.stale ? "wb-stale" : "", it.mine ? "wb-mine" : ""].filter(Boolean).join(" ");
+  if (it.kind === "h") return <h3 className="h2" id={`wb-${it.id}`}>{it.text}</h3>;
+  return (
+    <div className={cls} id={`wb-${it.id}`} data-item={it.id}>
+      {edit === null ? <span>{it.text}</span> : (
+        <textarea className="inp" rows={3} aria-label="改这一段" value={edit} onChange={(e) => setEdit(e.target.value)} />
+      )}
+      <span className="row wrap">
+        {it.src && <button type="button" className="u-btn sm ghost wb-srcl" onClick={() => onSrc(it)}>来自 {it.src.label}</button>}
+        {!ro && edit === null && <button type="button" className="u-btn sm ghost" onClick={() => setEdit(it.text)}>改</button>}
+        {edit !== null && <>
+          <button type="button" className="u-btn sm" onClick={() => setEdit(null)}>取消</button>
+          <button type="button" className="u-btn sm pri" disabled={!edit.trim() || edit === it.text} onClick={() => { onEdit(it, edit.trim()); setEdit(null); }}>保存</button>
+        </>}
+      </span>
+      {it.stale && (
+        <div className="row wb-stl" role="group" aria-label="需更新">
+          <i className="l-st" aria-hidden="true" />需更新 · <button type="button" className="u-btn sm ghost" onClick={() => onStale(it)}>看变了什么</button>
+          {!ro && <>
+            <button type="button" className="u-btn sm" onClick={() => onRewrite(it)}>让 Agent 重写这一段</button>
+            <button type="button" className="u-btn sm ghost" onClick={() => onIgnore(it)}>忽略</button>
+          </>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Editor({ tab, rows, ro, handlers }) {
+  if (tab.form === "table") {
+    const cols = tab.columns || ["事项"];
+    return (
+      <div className="tbl-wrap">
+        <table className="u-tbl" aria-label={tab.name}>
+          <thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}<th>来源</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.id} data-item={r.id} className={[r.stale ? "wb-stale" : "", r.mine ? "wb-mine" : ""].join(" ").trim() || undefined}>
+              {(r.cells || [r.text]).map((c, i) => <td key={i}>{c}</td>)}
+              <td>{r.src ? <button type="button" className="u-btn sm ghost" onClick={() => handlers.onSrc(r)}>来自 {r.src.label}</button> : "—"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    );
+  }
+  if (tab.form === "slides") {
+    return (
+      <ol className="col g8" aria-label="幻灯结构化编辑">
+        {rows.map((s) => (
+          <li key={s.id} data-item={s.id} className={s.stale ? "wb-stale" : undefined}>
+            <b>{s.text}</b>
+            {s.points?.length > 0 && <ul>{s.points.map((p) => <li key={p}>{p}</li>)}</ul>}
+            {s.notes && <div className="sub">演讲备注：{s.notes}</div>}
+          </li>
+        ))}
+        <li className="sub">版式由公司母版定；复杂排版走“导出编辑”再“导入刷新”。</li>
+      </ol>
+    );
+  }
+  if (tab.form === "calendar") {
+    return (
+      <ul className="lst wb-cal" aria-label="日历">
+        {rows.map((r) => <li key={r.id} data-item={r.id} className={r.stale ? "wb-stale" : undefined}><b>{r.date}</b> {r.text}</li>)}
+      </ul>
+    );
+  }
+  return rows.map((it) => <Para key={it.id} it={it} ro={ro} {...handlers} />);
+}
+
+// 超 20 条：分页或“逐条过”（第几项 / 共几项，上一项 / 下一项）
+function Pager({ items, children }) {
+  const [page, setPage] = useState(0);
+  const [one, setOne] = useState(null);
+  const pg = paginate(items, page);
+  if (!pg.paged) return children(items);
+  if (one !== null) {
+    const i = Math.min(one, items.length - 1);
+    return (
+      <>
+        <div className="row" aria-label="逐条过">
+          <span>第 {i + 1} 项 / 共 {items.length} 项</span>
+          <button type="button" className="u-btn sm" disabled={i === 0} onClick={() => setOne(i - 1)}>上一项</button>
+          <button type="button" className="u-btn sm" disabled={i >= items.length - 1} onClick={() => setOne(i + 1)}>下一项</button>
+          <button type="button" className="u-btn sm ghost" onClick={() => setOne(null)}>看全部</button>
+        </div>
+        {children([items[i]])}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="row" aria-label="分页">
+        <span>第 {pg.page + 1} 页 / 共 {pg.pages} 页 · 共 {pg.total} 项</span>
+        <button type="button" className="u-btn sm" disabled={pg.page === 0} onClick={() => setPage(pg.page - 1)}>上一页</button>
+        <button type="button" className="u-btn sm" disabled={pg.page >= pg.pages - 1} onClick={() => setPage(pg.page + 1)}>下一页</button>
+        <button type="button" className="u-btn sm" onClick={() => setOne(pg.page * 20)}>逐条过</button>
+      </div>
+      {children(pg.rows)}
+    </>
+  );
+}
+
+export function ReviewPane({ tab, chain, hints, onBatchPass }) {
+  const rv = tab.review || {};
+  return (
+    <aside className="col g8" aria-label="审阅 · 依据 · 版本">
+      {hints?.length > 0 && (
+        <section aria-label="口径提示"><h4>口径提示</h4><ul className="lst">{hints.map((h) => <li key={h}>{h}</li>)}</ul></section>
+      )}
+      <section aria-label="评论与批注">
+        <h4>评论与批注</h4>
+        {rv.comments?.length ? <ul className="lst">{rv.comments.map((c, i) => <li key={i}><b>{c.who}</b> {c.text}</li>)}</ul> : <div className="sub">暂无</div>}
+        {onBatchPass && <button type="button" className="u-btn sm" onClick={onBatchPass}>按审级批量通过</button>}
+      </section>
+      <section aria-label="依据">
+        <h4>依据</h4>
+        {rv.basis?.length ? rv.basis.map((b) => <div key={b.label}>{b.to ? <RelLink to={b.to}>{b.label}</RelLink> : b.label}</div>) : <div className="sub">—</div>}
+      </section>
+      <section aria-label="版本">
+        <h4>版本</h4>
+        {rv.versions?.length ? rv.versions.map((v) => <div key={v.v}><span>{v.v}</span> <span className="sub">{v.note}</span></div>) : <div className="sub">—</div>}
+      </section>
+      <section aria-label="评审签署链">
+        <h4>评审签署链</h4>
+        <ol className="lst">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
+      </section>
+      <div className="sub">改了来自上游的段落，定稿前会提示“写回项目全景”。</div>
+    </aside>
+  );
+}
+
+export default function Workbench({
+  title, tabs = [], state = "drafting", reopen = "version", baseline = false, guide = null,
+  members = [], depth = "standard", drafter = "", changeTo = "", at = "",
+  onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass,
+}) {
+  const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
+  const [dlg, setDlg] = useState(null);
+  const [q, setQ] = useSearchParams();
+  const mine = q.get("mine") === "1";
+  const tab = tabs[Math.min(cur, tabs.length - 1)];
+  if (!tab) return null;
+  const done = state === "done";
+  const ro = done && reopen !== "always";
+  const chain = signChain(members, { depth, drafter });
+  const items = mine ? mineOnly(tab.items) : (tab.items || []);
+  const close = () => setDlg(null);
+  const toggleMine = () => {
+    const n = new URLSearchParams(q);
+    if (mine) n.delete("mine"); else n.set("mine", "1");
+    setQ(n, { replace: true });
+  };
+  const handlers = {
+    onSrc: (it) => setDlg({ kind: "src", it }),
+    onStale: (it) => setDlg({ kind: "stale", it }),
+    onRewrite: (it) => onRewrite?.(tab, it),
+    onIgnore: (it) => onIgnore?.(tab, it),
+    onEdit: (it, text) => (it.src ? setDlg({ kind: "writeback", it, text }) : onEdit?.(tab, it, text, false)),
+  };
+  const choices = reopenChoices(reopen, { baseline });
+  const [reason, setReason] = [dlg?.reason || "", (r) => setDlg({ ...dlg, reason: r })];
+
+  return (
+    <section className="pnl pad" aria-label={`工作台 · ${title || tab.name}`}>
+      <div className="sb wrap">
+        <h2 className="h2">{title || tab.name}</h2>
+        <span className="row wrap">
+          <button type="button" className="u-btn sm" aria-pressed={mine} onClick={toggleMine}>只看待我处理</button>
+          <button type="button" className="u-btn sm" disabled={!onExport} onClick={() => onExport?.(tab)}>导出编辑</button>
+          <button type="button" className="u-btn sm" disabled={!onImport} title={onImport ? undefined : "统一导入页上线后可用"} onClick={() => onImport?.(tab)}>导入刷新</button>
+          {done
+            ? <button type="button" className="u-btn sm" onClick={() => setDlg({ kind: "reopen" })}>重开</button>
+            : <button type="button" className="u-btn sm pri" disabled={state === "blocked" || !onFinal} onClick={() => setDlg({ kind: "final" })}>定稿</button>}
+        </span>
+      </div>
+      {guide && (
+        <details className="sub wb-guide" open>
+          <summary>首次作业指导</summary>
+          {guide.text} {guide.to && <RelLink to={guide.to}>查看完整指导</RelLink>}
+        </details>
+      )}
+      <div className="u-tabs" role="tablist" aria-label="文件页签">
+        {tabs.map((t, i) => {
+          const m = tabMarks(t);
+          return (
+            <button key={t.key} type="button" role="tab" aria-selected={i === cur} className={i === cur ? "on" : undefined} onClick={() => setCur(i)}>
+              {t.name} <span className="sub">{FORMS[t.form] || FORMS.doc}</span>
+              {m.stale && <i className="l-st" role="img" aria-label="需更新" />}
+              {m.pend > 0 && <span className="u-chip o">{m.pend}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {ro && <div className="sub">已定稿 · 只读</div>}
+      {state === "blocked" && <div className="sub">前置未完成，先看已有内容。</div>}
+      <div className="wb-body">
+        <nav className="col g4 sub" aria-label="目录">
+          {(tab.toc || (tab.items || []).filter((i) => tab.form !== "doc" && tab.form ? true : i.kind === "h")).map((i) => (
+            <div key={i.id} className={i.mine || i.stale ? "wb-tdot" : undefined}>{i.date ? `${i.date} ` : ""}{i.text}</div>
+          ))}
+        </nav>
+        <div className="col g8" aria-label="编辑区">
+          {tab.render ? tab.render() : mine && items.length === 0 ? <div className="sub">没有待我处理的；关掉“只看待我处理”可看全文。</div> : (
+            <Pager key={`${tab.key}-${mine}`} items={items}>{(rows) => <Editor tab={tab} rows={rows} ro={ro} handlers={handlers} />}</Pager>
+          )}
+        </div>
+        <ReviewPane tab={tab} chain={chain} hints={hints} onBatchPass={onBatchPass} />
+      </div>
+
+      {dlg?.kind === "src" && (
+        <Modal title={`这段来自 ${dlg.it.src.label}`} onClose={close}>
+          <p>{dlg.it.src.what || "上游内容带到本文件的段落。"}</p>
+          {dlg.it.src.to && <RelLink to={dlg.it.src.to}>去来源看原文</RelLink>}
+        </Modal>
+      )}
+      {dlg?.kind === "stale" && (
+        <Modal title="变了什么" onClose={close}>
+          <p><b>{dlg.it.stale.what}</b></p>
+          {dlg.it.stale.from && <p className="sub">来自：{dlg.it.stale.from}</p>}
+          {dlg.it.stale.to && <RelLink to={dlg.it.stale.to}>看上游</RelLink>}
+        </Modal>
+      )}
+      {dlg?.kind === "writeback" && (
+        <Modal title={`这段来自 ${dlg.it.src.label}`} onClose={close} actions={[
+          { text: "只改本文件（标记偏离上游）", run: () => { onEdit?.(tab, dlg.it, dlg.text, false); close(); } },
+          { text: "同时改项目全景（新修订）", pri: true, run: () => { onEdit?.(tab, dlg.it, dlg.text, true); close(); } },
+        ]}>
+          <p>你改了来自上游的内容，要同时回写项目全景吗？引用它的其他文件会标“需更新”。</p>
+        </Modal>
+      )}
+      {dlg?.kind === "final" && (
+        <Modal title={`定稿 · ${title || tab.name}`} onClose={close} actions={[
+          { text: "确认定稿", pri: true, disabled: !chain.ok, run: () => { onFinal?.(chain); close(); } },
+        ]}>
+          <p>定稿后只读，进入评审签署链：</p>
+          <ol className="lst">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
+          {!chain.ok && <p className="err" role="note">团队表缺少复核人或签署人，先到团队表指定。</p>}
+          <p className="sub">改过来自上游的段落：定稿前会逐条问你是否写回项目全景。</p>
+        </Modal>
+      )}
+      {dlg?.kind === "reopen" && (
+        <Modal title={`重开 · ${title || tab.name}`} onClose={close} actions={choices.filter((c) => c !== "always").map((c) => ({
+          text: REOPEN[c].name, pri: c === "version", disabled: c === "version" && reason.trim().length < 2,
+          run: () => { onReopen?.(c, reason.trim()); close(); },
+        }))}>
+          <div className="tbl-wrap">
+            <table className="u-tbl" aria-label="重开方式">
+              <thead><tr><th>方式</th><th>适用</th></tr></thead>
+              <tbody>{Object.entries(REOPEN).map(([k, r]) => <tr key={k} className={choices.includes(k) ? undefined : "sub"}><td>{r.name}</td><td>{r.use}</td></tr>)}</tbody>
+            </table>
+          </div>
+          {choices.includes("always") && <p>这份文件一直可改，直接改即留修订。</p>}
+          {choices.length === 0 && (
+            <p className="err" role="note">{baseline ? "范围基线只能经变更重开。" : "这份文件不可重开。"}{changeTo && <> <RelLink to={changeTo}>去变更登记册</RelLink></>}</p>
+          )}
+          {choices.includes("version") && (
+            <label className="col"><span className="sub">版本重开原因（必填，至少 2 个字）</span>
+              <textarea className="inp" rows={2} aria-label="重开原因" value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+          )}
+        </Modal>
+      )}
+    </section>
+  );
+}

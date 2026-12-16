@@ -156,7 +156,7 @@ const DELIVERY = [
 ];
 
 function Delivery({ view, onDone }) {
-  const ret = (view?.items || []).find((i) => i.group === "delivery");
+  const ret = (view?.items || []).find((i) => i.key === "retention.default_months");
   const [draft, setDraft] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -213,7 +213,77 @@ function Delivery({ view, onDone }) {
         </div>
       )}
       {msg && <div className="note-amber" role="status">{msg}</div>}
+      <TierDefaults view={view} onDone={onDone} />
     </section>
+  );
+}
+
+// #1523 A224：审阅分级默认表（交付件类型 → 签 / 审 / 看 / 免），同一套审批卡；降级为敏感项。没设 = 按产品配置
+const TIER_RANK = { exempt: 0, glance: 1, review: 2, sign: 3 };
+const TIER_NAME = { sign: "签", review: "审", glance: "看", exempt: "免" };
+function TierDefaults({ view, onDone }) {
+  const tiers = (view?.items || []).filter((i) => i.key.startsWith("review_tier."));
+  const [drafts, setDrafts] = useState({});
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  if (!tiers.length) return null;
+  const propose = !!view?.can_propose;
+  const name = (it) => it.label.replace(/^审阅分级 · /, "");
+  const values = Object.fromEntries(tiers.filter((it) => it.key in drafts && (drafts[it.key] || null) !== it.value)
+    .map((it) => [it.key, drafts[it.key] || null]));
+  const lower = tiers.some((it) => it.key in values && values[it.key] && it.value
+    && TIER_RANK[values[it.key]] < TIER_RANK[it.value]);
+  const bad = !Object.keys(values).length ? "没有改动" : !reason.trim() ? "必须填写理由" : "";
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.proposeRules(reason.trim(), values);
+      setMsg(`已提交，${lower ? "含降级（敏感项），" : ""}已生成一张负责人审批卡，批准前旧值继续生效`);
+      setDrafts({});
+      setReason("");
+      await onDone();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt8" aria-label="审阅分级默认表">
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>交付件</th><th>审阅分级</th><th></th></tr></thead>
+        <tbody>
+          {tiers.map((it) => (
+            <tr key={it.key}>
+              <td>{name(it)}</td>
+              <td>{propose ? (
+                <select className="inp" aria-label={`${name(it)}审阅分级`} value={drafts[it.key] ?? (it.value || "")}
+                  onChange={(e) => setDrafts({ ...drafts, [it.key]: e.target.value })}>
+                  <option value="">按产品配置</option>
+                  {(it.options || []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              ) : <b>{it.value ? TIER_NAME[it.value] : "按产品配置"}</b>}
+                {it.since && <span className="sub"> · 自 {it.since} 起</span>}</td>
+              <td>{it.key in values && lower && values[it.key] && it.value && TIER_RANK[values[it.key]] < TIER_RANK[it.value]
+                && <StatusChip tone="warn">降级为敏感项</StatusChip>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      <div className="sub mt6">签：进签署链；审：只看与基线不同的段和 Agent 标出项，与基线一致的一键通过；看：用前过目；免：程序生成，异常才出卡。项目只能升级不能降级，Agent 自检不过自动升一级。</div>
+      {propose && (
+        <div className="row g6 wrap mt6">
+          <input className="inp f1" aria-label="审阅分级改动理由" placeholder="理由（必填，进审计只记长度和哈希）"
+            maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="u-btn sm" disabled={busy || !!bad} title={bad} onClick={save}>提交分级审批</button>
+        </div>
+      )}
+      {msg && <div className="note-amber" role="status">{msg}</div>}
+    </div>
   );
 }
 
