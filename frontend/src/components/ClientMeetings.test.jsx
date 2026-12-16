@@ -110,3 +110,19 @@ test("转交：非项目经理不出发起控件，只看记录", async () => {
   expect(n.querySelectorAll("button").length).toBe(0);
   expect(n.textContent).toContain("顾问乙 → 顾问丙 · 已转交");
 });
+
+test("issue 1504 会议往后改日期：出“调整计划”关联，带起点与顺延工作日", async () => {
+  const { MemoryRouter } = await import("react-router");
+  stub.clientMeetings = async () => view();
+  stub.changeClientMeeting = async () => view();
+  await render(<MemoryRouter><ClientMeetings code="BANK-A" /></MemoryRouter>);
+  const row = [...el.querySelectorAll("tr")].find((r) => r.textContent.includes("中期汇报"));
+  await act(async () => { btn(row, "改日期").click(); });
+  type(el.querySelector('input[aria-label="日期"]'), "2027-01-21");
+  const why = el.querySelector('input[aria-label="理由"], textarea[aria-label="理由"]') || [...el.querySelectorAll("input")].find((i) => i.type !== "date");
+  type(why, "客户推迟");
+  await act(async () => { btn(el, "确定").click(); });
+  await flush();
+  const a = [...el.querySelectorAll("a.rel")].find((x) => x.textContent.includes("调整计划"));
+  expect(a.getAttribute("href")).toBe("/project/BANK-A?adjust=1&reason=client&from=2027-01-14&days=5");
+});
