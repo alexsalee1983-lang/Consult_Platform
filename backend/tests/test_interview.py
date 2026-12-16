@@ -106,6 +106,23 @@ def test_plan_month_topic_person_outline(on, monkeypatch):
     assert len(rows) == 2 and rows[1].gap_id != gid and rows[1].interviewee == us["newbie"][0]
 
 
+def test_outline_message_only_product_and_gap_key(on, monkeypatch):
+    """六期 #1490（审视 4.4）：kb-builder 是知识侧 Agent，萃取访谈只给它产品与缺口键（选题依据的需求数等聚合计数
+    只在平台内用），不给项目编号、成员、客户资料；提纲消息逐字锁住，改动须同步本测试。"""
+    prod, gid, us = _product_world(monkeypatch, {"x": 2})
+    with SessionLocal() as db:
+        iv.plan_month(db, NOW)
+        gap_key = db.get(KbGap, gid).gap_key
+        codes = [c for c, in db.execute(select(Project.code).join(ProjectConfig, ProjectConfig.project_id == Project.id)
+                                         .where(ProjectConfig.product == prod))]
+    msgs = [m for m in on if prod in m]
+    assert len(msgs) == 1 and codes
+    assert msgs[0] == (f"请为一次约 15 分钟的萃取访谈备提纲。产品：{prod}；主题：公司做法缺口“{gap_key}”。"
+                       "列 5～8 个问题，按做法步骤、经验数值与阈值、常见坑、适用条件、可沉淀的模板排列；"
+                       "只问公司做法和经验，不要求受访人提供客户名称、项目代号或客户原文。只输出问题列表。")
+    assert not any(c in msgs[0] for c in codes) and not any(u[0] in msgs[0] for u in us.values())
+
+
 def test_outline_falls_back_to_template(on, monkeypatch):
     prod, _, _ = _product_world(monkeypatch, {"a": 1})
 

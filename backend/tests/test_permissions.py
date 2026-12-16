@@ -1259,6 +1259,21 @@ def test_f2_confirmation_card_only_in_owner_my_tasks():
         assert c.get(f"/api/projects/{code}").status_code == 404
 
 
+def test_sanitizer_is_tool_internal_review_without_grants():
+    """六期 #1490（审视建议 8）：脱敏审查是去标识工具内的模型复查（入库第 3 步），不在 9 个里、名册外保留启用，
+    只经 agents/call.py 被 kb/deid_agent.py 调用，不授权任何工具（迁移 0108 收回未使用的 kb.stage_write）。"""
+    from app.agents import roster
+    from app.kb import deid_agent
+    from app.models import Agent, AgentToolGrant
+
+    assert deid_agent.AGENT == "sanitizer" and "sanitizer" not in roster.NINE_CODES
+    assert roster.TOOL_LAYER == {"sanitizer": "deid.check"}
+    with SessionLocal() as db:
+        agent = db.get(Agent, "sanitizer")
+        assert agent is not None and agent.enabled and agent.side == "knowledge"
+        assert list(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == "sanitizer"))) == []
+
+
 def test_config_zone_hard_rule_1485():
     """#1485 配置区（模板 / 产品基线升版候选）：知识侧可写候选；交付侧不可写；采集机区一律不可用。
     候选不可直接生效、越区调用审计不含原文的端到端校验见 tests/test_baseline_propose.py。"""
