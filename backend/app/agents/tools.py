@@ -22,6 +22,8 @@ app/agents/chat_help.py）；help.guide（平台帮助）：检索使用者指�
 help.gaps（查缺口：客户提供 / 顾问或专家补 / Agent 自动补的输入清单与经验访谈题，六期 A87）；
 kb.stage_write（写待入库区，六期 G3 #1239）：收一份条目文件（--- 元数据头 + 正文，与 kb-import 同格式），只建草稿（暂存区），
 不提交、不发布，之后照常走提交与审核；只收公开资料，调用人须是知识专家或知识管理员；交付侧 Agent 由硬规则拦下。
+project.facts（读项目全景）、reflow.suggest（会议条目建议去向）、import.match（导入编号丢失时归类，按件型分 Agent）：
+只读 / 只出建议，写全景、提交回流、导入写回都由平台规则经事务写入（六期 A206 #1492，app/agents/suggest_tools.py）。
 baseline.propose（写升版候选，六期 #1485，配置区 config）：模板 / 产品基线升版候选中“依据变了”“复盘沉淀”两类由知识建设与萃取起草，
 只出一张待业务负责人审批的候选卡（app/services/owner_gate.py，前缀 tpl:），不生效、不读项目区；“项目里改过”由程序汇集，不经本工具。
 kb.search / basis.lookup 只查知识区已发布内容，受限条目按调用人的可见范围过滤（app/kb/search.py）。
@@ -315,6 +317,36 @@ def _stage_write(ctx: ToolContext, args: dict) -> dict:
             "status": "draft" if staged else "", "message": r.message}
 
 
+def _suggest(fn: Callable[[ToolContext, dict], dict]) -> Callable[[ToolContext, dict], dict]:
+    def run(ctx: ToolContext, args: dict) -> dict:
+        from .suggest_tools import SuggestError
+        try:
+            return fn(ctx, args)
+        except SuggestError as e:
+            raise (ToolDenied if e.status == 403 else ToolNotFound if e.status == 404 else ToolError)(
+                e.detail, status=e.status) from e
+    return run
+
+
+@_suggest
+def _facts(ctx: ToolContext, args: dict) -> dict:
+    from .suggest_tools import facts
+    return facts(ctx.db, ctx.project, str(args.get("dimension") or "")[:16])
+
+
+@_suggest
+def _reflow(ctx: ToolContext, args: dict) -> dict:
+    from .suggest_tools import reflow
+    mid = args.get("meeting")
+    return reflow(ctx.db, ctx.project, None if mid in (None, "") else _int_arg(args, "meeting", 0))
+
+
+@_suggest
+def _import_match(ctx: ToolContext, args: dict) -> dict:
+    from .suggest_tools import import_match
+    return import_match(ctx.db, ctx.user, ctx.project, ctx.agent.code, args)
+
+
 PROPOSE_TRIGGERS = ("依据变了", "复盘沉淀")   # “项目里改过”由程序汇集并先过去标识，不由 Agent 起草（#1485）
 PROPOSE_KINDS = ("题库", "提纲题", "资料清单", "观察项", "报告段落")
 
@@ -365,10 +397,13 @@ IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
     "help.guide": _guide,
     "help.gaps": _gaps,
     "kb.stage_write": _stage_write,
+    "project.facts": _facts,
+    "reflow.suggest": _reflow,
+    "import.match": _import_match,
     "baseline.propose": _baseline_propose,
 }
 NEEDS_PROJECT = frozenset({"project.read", "project.evidence", "doc.generate", "confirm.create", "agent.handoff",
-                           "help.why_blocked", "help.gaps"})
+                           "help.why_blocked", "help.gaps", "project.facts", "reflow.suggest", "import.match"})
 PROJECT_PREFS = frozenset({"kb.search", "basis.lookup"})   # 在项目里调用时按项目配置快照取默认产品等（B2）
 
 
