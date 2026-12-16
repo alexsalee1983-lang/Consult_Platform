@@ -210,7 +210,8 @@ def test_d35_retention_shortening_is_sensitive_lead_card_and_only_new_projects(p
     body = c["pm"].get(RULES).json()
     item = next(i for i in body["items"] if i["key"] == key)
     assert item["group"] == "delivery" and item["value"] == item["default"] == retention.DEFAULT_MONTHS
-    assert {i["group"] for i in body["items"] if i["key"] != key} == {"kb"}
+    assert {i["group"] for i in body["items"] if i["key"] != key and i["key"] not in rule_set.TIER_KEYS} == {"kb"}
+    assert {i["group"] for i in body["items"] if i["key"] in rule_set.TIER_KEYS} == {"delivery"}   # #1523 A224
     assert c["kadmin"].post(RULES, json={"reason": "x", "values": {key: 25}}).status_code == 422
     with SessionLocal() as db:
         mgr = db.scalar(select(User).where(User.username == made["lead"][0]))

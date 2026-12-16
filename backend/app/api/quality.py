@@ -26,6 +26,11 @@ POST /api/projects/{code}/gates/{phase}/sign                     按关口合签
 GET  /api/projects/{code}/deliverables/{dcode}/basis              签署锁定的依据清单、依据变化、进行中的更正版 / 增量版及增量段落
 POST /api/projects/{code}/deliverables/{dcode}/correction         项目经理一键生成更正版 / 增量版草稿（只改受影响段落）
 GET  /api/projects/{code}/baseline                                基线交付包：包版本、合并依据清单、各交付件状态
+六期 #1523 A224 审阅分级：
+GET  /api/projects/{code}/deliverables/{dcode}/review-tier        当前级别（签 / 审 / 看 / 免）、来源、项目升级、自检升级；审级另列各章与基线是否一致
+POST /api/projects/{code}/deliverables/{dcode}/review-tier        项目经理升级 {level}（只能升不能降，降级 / 平级 422，非项目经理 403）
+POST /api/projects/{code}/deliverables/{dcode}/review/bulk-pass   审级：与产品基线一致的段一键批量通过（非审级 409）
+POST /api/projects/{code}/deliverables/{dcode}/review/pass        审级：逐条通过差异段、Agent 标出项 {seq}
 签署接口另按写签分离阻断（对客户交付件按章判断：起草人、最后修改人的章未经另一位项目经理复核不能签，403）。
 严格保护 422。规则见 app/project/quality.py、app/project/revise.py。
 """
@@ -43,6 +48,7 @@ from ..project import ask_now, basis_lock, card_model
 from ..project import confirmations as conf_svc
 from ..project import deliverables as dsvc
 from ..project import quality as svc
+from ..project import review_tier
 from ..project import revise as revise_svc
 
 router = APIRouter(prefix="/api/projects", tags=["quality"], dependencies=[Depends(require_business)])
@@ -467,3 +473,49 @@ def batch_candidates(db: Session = Depends(get_db), user: User = Depends(current
 @batch_router.post("/batch-sign")
 def batch_sign(body: BatchIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
     return svc.batch_sign(db, user, [(i.project, i.deliverable.upper()) for i in body.items])
+
+
+# ---- 六期 #1523 A224：审阅分级 ----
+
+class TierRaiseIn(BaseModel):
+    level: str = Field(max_length=16)
+
+
+class TierPassIn(BaseModel):
+    seq: int = Field(ge=1)
+
+
+def _tier(fn, *args) -> None:
+    try:
+        fn(*args)
+    except review_tier.TierError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.get("/{code}/deliverables/{dcode}/review-tier")
+def tier_view(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    return review_tier.view(db, p, d)
+
+
+@router.post("/{code}/deliverables/{dcode}/review-tier")
+def tier_raise(code: str, dcode: str, body: TierRaiseIn, db: Session = Depends(get_db),
+               user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    _tier(review_tier.raise_level, db, user, p, d, body.level, is_manager(db, p, user))
+    return review_tier.view(db, p, d)
+
+
+@router.post("/{code}/deliverables/{dcode}/review/bulk-pass")
+def tier_bulk_pass(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    _tier(review_tier.bulk_pass, db, user, p, d)
+    return review_tier.view(db, p, d)
+
+
+@router.post("/{code}/deliverables/{dcode}/review/pass")
+def tier_pass(code: str, dcode: str, body: TierPassIn, db: Session = Depends(get_db),
+              user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    _tier(review_tier.pass_sections, db, user, p, d, [body.seq])
+    return review_tier.view(db, p, d)
