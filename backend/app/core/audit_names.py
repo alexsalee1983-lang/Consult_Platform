@@ -160,6 +160,7 @@ NAMES: dict[str, str] = {
     "profile.save": "保存个人设置",
     "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
+    "project.voice_add": "项目口径新增", "project.voice_update": "项目口径修改", "project.voice_delete": "项目口径删除",
     "project.authorization.record": "登记授权书", "project.authorization.verify": "核验授权书",
     "project.client_ack": "客户告知回执", "project.config_backfill": "补项目配置", "project.consent": "客户同意",
     "project.consent.revoke": "撤回客户同意", "project.contract_card": "合同卡", "project.contract_card.extract": "合同卡抽取",
