@@ -389,6 +389,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/gate0"),                     # 六期 工序 v2 关口 0（#1502）
+    ("POST", "/api/projects/BANK-A/gate0/release"),
     ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件
     ("POST", "/api/projects/BANK-A/deliverables/D6/files/change"),
     ("POST", "/api/projects/BANK-A/deliverables/D6/files/export"),

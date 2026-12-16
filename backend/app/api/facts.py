@@ -3,6 +3,8 @@
 GET /api/projects/{code}/facts                         9 维度分组，含各维度已确认 / 待核 / 缺口数
 PUT /api/projects/{code}/facts/{key}                   改一项（If-Match: 当前修订号，冲突 409；过机密级检测）
 GET /api/projects/{code}/facts/{key}/revisions         修订记录（新的在前）
+GET /api/projects/{code}/gate0                         关口 0 清单、缺口去向与 A/B/C 预分类、放行状态与合同要点基线（#1502）
+POST /api/projects/{code}/gate0/release                放行（只给本项目项目经理；清单未满足 422，已放行 409）
 规则见 app/project/facts.py。
 """
 from fastapi import APIRouter, Depends, Header
@@ -14,6 +16,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import facts as svc
+from ..project import gate0
 
 router = APIRouter(prefix="/api/projects", tags=["facts"], dependencies=[Depends(require_business)])
 
@@ -24,6 +27,7 @@ class FactIn(BaseModel):
     source_type: str | None = Field(default=None, max_length=16)
     source_ref: str = Field(default="", max_length=200)
     active: bool | None = None
+    reason: str | None = Field(default=None, max_length=svc.MAX_REASON + 50)   # 缺口选“不需要”时必填（#1502）
 
 
 @router.get("/{code}/facts")
@@ -35,9 +39,20 @@ def get_facts(code: str, db: Session = Depends(get_db), user: User = Depends(cur
 def put_fact(code: str, key: str, body: FactIn, if_match: str | None = Header(default=None),
              db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    return svc.save(db, user, p, key, if_match, body.value, body.status, body.source_type, body.source_ref, body.active)
+    return svc.save(db, user, p, key, if_match, body.value, body.status, body.source_type, body.source_ref, body.active,
+                    body.reason)
 
 
 @router.get("/{code}/facts/{key}/revisions")
 def get_revisions(code: str, key: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list:
     return svc.revisions(db, project_for_member(db, code, user), key)
+
+
+@router.get("/{code}/gate0")
+def get_gate0(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gate0.view(db, user, project_for_member(db, code, user))
+
+
+@router.post("/{code}/gate0/release")
+def release_gate0(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gate0.release(db, user, project_for_member(db, code, user))

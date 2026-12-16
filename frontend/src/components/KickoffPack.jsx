@@ -1,13 +1,16 @@
 // 六期 A102 续：启动包会前版（示意 36 ③）。左：四件清单 + “请您确认”A～G（平台预填建议值与来源；同一张清单是 PPT 确认页、
 // 也是会后回流页）；右栏只放待你处理的：存疑、与黄金样例差异（B61 有数据才显示）、未过的质量门。内部评审签字（D1 已签署）后一键导出。
+// issue 1528 第 7 条：换成工作台外壳，页签按 v7 启动材料（待确认事项 / 资料清单 / 范围与计划确认单 / 授权与告知书 / 启动会 PPT / 预判问答）；导出编辑 = 导出全部，定稿去启动包签字。
 // 接口：GET /api/projects/{code}/kickoff-pack（#828）。#1231（54-v4 m1）：两页签“材料 / 预判问答”，去旧页头；预判问答 Agent 起草（slides-qa kickoff）。建议值会上逐项确认，会后在启动会回流页点“确认 / 改为… / 待定”（A103）。
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
 import { delivTo } from "../cockpit/navTree.js";
-import { SlidesQa, TABS, WbEntry } from "./SlidesPage.jsx";
+import { SlidesQa, WbEntry } from "./SlidesPage.jsx";
+import Workbench from "./Workbench.jsx";
+import { benchTabs } from "../bench/benches.js";
 
 const MISSING = "待补";
 // issue 1335 / 1342：在哪确认（产品基线默认，会前可改并落库；开会时会后项自动记“待定”进离线确认表，启动会开了以后只读）
@@ -30,10 +33,12 @@ export default function KickoffPack({ code }) {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("mat");
+  const [members, setMembers] = useState([]);
+  const navigate = useNavigate();
   const [all, setAll] = useState(false);
   useEffect(() => {
     api.kickoffPack(code).then(setD).catch((e) => setError(e.message || "加载失败"));
+    api.members(code).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
   }, [code]);
   if (!d) return <Loading error={error} />;
 
@@ -54,57 +59,25 @@ export default function KickoffPack({ code }) {
   const d1 = delivTo(code, "D1");
   const diff = d.confirm.filter(differs);
 
-  return (
-    <section className="desk" aria-label="启动会材料">
-      <div className="u-tabs" role="tablist" aria-label="启动会材料页签">
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
-        ))}
-      </div>
-      {tab === "wb" && <WbEntry code={code} dcode="D1" what="启动会材料" />}
-      {tab === "qa" && <SlidesQa code={code} stage="kickoff" title="启动会材料" />}
-      {tab === "mat" && <>
-      <div className="row">
-        <span className="sub">四件会前材料与“请您确认”清单；内部评审签字后会上投屏讲，会后留档才导出（自动登记）</span>
-        <button type="button" className="u-btn pri" disabled={!d.export?.ready || busy}
-          onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
-      </div>
-      {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
-      {msg && <div className="note-amber" role="alert">{msg}</div>}
-
+  // 一页签一份文件：旧页面的四件卡、模板、请您确认清单与“待你处理”各搬进对应页签
+  const card = (k) => {
+    const it = d.items.find((x) => x.key === k);
+    if (!it) return <div className="sub">等前置：这份材料还没生成</div>;
+    return (
+          <section className="pnl pad" aria-label={it.name}>
+            <div className="sb"><b>{it.name}</b><StatusChip tone="info">{FORMAT[it.format] || it.format}</StatusChip></div>
+            <div className="sub">{it.note}</div>
+            {it.key === "ppt" && <Link className="sub" to={d1}>在启动包预览 ›</Link>}
+            {SINGLE.has(it.key) && (
+              <button type="button" className="u-btn sm" disabled={busy}
+                onClick={() => run(() => api.kickoffPackFile(code, it.key))}>下载</button>
+            )}
+          </section>
+    );
+  };
+  const render = (k) => {
+    if (k === "confirm") return (
       <div className="grid-main">
-        <div className="desk">
-          <section className="pnl pad" aria-label="四件清单">
-            <h2 className="h2">四件清单</h2>
-            <div className="kick-grid">
-              {d.items.map((it) => (
-                <div key={it.key} className="pnl pad" aria-label={it.name}>
-                  <div className="sb"><b>{it.name}</b><StatusChip tone="info">{FORMAT[it.format] || it.format}</StatusChip></div>
-                  <div className="sub">{it.note}</div>
-                  {it.key === "ppt" && <Link className="sub" to={d1}>在启动包预览 ›</Link>}
-                  {SINGLE.has(it.key) && (
-                    <button type="button" className="u-btn sm" disabled={busy}
-                      onClick={() => run(() => api.kickoffPackFile(code, it.key))}>下载</button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="pnl pad" aria-label="模板">
-            <div className="sb"><h2 className="h2">模板</h2><StatusChip tone="info">来自黄金样例</StatusChip></div>
-            <div className="sub">写法随黄金样例更新；版式由公司模板管；本项目改动只改本项目稿，结项时可提名为新样例。</div>
-            <details className="exp">
-              <summary>预览模板结构</summary>
-              <div className="tbl-wrap">
-                <table className="tbl">
-                  <thead><tr><th>页</th><th>模板结构</th><th>本项目</th></tr></thead>
-                  <tbody>{TEMPLATE.map(([pg, t, src]) => <tr key={pg}><td>{pg}</td><td>{t}</td><td className="sub">{src}</td></tr>)}</tbody>
-                </table>
-              </div>
-            </details>
-          </section>
-
           <section className="pnl pad" aria-label="请您确认清单">
             <div className="sb">
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
@@ -133,8 +106,6 @@ export default function KickoffPack({ code }) {
             </table>
             </div>
           </section>
-        </div>
-
         <aside className="pnl pad" aria-label="待你处理">
           <div className="cap">只放待你处理</div>
           {doubts.length > 0 && (
@@ -158,7 +129,37 @@ export default function KickoffPack({ code }) {
           {!doubts.length && !golden.length && !failed.length && <div className="sub">没有待你处理的事项</div>}
         </aside>
       </div>
-      </>}
+    );
+    if (k === "qa") return <SlidesQa code={code} stage="kickoff" title="启动会材料" />;
+    if (k === "ppt") return <>
+      {card("ppt")}
+          <section className="pnl pad" aria-label="模板">
+            <div className="sb"><h2 className="h2">模板</h2><StatusChip tone="info">来自黄金样例</StatusChip></div>
+            <div className="sub">写法随黄金样例更新；版式由公司模板管；本项目改动只改本项目稿，结项时可提名为新样例。</div>
+            <details className="exp">
+              <summary>预览模板结构</summary>
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead><tr><th>页</th><th>模板结构</th><th>本项目</th></tr></thead>
+                  <tbody>{TEMPLATE.map(([pg, t, src]) => <tr key={pg}><td>{pg}</td><td>{t}</td><td className="sub">{src}</td></tr>)}</tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+      <WbEntry code={code} dcode="D1" what="启动会材料" />
+    </>;
+    return card(k);
+  };
+
+  return (
+    <section className="desk" aria-label="启动会材料">
+      {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
+      {msg && <div className="note-amber" role="alert">{msg}</div>}
+      <Workbench title="启动材料" tabs={benchTabs("kick", render)} state={d.export?.ready ? "done" : "drafting"} reopen="version"
+        members={members} drafter="Agent" changeTo={`/project/${code}/change`}
+        guide={{ text: "会前：过一遍待确认事项（默认只看与基线不同的项），存疑会前补上；内部评审签字后会上投屏讲，会后留档才导出（自动登记）：用“导出编辑”导出全部（PPT + Word + Excel），会后在回流页逐项确认。" }}
+        onExport={d.export?.ready && !busy ? () => run(() => api.kickoffPackExport(code)) : undefined}
+        onFinal={() => navigate(d1)} />
     </section>
   );
 }
