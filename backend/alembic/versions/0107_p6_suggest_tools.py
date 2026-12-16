@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0107_p6_suggest_tools"
-down_revision: str | None = "0106_baseline_propose_tool"
+down_revision: str | None = "0108_sanitizer_revoke"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
