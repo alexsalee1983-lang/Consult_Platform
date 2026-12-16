@@ -37,6 +37,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B", None),             (404, 404, 403, 403, 403)),
     # 项目全景（四期 A25①）：项目成员可看，非成员 404
     (("GET", "/api/projects/BANK-A/panorama", None),    (200, 404, 403, 403, 403)),
+    # 节点状态（六期 issue 1498）：同项目可见性，成员 200、非成员 404
+    (("GET", "/api/projects/BANK-A/node-states", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/node-states", None), (404, 404, 403, 403, 403)),
     # Agent 运行情况（四期 A29）：全景多出“Agent 运行”行，成员可看，非成员 404；
     # Agent 运行记录接口（/api/agent-activity/*）六期 #910 清单 5 已删除，一律 404
     (("GET", "/api/projects/BANK-A/panorama?runs=1", None), (200, 404, 403, 403, 403)),
