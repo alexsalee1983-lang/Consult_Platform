@@ -228,7 +228,7 @@ test("六期 1199 第16项：不露文件路径与命令行：知识规则页没
   expect(c.textContent).not.toContain("product-check");
 });
 
-test("#1525 A226 交付规则：任务超时、回收催办、场次上限等列在交付规则页签，知识管理员提议走审批卡，项目经理只读", async () => {
+test("issue 1525 A226 交付规则：任务超时、回收催办、场次上限等列在交付规则页签，知识管理员提议走审批卡，项目经理只读", async () => {
   const dl = [
     { key: "delivery.task_timeout.remind_workdays", label: "任务超时 · 提醒（工作日）", value: 3, default: 3, since: "", group: "delivery" },
     { key: "delivery.onsite_daily_max", label: "每日现场场次上限（场）", value: 4, default: 4, since: "", group: "delivery" },
