@@ -15,6 +15,8 @@
   生效、范围基线升版）。范围类（scope / extra / deliverable）生效时转定制项，人员、时间、人日类只记计划影响。
   summary 给登记册页：各状态计数、已生效与待定人日、当前基线版本、累计人日线与一句结论、本周新增（周报取用）。
   变更单 Word（export_docx）只在判为正式变更后出，导出记审计（版本、大小、哈希）即外发登记。
+- 六期 A227（#1526，迁移 0110）去人日：登记只收工期（天）与交付件增减，“人日”类型下线（老条目照常显示）；summary 改为
+  累计工期（天）对照合同工期（关口 0 基线起止日）；接受（生效）时同一事务回写全景并升范围基线版本，规则在 change_ledger.py。
 审计只记编号、状态、计数和长度，不记需求、意见原文。
 """
 from __future__ import annotations
@@ -31,7 +33,7 @@ from ..core import allowed, audit
 from ..core.db import utcnow
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
 from ..services import guard
-from . import bulk, comments, confirmations, customizations, loops
+from . import bulk, change_ledger, comments, confirmations, customizations, loops
 from ..core.errors import ServiceError
 
 STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
@@ -40,12 +42,12 @@ OPEN = ("draft", "agreement")
 DECISIONS = ("confirm", "agreement_signed", "reject", "clarify", "adjust", "formal")
 MAX_COMMENT = 500
 # 六期 A125 变更登记册
-KINDS = {"scope": "范围", "extra": "客户额外需求", "deliverable": "交付件", "days": "人日", "time": "时间",
-         "staff": "人员"}
+KINDS = {"scope": "范围", "extra": "客户额外需求", "deliverable": "交付件", "time": "时间", "staff": "人员"}
+OLD_KINDS = {"days": "人日（已下线）"}                 # 六期 A227：老条目照常显示，不再能登记
 CUSTOMIZE_KINDS = ("scope", "extra", "deliverable")   # 生效时转定制项；其余只动计划
 VERDICTS = {"clarify": "范围内澄清", "adjust": "范围内调整", "formal": "正式变更"}
 REGISTER_SOURCE = "记为变更"
-MAX_REQUEST, MAX_ORIGIN, MAX_DAYS, MAX_WEEKS = 500, 64, 999.0, 52
+MAX_REQUEST, MAX_ORIGIN, MAX_WEEKS = 500, 64, 52
 ROUTES = {"return": "签署人退回", "feedback": "客户意见", "upstream": "上游变更", "chat": "顾问对话"}
 
 
@@ -112,9 +114,11 @@ def _to_customization(db: Session, user: User, project: Project, o: ChangeOrder)
 
 
 def register(db: Session, user: User, project: Project, request: str, kind: str, origin: str = "",
-             days: float | None = None, weeks: int | None = None, affects: list[str] | None = None,
-             commercial: bool = False) -> ChangeOrder:
-    """任意页“记为变更”：项目成员登记一条，待项目经理判定。同一内容未处理的不重复登记，返回已有的。"""
+             weeks: int | None = None, affects: list[str] | None = None, commercial: bool = False,
+             duration_days: int | None = None, deliverables_add: list[str] | None = None,
+             deliverables_remove: list[str] | None = None) -> ChangeOrder:
+    """任意页“记为变更”：项目成员登记一条，待项目经理判定。同一内容未处理的不重复登记，返回已有的。
+    影响只记工期（天）与交付件增减（A227）；只给周数的老入口按周数记工期。"""
     action = "change_order.create"
     request, origin, affects = (request or "").strip(), (origin or "").strip(), list(affects or [])
     if not request or len(request) > MAX_REQUEST:
@@ -123,14 +127,18 @@ def register(db: Session, user: User, project: Project, request: str, kind: str,
         raise RequirementError(422, "类型只能是" + "、".join(KINDS.values()))
     if len(origin) > MAX_ORIGIN:
         raise RequirementError(422, f"来源不超过 {MAX_ORIGIN} 字")
-    if days is not None and abs(days) > MAX_DAYS:
-        raise RequirementError(422, f"人日影响在 ±{MAX_DAYS:g} 以内")
     if weeks is not None and not 0 <= weeks <= MAX_WEEKS:
         raise RequirementError(422, f"工期影响在 0～{MAX_WEEKS} 周")
+    try:
+        duration_days, dd = change_ledger.normalize(duration_days, deliverables_add, deliverables_remove)
+    except change_ledger.ImpactError as e:
+        raise RequirementError(422, str(e)) from e
+    if duration_days and weeks is None and duration_days > 0:
+        weeks = min(-(-duration_days // 7), MAX_WEEKS)   # 五期 A81 生效时按周数回写计划
     codes = {d.code for d in project.deliverables}
     if unknown := sorted(set(affects) - codes):
         raise RequirementError(422, "本项目没有交付件 " + "、".join(unknown))
-    if guard.check(f"{request}\n{origin}").blocked:
+    if guard.check(f"{request}\n{origin}\n{change_ledger.text_of(dd)}").blocked:
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
                      reason="guard", length=len(request))
         db.commit()
@@ -140,12 +148,14 @@ def register(db: Session, user: User, project: Project, request: str, kind: str,
     if row is None:
         row = ChangeOrder(project_id=project.id, request=request, affects=affects, weeks=weeks, commercial=commercial,
                           source=REGISTER_SOURCE, status="draft", created_by=user.username, kind=kind, origin=origin,
-                          days=days, verdict="")
+                          verdict="", duration_days=duration_days,
+                          deliverables_delta=dd if dd["add"] or dd["remove"] else None)
         db.add(row)
         db.flush()
         audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
-                     change_order=row.id, kind=kind, days=days, weeks=weeks, affects=affects, commercial=commercial,
-                     length=len(request), origin_length=len(origin))
+                     change_order=row.id, kind=kind, duration_days=duration_days, weeks=weeks, affects=affects,
+                     commercial=commercial, add=len(dd["add"]), remove=len(dd["remove"]), length=len(request),
+                     origin_length=len(origin))
         db.commit()
         db.refresh(row)
     return row
@@ -174,11 +184,15 @@ def baseline(db: Session, project: Project) -> int:
 
 
 def _apply(db: Session, user: User, project: Project, o: ChangeOrder) -> None:
-    """生效：范围类转定制项；带工期周数的累加总周数（A81）；正式变更签回升基线。"""
+    """生效：范围类转定制项；带工期周数的累加总周数（A81）；工期、交付件影响回写全景（A227）；
+    正式变更签回或回写了全景的升范围基线。"""
     if o.kind in CUSTOMIZE_KINDS:
         o.customization_id = _to_customization(db, user, project, o).id
-    if o.verdict == "formal":
+    keys = change_ledger.writeback(db, user, project, o)
+    if o.verdict == "formal" or keys:
         o.baseline = baseline(db, project) + 1
+    if keys:
+        change_ledger.record(db, user, project, o, keys)
     o.status = "effective"
     if o.weeks:                                      # 五期 A81：加了工期的变更生效，累加总周数并按 D1 回写计划
         project.total_weeks = (project.total_weeks or 0) + o.weeks
@@ -237,7 +251,8 @@ def baseline_check(o: ChangeOrder, base: int | None = None) -> str:
     if o.kind == "staff":
         return "—"
     if o.kind == "time":
-        return f"影响合同工期（+{o.weeks} 周）" if o.weeks else "合同未约定具体日期"
+        days = change_ledger.duration(o)
+        return f"影响合同工期（{days:+d} 天）" if days else "合同未约定具体日期"
     return "在档位范围内"
 
 
@@ -247,7 +262,8 @@ def change_order_out(o: ChangeOrder, base: int | None = None) -> dict:
             "commercial": o.commercial, "source": o.source, "status": o.status, "status_name": STATUS_NAMES[o.status],
             "comment": o.comment, "customization_id": o.customization_id, "created_by": o.created_by,
             "created_at": o.created_at, "decided_by": o.decided_by, "decided_at": o.decided_at,
-            "kind": o.kind, "kind_name": KINDS.get(o.kind, o.kind), "origin": o.origin, "days": o.days,
+            "kind": o.kind, "kind_name": KINDS.get(o.kind) or OLD_KINDS.get(o.kind, o.kind), "origin": o.origin,
+            "impact": change_ledger.impact_out(o),
             "verdict": o.verdict, "verdict_name": VERDICTS.get(o.verdict, ""), "baseline": o.baseline,
             "baseline_check": baseline_check(o, base)}
 
@@ -256,28 +272,38 @@ def _num(x: float) -> float | int:
     return int(x) if float(x).is_integer() else round(x, 1)
 
 
-def summary(db: Session, project: Project, today: date | None = None) -> dict:
-    """登记册页头：计数、人日、合同人日、基线版本、累计人日线（已生效，按生效时间）与一句结论、本周新增（周报取用）。"""
+def summary(db: Session, project: Project, today: date | None = None, mandays: bool = True) -> dict:
+    """登记册页头（A227 去人日）：计数、已生效与待定工期（天）、合同工期、基线版本、累计工期线（已生效，按生效时间）
+    与一句结论、本周新增（周报取用）。mandays=True 另带老人日口径（合同人日、已生效 / 待定人日，只给
+    plan_mandays、health5 用，#1493 人日下线时随之去掉）；登记册接口传 False。"""
     today = today or date.today()
     rows = orders(db, project)
     eff = sorted((r for r in rows if r.status == "effective"), key=lambda r: (r.decided_at or r.created_at, r.id))
-    series, cum = [], 0.0
+    series, cum = [], 0
     for r in eff:
-        cum += r.days or 0
+        cum += change_ledger.duration(r)
         series.append({"reg_code": f"BG-{r.id:02d}", "date": (r.decided_at or r.created_at).date().isoformat(),
-                       "days": _num(r.days or 0), "cum": _num(cum)})
-    pending = sum(r.days or 0 for r in rows if r.status in OPEN)
+                       "duration_days": change_ledger.duration(r), "cum": cum})
+    pending = sum(change_ledger.duration(r) for r in rows if r.status in OPEN)
     mon = today - timedelta(days=today.weekday())
     base = baseline(db, project)
     counts = {k: sum(1 for r in rows if r.status == k) for k in STATUS_NAMES}
-    text = f"已生效变更累计 {_num(cum):+g} 人日，范围基线 v{base}"
+    text = f"已生效变更累计工期 {cum:+d} 天，范围基线 v{base}"
     if counts["draft"] or counts["agreement"]:
-        text += f"；{counts['draft']} 条待判定、{counts['agreement']} 条待客户签认（{_num(pending):+g} 人日）"
-    from . import depth, quote                       # issue 1229：合同人日 = 档位基准人日（与驾驶舱“投入”灯同口径）
-    contract = quote.params()["base_days"].get(depth.get(db, project)) or 0
-    return {"counts": counts, "days_effective": _num(cum), "days_pending": _num(pending), "contract_days": _num(contract),
+        text += f"；{counts['draft']} 条待判定、{counts['agreement']} 条待客户签认（工期 {pending:+d} 天）"
+    out = {"counts": counts, "duration_effective": cum, "duration_pending": pending,
             "weeks_effective": sum(r.weeks or 0 for r in eff), "baseline": base, "series": series,
             "week_new": sum(1 for r in rows if r.created_at.date() >= mon), "conclusion": text}
+    if mandays:
+        from . import depth, quote                   # issue 1229：合同人日 = 档位基准人日（与驾驶舱“投入”灯同口径）
+        out.update(contract_days=_num(quote.params()["base_days"].get(depth.get(db, project)) or 0),
+                   days_effective=_num(sum(r.days or 0 for r in eff)),
+                   days_pending=_num(sum(r.days or 0 for r in rows if r.status in OPEN)))
+    else:                                            # 登记册接口：合同工期 = 关口 0 基线（未放行取全景当前）的起止日
+        _, got = change_ledger._baseline_values(db, project)
+        out["contract_duration"] = change_ledger.contract_duration(
+            got.get(change_ledger.PERIOD_KEY) or change_ledger._current(db, project, change_ledger.PERIOD_KEY))
+    return out
 
 
 def export_docx(db: Session, project: Project, o: ChangeOrder) -> bytes:
@@ -290,9 +316,10 @@ def export_docx(db: Session, project: Project, o: ChangeOrder) -> bytes:
     doc = Document()
     doc.add_heading(f"变更单 CO-{o.id}", level=1)
     doc.add_paragraph(f"项目：{project.code}　登记编号：BG-{o.id:02d}　类型：{KINDS.get(o.kind, o.kind)}")
+    days, dd = change_ledger.duration(o), change_ledger.delta(o)
     rows = [("变更内容", o.request), ("来源", o.origin or o.source),
-            ("人日影响", "—" if o.days is None else f"{_num(o.days):+g} 人日"),
-            ("工期影响", f"+{o.weeks} 周" if o.weeks else "不变"),
+            ("工期影响", f"{days:+d} 天" if days else "不变"),
+            ("新增交付件", "、".join(dd["add"]) or "无"), ("去掉的交付件", "、".join(dd["remove"]) or "无"),
             ("影响的交付件", "、".join(o.affects or []) or "无"),
             ("范围基线", f"v{cur} → v{cur + 1}（客户签认后生效）"),
             ("项目经理意见", o.comment or "—")]

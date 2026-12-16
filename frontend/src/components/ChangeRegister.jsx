@@ -1,7 +1,8 @@
 // issue 1229（54-v4 M6.change / 交付管理 › 变更）：变更登记册只留一份表——编号、内容、类型、来源、对照基线、影响（Agent 评估）、状态；
 // issue 1333：按底稿 f-change 加“对照基线”列（对照合同要点卡的一句结论，后端 baseline_check），判定并入状态列。
 // 待判定的点“去判定”在抽屉里三选一（范围内澄清 / 范围内调整 / 正式变更）；正式变更出变更单给客户签，签回后基线升版。
-// 页头一张图：合同人日对照“合同 + 已生效变更”的累计人日，待定的虚线外推，图旁一句结论（设计总成 v2 第 221 行“去文字墙”）。
+// 页头一张图：合同工期对照“合同 + 已生效变更”的累计工期（天），待定的虚线外推，图旁一句结论（设计总成 v2 第 221 行“去文字墙”）。
+// 六期去人日：影响只记工期（天）与交付件增减；每条可点“对照合同基线”看起止日、交付件清单的合同值 / 当前 / 变更后。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { blockedReason, can } from "../allowed.js";
@@ -21,51 +22,82 @@ const fmt = (n) => `${n > 0 ? "+" : ""}${n}`;
 
 export function impactText(o) {
   const parts = [];
-  if (o.days != null) parts.push(`${fmt(o.days)} 人日`);
-  if (o.weeks) parts.push(`工期 +${o.weeks} 周`);
+  const im = o.impact || {};
+  const dl = im.deliverables || {};
+  if (im.duration_days) parts.push(`工期 ${fmt(im.duration_days)} 天`);
+  if (dl.add?.length) parts.push(`新增 ${dl.add.join("、")}`);
+  if (dl.remove?.length) parts.push(`去掉 ${dl.remove.map((x) => delivName(x)).join("、")}`);
   if (o.affects?.length) parts.push(`影响 ${o.affects.map((x) => delivName(x)).join("、")}`);
   if (o.commercial) parts.push("超出合同");
   return parts.join(" · ") || "待评估";
 }
 
 export function chartConclusion(s) {
-  const c = s.contract_days || 0, e = s.days_effective || 0, p = s.days_pending || 0;
+  const c = s.contract_duration || 0, e = s.duration_effective || 0, p = s.duration_pending || 0;
   if (!c) return s.conclusion;
   const pct = Math.round((e / c) * 100);
-  let t = `合同 ${c} 人日，已生效变更 ${fmt(e)} → ${c + e} 人日（${fmt(pct)}%）`;
-  if (p) t += `；待判定和待签认的 ${fmt(p)} 人日若都生效，到 ${c + e + p} 人日`;
+  let t = `合同工期 ${c} 天，已生效变更 ${fmt(e)} → ${c + e} 天（${fmt(pct)}%）`;
+  if (p) t += `；待判定和待签认的 ${fmt(p)} 天若都生效，到 ${c + e + p} 天`;
   return t;
 }
 
-// 累计人日对照合同人日：灰虚线 = 合同；青色阶梯 = 合同 + 已生效变更累计；琥珀虚线 = 加上待定变更后的预测
+// 累计工期对照合同工期：灰虚线 = 合同；青色阶梯 = 合同 + 已生效变更累计；琥珀虚线 = 加上待定变更后的预测
 export function CumChart({ s }) {
   const W = 640, H = 130, L = 8, R = 120, T = 14, B = 22;
-  const c = s.contract_days || 0;
+  const c = s.contract_duration || 0;
   const pts = [{ label: "合同", v: c }, ...(s.series || []).map((x) => ({ label: x.reg_code, v: c + x.cum }))];
   const last = pts[pts.length - 1].v;
-  const end = last + (s.days_pending || 0);
+  const end = last + (s.duration_pending || 0);
   const vals = [c, ...pts.map((x) => x.v), end];
   const lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.05 || 1;
-  const n = pts.length + (s.days_pending ? 1 : 0);
+  const n = pts.length + (s.duration_pending ? 1 : 0);
   const x = (i) => L + (n > 1 ? (i * (W - L - R)) / (n - 1) : 0);
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
   const step = pts.map((p, i) => (i ? `L${x(i)},${y(pts[i - 1].v)} L${x(i)},${y(p.v)}` : `M${x(0)},${y(p.v)}`)).join(" ");
   return (
-    <figure className="m0" aria-label="累计人日对照合同人日">
+    <figure className="m0" aria-label="累计工期对照合同工期">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
         <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--tx3)" strokeDasharray="4 3" />
-        <text x={W - R + 6} y={y(c) + 4} fill="var(--tx3)" fontSize="11">合同 {c} 人日</text>
+        <text x={W - R + 6} y={y(c) + 4} fill="var(--tx3)" fontSize="11">合同 {c} 天</text>
         <path d={step} fill="none" stroke="var(--cyan)" strokeWidth="2" />
         {pts.map((p, i) => <g key={p.label}><circle cx={x(i)} cy={y(p.v)} r={3.5} fill="var(--cyan)" />
           <text x={x(i)} y={H - 6} fill="var(--tx3)" fontSize="10" textAnchor="middle">{p.label}</text></g>)}
-        {s.days_pending ? <g>
+        {s.duration_pending ? <g>
           <line x1={x(pts.length - 1)} x2={x(n - 1)} y1={y(last)} y2={y(end)} stroke="var(--amber)" strokeWidth="2" strokeDasharray="4 3" />
           <circle cx={x(n - 1)} cy={y(end)} r={3.5} fill="var(--amber)" />
           <text x={x(n - 1)} y={H - 6} fill="var(--tx3)" fontSize="10" textAnchor="middle">待定</text></g> : null}
-        <text x={W - R + 6} y={y(s.days_pending ? end : last) - 4} fill="var(--cyan)" fontSize="11">{s.days_pending ? end : last} 人日</text>
+        <text x={W - R + 6} y={y(s.duration_pending ? end : last) - 4} fill="var(--cyan)" fontSize="11">{s.duration_pending ? end : last} 天</text>
       </svg>
       <figcaption className="sub">{chartConclusion(s)}</figcaption>
     </figure>
+  );
+}
+
+// 对照合同基线：关口 0 锁定的合同值 / 当前（含已接受的变更）/ 本条变更后
+function Impact({ code, o, onClose }) {
+  const [d, setD] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    api.changeImpact(code, o.id).then(setD).catch(() => setFailed(true));
+  }, [code, o.id]);
+  useEffect(load, [load]);
+  return (
+    <Drawer title={`对照合同基线 · ${o.reg_code}`} onClose={onClose}>
+      {failed ? <LoadFail what="对照合同基线" onRetry={load} /> : !d ? <Loading /> : <>
+        <div className="sub">{d.locked ? `合同基线：项目启动放行时锁定；当前范围基线 v${d.baseline_version}` : "还没锁定合同基线，按全景当前值对照"}</div>
+        <div className="note-amber">{d.conclusion}</div>
+        {d.rows.length ? (
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label="对照合同基线">
+              <thead><tr><th>项</th><th>合同基线</th><th>当前</th><th>变更后</th></tr></thead>
+              <tbody>{d.rows.map((x) => (
+                <tr key={x.key}><td>{x.label}</td><td>{x.baseline || "—"}</td><td>{x.current || "—"}</td>
+                  <td>{x.changed ? <span className="u-chip c-a">{x.after}</span> : (x.after || "—")}</td></tr>))}</tbody>
+            </table>
+          </div>) : null}
+      </>}
+    </Drawer>
   );
 }
 
@@ -114,6 +146,7 @@ export default function ChangeRegister({ code }) {
   const [d, setD] = useState(null);
   const [failed, setFailed] = useState(false);
   const [judge, setJudge] = useState(null);
+  const [view, setView] = useState(null);
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState("");
   const load = useCallback(() => {
@@ -138,7 +171,7 @@ export default function ChangeRegister({ code }) {
       </div>
       <div className="sub">客户额外需求、范围、时间、人员变化都记在这里；任何页面点“记为变更”即可。锁定后的改动由项目经理三选一判定。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
-      {s.contract_days ? <CumChart s={s} /> : <div className="sub">{s.conclusion}</div>}
+      {s.contract_duration ? <CumChart s={s} /> : <div className="sub">{s.conclusion}</div>}
       {items.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="变更登记表">
@@ -148,7 +181,8 @@ export default function ChangeRegister({ code }) {
               return (
                 <tr key={o.id}>
                   <td>{o.reg_code}</td><td>{o.request}</td><td>{o.kind_name}</td><td>{o.origin || o.source}</td>
-                  <td>{o.baseline_check || "—"}</td><td>{impactText(o)}</td>
+                  <td>{o.baseline_check || "—"}</td>
+                  <td><span className="row g6">{impactText(o)}<button className="u-btn sm" onClick={() => setView(o)}>对照合同基线</button></span></td>
                   <td>{o.status === "draft"
                     ? <span className="row g6"><span className="u-chip c-a">待项目经理评估</span>
                       <span className="sub">建议：{o.commercial ? "正式变更" : "范围内调整"}</span>
@@ -161,11 +195,12 @@ export default function ChangeRegister({ code }) {
             })}</tbody>
           </table>
         </div>
-      ) : <EmptyState title="变更登记册还是空的">客户提出范围、人日、时间、交付件的改动时，在任何页面点“记为变更”就进这里。</EmptyState>}
+      ) : <EmptyState title="变更登记册还是空的">客户提出范围、时间、交付件的改动时，在任何页面点“记为变更”就进这里。</EmptyState>}
       {formal.map((o) => (
         <ClientFileBench key={o.id} code={code} kind="change_order" title={`变更单（${o.reg_code}）`} fileRef={o.id}
           onExport={() => api.exportChangeOrder(code, o.id)} />))}
       {judge && <Judge code={code} o={judge} onClose={() => setJudge(null)} onDone={() => { setJudge(null); load(); notifyTodos(); }} />}
+      {view && <Impact code={code} o={view} onClose={() => setView(null)} />}
       {adding && <ChangeDialog code={code} origin="变更登记册" onClose={() => setAdding(false)} onDone={(m) => { setMsg(m); load(); }} />}
     </section>
   );

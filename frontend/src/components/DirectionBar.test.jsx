@@ -119,12 +119,15 @@ test("issue 1229：客户定制要求就地“记为变更”——抽屉内填�
   const f = dlg.querySelector('form[aria-label="记为变更"]');
   expect(f.textContent).toContain("来源：方案取舍 · 方向 2");
   expect(btn(f, "提交项目经理审批").disabled).toBe(true);
-  await act(async () => btn(f, "人日").click());
+  expect(btn(f, "人日")).toBeUndefined();                                // 去人日：影响只记工期与交付件
+  await act(async () => btn(f, "客户额外需求").click());
   await type(f.querySelector('textarea[aria-label="变更说明"]'), "客户要求顺带出考核办法");
-  await type(f.querySelector('input[aria-label="人日影响"]'), "6");
+  await type(f.querySelector('input[aria-label="工期影响"]'), "6");
+  await type(f.querySelector('input[aria-label="新增交付件"]'), "考核办法、值班手册");
   await act(async () => f.querySelector('input[type="checkbox"]').click());
   await act(async () => btn(f, "提交项目经理审批").click());
-  expect(sent).toEqual([["BANK-A", { request: "客户要求顺带出考核办法", kind: "days", origin: "方案取舍 · 方向 2", days: 6, weeks: null, commercial: true }]]);
+  expect(sent).toEqual([["BANK-A", { request: "客户要求顺带出考核办法", kind: "extra", origin: "方案取舍 · 方向 2", duration_days: 6,
+    deliverables_add: ["考核办法", "值班手册"], deliverables_remove: [], commercial: true }]]);
   expect(c.querySelector("dialog")).toBeNull();
   expect(c.textContent).toContain("已记为变更 BG-03");
 });

@@ -312,6 +312,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
     ("POST", "/api/projects/BANK-A/change-orders"),                 # 六期 A125 变更登记册：记为变更、变更单导出
     ("GET", "/api/projects/BANK-A/change-orders/1/export.docx"),
+    ("GET", "/api/projects/BANK-A/changes/1/impact"),               # 六期 A227 变更条目对照合同基线
     ("GET", "/api/projects/BANK-A/d3/client-confirm"),          # 六期 A111 D3 事实清单客户确认
     ("GET", "/api/projects/BANK-A/d3/client-confirm/export.xlsx"),
     ("POST", "/api/projects/BANK-A/d3/client-confirm/import"),
