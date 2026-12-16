@@ -37,7 +37,7 @@ export function laneScale(base, cur) {
 function Lanes({ d }) {
   if (!d.baseline.length) return <div className="sub">主计划还没有带日期的里程碑，先在交付设置里排好计划</div>;
   const x = laneScale(d.baseline, d.current);
-  const end = (s) => { const t = new Date(`${s}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  const unit = x("1970-01-02") - x("1970-01-01");             // 一天的宽度：段尾画到当天结束
   const h = d.baseline.length * ROW + 8;
   const tx = x(d.today);
   return (
@@ -48,8 +48,8 @@ function Lanes({ d }) {
         return (
           <g key={b.key} data-seg={b.key}>
             <text className="lane-tx" x="4" y={y + 14}>{b.name}</text>
-            <rect className="lane-cur" data-cur x={x(c.start)} y={y + 4} width={Math.max(x(end(c.end)) - x(c.start), 2)} height="12" rx="2" />
-            <rect className="lane-base" data-base x={x(b.start)} y={y + 2} width={Math.max(x(end(b.end)) - x(b.start), 2)} height="16" rx="2" />
+            <rect className="lane-cur" data-cur x={x(c.start)} y={y + 4} width={Math.max(x(c.end) + unit - x(c.start), 2)} height="12" rx="2" />
+            <rect className="lane-base" data-base x={x(b.start)} y={y + 2} width={Math.max(x(b.end) + unit - x(b.start), 2)} height="16" rx="2" />
           </g>
         );
       })}
@@ -114,7 +114,7 @@ export function Wizard({ code, d, init, onClose, onDone }) {
       )}
       {at === 1 && pv && (
         <>
-          <div className="tbl-wrap mt8">
+          <div className="tbl-wrap">
             <table className="tbl" aria-label="两个方案">
               <thead><tr><th>方案</th><th>预计完成</th><th>合同工期 {md(pv.contract_end)}</th><th>压不下的工作日</th><th /></tr></thead>
               <tbody>{["postpone", "compress"].map((k) => { const p = pv.plans[k]; return (

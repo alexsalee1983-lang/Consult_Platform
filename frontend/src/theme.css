@@ -908,4 +908,4 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .lane-cur { fill: var(--cyan); }
 .lane-base { fill: none; stroke: var(--tx3); stroke-dasharray: 4 3; }
 .lane-today { stroke: var(--amber); stroke-width: 1.5; }
-.lane-tx { fill: var(--tx2); font-size: 11px; }
+.lane-tx { fill: var(--tx2); font-size: var(--fs-6); }
