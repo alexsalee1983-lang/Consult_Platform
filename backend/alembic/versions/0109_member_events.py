@@ -1,11 +1,11 @@
 """六期 A225（#1524）：我方成员事件表 member_events（加入 / 离开 / 换角色 / 转交），并入项目动态时间线。
 
 由成员维护与转交确认写入；属项目区数据，随项目删除（app/project/deletion.py）。
-迁移号：0107、0108 已被未合并的 #1545/#1550、#1546 占用，本单暂用 0109，合并时后合并的一方改链。
+迁移号：0108 已被未合并的 #1546 占用，本单暂用 0109，合并时后合并的一方改链。
 回滚：删表。
 
 Revision ID: 0109_member_events
-Revises: 0106_baseline_propose_tool
+Revises: 0107_project_facts
 Create Date: 2026-12-16
 """
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0109_member_events"
-down_revision: str | None = "0106_baseline_propose_tool"
+down_revision: str | None = "0107_project_facts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

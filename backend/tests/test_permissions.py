@@ -567,6 +567,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/profile", {"values": {}}), (404, 404, 403, 403, 403)),
+    # 项目全景（六期 工序 v2 5.1）：成员可看可填，非成员 404；If-Match、只读维度、机密级检测在 test_project_facts 里测
+    (("GET", "/api/projects/BANK-A/facts", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/facts/risks.risks/revisions", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/facts", None), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/facts/risks.risks", {"value": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/deliverables/batch-sign", {"items": [{"project": "GRID-B"}]}), (200, 200, 403, 403, 403)),
     # 驳回评审 Agent 的阻断（M3 ⑧）：评审不存在 404；非成员 404；驳回规则在 test_quality 里测
     (("POST", "/api/projects/BANK-A/deliverables/D7/reviews/999999/waivers", {"issue": 0, "reason": "理由"}),

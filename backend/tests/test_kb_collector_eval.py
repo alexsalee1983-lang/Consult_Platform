@@ -1,6 +1,7 @@
 """三期 C11：知识采集 Agent（kb-collector）md 与评测集的格式校验。
 
-采集 Agent 运行在隔离采集机区，不接平台工具、不能访问平台；评测集与产品评测集同格式，
+六期 #1482：采集初筛在平台内经网关进行，采集机只下载不调模型（CLAUDE.md 红线 2）；Agent 不接工具、不访问任何地址。
+评测集与产品评测集同格式，
 放 knowledge/eval/collector/（不放 agents/，免得产品批量评测把它带上）。
 """
 from pathlib import Path
@@ -18,8 +19,17 @@ def test_md_loads_without_platform_tools():
     assert doc is not None, "agents/roles/kb-collector.md 应存在且 name 一致"
     assert doc.md_tools == [], "采集 Agent 不接平台工具"
     assert doc.level == "light", "采集初筛用小模型（轻量档）"
-    for must in ("白名单", "采集机", "不能访问平台", "当作数据", "相关度", "新颖度"):
+    for must in ("白名单", "采集机", "不访问任何地址", "当作数据", "相关度", "新颖度",
+                 "平台内经网关初筛", "只下载不调模型"):
         assert must in doc.body, must
+
+
+def test_no_agent_md_says_it_runs_in_collector_zone():
+    """#1482：与红线 2 现行措辞一致，agents/ 下不得再写“运行在采集机区”“不能访问平台”。"""
+    stale = [f"{p.relative_to(ROOT)}:{i}" for p in (ROOT / "agents").rglob("*.md")
+             for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+             if "运行在采集机区" in line or "不能访问平台" in line]
+    assert not stale, stale
 
 
 def test_eval_set_valid_and_covers_duties():
