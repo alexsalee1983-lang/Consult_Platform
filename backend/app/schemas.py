@@ -72,6 +72,7 @@ class ProjectOut(BaseModel):
     product_version: str = ""
     expert_pending: list[str] = []          # 待专家复核的产品、模块代号（公开方法版 v0，决策记录 2026-11-18）
     depth: str = "standard"                 # 六期 #1128 咨询档位：standard 标准保护 / deep 深度交付（工序树、报价估算）
+    template_pack: dict | None = None       # 六期 A218：立项时套用的产品模板包 {product, version}；老项目为空
 
 
 class ProjectDetail(ProjectOut):
