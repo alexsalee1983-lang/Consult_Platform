@@ -28,9 +28,10 @@ def test_coordinator_md_loads_with_standard_tier_and_known_tools():
     assert doc.md_tools, "md 应写明工具"
     unknown = [t for t in doc.md_tools if t not in registry.TOOL_NAMES]
     assert not unknown, f"md 里的工具名不在注册表 TOOL_NAMES：{unknown}"
-    # 合并后的工具是两个旧 Agent 的并集，不新增写入类工具
+    # 合并后的工具是两个旧 Agent 的并集，不新增写入类工具；六期 A206 加两个只出建议的工具
     assert {registry.TOOL_NAMES[t] for t in doc.md_tools} == {
-        "kb.search", "project.read", "kb.mapping", "agent.handoff", "doc.generate"}
+        "kb.search", "project.read", "kb.mapping", "agent.handoff", "doc.generate",
+        "reflow.suggest", "import.match"}
 
 
 def test_coordinator_md_covers_both_old_agents_modes():
