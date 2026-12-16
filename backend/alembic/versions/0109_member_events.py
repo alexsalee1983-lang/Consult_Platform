@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0109_member_events"
-down_revision: str | None = "0108_sanitizer_revoke"
+down_revision: str | None = "0107_p6_suggest_tools"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
