@@ -908,3 +908,11 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .fx-hero { grid-column: span 12; } .fx-l { grid-column: span 3; } .fx-m { grid-column: span 6; } .fx-r { grid-column: span 3; }
 .fx-seg { cursor: pointer; }
 @media (max-width: 1100px) { .fx-l, .fx-m, .fx-r { grid-column: span 12; } }
+/* 六期 A228（issue 1527）：会议页三段与记录台——左列待确认事项、右列当前一项与速记；通知文本只复制 */
+.mseg .sub { font-size: var(--fs-6); }
+.rec-grid { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 14px; align-items: start; outline: none; }
+.rec-l { max-height: 60vh; overflow: auto; }
+.rec-i { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r-1); padding: var(--sp-1) 6px; color: var(--tx2); cursor: pointer; }
+.rec-i.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
+.notice-txt { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs-6); color: var(--tx2); border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 6px var(--sp-2); }
+@media (max-width: 900px) { .rec-grid { grid-template-columns: 1fr; } }

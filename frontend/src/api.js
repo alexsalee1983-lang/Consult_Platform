@@ -339,8 +339,14 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
   },
-  meetingNote: (code, mid, text) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
-    { method: "POST", body: JSON.stringify({ text }) }),   // issue 1231 会上记录
+  meetingNote: (code, mid, text, tag = "") => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
+    { method: "POST", body: JSON.stringify(tag ? { text, tags: [tag] } : { text }) }),   // issue 1231 会上记录；A228 速记带 5 标签之一
+  // 六期 A228（issue 1527）：会上记为变更 / 打标签（A222 meeting_items.tag、as_change）；回流预览与一键提交（单事务分发）
+  meetingItemTag: (code, mid, iid, body) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}/tag`,
+    { method: "POST", body: JSON.stringify(body) }),
+  meetingReflow: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow`),
+  meetingReflowCommit: (code, mid, rows) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow/commit`,
+    { method: "POST", body: JSON.stringify({ rows }) }),
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
   // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
