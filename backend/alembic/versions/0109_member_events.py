@@ -5,7 +5,7 @@
 回滚：删表。
 
 Revision ID: 0109_member_events
-Revises: 0108_sanitizer_revoke
+Revises: 0110_change_ledger
 Create Date: 2026-12-16
 """
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0109_member_events"
-down_revision: str | None = "0107_p6_suggest_tools"
+down_revision: str | None = "0110_change_ledger"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
