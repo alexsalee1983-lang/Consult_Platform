@@ -247,3 +247,138 @@ def test_compare_without_storage_is_503_not_500(monkeypatch):
     with TestClient(app, raise_server_exceptions=False) as c:
         c.headers["X-CSRF-Token"] = login(c, *create_user(("knowledge_admin",))).json()["csrf_token"]
         assert c.get("/api/settings/templates/1/compare").status_code == 503
+
+
+# ---- 六期 A209（#1496）：新版候选、两级审批、版式变更须专家认可 ----
+
+def _cand(c, data: bytes, origin: str, *, note: str = "依据修订后改报告段落写法", ref: str = "", projects: int = 0,
+          layout: bool = False, sign: bool = False):
+    return c.post("/api/settings/templates/candidates",
+                  data={"note": note, "origin": origin, "source_ref": ref, "project_count": str(projects),
+                        "layout_change": str(layout).lower(), "sign_level": str(sign).lower()},
+                  files={"file": ("候选.docx", data, "application/octet-stream")})
+
+
+def _tpl_margin(cover: str) -> bytes:
+    from docx.shared import Cm
+    doc = Document(io.BytesIO(_tpl(cover=cover)))
+    doc.sections[0].left_margin = Cm(4)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def test_candidates_four_origins_and_sort(mem):
+    km = _c(("knowledge_admin",))
+    origins = {"basis": ("条款 8.1.4 修订", 0), "project": ("3 个项目", 3), "retro": ("黄金样例 1 份", 0),
+               "upload": ("", 0)}
+    ids = {}
+    for o, (ref, n) in origins.items():
+        r = _cand(km, _tpl(cover=f"候选-{o}"), o, ref=ref, projects=n)
+        assert r.status_code == 201, r.text
+        v = r.json()
+        assert v["origin"] == o and v["stage"] == "candidate" and v["status"] == "pending" and v["source_ref"] == ref
+        ids[o] = v["id"]
+    # 同一改动又在 2 个项目出现：合并计数，不重复登记
+    again = _cand(km, _tpl(cover="候选-project"), "project", ref="2 个项目", projects=2).json()
+    assert again["id"] == ids["project"] and again["project_count"] == 5
+    assert _cand(km, _tpl(), "other").status_code == 422
+    lst = km.get("/api/settings/templates/candidates").json()
+    assert [x["id"] for x in lst["candidates"]][0] == ids["project"]          # 多个项目改同一处排前
+    assert {x["origin_name"] for x in lst["candidates"]} == {"依据变了", "项目里改过", "复盘沉淀", "主动上传"}
+    # 候选未审不出业务负责人审批卡
+    assert _tpl_cards(_c(("project_lead",))) == []
+
+
+def test_skip_review_rejected_then_two_levels(mem):
+    km, km2, lead = _c(("knowledge_admin",)), _c(("knowledge_admin",)), _c(("project_lead",))
+    v = _cand(km, _tpl(cover="两级审批"), "basis", ref="条款 5.2").json()
+    r = lead.post(f"/api/settings/templates/{v['id']}/approve")
+    assert r.status_code == 409 and "审" in r.json()["detail"]
+    assert lead.post(f"/api/settings/templates/{v['id']}/review", json={"approve": True}).status_code == 403
+    assert km2.post(f"/api/settings/templates/{v['id']}/review", json={"approve": False}).status_code == 422
+    r = km2.post(f"/api/settings/templates/{v['id']}/review", json={"approve": True})
+    assert r.status_code == 200 and r.json()["stage"] == "reviewed"
+    assert km2.post(f"/api/settings/templates/{v['id']}/review", json={"approve": True}).status_code == 409
+    assert [t["ref_id"] for t in _tpl_cards(lead)] == [v["id"]]
+    assert lead.post(f"/api/settings/templates/{v['id']}/approve").json()["stage"] == "active"
+
+
+def test_review_return_with_reason(mem):
+    km = _c(("knowledge_admin",))
+    v = _cand(km, _tpl(cover="退回候选"), "retro").json()
+    r = km.post(f"/api/settings/templates/{v['id']}/review", json={"approve": False, "reason": "写法不如现版"})
+    assert r.json()["status"] == "rejected" and r.json()["reject_reason"] == "写法不如现版"
+    assert km.get("/api/settings/templates/candidates").json()["candidates"] == []
+
+
+def test_layout_change_needs_expert_and_supersedes(mem):
+    km, lead, lead2 = _c(("knowledge_admin",)), _c(("project_lead",)), _c(("project_lead",))
+    expert = _c(("knowledge_expert",))
+    v1 = _upload(km, _tpl(cover="首版")).json()
+    assert v1["stage"] == "reviewed" and not v1["layout_change"]           # 首版不算版式变更
+    lead.post(f"/api/settings/templates/{v1['id']}/approve")
+    # 复盘沉淀只改写法，带版式变更拒收
+    assert _cand(km, _tpl_margin("复盘改版式"), "retro").status_code == 422
+    v2 = _cand(km, _tpl_margin("改页边距"), "basis").json()
+    assert v2["layout_change"] and v2["needs_expert"]                      # 自动识别页面设置变化
+    km.post(f"/api/settings/templates/{v2['id']}/review", json={"approve": True})
+    assert _tpl_cards(lead) == []                                          # 等专家认可，先不出审批卡
+    r = lead.post(f"/api/settings/templates/{v2['id']}/approve")
+    assert r.status_code == 409 and "专家认可" in r.json()["detail"]
+    assert km.post(f"/api/settings/templates/{v2['id']}/expert-ack").status_code == 403
+    assert expert.post(f"/api/settings/templates/{v1['id']}/expert-ack").status_code == 409
+    assert expert.post(f"/api/settings/templates/{v2['id']}/expert-ack").json()["expert_by"]
+    assert lead2.post(f"/api/settings/templates/{v2['id']}/approve").json()["status"] == "active"
+    vs = {v["id"]: (v["status"], v["stage"]) for v in km.get("/api/settings/templates").json()["versions"]}
+    assert vs[v1["id"]] == ("superseded", "superseded") and vs[v2["id"]] == ("active", "active")
+    # 签级模板：内容不改版式也要专家认可
+    v3 = _cand(km, _tpl_margin("签级模板"), "upload", sign=True).json()
+    assert v3["needs_expert"]
+
+
+def test_candidate_lock_region_and_audit(mem):
+    km = _c(("knowledge_admin",))
+    r = _cand(km, _tpl(skip="{{密级}}"), "basis")
+    assert r.status_code == 422 and r.json()["detail"]["missing"] == ["密级标识"]
+    assert _cand(km, _tpl(), "basis", ref="口令 password=Zx9!kQ2#vB7$").status_code == 422
+    assert _cand(km, _tpl(), "basis", ref="条" * 101).status_code == 422
+    _cand(km, _tpl(cover="审计候选"), "basis", note="审计不记的修订说明", ref="条款 7.3")
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == "template.company.candidate")
+                          .order_by(AuditLog.id.desc())).all()
+        assert rows[0].result == "allowed" and any(x.result == "blocked" for x in rows)
+        d = rows[0].detail
+        assert "sha" in d and "note_len" in d and "ref_len" in d and "basis" in d
+        assert "审计不记的修订说明" not in d and "条款 7.3" not in d and "候选" not in d
+
+
+def test_compare_per_place_diff(mem):
+    km, lead = _c(("knowledge_admin",)), _c(("project_lead",))
+    v1 = _upload(km, _tpl(cover="旧封面")).json()
+    lead.post(f"/api/settings/templates/{v1['id']}/approve")
+    v2 = _cand(km, _tpl(cover="新封面"), "project", projects=2).json()
+    rows = {x["part"]: x for x in km.get(f"/api/settings/templates/{v2['id']}/compare").json()["rows"]}
+    diff = rows["封面与正文"]["diff"]
+    assert {"op": "-", "text": "旧封面"} in diff and {"op": "+", "text": "新封面"} in diff
+    assert rows["页脚"]["diff"] == [] and rows["页面设置"]["layout"]
+
+
+def test_candidate_roles(mem):
+    """权限：知识管理员维护与审、业务负责人批、知识专家认可、项目经理只读、系统管理员不在此页。"""
+    km, lead, expert, sa = (_c(("knowledge_admin",)), _c(("project_lead",)), _c(("knowledge_expert",)),
+                            _c(("sys_admin",)))
+    code = _new_project()
+    pm = _c(("consultant",), {code: "manager"})
+    v = _cand(km, _tpl(cover="角色"), "basis").json()
+    url = "/api/settings/templates/candidates"
+    for c, ok in ((km, 200), (lead, 200), (expert, 200), (pm, 200), (sa, 403)):
+        assert c.get(url).status_code == ok
+    assert pm.get(url).json()["mode"] == "readonly" and expert.get(url).json()["mode"] == "expert"
+    for c in (lead, expert, pm, sa):
+        assert _cand(c, _tpl(), "basis").status_code == 403
+        assert c.post(f"/api/settings/templates/{v['id']}/review", json={"approve": True}).status_code == 403
+    for c in (km, lead, pm, sa):
+        assert c.post(f"/api/settings/templates/{v['id']}/expert-ack").status_code == 403
+    for c in (km, pm, sa, expert):
+        assert c.post(f"/api/settings/templates/{v['id']}/approve").status_code == 403

@@ -1,5 +1,7 @@
 // 六期 A168（#985）：公司模板——知识管理员上传须写修订说明、负责人对待审批版本可批准/退回（退回须写理由）、
 // 项目经理只读；锁定区拒收的原因原样显示；客户模板只项目经理可传，严格保护不收。接口打桩，只用虚拟客户。
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
@@ -10,7 +12,7 @@ vi.mock("../api.js", async (orig) => ({
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { username: "pm1" } }) }));
-const { default: CompanyTemplates, ClientTemplate } = await import("./CompanyTemplates.jsx");
+const { default: CompanyTemplates, ClientTemplate, TemplateCandidates } = await import("./CompanyTemplates.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -93,4 +95,85 @@ test("对外格式：项目成员看不到上传", async () => {
   const c = await render(<ClientTemplate code="BANK-A" />);
   expect(c.textContent).toContain("导出使用客户指定模板");
   expect(btn(c, "上传客户模板")).toBeUndefined();
+});
+
+// ---- 六期 A209（#1496）：版本与审批 ----
+const C = [
+  { id: 5, label: "v2026.5", stage: "candidate", origin_name: "项目里改过", source_ref: "3 个项目", project_count: 3, note: "访谈提纲题改写", needs_expert: false, expert_by: "", sign_level: false },
+  { id: 4, label: "v2026.4", stage: "reviewed", origin_name: "依据变了", source_ref: "条款 8.1.4", project_count: 0, note: "页边距调整", needs_expert: true, expert_by: "", sign_level: false },
+  { id: 3, label: "v2026.3", stage: "reviewed", origin_name: "复盘沉淀", source_ref: "", project_count: 0, note: "写法沉淀", needs_expert: false, expert_by: "", sign_level: false },
+];
+const cand = (mode) => { stub.companyTemplateCandidates = vi.fn(async () => ({ mode, candidates: C })); };
+const rowOf = (c, id) => c.querySelector(`tr[data-id="${id}"]`);
+const btnIn = (node, text) => [...node.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
+
+test("版本与审批：候选按后端顺序（涉及项目多的在前）显示来源与项目数，无旧词", async () => {
+  cand("approve");
+  const c = await render(<TemplateCandidates />);
+  const rows = [...c.querySelectorAll("tbody tr")].map((r) => r.dataset.id);
+  expect(rows).toEqual(["5", "4", "3"]);
+  expect(rowOf(c, 5).textContent).toContain("项目里改过");
+  expect(rowOf(c, 5).textContent).toContain("3 个");
+  expect(rowOf(c, 4).textContent).toContain("版式变更");
+  expect(c.textContent).toContain("审 → 批 → 生效");
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("两级审批按钮按角色显隐：知识管理员只审候选、负责人只批已审、版式变更等专家认可", async () => {
+  cand("maintain");
+  let c = await render(<TemplateCandidates />);
+  expect(btnIn(rowOf(c, 5), "审核通过")).toBeTruthy();
+  expect(btnIn(rowOf(c, 4), "审核通过")).toBeUndefined();
+  expect(btnIn(c, "批准")).toBeUndefined();
+  stub.reviewCompanyTemplate = vi.fn(async () => ({}));
+  await act(async () => btnIn(rowOf(c, 5), "审核通过").click());
+  expect(stub.reviewCompanyTemplate).toHaveBeenCalledWith(5, true);
+  act(() => root.unmount()); el.remove();
+
+  cand("approve");
+  c = await render(<TemplateCandidates />);
+  expect(btnIn(rowOf(c, 5), "批准")).toBeUndefined();
+  expect(btnIn(rowOf(c, 4), "批准").disabled).toBe(true);          // 版式变更没有专家认可
+  expect(btnIn(rowOf(c, 3), "批准").disabled).toBe(false);
+  expect(btnIn(c, "审核通过")).toBeUndefined();
+  act(() => root.unmount()); el.remove();
+
+  cand("expert");
+  c = await render(<TemplateCandidates />);
+  expect(btnIn(rowOf(c, 4), "认可版式")).toBeTruthy();
+  expect(btnIn(rowOf(c, 3), "认可版式")).toBeUndefined();
+  act(() => root.unmount()); el.remove();
+
+  cand("readonly");
+  c = await render(<TemplateCandidates />);
+  expect(c.textContent).toContain("只读");
+  for (const t of ["审核通过", "批准", "退回", "认可版式"]) expect(btnIn(c, t)).toBeUndefined();
+});
+
+test("差异视图逐处列出新增与删去", async () => {
+  cand("maintain");
+  stub.companyTemplateCompare = vi.fn(async () => ({ version: "v2026.5", base: "v2026.2", rows: [
+    { part: "封面与正文", changed: true, layout: false, diff: [{ op: "-", text: "旧提纲题" }, { op: "+", text: "新提纲题" }] },
+    { part: "页面设置", changed: false, layout: true, diff: [] },
+    { part: "程序锁定区（资质边界页脚、密级、修订说明位）", changed: false, locked: true },
+  ] }));
+  const c = await render(<TemplateCandidates />);
+  await act(async () => btnIn(rowOf(c, 5), "差异").click());
+  const box = c.querySelector('[aria-label="版本对比"]');
+  expect(box.textContent).toContain("v2026.5 与 v2026.2");
+  expect(box.querySelector('[data-op="-"]').textContent).toContain("删去");
+  expect(box.querySelector('[data-op="+"]').textContent).toContain("新提纲题");
+  expect(box.textContent).toContain("锁定");
+});
+
+test("页签切到版本与审批；组件无硬编码颜色", async () => {
+  const src = readFileSync(join(process.cwd(), "src/components/CompanyTemplates.jsx"), "utf-8");
+  expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}|rgba?\(/);
+  stub.companyTemplates = vi.fn(async () => ({ mode: "approve", storage: true, versions: V, locks: LOCKS }));
+  cand("approve");
+  const c = await render(<CompanyTemplates />);
+  expect(c.textContent).toContain("待业务负责人审批");
+  await act(async () => [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "版本与审批").click());
+  expect(c.textContent).toContain("新版候选");
+  expect(stub.companyTemplateCandidates).toHaveBeenCalled();
 });

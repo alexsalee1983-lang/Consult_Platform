@@ -157,6 +157,11 @@ MATRIX = [
     # 六期 A168：公司模板只给知识管理员、咨询业务负责人，项目经理只读；客户模板非成员 404、成员可看
     (("GET", "/api/settings/templates", None), (200, 403, 403, 403, 403)),
     (("POST", "/api/settings/templates/1/approve", None), (403, 403, 403, 403, 403)),
+    # 六期 A209：新版候选项目经理只读、其余 403；登记与审只知识管理员、专家认可只知识专家（四角色细测在 test_doc_templates）
+    (("GET", "/api/settings/templates/candidates", None), (200, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/candidates", None), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/1/review", {"approve": True}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/1/expert-ack", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
     # issue 1372：客户侧安排与对外格式字段，项目成员可看、非成员 404；改动仅本项目项目经理（member 即 BANK-A 项目经理）

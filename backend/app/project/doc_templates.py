@@ -10,11 +10,19 @@
 客户模板（项目 交付设置 › 对外格式）：
 - 本项目项目经理上传，存项目区 {项目代号}/templates/，项目资料删除时按前缀一并删除；同样做锁定区检查和机密级检测；
   严格保护项目资料不出客户现场，不收客户模板。
+新版候选（六期 A209，#1496；调研与数据同步优化方案 6.3，负责人 12-15 同意）：
+- 四种来源：依据变了 / 项目里改过 / 复盘沉淀 / 主动上传，都只生成“新版候选”，不直接生效；
+  同一改动（文件摘要相同）在多个项目里出现时合并计数，涉及项目多的排前。
+- 两级：知识管理员审 → 业务负责人批 → 生效为新版，上一版自动停用；跳过审直接批拒绝。
+  版式变更（页面设置、页眉、页脚、样式与生效版不同，或登记时声明）和签级模板另需知识专家认可，没有认可记录拒批。
+  复盘沉淀只刷新内容写法，带版式变更拒收。知识管理员主动上传的视为已审，直接等业务负责人批。
+- source_ref 只写触发它的条款号或项目数，不含客户原文；审计只记长度、摘要哈希、类别。
 导出链（app/project/export.py）：客户模板 → 生效的公司模板 → EXPORT_TEMPLATE → 内置模板。
 审计只记版本号、大小、摘要哈希、说明长度，不记文件名和文字。
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import io
 import json
@@ -45,6 +53,12 @@ LOCKS = {QUAL_MARK: "资质边界页脚", LEVEL_MARK: "密级标识", REVISION_M
 QUAL_TEXT = "本文件为差距分析、符合性初判与整改建议，不构成等级保护测评、商用密码应用安全性评估或认证结论。"
 PENDING, ACTIVE, REJECTED, SUPERSEDED = "pending", "active", "rejected", "superseded"
 STATUS_NAMES = {PENDING: "待业务负责人审批", ACTIVE: "生效中", REJECTED: "已退回", SUPERSEDED: "已被新版替代"}
+ORIGINS = {"basis": "依据变了", "project": "项目里改过", "retro": "复盘沉淀", "upload": "主动上传"}
+CANDIDATE, REVIEWED = "candidate", "reviewed"
+STAGE_NAMES = {CANDIDATE: "候选，待知识管理员审", REVIEWED: "待业务负责人审批", ACTIVE: "生效",
+               REJECTED: "已退回", SUPERSEDED: "已停用"}
+LAYOUT_PARTS = ("页面设置", "页眉", "页脚", "样式")
+MAX_REF = 100
 
 
 class TemplateError(ServiceError):
@@ -129,8 +143,22 @@ def _save_index(items: list[dict[str, Any]]) -> None:
     task_store.bump({TASKS_DEP})
 
 
+def _stage(v: dict[str, Any]) -> str:
+    """A209 之前的条目没有 stage：待审批的都是知识管理员上传的，视为已审。"""
+    return v.get("stage") or (REVIEWED if v["status"] == PENDING else v["status"])
+
+
+def _needs_expert(v: dict[str, Any]) -> bool:
+    return bool(v.get("layout_change") or v.get("sign_level"))
+
+
 def _out(v: dict[str, Any]) -> dict[str, Any]:
-    return {**v, "status_name": STATUS_NAMES.get(v["status"], v["status"])}
+    stage = _stage(v)
+    status_name = STAGE_NAMES[stage] if v["status"] == PENDING else STATUS_NAMES.get(v["status"], v["status"])
+    return {"origin": "upload", "source_ref": "", "project_count": 0, "layout_change": False, "sign_level": False,
+            "expert_by": "", "reviewed_by": "", **v, "stage": stage, "stage_name": STAGE_NAMES[stage],
+            "origin_name": ORIGINS.get(v.get("origin", "upload"), ""), "needs_expert": _needs_expert(v),
+            "status_name": status_name}
 
 
 def list_company() -> dict[str, Any]:
@@ -148,7 +176,8 @@ def approval_tasks() -> list[dict[str, Any]]:
         return []
     return [{"kind": "template_approval", "ref_id": v["id"], "title": f"公司模板 {v['label']} 待审批",
              "link": "/settings/rules?tab=tpl", "uploaded_at": v.get("uploaded_at"), "uploaded_by": v["uploaded_by"]}
-            for v in _index() if v["status"] == PENDING]
+            for v in _index() if v["status"] == PENDING and _stage(v) == REVIEWED
+            and (not _needs_expert(v) or v.get("expert_by"))]
 
 
 def _find(items: list[dict[str, Any]], vid: int) -> dict[str, Any]:
@@ -181,7 +210,11 @@ def upload_company(db: Session, user: User, data: bytes, note: str) -> dict[str,
     n = sum(1 for v in items if v["label"].startswith(f"v{now.year}.")) + 1
     v = {"id": vid, "label": f"v{now.year}.{n}", "kind": "word", "status": PENDING, "note": note,
          "size": len(data), "sha": _sha(data), "uploaded_by": user.username, "uploaded_at": now.isoformat(),
-         "decided_by": "", "decided_at": None, "reject_reason": ""}
+         "decided_by": "", "decided_at": None, "reject_reason": "",
+         # A209：知识管理员主动上传，视为已审；版式与生效版不同则另需知识专家认可
+         "origin": "upload", "stage": REVIEWED, "reviewed_by": user.username, "reviewed_at": now.isoformat(),
+         "layout_change": _layout_changed(items, data), "sign_level": False, "source_ref": "", "project_count": 0,
+         "expert_by": "", "expert_at": None}
     storage.put(COMPANY_AREA, f"{COMPANY_PREFIX}{vid}.docx", data,
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     items.append(v)
@@ -199,6 +232,14 @@ def decide(db: Session, user: User, vid: int, approve: bool, reason: str = "") -
     v = _find(items, vid)
     if v["status"] != PENDING:
         raise TemplateError(409, "该版本已处理")
+    if approve and _stage(v) != REVIEWED:
+        audit.record(db, actor=user.username, action=action, result="denied", version=vid, reason="not_reviewed")
+        db.commit()
+        raise TemplateError(409, "这一版还没经知识管理员审，不能直接批")
+    if approve and _needs_expert(v) and not v.get("expert_by"):
+        audit.record(db, actor=user.username, action=action, result="denied", version=vid, reason="no_expert")
+        db.commit()
+        raise TemplateError(409, "这一版含版式变更或为签级模板，须先有知识专家认可记录才能批")
     if v["uploaded_by"] == user.username:
         audit.record(db, actor=user.username, action=action, result="denied", version=vid, reason="self")
         db.commit()
@@ -213,10 +254,135 @@ def decide(db: Session, user: User, vid: int, approve: bool, reason: str = "") -
         for x in items:
             if x["status"] == ACTIVE:
                 x["status"] = SUPERSEDED
-    v.update(status=ACTIVE if approve else REJECTED, decided_by=user.username, decided_at=now,
-             reject_reason=reason[:MAX_NOTE])
+    if approve:
+        for x in items:
+            if x["status"] == SUPERSEDED:
+                x["stage"] = SUPERSEDED
+    v.update(status=ACTIVE if approve else REJECTED, stage=ACTIVE if approve else REJECTED, decided_by=user.username,
+             decided_at=now, reject_reason=reason[:MAX_NOTE])
     _save_index(items)
     audit.record(db, actor=user.username, action=action, result="allowed", version=vid, reason_len=len(reason))
+    db.commit()
+    return _out(v)
+
+
+def _layout_changed(items: list[dict[str, Any]], data: bytes) -> bool:
+    """与生效版比页面设置、页眉、页脚、样式；还没有生效版时不算版式变更（首版）。"""
+    base = next((x for x in items if x["status"] == ACTIVE), None)
+    if base is None:
+        return False
+    old = _parts(Document(io.BytesIO(company_bytes(base["id"]))))
+    new = _parts(Document(io.BytesIO(data)))
+    return any(old.get(k) != new.get(k) for k in LAYOUT_PARTS)
+
+
+def register_candidate(db: Session, actor: str, data: bytes, note: str, origin: str, source_ref: str = "",
+                       project_count: int = 0, layout_change: bool = False, sign_level: bool = False
+                       ) -> dict[str, Any]:
+    """登记新版候选（供依据修订、baseline.propose、项目改动汇集、复盘沉淀与知识管理员调用）。不直接生效。
+    同一来源下文件摘要相同的待审候选合并：涉及项目数累加，不重复登记。"""
+    action = "template.company.candidate"
+    _require_storage()
+    note, source_ref = (note or "").strip(), (source_ref or "").strip()
+    try:
+        if origin not in ORIGINS:
+            raise TemplateError(422, "来源只能是：" + "、".join(ORIGINS.values()))
+        if not note or len(note) > MAX_NOTE:
+            raise TemplateError(422, f"请写修订说明（不超过 {MAX_NOTE} 字）")
+        if len(source_ref) > MAX_REF:
+            raise TemplateError(422, f"触发依据不超过 {MAX_REF} 字，只写条款号或项目数，不写客户原文")
+        if project_count < 0:
+            raise TemplateError(422, "涉及项目数不能为负")
+        open_checked(data)
+        if guard.check(note + "\n" + source_ref).blocked:
+            raise TemplateError(422, "修订说明或触发依据含机密级内容，拒收")
+        items = _index()
+        layout = bool(layout_change) or _layout_changed(items, data)
+        if origin == "retro" and layout:
+            raise TemplateError(422, "复盘沉淀只刷新内容写法，不改版式；版式变更请走主动上传")
+    except TemplateError as e:
+        missing = e.detail.get("missing", []) if isinstance(e.detail, dict) else []
+        audit.record(db, actor=actor, action=action, result="blocked", origin=origin, size=len(data), missing=missing)
+        db.commit()
+        raise
+    sha = _sha(data)
+    # 同一改动按内容指纹（文字与页面设置）认，Word 每次保存的字节不同
+    fp = _sha(json.dumps(_parts(Document(io.BytesIO(data))), ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    same = next((x for x in items if x["status"] == PENDING and x.get("origin") == origin and x.get("fp") == fp), None)
+    if same is not None:
+        same["project_count"] = int(same.get("project_count") or 0) + project_count
+        _save_index(items)
+        audit.record(db, actor=actor, action=action, result="merged", version=same["id"], origin=origin, sha=sha,
+                     project_count=same["project_count"])
+        db.commit()
+        return _out(same)
+    now = utcnow()
+    vid = max((v["id"] for v in items), default=0) + 1
+    n = sum(1 for v in items if v["label"].startswith(f"v{now.year}.")) + 1
+    v = {"id": vid, "label": f"v{now.year}.{n}", "kind": "word", "status": PENDING, "note": note,
+         "size": len(data), "sha": sha, "uploaded_by": actor, "uploaded_at": now.isoformat(),
+         "decided_by": "", "decided_at": None, "reject_reason": "",
+         "fp": fp, "origin": origin, "stage": CANDIDATE, "reviewed_by": "", "reviewed_at": None, "source_ref": source_ref,
+         "project_count": project_count, "layout_change": layout, "sign_level": bool(sign_level),
+         "expert_by": "", "expert_at": None}
+    storage.put(COMPANY_AREA, f"{COMPANY_PREFIX}{vid}.docx", data,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    items.append(v)
+    _save_index(items)
+    audit.record(db, actor=actor, action=action, result="allowed", version=vid, origin=origin, size=len(data),
+                 sha=sha, note_len=len(note), ref_len=len(source_ref), project_count=project_count,
+                 layout_change=layout)
+    db.commit()
+    return _out(v)
+
+
+def list_candidates() -> list[dict[str, Any]]:
+    """待处理的新版候选：涉及项目多的排前，其次新的在前。"""
+    if not storage.enabled():
+        return []
+    rows = [_out(v) for v in _index() if v["status"] == PENDING]
+    return sorted(rows, key=lambda v: (-int(v["project_count"] or 0), -v["id"]))
+
+
+def review(db: Session, user: User, vid: int, approve: bool, reason: str = "") -> dict[str, Any]:
+    """知识管理员审：通过 → 待业务负责人批；不通过 → 退回（须写理由）。"""
+    action = "template.company.review"
+    _require_storage()
+    items = _index()
+    v = _find(items, vid)
+    if v["status"] != PENDING or _stage(v) != CANDIDATE:
+        raise TemplateError(409, "该版本不在待审状态")
+    reason = (reason or "").strip()
+    if not approve and not reason:
+        raise TemplateError(422, "退回请写理由")
+    if guard.check(reason).blocked:
+        raise TemplateError(422, "理由含机密级内容")
+    now = utcnow().isoformat()
+    if approve:
+        v.update(stage=REVIEWED, reviewed_by=user.username, reviewed_at=now)
+    else:
+        v.update(status=REJECTED, stage=REJECTED, decided_by=user.username, decided_at=now,
+                 reject_reason=reason[:MAX_NOTE])
+    _save_index(items)
+    audit.record(db, actor=user.username, action=action, result="allowed" if approve else "returned", version=vid,
+                 reason_len=len(reason))
+    db.commit()
+    return _out(v)
+
+
+def expert_ack(db: Session, user: User, vid: int) -> dict[str, Any]:
+    """知识专家认可版式变更或签级模板（只对需要的版本记录）。"""
+    action = "template.company.expert"
+    _require_storage()
+    items = _index()
+    v = _find(items, vid)
+    if v["status"] != PENDING:
+        raise TemplateError(409, "该版本已处理")
+    if not _needs_expert(v):
+        raise TemplateError(409, "这一版没有版式变更，不需要专家认可")
+    v.update(expert_by=user.username, expert_at=utcnow().isoformat())
+    _save_index(items)
+    audit.record(db, actor=user.username, action=action, result="allowed", version=vid)
     db.commit()
     return _out(v)
 
@@ -267,6 +433,18 @@ def _parts(doc: DocxDocument | None) -> dict[str, str]:
     }
 
 
+MAX_DIFF = 40
+
+
+def _diff(old: str | None, new: str) -> list[dict[str, str]]:
+    """逐处差异（A209）：按行列出删去（-）与新增（+），每部位最多 MAX_DIFF 处。"""
+    if old == new:
+        return []
+    out = [{"op": line[0], "text": line[2:]} for line in difflib.ndiff((old or "").splitlines(), new.splitlines())
+           if line[:1] in "+-" and line[2:].strip()]
+    return out[:MAX_DIFF]
+
+
 def compare(vid: int) -> dict[str, Any]:
     """与当前生效版逐部位对比；没有生效版时与内置模板（全部算改动）对比。锁定区只说明“锁定”。"""
     _require_storage()   # 未启用时与试导出、审批同样 503，不抛到 500（#1124 白盒渗透 W-08）
@@ -275,7 +453,8 @@ def compare(vid: int) -> dict[str, Any]:
     new = _parts(Document(io.BytesIO(company_bytes(vid))))
     base = next((x for x in items if x["status"] == ACTIVE and x["id"] != vid), None)
     old = _parts(Document(io.BytesIO(company_bytes(base["id"])))) if base else {}
-    rows = [{"part": k, "changed": old.get(k) != val} for k, val in new.items()]
+    rows = [{"part": k, "changed": old.get(k) != val, "layout": k in LAYOUT_PARTS, "diff": _diff(old.get(k), val)}
+            for k, val in new.items()]
     rows.append({"part": "程序锁定区（资质边界页脚、密级、修订说明位）", "changed": False, "locked": True})
     return {"version": v["label"], "base": base["label"] if base else "内置模板", "rows": rows}
 
