@@ -160,7 +160,7 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
-    "facts.save": "修改项目全景",
+    "facts.save": "修改项目全景", "project.gate0.release": "关口 0 放行",
     "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.voice_add": "项目口径新增", "project.voice_update": "项目口径修改", "project.voice_delete": "项目口径删除",
