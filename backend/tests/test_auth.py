@@ -79,6 +79,7 @@ PROTECTED = [
     ("PUT", "/api/expert-bench/profile"),
     ("GET", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/panorama"),
+    ("GET", "/api/projects/BANK-A/node-states"),   # 六期 issue 1498 节点状态（该谁动手）
     ("GET", "/api/projects/BANK-A/cockpit"),   # 六期 A183 续驾驶舱首屏聚合
     ("GET", "/api/projects/BANK-A/timeline"),   # 六期 A197 动态时间线
     ("POST", "/api/projects"),
@@ -383,6 +384,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/revision-instructions"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
     ("PUT", "/api/projects/BANK-A/profile"),
+    ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
+    ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
+    ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
     ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件
     ("POST", "/api/projects/BANK-A/deliverables/D6/files/change"),
     ("POST", "/api/projects/BANK-A/deliverables/D6/files/export"),
@@ -435,6 +439,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/closeout/archive"),
     ("POST", "/api/projects/BANK-A/closeout/archive"),
     ("GET", "/api/projects/BANK-A/closeout/archive/1/download"),
+    ("GET", "/api/projects/BANK-A/voice"),                     # 六期 A223 项目口径
+    ("POST", "/api/projects/BANK-A/voice"),
+    ("PUT", "/api/projects/BANK-A/voice/1"),
+    ("DELETE", "/api/projects/BANK-A/voice/1"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/voice-check"),
     ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
     ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120

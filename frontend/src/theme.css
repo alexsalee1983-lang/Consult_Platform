@@ -239,7 +239,6 @@ textarea.inp { height: auto; padding: var(--sp-2) 10px; line-height: 1.6; resize
 .sbn { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--vio); border-radius: var(--r-2); padding: var(--sp-2) var(--sp-3); margin: 0 0 10px; background: var(--s1); }   /* issue 1223：54-v4 严格保护提示条 */
 .raci { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 1px; background: var(--ln); border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; margin: 0 0 10px; }   /* issue 1233：54-v4 页头三格 */
 .raci > div { background: var(--s1); padding: var(--sp-2) var(--sp-3); display: flex; flex-direction: column; gap: 2px; }
-.nr { border: 1px dashed var(--ln2); border-radius: var(--r-2); padding: 14px 18px; color: var(--tx2); margin: 0 0 10px; }   /* issue 1233：未就绪“还不能开始” */
 .vhead { padding: 14px 20px; border-bottom: 1px solid var(--ln); display: flex; flex-direction: column; gap: var(--sp-2); }
 .diff { border: 1px solid var(--ln); border-radius: var(--r-1); overflow: hidden; }
 .diff-h { padding: var(--sp-2) 14px; background: var(--s2); }
@@ -431,6 +430,15 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .l-x { border: 1.5px solid var(--ln2); opacity: .55; }   /* 本项目不做（吸收 929 号单的状态推导） */
 .l-ok { background: var(--ok); }
 .l-ok::after { content: ""; width: 5px; height: 2.5px; border: solid var(--obs); border-width: 0 0 1.6px 1.6px; transform: translateY(-.5px) rotate(-45deg); }
+/* issue 1498（工序 v2 4.1 / 4.2，总成附录 B 第 1 条）：待客户 = 青色空心灯 + 时钟形（与 Agent 起草中的半实心靠形状分）；需更新 = 琥珀小点 */
+.l-c { border: 1.5px solid var(--cyan); background: linear-gradient(var(--cyan), var(--cyan)) 50% 1.5px / 1.3px 3.5px no-repeat, linear-gradient(var(--cyan), var(--cyan)) 4.5px 4.2px / 3px 1.3px no-repeat; }
+.l-st { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; display: inline-block; }
+.nh2 { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); margin: 0 0 10px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s1); font-size: var(--fs-5); }
+.nh2 .nhs { font-weight: var(--fw-b); }
+.nh2.st-blocked .nhs { color: var(--tx3); } .nh2.st-drafting .nhs, .nh2.st-client .nhs { color: var(--cyan); } .nh2.st-review .nhs { color: var(--amber); } .nh2.st-done .nhs { color: var(--ok); }
+.nh2 .due { margin-left: auto; color: var(--tx3); font-size: var(--fs-6); }
+.nh2 .need { display: inline-flex; gap: var(--sp-1); flex-wrap: wrap; }
+.nh2 .stale { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--amber); }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes breathe { 50% { box-shadow: 0 0 0 4px var(--amber-d); } }
 .sys-hd { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 6px var(--sp-1); border: 0; background: transparent; color: var(--tx2); font: inherit; font-size: var(--fs-5); cursor: pointer; }
@@ -895,3 +903,8 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
 .bd-a .kpi-v { color: var(--amber); }
 .w-spark { width: 110px; }
+/* 六期 工序 v2 6.1（issue 1499）：项目全景 12 栏栅格——主角环通栏，左目录 3 栏、中字段卡 6 栏、右栏 3 栏 */
+.fx12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.fx-hero { grid-column: span 12; } .fx-l { grid-column: span 3; } .fx-m { grid-column: span 6; } .fx-r { grid-column: span 3; }
+.fx-seg { cursor: pointer; }
+@media (max-width: 1100px) { .fx-l, .fx-m, .fx-r { grid-column: span 12; } }
