@@ -460,6 +460,13 @@ MATRIX = [
     # 六期 #1133 深度档知识专家审阅：member（BANK-A 项目经理）不是知识专家 403；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/expert", {"decision": "approve"}), (403, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/expert", {"decision": "approve"}), (404, 404, 403, 403, 403)),
+    # 六期 #1523 审阅分级：成员可看；member 是 BANK-A 项目经理，D7 为签级不能批量通过 409、降级 422；非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/review-tier", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/review-tier", {"level": "glance"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/review-tier", {"level": "sign"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/review/bulk-pass", None), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/review/bulk-pass", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/review/pass", {"seq": 1}), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),
@@ -577,6 +584,9 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/facts/risks.risks/revisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/facts", None), (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/facts/risks.risks", {"value": "x"}), (404, 404, 403, 403, 403)),
+    # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/deliverables/batch-sign", {"items": [{"project": "GRID-B"}]}), (200, 200, 403, 403, 403)),
     # 驳回评审 Agent 的阻断（M3 ⑧）：评审不存在 404；非成员 404；驳回规则在 test_quality 里测
     (("POST", "/api/projects/BANK-A/deliverables/D7/reviews/999999/waivers", {"issue": 0, "reason": "理由"}),

@@ -534,11 +534,11 @@ def project_gates(db: Session, project: Project) -> list[dict] | None:
 
 
 def review_profile(db: Session, project: Project, d: Deliverable) -> str:
-    """本交付件的审阅级（A13 档案，#1489 四级 sign / review / glance / exempt）；快照读不出来按签。"""
-    try:
-        return review_issues.profile_of(configs.snapshot(db, project), d.code)
-    except config.CatalogError:
-        return "sign"
+    """本交付件的审阅级（A13 档案，#1489 四级 sign / review / glance / exempt）：#1523 起按审阅分级默认表、
+    产品配置与项目升级取（app/project/review_tier.py），不含自检升级（评审里自己升）；快照读不出来按签。"""
+    from . import review_tier
+
+    return review_tier.level(db, project, d, escalate=False)
 
 
 _CHALLENGE_HEAD = re.compile(r"^#+\s*(?:挑战清单|客户可能的挑战|挑战预判)")
@@ -864,6 +864,10 @@ def submit(db: Session, user: User, project: Project, d: Deliverable, comment: s
         _refuse(db, user, project, d, action, "signed", 409, f"{d.code} 已签署")
     if d.status == "review":
         _refuse(db, user, project, d, action, "already_submitted", 409, f"{d.code} 已提交签署，等待项目经理签署或退回")
+    level = review_profile(db, project, d)
+    if level in review_issues.NOT_REVIEWED:          # #1523：看级用前过目、免级程序生成，不进签署链
+        _refuse(db, user, project, d, action, f"level:{level}", 409,
+                f"{d.title}属{review_issues.LEVELS[level]}级材料，不进签署链（看级用前过目，免级出异常才出卡）")
     g = gate(db, d)
     if not g.ok:
         _refuse(db, user, project, d, action, "gate", 409, {"gate": False, "reasons": g.reasons})

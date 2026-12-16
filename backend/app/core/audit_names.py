@@ -87,6 +87,7 @@ NAMES: dict[str, str] = {
     "deliverable.return": "退回交付件", "deliverable.revise": "改稿", "deliverable.revise.request": "申请改稿",
     "deliverable.section_review": "章节审阅", "deliverable.sign": "签署交付件", "deliverable.expert_review": "知识专家审阅", "deliverable.submit": "提交交付件",
     "deliverable.upstream_stale": "上游变更提醒", "deliverable.word_return": "Word 回传", "deliverable.write": "撰写交付件",
+    "deliverable.review_tier_raise": "审阅分级升级", "deliverable.review_bulk_pass": "审级批量通过", "deliverable.review_pass": "审级逐条通过",
     "disposal.confirm": "确认数据处置", "disposal.export": "导出数据处置确认书",
     "eval_gate.run": "运行回归评测", "eval_gate.verdict": "回归评测结论",
     "evidence.injection": "证据注入检测",
@@ -160,7 +161,7 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
-    "facts.save": "修改项目全景",
+    "facts.save": "修改项目全景", "project.gate0.release": "关口 0 放行",
     "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.facts": "读项目全景",   # 六期 A206（#1492）：工具名被审计名扫描收进，登记中文名

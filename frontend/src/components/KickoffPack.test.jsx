@@ -21,6 +21,8 @@ async function render(node) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
 const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(text));
+// issue 1528 第 7 条：换成工作台外壳，页签按 v7 启动材料
+const tab = async (c, name) => { await act(async () => { [...c.querySelectorAll("[role='tab']")].find((t) => t.textContent.startsWith(name)).click(); }); };
 
 const pack = (over = {}) => ({
   items: [
@@ -49,7 +51,7 @@ const pack = (over = {}) => ({
 test("四件、A～G 预填与来源、右栏只放存疑与未过质量门；未签不能导出", async () => {
   stub.kickoffPack = async () => pack();
   const c = await render(<KickoffPack code="BANK-A" />);
-  for (const t of ["启动会 PPT", "范围与计划确认单", "资料清单", "客户数据授权与告知书"]) expect(c.textContent).toContain(t);
+  for (const t of ["启动会 PPT", "范围与计划确认单", "资料清单", "授权与告知书"]) expect(c.textContent).toContain(t);
   expect(c.textContent).toContain("A 范围");
   expect(c.textContent).toContain("BANK-A 科技部");
   expect(c.textContent).toContain("合同要点卡");
@@ -59,7 +61,7 @@ test("四件、A～G 预填与来源、右栏只放存疑与未过质量门；�
   expect(rail.textContent).toContain("质量门 1/2");
   expect(rail.textContent).toContain("无机密级内容");
   expect(rail.textContent).not.toContain("黄金样例");           // 没有差异就不放
-  expect(btn(c, "导出全部").disabled).toBe(true);
+  expect(btn(c, "导出编辑").disabled).toBe(true);
   expect(c.textContent).toContain("内部评审签字（D1 已签署）后可一键导出全部");
 });
 
@@ -75,21 +77,22 @@ test("签字后一键导出；单件下载；黄金样例差异有就放", async
   expect(rail.textContent).toContain("与黄金样例差异 1");
   expect(rail.textContent).toContain("周期 12 周（样例 10 周）");
   expect(rail.textContent).not.toContain("存疑");
-  await act(async () => { btn(c, "导出全部").click(); });
+  await act(async () => { btn(c, "导出编辑").click(); });
   expect(stub.kickoffPackExport).toHaveBeenCalledWith("BANK-A");
+  await tab(c, "范围与计划确认单");
   await act(async () => { [...c.querySelectorAll("[aria-label='范围与计划确认单'] button")][0].click(); });
   expect(stub.kickoffPackFile).toHaveBeenCalledWith("BANK-A", "confirm_sheet");
 });
 
-test("issue 1231：两页签“材料 / 预判问答”；预判问答由 Agent 起草（kickoff 阶段），新手默认展开", async () => {
+test("issue 1231 / 1528：工作台页签按 v7（待确认事项 … 预判问答）；预判问答由 Agent 起草（kickoff 阶段），新手默认展开", async () => {
   stub.kickoffPack = async () => pack();
   stub.slidesQa = vi.fn(async () => ({ stage: "kickoff", points: 7, qa: [{ q: "会出测评结论吗？", a: "不会，只做差距分析。" }], demo: false }));
   const c = await render(<KickoffPack code="BANK-A" />);
-  const tabs = [...c.querySelectorAll("[role='tab']")].map((t) => t.textContent);
-  expect(tabs).toEqual(["工作台", "材料", "预判问答"]);
-  expect(c.textContent).toContain("四件清单");
-  await act(async () => { [...c.querySelectorAll("[role='tab']")][2].click(); });
-  expect(c.textContent).not.toContain("四件清单");
+  const tabs = [...c.querySelectorAll("[role='tab']")].map((t) => t.textContent.split(" ")[0]);
+  expect(tabs).toEqual(["待确认事项", "资料清单", "范围与计划确认单", "授权与告知书", "启动会", "预判问答"]);
+  expect(c.querySelector("[aria-label='请您确认清单']")).not.toBeNull();
+  await tab(c, "预判问答");
+  expect(c.querySelector("[aria-label='请您确认清单']")).toBeNull();
   await act(async () => { btn(c, "Agent 起草预判问答").click(); });
   expect(stub.slidesQa).toHaveBeenCalledWith("BANK-A", "kickoff");
   const item = c.querySelector("details.exp");
@@ -135,11 +138,20 @@ test("issue 1342 启动会已开：在哪确认只读，不出“改”按钮", 
   expect(sec.textContent).toContain("启动会已开");
 });
 
-test("issue 1373（54-v4 n1-mat）：“工作台”页签给启动会材料统一工作台入口", async () => {
+test("issue 1373 / 1528：启动会 PPT 页签给统一工作台入口与模板结构", async () => {
   stub.kickoffPack = async () => pack();
   const c = await render(<KickoffPack code="BANK-A" />);
-  await act(async () => { [...c.querySelectorAll("[role='tab']")][0].click(); });
+  await tab(c, "启动会 PPT");
   const wb = c.querySelector('[aria-label="工作台入口"]');
   expect(wb.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/n1-mat?d=D1");
-  expect(c.textContent).not.toContain("四件清单");
+  expect(c.querySelector("[aria-label='请您确认清单']")).toBeNull();
+});
+
+test("issue 1528：定稿去启动包签字（D1）；首次作业指导默认展开", async () => {
+  stub.kickoffPack = async () => pack();
+  const c = await render(<KickoffPack code="BANK-A" />);
+  expect(c.querySelector("[aria-label^='工作台 · 启动材料']")).not.toBeNull();
+  expect(c.querySelector("details.wb-guide").open).toBe(true);
+  await act(async () => { btn(c, "定稿").click(); });
+  expect(c.querySelector("dialog[aria-label^='定稿']")).not.toBeNull();
 });
