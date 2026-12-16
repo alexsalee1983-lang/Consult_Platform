@@ -36,6 +36,17 @@ export function payNodes(text = "") {
   });
 }
 
+// 商务与付款按关口分组（issue 1503，工序 v2 5.7）：付款节点由合同映射挂到三关口（+ 可选关口），没映射上的单列
+export const GATE_TONE = { passed: "ok", ready: "info", open: "muted" };
+export function payByGate(v) {
+  if (!Array.isArray(v?.gates)) return null;
+  return {
+    rows: v.gates.map((g) => ({ id: g.id, name: `${g.name} · ${g.title}`, after: g.after, optional: !!g.optional,
+      pays: (g.payments || []).map((x) => x.text), status: g.status, status_name: g.status_name })),
+    unmapped: (v.unmapped || []).filter((x) => x.kind === "payment").map((x) => x.text),
+  };
+}
+
 // 人日 KPI（issue 1223）：报价估算人日 + 已生效变更 + 待定变更 = 预测；没有估算（未选咨询档）返回 null
 export function dayKpi(quote, chg) {
   const est = Number(quote?.days);
