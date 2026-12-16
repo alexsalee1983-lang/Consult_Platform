@@ -418,6 +418,10 @@ PROTECTED = [
     ("GET", "/api/settings/templates/1/compare"),
     ("POST", "/api/settings/templates/1/approve"),
     ("POST", "/api/settings/templates/1/reject"),
+    ("GET", "/api/settings/templates/candidates"),                  # 六期 A209 新版候选与两级审批
+    ("POST", "/api/settings/templates/candidates"),
+    ("POST", "/api/settings/templates/1/review"),
+    ("POST", "/api/settings/templates/1/expert-ack"),
     ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),
