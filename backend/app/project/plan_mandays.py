@@ -1,8 +1,7 @@
 """issue 1229 ③④（迁移 0095）：交付管理 › 计划与人日、异常处理的关口拒签 / 迟签。
 
-1. 人日：项目 × 人 × 周。估算只看平台内记录——本周在本项目交付件里写过章节的天数（每天记 1 天，最多 5 天），
-   不装监控、不看电脑；以本人确认数为准，只能确认自己的。合同人日与变更登记册同口径（档位基准人日），
-   预计完工 = 合同 + 已生效变更 + 待判定变更人日。Agent 不列行。
+1. 人日：六期 A207（#1493）已下线——/mandays 接口、本人确认、偏差提醒均去掉；manday_entries 表停用，
+   随 v2 底座单独迁移删除（须负责人同意）。logged_days 暂留给结项复盘。
 2. 调整计划 / 日程：项目经理保存，版本 +1（无记录即 v1）。影响客户会议的标“需客户确认”；
    结项推迟（end_shift_days）后超出合同工期的，自动登记一条“时间”类变更，待项目经理在登记册判定。
 3. 客户侧安排：访谈日程按客户角色 × 周排开，单周 3 场以上标超负荷。
@@ -30,7 +29,6 @@ from ..models import (
     MandayEntry,
     PlanVersion,
     Project,
-    ProjectMember,
     SectionVersion,
     User,
 )
@@ -39,7 +37,7 @@ from ..core.errors import ServiceError
 
 ACK_CODES = ("D4", "D5")
 DEFAULT_SIGN_DAYS = 3
-MAX_WEEK_DAYS, MAX_SUMMARY, MAX_REASON, MAX_SHIFT = 7.0, 200, 500, 365
+MAX_SUMMARY, MAX_REASON, MAX_SHIFT = 200, 500, 365
 OVERLOAD = 3
 ROUTES = {"content": "内容问题 → 交付件批注", "scope": "范围问题 → 变更", "time": "时间问题 → 调整计划"}
 NOT_MANAGER = "只有本项目项目经理能做"
@@ -73,25 +71,11 @@ def _guard(db: Session, user: User, project: Project, action: str, text: str) ->
         raise PlanError(422, "内容命中机密级检测，没有保存")
 
 
-# ---- 人日 ----
-
-def _active_days(db: Session, project: Project, week: date) -> dict[str, int]:
-    """本周在本项目交付件里写过章节的天数（按作者）。"""
-    start = datetime.combine(week, time.min, tzinfo=timezone.utc)
-    secs = select(DeliverableSection.id).join(Deliverable, Deliverable.id == DeliverableSection.deliverable_id).where(
-        Deliverable.project_id == project.id)
-    rows = db.execute(select(SectionVersion.author, SectionVersion.created_at).where(
-        SectionVersion.section_id.in_(secs), SectionVersion.created_at >= start,
-        SectionVersion.created_at < start + timedelta(days=7))).all()
-    days: dict[str, set[date]] = {}
-    for who, at in rows:
-        days.setdefault(who, set()).add(at.date())
-    return {k: min(len(v), 5) for k, v in days.items()}
-
+# ---- 人日（六期 A207：接口、确认与偏差提醒已下线；工时日志只留给结项复盘，表随 v2 底座迁移删除）----
 
 def logged_days(db: Session, project: Project, until: date) -> dict[date, float]:
     """issue 1348：工时日志——until（不含）之前每周的实际人日。平台内编辑记录估算（每人每天 1 天、每周最多 5 天），
-    同一人同一周有本人确认数时以确认数为准。确认入口已下线，以后基本只剩估算。"""
+    同一人同一周有本人确认数时以确认数为准（历史数据；确认入口已下线）。"""
     end = datetime.combine(until, time.min, tzinfo=timezone.utc)
     days: dict[tuple[str, date], set[date]] = {}
     rows = db.execute(select(SectionVersion.author, SectionVersion.created_at).join(
@@ -108,128 +92,6 @@ def logged_days(db: Session, project: Project, until: date) -> dict[date, float]
     for (_, w), d in per.items():
         weeks[w] = weeks.get(w, 0.0) + d
     return dict(sorted(weeks.items()))
-
-
-def mandays(db: Session, project: Project, today: date | None = None) -> dict:
-    from . import requirements
-    today = today or date.today()
-    week = monday(today)
-    members = list(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id).where(
-        ProjectMember.project_id == project.id).order_by(User.username)))
-    est = _active_days(db, project, week)
-    saved = {r.username: r for r in db.scalars(select(MandayEntry).where(
-        MandayEntry.project_id == project.id, MandayEntry.week == week))}
-    rows = []
-    for u in members:
-        r = saved.get(u)
-        e = est.get(u, 0)
-        conf = r.confirmed if r else None
-        rows.append({"username": u, "estimated": e,
-                     "basis": f"平台内有编辑记录 {e} 天" if e else "本周平台内无编辑记录",
-                     "confirmed": None if conf is None else _num(conf),
-                     "status": "confirmed" if conf is not None else ("pending" if e else "none"),
-                     "status_name": "本人已确认" if conf is not None else ("待本人确认" if e else "—")})
-    series, cum = [], 0.0
-    for w, d in logged_days(db, project, week + timedelta(days=7)).items():
-        cum += d
-        series.append({"week": w.isoformat(), "days": _num(d), "cum": _num(cum)})
-    ch = requirements.summary(db, project, today)
-    contract = float(ch["contract_days"])
-    forecast = contract + float(ch["days_effective"]) + float(ch["days_pending"])
-    over = forecast - contract
-    text = (f"已用 {_num(cum)} 人日（合同 {_num(contract)}）；预计完工 {_num(forecast)} 人日"
-            + (f"，超出的 {_num(over)} 人日来自变更登记册" if over > 0 else "，在合同内"))
-    return {"week": week.isoformat(), "contract_days": _num(contract), "used_days": _num(cum),
-            "forecast_days": _num(forecast), "series": series, "rows": rows, "conclusion": text,
-            "note": "实际人日按平台内编辑记录逐周累计，不装监控；有本人确认数的周以确认数为准",
-            "deviation": deviation(db, project, today)}
-
-
-# ---- issue 1298（#1240 二c）：人日偏差提醒 ----
-
-DEVIATION_LIMIT = 0.5
-
-
-def _window(db: Session, project: Project, today: date) -> tuple[date, date] | None:
-    """合同工期（开始, 预计结束）；缺开始或结束日期时 None。"""
-    from . import pm_line
-    pl = pm_line.plan(db, project, today)
-    if not pl["start"]:
-        return None
-    start = date.fromisoformat(pl["start"])
-    if pl["finish"]["planned"]:
-        end = date.fromisoformat(pl["finish"]["planned"])
-    elif project.total_weeks:
-        end = start + timedelta(weeks=project.total_weeks)
-    else:
-        return None
-    return (start, end) if end > start else None
-
-
-def deviation(db: Session, project: Project, today: date | None = None, entries_required: bool = True) -> dict | None:
-    """截至上周（本周一之前）的实际人日 − 计划人日（合同 + 已生效变更，按合同工期线性折算到本周一）。
-    实际人日取工时日志（logged_days：编辑记录按周累计，本人确认数覆盖，issue 1348）。
-    本周没过完不计；工时日志为空（entries_required）、缺工期或还没开工时 None，不打扰。"""
-    from . import requirements
-    today = today or date.today()
-    cut = monday(today)
-    log = logged_days(db, project, cut)
-    actual = sum(log.values()) if log else None
-    if actual is None and entries_required:
-        return None
-    win = _window(db, project, today)
-    if win is None or cut <= win[0]:
-        return None
-    start, end = win
-    ch = requirements.summary(db, project, today)
-    total = float(ch["contract_days"]) + float(ch["days_effective"])
-    planned = total * min((cut - start).days / (end - start).days, 1.0)
-    dev = float(actual or 0) - planned
-    over = abs(dev) > DEVIATION_LIMIT
-    word = "超出" if dev > 0 else "少于"
-    text = (f"截至 {cut.isoformat()}：实际 {_num(float(actual or 0))} 人日，计划 {_num(planned)} 人日"
-            + (f"，{word}计划 {_num(abs(dev))} 天" if over else "，偏差在 0.5 天内"))
-    return {"week": cut.isoformat(), "actual": _num(float(actual or 0)), "planned": round(planned, 2),
-            "deviation": round(dev, 2), "over": over, "word": word, "text": text}
-
-
-def deviation_projects(db: Session, project_ids: set[int], today: date | None = None) -> list[tuple[Project, dict]]:
-    """我的任务用：项目经理名下偏差超过 0.5 天的项目。先一次查出工时日志非空的项目，其余不算（免 N+1）。"""
-    if not project_ids:
-        return []
-    cut = monday(today or date.today())
-    end = datetime.combine(cut, time.min, tzinfo=timezone.utc)
-    ids = set(db.scalars(select(MandayEntry.project_id).where(
-        MandayEntry.project_id.in_(project_ids), MandayEntry.confirmed.is_not(None),
-        MandayEntry.week < cut).distinct()))
-    ids |= set(db.scalars(select(Deliverable.project_id).join(
-        DeliverableSection, DeliverableSection.deliverable_id == Deliverable.id).join(
-        SectionVersion, SectionVersion.section_id == DeliverableSection.id).where(
-        Deliverable.project_id.in_(project_ids), SectionVersion.created_at < end).distinct()))
-    out = []
-    for p in db.scalars(select(Project).where(Project.id.in_(ids), Project.deleted_at.is_(None)).order_by(Project.id)):
-        if (d := deviation(db, p, today)) and d["over"]:
-            out.append((p, d))
-    return out
-
-
-def confirm_manday(db: Session, user: User, project: Project, week: date, days: float) -> MandayEntry:
-    if week.weekday() != 0:
-        raise PlanError(422, "周须填周一的日期")
-    if not 0 <= days <= MAX_WEEK_DAYS:
-        raise PlanError(422, f"一周人日在 0～{MAX_WEEK_DAYS:g} 天")
-    row = db.scalars(select(MandayEntry).where(MandayEntry.project_id == project.id,
-                                               MandayEntry.username == user.username, MandayEntry.week == week)).first()
-    if row is None:
-        row = MandayEntry(project_id=project.id, username=user.username, week=week,
-                          estimated=float(_active_days(db, project, week).get(user.username, 0)))
-        db.add(row)
-    row.confirmed, row.updated_at = float(days), utcnow()
-    db.flush()
-    audit.record(db, actor=user.username, action="plan.manday", result="allowed", project_code=project.code,
-                 week=week.isoformat(), days=days)
-    db.commit()
-    return row
 
 
 # ---- 调整计划 / 日程 ----
@@ -305,7 +167,8 @@ def adjust(db: Session, user: User, project: Project, summary: str, shift_days: 
         from . import requirements
         weeks = min(-(-end_shift_days // 7), requirements.MAX_WEEKS)
         co = requirements.register(db, user, project, f"计划调整超合同工期：{summary}", "time",
-                                   origin=f"调整计划 v{ver}", weeks=weeks)
+                                   origin=f"调整计划 v{ver}", weeks=weeks,
+                                   duration_days=min(end_shift_days, requirements.change_ledger.MAX_DURATION))
         co_id = co.id
     v = PlanVersion(project_id=project.id, version=ver, summary=summary, shift_days=shift_days,
                     end_shift_days=end_shift_days, client_meeting=client_meeting, over_contract=over,

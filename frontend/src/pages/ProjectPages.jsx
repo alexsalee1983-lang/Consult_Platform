@@ -95,7 +95,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   return (
     <>
       {head(p, stepName(seg, p.depth) || cfg.title)}
-      <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} onChanged={() => { load(); notifyTodos(); }} />
+      <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} light={cfg.kind === "monthly"} onChanged={() => { load(); notifyTodos(); }} />
       {cfg.gate && <MeetingGate key={`g-${seg}`} code={p.code} gid={cfg.gate} />}
       {cfg.rel && (
         <div className="row mt8" aria-label="相关">

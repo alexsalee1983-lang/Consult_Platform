@@ -23,34 +23,22 @@ def _monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
 
-def test_manday_self_confirm_and_summary():
+def test_a207_manday_routes_off():
+    """六期 A207（#1493）：人日 12-14 全部下线——成员访问 /mandays 也是 404，我的任务不再有人日偏差来源。"""
     code, member, pm = _clients()
-    r = member.get(f"/api/projects/{code}/mandays")
-    assert r.status_code == 200, r.text
-    b = r.json()
-    assert b["contract_days"] > 0 and b["used_days"] == 0
-    assert b["week"] == _monday(date.today()).isoformat()
-    me = member.get("/api/auth/me").json()["username"]
-    r = member.post(f"/api/projects/{code}/mandays", json={"week": b["week"], "days": 4.5})
-    assert r.status_code == 200, r.text
-    b = member.get(f"/api/projects/{code}/mandays").json()
-    row = next(x for x in b["rows"] if x["username"] == me)
-    assert row["confirmed"] == 4.5 and row["status"] == "confirmed"
-    assert b["used_days"] == 4.5 and b["series"][-1]["cum"] == 4.5
-    assert b["forecast_days"] >= b["contract_days"]
-    # 只能确认自己的；周须是周一；天数 0～7
-    assert member.post(f"/api/projects/{code}/mandays", json={"week": b["week"], "days": 8}).status_code == 422
-    tue = (_monday(date.today()) + timedelta(days=1)).isoformat()
-    assert member.post(f"/api/projects/{code}/mandays", json={"week": tue, "days": 1}).status_code == 422
-    with SessionLocal() as db:
-        a = db.scalars(select(AuditLog).where(AuditLog.action == "plan.manday", AuditLog.project_code == code)).all()
-        assert len(a) == 1
+    for c in (member, pm):
+        assert c.get(f"/api/projects/{code}/mandays").status_code == 404
+        assert c.post(f"/api/projects/{code}/mandays", json={"week": _monday(date.today()).isoformat(),
+                                                             "days": 1}).status_code == 404
+    from app.project import my_tasks
+    assert "manday_deviation" not in my_tasks.KINDS
+    assert all(s.name != "manday_deviation" for s in my_tasks.SOURCES)
+    assert pm.get(f"/api/projects/{code}/plan/versions").status_code == 200    # 计划版本等同文件其余接口保留
 
 
 def test_non_member_404():
     code, _, _ = _clients()
     _, outsider, _ = _clients()
-    assert outsider.get(f"/api/projects/{code}/mandays").status_code == 404
     assert outsider.get(f"/api/projects/{code}/plan/versions").status_code == 404
     assert outsider.get(f"/api/projects/{code}/client-schedule").status_code == 404
 

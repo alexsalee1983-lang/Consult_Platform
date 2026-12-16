@@ -1,5 +1,5 @@
-// 六期 A171 驾驶舱 ⑧ 交付管理（设计基线 54-v4 PMBLK54，负责人 12-08 定）：三页签摘要（计划与人日｜商务与付款｜风险与变更），
-// 只读、不放编辑控件；“维护 →”去交付管理对应页签（计划去计划与人日，商务和风险经变更登记）；风险页签另跳异常处理（issue 1229）。与交付管理页四页签并存。
+// 六期 A171 驾驶舱 ⑧ 交付管理（设计基线 54-v4 PMBLK54，负责人 12-08 定）：三页签摘要（计划｜商务与付款｜风险与变更），
+// 只读、不放编辑控件；“维护 →”去交付管理对应页签（计划去计划，商务和风险经变更登记）；风险页签另跳异常处理（issue 1229）。与交付管理页四页签并存。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { burnLines, COCKPIT_TABS, dayKpi, GATE_TONE, maintainSeg, payByGate, payNodes, payments } from "../delivery.js";
@@ -43,7 +43,7 @@ export default function DeliveryBrief({ code }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>
         ))}
       </div>
-      {failed.length > 0 && <LoadFail what={failed.map((k) => ({ pm: "计划与人日", intake: "合同要点", chg: "变更" })[k]).join("、")} onRetry={() => setTick((t) => t + 1)} />}
+      {failed.length > 0 && <LoadFail what={failed.map((k) => ({ pm: "计划", intake: "合同要点", chg: "变更" })[k]).join("、")} onRetry={() => setTick((t) => t + 1)} />}
       {!pm ? !bad.pm && <Loading inline /> : (
         <div role="tabpanel">
           {tab === "plan" && (
