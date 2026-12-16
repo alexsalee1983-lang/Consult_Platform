@@ -920,7 +920,7 @@ def run_plan(steps: list[dict], cwd: str, logdir: Path) -> tuple[str, str]:
                 "真失败": "重跑仍失败"}.get(cls, "")
         rows.append(f"| P{i} | `{st['cmd'][:80]}` 期望 {st['kind']} {st['val']} | {mark} | {note} |")
         if cls == "环境问题":
-            verdict = "环境问题未测"
+            verdict = "不通过" if failed else "环境问题未测"  # 已有真失败不被环境问题覆盖
             break
         if cls == "真失败":
             verdict = "不通过"

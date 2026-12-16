@@ -63,6 +63,18 @@ def test_run_plan_real_commands(tmp_path: Path) -> None:
     assert (tmp_path / "failed.txt").exists()
 
 
+def test_run_plan_keeps_failure_when_later_env_issue(tmp_path: Path, monkeypatch) -> None:
+    """先真失败、后环境问题：结论保持“不通过”，不被“环境问题未测”覆盖。"""
+    classes = iter([("真失败", "boom"), ("环境问题", "")])
+    monkeypatch.setattr(R, "run_step", lambda st, cwd: (1, "x"))
+    monkeypatch.setattr(R, "triage", lambda st, rc, out, rerun: next(classes))
+    steps = R.parse_test_plan("```test-plan\nexit 2 => exit 0\nexit 1 => exit 0\n```")
+    assert steps and len(steps) == 2
+    verdict, rows = R.run_plan(steps, str(tmp_path), tmp_path)
+    assert verdict == "不通过" and "| P2 |" in rows
+    assert (tmp_path / "failed.txt").exists()
+
+
 def test_usage_csv_and_summary(tmp_path: Path) -> None:
     f = tmp_path / "sub" / "usage.csv"
     R.record_usage(1, "A", "通过", False, 0, 0, 0, 60, path=f)
