@@ -157,6 +157,11 @@ MATRIX = [
     # 六期 A168：公司模板只给知识管理员、咨询业务负责人，项目经理只读；客户模板非成员 404、成员可看
     (("GET", "/api/settings/templates", None), (200, 403, 403, 403, 403)),
     (("POST", "/api/settings/templates/1/approve", None), (403, 403, 403, 403, 403)),
+    # 六期 A209：新版候选项目经理只读、其余 403；登记与审只知识管理员、专家认可只知识专家（四角色细测在 test_doc_templates）
+    (("GET", "/api/settings/templates/candidates", None), (200, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/candidates", None), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/1/review", {"approve": True}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/1/expert-ack", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
     # issue 1372：客户侧安排与对外格式字段，项目成员可看、非成员 404；改动仅本项目项目经理（member 即 BANK-A 项目经理）
@@ -453,6 +458,13 @@ MATRIX = [
     # 六期 #1133 深度档知识专家审阅：member（BANK-A 项目经理）不是知识专家 403；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/expert", {"decision": "approve"}), (403, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/expert", {"decision": "approve"}), (404, 404, 403, 403, 403)),
+    # 六期 #1523 审阅分级：成员可看；member 是 BANK-A 项目经理，D7 为签级不能批量通过 409、降级 422；非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/review-tier", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/review-tier", {"level": "glance"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/review-tier", {"level": "sign"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/review/bulk-pass", None), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/review/bulk-pass", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/review/pass", {"seq": 1}), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),
@@ -570,6 +582,9 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/facts/risks.risks/revisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/facts", None), (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/facts/risks.risks", {"value": "x"}), (404, 404, 403, 403, 403)),
+    # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/deliverables/batch-sign", {"items": [{"project": "GRID-B"}]}), (200, 200, 403, 403, 403)),
     # 驳回评审 Agent 的阻断（M3 ⑧）：评审不存在 404；非成员 404；驳回规则在 test_quality 里测
     (("POST", "/api/projects/BANK-A/deliverables/D7/reviews/999999/waivers", {"issue": 0, "reason": "理由"}),
@@ -746,6 +761,22 @@ MATRIX = [
     (("POST", "/api/agents/consult-coordinator/tools/help.guide", {"args": {"query": "怎么签署"}}),
                                                         (200, 200, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/help.guide", {"args": {"query": "怎么签署"}}), (403, 403, 403, 403, 403)),
+    # 六期 A206（#1492）：读项目全景 / 建议回流去向 / 导入归类，按项目（非成员 404）；知识侧 Agent 403；导入归类按件型分
+    (("POST", "/api/agents/consult-coordinator/tools/project.facts", {"project_code": "BANK-A"}),
+                                                        (200, 404, 403, 403, 403)),
+    (("POST", "/api/agents/consult-coordinator/tools/project.facts", {"project_code": "GRID-B"}),
+                                                        (404, 404, 403, 403, 403)),
+    (("POST", "/api/agents/kb-builder/tools/project.facts", {"project_code": "BANK-A"}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/agents/report-writer/tools/reflow.suggest", {"project_code": "BANK-A"}),
+                                                        (200, 404, 403, 403, 403)),
+    (("POST", "/api/agents/compliance-basis/tools/reflow.suggest", {"project_code": "BANK-A"}),
+                                                        (403, 403, 403, 403, 403)),
+    (("POST", "/api/agents/consult-coordinator/tools/import.match",
+      {"project_code": "BANK-A", "args": {"kind": "签回件", "text": "签回的确认表"}}), (200, 404, 403, 403, 403)),
+    (("POST", "/api/agents/research-interview/tools/import.match",
+      {"project_code": "BANK-A", "args": {"kind": "签回件", "text": "签回的确认表"}}), (403, 404, 403, 403, 403)),
+    (("POST", "/api/agents/kb-builder/tools/import.match",
+      {"project_code": "BANK-A", "args": {"kind": "访谈", "text": "x"}}), (403, 403, 403, 403, 403)),
     # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404（看板接口 /api/kb-usage 已由知识全景取代下线，#1205）
     (("GET", "/api/projects/BANK-A/kb-feedback", None), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/kb-feedback", {"doc_id": "L4-NOPE", "rating": "useful"}),

@@ -18,7 +18,8 @@ from .conftest import create_user, logged_in_client
 
 ALL_TOOLS = ["kb.search", "basis.lookup", "project.read", "doc.generate", "quality.check", "kb.stage_write",
              "project.evidence", "confirm.create", "agent.handoff", "kb.mapping", "deid.check",
-             "help.why_blocked", "help.my_tasks", "help.guide", "help.gaps", "baseline.propose"]
+             "help.why_blocked", "help.my_tasks", "help.guide", "help.gaps",
+             "project.facts", "reflow.suggest", "import.match", "baseline.propose"]
 #                      知识检索 依据查询 读项目区 文档生成 质量检查 写待入库区 查证据 发确认卡 转交 映射查询 去标识检查
 # 查证据（M3，迁移 0017）与读项目区同列；发确认卡（M3，迁移 0019）授权全部 8 个交付侧 Agent（决策记录 2026-11-10）
 # 转交（二期 C2，迁移 0033）只授权咨询师 Agent（决策记录 2026-11-14）
@@ -29,28 +30,33 @@ ALL_TOOLS = ["kb.search", "basis.lookup", "project.read", "doc.generate", "quali
 # 平台帮助（六期 A86，迁移 0081）：与我的待办同授权
 # 写升版候选（六期 #1485，迁移 0106）：配置区，只授权知识建设与萃取 kb-builder
 # 方案与制度设计（五期 C6②，迁移 0066）= 方案设计 + 制度起草的并集，不新增写入类工具
+# 读项目全景、建议回流去向、导入归类（六期 A206 #1492，迁移 0107）：只读 / 只出建议；全景授权现役 6 个交付侧 Agent，
+# 回流去向授权咨询协调、调研访谈、报告与客户沟通，导入归类授权咨询协调、调研访谈（运行时再按件型分，见 test_import_match_*）
 EXPECTED = {
-    "consultant-lead":    (1, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0),
-    "delivery-pm":        (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0),
-    "research-interview": (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0),
-    "compliance-basis":   (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0),
-    "solution-designer":  (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0),
-    "policy-drafter":     (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0),
-    "report-writer":      (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0),
-    "qa-reviewer":        (1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0),
-    "kb-builder":         (1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
-    "sanitizer":          (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 六期 #1490（迁移 0108）：去标识工具内的模型复查，只经 call.call，收回 kb.stage_write
-    "kb-reviewer":        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 二期 B11（迁移 0036）：平台直接交材料，不授权工具
-    "consult-coordinator": (1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0),
-    "solution-policy-designer": (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0),
-    "kb-collector":       (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "consultant-lead":    (1, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "delivery-pm":        (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "research-interview": (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0),
+    "compliance-basis":   (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0),
+    "solution-designer":  (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "policy-drafter":     (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "report-writer":      (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0),
+    "qa-reviewer":        (1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0),
+    "kb-builder":         (1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1),
+    "sanitizer":          (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 六期 #1490（迁移 0108）：去标识工具内的模型复查，只经 call.call，收回 kb.stage_write
+    "kb-reviewer":        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 二期 B11（迁移 0036）：平台直接交材料，不授权工具
+    "consult-coordinator": (1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0),
+    "solution-policy-designer": (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0),
+    "kb-collector":       (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 }
 # 授权矩阵测试里每个工具的调用参数；发确认卡发到严格档 GRID-B（避免改变 BANK-A 演示数据的待确认数）
 MATRIX_CALLS = {"kb.mapping": ("BANK-A", {"source": "ISO 27001"}),
                 "confirm.create": ("GRID-B", {"kind": "证据不足", "title": "授权矩阵测试卡"}),
                 "agent.handoff": ("GRID-B", lambda user, agent: {"from_conversation": _lead_conversation(user, "GRID-B", agent),
                                                           "target": "research-interview",
-                                                          "brief": "【交接】目标 Agent：调研访谈 ｜ 任务：授权矩阵测试"})}
+                                                          "brief": "【交接】目标 Agent：调研访谈 ｜ 任务：授权矩阵测试"}),
+                "import.match": ("BANK-A", lambda user, agent: {
+                    "kind": "访谈" if roster.canonical(agent) == "research-interview" else "会议记录",
+                    "text": "授权矩阵测试：启动会纪要"})}
 KNOWLEDGE_SIDE = {"kb-builder", "sanitizer", "kb-reviewer", "kb-collector"}   # 含采集机区，同样读不到项目区
 
 
@@ -112,7 +118,8 @@ def test_registered_grants_equal_expected():
 
 @pytest.mark.parametrize("agent", sorted(KNOWLEDGE_SIDE))
 def test_knowledge_agents_cannot_read_project_area(member, agent):
-    for tool in ("project.read", "project.evidence", "help.why_blocked", "help.my_tasks", "help.guide", "help.gaps"):
+    for tool in ("project.read", "project.evidence", "help.why_blocked", "help.my_tasks", "help.guide", "help.gaps",
+                 "project.facts", "reflow.suggest", "import.match"):
         with pytest.raises(tools.ToolDenied):
             _invoke(member, agent, tool)
 
@@ -286,3 +293,85 @@ def test_admin_sees_grant_matrix_read_only():
         assert c.post("/api/agents/consultant-lead/tools/kb.search", json={}).status_code == 403
     finally:
         c.__exit__(None, None, None)
+
+
+# ---- 六期 A206（#1492）：读项目全景、建议回流去向、导入归类（只读 / 只出建议，不写库） ----
+
+def test_project_facts_standard_vs_strict(member):
+    std = _invoke(member, "consult-coordinator", "project.facts", project="BANK-A", args={})
+    assert std["project"] == "BANK-A" and isinstance(std["facts"], list)
+    assert all({"dimension", "key", "value", "status", "source"} <= set(f) for f in std["facts"])
+    strict = _invoke(member, "consult-coordinator", "project.facts", project="GRID-B", args={})
+    assert strict["facts"] == [] and "摘要卡" in strict["note"]
+
+
+def _meeting(user, project="BANK-A"):
+    from app.project import meetings
+
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == project))
+        m = meetings.open_meeting(db, db.merge(user), p, "kickoff")
+        return m.id, {i.id: i for i in meetings.items(db, m)}
+
+
+def test_reflow_suggest_uses_meeting_rules_and_writes_nothing(member):
+    """建议去向与会后确认刷新同一张表（meetings._effects / TARGETS），工具只返回建议、不落事件。"""
+    from app.models import MeetingEvent
+    from app.project import meetings
+
+    mid, rows = _meeting(member)
+    with SessionLocal() as db:
+        before = db.query(MeetingEvent).count()
+    out = _invoke(member, "report-writer", "reflow.suggest", args={"meeting": mid})
+    assert out["meeting"]["id"] == mid and "只出建议" in out["note"]
+    by_id = {r["id"]: r for r in out["items"]}
+    assert set(by_id) == set(rows)
+    b = next(i for i in rows.values() if i.category == "B")
+    assert by_id[b.id]["destinations"] == [meetings.TARGET_NAMES[t] for t in meetings.TARGETS["B"]]
+    assert set(out["targets"]) == set(meetings.TARGET_NAMES.values())
+    with SessionLocal() as db:
+        assert db.query(MeetingEvent).count() == before
+    # 不传会议号 = 本项目最近一次会议；别的项目的会议号当不存在
+    assert _invoke(member, "consult-coordinator", "reflow.suggest", args={})["meeting"]["id"] == mid
+    other, _ = _meeting(member, "GRID-B")
+    with pytest.raises(tools.ToolNotFound):
+        _invoke(member, "consult-coordinator", "reflow.suggest", args={"meeting": other})
+
+
+def test_import_match_split_by_kind(member):
+    """调研记录（问卷回填、访谈、观察）只归调研访谈判，签回件与会议记录只归咨询协调判（#1484 / #1492）。"""
+    ok = _invoke(member, "consult-coordinator", "import.match",
+                 args={"kind": "会议记录", "text": "启动会纪要：确认里程碑", "date": "2026-12-01"})
+    assert ok["kind"] == "会议记录" and ok["target"] == "meeting" and isinstance(ok["candidates"], list)
+    assert ok["confidence"] in ("高", "中", "低") and "不写" in ok["note"]
+    assert _invoke(member, "research-interview", "import.match", args={"kind": "访谈", "text": "访谈记录"})["target"] \
+        == "interview"
+    for agent, kind in (("research-interview", "会议记录"), ("research-interview", "签回件"),
+                        ("consult-coordinator", "访谈"), ("consult-coordinator", "问卷回填"),
+                        ("consult-coordinator", "观察")):
+        with pytest.raises(tools.ToolDenied):
+            _invoke(member, agent, "import.match", args={"kind": kind, "text": "x"})
+    with pytest.raises(tools.ToolError) as e:
+        _invoke(member, "consult-coordinator", "import.match", args={"kind": "合同", "text": "x"})
+    assert e.value.status == 422
+
+
+def test_import_match_blocks_secret_and_audits_without_content(member):
+    secret = "数据库口令 password=Abc12345!xyz"
+    with pytest.raises(tools.ToolError) as e:
+        _invoke(member, "consult-coordinator", "import.match", args={"kind": "会议记录", "text": secret})
+    assert e.value.status == 422 and "Abc12345" not in json.dumps(e.value.detail, ensure_ascii=False)
+    with pytest.raises(tools.ToolDenied):
+        _invoke(member, "research-interview", "import.match", args={"kind": "签回件", "text": secret})
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == "tool.call").order_by(AuditLog.id.desc())
+                          .limit(2)).all()
+    assert {json.loads(r.detail)["reason"] for r in rows} == {"kind_not_owned", "guard"}
+    assert all("Abc12345" not in r.detail for r in rows)
+
+
+def test_new_tools_registered_read_only_in_project_zone():
+    with SessionLocal() as db:
+        for code in ("project.facts", "reflow.suggest", "import.match"):
+            t = db.get(Tool, code)
+            assert t is not None and (t.zone, t.access) == ("project", "read"), code

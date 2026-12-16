@@ -290,6 +290,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/return"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/review"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/expert"),   # 六期 #1133 深度档知识专家审阅
+    ("GET", "/api/projects/BANK-A/deliverables/D4/review-tier"),      # 六期 #1523 审阅分级
+    ("POST", "/api/projects/BANK-A/deliverables/D4/review-tier"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/review/bulk-pass"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/review/pass"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
@@ -390,6 +394,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/gate0"),                     # 六期 工序 v2 关口 0（#1502）
+    ("POST", "/api/projects/BANK-A/gate0/release"),
     ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件
     ("POST", "/api/projects/BANK-A/deliverables/D6/files/change"),
     ("POST", "/api/projects/BANK-A/deliverables/D6/files/export"),
@@ -421,6 +427,10 @@ PROTECTED = [
     ("GET", "/api/settings/templates/1/compare"),
     ("POST", "/api/settings/templates/1/approve"),
     ("POST", "/api/settings/templates/1/reject"),
+    ("GET", "/api/settings/templates/candidates"),                  # 六期 A209 新版候选与两级审批
+    ("POST", "/api/settings/templates/candidates"),
+    ("POST", "/api/settings/templates/1/review"),
+    ("POST", "/api/settings/templates/1/expert-ack"),
     ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),

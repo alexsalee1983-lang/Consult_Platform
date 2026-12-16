@@ -649,6 +649,11 @@ export const api = {
   },
   companyTemplateTrial: (id) => download(`/api/settings/templates/${id}/trial`),
   companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
+  // 六期 A209：新版候选、知识管理员审、知识专家认可版式变更
+  companyTemplateCandidates: () => request("/api/settings/templates/candidates"),
+  reviewCompanyTemplate: (id, approve, reason = "") =>
+    request(`/api/settings/templates/${id}/review`, { method: "POST", body: JSON.stringify({ approve, reason }) }),
+  expertAckCompanyTemplate: (id) => request(`/api/settings/templates/${id}/expert-ack`, { method: "POST" }),
   approveCompanyTemplate: (id) => request(`/api/settings/templates/${id}/approve`, { method: "POST" }),
   rejectCompanyTemplate: (id, reason) =>
     request(`/api/settings/templates/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
@@ -1071,6 +1076,9 @@ export const api = {
       { method: "PUT", body: JSON.stringify(body), headers: { "If-Match": String(revision) } }),
   factRevisions: (code, key) =>
     request(`/api/projects/${encodeURIComponent(code)}/facts/${encodeURIComponent(key)}/revisions`),
+  // 六期 工序 v2 关口 0（issue 1502）：清单、缺口去向与 A/B/C 预分类；放行只给项目经理
+  gate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0`),
+  releaseGate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0/release`, { method: "POST" }),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),

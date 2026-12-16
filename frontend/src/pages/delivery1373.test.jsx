@@ -168,12 +168,11 @@ test("issue 1373 交付件总表：交付件、对外文件两表同一组列（
   expect(rows[1][5]).toContain("自动登记");
 });
 
-test("issue 1373 汇报材料页补“工作台”页签：入口链到来源交付件的统一工作台", async () => {
+test("issue 1373 汇报材料页的统一工作台入口（issue 1528 起并入工作台外壳的 PPT 页签末尾）：入口链到来源交付件的统一工作台", async () => {
   stub.midtermAudience = async () => ({ items: [] });
   const c = await render(<SlidesPage code="BANK-A" seg="n3-slides" />);
   const tabs = [...c.querySelectorAll('[role="tab"]')];
-  expect(tabs.map((b) => b.textContent)).toEqual(["工作台", "材料", "预判问答"]);
-  await act(async () => tabs[0].click());
+  expect(tabs.find((b) => b.textContent.startsWith("汇报 PPT")).getAttribute("aria-selected")).toBe("true");
   const wb = c.querySelector('[aria-label="工作台入口"]');
   expect(wb.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/n3-report?tab=wb");
   expect(wb.textContent).toContain("导入客户批注");
