@@ -162,6 +162,7 @@ NAMES: dict[str, str] = {
     "profile.save": "保存个人设置",
     "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
+    "project.facts": "读项目全景",   # 六期 A206（#1492）：工具名被审计名扫描收进，登记中文名
     "project.authorization.record": "登记授权书", "project.authorization.verify": "核验授权书",
     "project.client_ack": "客户告知回执", "project.config_backfill": "补项目配置", "project.consent": "客户同意",
     "project.consent.revoke": "撤回客户同意", "project.contract_card": "合同卡", "project.contract_card.extract": "合同卡抽取",
