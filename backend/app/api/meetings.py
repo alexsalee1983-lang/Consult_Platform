@@ -10,6 +10,10 @@ POST /api/projects/{code}/meetings/{mid}/minutes                导入会议纪�
 GET  /api/projects/{code}/meetings/{mid}/minutes                最近一次纪要预填的状态
 GET  /api/projects/{code}/meetings/{mid}/preview                确认前影响预览（不落库）
 POST /api/projects/{code}/meetings/{mid}/confirm                项目经理确认并刷新下游（其他成员 403）
+POST /api/projects/{code}/meetings/{mid}/items/{iid}/tag        速记标签、去向、记为变更、行动项负责人与截止（六期 A222）
+POST /api/projects/{code}/meetings/{mid}/items/{iid}/done       行动项标完成（body done，缺省 true）
+GET  /api/projects/{code}/meetings/{mid}/reflow                 回流预览：每条默认去向（程序规则）
+POST /api/projects/{code}/meetings/{mid}/reflow/commit          一键提交回流（单事务分发，提交后只能追加更正）
 （#1204 下线 GET meeting-events：回流刷新事件由授权台账、项目管理横线等消费方在各自接口里带出）
 GET  /api/projects/{code}/meetings/{mid}/offline                会后离线确认表条目（已确认会议里仍待定的项；六期 A130）
 GET  /api/projects/{code}/meetings/{mid}/offline.xlsx           导出离线确认表 Excel（A107 客户 Excel 版式，导出记审计）
@@ -35,6 +39,7 @@ from ..project import evidence
 from ..project import client_files
 from ..project.selfeval import XLSX_MAX
 from ..project import meeting_returns as returns_svc
+from ..project import meeting_reflow as reflow_svc
 from ..project import meetings as svc
 from ..project import onsite_daily as daily_svc
 
@@ -186,6 +191,48 @@ def confirm(code: str, mid: int, db: Session = Depends(get_db), user: User = Dep
         return _out(db, p, user, svc.confirm(db, user, p, m), with_items=False)
     except svc.MeetingError as e:
         _raise(e)
+
+
+# ---------- 六期 A222：速记标签与回流一键分发（规则见 app/project/meeting_reflow.py）----------
+
+class TagIn(BaseModel):
+    tags: list[str] = Field(default_factory=list, max_length=len(reflow_svc.TAGS))
+    dest: str | None = Field(default=None, max_length=16)
+    dest_ref: str = Field(default="", max_length=60)
+    as_change: bool = False
+    owner: str = Field(default="", max_length=64)
+    due_on: date | None = None
+
+
+class DoneIn(BaseModel):
+    done: bool = True
+
+
+@router.post("/{code}/meetings/{mid}/items/{iid}/tag")
+def tag_item(code: str, mid: int, iid: int, body: TagIn, db: Session = Depends(get_db),
+             user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)
+    return svc.item_out(reflow_svc.set_tag(db, user, p, m, iid, body.tags, body.dest, body.dest_ref, body.as_change,
+                                           body.owner, body.due_on))
+
+
+@router.post("/{code}/meetings/{mid}/items/{iid}/done")
+def action_done(code: str, mid: int, iid: int, body: DoneIn | None = None, db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)
+    return svc.item_out(reflow_svc.done(db, user, p, m, iid, body.done if body is not None else True))
+
+
+@router.get("/{code}/meetings/{mid}/reflow")
+def reflow_preview(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)
+    return reflow_svc.preview(db, p, m)
+
+
+@router.post("/{code}/meetings/{mid}/reflow/commit")
+def reflow_commit(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)
+    return reflow_svc.commit(db, user, p, m)
 
 
 # ---------- 六期 A130：会后离线确认表、驻场日报（规则见 app/project/onsite_daily.py）----------

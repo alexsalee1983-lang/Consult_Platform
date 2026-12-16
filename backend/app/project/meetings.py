@@ -33,7 +33,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import membership
 from ..models import Meeting, MeetingEvent, MeetingItem, Project, User
 from ..services import gateway, guard, jobs, storage
-from . import bulk, contract_checks, evidence, loops, requirements
+from . import bulk, contract_checks, evidence, loops, meeting_reflow, requirements
 from ..core.errors import ServiceError
 
 
@@ -213,13 +213,16 @@ def item_out(i: MeetingItem) -> dict:
     return {"id": i.id, "category": i.category, "category_name": CATEGORIES[i.category], "key": i.key,
             "label": i.label, "suggested": i.suggested, "source": i.source, "result": i.result,
             "result_name": RESULT_NAMES.get(i.result, ""), "value": i.value, "draft": i.draft,
-            "decided_by": i.decided_by, "decided_at": i.decided_at.isoformat() if i.decided_at else None}
+            "decided_by": i.decided_by, "decided_at": i.decided_at.isoformat() if i.decided_at else None,
+            **meeting_reflow.item_extra(i)}       # 六期 A222：速记标签、去向、记为变更、行动项
 
 
 def meeting_out(db: Session, m: Meeting, with_items: bool = True) -> dict:
     out = {"id": m.id, "kind": m.kind, "kind_name": KINDS.get(m.kind, m.kind), "status": m.status,
            "created_by": m.created_by, "created_at": m.created_at.isoformat() if m.created_at else None,
-           "confirmed_by": m.confirmed_by, "confirmed_at": m.confirmed_at.isoformat() if m.confirmed_at else None}
+           "confirmed_by": m.confirmed_by, "confirmed_at": m.confirmed_at.isoformat() if m.confirmed_at else None,
+           "reflowed_by": m.reflowed_by, "reflowed_at": m.reflowed_at.isoformat() if m.reflowed_at else None,
+           "tag_names": [{"key": k, "name": v} for k, v in meeting_reflow.TAGS.items()]}
     if with_items:
         from . import meeting_returns
 
@@ -281,6 +284,10 @@ def note(db: Session, user: User, project: Project, m: Meeting, text: str) -> Me
                      meeting=m.id, reason="guard")
         db.commit()
         raise MeetingError(422, "记录内容命中机密级检测，没有保存（勿填口令、密钥、IP 规划、个人信息样本）")
+    try:                                          # 六期 A222：严格保护项目条目只存占位符（工序 v2 13.5 第 3 条）
+        meeting_reflow.check_text(project, text)
+    except meeting_reflow.ReflowError as e:
+        raise MeetingError(e.status, e.detail) from e
     row = MeetingItem(meeting_id=m.id, category=NOTE, key=NOTE_KEY, label="会上记录", result="note", value=text,
                       decided_by=user.username, decided_at=utcnow())
     db.add(row)
