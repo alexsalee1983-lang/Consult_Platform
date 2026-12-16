@@ -8,7 +8,7 @@
 已停用的旧代号调用时转到新代号，不另授权。
 
 Revision ID: 0107_p6_suggest_tools
-Revises: 0104_audit_project_idx（main 链头；0105、0106 在未合并 PR #1508、#1541，后合并的一方改链）
+Revises: 0106_baseline_propose_tool（main 链头）
 Create Date: 2026-12-15
 """
 from collections.abc import Sequence
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0107_p6_suggest_tools"
-down_revision: str | None = "0104_audit_project_idx"
+down_revision: str | None = "0106_baseline_propose_tool"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -31,6 +31,7 @@ TOOL_NAMES = {  # md 里工具的中文名 → 工具代号
     "为什么被拦": "help.why_blocked", "我的待办": "help.my_tasks", "平台帮助": "help.guide",   # 六期 A85：顾问对话只读工具
     "查缺口": "help.gaps",   # 六期 A87
     "读项目全景": "project.facts", "建议回流去向": "reflow.suggest", "导入归类": "import.match",   # 六期 A206 #1492
+    "写升版候选": "baseline.propose",   # 六期 #1485：配置区，只写候选
 }
 
 # md 写了左边的工具，就视为也写了右边的（只影响不一致提示）：“查证据”是“读项目区”的细分，授权与之同列（迁移 0017）；
