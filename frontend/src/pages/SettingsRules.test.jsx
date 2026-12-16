@@ -228,7 +228,7 @@ test("六期 1199 第16项：不露文件路径与命令行：知识规则页没
   expect(c.textContent).not.toContain("product-check");
 });
 
-test("#1523 A224 交付规则：审阅分级默认表按交付件类型列签 / 审 / 看 / 免，改动写理由走审批卡，降级标敏感", async () => {
+test("六期 A224（1523） 交付规则：审阅分级默认表按交付件类型列签 / 审 / 看 / 免，改动写理由走审批卡，降级标敏感", async () => {
   const opts = [{ value: "sign", label: "签" }, { value: "review", label: "审" }, { value: "glance", label: "看" }, { value: "exempt", label: "免" }];
   const tiers = [
     { key: "review_tier.D4", label: "审阅分级 · 现状评估报告", value: "sign", default: null, since: "", group: "delivery", options: opts },
