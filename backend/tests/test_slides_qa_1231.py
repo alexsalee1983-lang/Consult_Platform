@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.agents import call
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, Deliverable, DeliverableSection, Finding, Project, SectionVersion
+from app.models import AuditLog, Deliverable, DeliverableSection, Finding, Project, QualityReview, SectionVersion
 from app.project import slides_qa as sq
 from app.services import gateway
 
@@ -42,6 +42,22 @@ def _seed(code: str) -> None:
         body = "建设分级值守的安全运营中心。"
         db.add(SectionVersion(section_id=s.id, version=1, body=body, char_count=len(body),
                               body_sha=hashlib.sha256(body.encode()).hexdigest(), author="t"))
+        db.commit()
+    _challenges(code)
+
+
+CHALLENGE = ("## 挑战清单\n| 挑战者角色 | 可能的问题 | 当前稿件能否应对 | 建议补充 |\n|---|---|---|---|\n"
+             "| 审计 | 这条差距出自哪条要求？ | 能 | 无 |\n")
+
+
+def _challenges(code: str) -> None:
+    """#1489：预判问答以质量评审的挑战清单为输入；给 D1、D4、D5 各补一次带挑战清单的已完成评审。"""
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        for d in db.scalars(select(Deliverable).where(Deliverable.project_id == p.id,
+                                                      Deliverable.code.in_(("D1", "D4", "D5")))):
+            db.add(QualityReview(project_id=p.id, deliverable_id=d.id, revision=d.revision, versions={},
+                                 status="done", conclusion="pass", report=CHALLENGE, created_by="t"))
         db.commit()
 
 
@@ -116,6 +132,7 @@ def test_non_member_404(proj):
 def test_kickoff_qa_from_confirm_list(proj, monkeypatch):
     """启动会材料（54-v4 m1 “预判问答”页签）：要点取“请您确认”A～G 的建议值与来源，待补的也列出。"""
     code, c = proj
+    _challenges(code)
     seen: list = []
     monkeypatch.setattr(sq.call, "call", _fake({"qa": [{"q": "会出测评结论吗？", "a": "不会，只做差距分析。"}]}, seen))
     r = c.post(f"/api/projects/{code}/slides-qa/draft", json={"stage": "kickoff"})

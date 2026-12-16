@@ -25,16 +25,16 @@ def test_soc_d1_d2_light_others_full():
 
 
 def test_unknown_profile_is_config_problem():
-    assert review_issues.PROFILES.keys() == {"full", "light"}
+    assert review_issues.PROFILES.keys() == {"sign", "review"}      # #1489：full = 签、light = 审
     assert config.parse_review_profile("light") == ("light", "")
     assert config.parse_review_profile(None) == ("full", "")
     assert config.parse_review_profile("strict")[1]
 
 
 def test_profile_of_old_snapshot_defaults_full():
-    assert review_issues.profile_of({"deliverables": [{"code": "D4"}]}, "D4") == "full"
-    assert review_issues.profile_of({"deliverables": [{"code": "D1", "review_profile": "light"}]}, "D1") == "light"
-    assert review_issues.profile_of({}, "D9") == "full"
+    assert review_issues.profile_of({"deliverables": [{"code": "D4"}]}, "D4") == "sign"
+    assert review_issues.profile_of({"deliverables": [{"code": "D1", "review_profile": "light"}]}, "D1") == "review"
+    assert review_issues.profile_of({}, "D9") == "sign"
 
 
 def test_light_caps_out_of_category_issues():
@@ -60,22 +60,27 @@ def test_light_profile_review_end_to_end(team, model, monkeypatch):  # noqa: F81
         return snap
 
     monkeypatch.setattr(quality.configs, "snapshot", light_d4)
-    model.reply = HEAD.format(b=1, m=2) + ROW_A + ROW_B + ROW_QUAL
+    model.reply = HEAD.format(b=0, m=1) + ROW_B          # #1489：light 即审级；四项以外的重要降为建议，不升级
     _draft(member, code)
     rv = _review(member, code)
     sev = {i["problem"]: i["severity"] for i in rv["issues"] if i["by"] == "agent"}
-    assert sev == {"夜间差距结论没有证据编号": "阻断", "建议缺少验收标准": "建议", "出现测评结论用语": "重要"}
+    assert sev == {"建议缺少验收标准": "建议"} and len(model.requests) == 1
     sent = json.dumps(model.requests[-1], ensure_ascii=False)
-    assert "评审档案：只查红线和专项" in sent
+    assert "评审档案：审级" in sent
     with SessionLocal() as db:
         log = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "quality.review")
                          .order_by(AuditLog.id)).all()[-1]
         d = json.loads(log.detail)
-        assert d["profile"] == "light" and d["profile_capped"] == 1
+        assert d["profile"] == "review" and d["profile_capped"] == 1 and not d["escalated"]
+
+    model.reply = HEAD.format(b=1, m=2) + ROW_A + ROW_B + ROW_QUAL     # 五类阻断 = 审级自检不过 → 升签级重评
+    member.put(f"/api/projects/{code}/deliverables/D4/sections/1", json={"body": "SOC 现有 6 人 [O-01]。"})
+    _review(member, code)
+    assert "评审档案：签级" in json.dumps(model.requests[-1], ensure_ascii=False)
 
 
 def test_full_profile_message(team, model):  # noqa: F811
     code, member, *_ = team
     _draft(member, code)
     _review(member, code)
-    assert "评审档案：全面评审" in json.dumps(model.requests[-1], ensure_ascii=False)
+    assert "评审档案：签级" in json.dumps(model.requests[-1], ensure_ascii=False)
