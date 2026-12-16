@@ -3,10 +3,10 @@
 meeting_items 加 tag（速记标签，逗号分隔可多选，与 A～G 正交）、dest（去向）、dest_ref（去向目标：全景字段键 /
 资料清单编号）、as_change（记为变更）、owner / due_on / done_at（行动项负责人、截止、完成）；
 meetings 加 reflowed_by / reflowed_at（回流已提交，之后只能追加更正）。规则只在 app/project/meeting_reflow.py。
-迁移号 0111：0109 已由 #1560 占用，0110 留给 #1550 改链；down_revision 接 main 的头 0108，后合并的一方改链。
+迁移号 0111：0109 已由 #1560 占用，0110 留给 #1550 改链；down_revision 接 main 的头 0107_p6_suggest_tools，后合并的一方改链。
 
 Revision ID: 0111_meeting_reflow
-Revises: 0108_sanitizer_revoke
+Revises: 0107_p6_suggest_tools
 Create Date: 2026-12-16
 """
 from collections.abc import Sequence
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0111_meeting_reflow"
-down_revision: str | None = "0108_sanitizer_revoke"
+down_revision: str | None = "0107_p6_suggest_tools"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
