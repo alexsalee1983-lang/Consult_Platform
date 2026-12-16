@@ -1,7 +1,7 @@
 """写稿助手 v1（三期 A15）：交付件编辑页侧栏的问 / 改，规则只在这里。
 
 - 经报告与客户沟通 Agent（report-writer，已有读项目区、知识检索授权，不新增工具授权），模型只经 agents/call.py 的 stream；
-  六期 #1488（审视建议 6）：按交付件复用 route.pick()，D5/D6/D7 方案与制度类走方案与制度设计（已有同样授权，另有依据查询、
+  六期 #1488（审视建议 6）：按交付件复用 route.pick()，D5/D6 方案与制度类走方案与制度设计（总成 v3.2 第 2.9 节；D7 路线图走报告与客户沟通）（已有同样授权，另有依据查询、
   映射与制度母版），其余维持报告与客户沟通；目标 Agent 未就绪时退回报告与客户沟通；
 - 自动上下文：交付件编号与标题、章节标题、编辑中的正文（前端传，未保存的也算；不传取当前版本）、选中的文字；
   提问前按问题检索知识库（knowledge.retrieve，经工具层），命中条目附进系统提示；
@@ -144,9 +144,14 @@ def build_message(d: Deliverable, s: DeliverableSection, mode: str, prompt: str,
     return "\n".join(lines)
 
 
+POLICY_DELIVERABLES = {"D5", "D6"}  # 总成 v3.2 第 2.9 节；D4、D7、D8 归报告与客户沟通
+
+
 def agent_for(db: Session, dcode: str) -> str:
-    """写稿助手用哪个 Agent：route.pick 选中方案与制度设计（D5/D6/D7 且就绪）就用它，其余报告与客户沟通。"""
-    return POLICY_AGENT if route.pick(db, dcode) == POLICY_AGENT else AGENT
+    """写稿助手用哪个 Agent：D5/D6 且 route.pick 选中方案与制度设计（就绪）就用它，其余报告与客户沟通。"""
+    if dcode in POLICY_DELIVERABLES and route.pick(db, dcode) == POLICY_AGENT:
+        return POLICY_AGENT
+    return AGENT
 
 
 def prepare(db: Session, user: User, project: Project, d: Deliverable, s: DeliverableSection, *, mode: str,

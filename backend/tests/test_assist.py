@@ -268,10 +268,10 @@ def test_options_mode_needs_selection_and_returns_choices(team, model):
 
 
 def test_agent_routed_by_deliverable():
-    """六期 #1488（审视建议 6）：复用 route.pick()，D5/D6/D7 方案与制度类走方案与制度设计，其余维持报告与客户沟通。"""
+    """六期 #1488：按总成 v3.2 第 2.9 节，D5、D6 走方案与制度设计；D4、D7、D8 等其余走报告与客户沟通。"""
     from app.project import assist
     want = {f"D{i}": "report-writer" for i in range(1, 9)} | {
-        "D5": "solution-policy-designer", "D6": "solution-policy-designer", "D7": "solution-policy-designer"}
+        "D5": "solution-policy-designer", "D6": "solution-policy-designer"}
     with SessionLocal() as db:
         assert {c: assist.agent_for(db, c) for c in want} == want
 
