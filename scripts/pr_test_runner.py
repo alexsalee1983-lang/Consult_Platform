@@ -48,6 +48,10 @@
                     “环境问题未测”、释放环境、只通知一次，不自动重派（#1294）
     RUNNER_STALL_MIN 卡死判定分钟数，默认 45：本单日志目录里所有文件超过这么久没有任何增长视为卡死，
                     整组停掉、释放环境、PR 评论并通知“环境问题未测”（#1294：gh 挂起 3 天占住槽位）
+    RUNNER_USAGE_CSV 每单记账文件，默认 $RUNNER_HOME/usage.csv；字段：时间,PR,环境,结论,是否起会话,调用次数,输入token,输出token,耗时秒。
+                    汇总：python3 pr_test_runner.py --usage-summary [YYYY-MM-DD]（按天聚合，不写日期给全部天），供每日静默汇总
+    RUNNER_STEP_TIMEOUT test-plan 每条命令最长秒数，默认 900
+    RUNNER_FLAKY_RETRY 失败自动重跑次数，默认 1（偶发判定）；0 关闭
     NOTIFY_CMD      发群通知的命令，消息作为最后一个参数追加；须“直接发群消息”而不是回复某条消息
 """
 from __future__ import annotations
@@ -96,6 +100,10 @@ GH_TIMEOUT = int(os.environ.get("RUNNER_GH_TIMEOUT", "120"))
 GH_RETRIES = int(os.environ.get("RUNNER_GH_RETRIES", "2"))
 GH_BACKOFF = float(os.environ.get("RUNNER_GH_BACKOFF", "5"))
 STALL_MIN = int(os.environ.get("RUNNER_STALL_MIN", "45"))
+USAGE_CSV = Path(os.environ.get("RUNNER_USAGE_CSV") or str(RUNNER_HOME / "usage.csv"))
+STEP_TIMEOUT = int(os.environ.get("RUNNER_STEP_TIMEOUT", "900"))
+FLAKY_RETRY = int(os.environ.get("RUNNER_FLAKY_RETRY", "1"))
+USAGE_FIELDS = ["时间", "PR", "环境", "结论", "是否起会话", "调用次数", "输入token", "输出token", "耗时秒"]
 
 PROMPT = """你是测试机上的测试助手，这是一次性会话：只测 PR #{pr}，测完即结束。
 环境 {env}：目录 {dir}，网页端口 {web}。日志目录 {logdir}。
@@ -118,6 +126,7 @@ PR 描述“怎么测”段（全文 {logdir}/howto.md，超长时下面只给�
 - 不改代码、不推送、不写数据库（只经平台接口和 app.cli）；需要清库、删数据卷先停下，评论里写明需要负责人决定。
 - 命令输出一律重定向到 {logdir}/ 下的文件，只用 tail -50 / grep 看；不用 tmux、screen、nohup、& 等后台方式。
 - 同一项试两次不达预期就记现象、测下一项；数据保护或冒烟失败如实写，不为通过而改动。
+- 禁止轮询：不 sleep 循环等待、不反复查状态；要等的事（CI、构建）由脚本命令自己等完，一次调用拿结论。
 - 上限：单次调用上下文超 {ctx_max} token 调度脚本直接结束本会话、开新会话只带 summary.md 接着测；
   单次工具输出不超过 {tool_max} 字符（先落文件再 tail / grep）。
 - 一单最多 {max_calls} 次模型调用（每次工具调用算一次），用完即被结束：先测最关键的项，每测完一项立即把结论追加进 summary.md，不要等最后一起写。
@@ -424,7 +433,7 @@ def run_agent(cmd: list[str], cwd: str, env: dict, out: Path, cap: int, max_call
 def agent_sessions(env: str, pr: int, head: str, logdir: Path, prompt: str) -> dict:
     """首个会话超限且 PR 仍待测试就换新会话接着测，最多 MAX_SESSIONS 个；用量写 usage.json。"""
     total = {"sessions": 0, "calls": 0, "max_ctx": 0, "avg_ctx": 0, "capped": False, "call_capped": False,
-             "tokens": 0, "token_capped": False}
+             "tokens": 0, "token_capped": False, "tin": 0, "tout": 0}
     ctx_sum = 0
     for n in range(1, MAX_SESSIONS + 1):
         text = prompt if n == 1 else continue_prompt(env, pr, head, logdir, n)
@@ -437,6 +446,9 @@ def agent_sessions(env: str, pr: int, head: str, logdir: Path, prompt: str) -> d
         out = logdir / f"agent{n}.jsonl"
         st = run_agent(cmd, ENVS[env]["dir"], agent_env(dict(os.environ)), out, CTX_MAX, max_calls=left)
         total["tokens"] += session_usage(out)
+        ti, to = usage_split(out)
+        total["tin"] += ti
+        total["tout"] += to
         total["sessions"] = n
         total["calls"] += st["calls"]
         total["max_ctx"] = max(total["max_ctx"], st["max_ctx"])
@@ -733,13 +745,187 @@ def down(env: str, pr: int) -> None:
                    env={**os.environ, "COMPOSE_PROJECT_NAME": f"cp{env.lower()}-pr{pr}"})
 
 
+# ---- Token 硬约束（负责人 2026-12-16）：记账、机读测试计划、失败分诊 ----
+PLAN_RE = re.compile(r"^[ \t]*```test-plan[^\n]*\n(.*?)\n[ \t]*```", re.S | re.M)
+EXPECT_RE = re.compile(r"^(exit\s+(-?\d+)|contains\s+(.+)|not-contains\s+(.+))$")
+# 环境问题特征：命中即不是代码的错，不重跑、不起会话
+ENV_ERR_RE = re.compile(
+    r"Cannot connect to the Docker daemon|no space left on device|Temporary failure in name resolution|"
+    r"Network is unreachable|TLS handshake timeout|toomanyrequests|i/o timeout|Could not resolve host|"
+    r"port is already allocated|address already in use|ENOSPC|Read timed out", re.I)
+
+
+def parse_test_plan(body: str) -> list[dict] | None:
+    """PR 描述里的 ```test-plan 块：每行 `命令 => 期望`，期望为 exit N / contains 文本 / not-contains 文本；
+    `#` 开头为注释。没有块、块为空或任何一行解析不了都返回 None（交给会话处理）。"""
+    m = PLAN_RE.search(body)
+    if not m:
+        return None
+    steps: list[dict] = []
+    for ln in m.group(1).splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        cmd, sep, exp = ln.rpartition("=>")
+        em = EXPECT_RE.match(exp.strip()) if sep else None
+        if not cmd.strip() or not em:
+            return None
+        if em.group(2) is not None:
+            steps.append({"cmd": cmd.strip(), "kind": "exit", "val": int(em.group(2))})
+        elif em.group(3) is not None:
+            steps.append({"cmd": cmd.strip(), "kind": "contains", "val": em.group(3).strip()})
+        else:
+            steps.append({"cmd": cmd.strip(), "kind": "not-contains", "val": em.group(4).strip()})
+    return steps or None
+
+
+def step_ok(step: dict, rc: int, out: str) -> bool:
+    if step["kind"] == "exit":
+        return rc == step["val"]
+    if step["kind"] == "contains":
+        return step["val"] in out
+    return step["val"] not in out
+
+
+def run_step(step: dict, cwd: str, env: dict | None = None) -> tuple[int, str]:
+    """跑一条命令，返回 (退出码, 输出)；超时返回 (124, 输出)。"""
+    try:
+        r = subprocess.run(step["cmd"], shell=True, cwd=cwd, capture_output=True, text=True, errors="replace",
+                           timeout=STEP_TIMEOUT, env=env)
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        got = e.stdout if isinstance(e.stdout, str) else (e.stdout or b"").decode("utf-8", "replace")
+        return 124, got
+
+
+def triage(step: dict, rc: int, out: str, rerun) -> tuple[str, str]:
+    """失败分诊，返回 (类别, 末尾 50 行)：通过 / 环境问题 / 偶发 / 真失败。
+    环境问题特征（或超时、被信号杀掉）不重跑；其余失败自动重跑 FLAKY_RETRY 次，重跑过了算偶发，仍败才是真失败。
+    rerun() 返回 (rc, out)。"""
+    tail = "\n".join(out.splitlines()[-50:])
+    if step_ok(step, rc, out):
+        return "通过", tail
+    if rc in (124, 137, 143) or rc < 0 or ENV_ERR_RE.search(out):
+        return "环境问题", tail
+    for _ in range(FLAKY_RETRY):
+        rc, out2 = rerun()
+        if step_ok(step, rc, out2):
+            return "偶发", tail
+        out = out2
+        if rc in (124, 137, 143) or rc < 0 or ENV_ERR_RE.search(out):
+            return "环境问题", "\n".join(out.splitlines()[-50:])
+    return "真失败", "\n".join(out.splitlines()[-50:])
+
+
+def run_plan(steps: list[dict], cwd: str, logdir: Path) -> tuple[str, str]:
+    """跑完整个测试计划，返回 (结论, summary 表格行文本)；结论：通过 / 不通过 / 环境问题未测。
+    某条环境问题就停（后面的没有意义）；真失败继续跑完，把失败尾 50 行写进 failed.txt。"""
+    rows, verdict, failed = [], "通过", []
+    for i, st in enumerate(steps, 1):
+        rc, out = run_step(st, cwd)
+        cls, tail = triage(st, rc, out, lambda st=st: run_step(st, cwd))
+        (logdir / f"plan{i}.log").write_text(out, encoding="utf-8")
+        mark = {"通过": "通过", "偶发": "通过", "环境问题": "未测", "真失败": "失败"}[cls]
+        note = {"偶发": "偶发失败，自动重跑后通过", "环境问题": "环境问题（见 plan 日志）",
+                "真失败": "重跑仍失败"}.get(cls, "")
+        rows.append(f"| P{i} | `{st['cmd'][:80]}` 期望 {st['kind']} {st['val']} | {mark} | {note} |")
+        if cls == "环境问题":
+            verdict = "环境问题未测"
+            break
+        if cls == "真失败":
+            verdict = "不通过"
+            failed.append(f"## P{i} {st['cmd']}\n{tail}")
+    if failed:
+        (logdir / "failed.txt").write_text("\n\n".join(failed), encoding="utf-8")
+    return verdict, "\n".join(rows)
+
+
+def usage_split(out: Path) -> tuple[int, int]:
+    """会话输出里最后一条 result 行的 (输入含缓存, 输出) token；读不到 (0, 0)。"""
+    try:
+        lines = out.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return 0, 0
+    for ln in reversed(lines):
+        ln = ln.strip()
+        if ln.startswith("{") and '"result"' in ln:
+            try:
+                obj = json.loads(ln)
+            except ValueError:
+                continue
+            u = obj.get("usage") if isinstance(obj, dict) and obj.get("type") == "result" else None
+            if isinstance(u, dict):
+                i = sum(u[k] for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
+                                       "prompt_tokens") if isinstance(u.get(k), int))
+                o = sum(u[k] for k in ("output_tokens", "completion_tokens") if isinstance(u.get(k), int))
+                return i, o
+    return 0, 0
+
+
+def record_usage(pr: int, env: str, verdict: str, session: bool, calls: int, tin: int, tout: int,
+                 secs: int, path: Path | None = None) -> None:
+    """每单追加一行到 usage.csv（首次写表头）。"""
+    import csv
+    path = path or USAGE_CSV
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = not path.exists() or path.stat().st_size == 0
+    with path.open("a", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        if new:
+            w.writerow(USAGE_FIELDS)
+        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), pr, env, verdict, "是" if session else "否",
+                    calls, tin, tout, secs])
+
+
+def usage_summary(path: Path | None = None, day: str = "") -> str:
+    """按天聚合 usage.csv：单数、起会话数、各结论数、调用次数、token、耗时；day 非空只看那一天。"""
+    import csv
+    path = path or USAGE_CSV
+    if not path.exists():
+        return "无记账数据"
+    agg: dict[str, dict] = {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            d = (r.get("时间") or "")[:10]
+            if not d or (day and d != day):
+                continue
+            a = agg.setdefault(d, {"n": 0, "sess": 0, "calls": 0, "in": 0, "out": 0, "secs": 0, "v": {}})
+            a["n"] += 1
+            a["sess"] += r.get("是否起会话") == "是"
+            for k, f in (("calls", "调用次数"), ("in", "输入token"), ("out", "输出token"), ("secs", "耗时秒")):
+                a[k] += int(r.get(f) or 0)
+            v = r.get("结论") or "?"
+            a["v"][v] = a["v"].get(v, 0) + 1
+    if not agg:
+        return "无记账数据"
+    lines = []
+    for d in sorted(agg):
+        a = agg[d]
+        vs = "、".join(f"{k}{n}" for k, n in sorted(a["v"].items()))
+        lines.append(f"{d}：{a['n']} 单（{vs}），起会话 {a['sess']} 单，调用 {a['calls']} 次，"
+                     f"输入 {a['in']} / 输出 {a['out']} token，耗时 {a['secs'] // 60} 分钟")
+    return "\n".join(lines)
+
+
+_RUN: dict = {}  # 本单 run_one 的记账暂存：verdict、session、calls、tin、tout
+
+
 def run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     """后台进程入口：任何异常（gh 超时 / 被杀等）都打 RESULT: 环境问题未测 后退出，不留挂起进程（#1294）。"""
+    t0 = time.time()
+    _RUN.clear()
     try:
-        return _run_one(env, pr, head, logdir)
+        rc = _run_one(env, pr, head, logdir)
     except Exception as e:  # noqa: BLE001
         print(f"RESULT: 环境问题未测 —— 调度脚本出错：{str(e)[:200]}", flush=True)
-        return 1
+        _RUN["verdict"] = "环境问题未测"
+        rc = 1
+    try:
+        record_usage(pr, env, _RUN.get("verdict", "?"), bool(_RUN.get("session")), _RUN.get("calls", 0),
+                     _RUN.get("tin", 0), _RUN.get("tout", 0), int(time.time() - t0))
+    except OSError as e:
+        print(f"记账失败：{e}", flush=True)
+    return rc
 
 
 def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
@@ -751,19 +937,42 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     rechecks = [latest] if latest else []
     if latest:
         (logdir / "recheck.md").write_text(latest, encoding="utf-8")
-    why = needs_session(body, bool(rechecks), latest)
+    plan = None if latest else parse_test_plan(body)  # 机读测试计划：解析得了就不起会话（0 token）
+    why = "" if plan else needs_session(body, bool(rechecks), latest)
     scope = dict(os.environ)
     if latest and RECHECK_ONLY:
         blocks = command_blocks(body)
         if blocks:
             scope["PR_CMD_ONLY"] = ",".join(str(i) for i in named_blocks(latest, blocks))
-    keep = "1" if why else os.environ.get("KEEP_UP", "0")
+    keep = "1" if (why or plan) else os.environ.get("KEEP_UP", "0")
     run_log = logdir / "run.log"
-    with run_log.open("w", encoding="utf-8") as fh:
-        subprocess.run(["bash", "scripts/pr_test.sh", str(pr), env, str(logdir)], cwd=cfg["dir"],
-                       stdout=fh, stderr=subprocess.STDOUT, env={**scope, "KEEP_UP": keep})
-    verdict = verdict_of(run_log.read_text(encoding="utf-8", errors="replace"))
+
+    def run_script() -> str:
+        with run_log.open("w", encoding="utf-8") as fh:
+            subprocess.run(["bash", "scripts/pr_test.sh", str(pr), env, str(logdir)], cwd=cfg["dir"],
+                           stdout=fh, stderr=subprocess.STDOUT, env={**scope, "KEEP_UP": keep})
+        return verdict_of(run_log.read_text(encoding="utf-8", errors="replace"))
+
     summary = logdir / "summary.md"
+    verdict = run_script()
+    flaky = ""
+    if verdict == "不通过" and FLAKY_RETRY > 0:  # 分诊：先自动重跑一次，过了算偶发，仍败才是真失败
+        first = verdict
+        verdict = run_script()
+        if verdict == "通过":
+            flaky = "首次失败、自动重跑后通过（偶发）"
+        print(f"失败分诊：首次 {first}，重跑 {verdict}", flush=True)
+    plan_rows = ""
+    if verdict == "通过" and plan:
+        verdict, plan_rows = run_plan(plan, cfg["dir"], logdir)
+        if summary.exists():
+            text = summary.read_text(encoding="utf-8")
+            text = text.replace("| | 人工核对项 | （待填） |", plan_rows + "\n| | 人工核对项 | （待填） |", 1)
+            summary.write_text(text.replace("## 测试结果：通过", f"## 测试结果：{verdict}", 1), encoding="utf-8")
+    if flaky and summary.exists():
+        summary.write_text(summary.read_text(encoding="utf-8").replace("\n- 冒烟测试", f"\n- 分诊：{flaky}\n- 冒烟测试", 1),
+                           encoding="utf-8")
+    _RUN["verdict"] = verdict
     if verdict == "环境问题未测":
         if keep == "1":
             down(env, pr)
@@ -772,6 +981,8 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
         print("RESULT: 环境问题未测 —— 见 summary（脚本判定，未起模型会话）", flush=True)
         return 0
     if verdict == "通过" and not why:
+        if keep == "1":
+            down(env, pr)
         summary.write_text(finalize_summary(summary.read_text(encoding="utf-8")), encoding="utf-8")
         comment_file(pr, summary)
         sh(["gh", "pr", "edit", str(pr), "--remove-label", "待测试", "--add-label", "测试通过"])
@@ -781,8 +992,11 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     before = summary.read_text(encoding="utf-8") if summary.exists() else ""
     print(f"起模型会话：{why or verdict}", flush=True)
     total: dict = {}
+    _RUN["session"] = True
     try:
         total = agent_sessions(env, pr, head, logdir, prompt)
+        _RUN.update(calls=total.get("calls", 0), tin=total.get("tin", 0), tout=total.get("tout", 0),
+                    verdict="调用额度用完" if total.get("call_capped") else verdict)
     finally:
         if keep == "1":
             down(env, pr)
@@ -795,6 +1009,9 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
 
 
 def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--usage-summary":
+        print(usage_summary(day=sys.argv[2] if len(sys.argv) > 2 else ""))
+        return 0
     if len(sys.argv) == 6 and sys.argv[1] == "--run-one":
         return run_one(sys.argv[2], int(sys.argv[3]), sys.argv[4], Path(sys.argv[5]))
     RUNNER_HOME.mkdir(parents=True, exist_ok=True)
