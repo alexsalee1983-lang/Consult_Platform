@@ -81,7 +81,8 @@ def _member_dup(row: AuditLog) -> bool:
 
 
 def _visible(row: AuditLog) -> bool:
-    return row.action not in _HIDDEN and row.action not in READ_ONLY and row.result not in _DROP_RESULTS         and not _member_dup(row)
+    return row.action not in _HIDDEN and row.action not in READ_ONLY and row.result not in _DROP_RESULTS \
+        and not _member_dup(row)
 
 
 def _detail(row: AuditLog) -> dict[str, Any]:
