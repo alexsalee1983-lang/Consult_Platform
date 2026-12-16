@@ -163,6 +163,7 @@ NAMES: dict[str, str] = {
     "profile.save": "保存个人设置",
     "facts.save": "修改项目全景", "project.gate0.release": "关口 0 放行",
     "project.statutory_hold": "法定底稿保留标注",
+    "project.import": "统一导入",   # 六期 A210（#1497）
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.facts": "读项目全景",   # 六期 A206（#1492）：工具名被审计名扫描收进，登记中文名
     "project.voice_add": "项目口径新增", "project.voice_update": "项目口径修改", "project.voice_delete": "项目口径删除",

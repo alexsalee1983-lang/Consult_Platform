@@ -82,12 +82,13 @@ def test_unnumbered_file_goes_to_unmatched_list(proj):
     from docx import Document
     doc = Document()
     doc.add_paragraph("2026-12-10 运维部访谈纪要：值班表按周排。")
-    r = _imp(c, code, tw._bytes(doc), "访谈纪要.docx")
+    data = tw._bytes(doc)   # 只序列化一次：docx 打包带时间戳，两次生成可能跨秒不同，批次哈希对不上
+    r = _imp(c, code, data, "访谈纪要.docx")
     assert r.status_code == 200
     out = r.json()
     assert out["status"] == "unmatched" and out["items"] == []
     assert {t["name"] for t in out["types"]} >= {"问卷回填", "访谈记录", "观察记录", "签回件", "资料", "材料编辑稿"}
-    assert _apply(c, code, out["batch"], tw._bytes(doc), ["s1"], name="访谈纪要.docx").status_code == 422
+    assert _apply(c, code, out["batch"], data, ["s1"], name="访谈纪要.docx").status_code == 422
 
 
 def test_foreign_project_export_refused_with_reason(proj):
