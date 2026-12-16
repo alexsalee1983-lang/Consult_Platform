@@ -41,7 +41,8 @@ const { default: SlidesPage } = await import("./SlidesPage.jsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; });
-const tab = (t) => [...el.querySelectorAll('[role="tab"]')].find((b) => b.textContent === t);
+// issue 1528 第 7 条：工作台外壳的页签带形态小字，按名称开头找
+const tab = (t) => [...el.querySelectorAll('[role="tab"]')].find((b) => b.textContent.startsWith(t));
 const btn = (t) => [...el.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (seg) => {
   el = document.body.appendChild(document.createElement("div"));
@@ -81,7 +82,7 @@ test("结项汇报材料：起草 → 人改 → 写入，导出结项汇报 PPT
   expect(calls[0]).toEqual(["draft", { audience: "分管副行长", minutes: 30, avoid: ["人员调整", "预算"] }]);
   await act(async () => { tab("预判问答").click(); });
   await act(async () => { type(el.querySelector('textarea[aria-label="答 1"]'), "约 200 人日 [M-01]"); });
-  await act(async () => { tab("材料").click(); });
+  await act(async () => { tab("结项 PPT").click(); });
   await act(async () => { btn("写入结项汇报").click(); });
   expect(calls[1][1]).toMatchObject({ conclusion: "先补牵头部门 [F-01]", qa: [{ q: "投入多少？", a: "约 200 人日 [M-01]" }] });
   expect(el.textContent).toContain("已写入结项汇报");
@@ -89,9 +90,9 @@ test("结项汇报材料：起草 → 人改 → 写入，导出结项汇报 PPT
   expect(calls).toContainEqual(["ppt", "BANK-A", "D8"]);
 });
 
-test("issue 1231 材料页两个页签“材料 / 预判问答”；中期汇报问答由 Agent 起草、可改、默认展开", async () => {
+test("issue 1528 中期材料换工作台外壳，页签按 v7；中期汇报问答由 Agent 起草、可改、默认展开", async () => {
   await render("n3-slides");
-  expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["工作台", "材料", "预判问答"]);
+  expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent.split(" ")[0])).toEqual(["事实清单", "事实确认表", "差距报告", "汇报", "预判问答"]);
   expect(el.querySelector("h1")).toBeNull();                            // 旧页头去掉
   await act(async () => { tab("预判问答").click(); });
   expect(tab("预判问答").getAttribute("aria-selected")).toBe("true");
@@ -101,7 +102,7 @@ test("issue 1231 材料页两个页签“材料 / 预判问答”；中期汇报
   expect(d.open).toBe(true);
   expect(d.querySelector("summary").textContent).toContain("这个结论能拿去给监管看吗");
   await act(async () => { btn("加一问").click(); });
-  expect(el.querySelectorAll("details").length).toBe(2);
+  expect(el.querySelectorAll('details[aria-label^="问答"]').length).toBe(2);   // 外壳的首次作业指导也是 details，不计
   expect(el.textContent).not.toMatch(/D[1-8]/);
 });
 
@@ -110,4 +111,18 @@ test("issue 1231 方案评审材料预判问答按 review 阶段起草", async (
   await act(async () => { tab("预判问答").click(); });
   await act(async () => { btn("Agent 起草预判问答").click(); });
   expect(calls).toContainEqual(["qa", "BANK-A", "review"]);
+});
+
+test("issue 1528 方案 / 结项材料换工作台外壳：页签按 v7，进页停在 PPT；其他页签搬入旧页面对应部分，定稿去来源交付件签字", async () => {
+  await render("n4-slides");
+  expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent.split(" ")[0])).toEqual(["取舍决策卡", "目标方案", "整改建议路线图", "制度包", "评审", "预判问答"]);
+  expect(tab("评审 PPT").getAttribute("aria-selected")).toBe("true");
+  await act(async () => { tab("目标方案").click(); });
+  expect(el.querySelector('[aria-label="工作台入口"]').textContent).toContain("目标方案");
+  act(() => root.unmount()); el.remove();
+  await render("n5-slides");
+  expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent.split(" ")[0])).toEqual(["结项", "交付件清单", "验收单", "预判问答"]);
+  await act(async () => { tab("交付件清单").click(); });
+  expect(el.querySelector('a[href="/project/BANK-A/docs"]')).not.toBeNull();
+  expect(el.textContent).not.toMatch(/D[1-8]/);
 });

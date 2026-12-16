@@ -158,10 +158,10 @@ export function ReviewPane({ tab, chain, hints, onBatchPass }) {
 
 export default function Workbench({
   title, tabs = [], state = "drafting", reopen = "version", baseline = false, guide = null,
-  members = [], depth = "standard", drafter = "", changeTo = "",
+  members = [], depth = "standard", drafter = "", changeTo = "", at = "",
   onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass,
 }) {
-  const [cur, setCur] = useState(0);
+  const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
   const [dlg, setDlg] = useState(null);
   const [q, setQ] = useSearchParams();
   const mine = q.get("mine") === "1";
