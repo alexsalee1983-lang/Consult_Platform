@@ -305,7 +305,8 @@ def adjust(db: Session, user: User, project: Project, summary: str, shift_days: 
         from . import requirements
         weeks = min(-(-end_shift_days // 7), requirements.MAX_WEEKS)
         co = requirements.register(db, user, project, f"计划调整超合同工期：{summary}", "time",
-                                   origin=f"调整计划 v{ver}", weeks=weeks)
+                                   origin=f"调整计划 v{ver}", weeks=weeks,
+                                   duration_days=min(end_shift_days, requirements.change_ledger.MAX_DURATION))
         co_id = co.id
     v = PlanVersion(project_id=project.id, version=ver, summary=summary, shift_days=shift_days,
                     end_shift_days=end_shift_days, client_meeting=client_meeting, over_contract=over,
