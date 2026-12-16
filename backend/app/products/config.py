@@ -55,11 +55,11 @@ class Deliverable:
     stage: str
     client_facing: bool
     outline: tuple[str, ...] = ()
-    review_profile: str = "full"     # 评审档案（A13）：full 全面 / light 只查红线和专项
+    review_profile: str = "full"     # 审阅级（#1489）：sign 签 / review 审 / glance 看 / exempt 免；旧名 full=签、light=审
     edit: str = "doc"                # 改法（五期 A55）：doc 文稿类可改稿、标人工定稿 / tool 工具类只读，改生成依据再生成
 
 
-REVIEW_PROFILES = ("full", "light")
+REVIEW_PROFILES = ("full", "light", "sign", "review", "glance", "exempt")
 EDIT_CLASSES = ("doc", "tool")
 
 
