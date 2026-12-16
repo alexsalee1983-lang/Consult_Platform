@@ -85,3 +85,96 @@ def test_usage_split(tmp_path: Path) -> None:
 
 def test_limits_have_defaults() -> None:
     assert R.MAX_CALLS > 0 and R.TOKEN_BUDGET > 0 and R.CTX_MAX > 0 and R.MAX_SESSIONS > 0
+
+
+# ---- DeepSeek / OpenAI 兼容 usage（2026-12-16 适配）----
+DS = {"prompt_tokens": 1000, "completion_tokens": 50, "prompt_cache_hit_tokens": 800, "prompt_cache_miss_tokens": 200}
+
+
+def test_norm_usage_deepseek_and_claude() -> None:
+    assert R.norm_usage(DS) == (1000, 50, 800, 200)
+    assert R.norm_usage({"prompt_tokens": 100, "completion_tokens": 5}) == (100, 5, 0, 100)
+    assert R.norm_usage({"input_tokens": 10, "cache_read_input_tokens": 90, "cache_creation_input_tokens": 5,
+                         "output_tokens": 3}) == (105, 3, 90, 15)
+    assert R.norm_usage({"prompt_tokens": None, "input_tokens": None}) is None
+    assert R.norm_usage("x") is None
+
+
+def test_context_of_deepseek_and_none_safe() -> None:
+    assert R.context_of(json.dumps({"usage": DS})) == 1000
+    assert R.context_of('{"usage":{"input_tokens":null,"cache_read_input_tokens":7}}') == 7
+
+
+def test_usage_detail_sums_per_call_without_double_counting(tmp_path: Path) -> None:
+    f = tmp_path / "a.jsonl"
+    f.write_text("\n".join(json.dumps(o) for o in [
+        {"id": "c1", "usage": DS}, {"id": "c1", "usage": DS}, {"id": "c2", "usage": DS}]) + "\n", encoding="utf-8")
+    assert R.usage_detail(f) == (2000, 100, 1600, 400)  # c1 重复行只算一次
+    assert R.session_usage(f) == 2100
+
+
+def test_usage_detail_prefers_final_summary_over_per_call(tmp_path: Path) -> None:
+    f = tmp_path / "b.jsonl"
+    f.write_text(json.dumps({"usage": DS}) + "\n{\n  \"meta\": {\"usage\": "
+                 + json.dumps({"prompt_tokens": 5000, "completion_tokens": 100, "prompt_cache_hit_tokens": 4000,
+                               "prompt_cache_miss_tokens": 1000}) + "}\n}\n", encoding="utf-8")
+    assert R.usage_detail(f) == (5000, 100, 4000, 1000)  # 取汇总，不叠加逐次
+
+
+def test_usage_csv_hit_rate(tmp_path: Path) -> None:
+    f = tmp_path / "u.csv"
+    R.record_usage(1, "A", "不通过", True, 10, 1000, 50, 60, path=f, hit=800, miss=200)
+    R.record_usage(2, "A", "通过", False, 0, 0, 0, 5, path=f)
+    assert "缓存命中token" in f.read_text(encoding="utf-8").splitlines()[0]
+    assert "命中率 80%" in R.usage_summary(path=f)
+
+
+def _fake_agent(tmp_path: Path, lines: list[str]) -> list[str]:
+    script = tmp_path / "agent.py"
+    script.write_text("import sys\nfor l in sys.argv[1:]:\n    print(l, flush=True)\n", encoding="utf-8")
+    return [sys.executable, str(script), *lines]
+
+
+def test_run_agent_caps_on_deepseek_calls(tmp_path: Path) -> None:
+    lines = [json.dumps({"usage": DS})] * 5
+    st = R.run_agent(_fake_agent(tmp_path, lines), str(tmp_path), {}, tmp_path / "o.jsonl", 30000, max_calls=3)
+    assert st["calls"] == 3 and st["call_capped"]
+    big = [json.dumps({"usage": {"prompt_tokens": 99999, "completion_tokens": 1}})]
+    st = R.run_agent(_fake_agent(tmp_path, big), str(tmp_path), {}, tmp_path / "o2.jsonl", 30000)
+    assert st["capped"]
+
+
+def test_run_agent_caps_by_calls_when_no_usage(tmp_path: Path) -> None:
+    lines = [json.dumps({"type": "assistant", "message": {"content": [{"type": "text"}]}})] * 6
+    st = R.run_agent(_fake_agent(tmp_path, lines), str(tmp_path), {}, tmp_path / "o.jsonl", 30000, max_calls=4)
+    assert st["calls"] == 4 and st["call_capped"] and st["ctx_calls"] == 0
+
+
+def test_stats_line_flags_missing_usage() -> None:
+    base = {"sessions": 1, "calls": 3, "avg_ctx": 0, "max_ctx": 0, "tokens": 0, "ctx_calls": 0, "hit": 0, "miss": 0}
+    assert "未读到用量" in R.stats_line(base)
+    ok = {**base, "tokens": 1050, "ctx_calls": 3, "hit": 800, "miss": 200}
+    line = R.stats_line(ok)
+    assert "未读到" not in line and "命中率 80%" in line
+
+
+def test_prompt_fixed_prefix_byte_identical() -> None:
+    def fmt(pr: int) -> str:
+        return R.PROMPT.format(pr=pr, env="B", dir=f"/d{pr}", web="8280", head=f"{pr:07d}", logdir=f"/l/{pr}",
+                               verdict="不通过", why=f"原因{pr}", up="已 down", howto=f"h{pr}", recheck="",
+                               failed=f"f{pr}", gh="gh", ctx_max=30000, tool_max=4000, max_calls=60)
+
+    a, b = fmt(1), fmt(2)
+    fixed = R.PROMPT_FIXED.format(gh="gh", ctx_max=30000, tool_max=4000, max_calls=60)
+    assert a.encode().startswith(fixed.encode()) and b.encode().startswith(fixed.encode())
+    assert a[:len(fixed)] == b[:len(fixed)]
+    assert a[len(fixed):] != b[len(fixed):]
+    for k in ("{pr}", "{head}", "{logdir}", "{dir}", "{env}", "{why}", "{failed}"):
+        assert k not in R.PROMPT_FIXED  # 固定前缀不含每单变量
+
+
+def test_build_prompt_prefix_stable_across_prs(tmp_path: Path) -> None:
+    p1 = R.build_prompt("A", 11, "aaaaaaa1", tmp_path, "不通过", "x", "0", "## 怎么测\nfoo", [])
+    p2 = R.build_prompt("B", 22, "bbbbbbb2", tmp_path, "通过", "y", "1", "## 怎么测\nbar", [])
+    fixed = R.PROMPT_FIXED.format(gh=R.GH, ctx_max=R.CTX_MAX, tool_max=R.TOOL_OUTPUT_MAX, max_calls=R.MAX_CALLS or "不限")
+    assert p1.startswith(fixed) and p2.startswith(fixed)
