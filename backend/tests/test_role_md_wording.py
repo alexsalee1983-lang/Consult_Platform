@@ -86,7 +86,7 @@ def test_research_interview_complements_and_cross_checks_materials():
     assert "| 与资料 / 问卷关系（对内） |" in outline and "只填两种：**互补**" in outline and "**印证**" in outline
     assert "与资料 / 问卷关系" in outline[outline.index("客户版提纲"):]   # 客户版去掉该内部列
     assert "控制项分配表" in outline and "主责角色" in outline and "印证来源" in outline
-    minutes = _section(text, "## 模式 D：访谈纪要整理（标准档）")
+    minutes = _section(text, "## 模式 D：访谈纪要整理（标准保护）")
     assert all(k in minutes for k in ("已印证", "仅访谈", "与资料不一致"))
     assert "- [ ] 每个问题都标了与资料 / 问卷的关系" in text
 

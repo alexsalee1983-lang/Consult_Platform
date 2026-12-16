@@ -29,8 +29,9 @@ def _meta() -> dict:
 
 def test_renamed_and_versioned_without_new_tools_or_write_scope():
     doc, meta = _doc(), _meta()
-    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7", "0.8"))
-    assert [registry.TOOL_NAMES[t] for t in doc.md_tools] == ["kb.search", "basis.lookup", "kb.stage_write", "deid.check"]
+    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7", "0.8", "0.9"))
+    assert [registry.TOOL_NAMES[t] for t in doc.md_tools] == ["kb.search", "basis.lookup", "kb.stage_write", "deid.check",
+                                                            "baseline.propose"]  # 0.9.0 #1485 只写升版候选（配置区）
     assert meta["knowledge_access"]["write"] == ["待入库区"]
     assert "读项目区" not in doc.md_tools and "project.read" not in {registry.TOOL_NAMES[t] for t in doc.md_tools}
 

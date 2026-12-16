@@ -7,6 +7,8 @@
   （降权不等审批）。同一账号同时只能有一张待审批的角色卡。批准时账号的角色与提卡时不同（中途被改过）→ 409，须重提。
 - **本体升版**：12 统一域复核全部关闭（含改名、驳回即增删域）时，平台出一张本体升版卡（发起人 platform），
   业务负责人批准后才记 kb.ontology_version、本体版本 +1；驳回则本次复核结论不升版。
+- **模板 / 产品基线升版候选**（#1485）：知识建设与萃取经 baseline.propose 起草“依据变了”“复盘沉淀”两类候选，
+  键名前缀 tpl:；批准只记“采纳”（审计），不自动改模板或产品基线，由知识管理员按版本流程落地；驳回即不采纳。
 - 审计只记账号、角色代码、版本号与计数，不记理由原文（只记长度）。
 """
 from __future__ import annotations
@@ -20,8 +22,8 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
 
-ROLE, ONTO = "role:", "onto:"
-PREFIXES = (ROLE, ONTO)
+ROLE, ONTO, TPL = "role:", "onto:", "tpl:"
+PREFIXES = (ROLE, ONTO, TPL)
 APPLIED, PENDING, REJECTED = "applied", "pending", "rejected"
 PLATFORM = "platform"
 
@@ -42,7 +44,7 @@ def kind_of(db: Session, version_id: int) -> str:
     i = _item(db, version_id)
     if i is None:
         return ""
-    return "role" if i.key.startswith(ROLE) else "onto" if i.key.startswith(ONTO) else ""
+    return next((k for k, p in (("role", ROLE), ("onto", ONTO), ("tpl", TPL)) if i.key.startswith(p)), "")
 
 
 def _new(db: Session, actor: str, reason: str, key: str, value: Any, old: Any) -> RuntimeConfigVersion:
@@ -123,6 +125,28 @@ def _apply_ontology(db: Session, actor: str, v: RuntimeConfigVersion, i: Runtime
     audit.record(db, actor=actor, action=ONTOLOGY_ACTION, result="ok", sig=i.key[len(ONTO):], approval=v.id, **d)
 
 
+# ---- 模板 / 产品基线升版候选（#1485） ----
+
+def propose_template(db: Session, actor: str, sig: str, detail: dict[str, Any]) -> tuple[RuntimeConfigVersion, bool]:
+    """出一张升版候选卡（待业务负责人审批）；同一指纹已有待审批卡时返回它（created=False）。"""
+    old = next((v for v, i in _pending(db, TPL) if i.key == TPL + sig), None)
+    if old is not None:
+        return old, False
+    draft = str(detail.get("draft") or "")
+    v = _new(db, actor, f"{detail.get('target')} 升版候选（{detail.get('trigger')} · {detail.get('kind')}）",
+             TPL + sig, detail, None)
+    audit.record(db, actor=actor, action="template.candidate_propose", result="queued", sig=sig, version=v.id,
+                 target=detail.get("target"), trigger=detail.get("trigger"), kind=detail.get("kind"),
+                 agent=detail.get("agent"), draft_length=len(draft))
+    return v, True
+
+
+def _apply_template(db: Session, actor: str, v: RuntimeConfigVersion, i: RuntimeConfigItem) -> None:
+    d = i.value or {}
+    audit.record(db, actor=actor, action="template.candidate_accept", result="ok", sig=i.key[len(TPL):],
+                 approval=v.id, target=d.get("target"), requested_by=v.requested_by)
+
+
 # ---- 卡片与审批 ----
 
 def card(db: Session, v: RuntimeConfigVersion) -> dict[str, Any]:
@@ -138,6 +162,10 @@ def card(db: Session, v: RuntimeConfigVersion) -> dict[str, Any]:
                 "items": [{"key": i.key, "label": f"{i.key[len(ROLE):]} 的系统角色", "value": names(i.value or []),
                            "old_value": names(i.old_value or []), "sensitive": True}]}
     d = i.value or {}
+    if i.key.startswith(TPL):
+        return {"kind": "template", "title": f"模板与产品基线升版候选（{d.get('trigger', '')}，只采纳不自动生效）",
+                "items": [{"key": i.key, "label": f"{d.get('target', '')} · {d.get('kind', '')}",
+                           "value": d.get("draft", ""), "old_value": "", "sensitive": False}]}
     return {"kind": "ontology", "title": "本体升版（统一域增删、本体大版本）",
             "items": [{"key": i.key, "label": "本体版本", "value": d.get("version"), "old_value": i.old_value or "",
                        "sensitive": True}]}
@@ -152,11 +180,13 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
         raise GateError(409, "该审批卡已处理")
     if v.requested_by == actor:
         raise GateError(403, "发起人不能审批自己提的改动，请由另一位业务负责人审批")
+    kind = kind_of(db, version_id)
     if approve:
-        (_apply_roles if i.key.startswith(ROLE) else _apply_ontology)(db, actor, v, i)
+        {"role": _apply_roles, "onto": _apply_ontology, "tpl": _apply_template}[kind](db, actor, v, i)
     v.status, v.decided_by, v.decided_at = (APPLIED if approve else REJECTED), actor, utcnow()
     db.commit()
     if not approve:
-        audit.record(db, actor=actor, action="user.roles_reject" if i.key.startswith(ROLE) else "kb.ontology_reject",
+        audit.record(db, actor=actor, action={"role": "user.roles_reject", "onto": "kb.ontology_reject",
+                                              "tpl": "template.candidate_reject"}[kind],
                      result="rejected", version=v.id, requested_by=v.requested_by)
     return v
