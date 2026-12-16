@@ -65,7 +65,8 @@ def test_tags_coexist_with_categories(proj):
     m = _open(member, code)
     item = next(i for i in m["items"] if i["category"] == "A")
     out = _tag(member, code, m["id"], item["id"], tags=["decision", "risk", "opinion", "action", "sensitive"])
-    assert out["category"] == "A" and set(out["tags"]) == {"decision", "risk", "opinion", "action", "sensitive"}
+    assert out["category"] == "A" and set(out["tag_keys"]) == {"decision", "risk", "opinion", "action", "sensitive"}
+    assert set(out["tags"]) == {"客户意见", "决定", "行动项", "风险", "敏感措辞"}          # A228 前端按中文名读
     assert {t["key"] for t in member.get(f"/api/projects/{code}/meetings/{m['id']}").json()["tag_names"]} >= {"risk"}
     _tag(member, code, m["id"], item["id"], 422, tags=["nope"])
     _tag(member, code, m["id"], item["id"], 422, tags=["risk"], dest="nowhere")
@@ -219,3 +220,55 @@ def test_non_member_404(proj):
         assert outsider.post(f"{base}/items/{n['id']}/done").status_code == 404
     finally:
         outsider.__exit__(None, None, None)
+
+
+def test_frontend_contract_a228(proj):
+    """A228 会议页（已合并）的约定：标签、去向按中文名收发；速记带标签；只改记为变更不清标签；
+    预览给 rows / submitted_at；提交可带每行改过的去向；会议带 reflow_at。"""
+    code, member, _, _ = proj
+    m = _open(member, code)
+    mid = m["id"]
+    r = member.post(f"/api/projects/{code}/meetings/{mid}/notes", json={"text": "客户要求周报改双周", "tags": ["客户意见"]})
+    assert r.status_code == 201, r.text
+    op = r.json()
+    assert op["tags"] == ["客户意见"] and op["tag_keys"] == ["opinion"]
+    risk = _note(member, code, mid, "机房搬迁窗口紧")
+    out = _tag(member, code, mid, risk["id"], tags=["风险"])
+    assert out["tags"] == ["风险"] and out["dest"] == ""
+    out = _tag(member, code, mid, risk["id"], as_change=True)          # 只带 as_change：标签保留
+    assert out["tags"] == ["风险"] and out["as_change"]
+    item = _note(member, code, mid, "接口人变更要同步风险")
+    _tag(member, code, mid, item["id"], tags=["决定"], dest="项目全景", dest_ref="risks.risks")
+
+    pv = member.get(f"/api/projects/{code}/meetings/{mid}/reflow").json()
+    rows = {r["id"]: r for r in pv["rows"]}
+    assert rows[op["id"]]["dest"] == "项目口径" and rows[op["id"]]["tags"] == ["客户意见"]
+    assert rows[op["id"]]["text"] == "客户要求周报改双周" and rows[op["id"]]["category"] == ""
+    assert rows[risk["id"]]["disp"] == "记为变更" and rows[item["id"]]["dest"] == "项目全景"
+    assert pv["submitted_at"] == ""
+
+    r = member.post(f"/api/projects/{code}/meetings/{mid}/reflow/commit",
+                    json={"rows": [{"id": op["id"], "dest": "只记入纪要"}, {"id": risk["id"], "dest": "变更登记册"}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["submitted_at"]
+    pid = _pid(code)
+    with SessionLocal() as db:
+        assert db.scalar(select(ProjectTerm).where(ProjectTerm.project_id == pid,
+                                                   ProjectTerm.name == "客户要求周报改双周")) is None
+        assert db.scalar(select(ChangeOrder).where(ChangeOrder.project_id == pid,
+                                                   ChangeOrder.request == "机房搬迁窗口紧")) is not None
+    assert member.get(f"/api/projects/{code}/meetings/{mid}").json()["reflow_at"]
+    assert member.post(f"/api/projects/{code}/meetings/{mid}/reflow/commit",
+                       json={"rows": [{"id": op["id"], "dest": "不存在"}]}).status_code == 409
+
+
+def test_commit_rows_unknown_dest_rejected(proj):
+    code, member, _, _ = proj
+    m = _open(member, code)
+    n = _note(member, code, m["id"], "需要补一份清单")
+    _tag(member, code, m["id"], n["id"], tags=["行动项"])
+    r = member.post(f"/api/projects/{code}/meetings/{m['id']}/reflow/commit",
+                    json={"rows": [{"id": n["id"], "dest": "不存在"}]})
+    assert r.status_code == 422
+    with SessionLocal() as db:
+        assert db.get(Meeting, m["id"]).reflowed_at is None

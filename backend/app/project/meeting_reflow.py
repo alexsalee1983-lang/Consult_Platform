@@ -2,9 +2,9 @@
 
 1. 速记标签（TAGS，可多选，与 A～G 类别正交）：客户意见 / 决定 / 行动项 / 风险 / 敏感措辞；会开着或会后、回流提交前都能改。
 2. 回流预览：每条打了标签或去向的条目给出默认去向（default_dest，程序规则）；顾问在预览里可改去向（dest）。
-   reflow.suggest 只作建议（#1492 合并后由前端另取，这里不调用）。去向 DESTS：全景字段（dest_ref = 字段键）/
+   reflow.suggest 只作建议（#1492 合并后由前端另取，这里不调用）。去向 DESTS（收发键或中文名，A228 前端用中文名）：项目全景（dest_ref = 字段键）/
    回收台账（dest_ref = 资料清单编号）/ 我的任务（行动项，owner、due_on）/ 变更登记册 / 项目口径 / 离线确认表；
-   空 = 只进纪要。“记为变更”（as_change）与去向并存，另登记一条变更。
+   只记入纪要（minutes，预览里显式改的）；空 = 未定、按规则。“记为变更”（as_change）与去向并存，另登记一条变更。
 3. 一键提交：单事务分发（任一条失败整体回滚，返回原因）；提交后只能追加更正（meetings.correct）。
    会上已确认（确认 / 改为…）的条目进全景记“已确认”，会上记录进全景记“待核”。
    全景字段改了的，按段落溯源 sources["facts"] 把引用它的已写段落标“需更新”（REASON），
@@ -28,8 +28,10 @@ from ..models import (ChangeOrder, Deliverable, DeliverableSection, MaterialRece
 from ..services import guard
 
 TAGS = {"opinion": "客户意见", "decision": "决定", "action": "行动项", "risk": "风险", "sensitive": "敏感措辞"}
-DESTS = {"facts": "全景字段", "ledger": "回收台账", "task": "我的任务", "change": "变更登记册", "voice": "项目口径",
-         "offline": "离线确认表"}
+DESTS = {"facts": "项目全景", "ledger": "回收台账", "task": "我的任务", "change": "变更登记册", "voice": "项目口径",
+         "offline": "离线确认表", "minutes": "只记入纪要"}
+MINUTES = "minutes"                       # 顾问在预览里改成“只记入纪要”：显式不分发（空 = 还没定，按规则给默认）
+DISP = {"confirm": "确认", "change": "改为", "pending": "待定"}     # A228 前端“记为”列；记为变更优先
 RISK_FACT = "risks.risks"                 # 风险默认进全景“风险假设 · 已知风险”
 REASON = "会议回流"                        # 段落“需更新”原因（stale_reason），我的任务汇总卡按它取
 ACTION = "meeting.reflow"
@@ -41,6 +43,21 @@ class ReflowError(ServiceError):
 
 def tags_of(i: MeetingItem) -> list[str]:
     return [t for t in (i.tag or "").split(",") if t]
+
+
+def norm_tags(tags: list[str]) -> list[str]:
+    """标签收键或中文名（A228 前端按中文名发），统一成键；未知的 422。"""
+    names = {v: k for k, v in TAGS.items()}
+    out = [names.get(t, t) for t in tags]
+    if bad := [t for t in out if t not in TAGS]:
+        raise ReflowError(422, f"速记标签只能是{'、'.join(TAGS.values())}（收到 {len(bad)} 个未知标签）")
+    return list(dict.fromkeys(out))
+
+
+def norm_dest(dest: str | None) -> str:
+    """去向收键或中文名，统一成键；空 = 未定。"""
+    d = (dest or "").strip()
+    return {v: k for k, v in DESTS.items()}.get(d, d)
 
 
 def text_of(i: MeetingItem) -> str:
@@ -91,7 +108,9 @@ def _is_member(db: Session, project: Project, username: str) -> bool:
 
 
 def item_extra(i: MeetingItem) -> dict[str, Any]:
-    return {"tags": tags_of(i), "dest": i.dest, "dest_ref": i.dest_ref, "as_change": bool(i.as_change),
+    """tags / dest 给中文名（A228 前端直接显示与比较），tag_keys / dest_key 给键。"""
+    return {"tags": [TAGS[t] for t in tags_of(i) if t in TAGS], "tag_keys": tags_of(i),
+            "dest": DESTS.get(i.dest, ""), "dest_key": i.dest, "dest_ref": i.dest_ref, "as_change": bool(i.as_change),
             "owner": i.owner, "due_on": i.due_on.isoformat() if i.due_on else None,
             "done_at": i.done_at.isoformat() if i.done_at else None}
 
@@ -113,8 +132,8 @@ def _validate_dest(project: Project, i: MeetingItem, dest: str, ref: str) -> Non
         raise ReflowError(422, "会上记录不进离线确认表，请改为其他去向")
 
 
-def set_tag(db: Session, user: User, project: Project, m: Meeting, iid: int, tags: list[str], dest: str | None,
-            dest_ref: str, as_change: bool, owner: str, due_on: date | None) -> MeetingItem:
+def set_tag(db: Session, user: User, project: Project, m: Meeting, iid: int, changes: dict[str, Any]) -> MeetingItem:
+    """改速记标签、去向、记为变更、行动项负责人与截止；changes 里没给的键保持原值（A228 只发 as_change 不清标签）。"""
     from .meetings import CORRECTION
 
     i = db.get(MeetingItem, iid)
@@ -122,13 +141,16 @@ def set_tag(db: Session, user: User, project: Project, m: Meeting, iid: int, tag
         raise ReflowError(404, "条目不存在")
     if m.reflowed_at is not None:
         raise ReflowError(409, "这次会议已回流，只能追加更正")
-    if bad := [t for t in tags if t not in TAGS]:
-        raise ReflowError(422, f"速记标签只能是{'、'.join(TAGS.values())}（收到 {len(bad)} 个未知标签）")
-    dest, dest_ref, owner = (dest or "").strip(), (dest_ref or "").strip(), (owner or "").strip()
+    tags = norm_tags(changes["tags"] or []) if "tags" in changes else tags_of(i)
+    dest = norm_dest(changes["dest"]) if "dest" in changes else i.dest
+    dest_ref = (changes.get("dest_ref") or "").strip() if "dest_ref" in changes else i.dest_ref
+    as_change = bool(changes["as_change"]) if "as_change" in changes else bool(i.as_change)
+    owner = (changes.get("owner") or "").strip() if "owner" in changes else i.owner
+    due_on: date | None = changes["due_on"] if "due_on" in changes else i.due_on
     _validate_dest(project, i, dest, dest_ref)
     if dest_ref and not dest:
         _validate_dest(project, i, "facts", dest_ref)          # 只给了字段键：按全景字段核对
-    if owner and not _is_member(db, project, owner):
+    if owner and "owner" in changes and not _is_member(db, project, owner):
         raise ReflowError(422, "行动项负责人须是项目成员")
     if tags or dest or as_change:
         check_text(project, text_of(i))
@@ -144,11 +166,19 @@ def set_tag(db: Session, user: User, project: Project, m: Meeting, iid: int, tag
 def preview(db: Session, project: Project, m: Meeting) -> dict[str, Any]:
     from .meetings import CATEGORIES, items
 
-    rows = []
+    from .meetings import NOTE
+
+    rows, ui = [], []
     for i in items(db, m):
         if not _in_scope(i):
             continue
         dest = default_dest(i)
+        note = i.category == NOTE
+        ui.append({"id": i.id, "text": i.value if note else i.label,
+                   "value": "" if note or i.result == "confirm" else (i.value or ""),
+                   "category": "" if note else i.category, "category_name": "" if note else CATEGORIES.get(i.category, ""),
+                   "disp": "记为变更" if i.as_change else ("" if note else DISP.get(i.result, "")),
+                   "tags": [TAGS[t] for t in tags_of(i) if t in TAGS], "dest": DESTS.get(dest, DESTS[MINUTES])})
         rows.append({"id": i.id, "category": i.category, "category_name": CATEGORIES.get(i.category, "会上记录"),
                      "label": i.label, "text": text_of(i), "result": i.result, "tags": tags_of(i),
                      "tag_names": [TAGS[t] for t in tags_of(i)], "dest": dest, "dest_name": DESTS.get(dest, "只进纪要"),
@@ -156,6 +186,7 @@ def preview(db: Session, project: Project, m: Meeting) -> dict[str, Any]:
                      "due_on": i.due_on.isoformat() if i.due_on else None, "suggested_dest": None})
     return {"meeting": m.id, "committed": m.reflowed_at is not None, "reflowed_by": m.reflowed_by,
             "reflowed_at": m.reflowed_at.isoformat() if m.reflowed_at else None, "items": rows,
+            "rows": ui, "submitted_at": m.reflowed_at.isoformat() if m.reflowed_at else "",   # A228 前端回流预览
             "tags": TAGS, "dests": DESTS}
 
 
@@ -239,7 +270,22 @@ def _mark_stale(db: Session, project: Project, keys: set[str]) -> int:
     return loops.on_upstream_change(db, project, REASON, targets) if targets else 0
 
 
-def commit(db: Session, user: User, project: Project, m: Meeting) -> dict[str, Any]:
+def _apply_overrides(rows: list[MeetingItem], overrides: list[dict[str, Any]] | None) -> None:
+    """预览里改过的去向（键或中文名）；只认本场在回流范围内的条目，其余忽略；未知去向 422。"""
+    by_id = {i.id: i for i in rows}
+    for o in overrides or []:
+        i = by_id.get(o.get("id"))                                     # type: ignore[arg-type]
+        if i is None or "dest" not in o:
+            continue
+        dest = norm_dest(o["dest"]) or MINUTES
+        if dest not in DESTS:
+            raise ReflowError(422, "去向只能是" + "、".join(DESTS.values()))
+        if dest != default_dest(i):
+            i.dest = dest
+
+
+def commit(db: Session, user: User, project: Project, m: Meeting,
+           overrides: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     from .meetings import items
 
     if m.reflowed_at is not None:
@@ -250,12 +296,13 @@ def commit(db: Session, user: User, project: Project, m: Meeting) -> dict[str, A
     counts = {k: 0 for k in DESTS}
     changed: set[str] = set()
     try:
+        _apply_overrides(rows, overrides)
         for i in rows:
             text = text_of(i).strip()
             check_text(project, text)
             dest = default_dest(i)
             _validate_dest(project, i, dest, _ref(i, dest))
-            if not text and (i.as_change or dest not in ("", "offline")):
+            if not text and (i.as_change or dest not in ("", "offline", MINUTES)):
                 raise ReflowError(422, f"条目“{i.label}”内容为空，补上或改去向后再提交")
             if dest == "facts":
                 changed.add(_to_facts(db, user, project, m, i, _ref(i, dest), text))

@@ -102,13 +102,12 @@ KINDS: dict[str, str] = {
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
-    "auth_signback": "授权书签回提醒",
+    "auth_signback": "授权书签回提醒",                 # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "meeting_action": "会议行动项",                     # 六期 A222：回流后的行动项给负责人，逾期冒泡（app/project/meeting_reflow.py）
     "meeting_reflow": "会议待回流",                     # 六期 A222：已确认、有打标条目、还没提交回流的会，给项目经理
     "reflow_stale": "需更新汇总",                       # 六期 A222：会议回流改了全景，按受影响文件给文件负责人一张汇总卡
     "meeting_return": "会后回流逾期",                   # issue 1342：会后固定回流材料过了截止未回流（app/project/meeting_returns.py）
     "retro_team": "复盘团队补充",                    # #1339：项目经理填了三问，成员各补一条（app/project/retro.py）
-    "manday_deviation": "人日偏差提醒",                # issue 1298：实际与计划人日差超过 0.5 天（app/project/plan_mandays.py）                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
     "quarter_review": "季度评审",                       # 六期 A175：给业务负责人（app/services/quarter_review.py）
@@ -131,14 +130,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "daily_report": "去看日报", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -189,7 +188,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material", "manday_deviation": "exception",
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
             "daily_report": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
@@ -1119,23 +1118,6 @@ def _src_meeting_reflow(c: Ctx) -> list[Task]:
     return tasks
 
 
-def _src_manday_deviation(c: Ctx) -> list[Task]:
-    db, codes, managed = c.db, c.codes, c.managed
-    tasks: list[Task] = []
-    today = date.today()
-    from .plan_mandays import deviation_projects               # issue 1298：人日偏差超过 0.5 天
-
-    for p, d in deviation_projects(db, managed, today):
-        code = codes[p.id]
-        tasks.append(Task(kind="manday_deviation", ref_id=p.id, project_code=code,
-                          link=f"/project/{code}/plan",          # issue 1333：甘特页“问题与风险”
-                          title=f"人日{d['word']}计划 {abs(d['deviation']):g} 天（截至 {d['week']}）",
-                          impact=1.0, situation=d["text"],
-                          impact_text="偏差大要么调整计划、要么登记变更，复盘的估算偏差也取这里",
-                          fields=[_field("actual", "实际人日", str(d["actual"])),
-                                  _field("planned", "计划人日", str(d["planned"]))]))
-    return tasks
-
 
 def _src_retro_team(c: Ctx) -> list[Task]:
     db, user, codes, managed = c.db, c.user, c.codes, c.managed
@@ -1582,7 +1564,6 @@ SOURCES: tuple[Source, ...] = (
     Source("meeting_return", _src_meeting_return, {"meeting_return"}, lambda c: bool(c.managed)),
     Source("meeting_reflow", _src_meeting_reflow, {"meeting_action", "meeting_reflow", "reflow_stale"},
            lambda c: bool(c.codes)),
-    Source("manday_deviation", _src_manday_deviation, {"manday_deviation"}, lambda c: bool(c.managed)),
     Source("retro_team", _src_retro_team, {"retro_team"}, lambda c: bool(c.codes)),
     Source("expert_review", _src_expert_review, {"expert_review"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
     Source("kb_review", _src_kb_review, {*CONTENT_KINDS, "kb_compliance"}, lambda c: bool(c.roles & rv.KNOWLEDGE_ROLES)),

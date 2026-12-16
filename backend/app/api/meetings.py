@@ -135,14 +135,19 @@ def set_return(code: str, mid: int, key: str, body: ReturnIn, db: Session = Depe
 
 class NoteIn(BaseModel):
     text: str = Field(max_length=svc.MAX_VALUE * 2)
+    tags: list[str] = Field(default_factory=list, max_length=5)     # 六期 A222：速记带标签（键或中文名）
 
 
 @router.post("/{code}/meetings/{mid}/notes", status_code=201)
 def note(code: str, mid: int, body: NoteIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """issue 1231：会上记录（项目成员，会开着时）。"""
     p, m = _meeting(db, code, mid, user)
+    tags = reflow_svc.norm_tags(body.tags)                    # 先核标签，免得记录落库了标签再 422
     try:
-        return svc.item_out(svc.note(db, user, p, m, body.text))
+        row = svc.note(db, user, p, m, body.text)
+        if tags:
+            row = reflow_svc.set_tag(db, user, p, m, row.id, {"tags": tags})
+        return svc.item_out(row)
     except svc.MeetingError as e:
         _raise(e)
 
@@ -196,12 +201,22 @@ def confirm(code: str, mid: int, db: Session = Depends(get_db), user: User = Dep
 # ---------- 六期 A222：速记标签与回流一键分发（规则见 app/project/meeting_reflow.py）----------
 
 class TagIn(BaseModel):
-    tags: list[str] = Field(default_factory=list, max_length=len(reflow_svc.TAGS))
+    """只改请求里给了的字段（A228 会上“记为变更”只发 as_change，不清标签）；标签、去向收键或中文名。"""
+    tags: list[str] | None = Field(default=None, max_length=len(reflow_svc.TAGS))
     dest: str | None = Field(default=None, max_length=16)
-    dest_ref: str = Field(default="", max_length=60)
-    as_change: bool = False
-    owner: str = Field(default="", max_length=64)
+    dest_ref: str | None = Field(default=None, max_length=60)
+    as_change: bool | None = None
+    owner: str | None = Field(default=None, max_length=64)
     due_on: date | None = None
+
+
+class ReflowRowIn(BaseModel):
+    id: int
+    dest: str = Field(default="", max_length=16)
+
+
+class CommitIn(BaseModel):
+    rows: list[ReflowRowIn] = Field(default_factory=list, max_length=500)   # 预览里改过的去向（可省）
 
 
 class DoneIn(BaseModel):
@@ -212,8 +227,7 @@ class DoneIn(BaseModel):
 def tag_item(code: str, mid: int, iid: int, body: TagIn, db: Session = Depends(get_db),
              user: User = Depends(current_user)) -> dict:
     p, m = _meeting(db, code, mid, user)
-    return svc.item_out(reflow_svc.set_tag(db, user, p, m, iid, body.tags, body.dest, body.dest_ref, body.as_change,
-                                           body.owner, body.due_on))
+    return svc.item_out(reflow_svc.set_tag(db, user, p, m, iid, body.model_dump(include=body.model_fields_set)))
 
 
 @router.post("/{code}/meetings/{mid}/items/{iid}/done")
@@ -230,9 +244,10 @@ def reflow_preview(code: str, mid: int, db: Session = Depends(get_db), user: Use
 
 
 @router.post("/{code}/meetings/{mid}/reflow/commit")
-def reflow_commit(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def reflow_commit(code: str, mid: int, body: CommitIn | None = None, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
     p, m = _meeting(db, code, mid, user)
-    return reflow_svc.commit(db, user, p, m)
+    return reflow_svc.commit(db, user, p, m, [r.model_dump() for r in body.rows] if body is not None else None)
 
 
 # ---------- 六期 A130：会后离线确认表、驻场日报（规则见 app/project/onsite_daily.py）----------

@@ -222,6 +222,7 @@ def meeting_out(db: Session, m: Meeting, with_items: bool = True) -> dict:
            "created_by": m.created_by, "created_at": m.created_at.isoformat() if m.created_at else None,
            "confirmed_by": m.confirmed_by, "confirmed_at": m.confirmed_at.isoformat() if m.confirmed_at else None,
            "reflowed_by": m.reflowed_by, "reflowed_at": m.reflowed_at.isoformat() if m.reflowed_at else None,
+           "reflow_at": m.reflowed_at.isoformat() if m.reflowed_at else "",          # A228 前端读这个键
            "tag_names": [{"key": k, "name": v} for k, v in meeting_reflow.TAGS.items()]}
     if with_items:
         from . import meeting_returns

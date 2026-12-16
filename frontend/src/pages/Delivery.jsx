@@ -1,5 +1,5 @@
 // 六期 A171 项目栏“项目管理”两页（设计基线 design/screens/54-全平台规划设计演示-v4.html，负责人 12-08 定）：
-// 交付管理 = 一页四页签（交付件 / 计划与人日 / 变更 / 异常处理），页签在面包屑下，路径末段定页签（docs / plan / change / exc）；
+// 交付管理 = 一页四页签（交付件 / 计划 / 变更 / 异常处理），页签在面包屑下，路径末段定页签（docs / plan / change / exc）；
 // 交付设置 = 团队与转交（主数据唯一维护处）/ 定制（只显示与默认不同的项）/ 对外格式，?tab= 定页签。
 // 各页签复用已有面板：交付件 = 交付件总表 + 资料台账（issue 1229），计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
 import { useCallback, useEffect, useState } from "react";
@@ -119,7 +119,7 @@ export function DeliveryManagePage({ code }) {
   const tab = manageTab(pathname);
   const [params] = useSearchParams();
   const dc = docTab(params.get("dc"));   // issue 1229：交付件 › 交付件总表 / 资料台账
-  const pn = planTab(params.get("pn"));   // issue 1229：计划与人日 › 主计划与周报 / 人日 / 客户侧安排
+  const pn = planTab(params.get("pn"));   // issue 1229：计划 › 主计划与周报 / 人日 / 客户侧安排
   const [planKey, setPlanKey] = useState(0);
   const { p, error, load } = useProject(code);
   const [dispute, setDispute] = useState(0);   // D15：页顶“记录结论异议”展开下面的表单
@@ -139,7 +139,7 @@ export function DeliveryManagePage({ code }) {
           {tab === "plan" && (
             <>
               <AdjustPlan code={code} edit={can(p, "manage")} onSaved={() => setPlanKey((n) => n + 1)} />
-              <Tabs label="计划与人日页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
+              <Tabs label="计划页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
               {pn === "gantt" && <><PmLine key={planKey} code={code} part="plan" /><ClientMeetings key={`m${planKey}`} code={code} /></>}
               {pn === "cust" && <ClientSide code={code} />}
             </>
