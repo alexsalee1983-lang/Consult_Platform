@@ -168,7 +168,8 @@ test("差异视图逐处列出新增与删去", async () => {
 
 test("页签切到版本与审批；组件无硬编码颜色", async () => {
   const src = readFileSync(join(process.cwd(), "src/components/CompanyTemplates.jsx"), "utf-8");
-  expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}|rgba?\(/);
+  // 去掉注释再查（注释里的 #985 等是工作项号，不是颜色）
+  expect(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   stub.companyTemplates = vi.fn(async () => ({ mode: "approve", storage: true, versions: V, locks: LOCKS }));
   cand("approve");
   const c = await render(<CompanyTemplates />);
