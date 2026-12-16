@@ -108,12 +108,12 @@ def export_docx(p: Project, t: dict, db: Session | None = None, actor: str = "")
         tbl.style = "Table Grid"
         for cell, h in zip(tbl.rows[0].cells, ("序号", "合同条目", "平台证据", "缺"), strict=True):
             cell.text = h
-        for i, r in enumerate(rows, 1):
+        for i, row in enumerate(rows, 1):
             cells = tbl.add_row().cells
             cells[0].text = str(i)
-            cells[1].text = r["text"]
-            cells[2].text = "；".join(r["evidence"]) or "—"
-            cells[3].text = "；".join(r["missing"]) or "无"
+            cells[1].text = row["text"]
+            cells[2].text = "；".join(row["evidence"]) or "—"
+            cells[3].text = "；".join(row["missing"]) or "无"
     doc.add_heading(r["sign_head"], level=2)
     doc.add_paragraph(r["sign_a"])
     doc.add_paragraph(r["sign_b"])
