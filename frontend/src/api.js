@@ -1076,6 +1076,9 @@ export const api = {
       { method: "PUT", body: JSON.stringify(body), headers: { "If-Match": String(revision) } }),
   factRevisions: (code, key) =>
     request(`/api/projects/${encodeURIComponent(code)}/facts/${encodeURIComponent(key)}/revisions`),
+  // 六期 工序 v2 关口 0（issue 1502）：清单、缺口去向与 A/B/C 预分类；放行只给项目经理
+  gate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0`),
+  releaseGate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0/release`, { method: "POST" }),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
