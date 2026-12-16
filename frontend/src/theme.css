@@ -903,3 +903,8 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
 .bd-a .kpi-v { color: var(--amber); }
 .w-spark { width: 110px; }
+/* 六期 工序 v2 6.1（issue 1499）：项目全景 12 栏栅格——主角环通栏，左目录 3 栏、中字段卡 6 栏、右栏 3 栏 */
+.fx12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.fx-hero { grid-column: span 12; } .fx-l { grid-column: span 3; } .fx-m { grid-column: span 6; } .fx-r { grid-column: span 3; }
+.fx-seg { cursor: pointer; }
+@media (max-width: 1100px) { .fx-l, .fx-m, .fx-r { grid-column: span 12; } }

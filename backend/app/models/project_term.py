@@ -19,6 +19,7 @@ class ProjectTerm(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     kind: Mapped[str] = mapped_column(String(8))              # term 术语 / number 关键数字
+    # 六期 A223：同表另存项目口径 opinion 客户意见 / avoid 敏感措辞（手工或会议回流，规则在 voice.py，整表重算不动）
     category: Mapped[str] = mapped_column(String(8))          # 部门 / 系统 / 简称；人数 / 金额 / 时限 / 数量
     name: Mapped[str] = mapped_column(String(64))             # 术语名或数字的说法（如“SOC 值班人员”）
     value: Mapped[str] = mapped_column(String(64), default="")   # 关键数字的值（如“6人”）；简称的全称

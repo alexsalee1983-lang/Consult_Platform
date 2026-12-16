@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import utcnow
 from ..models import Confirmation, Deliverable, Project, ProjectTerm, User
-from . import deliverables
+from . import deliverables, voice
 
 KIND = "一致性核对"
 SOURCES = ("D1", "D3")
@@ -31,6 +31,7 @@ MAX_CARDS = 5
 MAX_ROWS = 80                    # 交给 Agent 的条数上限
 STALE = "一致性核对：按术语表与关键数字表改正"
 SIMILAR = 0.75
+TABLE_KINDS = ("term", "number")   # 本模块管的两类；opinion、avoid 是项目口径，归 voice.py（A223）
 
 _DEPT = ("部", "中心", "处", "科", "室", "团队", "小组")
 _SYS = ("系统", "平台")
@@ -116,7 +117,8 @@ def extract(db: Session, project: Project) -> list[Row]:
 def build(db: Session, project: Project) -> list[ProjectTerm]:
     """整表重算（只在 D1、D3 有正文时有内容）。只 flush，调用方提交。"""
     rows = extract(db, project)
-    db.execute(delete(ProjectTerm).where(ProjectTerm.project_id == project.id))
+    db.execute(delete(ProjectTerm).where(ProjectTerm.project_id == project.id,   # 项目口径（A223）不在重算范围
+                                         ProjectTerm.kind.in_(TABLE_KINDS)))
     now = utcnow()
     for r in rows:
         db.add(ProjectTerm(project_id=project.id, kind=r.kind, category=r.category, name=r.name[:64],
@@ -126,17 +128,20 @@ def build(db: Session, project: Project) -> list[ProjectTerm]:
 
 
 def table(db: Session, project: Project) -> list[ProjectTerm]:
-    return list(db.scalars(select(ProjectTerm).where(ProjectTerm.project_id == project.id)
+    return list(db.scalars(select(ProjectTerm).where(ProjectTerm.project_id == project.id,
+                                                     ProjectTerm.kind.in_(TABLE_KINDS))
                            .order_by(ProjectTerm.kind.desc(), ProjectTerm.id)))
 
 
 def prompt_block(db: Session, project: Project, dcode: str | None = None) -> str:
-    """交给起草 Agent 的术语表与关键数字表（每次按 D1、D3 当前正文现算）；D1、D3 自己起草时不给。"""
+    """交给起草 Agent 的术语表与关键数字表（每次按 D1、D3 当前正文现算；D1、D3 自己起草时不给），
+    后接项目口径摘要（六期 A223，每份都给）。"""
+    tone = voice.prompt_block(db, project)
     if dcode in SOURCES:
-        return ""
+        return tone
     rows = extract(db, project)       # 只读，不在起草中途写库
     if not rows:
-        return ""
+        return tone
     terms = [r for r in rows if r.kind == "term"][:MAX_ROWS]
     nums = [r for r in rows if r.kind == "number"][:MAX_ROWS]
     lines = ["# 本项目术语表与关键数字表（从 D1 启动包、D3 事实清单自动建，起草时必须一致）",
@@ -145,7 +150,7 @@ def prompt_block(db: Session, project: Project, dcode: str | None = None) -> str
         lines.append("术语：" + "；".join(f"{r.name}（{r.category}{'，全称 ' + r.value if r.value else ''}）" for r in terms))
     if nums:
         lines.append("关键数字：" + "；".join(f"{r.name} {r.value}（{r.category}，来自 {r.source}）" for r in nums))
-    return "\n".join(lines)
+    return "\n".join(lines) + (f"\n\n{tone}" if tone else "")
 
 
 # ---- 签署前比对 ----

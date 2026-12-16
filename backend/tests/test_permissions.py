@@ -572,6 +572,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/profile", {"values": {}}), (404, 404, 403, 403, 403)),
+    # 项目全景（六期 工序 v2 5.1）：成员可看可填，非成员 404；If-Match、只读维度、机密级检测在 test_project_facts 里测
+    (("GET", "/api/projects/BANK-A/facts", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/facts/risks.risks/revisions", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/facts", None), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/facts/risks.risks", {"value": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/deliverables/batch-sign", {"items": [{"project": "GRID-B"}]}), (200, 200, 403, 403, 403)),
     # 驳回评审 Agent 的阻断（M3 ⑧）：评审不存在 404；非成员 404；驳回规则在 test_quality 里测
     (("POST", "/api/projects/BANK-A/deliverables/D7/reviews/999999/waivers", {"issue": 0, "reason": "理由"}),
@@ -1257,6 +1262,21 @@ def test_f2_confirmation_card_only_in_owner_my_tasks():
     assert cid not in mine(other)
     with logged_in_client(app, outsider) as c:
         assert c.get(f"/api/projects/{code}").status_code == 404
+
+
+def test_sanitizer_is_tool_internal_review_without_grants():
+    """六期 #1490（审视建议 8）：脱敏审查是去标识工具内的模型复查（入库第 3 步），不在 9 个里、名册外保留启用，
+    只经 agents/call.py 被 kb/deid_agent.py 调用，不授权任何工具（迁移 0108 收回未使用的 kb.stage_write）。"""
+    from app.agents import roster
+    from app.kb import deid_agent
+    from app.models import Agent, AgentToolGrant
+
+    assert deid_agent.AGENT == "sanitizer" and "sanitizer" not in roster.NINE_CODES
+    assert roster.TOOL_LAYER == {"sanitizer": "deid.check"}
+    with SessionLocal() as db:
+        agent = db.get(Agent, "sanitizer")
+        assert agent is not None and agent.enabled and agent.side == "knowledge"
+        assert list(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == "sanitizer"))) == []
 
 
 def test_config_zone_hard_rule_1485():
