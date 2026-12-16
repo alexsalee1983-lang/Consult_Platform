@@ -36,6 +36,7 @@ from .api import plan_mandays as plan_mandays_api   # issue 1229 计划与人日
 from .api import d4_midterm as d4_midterm_api   # 六期 A113 D4 工作页与中期汇报
 from .api import plan_d5d7 as plan_d5d7_api   # 六期 A115 目标方案与实施路线图
 from .api import profile as profile_api   # 五期 A56
+from .api import facts as facts_api   # 六期 工序 v2 项目全景
 from .api import deliverable_files as deliverable_files_api   # 五期 A61
 from .api import policy_pack as policy_pack_api   # 六期 A116 D6 制度包清单页
 from .api import rework as rework_api   # 四期 A35
@@ -204,6 +205,7 @@ app.include_router(plan_mandays_api.router)
 app.include_router(d4_midterm_api.router)
 app.include_router(plan_d5d7_api.router)
 app.include_router(profile_api.router)
+app.include_router(facts_api.router)
 app.include_router(deliverable_files_api.router)
 app.include_router(policy_pack_api.router)
 app.include_router(rework_api.router)
