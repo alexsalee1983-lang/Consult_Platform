@@ -405,6 +405,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/departments/retire"),
     ("GET", "/api/projects/BANK-A/gate0"),                     # 六期 工序 v2 关口 0（#1502）
     ("POST", "/api/projects/BANK-A/gate0/release"),
+    ("GET", "/api/projects/BANK-A/ontology-lock"),              # 本体版本锁定（#1584）
+    ("POST", "/api/projects/BANK-A/ontology-lock/decide"),
     ("GET", "/api/projects/BANK-A/gates"),                     # 统一三关口与合同映射（#1503）
     ("POST", "/api/projects/BANK-A/gates/1/release"),
     ("PUT", "/api/projects/BANK-A/gates/map"),

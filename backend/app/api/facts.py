@@ -11,6 +11,8 @@ GET /api/projects/{code}/gate0                         关口 0 清单、缺口�
 POST /api/projects/{code}/gate0/release                放行（只给本项目项目经理；清单未满足 422，已放行 409）
 GET  /api/projects/{code}/gates                        统一三关口（+ 映射出的可选关口）状态、合同映射清单、付款按关口（#1503）
 POST /api/projects/{code}/gates/{gid}/release          关口放行（项目经理；关口 ③ 放行即按验收单签字日期登记验收）
+GET  /api/projects/{code}/ontology-lock                锁定的本体版本、当前版本与升版影响清单（#1584）
+POST /api/projects/{code}/ontology-lock/decide         本体升版选升级 / 保持（只给本项目项目经理）
 PUT  /api/projects/{code}/gates/map                    手改一条合同映射（项目经理；带修订号，gate 为空恢复程序初值）
 规则见 app/project/facts.py。
 """
@@ -23,7 +25,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import facts as svc
-from ..project import gate0, gates, source_map
+from ..project import gate0, gates, ontology_lock, source_map
 
 router = APIRouter(prefix="/api/projects", tags=["facts"], dependencies=[Depends(require_business)])
 
@@ -89,6 +91,21 @@ def get_gate0(code: str, db: Session = Depends(get_db), user: User = Depends(cur
 @router.post("/{code}/gate0/release")
 def release_gate0(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return gate0.release(db, user, project_for_member(db, code, user))
+
+
+@router.get("/{code}/ontology-lock")
+def get_ontology_lock(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return ontology_lock.view(db, user, project_for_member(db, code, user))
+
+
+class OntologyDecideIn(BaseModel):
+    choice: str = Field(max_length=16)
+
+
+@router.post("/{code}/ontology-lock/decide")
+def decide_ontology_lock(code: str, body: OntologyDecideIn, db: Session = Depends(get_db),
+                         user: User = Depends(current_user)) -> dict:
+    return ontology_lock.decide(db, user, project_for_member(db, code, user), body.choice)
 
 
 class GateMapIn(BaseModel):
