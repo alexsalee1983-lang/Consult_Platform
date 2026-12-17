@@ -38,6 +38,7 @@ MODES = {"cascade": "级联", "stale": "需更新", "notify": "只提示", "keep
 OPEN_PACKS = ("issued", "sent")
 STALE_REASON = "项目全景改了"
 _SPLIT = re.compile(r"[｜|]")
+_ROLE_SPLIT = re.compile(r"[\s/／、,，;；｜|·()（）]+")
 _KICK_SPLIT = re.compile(r"[\n；;]+")
 _KICK_PAIR = re.compile(r"[：:｜|]")
 
@@ -116,19 +117,39 @@ def _schedule(db: Session, project: Project) -> InterviewSchedule | None:
     return db.scalar(select(InterviewSchedule).where(InterviewSchedule.project_id == project.id))
 
 
+def _strip_longer(text: str, name: str, names: list[str]) -> str:
+    """去掉包含本部门名的更长部门名（“内部审计部”之于“审计部”），免得子串误命中。"""
+    for other in sorted((n for n in names if n != name and name in n), key=len, reverse=True):
+        text = text.replace(other, " ")
+    return text
+
+
+def _names(db: Session, project: Project) -> list[str]:
+    return [d["name"] for d in departments(db, project)]
+
+
+def role_matches(role: str, name: str, names: list[str]) -> bool:
+    """角色按分隔符拆词，某个词以部门名开头才算这个部门（“审计部负责人”算，“内部审计部”不算）。"""
+    if not name:
+        return True
+    return any(w.startswith(name) for w in _ROLE_SPLIT.split(_strip_longer(role or "", name, names)))
+
+
 def _sessions(db: Session, project: Project, name: str = "") -> list[dict]:
-    row = _schedule(db, project)
-    return [s for s in (row.sessions if row else []) or [] if not name or name in str(s.get("role", ""))]
+    row, names = _schedule(db, project), _names(db, project)
+    return [s for s in (row.sessions if row else []) or [] if role_matches(str(s.get("role", "")), name, names)]
 
 
 def _packs(db: Session, project: Project, name: str = "") -> list[SelfEvalPack]:
     q = select(SelfEvalPack).where(SelfEvalPack.project_id == project.id, SelfEvalPack.status.in_(OPEN_PACKS))
-    return [p for p in db.scalars(q) if not name or name in (p.respondent_role or "")]
+    names = _names(db, project)
+    return [p for p in db.scalars(q) if role_matches(p.respondent_role or "", name, names)]
 
 
 def _answers(db: Session, project: Project, name: str) -> int:
+    names = _names(db, project)
     return sum(1 for r in db.scalars(select(SurveyAnswer.respondent_role).where(SurveyAnswer.project_id == project.id))
-               if name in (r or ""))
+               if role_matches(r or "", name, names))
 
 
 def _current_sections(db: Session, project: Project) -> list[tuple[DeliverableSection, SectionVersion]]:
@@ -149,9 +170,16 @@ def _sections_for_key(db: Session, project: Project, key: str) -> list[Deliverab
     return out
 
 
+def _body_mentions(body: str, name: str, names: list[str]) -> bool:
+    """正文提到部门：去掉更长部门名后仍含部门名，且前面不是“内部”这类修饰（未登记的更长名也不误命中）。"""
+    text = _strip_longer(body or "", name, names)
+    return any(not text[:m.start()].endswith(("内部", "外部")) for m in re.finditer(re.escape(name), text))
+
+
 def _sections_for_dept(db: Session, project: Project, name: str) -> list[DeliverableSection]:
+    names = _names(db, project)
     return [s for s, v in _current_sections(db, project)
-            if name in (v.body or "") or DEPT_KEY in (((v.sources or {}).get("facts") or {}) if isinstance(v.sources, dict) else {})]
+            if _body_mentions(v.body or "", name, names) or DEPT_KEY in (((v.sources or {}).get("facts") or {}) if isinstance(v.sources, dict) else {})]
 
 
 def _impact(kind: str, label: str, count: int, mode: str, text: str) -> dict[str, Any]:
@@ -229,11 +257,13 @@ def retire_department(db: Session, user: User, project: Project, name: str, revi
             today = utcnow().astimezone(TZ).date().isoformat()
             x["note"] = "｜".join(y for y in (x["note"], f"{RETIRED}（{today}）") if y)
     f = facts.field_of(project, DEPT_KEY)
-    assert f is not None
+    if f is None:
+        raise SourceMapError(422, "本项目的全景没有干系人字段")
     facts._write(db, user, project, f, row, _format(deps), row.status, "consultant", "停用部门")
     sch = _schedule(db, project)
-    if sch is not None and _sessions(db, project, name):
-        sch.sessions = [s for s in sch.sessions or [] if name not in str(s.get("role", ""))]
+    gone = _sessions(db, project, name)
+    if sch is not None and gone:
+        sch.sessions = [s for s in sch.sessions or [] if s not in gone]
         sch.rev = (sch.rev or 0) + 1
         sch.updated_by, sch.updated_at = user.username, utcnow()
         if sch.status != "draft":
