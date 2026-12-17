@@ -22,6 +22,7 @@ import DocBody from "../components/DocBody.jsx";
 import OutputMarks from "../components/OutputMarks.jsx";   // 六期 A197：Agent 产出统一标识
 import Timeline from "../components/Timeline.jsx";         // 六期 A197：对象动态时间线
 import { sectionMark, tocDot } from "../kbWritable.js";
+import UpdateBadge from "../components/UpdateBadge.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -41,6 +42,9 @@ import { delivTo } from "../cockpit/navTree.js";
 import { useDoneBack } from "../components/FromBack.jsx";
 import { fromOf } from "../fromBack.js";
 import { fmtTime } from "../localDate.js";
+
+// 总成 6.8 A3：“知识有更新 · 重写本章”给写稿助手的要求
+const KB_REWRITE_PROMPT = "本章用到的知识已补齐为可写，请按更新后的知识重写本章，保留来源标注，不臆造事实。";
 
 // A15：编辑器按需加载（旧文本框于六期 A193 下线）
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -238,6 +242,12 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     }
   }
 
+  // 总成 6.8 A3：知识补齐后让写稿助手按更新后的知识重写本章（进修改态、锁定全章、预填要求，结果由顾问比对后接受）
+  function rewriteForKb() {
+    setEdit({ body: s.body, note: "知识有更新，按更新后的知识重写", base: s.body });
+    setAskReq({ from: 0, to: s.body.length, text: s.body, prompt: KB_REWRITE_PROMPT, at: Date.now() });
+  }
+
   if (!s) return <Loading error={error} />;
   const isCurrent = s.version === s.current_version;
   const unresolved = s.sources?.unresolved || [];
@@ -251,6 +261,9 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           {s.version > 0 && !s.agent_code && docClass && <span className="u-chip c-g">人工定稿</span>}
           {s.version > 0 && s.agent_code && <OutputMarks marks={s.marks} />}
           {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
+          {mark?.updated && editable && isCurrent && !edit && s.version > 0 && (
+            <UpdateBadge label="知识有更新 · 重写本章" title="写本章时知识不能写或勉强，现在已补齐为可写" onClick={rewriteForKb} />
+          )}
           <div className="row">
             {s.versions.length > 1 && (
               <select className="sm" aria-label="版本" value={version ?? ""} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)}>

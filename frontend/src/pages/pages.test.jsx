@@ -915,6 +915,15 @@ test("写稿助手 A35②：选中一段给几种改法，一键选用替换原�
   expect(c.textContent).toContain("回退这次改写");
 });
 
+// ---- 六期 issue 1586（总成 6.8 A3）：“知识有更新 · 重写本章”带要求打开写稿助手 ----
+test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", async () => {
+  const { default: AssistPanel } = await import("../components/AssistPanel.jsx");
+  const body = "第 4 章正文。";
+  const c = await render(<AssistPanel code="BANK-A" dcode="D4" seq={4} getContext={() => body} getRange={() => null}
+    onInsert={() => {}} onReplace={() => true} request={{ from: 0, to: body.length, text: body, prompt: "按更新后的知识重写本章", at: 1 }} />);
+  expect(c.querySelector("textarea").value).toBe("按更新后的知识重写本章");
+});
+
 // ---- 四期 A32：合同要点卡（输入页） ----
 const { default: Intake, defaultState } = await import("../components/Intake.jsx");
 const INTAKE_FIELDS = [{ key: "goal", name: "目标", drives: "D1" }, { key: "payments", name: "付款节点", drives: "进度" }];
