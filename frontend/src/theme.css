@@ -910,3 +910,26 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .rec-i.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
 .notice-txt { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs-6); color: var(--tx2); border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 6px var(--sp-2); }
 @media (max-width: 900px) { .rec-grid { grid-template-columns: 1fr; } }
+
+/* 六期 E5（issue 1514）：调研准备 › 信息源地图（满宽，行高统一、列宽均分，超过 8 个部门横向滚动并冻结首列） */
+.mx-wrap { width: 100%; }
+.mx-sp { flex: 1; }
+.mx-seg { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-2); border: 1px solid var(--ln); border-radius: var(--r-1); background: transparent; color: var(--tx2); font-size: var(--fs-5); cursor: pointer; }
+.mx-seg.on { border-color: var(--tx2); color: var(--tx); background: var(--s2); }
+.tbl.mx { table-layout: fixed; width: 100%; }
+.tbl.mx.wide { min-width: 1100px; }
+.tbl.mx col.mx-c0 { width: 200px; }
+.tbl.mx th, .tbl.mx td { height: 64px; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
+.tbl.mx thead th { white-space: nowrap; text-align: center; }
+.tbl.mx thead th:first-child, .tbl.mx .mx-rh { position: sticky; left: 0; z-index: 1; background: var(--s1); text-align: left; }
+.tbl.mx .mx-rh { font-weight: var(--fw-m); color: var(--tx); white-space: normal; }
+.tbl.mx .mx-rh.bad { box-shadow: inset 2px 0 0 var(--crim); }
+.tbl.mx tr.na td, .tbl.mx .mx-rh.na { opacity: .55; }
+.mx-c { text-align: center; }
+.mx-c.lead { background: var(--ok-d); }
+.mx-c.witness { box-shadow: inset 0 0 0 1px var(--ok-d); }
+.mx-role { display: block; font-size: var(--fs-6); color: var(--tx2); }
+.mx-c.lead .mx-role { color: var(--ok); }
+.mx-way { display: block; color: var(--tx); letter-spacing: .1em; }
+.mx-warn { color: var(--crim); }
+.mx-why { width: 100%; min-height: 48px; margin: var(--sp-1) 0; background: var(--s2); color: var(--tx); border: 1px solid var(--ln2); border-radius: var(--r-1); font: inherit; font-size: var(--fs-5); }

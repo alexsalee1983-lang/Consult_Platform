@@ -124,5 +124,5 @@ export function stepName(seg, depth, sep = " › ") {
   }
   const t = DM_TABS.find(([s]) => s === seg);
   if (t) return `交付管理${sep}${t[1]}`;
-  return seg === "settings" ? "交付设置" : "";
+  return seg === "settings" ? "交付设置" : seg === "strict" ? "严格保护" : "";   // strict：六期 A220（只严格保护项目有）
 }
