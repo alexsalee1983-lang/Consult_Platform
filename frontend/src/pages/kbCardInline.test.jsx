@@ -94,3 +94,59 @@ test("批次合并：抽检批次走抽检接口", async () => {
   expect(stub.kbSamples).toHaveBeenCalledWith({ batch: "U1" });
   expect(c.textContent).toContain("还剩 2 条");
 });
+
+// issue 1586（总成 6.0 第 5 条）：卡内审阅视图
+const agent = (role, decision, comment = "") => ({ reviewer: "agent", review_role: role, decision, comment, findings: {}, created_at: "2026-12-17T00:00:00" });
+
+test("认可视图：条目、出处、知识审核 Agent 意见同卡展示，再认可或退回", async () => {
+  roles = ["knowledge_expert"];
+  stub.kbQueue = vi.fn(async () => ({ items: [{ id: 51, doc_id: "KB-P", title: "值班交接做法" }] }));
+  stub.kbVersion = vi.fn(async (id) => ({ id, status: "in_review", summary: "BANK-A 虚拟值班交接要点", body: "正文甲", source_detail: "公司内部制度改造", ref_document: "",
+    reviews: [agent("agent", "approve", "未见问题")], required_roles: ["content"], created_by: "seed", submitted_by: "seed" }));
+  const c = await render("/kb/card/batch?kind=kb_content&batch=I-TEST-2");
+  await act(async () => btn(c, "逐条审").click());
+  await tick();
+  const v = c.querySelector("[aria-label='认可视图']");
+  expect(v.textContent).toContain("BANK-A 虚拟值班交接要点");
+  expect(v.textContent).toContain("出处：公司内部制度改造");
+  expect(v.textContent).toContain("建议通过");
+  expect(v.textContent).toContain("未见问题");
+  expect(btn(c, "退回")).toBeTruthy();
+});
+
+test("抽检视图：左原文右 Agent 意见；没有 Agent 意见时提示自行判断", async () => {
+  roles = ["knowledge_expert"];
+  stub.kbSamples = vi.fn(async () => ({ items: [{ id: 61, doc_id: "KB-S", title: "条文甲", reviews: [] }] }));
+  stub.kbVersion = vi.fn(async (id) => ({ id, body: "第一条 原文", source_detail: "公开标准", reviews: [] }));
+  const c = await render("/kb/card/batch?kind=sample&batch=U2");
+  await act(async () => btn(c, "逐条审").click());
+  await tick();
+  expect(c.querySelector("[aria-label='原文']").textContent).toContain("第一条 原文");
+  expect(c.querySelector("[aria-label='Agent 意见']").textContent).toContain("自行判断");
+  expect(btn(c, "同意 Agent 意见")).toBeUndefined();
+});
+
+test("抽检批次：同意 Agent 意见只批 Agent 建议通过的，其余留给人", async () => {
+  roles = ["knowledge_expert"];
+  stub.kbSamples = vi.fn(async () => ({ items: [
+    { id: 71, doc_id: "KB-1", title: "甲", reviews: [agent("sample_agent", "approve")] },
+    { id: 72, doc_id: "KB-2", title: "乙", reviews: [agent("sample_agent", "reject")] },
+    { id: 73, doc_id: "KB-3", title: "丙", reviews: [agent("sample_agent", "approve")] }] }));
+  stub.kbSample = vi.fn(async () => ({}));
+  const c = await render("/kb/card/batch?kind=sample&batch=U3");
+  await act(async () => btn(c, "同意 Agent 意见（2 条）").click());
+  await tick();
+  expect(stub.kbSample.mock.calls).toEqual([[71, "pass", "同意 Agent 意见"], [73, "pass", "同意 Agent 意见"]]);
+  expect(c.textContent).toContain("还剩 1 条");
+  expect(btn(c, "同意 Agent 意见")).toBeUndefined();
+});
+
+test("抽检批次：全部是 Agent 建议通过的，一键批完回我的任务", async () => {
+  roles = ["knowledge_expert"];
+  stub.kbSamples = vi.fn(async () => ({ items: [{ id: 81, doc_id: "KB-9", title: "丁", reviews: [agent("sample_agent", "approve")] }] }));
+  stub.kbSample = vi.fn(async () => ({}));
+  const c = await render("/kb/card/batch?kind=sample&batch=U4");
+  await act(async () => btn(c, "同意 Agent 意见").click());
+  await tick();
+  expect(c.textContent).toContain("我的任务页 已收 1 张");
+});

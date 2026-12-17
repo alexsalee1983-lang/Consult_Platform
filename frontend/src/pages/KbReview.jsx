@@ -23,7 +23,7 @@ const AUTO_LABEL = { platform: "平台核验发布", agent: "Agent 审核后发�
 const CHECK_LABEL = { faithful: "忠于原文", no_addition: "不添加要求", citation_fit: "引用对得上", boundary: "资质边界",
   confidential: "无客户与机密信息", no_conflict: "不重复、不冲突", applicability: "适用条件清楚" };
 
-function Findings({ f }) {
+export function Findings({ f }) {
   const failed = Object.entries(f.checks || {}).filter(([, c]) => !c.pass);
   if (!failed.length && !(f.issues || []).length) return null;
   return (

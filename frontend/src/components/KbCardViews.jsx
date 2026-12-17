@@ -1,13 +1,13 @@
 // 六期 #1234 K2（总成 2.3 任务卡 → 卡内处理）：超期汇总、来源确认、批次合并三类卡在单卡处理页里办完，
 // 不再落到旧审批队列八页签。只显示编号、标题、计数与派给谁，不含检索原文和交付件正文。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, RUN_STATUS } from "../api.js";
 import { Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
 import PoolEntry from "./PoolEntry.jsx";
 import { Group } from "./SourceConfirm.jsx";
-import { ReviewActions, SampleActions } from "../pages/KbReview.jsx";
+import { Findings, ReviewActions, SampleActions } from "../pages/KbReview.jsx";
 
 // 加载、出错、空三态；load 变了就重取
 function useLoad(load) {
@@ -72,6 +72,59 @@ const BATCH_LOAD = {
 };
 const REVIEW = new Set(["kb_content", "kb_compliance"]);
 
+// 总成 6.0 第 5 条：卡内审阅视图。认可 = 条目 + 出处 + 知识审核 Agent 意见 + 认可 / 退回 + 一句理由；
+// 抽检 = 左原文、右 Agent 意见，下方通过 / 不通过 + 一句理由；同一张卡连续审，“同意 Agent 意见”可批量。
+const AGENT_ROLE = { review: "agent", sample: "sample_agent" };
+const AGENT_DECISION = { approve: ["c-g", "建议通过"], reject: ["c-r", "建议不通过"], flag: ["c-a", "存疑"] };
+export function agentOpinion(v, role) {
+  const rs = (v?.reviews || []).filter((r) => r.review_role === role);
+  return rs.length ? rs[rs.length - 1] : null;
+}
+
+function AgentOpinion({ r }) {
+  if (!r) return <div className="sub">知识审核 Agent 还没给意见，请按原文自行判断。</div>;
+  const [cls, label] = AGENT_DECISION[r.decision] || ["c-a", r.decision];
+  return (
+    <div className="col g6">
+      <div className="row"><span className={`u-chip ${cls}`}>{label}</span>{r.comment && <span className="sub">{r.comment}</span>}</div>
+      <Findings f={r.findings || {}} />
+    </div>
+  );
+}
+
+function Source({ v }) {
+  const ref = [v.ref_document, v.ref_code, v.ref_version && `版本 ${v.ref_version}`].filter(Boolean).join(" · ");
+  if (!v.source_detail && !ref) return <div className="sub">出处：未填</div>;
+  return <div className="sub">出处：{[v.source_detail, ref].filter(Boolean).join("；")}</div>;
+}
+
+function ReviewView({ v, onDone }) {
+  return (
+    <div className="col g8" aria-label="认可视图">
+      <div className="col g6">
+        <span className="cap">条目</span>
+        {v.summary && <div>{v.summary}</div>}
+        {v.body && <details><summary className="sub">看正文</summary><pre className="inp">{v.body}</pre></details>}
+        <Source v={v} />
+      </div>
+      <div className="col g6"><span className="cap">知识审核 Agent 意见</span><AgentOpinion r={agentOpinion(v, AGENT_ROLE.review)} /></div>
+      <ReviewActions v={v} onDone={onDone} />
+    </div>
+  );
+}
+
+function SampleView({ v, onDone }) {
+  return (
+    <div className="col g8" aria-label="抽检视图">
+      <div className="grid2">
+        <section className="col g6" aria-label="原文"><span className="cap">原文</span><Source v={v} /><pre className="inp">{v.body || "（无正文）"}</pre></section>
+        <section className="col g6" aria-label="Agent 意见"><span className="cap">Agent 意见</span><AgentOpinion r={agentOpinion(v, AGENT_ROLE.sample)} /></section>
+      </div>
+      <SampleActions v={v} onDone={onDone} />
+    </div>
+  );
+}
+
 function BatchRow({ row, kind, onDone }) {
   const [v, setV] = useState(null);
   const [open, setOpen] = useState(false);
@@ -80,20 +133,44 @@ function BatchRow({ row, kind, onDone }) {
     setOpen(!open);
     if (!open && !v) api.kbVersion(row.id).then(setV, setError);
   }
-  const Actions = REVIEW.has(kind) ? ReviewActions : SampleActions;
+  const View = REVIEW.has(kind) ? ReviewView : SampleView;
   return (
     <li className="col g6">
       <div className="sb">
         <span><span className="mono sub">{row.doc_id}</span> {row.title}</span>
         <button type="button" className="u-btn sm" aria-expanded={open} onClick={toggle}>{open ? "收起" : "逐条审"}</button>
       </div>
-      {open && (error ? <Loading error={error} /> : !v ? <Loading /> : (
-        <div className="col g6">
-          {v.source_detail && <div className="sub">来源：{v.source_detail}</div>}
-          <Actions v={v} onDone={() => onDone(row.id)} />
-        </div>
-      ))}
+      {open && (error ? <Loading error={error} /> : !v ? <Loading /> : <View v={v} onDone={() => onDone(row.id)} />)}
     </li>
+  );
+}
+
+// 抽检批次：Agent 建议通过的那几条，一键按 Agent 意见判通过；建议不通过、存疑、没意见的留给人逐条看
+function AgreeAgent({ rows, onDone }) {
+  const ok = rows.filter((r) => agentOpinion(r, AGENT_ROLE.sample)?.decision === "approve");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!ok.length) return null;
+  async function run() {
+    setBusy(true);
+    setError("");
+    try {
+      for (const r of ok) {
+        await api.kbSample(r.id, "pass", "同意 Agent 意见");
+        onDone(r.id);
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="row">
+      <button type="button" className="u-btn" disabled={busy} onClick={run}>同意 Agent 意见（{ok.length} 条）</button>
+      <span className="sub">只批 Agent 建议通过的；其余逐条看</span>
+      {error && <span className="err" role="alert">{error}</span>}
+    </div>
   );
 }
 
@@ -102,19 +179,22 @@ export function BatchView({ kind, batch, onAllDone }) {
   const load = useCallback(() => (BATCH_LOAD[kind] ? BATCH_LOAD[kind](batch) : Promise.resolve([])), [kind, batch]);
   const { data, error, run } = useLoad(load);
   const [done, setDone] = useState(() => new Set());
+  const left = useRef(null);
   if (!BATCH_LOAD[kind]) return <EmptyState title="没有这类批次卡">请从我的任务的卡片进入。</EmptyState>;
   if (error) return <Fail error={error} onRetry={run} />;
   if (data === null) return <Loading />;
   const rest = data.filter((r) => !done.has(r.id));
+  left.current = left.current ?? new Set(rest.map((r) => r.id));
   const finish = (id) => {
-    const left = rest.filter((r) => r.id !== id);
+    left.current.delete(id);
     setDone((s) => new Set(s).add(id));
-    if (!left.length) onAllDone();
+    if (!left.current.size) onAllDone();
   };
   if (!rest.length) return <EmptyState title="这一批已处理或已不在待办里">回我的任务看其他待办。</EmptyState>;
   return (
     <section className="pnl pad g8" aria-label={`批次 ${batch}`}>
       <div className="sb"><h2 className="h2">批次 <span className="mono">{batch}</span></h2><span className="sub">还剩 {rest.length} 条</span></div>
+      {kind === "sample" && <AgreeAgent rows={rest} onDone={finish} />}
       <ul className="lst">{rest.map((r) => <BatchRow key={r.id} row={r} kind={kind} onDone={finish} />)}</ul>
     </section>
   );
