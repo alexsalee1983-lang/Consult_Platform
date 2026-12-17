@@ -9,6 +9,7 @@ import { delivName } from "../delivNames.js";
 import Drawer from "../components/Drawer.jsx";
 import { precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
+import PlanAdjust from "../components/PlanAdjust.jsx";
 import { LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
@@ -169,6 +170,9 @@ export default function Overview({ code, focus }) {
         </div>
         <div className="sub mt6">灯随页面状态；点节点直达。会议日期、延期天数都从“计划”来，这里不另维护</div>
       </section>
+
+      {/* 六期 A217：进度泳道（基线虚影）与调整计划四步向导，计划层延期唯一入口 */}
+      <PlanAdjust code={p.code} />
 
       <section className="pnl pad mt8" aria-label="当前节点">
         <div className="row g8"><b>② 当前：{curNode[1]} · 会前准备</b>

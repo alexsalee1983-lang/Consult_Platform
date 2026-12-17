@@ -126,6 +126,8 @@ MATRIX = [
     (("PUT", "/api/expert-bench/profile", {"products": ["SOC"], "industries": []}),
                                                         (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/members", None),     (200, 404, 403, 403, 403)),
+    # 六期 A225：每人作业汇总，成员可看（不在本项目的人 404）、非成员 404（200 在 test_member_events_a225 里测）
+    (("GET", "/api/projects/BANK-A/members/nobody-a225/work", None), (404, 404, 403, 403, 403)),
     # 六期 A167：按字段可改矩阵，成员可看、非成员 404；立项后只读的字段项目经理改也 409（经变更登记）
     (("GET", "/api/projects/BANK-A/field-matrix", None), (200, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A", {"tier": "strict"}), (409, 404, 403, 403, 403)),
@@ -164,6 +166,10 @@ MATRIX = [
     (("POST", "/api/settings/templates/1/expert-ack", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
+    # A213：有新版角标成员可看、非成员 404；按新版重套仅本项目项目经理（member 即 BANK-A 项目经理，无可套项 200 不改数据）
+    (("GET", "/api/projects/BANK-A/templates/updates", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/templates/rebase", {}), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/templates/rebase", {}), (404, 404, 403, 403, 403)),
     # issue 1372：客户侧安排与对外格式字段，项目成员可看、非成员 404；改动仅本项目项目经理（member 即 BANK-A 项目经理）
     (("GET", "/api/projects/BANK-A/client-schedule", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/client-schedule/limit", {"hours": 4}), (404, 404, 403, 403, 403)),
@@ -511,6 +517,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/change-orders", {"request": "补访谈", "kind": "bad"}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/change-orders", {"request": "补访谈", "kind": "scope"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/change-orders/999999/export.docx", None), (404, 404, 403, 403, 403)),
+    # 六期 A227：对照合同基线——成员看不存在的条目 404，非成员 404
+    (("GET", "/api/projects/BANK-A/changes/999999/impact", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/changes/999999/impact", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
     # D3 事实清单客户确认（六期 A111）：成员可看可导入可处理，非成员 404；导出、导入、处理规则在 test_d3_client_confirm_a111 里测
@@ -585,6 +594,11 @@ MATRIX = [
     # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
+    # 统一三关口与合同映射（#1503）：成员可看，放行与改映射只给项目经理（非经理成员 403 在 test_gates 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/gates", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/gates", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gates/1/release", None), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/gates/map", {"entry": "a-0", "revision": 0}), (404, 404, 403, 403, 403)),
     (("POST", "/api/deliverables/batch-sign", {"items": [{"project": "GRID-B"}]}), (200, 200, 403, 403, 403)),
     # 驳回评审 Agent 的阻断（M3 ⑧）：评审不存在 404；非成员 404；驳回规则在 test_quality 里测
     (("POST", "/api/projects/BANK-A/deliverables/D7/reviews/999999/waivers", {"issue": 0, "reason": "理由"}),

@@ -6,8 +6,8 @@
    （复用 A79 勾选接口 closeout/acceptance，审计只记条目哈希）；验收标准条目照 A79 须项目经理逐条确认。
    缺什么逐条列在 missing，不判“合格”，不出具或暗示测评 / 认证结论。
 2. 验收单 Word export_docx()：对照表 + 双方签字栏，只读库内数据、不调模型；审计 acceptance.export 只记条数、缺证据数与哈希。
-3. 结项关口 gate()：验收单签字凭证（A42 sign-proofs kind=acceptance，文件不保存、只记状态与哈希）登记后 1 / 2；
-   数据处置确认书（A120，kind=disposal）留口子，登记后 2 / 2。消费方 A99 结项关口。
+3. 关口：统一三关口（#1503，app/project/gates.py）。对照表只带关口 ③“验收单签回”的简况；
+   原“结项关口两项”（验收单 + 处置确认书 n / 2）作废，处置确认书只是归档条件（disposal.py）。
 """
 from __future__ import annotations
 
@@ -20,9 +20,8 @@ from docx.shared import Pt
 from sqlalchemy.orm import Session
 
 from ..models import Deliverable, Project
-from . import client_ack, client_docs, closeout
+from . import client_ack, closeout, gates
 
-GATE_KINDS = ("acceptance", "disposal")          # 结项关口两份：验收单（A119）、数据处置确认书（A120）
 _DCODE = re.compile(r"\bD(\d{1,2})\b")
 
 
@@ -56,13 +55,6 @@ def task_keys(db: Session, p: Project) -> set[str]:
     return {closeout._accept_key(t) for t in _split(_card_value(db, p, "deliverables")) if not _refs(t, dels)}
 
 
-def gate(db: Session, p: Project) -> dict:
-    kinds = {x.kind for x in client_docs.list_proofs(db, p)}
-    got = {k: k in kinds for k in GATE_KINDS}
-    return {"done": sum(got.values()), "total": len(GATE_KINDS),
-            "acceptance_signed": got["acceptance"], "disposal_signed": got["disposal"]}
-
-
 def table(db: Session, p: Project) -> dict:
     dels = sorted(p.deliverables, key=lambda d: d.id)
     ticks = closeout.acceptance_ticks(db, p)
@@ -88,7 +80,7 @@ def table(db: Session, p: Project) -> dict:
     rows = [row(t, False) for t in _split(_card_value(db, p, "deliverables"))]
     crit = [row(t, True) for t in _split(_card_value(db, p, "acceptance"))]
     return {"deliverables": rows, "criteria": crit, "missing": sum(len(x["missing"]) for x in rows + crit),
-            "gate": gate(db, p), "proof_kind": "acceptance"}
+            "gate": gates.brief(db, p, "3"), "proof_kind": "acceptance"}
 
 
 def export_docx(p: Project, t: dict) -> bytes:

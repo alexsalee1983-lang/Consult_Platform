@@ -1,4 +1,4 @@
-// issue 1229（54-v4 交付管理 › 变更 / M6.change）：变更登记册一份表 + 三选一判定 + 累计人日对照合同人日图 + 就地记为变更。
+// issue 1229（54-v4 交付管理 › 变更 / M6.change）：变更登记册一份表 + 三选一判定 + 累计工期对照合同工期图 + 对照合同基线 + 就地记为变更（六期去人日）。
 // 接口打桩，只用虚拟客户 BANK-A。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,14 +21,14 @@ async function render() {
   return el;
 }
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-const SUMMARY = { counts: { draft: 1 }, contract_days: 96, days_effective: 0.5, days_pending: 6, baseline: 1, conclusion: "已生效变更累计 +0.5 人日",
-  series: [{ reg_code: "BG-01", date: "2027-01-05", days: 0.5, cum: 0.5 }] };
+const SUMMARY = { counts: { draft: 1 }, contract_duration: 116, duration_effective: 2, duration_pending: 10, baseline: 1,
+  conclusion: "已生效变更累计工期 +2 天", series: [{ reg_code: "BG-01", date: "2027-01-05", duration_days: 2, cum: 2 }] };
 const ITEMS = [
-  { id: 1, reg_code: "BG-01", request: "中期汇报提前一周", kind_name: "时间", origin: "启动会意见", source: "记为变更", days: 0.5, affects: [],
+  { id: 1, reg_code: "BG-01", request: "中期汇报提前一周", kind_name: "时间", origin: "启动会意见", source: "记为变更", impact: { duration_days: 2, deliverables: { add: [], remove: [] } }, affects: [],
     status: "effective", status_name: "已生效", verdict: "adjust", baseline_check: "合同未约定具体日期", verdict_name: "范围内调整", allowed_actions: [] },
-  { id: 2, reg_code: "BG-02", request: "新增数据安全考核办法", kind_name: "客户额外需求", origin: "风险部电话", source: "记为变更", days: 6, affects: ["D6"],
+  { id: 2, reg_code: "BG-02", request: "新增数据安全考核办法", kind_name: "客户额外需求", origin: "风险部电话", source: "记为变更", impact: { duration_days: 10, deliverables: { add: ["考核办法"], remove: [] } }, affects: ["D6"],
     commercial: true, baseline_check: "超出（范围基线 v1 不含）", status: "draft", status_name: "待项目经理确认", verdict: "", created_by: "u1", allowed_actions: ["clarify", "adjust", "formal", "confirm", "reject"] },
-  { id: 3, reg_code: "BG-03", request: "分行补 1 场访谈", kind_name: "范围", origin: "", source: "会议纪要", days: null, affects: [],
+  { id: 3, reg_code: "BG-03", request: "分行补 1 场访谈", kind_name: "范围", origin: "", source: "会议纪要", affects: [],
     status: "agreement", status_name: "待补充协议", verdict: "formal", verdict_name: "正式变更", allowed_actions: ["agreement_signed", "reject"] },
 ];
 const stubAll = (items = ITEMS) => {
@@ -44,7 +44,9 @@ test("登记册一份表（issue 1333 按 54-v4）：编号、内容、类型、
   expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "对照基线", "影响（Agent 评估）", "状态"]);
   const rows = [...t.querySelectorAll("tbody tr")];
   expect(rows[0].textContent).toContain("范围内调整");
-  expect(rows[1].textContent).toContain("+6 人日");
+  expect(rows[1].textContent).toContain("工期 +10 天");
+  expect(rows[1].textContent).toContain("新增 考核办法");
+  expect(c.textContent).not.toContain("人日");
   expect(rows[1].textContent).toContain("超出合同");
   expect(rows[1].textContent).toContain("建议：正式变更");
   expect(rows[1].textContent).toContain("待项目经理评估");
@@ -85,19 +87,19 @@ test("没有判定权的成员只看到“待项目经理判定”和原因；�
   expect(c.textContent).toContain("变更单（BG-03）");
 });
 
-test("累计人日对照合同人日：图 + 一句结论；没有合同人日时只给结论", async () => {
+test("累计工期对照合同工期：图 + 一句结论；没有合同工期时只给结论", async () => {
   stubAll();
   let c = await render();
-  const fig = c.querySelector('figure[aria-label="累计人日对照合同人日"]');
+  const fig = c.querySelector('figure[aria-label="累计工期对照合同工期"]');
   expect(fig.querySelector("svg")).toBeTruthy();
-  expect(fig.textContent).toContain("合同 96 人日");
-  expect(fig.querySelector("figcaption").textContent).toBe("合同 96 人日，已生效变更 +0.5 → 96.5 人日（+1%）；待判定和待签认的 +6 人日若都生效，到 102.5 人日");
-  expect(chartConclusion({ contract_days: 0, conclusion: "x" })).toBe("x");
+  expect(fig.textContent).toContain("合同 116 天");
+  expect(fig.querySelector("figcaption").textContent).toBe("合同工期 116 天，已生效变更 +2 → 118 天（+2%）；待判定和待签认的 +10 天若都生效，到 128 天");
+  expect(chartConclusion({ contract_duration: 0, conclusion: "x" })).toBe("x");
   act(() => root.unmount()); el.remove();
-  stub.changeOrders = async () => ({ items: [], summary: { ...SUMMARY, contract_days: 0 } });
+  stub.changeOrders = async () => ({ items: [], summary: { ...SUMMARY, contract_duration: 0 } });
   c = await render();
   expect(c.querySelector("figure")).toBeNull();
-  expect(c.textContent).toContain("已生效变更累计 +0.5 人日");
+  expect(c.textContent).toContain("已生效变更累计工期 +2 天");
   expect(c.textContent).toContain("变更登记册还是空的");
 });
 
@@ -120,6 +122,27 @@ test("页头“记为变更”就地开抽屉登记，登记后刷新登记册",
   expect(c.querySelector("dialog")).toBeNull();
   expect(c.textContent).toContain("已记为变更 BG-04");
   expect(n).toBe(2);
+});
+
+test("对照合同基线：抽屉里列合同基线 / 当前 / 变更后，改了的标出", async () => {
+  stubAll();
+  stub.changeImpact = async (code, id) => {
+    calls.push(["impact", code, id]);
+    return { locked: true, baseline_version: 1, conclusion: "工期 +10 天（合同 116 天）、新增交付件 1 项",
+      rows: [{ key: "schedule.period", label: "起止日", baseline: "2027-01-04 至 2027-04-30", current: "2027-01-04 至 2027-04-30",
+        after: "2027-01-04 至 2027-05-10", changed: true }] };
+  };
+  const c = await render();
+  const row = [...c.querySelectorAll('table[aria-label="变更登记表"] tbody tr')][1];
+  await act(async () => btn(row, "对照合同基线").click());
+  await tick();
+  expect(calls).toEqual([["impact", "BANK-A", 2]]);
+  const dlg = c.querySelector("dialog");
+  expect(dlg.getAttribute("aria-label")).toBe("对照合同基线 · BG-02");
+  const t = dlg.querySelector('table[aria-label="对照合同基线"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["项", "合同基线", "当前", "变更后"]);
+  expect(t.querySelector(".u-chip.c-a").textContent).toBe("2027-01-04 至 2027-05-10");
+  expect(dlg.textContent).toContain("工期 +10 天（合同 116 天）");
 });
 
 test("取数失败给重试", async () => {

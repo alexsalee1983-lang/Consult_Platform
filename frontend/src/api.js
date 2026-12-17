@@ -339,8 +339,14 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
   },
-  meetingNote: (code, mid, text) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
-    { method: "POST", body: JSON.stringify({ text }) }),   // issue 1231 会上记录
+  meetingNote: (code, mid, text, tag = "") => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
+    { method: "POST", body: JSON.stringify(tag ? { text, tags: [tag] } : { text }) }),   // issue 1231 会上记录；A228 速记带 5 标签之一
+  // 六期 A228（issue 1527）：会上记为变更 / 打标签（A222 meeting_items.tag、as_change）；回流预览与一键提交（单事务分发）
+  meetingItemTag: (code, mid, iid, body) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}/tag`,
+    { method: "POST", body: JSON.stringify(body) }),
+  meetingReflow: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow`),
+  meetingReflowCommit: (code, mid, rows) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow/commit`,
+    { method: "POST", body: JSON.stringify({ rows }) }),
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
   // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
@@ -401,6 +407,7 @@ export const api = {
   // 六期 A125 变更登记册：任意页“记为变更”（kind scope/extra/deliverable/days/time/staff）；正式变更出变更单 Word
   registerChange: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/change-orders`, { method: "POST", body: JSON.stringify(body) }),
+  changeImpact: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/changes/${id}/impact`),
   exportChangeOrder: (code, id) => download(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/export.docx`),
   revisionInstructions: (code) => request(`/api/projects/${encodeURIComponent(code)}/revision-instructions`),
   approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
@@ -641,6 +648,11 @@ export const api = {
   resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
   // 六期 A168：公司模板审批（规则与阈值 › 公司模板）与客户模板（设置 › 对外格式）
   companyTemplates: () => request("/api/settings/templates"),
+  // 六期 A218（#1511）：产品模板包（SOC、IRE v1），只读预览
+  templatePacks: () => request("/api/settings/template-packs"),
+  templatePack: (product) => request(`/api/settings/template-packs/${encodeURIComponent(product)}`),
+  templatePackFile: (product, key) =>
+    request(`/api/settings/template-packs/${encodeURIComponent(product)}/files/${encodeURIComponent(key)}`),
   uploadCompanyTemplate: (file, note) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -664,6 +676,8 @@ export const api = {
     return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
   },
   deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
+  templateUpdates: (code) => request(`/api/projects/${encodeURIComponent(code)}/templates/updates`),   // A213 有新版角标
+  rebaseTemplate: (code, dcode = "") => request(`/api/projects/${encodeURIComponent(code)}/templates/rebase`, { method: "POST", body: JSON.stringify({ code: dcode }) }),
   saveClientFormat: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/client-template/format`, { method: "PUT", body: JSON.stringify(body) }),   // issue 1372 / 1373：交付语言、联合署名、术语映射
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();
@@ -1079,6 +1093,11 @@ export const api = {
   // 六期 工序 v2 关口 0（issue 1502）：清单、缺口去向与 A/B/C 预分类；放行只给项目经理
   gate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0`),
   releaseGate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0/release`, { method: "POST" }),
+  // 六期 工序 v2 5.7（issue 1503）：统一三关口 + 合同映射（可选关口、付款按关口）；放行与改映射只给项目经理
+  gates: (code) => request(`/api/projects/${encodeURIComponent(code)}/gates`),
+  releaseGate: (code, gid) => request(`/api/projects/${encodeURIComponent(code)}/gates/${encodeURIComponent(gid)}/release`, { method: "POST" }),
+  setGateMap: (code, entry, gate, revision) => request(`/api/projects/${encodeURIComponent(code)}/gates/map`,
+    { method: "PUT", body: JSON.stringify({ entry, gate, revision }) }),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
@@ -1109,10 +1128,12 @@ export const api = {
   // 六期 A122 项目管理横线
   pm: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm`),
   // issue 1229：人日、调整计划、客户侧安排、D4/D5 约定签回日期与拒签
-  mandays: (code) => request(`/api/projects/${encodeURIComponent(code)}/mandays`),
-  saveManday: (code, week, days) => request(`/api/projects/${encodeURIComponent(code)}/mandays`, { method: "POST", body: JSON.stringify({ week, days }) }),
   planVersions: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`),
   adjustPlan: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`, { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A217：驾驶舱 › 进度泳道 › 调整计划四步向导（基线虚影、可能延期预警、两方案与影响预览、确认）
+  planAdjust: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust`),
+  planAdjustPreview: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust/preview`, { method: "POST", body: JSON.stringify(body) }),
+  planAdjustConfirm: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust/confirm`, { method: "POST", body: JSON.stringify(body) }),
   clientSchedule: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule`),
   applyClientSuggestion: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule/apply-suggestion`, { method: "POST" }),   // issue 1372 / 1373
   setSignoff: (code, dcode, body) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}`, { method: "POST", body: JSON.stringify(body) }),

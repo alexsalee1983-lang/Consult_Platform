@@ -14,6 +14,8 @@ import { LoadFail, Loading } from "./common.jsx";
 import OfflineConfirm from "./OfflineConfirm.jsx";
 import RelLink from "./RelLink.jsx";
 import StrictCards from "./StrictCards.jsx";
+import { MeetingPrep, MeetingRecorder, ReflowPreview, Revision, StageBar, StrictBar } from "./MeetingStages.jsx";
+import { phaseOf, planDate, revision, stagesOf } from "../meetingStages.js";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
 const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
@@ -168,19 +170,21 @@ function Notes({ name, notes, locked, onNote }) {
   );
 }
 
-function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra }) {
+function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra, recorder }) {
   const [big, setBig] = useState(false);
   const [sub, setSub] = useState("ask");
-  const label = { ask: `请您确认（会上 ${t.total - t.pending} · 会后 ${t.pending}）`, ag: "议程投屏", rec: `会上记录 ${notes.length}` };
+  const label = { ask: `请您确认（会上 ${t.total - t.pending} · 会后 ${t.pending}）`, ag: "议程投屏", rec: `会上记录 ${notes.length}`, desk: "记录台" };
+  const subs = recorder ? [...LIVE_TABS, ["desk", "记录台"]] : LIVE_TABS;
   return (
     <>
       <div className="sub mb8">各场会同一骨架：请您确认（会上 / 会后打标）｜议程投屏｜会上记录</div>
       <div className="u-tabs mb12" role="group" aria-label="会议模式">
-        {LIVE_TABS.map(([k]) => (
+        {subs.map(([k]) => (
           <button key={k} type="button" aria-pressed={sub === k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{label[k]}</button>
         ))}
       </div>
       {sub === "ag" && <Agenda name={name} m={m} t={t} />}
+      {sub === "desk" && recorder}
       {sub === "rec" && <Notes name={name} notes={notes} locked={locked} onNote={onNote} />}
       {sub === "ask" && (
         <>
@@ -402,8 +406,10 @@ const generic = (kind) => ({
   generic: true,
   load: async (code) => {
     const { items } = await api.meetings(code);
-    const hit = items.filter((x) => x.kind === kind).sort((a, b) => b.id - a.id)[0];
-    return hit ? api.meeting(code, hit.id) : null;
+    const same = items.filter((x) => x.kind === kind).sort((a, b) => b.id - a.id);
+    if (!same.length) return null;
+    // A228：同类会第 2 次起标“第 N 次”，带上一次的 id 出修订对照
+    return { ...(await api.meeting(code, same[0].id)), round: same.length, prev_id: same[1]?.id || null };
   },
   open: async (code) => { const r = await api.openMeeting(code, kind); return r.items ? r : api.meeting(code, r.id); },
   mark: (code, m, it, result, value) => api.markMeetingItem(code, m.id, it.id, result, value),
@@ -464,13 +470,22 @@ function AddOpinion({ onAdd, targets = [] }) {
   );
 }
 
-export default function MeetingTabs({ code, kind, title, onChanged, src: given, strict = false }) {
+export default function MeetingTabs({ code, kind, title, onChanged, src: given, strict = false, light = false }) {
   const [src] = useState(() => given || generic(kind));
   const [m, setM] = useState(undefined);       // undefined 加载中，null 还没开会
   // A188（N-01）：页签进地址 ?tab=（切页签 push，同 useTab），任务卡“会后回流逾期”直达 ?tab=back
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "live";
+  const asked = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "";
+  // A228：通用会议一页三段（会前 / 会上 / 会后），按会议时间自动切段，?stage= 可回看；月度例会轻量只有议题与回流
+  const [date, setDate] = useState(null);
+  const [prev, setPrev] = useState(null);
+  const stages = stagesOf(light);
+  const autoStage = m === undefined ? "" : phaseOf({ m, date, light });
+  const pickedStage = stages.some(([k]) => k === params.get("stage")) ? params.get("stage") : "";
+  const stage = pickedStage || (asked && m ? (asked === "live" ? "live" : "post") : autoStage);
+  const tab = asked || "live";
   const setTab = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("tab", k); return n; });
+  const setStage = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("stage", k); n.delete("tab"); return n; });
   const [pv, setPv] = useState(null);
   const [err, setErr] = useState("");
   const load = useCallback(async () => {
@@ -478,6 +493,13 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
   }, [code, src]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
+    if (!src.generic || !api.clientMeetings) return;
+    api.clientMeetings(code).then((r) => setDate(planDate(r?.items || r || [], title || ""))).catch(() => {});   // 可忽略：取不到会期按会议状态切段
+  }, [code, title, src]);
+  useEffect(() => {
+    if (!m?.prev_id) return;
+    api.meeting(code, m.prev_id).then(setPrev).catch(() => {});   // 可忽略：取不到上一次只是不出修订对照
+  }, [code, m?.prev_id]);  useEffect(() => {
     if (!m || (tab !== "back" && tab !== "op")) return;
     src.load(code).then((r) => r && setM({ ...r })).catch(() => {});   // 可忽略：切页签时顺带刷新，已有数据仍在；真正的失败由下一行预览报错
     src.preview(code, m).then(setPv).catch((e) => setErr(e.message || "预览失败"));
@@ -504,13 +526,26 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       return true;
     } catch (e) { setErr(e.message || "更正失败"); return false; }
   };
-  const onNote = async (text) => {
+  const onNote = async (text, tag = "") => {
     setErr("");
     try {
-      const r = await api.meetingNote(code, m.id, text);
+      const r = await api.meetingNote(code, m.id, text, tag);
       setM((cur) => ({ ...cur, items: [...cur.items, r] }));
       return true;
     } catch (e) { setErr(e.message || "记录失败"); return false; }
+  };
+  const onTag = async (it, body) => {
+    setErr("");
+    try {
+      const r = await api.meetingItemTag(code, m.id, it.id, body);
+      setM((cur) => ({ ...cur, items: cur.items.map((x) => (x.id === it.id ? { ...x, ...body, ...(r?.id ? r : {}) } : x)) }));
+      return true;
+    } catch (e) {
+      if (e.status !== 404) { setErr(e.message || "保存失败"); return false; }
+      // A222 未上线：先在本页记为变更，提交回流时一并带上
+      setM((cur) => ({ ...cur, items: cur.items.map((x) => (x.id === it.id ? { ...x, ...body } : x)) }));
+      return true;
+    }
   };
   const onAdd = async (text, target) => {
     setErr("");
@@ -528,6 +563,18 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
 
   const name = title || m?.kind_name || "会议";
   if (m === undefined) return err ? <LoadFail what={name} onRetry={() => { setErr(""); load(); }} /> : <Loading inline />;
+  const bar = src.generic && <StageBar stages={stages} cur={stage} now={autoStage} onPick={setStage} />;
+  if (src.generic && (m === null || stage === "pre")) {
+    return (
+      <section aria-label={`${name} · 会议`}>
+        <div className="row mb8"><b>{name}</b>{m?.round > 1 && <StatusChip tone="info">第 {m.round} 次</StatusChip>}</div>
+        {strict && <StrictBar />}
+        {bar}
+        {err && <div className="note-amber mb8">{err}</div>}
+        <MeetingPrep code={code} title={name} m={m} light={light} date={date} onStart={start} />
+      </section>
+    );
+  }
   if (m === null) {
     return (
       <EmptyState title={`还没有${name}`} action={<button type="button" className="u-btn pri" onClick={start}>开始会议</button>}>
@@ -547,7 +594,12 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       <div className="row mb8">
         <b>{name}</b>
         <StatusChip tone={locked ? "ok" : "meeting"}>{locked ? "已确认" : "回流中"}</StatusChip>
+        {m.round > 1 && <StatusChip tone="info">第 {m.round} 次</StatusChip>}
       </div>
+      {src.generic && strict && <StrictBar />}
+      {bar}
+      {src.generic && stage === "post" && <ReflowPreview code={code} m={m} onDone={onChanged} />}
+      {src.generic && stage === "post" && m.round > 1 && prev && <Revision round={m.round} rows={revision(prev.items || [], m.items)} />}
       <div className="u-tabs mb12" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
@@ -557,6 +609,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       </div>
       {err && <div className="note-amber mb8">{err}</div>}
       {tab === "live" && <Live name={name} m={base} t={t} notes={notes} locked={locked} onMark={onMark} onNote={src.generic ? onNote : null} choices={choices}
+        recorder={src.generic && <MeetingRecorder m={base} notes={notes} locked={locked} onMark={(it, d, v) => onMark(it, d, v)} onNote={onNote} onTag={onTag} />}
         extra={src === REVIEW && <AddOpinion onAdd={onAdd} targets={src.targets()} />} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} generic={!!src.generic} />}
       {tab === "back" && <Back code={code} m={base} all={m.items} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} onTab={setTab} onReload={load} />}

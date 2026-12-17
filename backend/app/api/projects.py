@@ -37,7 +37,7 @@ from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
-from ..project import health5, practice, retention
+from ..project import health5, member_events, practice, retention
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
 from ..project import rework
@@ -496,6 +496,16 @@ def list_members(code: str, db: Session = Depends(get_db), user: User = Depends(
     return _members(db, project_for_member(db, code, user))
 
 
+@router.get("/projects/{code}/members/{username}/work")
+def member_work(code: str, username: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A225：每人作业汇总（主问场次、起草章节、审阅签署）与成员事件；成员可看，非成员 404。"""
+    p = project_for_member(db, code, user)
+    got = member_events.work(db, p, username)
+    if got is None:
+        raise HTTPException(404, "该用户不在本项目")
+    return got
+
+
 @router.put("/projects/{code}/members/{username}", response_model=list[MemberOut])
 def put_member(code: str, username: str, body: MemberIn, db: Session = Depends(get_db),
                user: User = Depends(current_user)):
@@ -510,11 +520,18 @@ def put_member(code: str, username: str, body: MemberIn, db: Session = Depends(g
     if m is not None and m.project_role == PROJECT_MANAGER and body.project_role != PROJECT_MANAGER \
             and _managers(db, p) == 1:
         raise HTTPException(422, "项目至少要保留一名项目经理")
+    old_role = m.project_role if m is not None else ""
     if m is None:
         db.add(ProjectMember(project_id=p.id, user_id=target.id, project_role=body.project_role,
                              added_by=user.username))
-    else:
+        member_events.record(db, p, username, member_events.JOIN, user.username, to_role=body.project_role)
+    elif old_role != body.project_role:
         m.project_role = body.project_role
+        member_events.record(db, p, username, member_events.ROLE, user.username, from_role=old_role,
+                             to_role=body.project_role)
+    db.flush()
+    if old_role == PROJECT_MANAGER and body.project_role != PROJECT_MANAGER:   # A225：签署人换人，待签件重新确认
+        member_events.on_signer_left(db, user.username, p, username)
     db.commit()
     audit.record(db, actor=user.username, action="project.member", result="allowed", project_code=p.code,
                  target=username, project_role=body.project_role)
@@ -531,7 +548,12 @@ def delete_member(code: str, username: str, db: Session = Depends(get_db), user:
         raise HTTPException(404, "该用户不是本项目成员")
     if m.project_role == PROJECT_MANAGER and _managers(db, p) == 1:
         raise HTTPException(422, "项目至少要保留一名项目经理")
+    was_manager = m.project_role == PROJECT_MANAGER
     db.delete(m)
+    member_events.record(db, p, username, member_events.LEAVE, user.username, from_role=m.project_role)
+    db.flush()
+    if was_manager:                                   # A225：签署人换人，待签件重新确认
+        member_events.on_signer_left(db, user.username, p, username)
     db.commit()
     audit.record(db, actor=user.username, action="project.member_remove", result="allowed", project_code=p.code,
                  target=username)

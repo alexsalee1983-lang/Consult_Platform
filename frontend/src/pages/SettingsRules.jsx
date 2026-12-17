@@ -148,15 +148,85 @@ function Products() {
 
 // 交付规则：平台固定规则只读（改动走红线流程）；#1152 D35 默认保留期可由知识管理员提议，缩短是敏感项，
 // 出业务负责人审批卡，批准前旧值继续生效，批准后只对新立项生效（54-v4 sens54）
+// #1525 A226：默认签署链、公司级角色模板只读展示；任务超时等数值项同一套审批卡
 const DELIVERY = [
+  ["默认签署链", "起草 → 项目经理复核 → 知识专家审阅 → 签署；签署人从团队表取，换人后未签文件由新签署人重新确认", false],
+  ["公司级角色模板", "项目经理 · 顾问 · 技术顾问 · 签署人；项目内在 交付设置 › 团队与转交 维护", false],
   ["质量门", "签署前必过；勉强的段落只提示，不能写的段落要写理由", false],
   ["资质边界", "只出差距分析、符合性初判、整改建议", true],
   ["严格保护", "资料不出客户现场，只收客户书面同意后的去标识摘要卡", true],
   ["节点编号", "顾问界面不显示；导出件、审计、依据清单保留", false],
 ];
 
+const DELIVERY_NOTES = {
+  "delivery.task_timeout.remind_workdays": "确认卡、知识待办、萃取题未处理满这些工作日标“已提醒”",
+  "delivery.task_timeout.escalate_days": "未处理满这些天升级项目经理 / 业务负责人；须大于提醒工作日数",
+  "delivery.chase_interval_days": "催收函发出后这些天内不再自动拟下一封",
+  "delivery.onsite_daily_max": "访谈日程自动排时每天最多排这些场，日程冲突检查含客户排期上限",
+  "delivery.material_lead_workdays": "材料截止 = 会议日 − 这些工作日，随会议级联",
+  "delivery.delay_warn.deviation_pct": "计划偏差超过这个比例在驾驶舱预警",
+  "delivery.delay_warn.meeting_shift_days": "任一会议推后超过这些天在驾驶舱预警",
+};
+
+function DeliveryNumbers({ items, propose, onDone }) {
+  const [drafts, setDrafts] = useState({});
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const { values, errors } = changedValues(items, drafts);
+  const n = Object.keys(values).length;
+  const bad = errors[0] || (!n ? "没有改动" : !reason.trim() ? "必须填写理由" : "");
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.proposeRules(reason.trim(), values);
+      setMsg(`已提交 ${n} 项改动，已生成一张负责人审批卡，批准前旧值继续生效`);
+      setDrafts({});
+      setReason("");
+      await onDone();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!items.length) return null;
+  return (
+    <section className="pnl pad mt8" aria-label="交付规则数值项">
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>项</th><th>现值</th><th>说明</th>{propose && <th>改为</th>}</tr></thead>
+        <tbody>
+          {items.map((it) => (
+            <tr key={it.key}>
+              <td>{it.label}</td>
+              <td><b className="mono">{show(it.value)}</b>
+                <span className="sub"> · {it.since ? `自 ${it.since} 起` : `缺省 ${show(it.default)}`}</span></td>
+              <td className="sub">{DELIVERY_NOTES[it.key] || ""}</td>
+              {propose && <td><input className="inp mono w-90" aria-label={it.label} value={drafts[it.key] ?? ""}
+                onChange={(e) => setDrafts({ ...drafts, [it.key]: e.target.value })} /></td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      {propose && (
+        <div className="row g6 wrap mt8">
+          <input className="inp f1" aria-label="交付规则改动理由" placeholder="理由（必填，进审计只记长度和哈希）"
+            maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="u-btn sm" disabled={busy || !!bad} title={bad} onClick={save}>提交交付规则审批</button>
+        </div>
+      )}
+      {msg && <div className="note-amber" role="status">{msg}</div>}
+    </section>
+  );
+}
+
 function Delivery({ view, onDone }) {
   const ret = (view?.items || []).find((i) => i.key === "retention.default_months");
+  const numbers = (view?.items || []).filter((i) => i.group === "delivery" && i.key !== "retention.default_months"
+    && !i.key.startsWith("review_tier."));
   const [draft, setDraft] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -213,6 +283,7 @@ function Delivery({ view, onDone }) {
         </div>
       )}
       {msg && <div className="note-amber" role="status">{msg}</div>}
+      <DeliveryNumbers items={numbers} propose={!!view?.can_propose} onDone={onDone} />
       <TierDefaults view={view} onDone={onDone} />
     </section>
   );
