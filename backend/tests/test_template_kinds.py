@@ -153,11 +153,13 @@ def test_notice_builtin_text_unchanged_and_usage_counted(mem):  # noqa: F811
     km, lead = _c(("knowledge_admin",)), _c(("project_lead",))
     v = km.post("/api/settings/templates/kinds/notice", json={"sections": _sections("notice"), "note": "首版"}).json()
     lead.post(f"/api/settings/templates/{v['id']}/approve")
+    # 整套跑时库是共享的、内存存储每测重置，别的测试留下的审计可能引用同一版本号：按增量断言
+    base = km.get("/api/settings/templates/kinds").json()["usage"].get(str(v["id"]), 0)
     assert c.get(f"/api/projects/{code}/kickoff-pack/notice").status_code == 200
     assert c.get(f"/api/projects/{code}/kickoff-pack/notice").status_code == 200    # 同一项目只算一个
     versions = km.get("/api/settings/templates").json()["versions"]
-    assert next(x for x in versions if x["id"] == v["id"])["used_by"] == 1
-    assert km.get("/api/settings/templates/kinds").json()["usage"][str(v["id"])] == 1
+    assert next(x for x in versions if x["id"] == v["id"])["used_by"] == base + 1
+    assert km.get("/api/settings/templates/kinds").json()["usage"][str(v["id"])] == base + 1
     with SessionLocal() as db:
         a = db.scalars(select(AuditLog).where(AuditLog.action == "template.kind.use", AuditLog.project_code == code)
                        .order_by(AuditLog.id.desc())).first()
