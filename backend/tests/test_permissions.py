@@ -643,6 +643,8 @@ MATRIX = [
     (("POST", "/api/settings/rules", {"reason": "x", "values": {"reconcile.discovery.window_days": 60}}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/rules/rollback", {"reason": "x", "to_version": 0}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/rules/writable-default", {"reason": "x", "product": "SOC"}), (403, 403, 403, 403, 403)),
+    # A234（#1534）：全景字段清单提议只给知识管理员（201 / 422 在 test_facts_fieldlist 里测）
+    (("POST", "/api/settings/rules/fieldlist", {"reason": "x", "product": "SOC", "dimension": "client"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/settings/approvals", None),          (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/approvals/999999/approve", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/approvals/999999/reject", None), (403, 403, 403, 403, 403)),

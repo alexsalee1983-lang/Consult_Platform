@@ -97,6 +97,7 @@ PROTECTED = [
     ("POST", "/api/settings/rules"),
     ("POST", "/api/settings/rules/rollback"),
     ("POST", "/api/settings/rules/writable-default"),
+    ("POST", "/api/settings/rules/fieldlist"),
     ("GET", "/api/settings/approvals"),
     ("POST", "/api/settings/approvals/1/approve"),
     ("POST", "/api/settings/approvals/1/reject"),

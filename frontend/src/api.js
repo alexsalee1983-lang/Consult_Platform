@@ -780,6 +780,9 @@ export const api = {
     request("/api/settings/rules/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
   setWritableDefault: (reason, combo) =>
     request("/api/settings/rules/writable-default", { method: "POST", body: JSON.stringify({ reason, ...combo }) }),
+  // A234（#1534）：全景字段清单提议（产品 × 维度 + 理由），出负责人审批卡
+  proposeFieldList: (product, dimension, reason) =>
+    request("/api/settings/rules/fieldlist", { method: "POST", body: JSON.stringify({ product, dimension, reason }) }),
   approvals: () => request("/api/settings/approvals"),
   decideApproval: (id, approve) =>
     request(`/api/settings/approvals/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),

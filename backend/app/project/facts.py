@@ -102,6 +102,18 @@ def dimensions(project: Project | None = None) -> list[Dimension]:
                       d.client_side) for d in dims]
 
 
+def matrix(code: str) -> list[dict[str, Any]]:
+    """A234（#1534）：规则与阈值 › 产品与模块配置的“全景字段清单 · 产品 × 9 维度”（按 products 过滤，只读）。"""
+    code = code.upper()
+    if not _path().is_file():          # 自定义配置目录可以没有字段清单：不列矩阵
+        return []
+    out = []
+    for d in dimensions():
+        labels = [f.label for f in d.fields if not f.products or code in f.products]
+        out.append({"key": d.key, "name": d.name, "count": len(labels), "fields": labels, "readonly": d.readonly})
+    return out
+
+
 def field_of(project: Project, key: str) -> Field | None:
     return next((f for d in dimensions(project) for f in d.fields if f.key == key), None)
 
