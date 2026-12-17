@@ -4,7 +4,7 @@ GET  /api/settings/templates                    版本列表（知识管理员�
 POST /api/settings/templates                    上传新版本（multipart：file、note），仅知识管理员；锁定区缺则拒收
 GET  /api/settings/templates/{vid}/trial        试导出样张（虚拟数据）
 GET  /api/settings/templates/{vid}/compare      与当前生效版逐部位对比
-GET  /api/settings/templates/kinds              模板库五类文本模板（A214）：变量表、锁定区、生效版本、内置文本、各版本在用项目数
+GET  /api/settings/templates/kinds              模板库五类文本模板（A214）与离线记录表、PPT 母版、Word 样式（A233）：变量表、锁定区、生效版本、内置文本、各版本在用项目数
 POST /api/settings/templates/kinds/{kind}       登记某类新版（json：sections、note、clause_change），仅知识管理员；锁定区被改拒收，
                                                 授权与告知书、数据处置确认书条款改动须声明，业务负责人批准后才生效
 GET  /api/settings/templates/candidates         新版候选（A209：来源、涉及项目数、阶段），涉及项目多的排前
