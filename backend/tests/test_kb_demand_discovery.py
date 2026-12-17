@@ -33,7 +33,7 @@ def test_rules_discovery_params():
     assert (r.discovery_days, r.zero_hit_min, r.discovery_weekly_max) == (90, 3, 3)
     with pytest.raises(ValueError, match="discovery"):
         rc.parse_rules({"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-                                      "trusted_grades": {"依据": [], "方法": [], "实践": []},
+                                      "trusted_grades": {"依据": [], "方法": [], "实践": [], "样例": [], "行业参考": []},
                                       "discovery": {"zero_hit_min": 0}}})
 
 

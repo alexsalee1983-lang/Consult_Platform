@@ -367,6 +367,28 @@ def _drop_parts(lines: list[str]) -> list[str]:
     return out
 
 
+# #1617：新加坡 SSO 等在线法规库 PDF 的页眉页脚（版本说明、版次、页码、打印日期、网站名、版权）
+_SSO_FOOTER = re.compile(r"Informal Consolidation|Singapore Statutes Online|^\s*PDF created date|^\s*Printed on\b"
+                         r"|^\s*(?:©|\(c\)\s|Copyright\b)|^\s*\[?\d{4}\s+Ed\.\]?\s*$|^\s*\d{1,4}\s*$", re.I)
+
+
+def _drop_running(lines: list[str]) -> list[str]:
+    """去掉页眉页脚：SSO 页脚按行规则；同一短标题行出现 3 次以上（每页页眉的法规名）也去掉。"""
+    lines = [ln for ln in lines if not _SSO_FOOTER.search(ln)]
+    count: dict[str, int] = {}
+    for ln in lines:
+        count[ln.strip()] = count.get(ln.strip(), 0) + 1
+    return [ln for ln in lines if not (count[ln.strip()] >= 3 and len(ln.strip()) >= 8 and _title_like(ln)
+                                       and not _FOREIGN.match(ln))]
+
+
+def _lead_title(ln: str) -> bool:
+    """条号前一行的短标题（SSO 版式“Appointment of Commissioner”换行后才是“5.—(1)”）。"""
+    s = ln.strip()
+    return (3 <= len(s) <= 100 and len(s.split()) <= 12 and s[0].isalpha() and s[0].isupper()
+            and not s.endswith((".", ";", ",", ":")) and not _FOREIGN.match(s))
+
+
 def _foreign_id(m: re.Match[str]) -> tuple[int, str]:
     """条号和字母后缀：新加坡等修正插入的条文写作“15A.”“26B.”，排在 15、26 之后。"""
     raw = m.group(2) or m.group(4) or ""
@@ -400,7 +422,7 @@ def split_articles(lines: list[str]) -> list[Piece]:
         if i > len(lines) // 2 and _FOREIGN_END.match(ln):
             cut = i
             break
-    lines = _drop_parts(lines[:cut])
+    lines = _drop_running(_drop_parts(lines[:cut]))
     word = "Article"
     joined = " ".join(lines[:2000])
     if len(re.findall(r"\bsection\b", joined, re.I)) > len(re.findall(r"\barticle\b", joined, re.I)):
@@ -410,16 +432,24 @@ def split_articles(lines: list[str]) -> list[Piece]:
     for start in starts:
         pieces: list[Piece] = []
         buf: list[str] = []
-        cur, label = (0, ""), ""
+        cur, label, title, own = (0, ""), "", "", 0
+        nxt_title = lines[start - 1].strip() if start and _lead_title(lines[start - 1]) else ""
 
         def flush() -> None:
             if cur[0]:
-                pieces.append(Piece(clause=label, key_part=f"{cur[0]}{cur[1].lower()}", heading="", text=_join(buf)))
+                pieces.append(Piece(clause=label, key_part=f"{cur[0]}{cur[1].lower()}", heading=title,
+                                    text=_join(buf)))
 
         for ln in lines[start:]:
             m = _FOREIGN.match(ln)
             if m and _follows(_foreign_id(m), cur):
+                if cur[0]:     # #1617：上一条块尾的短标题属于本条（条号行本身的正文不算）
+                    # 前一行须已断句，正文折行的短行（“Agency”）不当标题
+                    ok = len(buf) > own and _lead_title(buf[-1]) and (
+                        len(buf) == 1 or buf[-2].rstrip().endswith((".", ";", ":", "]", ")", "—")))
+                    nxt_title = buf.pop().strip() if ok else ""
                 flush()
+                title, nxt_title = nxt_title, ""
                 cur = _foreign_id(m)
                 no = f"{cur[0]}{cur[1]}"
                 if m.group(1):
@@ -431,6 +461,7 @@ def split_articles(lines: list[str]) -> list[Piece]:
                 else:
                     label, rest = f"{word} {no}", m.group(5)
                 buf = [rest] if rest else []
+                own = len(buf)
                 continue
             if cur[0]:
                 buf.append(ln)

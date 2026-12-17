@@ -88,7 +88,7 @@ def my_tasks(db: Session, user: User, limit: int = 10) -> dict[str, Any]:
 # ---------- 六期 A87：查缺口与经验访谈 ----------
 
 WHO = {"client": "客户提供", "consultant": "顾问或专家补", "agent": "Agent 自动补"}
-LAYER_NAMES = {"方法": "模板与基线", "实践": "公司实践"}      # B70 对账的层（依据层由 Agent 自动采集，只给条数）
+LAYER_NAMES = {"方法": "模板与基线", "实践": "公司实践", "样例": "黄金样例", "行业参考": "行业参考"}   # B70 对账的层（依据层由 Agent 自动采集，只给条数）
 INTERVIEW_MAX = 5           # 一次访谈最多几题（与产品配置 interview.max_questions 同口径）
 GAPS_NOTE = ("只读查询：Agent 自动补的只告知不列；顾问或专家补的知识缺口可在对话里逐条访谈，"
              "访谈答完由用户到投料箱提交（去标识与入库由平台按投料箱流程自动处理），对话里不执行写入。")
