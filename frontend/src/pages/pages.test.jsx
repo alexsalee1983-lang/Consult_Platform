@@ -734,7 +734,7 @@ test("A55 交付件页：不显示程序核对面板、来源标注、模式条�
   expect(c.querySelector('[aria-label="成熟度与符合性"]')).not.toBeNull();   // 五期 A74：成熟度图从分析页移到 D4
   expect(c.querySelector('[aria-label="现在要你做"]').textContent).toContain("提交项目经理签署");
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "修改本章")).toBe(true);
-  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "改完传回")).toBe(true);
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "导入")).toBe(true);
 });
 
 test("A55 工具类交付件（D3）只读：没有改稿入口，提示改生成依据", async () => {
@@ -750,7 +750,7 @@ test("A55 工具类交付件（D3）只读：没有改稿入口，提示改生�
   await act(async () => { [...c.querySelectorAll('[aria-label="组件切换"] button')][1].click(); });
   expect(c.querySelector('[aria-label="章节正文"]').textContent).toContain("值班 3 人");
   const names = [...c.querySelectorAll("button")].map((b) => b.textContent);
-  for (const n of ["修改本章", "写正文", "改大纲", "改完传回", "不满意，刷新"]) expect(names).not.toContain(n);
+  for (const n of ["修改本章", "写正文", "改大纲", "导入", "不满意，刷新"]) expect(names).not.toContain(n);
   expect(c.querySelector('[aria-label="审阅清单"]')).toBeNull();
   expect(c.textContent).not.toContain("人工定稿");
 });
@@ -811,7 +811,7 @@ test("A57 去掉的交付件：状态“已去掉”、说明定制项，无待�
   expect(c.querySelector('[aria-label="现在要你做"]')).toBeNull();
   expect(c.querySelector('[aria-label="只有你知道的"]')).toBeNull();
   const names = [...c.querySelectorAll("button")].map((b) => b.textContent);
-  for (const n of ["修改本章", "写正文", "改完传回"]) expect(names).not.toContain(n);
+  for (const n of ["修改本章", "写正文", "导入"]) expect(names).not.toContain(n);
 });
 
 // ---- 四期 A35 改稿：审阅清单、不满意刷新先问原因 ----

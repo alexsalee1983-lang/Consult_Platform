@@ -210,3 +210,42 @@ def test_kb_board_counts_only() -> None:
     assert isinstance(b["zero_hit_proposals"], int)
     assert b["sign_edit_rate"] is None                     # 窗内没有签署记录
     assert "KB-A131" not in str(b) and p.code not in str(b)
+
+
+def test_agent_results_by_agent() -> None:
+    """六期 A221（总成 v3.2 7.3）：Agent 运行结果按名册 9 个列运行次数、成功率、平均耗时、异常数；只出数字。"""
+    from app.models import LlmUsage
+
+    t0 = datetime(2002, 3, 1, tzinfo=timezone.utc)
+
+    def u(code: str, status: str = "ok", ms: int = 1000, at: datetime = t0) -> LlmUsage:
+        return LlmUsage(at=at, username="t", project_code="BANK-A-01", level="standard", agent_code=code,
+                        model="m", status=status, latency_ms=ms)
+    with SessionLocal() as db:
+        db.add_all([u("qa-reviewer", ms=2000), u("qa-reviewer", ms=4000), u("qa-reviewer", "error", 6000),
+                    u("qa-reviewer", "blocked", 0),
+                    u("consultant-lead", ms=3000), u("delivery-pm", ms=5000),        # 旧代号并进咨询协调
+                    u("kb-builder", at=t0 - timedelta(days=1)),                      # 窗外
+                    u("", ms=9000), u("sanitizer", ms=9000)])                       # 无 Agent、名册外不列
+        db.commit()
+        rows = indicators.agent_results(db, t0, t0 + timedelta(days=7))
+    assert [r["name"] for r in rows] == ["咨询协调", "调研访谈", "依据与差距分析", "方案与制度设计", "报告与客户沟通",
+                                         "质量评审", "知识采集", "知识建设与萃取", "知识审核"]
+    by = {r["code"]: r for r in rows}
+    assert by["qa-reviewer"] == {"code": "qa-reviewer", "name": "质量评审", "runs": 4, "success_rate": 0.5,
+                                 "avg_seconds": 3.0, "anomalies": 2}
+    assert by["consult-coordinator"]["runs"] == 2 and by["consult-coordinator"]["avg_seconds"] == 4.0
+    assert by["kb-builder"] == {"code": "kb-builder", "name": "知识建设与萃取", "runs": 0, "success_rate": None,
+                                "avg_seconds": None, "anomalies": 0}
+    assert "BANK-A-01" not in json.dumps(rows, ensure_ascii=False)
+
+
+def test_agent_results_in_api_seven_days() -> None:
+    """A221：随指标看板接口返回、权限沿用看板（只给业务负责人），固定近 7 天，不随时间窗变。"""
+    lead = create_user(("consultant", "project_lead"), {})
+    mgr = create_user(("consultant",), {})
+    with logged_in_client(app, lead) as c:
+        body = c.get("/api/indicators?days=90").json()
+        assert body["agent_results"]["days"] == 7 and len(body["agent_results"]["rows"]) == 9
+    with logged_in_client(app, mgr) as c:
+        assert c.get("/api/indicators?days=7").status_code == 403

@@ -368,7 +368,8 @@ def _refuse(db: Session, user: User, project: Project, d: Deliverable, reason: s
 
 
 def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes,
-          decisions: dict[str, str]) -> dict[str, Any]:
+          decisions: dict[str, str], dry_run: bool = False) -> dict[str, Any]:
+    """dry_run：六期 A210 统一导入先出变更集——比对、机密级检测照常，一处不写、不记审计结果。"""
     meta = {"size": len(data), "file_sha": hashlib.sha256(data).hexdigest()[:16]}
     if project.tier == "strict":
         _refuse(db, user, project, d, "strict", 422,
@@ -400,6 +401,9 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
                  "findings": [{"kind": f.kind, "label": f.label, "excerpt": f.excerpt} for f in g.findings[:10]]},
                 export_id=eid, categories=sorted({f.kind for f in g.findings}), **meta)
     pending = [i for i in items if i.category in OPTIONS and decisions.get(i.id) not in OPTIONS[i.category]]
+    if dry_run:
+        out["needs_decision"] = bool(pending)
+        return out
     if pending:
         out["needs_decision"] = True
         return out
