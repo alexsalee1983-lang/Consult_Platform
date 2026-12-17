@@ -100,7 +100,7 @@ def test_non_admin_template_rejected_not_registered(mem):  # noqa: F811
 
 def test_client_writing_material_named_template_stays_knowledge(mem):  # noqa: F811
     """统筹初审 #1575 反例：客户来源、文件名带“模板”的写法资料（无锁定区标记）不算文档模板，照常进知识投料。"""
-    data = docx_bytes([("Heading 1", "值班交接写法模板"), ("Normal", "交接时逐项核对告警队列。")])
+    data = docx_bytes([("Heading 1", "MFG-C 值班交接写法模板"), ("Normal", "交接时逐项核对告警队列与工单。")])
     r = _drop(_c(), "值班交接写法模板.docx", data, client="MFG-C")
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "received" and doc_templates.list_candidates() == []
