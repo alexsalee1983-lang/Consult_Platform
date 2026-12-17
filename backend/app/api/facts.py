@@ -5,6 +5,9 @@ PUT /api/projects/{code}/facts/{key}                   改一项（If-Match: 当
 GET /api/projects/{code}/facts/{key}/revisions         修订记录（新的在前）
 GET /api/projects/{code}/gate0                         关口 0 清单、缺口去向与 A/B/C 预分类、放行状态与合同要点基线（#1502）
 POST /api/projects/{code}/gate0/release                放行（只给本项目项目经理；清单未满足 422，已放行 409）
+GET  /api/projects/{code}/gates                        统一三关口（+ 映射出的可选关口）状态、合同映射清单、付款按关口（#1503）
+POST /api/projects/{code}/gates/{gid}/release          关口放行（项目经理；关口 ③ 放行即按验收单签字日期登记验收）
+PUT  /api/projects/{code}/gates/map                    手改一条合同映射（项目经理；带修订号，gate 为空恢复程序初值）
 规则见 app/project/facts.py。
 """
 from fastapi import APIRouter, Depends, Header
@@ -16,7 +19,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import facts as svc
-from ..project import gate0
+from ..project import gate0, gates
 
 router = APIRouter(prefix="/api/projects", tags=["facts"], dependencies=[Depends(require_business)])
 
@@ -56,3 +59,24 @@ def get_gate0(code: str, db: Session = Depends(get_db), user: User = Depends(cur
 @router.post("/{code}/gate0/release")
 def release_gate0(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return gate0.release(db, user, project_for_member(db, code, user))
+
+
+class GateMapIn(BaseModel):
+    entry: str = Field(max_length=32)
+    gate: str | None = Field(default=None, max_length=16)
+    revision: int | None = None
+
+
+@router.get("/{code}/gates")
+def get_gates(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gates.view(db, user, project_for_member(db, code, user))
+
+
+@router.put("/{code}/gates/map")
+def put_gate_map(code: str, body: GateMapIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gates.set_map(db, user, project_for_member(db, code, user), body.entry, body.gate, body.revision)
+
+
+@router.post("/{code}/gates/{gid}/release")
+def release_gate(code: str, gid: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gates.release(db, user, project_for_member(db, code, user), gid)
