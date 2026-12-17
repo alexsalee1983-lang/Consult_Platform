@@ -673,6 +673,6 @@ def on_card_resolved(db: Session, user: User, c: Confirmation) -> None:
             return
     if s.stale_reason == STALE_REASON:
         s.stale_reason, s.stale_at = "", None
-    audit.record(db, actor=user.username, action=REWRITE_ACTION, result="kept", project_code=project.code,
-                 confirmation_id=c.id, section=seq)
+    audit.record(db, actor=user.username, action=REWRITE_ACTION, result="allowed", project_code=project.code,
+                 confirmation_id=c.id, section=seq, kept=True)
     db.commit()
