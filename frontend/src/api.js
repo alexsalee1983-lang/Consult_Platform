@@ -663,6 +663,7 @@ export const api = {
   companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
   // 六期 A209：新版候选、知识管理员审、知识专家认可版式变更
   companyTemplateCandidates: () => request("/api/settings/templates/candidates"),
+  companyTemplateKinds: () => request("/api/settings/templates/kinds"),   // 六期 A214 模板库五类文本模板
   reviewCompanyTemplate: (id, approve, reason = "") =>
     request(`/api/settings/templates/${id}/review`, { method: "POST", body: JSON.stringify({ approve, reason }) }),
   expertAckCompanyTemplate: (id) => request(`/api/settings/templates/${id}/expert-ack`, { method: "POST" }),
@@ -780,6 +781,9 @@ export const api = {
     request("/api/settings/rules/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
   setWritableDefault: (reason, combo) =>
     request("/api/settings/rules/writable-default", { method: "POST", body: JSON.stringify({ reason, ...combo }) }),
+  // A234（#1534）：全景字段清单提议（产品 × 维度 + 理由），出负责人审批卡
+  proposeFieldList: (product, dimension, reason) =>
+    request("/api/settings/rules/fieldlist", { method: "POST", body: JSON.stringify({ product, dimension, reason }) }),
   approvals: () => request("/api/settings/approvals"),
   decideApproval: (id, approve) =>
     request(`/api/settings/approvals/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),
@@ -1090,6 +1094,14 @@ export const api = {
       { method: "PUT", body: JSON.stringify(body), headers: { "If-Match": String(revision) } }),
   factRevisions: (code, key) =>
     request(`/api/projects/${encodeURIComponent(code)}/facts/${encodeURIComponent(key)}/revisions`),
+  // 六期 A230 信息源地图（issue 1529）：改前看影响、停用部门（停用不删除，带干系人修订号）
+  factImpact: (code, key) =>
+    request(`/api/projects/${encodeURIComponent(code)}/facts/${encodeURIComponent(key)}/impact`),
+  sourceMap: (code) => request(`/api/projects/${encodeURIComponent(code)}/sources`),
+  departmentImpact: (code, name) =>
+    request(`/api/projects/${encodeURIComponent(code)}/departments/impact?name=${encodeURIComponent(name)}`),
+  retireDepartment: (code, name, revision) =>
+    request(`/api/projects/${encodeURIComponent(code)}/departments/retire`, { method: "POST", body: JSON.stringify({ name, revision }) }),
   // 六期 工序 v2 关口 0（issue 1502）：清单、缺口去向与 A/B/C 预分类；放行只给项目经理
   gate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0`),
   releaseGate0: (code) => request(`/api/projects/${encodeURIComponent(code)}/gate0/release`, { method: "POST" }),

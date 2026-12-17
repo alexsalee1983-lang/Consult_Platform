@@ -335,6 +335,53 @@ function KbEight({ health, cal, kb }) {
   );
 }
 
+// 六期 A221（总成 v3.2 7.3，v7 演示）：Agent 运行结果 · 近 7 天，只看结果；平台管理不设 Agent 页签。
+// 口径见 backend/app/services/indicators.py agent_results：网关调用按 Agent 计，成功率低于 98.5% 标琥珀。
+const AG_WARN = 0.985;
+const secs = (v) => (v == null ? "—" : `${v} 秒`);
+export function AgentResults({ r }) {
+  const rows = r?.rows || [];
+  const low = (x) => x.success_rate != null && x.success_rate < AG_WARN;
+  return (
+    <section className="pnl pad" aria-label="Agent 运行结果">
+      <div className="sb"><h2 className="h2">Agent 运行结果 · 近 {r?.days ?? 7} 天</h2>
+        <span className="sub">只看结果；失败或卡住照常推卡，不在业务页面显示 Agent</span></div>
+      <div className="ind-top ind-ag mt12">
+        <div>
+          <svg className="ag-bars" viewBox={`0 0 460 ${rows.length * 30}`} role="img" aria-label="各 Agent 成功率">
+            {rows.map((x, i) => (
+              <g key={x.code} transform={`translate(0 ${i * 30})`}>
+                <text x="0" y="19" fill="var(--tx2)" fontSize="12">{x.name}</text>
+                <rect x="120" y="10" width="280" height="10" rx="2" fill="var(--s3)" />
+                <rect className="ag-bar" x="120" y="10" width={280 * (x.success_rate ?? 0)} height="10" rx="2"
+                  fill={low(x) ? "var(--amber)" : "var(--ok)"} />
+                <text x="408" y="19" fill={low(x) ? "var(--amber)" : "var(--tx2)"} fontSize="12">{pct(x.success_rate)}</text>
+              </g>
+            ))}
+          </svg>
+          <div className="sub mt6">成功率低于 98.5% 标琥珀；失败已自动重试并计入质量事件，无需处理。</div>
+        </div>
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Agent</th><th>运行</th><th>成功率</th><th>平均耗时</th><th>异常</th></tr></thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.code}>
+                  <td>{x.name}</td>
+                  <td className="mono">{x.runs.toLocaleString("zh-CN")}</td>
+                  <td className={`mono${low(x) ? " tx-a" : ""}`}>{pct(x.success_rate)}</td>
+                  <td className="mono">{secs(x.avg_seconds)}</td>
+                  <td className="mono">{x.anomalies}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Indicators() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
@@ -378,6 +425,7 @@ export default function Indicators() {
           </div>
           <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
           <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
+          {data.agent_results && <AgentResults r={data.agent_results} />}
           {na.length > 0 && (
             <div className="sub ind-na">
               暂无数据 {na.length} 项：{na.join(" · ")}
