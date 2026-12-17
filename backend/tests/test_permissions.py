@@ -1336,3 +1336,26 @@ def test_config_zone_hard_rule_1485():
     assert violates_hard_rule("knowledge", "config", "write") is None
     assert violates_hard_rule("delivery", "config", "write") == "交付侧 Agent 不能写配置区"
     assert violates_hard_rule("collector", "config", "write") is not None
+
+
+def test_intake_template_candidate_only_knowledge_admin(monkeypatch):
+    """六期 A219（统筹初审 #1575）：投料箱登记公司模板候选与 POST /api/settings/templates/candidates 同权——
+    只给知识管理员，其他角色投模板 422，不生成候选。"""
+    from app.project import doc_templates
+    from app.services import storage
+
+    from .test_doc_templates import _tpl
+
+    objs: dict[str, bytes] = {}
+    monkeypatch.setattr(storage, "enabled", lambda: True)
+    monkeypatch.setattr(storage, "put", lambda area, key, data, *a, **k: objs.__setitem__(key, data))
+    monkeypatch.setattr(storage, "get", lambda area, key: objs[key])
+    monkeypatch.setattr(storage, "stat", lambda area, key: object() if key in objs else None)
+    monkeypatch.setattr(storage, "delete", lambda area, key: objs.pop(key, None))
+    for roles, code in ((("consultant",), 422), (("knowledge_expert",), 422), (("project_lead",), 422),
+                        (("knowledge_admin",), 201)):
+        c = logged_in_client(app, create_user(roles))
+        r = c.post("/api/kb/intake", files={"file": ("母版.docx", _tpl(cover=f"权限矩阵 {roles[0]}"),
+                                                     "application/octet-stream")})
+        assert r.status_code == code, (roles, r.text)
+    assert len(doc_templates.list_candidates()) == 1
