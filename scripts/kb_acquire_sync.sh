@@ -4,6 +4,8 @@
 #   3) 资料仓 sources/returns/ 下新出现的回传批次（含 manifest.json）逐个 kb-acquire-import --auto-manifest 入库；
 #   4) 资料仓 question_bank/*.yaml 有变化就 survey-import 导入调研题库（按题号增改，内容不变不重跑）；
 #   5) #978：KB_IMPORT_DIRS 列的条目目录内容有变化就 kb-import --submit 自动导入（结果在“入库批次”页看，失败可重跑）。
+#   6) #1556：资料仓 sources/变化监测记录.csv（采集机每天 watch.py 写）近 7 天的“有变化”进缺口池直接采集、
+#        “取不到”转需人工下载，在出下发包之前跑，当轮就下发；可反复跑，已登记的不重复。
 # 配置（环境变量或 scripts/kb_acquire_sync.env）：
 #   COMPOSE_DIR   平台 compose 目录（默认本仓库根）
 #   KB_REPO       资料仓在宿主机的路径（须就是 .env 里 KB_DOWNLOADS_DIR，或其上级 / 下级按 KB_CONTAINER_ROOT 对应）
@@ -29,6 +31,11 @@ touch "$STATE"
 cli() { (cd "$COMPOSE_DIR" && docker compose exec -T backend python -m app.cli "$@"); }
 echo "$(date -Is) 同步开始"
 git -C "$KB_REPO" pull -q --ff-only
+
+# 变化监测：有变化 → 直接采集缺口（本轮下发），取不到 → 需人工下载；失败不影响后面各步
+if [ -f "$KB_REPO/sources/变化监测记录.csv" ]; then
+  cli kb-watch-feed "$KB_CONTAINER_ROOT/sources/变化监测记录.csv" || echo "变化监测记录导入失败，下轮重试"
+fi
 
 # 下发：同一天同主机只写一份；内容与已有同名文件相同则不提交
 cli kb-acquire-dispatch --out /tmp/kb_dispatch.json
