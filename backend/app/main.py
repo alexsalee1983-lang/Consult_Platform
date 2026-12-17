@@ -15,6 +15,7 @@ from .api import timeline as timeline_api   # 六期 A197（#1441）动态时间
 from .api import settings_rules   # 六期 C2
 from .api import search as search_api   # 六期 #1432 全局搜索
 from .api import survey_prep as survey_prep_api   # 六期 A105
+from .api import survey_qedit as survey_qedit_api   # 六期 A241
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
 from .api import ask_now as ask_now_api   # 六期 B49
@@ -193,6 +194,7 @@ app.include_router(settings_rules.router)
 app.include_router(expert_bench.router)
 app.include_router(survey.router)
 app.include_router(survey_prep_api.router)
+app.include_router(survey_qedit_api.router)
 app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
 app.include_router(requirements_api.router)

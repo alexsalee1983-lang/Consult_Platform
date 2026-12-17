@@ -198,6 +198,15 @@ PROTECTED = [
     ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
+    ("GET", "/api/projects/BANK-A/survey/q"),                # 六期 A241
+    ("PATCH", "/api/projects/BANK-A/survey/q/items/1"),
+    ("POST", "/api/projects/BANK-A/survey/q/order"),
+    ("GET", "/api/projects/BANK-A/survey/q/bank"),
+    ("POST", "/api/projects/BANK-A/survey/q/items"),
+    ("POST", "/api/projects/BANK-A/survey/q/items/1/confirm"),
+    ("GET", "/api/projects/BANK-A/survey/q/items/1/impact"),
+    ("POST", "/api/projects/BANK-A/survey/q/items/1/remove"),
+    ("GET", "/api/projects/BANK-A/survey/q/issue.xlsx"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/statutory-hold"),   # 六期 #1237 G2 第 8 条
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②

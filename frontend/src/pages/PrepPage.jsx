@@ -12,6 +12,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
+import QuestionnaireEditor from "../components/QuestionnaireEditor.jsx";
 import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
@@ -406,7 +407,14 @@ export function PrepPage({ code }) {
         </div>
       </>
     );
-    if (k === "survey") return <SurveyAlign code={p.code} strict={strict} />;
+    // 六期 A241：问卷页签 = 页内增删改与增量补发（总成 5.13.2）；原问卷对齐（调研包、自评包、现场议程）放其下
+    if (k === "survey") return (
+      <>
+        <QuestionnaireEditor code={p.code} />
+        <h2 className="h2 mt12">问卷对齐（调研包与自评包）</h2>
+        <SurveyAlign code={p.code} strict={strict} />
+      </>
+    );
     if (k === "outline") return <InterviewPlan code={p.code} view="outline" />;
     if (k === "observe") return <ObsChecklist code={p.code} />;
     if (k === "send") return <OfflinePack code={p.code} strict={strict} />;

@@ -139,6 +139,14 @@ class SurveyPrepItem(Base):
     prefill: Mapped[str] = mapped_column(Text, server_default="")              # 预填值（答案池已有的）
     prefill_source: Mapped[str] = mapped_column(String(64), server_default="")
     delete_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    # 六期 A241（迁移 0112）：问卷页内增删改与增量补发，规则见 app/project/survey_qedit.py
+    options: Mapped[list | None] = mapped_column(JSON, nullable=True)          # [{"key","text","level"}]；空 = 用题库
+    role: Mapped[str] = mapped_column(String(32), server_default="")            # 建议填写角色
+    skip_if: Mapped[str] = mapped_column(String(200), server_default="")        # 跳题条件
+    position: Mapped[int] = mapped_column(Integer, server_default="0")          # 部门内排序
+    dept: Mapped[str] = mapped_column(String(64), server_default="")            # 所属部门（空 = 未分部门）
+    human: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())    # 人改
+    ver: Mapped[int] = mapped_column(Integer, server_default="0")               # 改动所属问卷版本（0 = 发放前）
     updated_by: Mapped[str] = mapped_column(String(64), server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -160,4 +168,23 @@ class SurveyPrepChange(Base):
     text_hash: Mapped[str] = mapped_column(String(64), server_default="")
     candidate: Mapped[str] = mapped_column(String(16), server_default="pending")   # pending / taken（B73）
     actor: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SurveyQIssue(Base):
+    """六期 A241：按部门的问卷发放记录（迁移 0112）。v1 全量，之后每次改动只增量补发（kind delta，codes 只含改动的题）。
+
+    只存版本、题号清单与文件哈希，不存文件正文和答案；项目删除时随调研数据一并删除。
+    """
+    __tablename__ = "survey_q_issues"
+    __table_args__ = (UniqueConstraint("project_id", "dept", "version", name="uq_survey_q_issues_ver"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    dept: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(8))                      # full / delta
+    codes: Mapped[list] = mapped_column(JSON, default=list)
+    file_hash: Mapped[str] = mapped_column(String(64), server_default="")
+    created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

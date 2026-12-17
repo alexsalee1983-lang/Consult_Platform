@@ -910,3 +910,14 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .rec-i.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
 .notice-txt { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs-6); color: var(--tx2); border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 6px var(--sp-2); }
 @media (max-width: 900px) { .rec-grid { grid-template-columns: 1fr; } }
+/* 六期 A241：调研准备 › 问卷页签（一题一行、拖动把手、行内改） */
+.qe-list { list-style: none; margin: 0; padding: 0; }
+.qe-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-2); align-items: start; padding: 7px var(--sp-2); border-bottom: 1px solid var(--ln); }
+.qe-row.drag { background: var(--s2); }
+.qe-row > [role="alertdialog"] { grid-column: 1 / -1; }
+.qe-hd { border: 0; background: none; color: var(--tx3); cursor: grab; padding: 0 2px; font: inherit; }
+.qe-hd:focus-visible { outline: 1px solid var(--amber); }
+.qe-body { min-width: 0; }
+.qe-edit, .qe-add { display: grid; gap: var(--sp-2); padding: var(--sp-2) 0; }
+.qe-add { border-top: 1px solid var(--ln2); margin-top: var(--sp-2); }
+.qe-acts { flex-wrap: wrap; } .qe-sp { flex: 1; }

@@ -544,6 +544,16 @@ export const api = {
   surveyResults: (code, pack, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
+  // 六期 A241：调研准备 › 问卷页签（页内增删改与增量补发）
+  surveyQ: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/q`),
+  surveyQEdit: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/items/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  surveyQOrder: (code, dept, ids) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/order`, { method: "POST", body: JSON.stringify({ dept, ids }) }),
+  surveyQBank: (code, dept) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/bank?dept=${encodeURIComponent(dept)}`),
+  surveyQAdd: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/items`, { method: "POST", body: JSON.stringify(body) }),
+  surveyQConfirm: (code, id, accept) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/items/${id}/confirm`, { method: "POST", body: JSON.stringify({ accept }) }),
+  surveyQImpact: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/items/${id}/impact`),
+  surveyQRemove: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/items/${id}/remove`, { method: "POST", body: JSON.stringify(body) }),
+  surveyQIssue: (code, dept, kind) => download(`/api/projects/${encodeURIComponent(code)}/survey/q/issue.xlsx?dept=${encodeURIComponent(dept)}&kind=${kind}`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
   // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
   interviewOutline: (code, extra = []) =>
