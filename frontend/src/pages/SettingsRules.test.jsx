@@ -227,3 +227,55 @@ test("六期 1199 第16项：不露文件路径与命令行：知识规则页没
   c = await render("/settings/rules?tab=prod");
   expect(c.textContent).not.toContain("product-check");
 });
+
+test("issue 1525 A226 交付规则：任务超时、回收催办、场次上限等列在交付规则页签，知识管理员提议走审批卡，项目经理只读", async () => {
+  const dl = [
+    { key: "delivery.task_timeout.remind_workdays", label: "任务超时 · 提醒（工作日）", value: 3, default: 3, since: "", group: "delivery" },
+    { key: "delivery.onsite_daily_max", label: "每日现场场次上限（场）", value: 4, default: 4, since: "", group: "delivery" },
+  ];
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, items: [...VIEW.items, ...dl] }));
+  stub.proposeRules = vi.fn(async () => ({ id: 11, status: "pending" }));
+  let c = await render("/settings/rules?tab=kb");
+  expect(c.querySelector('input[aria-label="每日现场场次上限（场）"]')).toBeNull();     // 知识规则页签不列交付项
+  act(() => root.unmount()); el.remove();
+  c = await render("/settings/rules?tab=dlv");
+  expect(c.textContent).toContain("默认签署链");
+  expect(c.textContent).toContain("公司级角色模板");
+  expect(c.textContent).toContain("任务超时 · 提醒（工作日）");
+  const cap = c.querySelector('input[aria-label="每日现场场次上限（场）"]');
+  await act(async () => type(cap, "3"));
+  const submit = btn(c, "提交交付规则审批");
+  expect(submit.disabled).toBe(true);                                                 // 没填理由
+  await act(async () => type(c.querySelector('input[aria-label="交付规则改动理由"]'), "客户排期只给半天"));
+  await act(async () => btn(c, "提交交付规则审批").click());
+  expect(stub.proposeRules).toHaveBeenCalledWith("客户排期只给半天", { "delivery.onsite_daily_max": 3 });
+  act(() => root.unmount()); el.remove();
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "readonly", can_propose: false, items: [...VIEW.items, ...dl] }));
+  c = await render("/settings/rules?tab=dlv");
+  expect(c.textContent).toContain("任务超时 · 提醒（工作日）");
+  expect(c.querySelector('input[aria-label="每日现场场次上限（场）"]')).toBeNull();
+});
+
+test("六期 A224（1523） 交付规则：审阅分级默认表按交付件类型列签 / 审 / 看 / 免，改动写理由走审批卡，降级标敏感", async () => {
+  const opts = [{ value: "sign", label: "签" }, { value: "review", label: "审" }, { value: "glance", label: "看" }, { value: "exempt", label: "免" }];
+  const tiers = [
+    { key: "review_tier.D4", label: "审阅分级 · 现状评估报告", value: "sign", default: null, since: "", group: "delivery", options: opts },
+    { key: "review_tier.D2", label: "审阅分级 · 调研包", value: null, default: null, since: "", group: "delivery", options: opts },
+  ];
+  const ret = { key: "retention.default_months", label: "默认保留期（验收后月数）", value: 6, default: 6, since: "", group: "delivery" };
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, items: [...VIEW.items, ...tiers, ret] }));
+  stub.proposeRules = vi.fn(async () => ({ id: 10, status: "pending" }));
+  const c = await render("/settings/rules?tab=dlv");
+  expect(c.textContent).toContain("验收后 6 个月");
+  const tbl = c.querySelector('[aria-label="审阅分级默认表"]');
+  expect(tbl.textContent).toContain("现状评估报告");
+  expect(tbl.textContent).toContain("按产品配置");
+  expect(tbl.textContent).not.toContain("D4");
+  const sel = c.querySelector('select[aria-label="现状评估报告审阅分级"]');
+  await act(async () => { sel.value = "review"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(btn(c, "提交分级审批").disabled).toBe(true);
+  expect(c.textContent).toContain("降级为敏感项");
+  await act(async () => type(c.querySelector('input[aria-label="审阅分级改动理由"]'), "模板稳定"));
+  await act(async () => btn(c, "提交分级审批").click());
+  expect(stub.proposeRules).toHaveBeenCalledWith("模板稳定", { "review_tier.D4": "review" });
+});

@@ -174,7 +174,7 @@ def test_c6_second_step_registered_by_migration():
         grants = set(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == new)))
         old = set(db.scalars(select(AgentToolGrant.tool_code).where(
             AgentToolGrant.agent_code.in_(("solution-designer", "policy-drafter")))))
-        assert grants - {"help.why_blocked", "help.my_tasks", "help.guide", "help.gaps"} == old == {   # A85（迁移 0080）只授权现役代号
+        assert grants - {"help.why_blocked", "help.my_tasks", "help.guide", "help.gaps", "project.facts"} == old == {   # A85（0080）、A206（0107）只授权现役代号
             "kb.search", "basis.lookup", "project.read", "project.evidence", "confirm.create", "kb.mapping",
             "doc.generate"}
         for code in ("solution-designer", "policy-drafter"):
@@ -203,3 +203,26 @@ def test_product_configs_use_new_agent_codes():
     texts["scaffold"] = Path(scaffold.__file__).read_text(encoding="utf-8")
     old = [(name, code) for name, t in texts.items() for code in roster.ALIASES if f"agent: {code}\n" in t]
     assert not old, old
+
+
+def test_agent_names_match_roster():
+    """六期 #1483（Agent 规划审视建议 2）：agents.name 与名册 NINE 一致（迁移 0105 改“报告与客户沟通”“知识建设与萃取”）。"""
+    with SessionLocal() as db:
+        got = {code: db.get(Agent, code).name for code in roster.NINE_CODES}
+    assert got == {code: name for code, name, _ in roster.NINE}
+
+
+def test_coordinator_dispatch_table_uses_roster_names():
+    """咨询协调 md 第 2 步分派表的转交目标都写名册上的名称（handoff._targets 按名称匹配）。"""
+    import re
+    from pathlib import Path
+
+    md = (Path(__file__).resolve().parents[2] / "agents" / "roles" / "consult-coordinator.md").read_text(encoding="utf-8")
+    table = md.split("# 第 2 步", 1)[1].split("**分派规则**", 1)[0]
+    targets = [m.group(1).strip() for m in re.finditer(r"^\|[^|]*\|\s*([^|]+?)\s*Agent\s*\|\s*转交\s*\|", table, re.M)]
+    assert len(targets) >= 5, targets
+    names = {n for _, n, _ in roster.NINE}
+    assert set(targets) <= names, set(targets) - names
+    rules = md.split("**分派规则**", 1)[1].split("# 第 3 步", 1)[0]
+    for m in re.finditer(r"由(\S+?) Agent", rules):
+        assert m.group(1) in names, m.group(1)

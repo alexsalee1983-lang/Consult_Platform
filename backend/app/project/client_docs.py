@@ -193,7 +193,7 @@ def add_proof(db: Session, user: User, p: Project, kind: str, signed_on: date, p
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, kind=kind,
                  proof_id=x.id, pages=pages, size=len(data), sha256=sha[:16])
     db.commit()
-    if kind in ("acceptance", "disposal"):                   # 六期 A120：结项关口 2 / 2 → 项目归档
+    if kind in ("acceptance", "disposal"):                   # 六期 A120：验收单 + 处置确认书都登记 → 项目归档（归档条件，不是关口，#1503）
         from . import disposal
         disposal.after_proof(db, user, p)
     db.refresh(x)

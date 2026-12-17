@@ -59,34 +59,76 @@ def apply_closed_categories(issues: list[dict], counts: dict[str, int]) -> int:
     return n
 
 
-# 按交付件的评审档案（A13，产品配置 deliverables[].review_profile）：名称 → (显示名, 发给评审 Agent 的说明)
+# 审阅分级（六期 #1489，总成 v3.1、调研与数据同步优化方案第四节）：签 / 审 / 看 / 免。
+# 产品配置 deliverables[].review_profile 写级名；三期 A13 的旧名 full 即签、light 即审。认不出的按签（只能升不能降）。
+LEVELS: dict[str, str] = {"sign": "签", "review": "审", "glance": "看", "exempt": "免"}
+ALIASES = {"full": "sign", "light": "review"}
+NOT_REVIEWED = ("glance", "exempt")            # 看级用前过目、免级程序生成：不评审，门禁不要求评审
+DIMENSIONS = ("证据链", "依据准确", "业务关联", "建议质量", "可落地性", "一致性", "范围与资质边界", "保密", "表达")
+PROGRAM_CHECKS = ("资质边界用语", "机密级")      # 程序判：quality.rule_issues 的资质用语规则、guard 机密级检测
+AGENT_CHECKS = ("口径冲突", "覆盖不足")          # 审级由评审 Agent 轻查
+_PROGRAM_DIMS = ("范围与资质边界", "保密")        # rule_issues 里这两项检查用的维度名
+CHALLENGE_TITLE = "挑战清单"
+# 级 → (显示名, 发给评审 Agent 的说明)
 PROFILES: dict[str, tuple[str, str]] = {
-    "full": ("全面评审", "按全部评审维度评审。"),
-    "light": ("只查红线和专项", "本交付件是过程材料，只查封闭五类阻断（编造或用错依据、资质用语、机密与客户信息、"
-              "对客结论无证据、与已确认事项矛盾）和产品门禁专项；其他维度的意见最多标“建议”。"),
+    "sign": ("签级 · 全维度评审 + 挑战清单",
+             "本交付件对外正式交付、含结论或承诺：按全部 9 个评审维度评审。问题表之后另起一节“## 挑战清单”，"
+             "用表格（挑战者角色 | 可能的问题 | 当前稿件能否应对 | 建议补充）列出客户最可能的 5 个挑战；"
+             "只列挑战，不写问答口径（预判问答由报告与客户沟通 Agent 据此执笔）。"),
+    "review": ("审级 · 只查四项",
+               "本交付件发给客户但不含结论：资质边界用语、机密级由平台程序判，你不用查；你只查口径冲突、覆盖不足两项"
+               "（口径冲突：与已确认事项、术语、数字或前后文矛盾；覆盖不足：大纲或产品基线要求的内容没写到），"
+               "每条问题的维度只写“口径冲突”或“覆盖不足”；其他维度的意见最多标“建议”；不出挑战清单。"),
 }
 
 
+def level_of(profile: str | None) -> str:
+    """档案名 → 审阅级；旧名 full / light 换成签 / 审，认不出的按签。"""
+    name = ALIASES.get(str(profile or ""), str(profile or ""))
+    return name if name in LEVELS else "sign"
+
+
+def checks(level: str) -> tuple[str, ...]:
+    """各级的检查项：签级全维度 + 挑战清单；审级只查四项；看级、免级不评审。"""
+    lv = level_of(level)
+    if lv == "sign":
+        return (*DIMENSIONS, CHALLENGE_TITLE)
+    return (*PROGRAM_CHECKS, *AGENT_CHECKS) if lv == "review" else ()
+
+
 def profile_of(snap: dict, deliverable_code: str) -> str:
-    """项目配置快照里某交付件的评审档案；旧快照没有这个字段按 full。"""
+    """项目配置快照里某交付件的审阅级；旧快照没有这个字段按签。"""
     for d in snap.get("deliverables", ()):
         if d.get("code") == deliverable_code:
-            return d.get("review_profile") if d.get("review_profile") in PROFILES else "full"
-    return "full"
+            return level_of(d.get("review_profile"))
+    return "sign"
 
 
 def profile_block(name: str) -> str:
-    label, text = PROFILES.get(name, PROFILES["full"])
+    label, text = PROFILES.get(level_of(name), PROFILES["sign"])
     return f"\n\n# 评审档案：{label}\n{text}"
 
 
+def self_check_failed(issues: list[dict]) -> bool:
+    """审级自检：平台判的资质边界用语、机密级，或评审 Agent 判的口径冲突、覆盖不足（及五类），有阻断或重要即不过。"""
+    for i in issues:
+        if i.get("severity") not in (BLOCKING, MAJOR) or i.get("status") == WAIVED_MARK:
+            continue
+        if i.get("by") == "rule" and i.get("dimension") in _PROGRAM_DIMS:
+            return True
+        if i.get("by") == "agent" and (i.get("dimension") in AGENT_CHECKS or category(i)):
+            return True
+    return False
+
+
 def apply_profile(issues: list[dict], counts: dict[str, int], name: str) -> int:
-    """light 档：评审 Agent 判的五类以外的阻断、重要一律降为建议（在 apply_closed_categories 之后调用）；返回降级条数。"""
-    if name != "light":
+    """审级：评审 Agent 判的四项与五类以外的阻断、重要一律降为建议（在 apply_closed_categories 之后调用）；返回降级条数。"""
+    if level_of(name) != "review":
         return 0
     n = 0
     for i in issues:
-        if i.get("by") != "agent" or i.get("severity") not in (BLOCKING, MAJOR) or category(i):
+        if (i.get("by") != "agent" or i.get("severity") not in (BLOCKING, MAJOR) or category(i)
+                or i.get("dimension") in AGENT_CHECKS):
             continue
         counts[i["severity"]] = max(counts.get(i["severity"], 0) - 1, 0)
         counts[MINOR] = counts.get(MINOR, 0) + 1

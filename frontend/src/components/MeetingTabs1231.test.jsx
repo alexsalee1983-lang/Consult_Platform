@@ -75,7 +75,7 @@ test("issue 1231 会议模式三个子页签，请您确认显示会上 N · 会
   state = fresh();
   await render();
   const labels = [...sub().querySelectorAll("button")].map((b) => b.textContent);
-  expect(labels).toEqual(["请您确认（会上 2 · 会后 2）", "议程投屏", "会上记录 1"]);
+  expect(labels).toEqual(["请您确认（会上 2 · 会后 2）", "议程投屏", "会上记录 1", "记录台"]);   // A228（issue 1527）：通用会议加记录台
   expect(el.querySelector('[aria-label="请您确认"]').textContent).not.toContain("风险部对归口有分歧");
 });
 

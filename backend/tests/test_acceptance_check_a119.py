@@ -1,5 +1,5 @@
 """六期 A119 ⑲ 验收对照（app/project/acceptance_check.py）：合同交付件与验收标准逐条对照平台证据、导出验收单 Word、
-签字验收单上传后结项关口 1 / 2。"""
+签字验收单上传后关口 ③ 可放行（#1503）。"""
 from __future__ import annotations
 
 import io
@@ -55,7 +55,7 @@ def test_acceptance_table_marks_missing_evidence(pm):
     assert rows[2]["platform"] == [] and rows[2]["pm_task"] is True and rows[2]["ok"] is False
     assert [x["text"] for x in body["criteria"]] == ["D1 经甲方签字", "培训完成并签到"]
     assert body["missing"] >= 4
-    assert body["gate"] == {"done": 0, "total": 2, "acceptance_signed": False, "disposal_signed": False}
+    assert body["gate"]["id"] == "3" and body["gate"]["status"] == "open"   # #1503：统一三关口，旧结项两项作废
 
     _sign(code, "D1")
     # 项目管理任务（无平台交付件）由项目经理逐条登记，复用 A79 勾选接口
@@ -84,7 +84,7 @@ def test_acceptance_docx_and_gate(pm):
 
     assert _proof(c, code, _signed_page(), signed_on=date.today().isoformat()).status_code == 201
     gate = c.get(f"/api/projects/{code}/acceptance-check").json()["gate"]
-    assert gate == {"done": 1, "total": 2, "acceptance_signed": True, "disposal_signed": False}
+    assert gate["id"] == "3" and gate["ready"] is True
 
 
 def test_acceptance_check_member_only():

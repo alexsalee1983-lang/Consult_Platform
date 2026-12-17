@@ -15,6 +15,7 @@ from .consent import ProjectConsent, SummaryCard
 from .customization import Customization
 from .deliverable_file import DeliverableFile
 from .project_term import ProjectTerm
+from .facts import ProjectFact, ProjectFactRevision
 from .profile import ProjectProfileValue
 from .conversation import ChatLanding, Conversation, Message
 from .deliverable import DeliverableSection, SectionVersion
@@ -34,7 +35,7 @@ from .quality import QualityReview, ReviewIssue, ReviewWaiver, SignOff
 from .revision_feature import RevisionFeature
 from .ask_now import AskNowQuestion, ExtractionInterview
 from .extraction import ExtractionQuestion
-from .rbac import ProjectMember, Role, UserRole
+from .rbac import MemberEvent, ProjectMember, Role, UserRole
 from .run import AgentRun, AgentRunStep
 from .runtime_config import RuntimeConfigItem, RuntimeConfigVersion
 from .survey import D2Basis, SelfEvalPack, SurveyAnswer, SurveyPack, SurveyPrepChange, SurveyPrepItem, SurveyQuestion
@@ -42,4 +43,4 @@ from .tasks import TaskItem, TaskReturn, TaskTableVersion
 from .usage import LlmUsage
 from .user import User
 
-__all__ = ["Agent", "AgentMdPin", "AgentMdVersion", "AgentRun", "AgentRunStep", "AgentToolGrant", "AskNowQuestion", "AuditLog", "ChangeOrder", "ChatLanding", "ClientAck", "ClientMeetingPlan", "ClientPreread", "ClientProfile", "ClientSideTask", "ClientRequest", "ClientSignProof", "ConfirmWhere", "Confirmation", "ContractCard", "Conversation", "Customization", "D2Basis", "Deliverable", "DeliverableFile", "DeliverableSection", "Evidence", "ExtractionInterview", "ExtractionQuestion", "Finding", "FollowupOpportunity", "GateSignoff", "Handover", "InterviewSchedule", "Job", "JudgmentEvent", "KbAlarm", "KbChunk", "KbControl", "KbControlCheckpoint", "KbControlMapping", "KbDeidReport", "KbExpertProfile", "KbFramework", "KbGap", "KbItem", "KbItemAlias", "KbItemLabel", "KbMapping", "KbPracticeDecision", "KbReview", "KbReviewAssignment", "KbSource", "KbSourceEvent", "KbUpload", "KbVersion", "KnowledgeFeedback", "LlmUsage", "MandayEntry", "MaterialChase", "MaterialReceipt", "Meeting", "MeetingEvent", "MeetingItem", "MeetingReturn", "Message", "PlanVersion", "Project", "ProjectAuthorization", "ProjectConfig", "ProjectConsent", "ProjectDeletion", "ProjectDocument", "ProjectKeyPerson", "ProjectMember", "ProjectNotice", "ProjectProfileValue", "ProjectTerm", "QualityIncident", "QualityIncidentEvent", "QualityReview", "RetroAnswer", "ReviewIssue", "ReviewWaiver", "RevisionFeature", "Role", "RuntimeConfigItem", "RuntimeConfigVersion", "SectionVersion", "SelfEvalPack", "SignOff", "SummaryCard", "SurveyAnswer", "SurveyPack", "SurveyPrepChange", "SurveyPrepItem", "SurveyQuestion", "TaskItem", "TaskReturn", "TaskTableVersion", "Tool", "User", "UserRole"]
+__all__ = ["Agent", "AgentMdPin", "AgentMdVersion", "AgentRun", "AgentRunStep", "AgentToolGrant", "AskNowQuestion", "AuditLog", "ChangeOrder", "ChatLanding", "ClientAck", "ClientMeetingPlan", "ClientPreread", "ClientProfile", "ClientSideTask", "ClientRequest", "ClientSignProof", "ConfirmWhere", "Confirmation", "ContractCard", "Conversation", "Customization", "D2Basis", "Deliverable", "DeliverableFile", "DeliverableSection", "Evidence", "ExtractionInterview", "ExtractionQuestion", "Finding", "FollowupOpportunity", "GateSignoff", "Handover", "InterviewSchedule", "Job", "JudgmentEvent", "KbAlarm", "KbChunk", "KbControl", "KbControlCheckpoint", "KbControlMapping", "KbDeidReport", "KbExpertProfile", "KbFramework", "KbGap", "KbItem", "KbItemAlias", "KbItemLabel", "KbMapping", "KbPracticeDecision", "KbReview", "KbReviewAssignment", "KbSource", "KbSourceEvent", "KbUpload", "KbVersion", "KnowledgeFeedback", "LlmUsage", "MandayEntry", "MaterialChase", "MaterialReceipt", "Meeting", "MeetingEvent", "MeetingItem", "MeetingReturn", "MemberEvent", "Message", "PlanVersion", "Project", "ProjectAuthorization", "ProjectConfig", "ProjectConsent", "ProjectDeletion", "ProjectDocument", "ProjectFact", "ProjectFactRevision", "ProjectKeyPerson", "ProjectMember", "ProjectNotice", "ProjectProfileValue", "ProjectTerm", "QualityIncident", "QualityIncidentEvent", "QualityReview", "RetroAnswer", "ReviewIssue", "ReviewWaiver", "RevisionFeature", "Role", "RuntimeConfigItem", "RuntimeConfigVersion", "SectionVersion", "SelfEvalPack", "SignOff", "SummaryCard", "SurveyAnswer", "SurveyPack", "SurveyPrepChange", "SurveyPrepItem", "SurveyQuestion", "TaskItem", "TaskReturn", "TaskTableVersion", "Tool", "User", "UserRole"]

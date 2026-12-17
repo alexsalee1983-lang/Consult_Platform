@@ -1,12 +1,15 @@
 // 六期 A168（#985）：规则与阈值 › 公司模板。知识管理员上传新版本（写修订说明），可试导出样张、与生效版对比；
 // 业务负责人审批后生效（批准前旧版继续用，不需要专家认可）；项目经理只读。
 // 程序锁定区（资质边界页脚、密级标识、修订说明位）缺一项即拒收。系统管理员只管存储与备份，不在这里。
+// 六期 A209（#1496）：页签“版本与审批”——新版候选（四种来源、涉及项目数，多的排前）、与生效版逐处差异、
+// 审批流状态条（审 → 批 → 生效）；知识管理员审、业务负责人批、版式变更或签级模板另需知识专家认可；项目经理只读。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
+import TemplatePacks from "./TemplatePacks.jsx";
 
 const TONE = { active: "ok", pending: "warn", rejected: "danger", superseded: "muted" };
 
@@ -16,7 +19,143 @@ function errText(e) {
   return String(d || e?.message || "操作失败");
 }
 
+// 审批流状态条：绿 = 已过，青 = 当前这一步，灰 = 未到（一色一义）
+function FlowBar({ v }) {
+  const steps = [["审", v.stage !== "candidate"], ...(v.needs_expert ? [["专家认可", !!v.expert_by]] : []), ["批", v.stage === "active"], ["生效", v.stage === "active"]];
+  const cur = steps.findIndex(([, done]) => !done);
+  return (
+    <span className="row g6" aria-label="审批流">
+      <span className="steps">{steps.map(([n, done], i) => <i key={n} data-step={done ? "d" : i === cur ? "c" : undefined} />)}</span>
+      <span className="t3 sm">{steps.map(([n]) => n).join(" → ")}</span>
+    </span>
+  );
+}
+
+function DiffView({ cmp, onClose }) {
+  return (
+    <div className="pnl flat mt8" aria-label="版本对比">
+      <div className="row"><b className="sm">对比 · {cmp.version} 与 {cmp.base}</b><span className="sp" /><button className="u-btn sm" onClick={onClose}>关闭</button></div>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>部位</th><th /><th>逐处差异</th></tr></thead>
+        <tbody>
+          {cmp.rows.map((r) => (
+            <tr key={r.part}><td>{r.part}{r.layout && r.changed ? <span className="t3">（版式）</span> : null}</td>
+              <td><StatusChip tone={r.locked ? "muted" : r.changed ? "warn" : "muted"}>{r.locked ? "锁定" : r.changed ? "改动" : "一致"}</StatusChip></td>
+              <td>{(r.diff || []).map((d, i) => (
+                <div key={i} className="sm" data-op={d.op}><StatusChip tone={d.op === "+" ? "ok" : "danger"}>{d.op === "+" ? "新增" : "删去"}</StatusChip> {d.text}</div>
+              ))}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  );
+}
+
+// 页签“版本与审批”：新版候选
+export function TemplateCandidates() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [cmp, setCmp] = useState(null);
+  const [returning, setReturning] = useState(null);
+  const [reason, setReason] = useState("");
+  const load = () => api.companyTemplateCandidates().then((d) => { setData(d); setError(""); })
+    .catch((e) => setError(e?.status === 403 ? "没有权限查看版本与审批" : errText(e)));
+  useEffect(() => { load(); }, []);
+
+  async function run(fn, ok) {
+    setBusy(true);
+    setMsg("");
+    try { await fn(); notifyTodos(); setMsg(ok); await load(); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
+  }
+
+  if (!data) return <Loading error={error} what="版本与审批" />;
+  const { mode, candidates } = data;
+  const doReturn = (v) => (mode === "maintain" ? api.reviewCompanyTemplate(v, false, reason.trim()) : api.rejectCompanyTemplate(v, reason.trim()));
+  return (
+    <section className="pnl pad" aria-label="版本与审批">
+      <div className="row mb8">
+        <b className="sm">新版候选</b>
+        <span className="sp" />
+        {mode === "readonly" && <StatusChip>只读</StatusChip>}
+      </div>
+      {candidates.length === 0
+        ? <EmptyState title="没有待处理的新版候选">依据变了、项目里改过、复盘沉淀、主动上传都会在这里出现候选。</EmptyState>
+        : (
+          <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>版本</th><th>来源</th><th>涉及项目</th><th>修订说明</th><th>审批流</th><th /></tr></thead>
+            <tbody>
+              {candidates.map((v) => (
+                <tr key={v.id} data-id={v.id}>
+                  <td>{v.label}{v.needs_expert && <> <StatusChip tone="warn">{v.sign_level ? "签级模板" : "版式变更"}</StatusChip></>}</td>
+                  <td><StatusChip tone="info">{v.origin_name}</StatusChip>{v.source_ref ? <span className="t3 sm"> {v.source_ref}</span> : null}</td>
+                  <td>{v.project_count > 0 ? `${v.project_count} 个` : "—"}</td>
+                  <td>{v.note}</td>
+                  <td><FlowBar v={v} /></td>
+                  <td className="row g6">
+                    <button className="u-btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>差异</button>
+                    {mode === "maintain" && v.stage === "candidate" && (
+                      <>
+                        <button className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.reviewCompanyTemplate(v.id, true), `${v.label} 已审，等业务负责人批`)}>审核通过</button>
+                        <button className="u-btn sm" disabled={busy} onClick={() => { setReturning(v.id); setReason(""); }}>退回</button>
+                      </>
+                    )}
+                    {mode === "expert" && v.needs_expert && !v.expert_by && (
+                      <button className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.expertAckCompanyTemplate(v.id), `${v.label} 版式变更已认可`)}>认可版式</button>
+                    )}
+                    {mode === "approve" && v.stage === "reviewed" && (
+                      <>
+                        <button className="u-btn pri sm" disabled={busy || (v.needs_expert && !v.expert_by)} title={v.needs_expert && !v.expert_by ? "等知识专家认可版式变更" : undefined}
+                          onClick={() => run(() => api.approveCompanyTemplate(v.id), `${v.label} 已批准生效，上一版自动停用`)}>批准</button>
+                        <button className="u-btn sm" disabled={busy} onClick={() => { setReturning(v.id); setReason(""); }}>退回</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
+      {returning && (
+        <div className="row mt8 g6">
+          <input aria-label="退回理由" placeholder="退回理由（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button className="u-btn pri sm" disabled={busy || !reason.trim()}
+            onClick={() => run(() => doReturn(returning), "已退回").then(() => setReturning(null))}>确认退回</button>
+          <button className="u-btn sm" onClick={() => setReturning(null)}>取消</button>
+        </div>
+      )}
+      {cmp && <DiffView cmp={cmp} onClose={() => setCmp(null)} />}
+      {msg && <div className="sub mt8" role="status">{msg}</div>}
+      <div className="sub t2 mt12 lh19">
+        候选只在这里审批，不直接生效：知识管理员审 → 业务负责人批 → 生效为新版，上一版自动停用。<br />
+        版式变更和签级模板另需知识专家认可；多个项目改同一处的排在前面。在途项目不被动替换，已外发的不动。
+      </div>
+    </section>
+  );
+}
+
+const TABS = [["ver", "版本"], ["cand", "版本与审批"], ["pack", "产品模板包"]];   // A218：产品模板包 SOC、IRE v1
+
 export default function CompanyTemplates() {
+  const [tab, setTab] = useState("ver");
+  return (
+    <>
+      <div className="u-tabs mb12" role="tablist" aria-label="公司模板页签">
+        {TABS.map(([k, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>
+        ))}
+      </div>
+      <div role="tabpanel">{tab === "ver" ? <TemplateVersions /> : tab === "pack" ? <TemplatePacks /> : <TemplateCandidates />}</div>
+    </>
+  );
+}
+
+function TemplateVersions() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [file, setFile] = useState(null);
@@ -70,9 +209,9 @@ export default function CompanyTemplates() {
                   <td>{v.note}{v.reject_reason ? `（退回理由：${v.reject_reason}）` : ""}</td>
                   <td className="t3">{v.uploaded_by}</td>
                   <td className="row g6">
-                    {mode !== "readonly" && <button className="u-btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
+                    {mode !== "readonly" && mode !== "expert" && <button className="u-btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
                     <button className="u-btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>对比</button>
-                    {mode === "approve" && v.status === "pending" && (
+                    {mode === "approve" && v.status === "pending" && v.stage !== "candidate" && (
                       <>
                         <button className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.approveCompanyTemplate(v.id), `${v.label} 已批准，新导出起用这一版`)}>批准</button>
                         <button className="u-btn sm" disabled={busy} onClick={() => { setRejecting(v.id); setReason(""); }}>退回</button>
@@ -93,22 +232,7 @@ export default function CompanyTemplates() {
           <button className="u-btn sm" onClick={() => setRejecting(null)}>取消</button>
         </div>
       )}
-      {cmp && (
-        <div className="pnl flat mt8" aria-label="版本对比">
-          <div className="row"><b className="sm">对比 · {cmp.version} 与 {cmp.base}</b><span className="sp" /><button className="u-btn sm" onClick={() => setCmp(null)}>关闭</button></div>
-          <div className="tbl-wrap">
-          <table className="tbl">
-            <thead><tr><th>部位</th><th /></tr></thead>
-            <tbody>
-              {cmp.rows.map((r) => (
-                <tr key={r.part}><td>{r.part}</td>
-                  <td><StatusChip tone={r.locked ? "muted" : r.changed ? "warn" : "muted"}>{r.locked ? "锁定" : r.changed ? "改动" : "一致"}</StatusChip></td></tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </div>
-      )}
+      {cmp && <DiffView cmp={cmp} onClose={() => setCmp(null)} />}
       {mode === "maintain" && data.storage && (
         <div className="row mt12 g6 wrap">
           <input type="file" accept=".docx" aria-label="模板文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
