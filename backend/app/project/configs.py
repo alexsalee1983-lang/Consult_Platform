@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.permissions import BUSINESS_ROLES, roles_of
 from ..models import Deliverable, Project, ProjectConfig, ProjectMember, User
-from ..products import config, readiness
+from ..products import config, packs, readiness
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")
 TIERS = {"standard": "标准保护", "strict": "严格保护"}
@@ -113,12 +113,13 @@ def info(db: Session, project: Project) -> dict[str, Any]:
         snap = snapshot(db, project)
     except config.CatalogError:
         return {"product": "", "product_name": "", "modules": [], "product_version": "", "expert_pending": [],
-                "depth": "standard"}
+                "depth": "standard", "template_pack": None}
     return {"product": snap["product"], "product_name": snap["product_name"],
             "modules": [{"code": m["code"], "name": m["name"]} for m in snap["modules"]],
             "product_version": snap["product_version"],
             "expert_pending": list(snap.get("expert_pending", [])),     # 公开方法版待专家复核的产品、模块代号
-            "depth": snap.get("depth") if snap.get("depth") in DEPTHS else "standard"}   # 六期 #1128 咨询档位
+            "depth": snap.get("depth") if snap.get("depth") in DEPTHS else "standard",   # 六期 #1128 咨询档位
+            "template_pack": snap.get("template_pack")}   # 六期 A218：立项时套用的产品模板包 {product, version}
 
 
 def options() -> list[dict[str, Any]]:
@@ -135,6 +136,7 @@ def options() -> list[dict[str, Any]]:
         mods = [cat.modules[c] for c in p.modules if ready and c in cat.modules and cat.modules[c].status == "ready"]
         out.append({"code": p.code, "name": p.name, "version": p.version, "ready": ready,
                     "expert_review": p.expert_review,
+                    "template_pack": packs.default_for(p.code) if ready else None,   # 六期 A218：新立项默认套用版
                     "deliverables": [{"code": d.code, "title": d.title} for d in p.deliverables],
                     "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods],
                     "readiness": readiness.summary(readiness.check(p, problems=cat.problems))})
@@ -168,7 +170,8 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
         snap = config.compose_codes(product.strip().upper(), [m.strip().upper() for m in modules], industry)
     except config.CatalogError as e:
         raise CreateError(422, f"不能按这个产品立项：{e}") from e
-    snap = {**snap, "depth": depth}
+    snap = {**snap, "depth": depth,
+            "template_pack": packs.default_for(snap["product"])}   # 六期 A218：只记版本号，不存副本
     from ..services import rule_set
 
     p = Project(code=code, service=(service.strip() or snap["product_name"])[:64], industry=industry.strip()[:32],
