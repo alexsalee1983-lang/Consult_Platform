@@ -13,6 +13,7 @@ import { DocsTable } from "../components/DocsBoard.jsx";
 import Closeout, { closeTab } from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
 import MeetingTabs, { MIDTERM, REVIEW } from "../components/MeetingTabs.jsx";
+import MeetingGate from "../components/MeetingGate.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { notifyTodos, outputCounts } from "../cockpit/view.js";
 import { stepName } from "../cockpit/navTree.js";
@@ -78,11 +79,12 @@ export const head = (p, title) => <PageHeader cap={`${p.code} · ${p.industry} �
 // 六期 去老代码⑥（issue 924）：启动会 › 会议 = 会议四页签（A128，会议模式 / 纪要 / 回收 / 意见），替换四期需求页；
 // 需求页里待确认的客户要求与变更单挪到 交付管理 › 变更（ScopeAsks）。
 // #1146：中期汇报、方案评审、结项汇报、月度例会同一套四页签（54-v4 n3-meet / n4-meet / n5-meet / mm）
+// issue 1503：会后关口（gate）——启动会后 ①、中期汇报会后 ②、结项汇报会后 ③；方案评审会后的可选关口只在合同映射有阶段验收时出现
 const MEETINGS = {
-  "n1-meet": { kind: "kickoff", title: "启动会" },
-  "n3-meet": { src: MIDTERM, title: "中期汇报会", rel: [["n3-report", "差距分析报告（回写）"], ["change", "变更登记册"]] },
-  "n4-meet": { src: REVIEW, title: "方案评审会", rel: [["n4-plan", "方案与制度"], ["change", "变更登记册"]] },
-  "n5-meet": { kind: "closing", title: "结项汇报会", rel: [["n5-close", "收尾 › 验收对照"], ["change", "变更登记册"]] },
+  "n1-meet": { kind: "kickoff", title: "启动会", gate: "1" },
+  "n3-meet": { src: MIDTERM, title: "中期汇报会", gate: "2", rel: [["n3-report", "差距分析报告（回写）"], ["change", "变更登记册"]] },
+  "n4-meet": { src: REVIEW, title: "方案评审会", gate: "opt-n4", rel: [["n4-plan", "方案与制度"], ["change", "变更登记册"]] },
+  "n5-meet": { kind: "closing", title: "结项汇报会", gate: "3", rel: [["n5-close", "收尾 › 验收对照"], ["change", "变更登记册"]] },
   mm: { kind: "monthly", title: "月度例会", rel: [["plan", "主计划"], ["change", "变更登记册"]] },
 };
 
@@ -94,6 +96,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
     <>
       {head(p, stepName(seg, p.depth) || cfg.title)}
       <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} light={cfg.kind === "monthly"} onChanged={() => { load(); notifyTodos(); }} />
+      {cfg.gate && <MeetingGate key={`g-${seg}`} code={p.code} gid={cfg.gate} />}
       {cfg.rel && (
         <div className="row mt8" aria-label="相关">
           {cfg.rel.map(([to, label]) => <RelLink key={to} to={`${base(p.code)}/${to}`}>{label}</RelLink>)}
