@@ -339,8 +339,14 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
   },
-  meetingNote: (code, mid, text) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
-    { method: "POST", body: JSON.stringify({ text }) }),   // issue 1231 会上记录
+  meetingNote: (code, mid, text, tag = "") => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
+    { method: "POST", body: JSON.stringify(tag ? { text, tags: [tag] } : { text }) }),   // issue 1231 会上记录；A228 速记带 5 标签之一
+  // 六期 A228（issue 1527）：会上记为变更 / 打标签（A222 meeting_items.tag、as_change）；回流预览与一键提交（单事务分发）
+  meetingItemTag: (code, mid, iid, body) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}/tag`,
+    { method: "POST", body: JSON.stringify(body) }),
+  meetingReflow: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow`),
+  meetingReflowCommit: (code, mid, rows) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow/commit`,
+    { method: "POST", body: JSON.stringify({ rows }) }),
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
   // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
@@ -1115,10 +1121,12 @@ export const api = {
   // 六期 A122 项目管理横线
   pm: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm`),
   // issue 1229：人日、调整计划、客户侧安排、D4/D5 约定签回日期与拒签
-  mandays: (code) => request(`/api/projects/${encodeURIComponent(code)}/mandays`),
-  saveManday: (code, week, days) => request(`/api/projects/${encodeURIComponent(code)}/mandays`, { method: "POST", body: JSON.stringify({ week, days }) }),
   planVersions: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`),
   adjustPlan: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`, { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A217：驾驶舱 › 进度泳道 › 调整计划四步向导（基线虚影、可能延期预警、两方案与影响预览、确认）
+  planAdjust: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust`),
+  planAdjustPreview: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust/preview`, { method: "POST", body: JSON.stringify(body) }),
+  planAdjustConfirm: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust/confirm`, { method: "POST", body: JSON.stringify(body) }),
   clientSchedule: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule`),
   applyClientSuggestion: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule/apply-suggestion`, { method: "POST" }),   // issue 1372 / 1373
   setSignoff: (code, dcode, body) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}`, { method: "POST", body: JSON.stringify(body) }),
