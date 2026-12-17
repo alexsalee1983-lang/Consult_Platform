@@ -123,6 +123,7 @@ PROTECTED = [
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
+    ("GET", "/api/projects/BANK-A/members/x/work"),
     ("GET", "/api/projects/BANK-A/field-matrix"),
     ("PATCH", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/key-persons"),
@@ -367,10 +368,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("GET", "/api/projects/health"),                             # #1422 我的项目卡批量健康
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
-    ("GET", "/api/projects/BANK-A/mandays"),
-    ("POST", "/api/projects/BANK-A/mandays"),
     ("GET", "/api/projects/BANK-A/plan/versions"),
     ("POST", "/api/projects/BANK-A/plan/versions"),
+    ("GET", "/api/projects/BANK-A/plan/adjust"),                 # 六期 A217 调整计划四步向导
+    ("POST", "/api/projects/BANK-A/plan/adjust/preview"),
+    ("POST", "/api/projects/BANK-A/plan/adjust/confirm"),
     ("GET", "/api/projects/BANK-A/client-schedule"),
     ("POST", "/api/projects/BANK-A/client-schedule/tasks"),             # issue 1372 客户侧安排
     ("DELETE", "/api/projects/BANK-A/client-schedule/tasks/1"),
@@ -435,6 +437,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),
     ("PUT", "/api/projects/BANK-A/client-template/format"),        # issue 1372 对外格式字段
+    ("GET", "/api/projects/BANK-A/templates/updates"),              # A213 有新版角标与按新版重套
+    ("POST", "/api/projects/BANK-A/templates/rebase"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/retro/preview"),

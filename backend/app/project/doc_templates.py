@@ -403,6 +403,11 @@ def company_bytes(vid: int) -> bytes:
     return storage.get(COMPANY_AREA, f"{COMPANY_PREFIX}{vid}.docx")
 
 
+def template_version(kind: str) -> int | None:
+    """A213：导出模板类别 company-vN → N（只记版本号）；客户模板、内置模板等 → None。"""
+    return int(kind[9:]) if kind.startswith("company-v") and kind[9:].isdigit() else None
+
+
 def active_company() -> tuple[int, bytes] | None:
     """生效中的公司模板（版本号, 文件）；没有或存储未启用时 None。"""
     if not storage.enabled():

@@ -35,7 +35,6 @@ ASSIGNED = ("extract", "solicit")
 STEP_WEEK = {"facts": 1, "survey": 1, "gap": 3, "policy": 5, "design_doc": 6}   # 交付步骤大致在第几周用到
 DEFAULT_WEEK = 4
 MAX_OPEN = 3
-REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级知识管理员）"}
 ACTION = {"extract": "请在投料箱里写下你们的做法（勿写客户原文）",
           "solicit": "请把定稿交付件里可沉淀的部分去标识后投到投料箱"}
 
@@ -160,15 +159,17 @@ def _assign(db: Session, gaps: list[KbGap], products: dict[str, set[str]], now: 
 
 def remind(db: Session, now: datetime | None = None) -> int:
     """3 个工作日未处理标已提醒，7 天未处理升级知识管理员；只改排序，不代人决定。"""
-    from ..project.loops import ESCALATE_DAYS, REMIND_WORKDAYS, workdays_between
+    from ..project.loops import workdays_between
+    from ..services.rule_set import task_timeouts
 
     now = now or utcnow()
+    remind_days, escalate = task_timeouts(db)            # #1525：任务超时读交付规则
     n = 0
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED), KbGap.assignee != "",
                                             KbGap.remind_stage < 2)):
         at = aware(g.routed_at) or now
-        stage = 2 if now - at >= timedelta(days=ESCALATE_DAYS) else (
-            1 if workdays_between(at.date(), now.date()) >= REMIND_WORKDAYS else 0)
+        stage = 2 if now - at >= timedelta(days=escalate) else (
+            1 if workdays_between(at.date(), now.date()) >= remind_days else 0)
         if stage > g.remind_stage:
             g.remind_stage = stage
             n += 1
@@ -194,10 +195,15 @@ def tasks(db: Session, user: User, roles: set[str], pool: list[KbGap] | None = N
                                                    KbGap.assignee != "", cond)))
     else:
         pool = [g for g in pool if g.assignee == user.username or (admin and g.remind_stage >= 2)]
+    from ..project.loops import remind_text
+    from ..services.rule_set import task_timeouts
+
+    timeouts = task_timeouts()
     rows = []
     for g in sorted(pool, key=_order):
         mine = g.assignee == user.username
-        rows.append({"ref_id": g.id, "title": f"{ROUTES[g.route]}：{g.gap_key}{REMIND_TEXT.get(g.remind_stage, '')}",
+        suffix = remind_text(g.remind_stage, "知识管理员", timeouts)
+        rows.append({"ref_id": g.id, "title": f"{ROUTES[g.route]}：{g.gap_key}{suffix}",
                      "link": f"/kb/intake?gap={g.id}", "act": "", "mine": mine, "need_by": g.need_by,
                      "demand": g.demand, "stage": g.remind_stage,
                      "situation": ACTION[g.route] if mine else f"派给 {g.assignee}，超时未处理，请改派或自己补",

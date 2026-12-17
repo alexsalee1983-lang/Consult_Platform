@@ -903,6 +903,12 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
 .bd-a .kpi-v { color: var(--amber); }
 .w-spark { width: 110px; }
+/* 六期 A217 进度泳道：实条为当前计划，虚框为基线（基线虚影），竖线为今天 */
+svg.lanes { display: block; width: 100%; height: auto; }
+.lane-cur { fill: var(--cyan); }
+.lane-base { fill: none; stroke: var(--tx3); stroke-dasharray: 4 3; }
+.lane-today { stroke: var(--amber); stroke-width: 1.5; }
+.lane-tx { fill: var(--tx2); font-size: var(--fs-6); }
 /* issue 1528（A229）：工作台外壳——三栏 目录 / 编辑区 / 审阅；来源色带青 = 上游，需更新琥珀 = 要你动手 */
 .wb-body { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px; gap: var(--sp-3); align-items: start; margin-top: var(--sp-2); }
 .wb-p { padding: var(--sp-1) var(--sp-2); border-left: 3px solid transparent; line-height: 1.8; }
@@ -914,3 +920,11 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .fx-hero { grid-column: span 12; } .fx-l { grid-column: span 3; } .fx-m { grid-column: span 6; } .fx-r { grid-column: span 3; }
 .fx-seg { cursor: pointer; }
 @media (max-width: 1100px) { .fx-l, .fx-m, .fx-r { grid-column: span 12; } }
+/* 六期 A228（issue 1527）：会议页三段与记录台——左列待确认事项、右列当前一项与速记；通知文本只复制 */
+.mseg .sub { font-size: var(--fs-6); }
+.rec-grid { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 14px; align-items: start; outline: none; }
+.rec-l { max-height: 60vh; overflow: auto; }
+.rec-i { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r-1); padding: var(--sp-1) 6px; color: var(--tx2); cursor: pointer; }
+.rec-i.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
+.notice-txt { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs-6); color: var(--tx2); border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 6px var(--sp-2); }
+@media (max-width: 900px) { .rec-grid { grid-template-columns: 1fr; } }

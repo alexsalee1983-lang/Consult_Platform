@@ -23,7 +23,7 @@ export const nodesOf = (depth) => NODES[depth] || STD;
 
 // 项目管理组（示意 54 v4）：左栏只两项——“交付管理”（一页四页签）+“交付设置”（另一页）
 export const MANAGE = [["docs", "交付管理"], ["settings", "交付设置"]];
-export const DM_TABS = [["docs", "交付件"], ["plan", "计划与人日"], ["change", "变更"], ["exc", "异常处理"]];
+export const DM_TABS = [["docs", "交付件"], ["plan", "计划"], ["change", "变更"], ["exc", "异常处理"]];
 // 当前路由段归项目管理的哪一项（左栏高亮）；不属于项目管理为空
 export const manageOf = (seg) => (DM_TABS.some(([s]) => s === seg) ? "docs" : seg === "settings" ? "settings" : "");
 // 结项汇报 › 收尾：一个对象四步，处置最后做（去标识候选要先从资料里取）

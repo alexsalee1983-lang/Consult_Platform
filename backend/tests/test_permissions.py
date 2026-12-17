@@ -126,6 +126,8 @@ MATRIX = [
     (("PUT", "/api/expert-bench/profile", {"products": ["SOC"], "industries": []}),
                                                         (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/members", None),     (200, 404, 403, 403, 403)),
+    # 六期 A225：每人作业汇总，成员可看（不在本项目的人 404）、非成员 404（200 在 test_member_events_a225 里测）
+    (("GET", "/api/projects/BANK-A/members/nobody-a225/work", None), (404, 404, 403, 403, 403)),
     # 六期 A167：按字段可改矩阵，成员可看、非成员 404；立项后只读的字段项目经理改也 409（经变更登记）
     (("GET", "/api/projects/BANK-A/field-matrix", None), (200, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A", {"tier": "strict"}), (409, 404, 403, 403, 403)),
@@ -167,6 +169,10 @@ MATRIX = [
     (("POST", "/api/settings/templates/kinds/notice", {"sections": {}, "note": "x"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
+    # A213：有新版角标成员可看、非成员 404；按新版重套仅本项目项目经理（member 即 BANK-A 项目经理，无可套项 200 不改数据）
+    (("GET", "/api/projects/BANK-A/templates/updates", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/templates/rebase", {}), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/templates/rebase", {}), (404, 404, 403, 403, 403)),
     # issue 1372：客户侧安排与对外格式字段，项目成员可看、非成员 404；改动仅本项目项目经理（member 即 BANK-A 项目经理）
     (("GET", "/api/projects/BANK-A/client-schedule", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/client-schedule/limit", {"hours": 4}), (404, 404, 403, 403, 403)),
