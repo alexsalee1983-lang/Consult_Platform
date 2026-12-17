@@ -137,8 +137,28 @@ def options() -> list[dict[str, Any]]:
                     "expert_review": p.expert_review,
                     "deliverables": [{"code": d.code, "title": d.title} for d in p.deliverables],
                     "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods],
-                    "readiness": readiness.summary(readiness.check(p, problems=cat.problems))})
+                    "readiness": readiness.summary(readiness.check(p, problems=cat.problems)),
+                    **_fieldlist(p)})
     return out
+
+
+BASELINE_FLOW = "知识管理员审 → 业务负责人批"
+
+
+def _fieldlist(p: config.Product) -> dict[str, Any]:
+    """A234（#1534）：全景字段清单（产品 × 9 维度）与产品基线（问卷、资料清单、观察清单，版本随产品配置）。"""
+    from . import facts
+
+    m = facts.matrix(p.code)
+    inputs = (p.raw or {}).get("inputs") or {}
+    mats = [x for x in inputs.get("materials") or [] if isinstance(x, dict)]
+    q = inputs.get("questionnaire") or {}
+    base = [{"kind": "问卷", "items": q.get("max_questions") if isinstance(q, dict) else None},
+            {"kind": "资料清单", "items": len(mats) if mats else None,
+             "required": sum(1 for x in mats if x.get("required"))},
+            {"kind": "观察清单", "items": None}]      # 现场要看项随题库生成，无单独条数
+    return {"facts": m, "facts_total": sum(d["count"] for d in m),
+            "baselines": [{**b, "version": p.version, "flow": BASELINE_FLOW} for b in base]}
 
 
 def create(db: Session, *, actor: str, code: str, tier: str, manager: User | None, product: str,
