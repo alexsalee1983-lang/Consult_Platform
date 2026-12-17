@@ -483,6 +483,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/disposal/export"),
     ("GET", "/api/projects/BANK-A/client-files"),
     ("POST", "/api/projects/BANK-A/client-files/weekly/import"),
+    ("POST", "/api/projects/BANK-A/import"),                              # 六期 A210 统一导入
+    ("POST", "/api/projects/BANK-A/import/0123456789abcdef/apply"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1/certificate"),
