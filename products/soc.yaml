@@ -445,6 +445,7 @@ file_baselines:
 # checkpoints 所选检查点（缺省全选）、tools 要哪几类判断工具（题库/评分锚定/发现初判/整改建议模板/基准数据）、
 # practice 要不要公司实践。必填与深度为起草建议，待专家复核。
 view:
+  view_kind: 能力   # 六期 O5（总成 6.9 第 2 条）：热力与可写率按能力视角展开
   include: [SOC]
   defaults: {required: true, weight: 1, tools: [题库, 评分锚定, 发现初判, 整改建议模板]}
   controls:

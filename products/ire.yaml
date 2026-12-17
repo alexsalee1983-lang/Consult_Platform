@@ -403,6 +403,7 @@ interview:
 
 # 五期 B54 产品视图（写法见 soc.yaml 的 view 注释）；必填与深度为起草建议，待专家复核。
 view:
+  view_kind: 能力   # 六期 O5（总成 6.9 第 2 条）：热力与可写率按能力视角展开
   include: [IRE]
   defaults: {required: true, weight: 1, tools: [题库, 评分锚定, 发现初判, 整改建议模板]}
   controls:
