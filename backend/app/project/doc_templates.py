@@ -121,6 +121,19 @@ def open_checked(data: bytes) -> DocxDocument:
     return doc
 
 
+def lock_marks(data: bytes) -> list[str]:
+    """六期 A219：文件里出现了哪些程序锁定区标记（正文、表格、页眉页脚）；打不开或不是 Word 返回空。
+    出现任一标记即按公司模板格式认（投料箱误投识别用），只读不校验。"""
+    from .export import _paragraphs_everywhere
+
+    try:
+        doc = Document(io.BytesIO(data))
+    except Exception:
+        return []
+    text = "\n".join(p.text for p in [*_paragraphs_everywhere(doc), *_footer_paragraphs(doc)])
+    return [m for m in LOCKS if m in text]
+
+
 def lock_values(level: str, revision_note: str) -> dict[str, str]:
     return {QUAL_MARK: QUAL_TEXT, LEVEL_MARK: level, REVISION_MARK: revision_note}
 
