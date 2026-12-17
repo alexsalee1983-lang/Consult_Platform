@@ -910,3 +910,9 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .rec-i.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
 .notice-txt { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs-6); color: var(--tx2); border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 6px var(--sp-2); }
 @media (max-width: 900px) { .rec-grid { grid-template-columns: 1fr; } }
+
+/* 六期 A252（总成 2.5 图表尺寸三档 · 主图档）：主图 6/12 + 右侧信息卡 6/12，两栏拉伸等高、顶部对齐；主图高 220px，信息卡不定高。窄屏上下排 */
+.ch-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: stretch; }
+.ch-pair > * { min-width: 0; }
+.ch-main svg { height: 220px; width: 100%; }
+@media (max-width: 900px) { .ch-pair { grid-template-columns: minmax(0, 1fr); } }
