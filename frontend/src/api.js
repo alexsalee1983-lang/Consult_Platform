@@ -648,6 +648,11 @@ export const api = {
   resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
   // 六期 A168：公司模板审批（规则与阈值 › 公司模板）与客户模板（设置 › 对外格式）
   companyTemplates: () => request("/api/settings/templates"),
+  // 六期 A218（#1511）：产品模板包（SOC、IRE v1），只读预览
+  templatePacks: () => request("/api/settings/template-packs"),
+  templatePack: (product) => request(`/api/settings/template-packs/${encodeURIComponent(product)}`),
+  templatePackFile: (product, key) =>
+    request(`/api/settings/template-packs/${encodeURIComponent(product)}/files/${encodeURIComponent(key)}`),
   uploadCompanyTemplate: (file, note) => {
     const fd = new FormData();
     fd.append("file", file);

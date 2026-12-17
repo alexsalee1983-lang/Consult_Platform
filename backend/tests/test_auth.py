@@ -436,6 +436,9 @@ PROTECTED = [
     ("POST", "/api/settings/templates/1/expert-ack"),
     ("GET", "/api/settings/templates/kinds"),                       # 六期 A214 模板库五类文本模板
     ("POST", "/api/settings/templates/kinds/notice"),
+    ("GET", "/api/settings/template-packs"),                        # 六期 A218 产品模板包
+    ("GET", "/api/settings/template-packs/SOC"),
+    ("GET", "/api/settings/template-packs/SOC/files/02"),
     ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),
