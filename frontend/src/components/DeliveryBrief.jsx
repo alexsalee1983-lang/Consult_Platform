@@ -2,9 +2,10 @@
 // 只读、不放编辑控件；“维护 →”去交付管理对应页签（计划去计划，商务和风险经变更登记）；风险页签另跳异常处理（issue 1229）。与交付管理页四页签并存。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { burnLines, COCKPIT_TABS, dayKpi, maintainSeg, payNodes, payments } from "../delivery.js";
+import { burnLines, COCKPIT_TABS, dayKpi, GATE_TONE, maintainSeg, payByGate, payNodes, payments } from "../delivery.js";
 import { Forecast } from "./PmLine.jsx";
 import { Loading, LoadFail, useFails } from "./common.jsx";
+import { StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
 
 export default function DeliveryBrief({ code }) {
@@ -12,6 +13,7 @@ export default function DeliveryBrief({ code }) {
   const [pm, setPm] = useState(null);
   const [intake, setIntake] = useState(null);
   const [chg, setChg] = useState(null);
+  const [gates, setGates] = useState(null);
   const [tick, setTick] = useState(0);
   const { bad, load } = useFails();   // issue 1233：取数失败不再吞掉——计划取不到不再一直转圈，显示“没取到，重试”
   useEffect(() => {
@@ -19,6 +21,7 @@ export default function DeliveryBrief({ code }) {
     load("pm", () => api.pm(code), (d) => live && setPm(d));
     load("intake", () => api.intake(code), (d) => live && setIntake(d));
     load("chg", () => api.changeOrders(code), (d) => live && setChg(d?.summary || null));
+    load("gates", () => api.gates(code), (d) => live && setGates(d));   // issue 1503：付款按关口；取不到时按付款节点逐行
     return () => { live = false; };
   }, [code, tick, load]);
   const failed = ["pm", "intake", "chg"].filter((k) => bad[k]);
@@ -27,6 +30,7 @@ export default function DeliveryBrief({ code }) {
   const fin = pm?.summary?.finish || {};
   const pay = payments(intake);
   const nodes = payNodes(pay);
+  const byGate = payByGate(gates);
   const amount = intake?.card?.fields?.amount?.value;
   const kpi = dayKpi(intake?.quote, chg);
   const burn = burnLines(pm?.plan, kpi);
@@ -63,11 +67,23 @@ export default function DeliveryBrief({ code }) {
                 <thead><tr><th>项</th><th>挂在</th><th>状态</th></tr></thead>
                 <tbody>
                   <tr><td>合同金额</td><td>{amount ? `${amount} · 立项后只读` : "合同要点卡未写明"}</td><td>—</td></tr>
-                  {nodes.map((x, i) => <tr key={i}><td>{x.name}</td><td>{x.at}</td><td><span className="u-chip c-n">未登记到账</span></td></tr>)}
-                  {!nodes.length && <tr><td>付款节点</td><td>合同要点卡未写明</td><td>—</td></tr>}
+                  {byGate ? (
+                    <>
+                      {byGate.rows.map((g) => (
+                        <tr key={g.id} data-gate={g.id}><td>{g.pays.length ? g.pays.join("；") : "—"}</td><td>{g.name}（{g.after}{g.optional ? "，可选" : ""}）</td>
+                          <td><StatusChip tone={GATE_TONE[g.status]}>{g.status_name}</StatusChip></td></tr>
+                      ))}
+                      {byGate.unmapped.map((t, i) => <tr key={`u${i}`}><td>{t}</td><td>未映射到关口</td><td><StatusChip tone="warn">待映射</StatusChip></td></tr>)}
+                    </>
+                  ) : (
+                    <>
+                      {nodes.map((x, i) => <tr key={i}><td>{x.name}</td><td>{x.at}</td><td><span className="u-chip c-n">未登记到账</span></td></tr>)}
+                      {!nodes.length && <tr><td>付款节点</td><td>合同要点卡未写明</td><td>—</td></tr>}
+                    </>
+                  )}
                 </tbody>
               </table></div>
-              <div className="sub">合同金额与付款节点立项后只读，只能经变更登记改。</div>
+              <div className="sub">合同金额与付款节点立项后只读，只能经变更登记改；付款节点按合同映射挂到关口，映射在结项汇报会后的合同映射清单里改。</div>
             </>
           )}
           {tab === "risk" && (

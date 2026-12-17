@@ -64,7 +64,7 @@ from ..models.survey import SelfEvalPack
 from ..services import jobs
 from . import task_store
 from .card_model import OWNER_OF
-from .loops import REMIND_TEXT
+from .loops import remind_text
 from ..core.db import aware
 from ..core.errors import ServiceError
 
@@ -470,33 +470,36 @@ def _content_kind(v: KbVersion) -> str:
     return "benchmark" if v.item.doc_type == "BMK" else "practice"
 
 
-def remind_stage(start: datetime | None, now: datetime) -> int:
-    """#1151 D31：0 未到；1 已 3 个工作日未处理（提醒）；2 已 7 天未处理（升级）。"""
-    from .loops import ESCALATE_DAYS, REMIND_WORKDAYS, workdays_between
+def remind_stage(start: datetime | None, now: datetime, timeouts: tuple[int, int] | None = None) -> int:
+    """#1151 D31：0 未到；1 已 N 个工作日未处理（提醒）；2 已 M 天未处理（升级）。N、M 取交付规则“任务超时”（#1525）。"""
+    from ..services.rule_set import task_timeouts
+    from .loops import workdays_between
 
     if start is None:
         return 0
+    remind, escalate = timeouts or task_timeouts()
     start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
-    if now - start >= timedelta(days=ESCALATE_DAYS):
+    if now - start >= timedelta(days=escalate):
         return 2
-    return 1 if workdays_between(beijing(start).date(), beijing(now).date()) >= REMIND_WORKDAYS else 0
+    return 1 if workdays_between(beijing(start).date(), beijing(now).date()) >= remind else 0
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-KB_REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级业务负责人）"}
-
-
 def _remind(tasks: list[Task], now: datetime) -> None:
+    from ..services.rule_set import task_timeouts
+
+    timeouts = task_timeouts()
     for t in tasks:
         if t.kind not in REMIND_KINDS or not t.created_ts:
             continue
-        stage = remind_stage(datetime.fromtimestamp(t.created_ts, timezone.utc), now)
+        stage = remind_stage(datetime.fromtimestamp(t.created_ts, timezone.utc), now, timeouts)
         if stage:
             t.late = t.urgent = True
-            t.situation = (t.situation or SITUATION.get(t.kind, KINDS.get(t.kind, t.kind))) + KB_REMIND_TEXT[stage]
+            t.situation = ((t.situation or SITUATION.get(t.kind, KINDS.get(t.kind, t.kind)))
+                           + remind_text(stage, "业务负责人", timeouts))
 
 
 def _confirm_queue(db: Session) -> list[dict]:
@@ -509,9 +512,9 @@ def _confirm_queue(db: Session) -> list[dict]:
 def _kb_overdue(db: Session, now: datetime, submitted: list[datetime | None] | None = None) -> list[Task]:
     """#1151 D31：超 7 天没人处理的知识待审版本与来源确认缺口，只给条数，业务负责人督办。
     submitted：本次已读过的待审版本提交时间（知识角色的待审路由），没有才另查一次。"""
-    from .loops import ESCALATE_DAYS
+    from ..services.rule_set import task_timeouts
 
-    cut = now - timedelta(days=ESCALATE_DAYS)
+    cut = now - timedelta(days=task_timeouts()[1])
     versions = submitted if submitted is not None else db.scalars(
         select(KbVersion.submitted_at).where(KbVersion.status == "in_review", KbVersion.submitted_at.is_not(None))).all()
     gaps = [i["opened_at"] for g in _confirm_queue(db) for i in g["items"]]
@@ -968,7 +971,7 @@ def _src_confirmation(c: Ctx) -> list[Task]:
             continue                                    # 六期 F1：定制项审批卡只进项目经理的待办
         code = codes[c.project_id]
         unsure = not c.recommendation                   # Agent 没给推荐 = 存疑
-        tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + REMIND_TEXT.get(c.remind_stage, ""),
+        tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + remind_text(c.remind_stage),
                           project_code=code, link=f"/project/{code}?focus=card:{c.id}",   # 六期 F2：深链直达这张卡
                           impact=1 + bool(c.deliverable_code) + c.remind_stage, late=c.remind_stage > 0,   # 四期 A31⑤：提醒、升级只提前排序
                           urgent=bool(c.deliverable_code) or c.remind_stage > 0,  # A84：卡着交付件或已超时

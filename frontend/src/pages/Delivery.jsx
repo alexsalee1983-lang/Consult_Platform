@@ -21,6 +21,7 @@ import { PackSamples } from "../components/TemplatePacks.jsx";
 import PmLine from "../components/PmLine.jsx";
 import ChangeRegister from "../components/ChangeRegister.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
+import TemplateUpdates from "../components/TemplateUpdates.jsx";
 import DepthChange from "../components/DepthChange.jsx";
 import { MaterialLedger } from "../components/DocsBoard.jsx";
 import { AdjustPlan, ClientSide, SignActions } from "../components/PlanMandays.jsx";
@@ -134,7 +135,7 @@ export function DeliveryManagePage({ code }) {
           {tab === "docs" && (
             <>
               <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
-              {dc === "ledger" ? <MaterialLedger code={code} /> : <><OutputPage code={code} bare /><PackSamples p={p} /></>}
+              {dc === "ledger" ? <MaterialLedger code={code} /> : <><TemplateUpdates code={code} /><OutputPage code={code} bare /><PackSamples p={p} /></>}
             </>
           )}
           {tab === "plan" && (

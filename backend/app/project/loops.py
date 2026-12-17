@@ -30,7 +30,7 @@ from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER
 from ..models import AgentRun, Confirmation, Deliverable, DeliverableSection, Project, ProjectMember, User
 from ..models.survey import SelfEvalPack
-from ..services import guard, injection
+from ..services import guard, injection, rule_set
 from . import deliverables, kb_impact
 from ..core.errors import ServiceError
 
@@ -38,8 +38,16 @@ INJECTION, ERRATA, STUCK, CONFLICT = "注入命中确认", "勘误确认", "系�
 PLATFORM_KINDS = (INJECTION, ERRATA, STUCK, CONFLICT)
 AGENT_NAME = "平台规则"
 BLOCKED_NOTE = "（这段内容命中机密级检测，没有写进卡片，请到原处查看）"
-REMIND_WORKDAYS, ESCALATE_DAYS = 3, 7
-REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级项目经理）"}
+REMIND_WORKDAYS, ESCALATE_DAYS = 3, 7          # 缺省；生效值是交付规则 rule_set.task_timeouts()（#1525）
+REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级项目经理）"}   # 缺省值下的文字
+
+
+def remind_text(stage: int, to: str = "项目经理", timeouts: tuple[int, int] | None = None) -> str:
+    """提醒、升级的标题后缀，天数按当前交付规则。"""
+    if stage not in (1, 2):
+        return ""
+    remind, escalate = timeouts or rule_set.task_timeouts()
+    return f"（已 {remind} 个工作日未处理）" if stage == 1 else f"（已 {escalate} 天未处理，已升级{to}）"
 CONFLICT_STALE = "修订冲突待合并"
 DIFF_LINES = 80
 
@@ -264,13 +272,14 @@ def workdays_between(start: date, end: date) -> int:
 
 def scan_reminders(db: Session, now: datetime | None = None) -> int:
     now = now or utcnow()
+    remind, escalate = rule_set.task_timeouts(db)         # #1525：任务超时读交付规则
     moved = 0
     for c in db.scalars(select(Confirmation).join(Project, Project.id == Confirmation.project_id)   # 四期 A42：暂停中不提醒
                         .where(Confirmation.status == "open", Confirmation.remind_stage < 2,
                                Project.paused_on.is_(None))):
         created = c.created_at if c.created_at.tzinfo else c.created_at.replace(tzinfo=now.tzinfo)
-        stage = 2 if now - created >= timedelta(days=ESCALATE_DAYS) else \
-            1 if workdays_between(created.date(), now.date()) >= REMIND_WORKDAYS else 0
+        stage = 2 if now - created >= timedelta(days=escalate) else \
+            1 if workdays_between(created.date(), now.date()) >= remind else 0
         if stage > c.remind_stage:
             c.remind_stage = stage
             db.commit()
