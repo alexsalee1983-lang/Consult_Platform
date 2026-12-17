@@ -10,6 +10,7 @@ import {
   Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
 import { EmptyState } from "../components/kit.jsx";
+import { CHART_H, Legend, Ring } from "../components/charts.jsx";
 import KbPending from "../components/KbPending.jsx";
 
 const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
@@ -24,6 +25,27 @@ export function stepOf(u) {
   if (!u) return -1;
   if (u.published) return STEPS.length;
   return { received: 0, failed: 0, parsed: 2, deid_pending: 2, deid_rejected: 2, deid_passed: 6 }[u.status] ?? -1;
+}
+
+// issue 1586（v10 投料箱“进展汇总 · 只读”）：环形图取我投的真数，不写死。解析失败与去标识退回都算退回
+export function intakeSummary(ups) {
+  const published = ups.filter((u) => u.published).length;
+  const rejected = ups.filter((u) => !u.published && ["deid_rejected", "failed"].includes(u.status)).length;
+  return { total: ups.length, published, busy: ups.length - published - rejected, rejected };
+}
+
+function IntakeSummary({ ups }) {
+  const s = intakeSummary(ups);
+  if (!s.total) return null;
+  const parts = [{ label: "已发布", value: s.published, color: "var(--ok)" },
+    { label: "处理中", value: s.busy, color: "var(--cyan)" },
+    { label: "退回", value: s.rejected, color: "var(--crim)" }];
+  return (
+    <section className="pnl pad mb8 row g14" aria-label="进展汇总">
+      <Ring parts={parts} size={CHART_H.card} center={String(s.total)} label={`我投的 ${s.total} 份`} />
+      <div><div className="cap">进展汇总 · 只读</div><Legend parts={parts} /></div>
+    </section>
+  );
 }
 
 function Steps({ upload }) {
@@ -372,6 +394,7 @@ export default function KbIntake() {
     <>
       <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
       <KbPending page="intake" />
+      <IntakeSummary ups={mine} />
       <div className="kbin">
         <div className="col g14 mw0">
           <Uploader gap={gap} current={detail || mine[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); if (up.id) setSelected(up.id); }} />
