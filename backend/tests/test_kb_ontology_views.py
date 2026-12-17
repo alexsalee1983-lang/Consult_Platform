@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, delete, select, text
+from sqlalchemy import create_engine, delete, select, text, update
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
@@ -86,8 +86,7 @@ def test_basis_supersede_marks_review_pending_and_lists_items(db):
     assert hit.doc_id in docs and miss.doc_id not in docs
     new = db.scalar(select(KbFramework).where(KbFramework.code == "TSOFW", KbFramework.version == "2025"))
     assert new.view_kind == "依据" and new.basis
-    db.execute(text("UPDATE kb_items SET current_version_id = NULL WHERE doc_id IN (:a, :b)"),
-               {"a": hit.doc_id, "b": miss.doc_id})
+    db.execute(update(KbItem).where(KbItem.id.in_((hit.id, miss.id))).values(current_version_id=None))
     db.execute(delete(KbVersion).where(KbVersion.item_id.in_((hit.id, miss.id))))
     db.execute(delete(KbItem).where(KbItem.id.in_((hit.id, miss.id))))
     db.commit()

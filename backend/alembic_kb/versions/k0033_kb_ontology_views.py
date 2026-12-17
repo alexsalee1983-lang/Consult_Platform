@@ -28,9 +28,8 @@ def upgrade() -> None:
     with op.batch_alter_table("kb_frameworks") as b:
         b.add_column(sa.Column("view_kind", sa.String(12), nullable=False, server_default="依据"))
         b.add_column(sa.Column("basis", sa.Boolean(), nullable=False, server_default=sa.true()))
-    codes = ", ".join(f"'{c}'" for c in METHOD_REFS)
-    op.execute(f"UPDATE kb_frameworks SET basis = {sa.false().compile(dialect=op.get_bind().dialect)} "
-               f"WHERE code IN ({codes})")
+    fw = sa.table("kb_frameworks", sa.column("code", sa.String()), sa.column("basis", sa.Boolean()))
+    op.execute(fw.update().where(fw.c.code.in_(METHOD_REFS)).values(basis=False))
     with op.batch_alter_table("kb_control_mappings") as b:
         b.add_column(sa.Column("verified_on", sa.Date(), nullable=True))
     op.create_table(
@@ -72,10 +71,12 @@ def _move_ref_replaces() -> None:
     cols = {c["name"] for c in sa.inspect(conn).get_columns("kb_versions")}
     if "ref_replaces" not in cols:
         return
-    code_col = "v.ref_code" if "ref_code" in cols else "''"
-    rows = conn.execute(sa.text(
-        f"SELECT i.id, v.ref_replaces, {code_col} FROM kb_items i JOIN kb_versions v "  # nosec B608  只拼本文件常量
-        "ON v.id = i.current_version_id")).all()
+    items = sa.table("kb_items", sa.column("id", sa.Integer()), sa.column("current_version_id", sa.Integer()))
+    vers = sa.table("kb_versions", sa.column("id", sa.Integer()), sa.column("ref_replaces", sa.String()),
+                    sa.column("ref_code", sa.String()))
+    code = vers.c.ref_code if "ref_code" in cols else sa.literal("")
+    rows = conn.execute(sa.select(items.c.id, vers.c.ref_replaces, code)
+                        .select_from(items.join(vers, vers.c.id == items.c.current_version_id))).all()
     by_code: dict[str, int] = {}
     for item_id, _, code in sorted(rows):
         if code:
