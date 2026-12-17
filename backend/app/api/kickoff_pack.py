@@ -63,7 +63,7 @@ def export_all(code: str, db: Session = Depends(get_db), user: User = Depends(cu
 def download(code: str, item: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
     p = project_for_member(db, code, user)
     try:
-        name, data = svc.download(db, p, item)
+        name, data = svc.download(db, p, item, user.username)
     except svc.PackError as e:
         raise HTTPException(e.status, e.detail) from e
     return _file(name, data, export_svc.MIME)

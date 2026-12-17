@@ -3,6 +3,10 @@
 GET /api/projects/{code}/facts                         9 维度分组，含各维度已确认 / 待核 / 缺口数
 PUT /api/projects/{code}/facts/{key}                   改一项（If-Match: 当前修订号，冲突 409；过机密级检测）
 GET /api/projects/{code}/facts/{key}/revisions         修订记录（新的在前）
+GET /api/projects/{code}/facts/{key}/impact            改前看影响：段落（保存后标需更新）+ 日程、问卷、提纲（只提示）（#1529）
+GET /api/projects/{code}/sources                       信息源地图：五条规则、13 类主数据、干系人部门（#1529）
+GET /api/projects/{code}/departments/impact?name=      停用部门前看影响（级联 / 需更新 / 保留）
+POST /api/projects/{code}/departments/retire           停用部门 = 改全景干系人（带干系人修订号，冲突 409）
 GET /api/projects/{code}/gate0                         关口 0 清单、缺口去向与 A/B/C 预分类、放行状态与合同要点基线（#1502）
 POST /api/projects/{code}/gate0/release                放行（只给本项目项目经理；清单未满足 422，已放行 409）
 GET  /api/projects/{code}/gates                        统一三关口（+ 映射出的可选关口）状态、合同映射清单、付款按关口（#1503）
@@ -10,7 +14,7 @@ POST /api/projects/{code}/gates/{gid}/release          关口放行（项目经�
 PUT  /api/projects/{code}/gates/map                    手改一条合同映射（项目经理；带修订号，gate 为空恢复程序初值）
 规则见 app/project/facts.py。
 """
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -19,7 +23,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import facts as svc
-from ..project import gate0, gates
+from ..project import gate0, gates, source_map
 
 router = APIRouter(prefix="/api/projects", tags=["facts"], dependencies=[Depends(require_business)])
 
@@ -49,6 +53,32 @@ def put_fact(code: str, key: str, body: FactIn, if_match: str | None = Header(de
 @router.get("/{code}/facts/{key}/revisions")
 def get_revisions(code: str, key: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list:
     return svc.revisions(db, project_for_member(db, code, user), key)
+
+
+@router.get("/{code}/facts/{key}/impact")
+def get_fact_impact(code: str, key: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return source_map.fact_impact(db, project_for_member(db, code, user), key)
+
+
+@router.get("/{code}/sources")
+def get_sources(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return source_map.view(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/departments/impact")
+def get_department_impact(code: str, name: str = Query(max_length=32), db: Session = Depends(get_db),
+                          user: User = Depends(current_user)) -> dict:
+    return source_map.department_impact(db, project_for_member(db, code, user), name)
+
+
+class RetireIn(BaseModel):
+    name: str = Field(max_length=32)
+    revision: int | None = None
+
+
+@router.post("/{code}/departments/retire")
+def retire_department(code: str, body: RetireIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return source_map.retire_department(db, user, project_for_member(db, code, user), body.name, body.revision)
 
 
 @router.get("/{code}/gate0")
