@@ -6,7 +6,7 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 
 // 六期 A142 知识运营 › 运营指标（#952 第一节 4）：入库、审核、复审、检索的运营计数，只数不判红绿（红绿只在健康总览）。
 // 护栏抽检不通过率移到这里；专家抽检任务卡上线前没有数，写明何时有数。取数复用 /api/kb/stats，不加接口。
-// #1188 D27：补齐总成 v2 7.2 所列——护栏抽检不通过率、依据层可用率、需求已定义率、专家一致率四格带走势，加“保鲜 · 到期续期”环。
+// #1188 D27：补齐总成 v2 7.2 所列——护栏抽检不通过率、依据层可用率、需求已定义率、专家一致率四格带走势，加到期环（总成 6.7 走查 T4 改名“到期：自动续期 N · 待复核 N”）。
 // 依据层可用率、需求已定义率与健康总览同一份对账（/api/kb/health/overview 默认组合）；走势取每日快照各产品均值。
 // 专家一致率口径未定（与指标看板一致标“口径待定”，不编数字）；到期续期取 /api/kb/stats 的 renew（读续期审计，只出计数）。
 const SOURCE_LABEL = { public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" };
@@ -47,17 +47,17 @@ function Renew({ r }) {
   if (!r) return null;
   const parts = [
     { label: "自动续期", value: r.renewed, color: "var(--cyan)" },
-    { label: "转复核", value: r.flagged, color: "var(--amber)" },
+    { label: "待复核", value: r.flagged, color: "var(--amber)" },
   ];
   return (
-    <section className="pnl pad" aria-label="到期续期">
-      <h2 className="h2">保鲜 · 到期续期</h2>
+    <section className="pnl pad" aria-label="到期复核">
+      <h2 className="h2">到期：自动续期 {r.renewed} · 待复核 {r.flagged}</h2>
       <div className="row mt6">
-        <Ring parts={parts} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期续期构成" />
+        <Ring parts={parts} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期处理构成" />
         <div className="sub">
           {r.handled ? (
             <>近 {r.days} 天到期 {r.handled} 条：Agent 比对近期签字改动与顾问反馈，无异常自动续期 <b>{r.renewed}</b>
-              （程序规则 {r.by_rule} · Agent 判 {r.by_agent}，均记审计）· 有异常出复核卡 <b>{r.flagged}</b>（给专家）</>
+              （程序规则 {r.by_rule} · Agent 判 {r.by_agent}，均记审计）· 有异常出复核卡 <b>{r.flagged}</b>（给知识专家“到期异常复核”卡）</>
           ) : <>近 {r.days} 天没有到期条目</>}
           <div>当前已到期待处理 {r.pending} 条（每天自动扫描）</div>
         </div>

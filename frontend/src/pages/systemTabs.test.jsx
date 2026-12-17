@@ -125,12 +125,22 @@ test("工作项1188 D27：运营指标补齐依据层可用率、需求已定义
   expect(q).toContain("专家一致率—");
   expect(q).toContain("口径待定");
   expect(c.querySelectorAll('[aria-label="质量指标"] svg.spark').length).toBe(2);
-  const r = c.querySelector('[aria-label="到期续期"]').textContent;
+  const r = c.querySelector('[aria-label="到期复核"]').textContent;
   expect(r).toContain("21/23");
   expect(r).toContain("到期 23 条");
   expect(r).toContain("出复核卡 2");
   expect(r).toContain("待处理 1 条");
   expect(BANNED.test(c.textContent)).toBe(false);
+});
+
+test("总成 6.7 走查 T4：运营指标标题改“到期：自动续期 N · 待复核 N”，取代“到期续期”", async () => {
+  stats = { published: 1, by_source: {}, renew: { days: 30, handled: 23, renewed: 21, flagged: 2, by_rule: 15, by_agent: 6, pending: 1 } };
+  overview = {};
+  const c = await render(<KbOpsMetrics />);
+  const sec = c.querySelector('[aria-label="到期复核"]');
+  expect(sec.querySelector("h2").textContent).toBe("到期：自动续期 21 · 待复核 2");
+  expect(sec.textContent).not.toContain("到期续期");
+  expect(sec.textContent).toContain("待复核");
 });
 
 test("D27 走势：快照各产品均值，缺数的产品不计", async () => {
