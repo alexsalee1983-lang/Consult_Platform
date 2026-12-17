@@ -312,7 +312,10 @@ def _refuse(db: Session, user: User, project: Project, d: Deliverable, reason: s
 
 # ---- 回传 ----
 
-def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes) -> Result:
+def _plan(db: Session, user: User, project: Project, d: Deliverable, data: bytes, only: set[int] | None = None
+          ) -> tuple[str, Result, list[tuple[int, int, str]], list[int], dict]:
+    """识别导出并逐章比对 → (导出编号, 结果骨架, 待写 (章号, 导出时版本, 新正文), 冲突章号, 文件元数据)；不写库。
+    only：六期 A210 统一导入逐处接受——只处理这些章，其余按没改处理。"""
     file_meta = {"size": len(data), "file_sha": hashlib.sha256(data).hexdigest()[:16]}
     if project.tier == "strict":
         _refuse(db, user, project, d, "strict_tier", 422,
@@ -343,7 +346,7 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
         base_body = bv.body if bv else ""
         base_blocks = markdown_blocks(base_body)
         new_blocks = uploaded[seq]
-        if [b.key for b in base_blocks] == [b.key for b in new_blocks]:
+        if (only is not None and seq not in only) or [b.key for b in base_blocks] == [b.key for b in new_blocks]:
             res.unchanged.append(seq)
             continue
         if s.current_version != base_ver:
@@ -361,6 +364,27 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
             res.unchanged.append(seq)
             continue
         plan.append((seq, base_ver, body))
+    return export_id, res, plan, conflicts, file_meta
+
+
+def preview(db: Session, user: User, project: Project, d: Deliverable, data: bytes) -> dict:
+    """六期 A210：只比对不写库，返回逐章变更（导出时正文、新正文、是否已冲突）。"""
+    export_id, _, plan, conflicts, _ = _plan(db, user, project, d, data)
+    sections = {s.seq: s for s in d.sections}
+    items = []
+    for seq, base_ver, body in plan:
+        bv = dsvc.get_version(sections[seq], base_ver) if base_ver else None
+        items.append({"seq": seq, "title": sections[seq].title, "from_version": base_ver,
+                      "old": bv.body if bv else "", "new": body, "conflict": False})
+    for seq in conflicts:
+        items.append({"seq": seq, "title": sections[seq].title, "from_version": 0, "old": "", "new": "",
+                      "conflict": True})
+    return {"export_id": export_id, "items": sorted(items, key=lambda x: x["seq"])}
+
+
+def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes, only: set[int] | None = None) -> Result:
+    export_id, res, plan, conflicts, file_meta = _plan(db, user, project, d, data, only)
+    sections = {s.seq: s for s in d.sections}
     meta = {"export_id": export_id, **file_meta}
     if conflicts:
         listed = "、".join(f"第 {x} 章" for x in conflicts)
