@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 export const LIMITS = {
   totalJsGzipKB: 585,     // 全部 js gzip 后合计（12-13 实测 508）
   largestJsGzipKB: 125,   // 最大的单个 js gzip 后（12-13 实测 106：交付件页；入口 index 104）
-  totalCssGzipKB: 14,     // 全部 css gzip 后合计（12-13 实测 11.9）
+  totalCssGzipKB: 16,     // 全部 css gzip 后合计（12-13 实测 11.9；12-17 main 实测 14.1 超线，#1553 工作台外壳等新页面样式，上调留余量）
 };
 
 export function measure(dir) {
