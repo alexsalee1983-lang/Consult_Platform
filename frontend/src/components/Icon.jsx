@@ -18,6 +18,7 @@ export const ICONS = {
   console: <><rect x="3" y="4" width="18" height="14" rx="1.5" /><path d="M7 9l3 2.5L7 14M12 14h5M9 21h6" /></>,                // 平台管理
   gear: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></>, // 账户区（个人设置）
   // 项目栏
+  lock: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   plus: <path d="M12 5v14M5 12h14" />,                                                                                           // 新建项目
   dash: <><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></>, // 驾驶舱
   doc: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,                                                  // 启动包
