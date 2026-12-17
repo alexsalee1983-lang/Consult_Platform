@@ -5,7 +5,7 @@
   v10 相对 v9：知识中心 8 页（产品、知识全景、域详情、健康总览、缺口与补齐、投料箱、知识运营、版本与审批）统一四层——
         状态行 → 待你处理 → 进展汇总（只读）→ 工作区；卡内视图 认可 / 抽检 / 裁决 / 差异；通用列表（筛选写入地址、搜索、每页 50 行、
         知识管理员批量条）；缺口只用四态（可写 / 勉强 / 不能写 / 需求未定义）四因（没有 / 过时 / 不可信 / 找不到），全稿同一缺口同一状态；
-        图表三档 72 / 220 / 300 px；每个动作都有真实去向。现场调研：访谈只分会前 / 会上，会上末尾收尾卡（本场应收资料、没问到的转追问、
+        图表三档 128 / 240～280 / 300～400 px；每个动作都有真实去向。现场调研：访谈只分会前 / 会上，会上末尾收尾卡（本场应收资料、没问到的转追问、
         要点进事实清单草稿）；导入只在“回收”页签；会上 5 个访谈速记标签（1–5 键：现状事实 / 证据线索 / 疑似差距 / 待追问·转部门 / 敏感措辞，
         与会议页标签分开），每条要点由 Agent 挂检查点、点击可改；总览主图改为取证矩阵（14 检查点 × 问卷 + 7 部门 + 观察 + 资料，深度另加技术验证，
         五态），点未取证 / 矛盾格生成追问到下一场；今日收工确认（认 / 改 / 删、全部认）；事实清单来源可点回场次或回收页签。
@@ -758,9 +758,9 @@ body:not(.gb) .v5-gbonly { display: none !important; }
 /* ===== v10 · 知识中心四层与通用列表、访谈速记、取证矩阵 ===== */
 .kc-st { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; font-size: var(--fs-5); color: var(--tx2); }
 .kc-cap { font-size: var(--fs-6); color: var(--tx3); letter-spacing: .08em; margin: 16px 0 8px; }
-svg.ch.kc-s { width: 72px; height: 72px; flex: none; }
-svg.ch.kc-m { width: 100%; height: 220px; }
-svg.ch.kc-l { width: 100%; height: 300px; }
+svg.ch.kc-s { width: 128px; height: 128px; flex: none; }
+svg.ch.kc-m { width: 100%; height: auto; min-height: 240px; max-height: 280px; }
+svg.ch.kc-l { width: 100%; height: auto; min-height: 300px; max-height: 400px; }
 .kc-lt { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .kc-q { flex: 1; min-width: 160px; background: var(--s1); border: 1px solid var(--ln); color: var(--tx); border-radius: 6px; padding: 5px 8px; }
 .kc-bb { display: flex; gap: 8px; align-items: center; padding: 6px 10px; margin-bottom: 8px; background: var(--s2); border-radius: 6px; font-size: var(--fs-5); }
