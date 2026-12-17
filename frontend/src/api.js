@@ -544,6 +544,7 @@ export const api = {
   surveyResults: (code, pack, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
+  midBasis: (code) => request(`/api/projects/${encodeURIComponent(code)}/mid-basis`),   // 六期 A243 中期材料右栏“依据”
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
   // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
   interviewOutline: (code, extra = []) =>

@@ -18,6 +18,7 @@ import Tradeoffs from "./Tradeoffs.jsx";
 import PlanRoadmap from "./PlanRoadmap.jsx";
 import PolicyPack from "./PolicyPack.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
+import MidBasis from "./MidBasis.jsx";
 
 export const SLIDES = {
   "n3-slides": {
@@ -151,7 +152,8 @@ export default function SlidesPage({ code, seg }) {
       {msg && <div className="sub" role="status">{msg}</div>}
       <Workbench title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render)} at="ppt" reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
-        onExport={busy ? undefined : exportPpt} onFinal={() => navigate(deliv(code, c.from))} />
+        onExport={busy ? undefined : exportPpt} onFinal={() => navigate(deliv(code, c.from))}
+        basisExtra={c.bench === "mid" ? <MidBasis code={code} /> : null} />
     </section>
   );
 }
