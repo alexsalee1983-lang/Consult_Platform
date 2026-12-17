@@ -46,7 +46,8 @@ class Spec:
 
 
 KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈",
-         "closing": "结项汇报会", "monthly": "月度例会"}   # onsite：A109 结束本场时直接建成已确认
+         "closing": "结项汇报会", "monthly": "月度例会",
+         "interview": "访谈", "observe": "观察", "tech": "技术验证"}   # v3.5 5.15 现场调研场次，规则在 research.py   # onsite：A109 结束本场时直接建成已确认
 PAGES = {"kickoff": "n1-meet", "midterm": "n3-meet", "review": "n4-meet", "closing": "n5-meet", "monthly": "mm",
          "onsite": "n2-run"}     # A188（N-01）：会议类别 → 工序会议页（54-v4），任务卡、本周会议、下次会议共用
 
