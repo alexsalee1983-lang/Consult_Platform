@@ -8,7 +8,7 @@
 PREFIXES: list[tuple[str, str]] = [
     ("indicators.", "指标与评审"), ("auth.", "登录与退出"), ("user.", "账号与角色"), ("project.deletion.", "资料删除"),
     ("project.", "项目（立项、成员、删除）"), ("kb.", "知识库"), ("deliverable.", "交付件"),
-    ("survey.", "调研"), ("run.", "交付链运行"), ("confirmation.", "待确认事项"), ("policy_pack.", "制度包"),
+    ("survey.", "调研"), ("research.", "现场调研"), ("run.", "交付链运行"), ("confirmation.", "待确认事项"), ("policy_pack.", "制度包"),
     ("job.", "后台任务"), ("backup.", "备份与恢复"), ("quality_incident.", "质量事件"), ("quality.", "质量门禁"),
     ("llm.", "模型调用"), ("guard.", "机密级检查"), ("tool.", "Agent 工具调用"), ("agent.", "Agent 与提示词"),
     ("audit.", "审计操作"), ("disposal.", "数据处置"), ("closeout.", "结项"), ("customization.", "定制项"),
@@ -210,6 +210,9 @@ NAMES: dict[str, str] = {
     "survey.prep": "调研准备", "survey.qedit": "问卷页内编辑", "survey.results": "调研结果", "survey.route": "调研分派",
     "survey.selfeval_import": "导入客户自评", "survey.selfeval_pack": "客户自评包", "survey.selfeval_remind_auto": "自评自动提醒",
     "survey.selfeval_sent": "自评包已发出", "survey.selfeval_undo": "撤回自评包", "survey.spot_check": "调研抽检",
+    "research.session_create": "新建调研场次", "research.anchor": "速记改挂检查点", "research.wrap": "场次收尾",
+    "research.points": "整理访谈要点", "research.point": "修改访谈要点", "research.point_all": "全部确认访谈要点",
+    "research.coverage_min": "调整取证覆盖率阈值", "research.cell": "人工改取证矩阵格子",
     "system.selfcheck": "系统自检",
     "tasks.return": "退回任务", "tasks.trade": "工时取舍",
     "template.client.delete": "删除客户模板", "template.project.rebase": "按新版重套模板", "template.client.upload": "上传客户模板",

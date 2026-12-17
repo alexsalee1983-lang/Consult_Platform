@@ -168,6 +168,14 @@ def ledger(db: Session, project: Project, today: date | None = None) -> dict:
                      "updated_by": r.updated_by if r is not None else "",
                      "due_on": r.due_on.isoformat() if r is not None and r.due_on else "",
                      "overdue": bool(r is not None and r.due_on and r.due_on <= today and st in CHASE_OPEN)})
+    for code, r in sorted(recs.items()):      # v3.5 5.15.2：现场调研收尾的应收（R-场次-序号，来源 = 本场），不算必需
+        if code.startswith("R-"):
+            st = _effective(r, evs)
+            rows.append({"code": code, "name": r.note, "provider": "", "required": False, "status": st,
+                         "status_name": MATERIAL_STATUS[st], "evidence_code": r.evidence_code if st == "stored" else "",
+                         "note": r.note, "blocked_count": r.blocked_count, "updated_by": r.updated_by,
+                         "due_on": r.due_on.isoformat() if r.due_on else "", "source": f"S-{code.split('-')[1]}",
+                         "overdue": bool(r.due_on and r.due_on <= today and st in CHASE_OPEN)})
     linked = {r.evidence_code for r in recs.values() if r.evidence_code}
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in MATERIAL_STATUS}
     return {"items": rows, "counts": counts,
