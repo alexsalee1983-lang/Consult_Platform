@@ -663,6 +663,7 @@ export const api = {
   companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
   // 六期 A209：新版候选、知识管理员审、知识专家认可版式变更
   companyTemplateCandidates: () => request("/api/settings/templates/candidates"),
+  companyTemplateKinds: () => request("/api/settings/templates/kinds"),   // 六期 A214 模板库五类文本模板
   reviewCompanyTemplate: (id, approve, reason = "") =>
     request(`/api/settings/templates/${id}/review`, { method: "POST", body: JSON.stringify({ approve, reason }) }),
   expertAckCompanyTemplate: (id) => request(`/api/settings/templates/${id}/expert-ack`, { method: "POST" }),

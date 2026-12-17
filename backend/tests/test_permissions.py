@@ -164,6 +164,9 @@ MATRIX = [
     (("POST", "/api/settings/templates/candidates", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/templates/1/review", {"approve": True}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/templates/1/expert-ack", None), (403, 403, 403, 403, 403)),
+    # 六期 A214：模板库五类文本模板，项目经理只读、登记只知识管理员（四角色细测在 test_template_kinds）
+    (("GET", "/api/settings/templates/kinds", None), (200, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/kinds/notice", {"sections": {}, "note": "x"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
     # A213：有新版角标成员可看、非成员 404；按新版重套仅本项目项目经理（member 即 BANK-A 项目经理，无可套项 200 不改数据）

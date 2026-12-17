@@ -443,6 +443,8 @@ PROTECTED = [
     ("POST", "/api/settings/templates/candidates"),
     ("POST", "/api/settings/templates/1/review"),
     ("POST", "/api/settings/templates/1/expert-ack"),
+    ("GET", "/api/settings/templates/kinds"),                       # 六期 A214 模板库五类文本模板
+    ("POST", "/api/settings/templates/kinds/notice"),
     ("GET", "/api/settings/template-packs"),                        # 六期 A218 产品模板包
     ("GET", "/api/settings/template-packs/SOC"),
     ("GET", "/api/settings/template-packs/SOC/files/02"),
