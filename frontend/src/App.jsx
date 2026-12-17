@@ -19,7 +19,6 @@ import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
-import KbPending from "./components/KbPending.jsx";
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
 function lazyPage(load, name = "default") {
@@ -28,6 +27,9 @@ function lazyPage(load, name = "default") {
     return <Suspense fallback={<Loading />}><Page {...props} /></Suspense>;
   };
 }
+// #1586：待你处理条按需加载（入口包体积预算 125KB），加载中不占位
+const KbPendingLazy = lazy(() => import("./components/KbPending.jsx"));
+const KbPending = (props) => <Suspense fallback={null}><KbPendingLazy {...props} /></Suspense>;
 const Audit = lazyPage(() => import("./pages/Audit.jsx"));
 const AuditDeletions = lazyPage(() => import("./pages/AuditDeletions.jsx"));
 const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));
