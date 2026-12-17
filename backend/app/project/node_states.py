@@ -25,12 +25,12 @@ from . import customizations, depth, freeze, meeting_returns, meetings, my_tasks
 STD: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("n0", "立项", [("p0-contract", "合同"), ("p0-team", "团队"), ("p0-kb", "预检")]),
     ("n1", "启动会", [("n1-mat", "材料"), ("n1-meet", "会议")]),
-    ("n2", "现场访谈", [("n2-prep", "准备"), ("n2-run", "现场"), ("n2-back", "回收")]),
+    ("n2", "调研", [("n2-prep", "调研准备"), ("n2-run", "现场调研")]),   # A237（总成 5.13）：回收、技术验证是现场调研的页签
     ("n3", "中期汇报", [("n3-facts", "事实"), ("n3-report", "报告"), ("n3-slides", "材料"), ("n3-meet", "会议")]),
     ("n4", "方案评审", [("n4-plan", "方案与制度"), ("n4-slides", "材料"), ("n4-meet", "会议")]),
     ("n5", "结项汇报", [("n5-slides", "材料"), ("n5-meet", "会议"), ("n5-close", "收尾")]),
 ]
-DEEP = [(i, n, [*k[:2], ("n2-verify", "验证"), k[2]] if i == "n2" else k) for i, n, k in STD]
+DEEP = list(STD)
 DEEP.insert(4, ("n3m", "月度例会", [("mm", "例会")]))
 NODES = {"standard": STD, "deep": DEEP}
 STEP_DELIV = {"n1-mat": ("D1",), "n2-prep": ("D2",), "n3-facts": ("D3",), "n3-report": ("D4",),
@@ -39,6 +39,10 @@ GATE = {"n0": -1, "n1": 0, "n2": 1, "n3": 2, "n3m": 2, "n4": 3, "n5": 4}   # 节
 MEET_KIND = {seg: kind for kind, seg in meetings.PAGES.items() if seg != "n2-run"}
 PM_SEGS = {"p0-contract", "p0-team", "p0-kb", "n1-meet", "n3-meet", "n4-meet", "n5-meet", "n5-close", "mm"}
 STATES = ("blocked", "drafting", "review", "client", "done")
+
+
+# A237：调研段收成两项后旧地址兼容一个版本（前端 navTree.STEP_ALIAS 跳转），卡片计数算到现场调研
+OLD_SEGS = {"n2-back": "n2-run", "n2-verify": "n2-run"}
 
 
 def deliv_seg(code: str) -> str:
@@ -51,7 +55,7 @@ def seg_of_link(link: str, code: str) -> str:
     parts = u.path.strip("/").split("/")
     if len(parts) < 3 or parts[0] != "project" or parts[1] != code:
         return ""
-    seg = parts[2]
+    seg = OLD_SEGS.get(parts[2], parts[2])
     if seg == "deliverables" and len(parts) > 3:
         return deliv_seg(parts[3])
     if seg == "docs" and (d := parse_qs(u.query).get("d")):
@@ -81,7 +85,7 @@ def _client(db: Session, p: Project) -> dict[str, int]:
         elif it["source"] in ("授权台账", "关口 1"):
             seg = "n1-meet"
         else:
-            seg = "n2-back"
+            seg = "n2-run"
         out[seg] = out.get(seg, 0) + 1
     return out
 

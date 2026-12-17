@@ -92,7 +92,7 @@ export default function OnsiteDaily({ code, base }) {
           ) : <div className="sub">日程里后面没有访谈了</div>}
         </section>
         <section className="pnl pad f1 mw0" aria-label="还缺的资料">
-          <div className="row g14"><b>还缺的资料</b><span className="f1" /><Link className="u-btn sm" to={`${base}/n2-back`}>资料回流基线</Link></div>
+          <div className="row g14"><b>还缺的资料</b><span className="f1" /><Link className="u-btn sm" to={`${base}/n2-run?tab=collect`}>资料回流基线</Link></div>
           {d.missing.items.length ? (
             <div className="tbl-wrap">
               <table aria-label="还缺的资料清单" className="tbl">

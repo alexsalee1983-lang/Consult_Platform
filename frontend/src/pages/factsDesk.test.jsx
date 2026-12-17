@@ -99,7 +99,7 @@ test("事实清单：按域大纲、置信计数口径；F 编号与来源列；
   expect(c.querySelector('[aria-label="提交"]').textContent).toContain("还有 2 条待你确认");
   const rels = [...c.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   expect(rels).toContain("/project/BANK-A/n3-report?tab=judge");
-  expect(rels).toContain("/project/BANK-A/n2-back?tab=docs");
+  expect(rels).toContain("/project/BANK-A/n2-run?tab=collect&sub=docs");
   expect(c.textContent).not.toMatch(/\bD[1-9]\b|DSM-X/);   // 不出现题号、交付件代码；事实编号用 F-xx
 });
 
@@ -179,9 +179,9 @@ test("导出与导入客户批注走 D3 客户确认版", async () => {
   expect(stub.d3ConfirmResolve).toHaveBeenCalledWith("BANK-A", 5, "accept");
 });
 
-test("标缺证的事实进 现场访谈 › 回收", async () => {
+test("标缺证的事实进 现场调研 › 回收", async () => {
   stub.surveyFacts = async () => FACTS;
-  const c = await render(<MissingFacts code="BANK-A" />, "/project/BANK-A/n2-back");
+  const c = await render(<MissingFacts code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
   const t = c.querySelector('[aria-label="缺证事实"]').textContent;
   expect(t).toContain("缺证事实 1");
   expect(t).toContain("F-04");

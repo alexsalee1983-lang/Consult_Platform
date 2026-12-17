@@ -1,5 +1,5 @@
 // A196（#1440）：工序子项路由挂哪一页——渲染 StepRoute 看实际落到的页面（替代原先按字符串读 App.jsx 的断言）。只用虚拟客户
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
@@ -36,4 +36,27 @@ test("n1-meet 落会议页；其余会议节点同一会议页带工序", async 
 
 test("没有页面的工序子项显示待上线", async () => {
   expect(await landing("zz-none")).toBe("StepPending:BANK-A");
+});
+
+// A237（总成 5.13）：调研段收成两项，旧地址兼容跳转一个版本，查询参数保留
+function Where() {
+  const l = useLocation();
+  return <p data-page="where">{l.pathname}{l.search}</p>;
+}
+async function jump(old) {
+  const seg = old.split("?")[0];
+  const c = await mount(<Routes><Route path={`/project/:code/${seg}`} element={<StepRoute seg={seg} />} /><Route path="/project/:code/:to" element={<Where />} /></Routes>,
+    { path: `/project/BANK-A/${old}` });
+  await vi.waitFor(() => expect(c.querySelector('[data-page="where"]')).not.toBeNull());
+  return c.querySelector('[data-page="where"]').textContent;
+}
+
+test("A237：旧回收、验证地址与演示旧锚点跳到 调研准备 / 现场调研 的页签", async () => {
+  expect(await jump("n2-back?tab=follow")).toBe("/project/BANK-A/n2-run?tab=collect&sub=follow");
+  unmount();
+  expect(await jump("n2-verify")).toBe("/project/BANK-A/n2-run?tab=tech");
+  unmount();
+  expect(await jump("p59-schedule")).toBe("/project/BANK-A/n2-prep?tab=cal");
+  unmount();
+  expect(await jump("p59-assistant")).toBe("/project/BANK-A/n2-run?tab=survey");
 });

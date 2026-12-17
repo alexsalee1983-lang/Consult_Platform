@@ -61,7 +61,7 @@ test("A136 账户区：规则与阈值直达知识规则页签，保留期跳交
 test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节点 › 子项、交付管理），每段可点，不显示内部编号", () => {
   assert.deepEqual(crumbs("/project/BANK-A"), [
     { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
-  assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场", to: "/project/BANK-A/n2-run" });
+  assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "调研 › 现场调研", to: "/project/BANK-A/n2-run" });
   assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
   assert.deepEqual(crumbs("/project/BANK-A/n3-facts").at(-1), { label: stepName("n3-facts"), to: "/project/BANK-A/n3-facts" });
   // #1236：独立交付件页下线（旧地址转工序页工作台），面包屑只到 交付管理 › 交付件

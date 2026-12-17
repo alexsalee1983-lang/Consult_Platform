@@ -16,7 +16,7 @@ import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
-import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
+import { aliasTo, delivStep, delivTo, DM_TABS, MANAGE, NODES, STEP_ALIAS } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 
@@ -53,7 +53,7 @@ const Projects = lazyPage(() => import("./pages/Projects.jsx"));
 const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
 const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
-const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 回收 / 验证 / 报告
+const ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 报告；A237 回收、技术验证并入现场调研页签
 const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
 const PrepPage = lazyPage(() => import("./pages/PrepPage.jsx"), "PrepPage");   // 六期 #1179 访谈准备（替换四期输入页）
 const ProjectFactsPage = lazyPage(() => import("./pages/ProjectFactsPage.jsx"), "ProjectFactsPage");   // 六期 工序 v2 立项 · 项目全景
@@ -112,7 +112,7 @@ function withCode(Page) {
 const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
   Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = withCode(OnsiteRunPage),
   PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
-  Back = withCode(BackPage), Verify = withCode(VerifyPage), Report = withCode(ReportPage), Facts = withCode(FactsPage), ProjectFacts = withCode(ProjectFactsPage);   // 六期 A129 方案与制度（关键方向条）
+  Report = withCode(ReportPage), Facts = withCode(FactsPage), ProjectFacts = withCode(ProjectFactsPage);   // 六期 A129 方案与制度（关键方向条）
 
 // #1146：其余四个会议节点同一个会议页，按工序取各自的回流
 const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);
@@ -121,8 +121,8 @@ const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].ma
 const SLIDE_PAGES = Object.fromEntries(Object.keys(SLIDES).map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-const STEP_PAGES = { "p0-facts": ProjectFacts, "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
-const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
+const STEP_PAGES = { "p0-facts": ProjectFacts, "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0]), ...Object.keys(STEP_ALIAS)])];   // A237：旧调研地址留一个版本，进来即跳转
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
 // #1236：?d= 交付件时在工序页下方挂统一工作台（示意 54 v4“编辑都在各工序页的统一工作台里”）；落错页（例如旧任务卡的 docs?d=D5）转到所属工序页
@@ -130,6 +130,8 @@ export function StepRoute({ seg }) {
   const { code } = useParams();
   const [q] = useSearchParams();
   const d = q.get("d") || "";
+  const old = aliasTo(seg, q.toString());
+  if (old) return <Navigate to={`/project/${encodeURIComponent(code)}/${old}`} replace />;
   const Page = STEP_PAGES[seg] || Pending;
   if (d && (d === "D4" || delivStep(d) !== seg) && delivStep(d) !== "docs") {
     const rest = new URLSearchParams(q);

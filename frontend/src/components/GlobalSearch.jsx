@@ -17,7 +17,7 @@ export function remoteHits(r) {
   if (!r) return [];
   return [
     ...r.deliverables.map((d) => ({ to: delivTo(d.project, d.code), label: `${d.project} · ${d.title}`, kind: "交付件" })),
-    ...r.evidences.map((e) => ({ to: `${pj(e.project)}/n2-back?tab=${EV_TAB[e.kind] || "docs"}`, label: `${e.project} · ${e.code} ${e.title}`, kind: "证据" })),
+    ...r.evidences.map((e) => ({ to: `${pj(e.project)}/n2-run?tab=collect&sub=${EV_TAB[e.kind] || "docs"}`, label: `${e.project} · ${e.code} ${e.title}`, kind: "证据" })),
     ...r.kb_items.map((k) => ({ to: `/kb/panorama?item=${encodeURIComponent(k.doc_id)}`, label: `${k.doc_id} ${k.title}`, kind: "条目" })),
   ];
 }

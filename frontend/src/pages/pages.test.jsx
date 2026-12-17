@@ -202,12 +202,12 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   const prog = c.querySelector('section[aria-label="进度"]');
   expect(prog.querySelector('a[href="/project/BANK-A/plan"]').textContent).toContain("调整会议");
   const axis = [...prog.querySelectorAll(".tl6 > a")];
-  expect(axis.map((a) => a.querySelector("b").textContent)).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
+  expect(axis.map((a) => a.querySelector("b").textContent)).toEqual(["立项", "启动会", "调研", "中期汇报", "方案评审", "结项汇报"]);
   expect(axis.map((a) => a.querySelector(".mono").textContent)).toEqual(["12-07", "12-10", "01-12", "01-14", "未排期", "未排期"]);
-  expect(axis[2].getAttribute("aria-current")).toBe("step");                // phase 1 调研 → 现场访谈
+  expect(axis[2].getAttribute("aria-current")).toBe("step");                // phase 1 调研 → 调研
   expect(axis[2].getAttribute("href")).toBe("/project/BANK-A/n2-prep");
   const now = c.querySelector('section[aria-label="当前节点"]');
-  expect(now.textContent).toContain("② 当前：现场访谈 · 会前准备");
+  expect(now.textContent).toContain("② 当前：调研 · 会前准备");
   expect(now.textContent).toContain("01-12 · 还有 4 天");
   expect(now.textContent).toContain("会前待办完成度 0 / 1");
   expect(now.textContent).toContain("卡在：顾问");
@@ -274,16 +274,17 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   expect(rail.querySelector('[aria-label="交付链"]')).toBeNull();
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
-  expect(nodes.map((b) => b.textContent.replace("▸", ""))).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
+  expect(nodes.map((b) => b.textContent.replace("▸", ""))).toEqual(["立项", "启动会", "调研", "中期汇报", "方案评审", "结项汇报"]);
   const kids = [...rail.querySelectorAll('[aria-label="工序"] .kids a')];
-  expect(kids).toHaveLength(19);
+  expect(kids).toHaveLength(18);
+  expect(kids.filter((a) => /n2-/.test(a.getAttribute("href"))).map((a) => a.textContent)).toEqual(["调研准备", "现场调研"]);   // A237：调研段只留两项
   expect(kids.every((a) => [...a.textContent].length <= 5)).toBe(true);
   expect(kids.every((a) => !/[①-⑳]|D\d/.test(a.textContent))).toBe(true);   // 不显示节点编号与内部编号
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯
   expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
   expect([lamp("p0-contract"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
-  // issue 1223：只展开一个节点——交付件页不在工序里，展开项目当前节点（调研 → 现场访谈）；点别的节点换成它，再点收起
+  // issue 1223：只展开一个节点——交付件页不在工序里，展开项目当前节点（调研）；点别的节点换成它，再点收起
   expect(nodes.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "true", "false", "false", "false"]);
   await act(async () => nodes[3].click());
   expect(nodes.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "false", "true", "false", "false"]);

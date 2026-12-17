@@ -1,5 +1,5 @@
 // issue 1229（54-v4 P.docs）：交付管理 › 交付件——交付件总表（类型 / 四态 / 内部版 / 客户版 / 下一步，另列对外文件）与资料台账。
-// 跨节点汇总，只查不干活：编辑在各工序页的统一工作台里，导出自动登记；资料导入在 现场访谈 › 回收 › 资料 的导入栏里做。
+// 跨节点汇总，只查不干活：编辑在各工序页的统一工作台里，导出自动登记；资料导入在 现场调研 › 回收 › 资料 的导入栏里做。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { delivTo } from "../cockpit/navTree.js";
@@ -93,7 +93,7 @@ export function MaterialLedger({ code }) {
   return (
     <>
       <section className="pnl pad" aria-label="资料台账">
-        <div className="sub">全项目资料清单，只查不干活；导入在 现场访谈 › 回收 › 资料 的导入栏里做。</div>
+        <div className="sub">全项目资料清单，只查不干活；导入在 现场调研 › 回收 › 资料 的导入栏里做。</div>
         {bad.m ? <LoadFail what="资料台账" onRetry={reload} /> : !v ? <Loading what="资料台账" /> : (
           <div className="tbl-wrap">
             <table className="tbl" aria-label="资料台账">
@@ -116,7 +116,7 @@ export function MaterialLedger({ code }) {
         )}
       </section>
       <div className="row mt8" aria-label="相关">
-        <RelLink to={`${b}/n2-back`}>回收（本阶段）</RelLink>
+        <RelLink to={`${b}/n2-run?tab=collect`}>回收（本阶段）</RelLink>
         <RelLink to={`${b}/p0-contract`}>合同要点卡</RelLink>
         <RelLink to={`${b}/n1-meet`}>授权书（关口①）</RelLink>
         <RelLink to={`${b}/settings?tab=team`}>客户通讯录（维护）</RelLink>

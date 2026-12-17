@@ -24,12 +24,12 @@ afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el =
 const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
 const OPTS = DEPTHS.map(([key, name, note]) => ({ key, name, note }));
 
-test("档位对照条：深度档用“证据充分 · 整改可落地”，不出现检查类说法；深度档工序树多验证与月度例会", () => {
+test("档位对照条：深度档用“证据充分 · 整改可落地”，不出现检查类说法；深度档工序树多月度例会（A237：技术验证是现场调研页签，不另列）", () => {
   const text = DEPTHS.map((d) => d.join(" ")).join(" ");
   expect(text).toContain("证据充分 · 整改可落地");
   expect(text).not.toMatch(/经得起检查|迎检|测评结论|认证结论/);
   const segs = (d) => nodesOf(d).flatMap(([, , kids]) => kids.map(([s]) => s));
-  expect(segs("deep")).toEqual(expect.arrayContaining(["n2-verify", "mm"]));
+  expect(segs("deep")).toEqual(expect.arrayContaining(["mm"]));
   expect(segs("standard")).not.toContain("mm");
 });
 

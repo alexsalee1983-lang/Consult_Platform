@@ -1,4 +1,4 @@
-// 六期 #1147 第二批：现场访谈 › 回收、验证（深度交付），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`）。
+// 六期 #1147 第二批：回收、验证（深度交付），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`）；A237 起回收、验证是 调研 › 现场调研 的页签。
 // 只复用已有接口与组件，不加接口、不加迁移：
 // 回收 = 资料（还缺的资料取驻场日报 GET /onsite/daily；严格保护为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
 // 验证 = 抽样记录按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单；
@@ -28,11 +28,12 @@ export const SAMPLE_PREFIX = "抽样";
 const REPORT_CODE = "D4";   // 内部编号只用来取交付件，界面不显示
 
 // 页签：?tab= 记在地址里，任务卡、关联链接可直达某个页签
-export function useTab(keys) {
+// name：页签参数名（页签里再套页签时用 sub，A237 现场调研 › 回收）
+export function useTab(keys, name = "tab") {
   const [params, setParams] = useSearchParams();
-  const t = params.get("tab");
+  const t = params.get(name);
   const tab = keys.includes(t) ? t : keys[0];
-  const set = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("tab", k); return n; });   // 切页签 push：后退回上一页签（A187）
+  const set = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set(name, k); return n; });   // 切页签 push：后退回上一页签（A187）
   return [tab, set];
 }
 
@@ -126,12 +127,9 @@ function Missing({ code, received = 0 }) {
   );
 }
 
-// 现场访谈 › 回收：本阶段要回到平台的全部东西——资料、观察（含访谈纪要）、访谈后待确认
-export function BackPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const { evs, bad, load: loadEvs } = useEvidences(code);
-  const [tab, setTab] = useTab(["docs", "obs", "follow"]);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+// 现场调研 › 回收（A237 起是现场调研的页签，旧地址 n2-back 跳到这里）：本阶段要回到平台的全部东西——资料、观察（含访谈纪要）、访谈后待确认
+function BackPanel({ p, evs, load, loadEvs }) {
+  const [tab, setTab] = useTab(["docs", "obs", "follow"], "sub");
   const strict = p.tier === "strict";
   // 抽样记录（深度交付 验证 页）不在这里重复列
   const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind) && !(e.kind === "observation" && e.title?.startsWith(SAMPLE_PREFIX)));
@@ -139,10 +137,8 @@ export function BackPage({ code }) {
   const b = base(p.code);
   return (
     <>
-      {head(p, stepName("n2-back", p.depth) || "回收")}
       <Tabs label="回收页签" tab={tab} onTab={setTab}
         tabs={[["docs", strict ? "摘要卡" : "资料"], ["obs", "观察"], ["follow", "访谈后待确认"]]} />
-      {bad && <LoadFail what="回收记录" onRetry={loadEvs} />}
       {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
         <>
           <MaterialImport code={p.code} onChange={reload} />
@@ -170,25 +166,13 @@ export function BackPage({ code }) {
   );
 }
 
-// 现场访谈 › 验证（深度交付）：按控制点抽样，只记结论与样本编号，不存配置原文；结论进事实清单，只做符合性初判
-export function VerifyPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const { evs, bad, load: loadEvs } = useEvidences(code);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+// 现场调研 › 技术验证（只深度交付；A237 起是现场调研的页签，标准档不显示，旧地址 n2-verify 跳到这里）：
+// 按控制点抽样，只记结论与样本编号，不存配置原文；结论进事实清单，只做符合性初判
+function VerifyPanel({ p, evs, load, loadEvs }) {
   const b = base(p.code);
-  const title = stepName("n2-verify", p.depth) || "现场访谈 › 验证";
-  if (p.depth !== "deep") {
-    return (
-      <>
-        {head(p, title)}
-        <EmptyState title="本项目不做技术抽样验证">验证只在深度交付有；标准深度的现场核对在 现场访谈 › 现场 和 回收 里完成。</EmptyState>
-      </>
-    );
-  }
   const samples = (evs || []).filter((e) => e.kind === "observation" && e.title?.startsWith(SAMPLE_PREFIX));
   return (
     <>
-      {head(p, title)}
       <section className="pnl pad" aria-label="抽样怎么记">
         <h2 className="h2">抽样怎么记</h2>
         <ol className="lst">
@@ -198,14 +182,13 @@ export function VerifyPage({ code }) {
           <li>结论进事实清单（来源标“抽样”），只做符合性初判，不做测评结论。</li>
         </ol>
       </section>
-      {bad && <LoadFail what="抽样记录" onRetry={loadEvs} />}
       {evs && p.tier !== "strict" && <SampleResults samples={samples} raw={(evs || []).filter((e) => e.kind === "document" && e.status !== "deleted" && e.title?.startsWith(SAMPLE_PREFIX)).length} />}
       {p.tier === "strict"
         ? <div className="pnl pad sub" role="note">严格保护抽样结论在客户现场去标识后按摘要卡提交，见 回收 › 摘要卡。</div>
         : <Evidence code={p.code} strict={false} only="note" items={evs && samples} onChange={() => { load(); loadEvs(); }} />}
       <div className="row mt8">
         <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（来源 抽样）</RelLink>
-        <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink>
+        <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收</RelLink>
       </div>
     </>
   );
@@ -297,7 +280,7 @@ function OnsiteOverview({ code, recs }) {
         {kpi("场次", iv ? `${iv.done} / ${iv.total}` : "—", "已访谈 / 日程", iv ? pct(iv.done, iv.total) : null)}
         {kpi("本场先确认", st ? `${st.firstDone} / ${st.first}` : "—", "已有确认事实", st ? pct(st.firstDone, st.first) : null)}
         {kpi("题目覆盖率", st?.coverage == null ? "—" : `${st.coverage}%`, "有答案的题 / 议程题数", st?.coverage ?? null, "var(--cyan)")}
-        {kpi("未问转补充", st ? st.unasked : "—", <RelLink to={`${base(code)}/n2-back?tab=follow`}>回收 › 访谈后待确认</RelLink>)}
+        {kpi("未问转补充", st ? st.unasked : "—", <RelLink to={`${base(code)}/n2-run?tab=collect&sub=follow`}>回收 › 访谈后待确认</RelLink>)}
         {kpi("访谈中新增", added ?? "—", d.daily ? `资料 ${d.daily.materials?.total || 0} · 疑点 ${d.daily.conflicts?.total || 0}` : "驻场日报")}
         {kpi("还缺资料", d.daily ? d.daily.missing?.count || 0 : "—",
           <>{d.daily?.missing?.overdue ? `逾期 ${d.daily.missing.overdue} · ` : ""}<RelLink to={`${base(code)}/change`}>超范围记变更</RelLink></>)}
@@ -328,11 +311,15 @@ function OnsiteOverview({ code, recs }) {
   );
 }
 
-// 六期 #1232：现场访谈 › 现场（54 v4 n2-run）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；现场录入用调研助手（全屏）
+// 六期 #1232：现场（54 v4 n2-run）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；现场录入用调研助手（全屏）
+// A237（总成 5.13，演示 v10）：左栏调研段只留 调研准备、现场调研；原 回收、验证 两项并成本页页签，技术验证只深度交付显示
+const RUN_TABS = [["ov", "总览"], ["survey", "调研助手"], ["rec", "访谈记录"], ["obs", "观察"], ["tech", "技术验证"], ["daily", "驻场日报"], ["collect", "回收"]];
+export const runTabs = (depth) => RUN_TABS.filter(([k]) => k !== "tech" || depth === "deep");
 export function OnsiteRunPage({ code }) {
   const { p, error, load } = useProject(code);
   const { evs, bad, load: loadEvs } = useEvidences(code);
-  const [tab, setTab] = useTab(["ov", "survey", "rec", "obs", "daily"]);
+  const tabs = runTabs(p?.depth);
+  const [tab, setTab] = useTab(tabs.map(([k]) => k));
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const b = base(p.code);
   const live = (evs || []).filter((e) => e.status !== "deleted");
@@ -343,12 +330,12 @@ export function OnsiteRunPage({ code }) {
   return (
     <>
       {head(p, stepName("n2-run", p.depth) || "现场")}
-      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["survey", "调研助手"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
+      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={tabs} />
       {bad && <LoadFail what="现场记录" onRetry={loadEvs} />}
       {tab === "ov" && (
         <>
           <OnsiteOverview code={p.code} recs={evs ? recs : null} />
-          <div className="pnl pad mt8" role="note">现场访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
+          <div className="pnl pad mt8" role="note">访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <Link to={`${b}/n2-run?tab=collect`}>回收</Link> 页签导入。</div>
         </>
       )}
       {(tab === "rec" || tab === "obs") && (strict
@@ -359,6 +346,8 @@ export function OnsiteRunPage({ code }) {
         </>)}
       {tab === "survey" && <Survey code={p.code} tier={p.tier} />}{/* #1236：调研助手全屏页 /survey 下线，并入本页页签 */}
       {tab === "daily" && <OnsiteDaily code={p.code} base={b} />}
+      {tab === "tech" && <VerifyPanel p={p} evs={evs} load={load} loadEvs={loadEvs} />}
+      {tab === "collect" && <BackPanel p={p} evs={evs} load={load} loadEvs={loadEvs} />}
     </>
   );
 }

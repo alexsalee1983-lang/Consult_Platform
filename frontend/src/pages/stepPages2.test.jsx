@@ -1,4 +1,4 @@
-// 六期 #1147 第二批：现场访谈 › 回收、验证（深度交付），中期汇报 › 报告 替换占位页。接口打桩，只用虚拟客户
+// 六期 #1147 第二批：回收、验证（深度交付），中期汇报 › 报告 替换占位页；A237（总成 5.13）起回收、技术验证是 现场调研 的页签。接口打桩，只用虚拟客户
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -15,7 +15,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "c1", displayName: "许晴", roles: ["consultant"] }, logout: async () => {} }),
 }));
 vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="交付件工作台">{dcode}</div> }));
-const { BackPage, VerifyPage, ReportPage, OnsiteRunPage, parseSample, backSegments } = await import("./StepPages2.jsx");
+const { ReportPage, OnsiteRunPage, parseSample, backSegments, runTabs } = await import("./StepPages2.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -27,6 +27,7 @@ async function render(node, path) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
 const tab = (c, t) => [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent === t);
+const sub = (c, t) => [...c.querySelectorAll('[aria-label="回收页签"] [role="tab"]')].find((b) => b.textContent === t);
 const click = async (b) => { await act(async () => { b.click(); }); await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const PROJECT = { code: "BANK-A", industry: "银行", service: "数据安全咨询", phase_name: "调研", phase: 1, tier: "standard", week: 4,
   next_milestone: "中期汇报", depth: "standard", deliverables: [{ code: "D4", title: "差距分析报告", status: "drafting" }], confirmations: [] };
@@ -44,10 +45,11 @@ test("回收：三页签；资料页签有还缺的资料（逾期标红）与�
   stub.onsiteDaily = async () => DAILY;
   stub.postInterview = async () => ({ open: 0, kinds: [], questions: [], history: [] });
   stub.materials = async () => ({ items: [], counts: {}, required_open: 0, unlinked: [], overdue: 0, chases: [], refusal: "" });
-  const c = await render(<BackPage code="BANK-A" />, "/project/BANK-A/n2-back");
-  expect(c.querySelector("h1").textContent).toContain("回收");
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  expect(c.querySelector("h1").textContent).toContain("现场调研");
+  expect(tab(c, "回收").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="资料回流"]').textContent).toContain("资料回流");   // #1232 资料页签导入栏（issue 1336 改名资料回流）
-  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["资料", "观察", "访谈后待确认"]);   // 54 v4 页签名
+  expect([...c.querySelectorAll('[aria-label="回收页签"] [role="tab"]')].map((b) => b.textContent)).toEqual(["资料", "观察", "访谈后待确认"]);   // 54 v4 页签名
   const bar = c.querySelector('[aria-label="资料回收进度"]');
   expect(bar.textContent).toContain("已回收 1");
   expect(bar.textContent).toContain("逾期 1");
@@ -56,29 +58,30 @@ test("回收：三页签；资料页签有还缺的资料（逾期标红）与�
   expect(miss.textContent).toContain("第三方共享协议清单");
   expect(miss.textContent).toContain("逾期");
   expect(c.querySelector('[aria-label="客户资料"]').textContent).toContain("数据安全管理制度");
-  await click(tab(c, "观察"));
+  await click(sub(c, "观察"));
+  expect(tab(c, "回收").getAttribute("aria-selected")).toBe("true");   // 子页签记在 sub，不把外层页签切走
   const notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
   expect(notes).toContain("机房巡查");
   expect(notes).toContain("访谈 · 科技部");
-  expect(notes).not.toContain("SMP-01");   // 抽样记录归 验证 页
-  await click(tab(c, "访谈后待确认"));
+  expect(notes).not.toContain("SMP-01");   // 抽样记录归 技术验证 页签
+  await click(sub(c, "访谈后待确认"));
   expect(c.textContent).toContain("矛盾定案");
 });
 
 test("回收：严格保护资料页签是摘要卡，纪要与观察不收", async () => {
   stub.project = async () => ({ ...PROJECT, tier: "strict" });
   stub.evidences = async () => [];
-  const c = await render(<BackPage code="BANK-A" />, "/project/BANK-A/n2-back?tab=obs");
-  expect(tab(c, "摘要卡")).toBeTruthy();
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect&sub=obs");
+  expect(sub(c, "摘要卡")).toBeTruthy();
   expect(c.textContent).toContain("严格保护不录纪要与观察");
   expect(c.querySelector('[aria-label="访谈纪要与现场观察"]')).toBeNull();
 });
 
-test("验证：深度交付只列抽样记录，提示只记结论与样本编号；标准保护提示不做", async () => {
+test("技术验证：深度交付只列抽样记录，提示只记结论与样本编号；标准档不显示该页签（A237）", async () => {
   stub.project = async () => ({ ...PROJECT, depth: "deep" });
   stub.evidences = async () => EVS;
-  let c = await render(<VerifyPage code="BANK-A" />, "/project/BANK-A/n2-verify");
-  expect(c.querySelector("h1").textContent).toContain("验证");
+  let c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=tech");
+  expect(tab(c, "技术验证").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="抽样怎么记"]').textContent).toContain("不贴配置原文");
   expect(c.textContent).toContain("符合性初判");
   expect(c.textContent).not.toMatch(/测评结论[^，。]*(为|：)/);
@@ -90,8 +93,10 @@ test("验证：深度交付只列抽样记录，提示只记结论与样本编�
   expect(res.querySelector('[aria-label="抽样结果表"]').textContent).toContain("生产取数审批");
   act(() => root.unmount()); el.remove();
   stub.project = async () => PROJECT;
-  c = await render(<VerifyPage code="BANK-A" />, "/project/BANK-A/n2-verify");
-  expect(c.textContent).toContain("本项目不做技术抽样验证");
+  c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=tech");
+  expect(tab(c, "技术验证")).toBeUndefined();
+  expect(tab(c, "总览").getAttribute("aria-selected")).toBe("true");   // 标准档的旧验证地址回到默认页签
+  expect(c.querySelector('[aria-label="抽样怎么记"]')).toBeNull();
 });
 
 test("报告：工作台嵌差距分析报告；判定例外、专家审阅页签；专家意见只列专家来源", async () => {
@@ -132,7 +137,7 @@ test("单 1232 验证：标题拆出控制点、样本编号、初判；不符�
     { code: "E-12", kind: "observation", title: "抽样 · 外包账号回收 · SMP-14～19 · 符合", status: "ready", created_at: "2026-12-22T00:00:00" },
     { code: "E-13", kind: "document", title: "抽样配置导出", status: "parsed", created_at: "2026-12-22T00:00:00" },
   ];
-  const c = await render(<VerifyPage code="BANK-A" />, "/project/BANK-A/n2-verify");
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=tech");
   expect(c.querySelector('[aria-label="抽样汇总"]').textContent).toContain("不符合 1");
   expect(c.querySelector('[aria-label="抽样汇总"]').textContent).toContain("原文留存 1");
   expect(c.textContent).toContain("有原文留存");
@@ -145,11 +150,12 @@ test("单 1232 回收分段：已回收 / 未到期 / 逾期", () => {
   expect(backSegments(3, [{ overdue: true }, { overdue: false }]).map((x) => x.value)).toEqual([3, 1, 1]);
 });
 
-test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；调研助手全屏页下线并入页签；访谈记录只列访谈、观察不含抽样", async () => {
+test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报 ｜ 回收（A237）；调研助手全屏页下线并入页签；访谈记录只列访谈、观察不含抽样", async () => {
   stub.project = async () => PROJECT;
   stub.evidences = async () => EVS;
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
-  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "调研助手", "访谈记录", "观察", "驻场日报"]);
+  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "调研助手", "访谈记录", "观察", "驻场日报", "回收"]);
+  expect(runTabs("deep").map((t) => t[1])).toEqual(["总览", "调研助手", "访谈记录", "观察", "技术验证", "驻场日报", "回收"]);   // A237：技术验证只深度交付
   expect(c.querySelector('[aria-label="现场总览"]')).toBeTruthy();
   expect(c.querySelector('a[href="/project/BANK-A/survey"]')).toBeNull();
   expect(c.querySelector('a[href="/project/BANK-A/n2-run?tab=survey"]')).toBeTruthy();

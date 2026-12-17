@@ -1073,9 +1073,9 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
         late_by.setdefault((p.id, r["meeting"]), []).append(r)
     for (pid, mid), rs in late_by.items():
         code = codes[pid]
-        kind = rs[0]["meeting_kind"]                          # A188（N-01）：落到这场会的“回收”页签；现场访谈回收是独立页 n2-back
-        page = "n2-back" if kind == "onsite" else meetings.page(kind)
-        tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/{page}?tab=back",
+        kind = rs[0]["meeting_kind"]                          # A188（N-01）：落到这场会的“回收”页签；A237 起现场调研的回收页签 n2-run?tab=collect
+        page, tab = ("n2-run", "collect") if kind == "onsite" else (meetings.page(kind), "back")
+        tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/{page}?tab={tab}",
                           title=f"会后回流 {len(rs)} 项逾期：" + "、".join(r["name"] for r in rs)[:60],
                           due=date.fromisoformat(rs[0]["due"]), urgent=True, late=True, impact=1.0,
                           situation="会后固定回流材料过了截止未回流",
