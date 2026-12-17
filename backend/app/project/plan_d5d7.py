@@ -184,7 +184,8 @@ def export_docx(db: Session, user: User, project: Project) -> ExportResult:
     appendix = plan_review.table_rows(db, project)
     table = plan_review.table_markdown(appendix) if appendix else ""
     dir_lines = [tradeoffs.direction_line(d) for d in tradeoffs.directions(db, project)]
-    _guard(db, user, project, ds, "plan.export", [*dir_lines, table])
+    unpicked = [tradeoffs.appendix_line(x) for x in tradeoffs.appendix(db, project)]   # A244：未选项进附录留痕
+    _guard(db, user, project, ds, "plan.export", [*dir_lines, *unpicked, table])
     try:
         doc, template_kind = ex._load_template()
     except ex.ExportError as e:
@@ -220,6 +221,10 @@ def export_docx(db: Session, user: User, project: Project) -> ExportResult:
         w.heading("关键方向取舍", 2)
         for line in dir_lines:
             w._inline(w._para(), ex._xml_safe(line))
+        if unpicked:
+            w.heading("附录　取舍决策未选选项", 2)
+            for line in unpicked:
+                w._inline(w._para(), ex._xml_safe(line))
     for d in ds:
         if d.code == "D7" and pending_dirs:
             write_dirs()
