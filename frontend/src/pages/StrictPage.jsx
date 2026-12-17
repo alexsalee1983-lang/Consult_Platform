@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { LoadFail } from "../components/common.jsx";
+import { LoadFail, Loading } from "../components/common.jsx";
 import { NO_BACKFLOW, retentionNote, STEP_STATE, strictSteps } from "../strictSteps.js";
 
 export function StrictPage({ code }) {
@@ -17,7 +17,7 @@ export function StrictPage({ code }) {
   }, [code]);
   useEffect(() => { load(); }, [load]);
   if (fail) return <LoadFail what="严格保护" onRetry={load} />;
-  if (!d) return <div className="sub">加载中…</div>;
+  if (!d) return <Loading />;
   const { p, consents, cards } = d;
   if (p.tier !== "strict") {
     return (
