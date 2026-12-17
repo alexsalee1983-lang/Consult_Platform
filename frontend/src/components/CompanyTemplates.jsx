@@ -9,6 +9,7 @@ import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
+import TemplatePacks from "./TemplatePacks.jsx";
 
 const TONE = { active: "ok", pending: "warn", rejected: "danger", superseded: "muted" };
 
@@ -138,7 +139,7 @@ export function TemplateCandidates() {
   );
 }
 
-const TABS = [["ver", "版本"], ["cand", "版本与审批"]];
+const TABS = [["ver", "版本"], ["cand", "版本与审批"], ["pack", "产品模板包"]];   // A218：产品模板包 SOC、IRE v1
 
 export default function CompanyTemplates() {
   const [tab, setTab] = useState("ver");
@@ -149,7 +150,7 @@ export default function CompanyTemplates() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>
         ))}
       </div>
-      <div role="tabpanel">{tab === "ver" ? <TemplateVersions /> : <TemplateCandidates />}</div>
+      <div role="tabpanel">{tab === "ver" ? <TemplateVersions /> : tab === "pack" ? <TemplatePacks /> : <TemplateCandidates />}</div>
     </>
   );
 }
