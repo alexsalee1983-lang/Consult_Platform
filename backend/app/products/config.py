@@ -129,6 +129,7 @@ class Product:
     maturity_scores: bool = True
     expert_review: str = "pending"
     asks: tuple[Ask, ...] = ()        # 五期 A56：只有你知道的（inputs.ask）
+    view_kind: str = "依据"           # 六期 O5：view.view_kind，热力与可写率按哪个视角展开（PRODUCT_VIEWS）
 
     def deliverable(self, code: str) -> Deliverable | None:
         return next((d for d in self.deliverables if d.code == code), None)
@@ -374,6 +375,11 @@ def parse_product(path: Path, out: list[str], agents: set[str] | None = None) ->
     if status == "ready" and code and code not in meta.PRODUCTS:
         p.add(f"产品 {code} 还没登记到知识元数据（app/kb/meta.py PRODUCTS，同步公共规范第 7 节），不能设为 ready")
     modules = p.texts(data, "modules")
+    # 六期 O5（总成 6.9 第 2 条）：产品视图 view 里写 view_kind 选展开视角，缺省依据视角；view 其余键由 kb/ontology 校验
+    view_raw = data.get("view")
+    view_kind = view_raw.get("view_kind", "依据") if isinstance(view_raw, dict) else "依据"
+    if view_kind not in PRODUCT_VIEWS:
+        p.add(f"view.view_kind {view_kind!r} 应为 {'/'.join(PRODUCT_VIEWS)}")
 
     deliverables: list[Deliverable] = []
     raw_d = data.get("deliverables")
@@ -499,7 +505,8 @@ def parse_product(path: Path, out: list[str], agents: set[str] | None = None) ->
     card_items = _P(f"{path.name} strict", out).texts(strict, "card_items")
     return Product(code, name, domain, status, modules, tuple(deliverables), domains, frameworks, basis,
                    tuple(chain), gates, card_items, content_version(data), data, industry_basis, maturity_scores,
-                   expert_review, _asks(_P(f"{path.name} inputs.ask", out), data.get("inputs"), deliverables))
+                   expert_review, _asks(_P(f"{path.name} inputs.ask", out), data.get("inputs"), deliverables),
+                   view_kind if view_kind in PRODUCT_VIEWS else "依据")
 
 
 ASK_KEY = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
@@ -545,7 +552,10 @@ def _asks(p: _P, inputs: Any, deliverables: list[Deliverable]) -> tuple[Ask, ...
 
 
 SLOT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
-MAX_SLOTS, MAX_SLOT_NEED = 12, 5
+MAX_SLOTS, MAX_SLOT_NEED, MAX_SLOT_MOUNTS = 12, 5, 8
+# 六期 O5（总成 6.9）：视角取值同 kb/controls.VIEW_KINDS（依据 / 能力；其他视角七期冻结，六期不收）
+PRODUCT_VIEWS = ("依据", "能力")
+MOUNT_NODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
 
 
 def parse_slots(p: _P, raw: Any) -> tuple[dict[str, Any], ...]:
@@ -584,6 +594,8 @@ def parse_slots(p: _P, raw: Any) -> tuple[dict[str, Any], ...]:
             else:
                 extra["chapter"] = chapter
         extra.update(_slot_v33(sp, r, typ))
+        if "mounts" in r:
+            extra.update(_mounts(sp, r["mounts"]))
         if "expert_review" in r:   # C10 槽位规格逐条待专家勾选
             if r["expert_review"] not in EXPERT_REVIEWS:
                 sp.add(f"expert_review {r['expert_review']!r} 应为 pending 或 done")
@@ -597,6 +609,26 @@ def parse_slots(p: _P, raw: Any) -> tuple[dict[str, Any], ...]:
 
 CHECKPOINT_RE = re.compile(r"^[A-Z]{2,4}\.[A-Z]{2,4}\.\d{2}(\.[a-z])?$")   # 控制项（SOC.ORG.01）或检查点（SOC.ORG.01.a）
 SCOPE_KEYS = ("industries", "jurisdictions")
+
+
+def _mounts(sp: _P, raw: Any) -> dict[str, Any]:
+    """六期 O5：槽位多值挂载 mounts = [{view, node}]，一个槽位可挂多个视角的多个节点（6.9 第 3 条）；
+    节点是否存在由视角目录核对（O6），这里只核格式与去重。"""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_SLOT_MOUNTS:
+        sp.add(f"mounts 应为 1～{MAX_SLOT_MOUNTS} 个 {{view, node}} 的列表")
+        return {}
+    got: list[dict[str, str]] = []
+    for m in raw:
+        ok = isinstance(m, dict) and set(m) == {"view", "node"} and m["view"] in PRODUCT_VIEWS
+        if not ok or not isinstance(m["node"], str) or not MOUNT_NODE.match(m["node"]):
+            sp.add(f"mounts 项 {m!r} 应为 {{view: {'/'.join(PRODUCT_VIEWS)}, node: 节点编号}}")
+            return {}
+        item = {"view": m["view"], "node": m["node"]}
+        if item in got:
+            sp.add(f"mounts 项 {m['view']}:{m['node']} 重复")
+            return {}
+        got.append(item)
+    return {"mounts": got}
 
 
 def _slot_v33(sp: _P, r: dict[str, Any], typ: str) -> dict[str, Any]:

@@ -142,7 +142,7 @@ function CellDrawer({ title, c, onClose, fill }) {
     const s = (c.slots || []).filter((x) => x.layer === layer);
     return s.length ? `${LAYERS[layer]} ${s.filter((x) => x.state === "ok").length}/${s.length}` : null;
   };
-  const slotSum = ["method", "practice"].map(layerCount).filter(Boolean).join(" · ");
+  const slotSum = ["method", "practice", "sample", "industry"].map(layerCount).filter(Boolean).join(" · ");
   return (
     <Drawer title={title} onClose={onClose}>
       <div>

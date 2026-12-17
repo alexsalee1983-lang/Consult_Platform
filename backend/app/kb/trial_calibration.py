@@ -7,7 +7,7 @@
   只问“知识够不够支撑差距分析和整改建议”；得分 = 要点命中比例 × 100，资质边界用语或编造条款号记 0，调用失败不判。
   没接模型（演示模式）整次跳过、不记。
 - **偏差**：绿格得分 < poor 记“规则偏松”，红格得分 >= good 记“规则偏严”；同色偏差占比 >= calibration.diverge_rate
-  出可信门槛（方法、实践层 trusted_grades；依据层须原文核对，不动）调整建议，只给建议值与理由。
+  出可信门槛（依据以外各层 trusted_grades；依据层须原文核对，不动）调整建议，只给建议值与理由。
 - **规则变更待审卡**：有建议就生成一张卡给业务负责人（12.4 提议 → 负责人批）；批准或不批准都进审计 kb.rule_change，
   处理过的不再出。批准**不自动改阈值**：仍须改 health_rules_v1.yaml、升 reconcile.version、经 PR 合并才生效。
 - **只存数值**：审计 kb.trial_calibration 与快照 cells 的 __trial__ 键只存格子编号、颜色、得分、规则版本、快照编号，
@@ -31,6 +31,7 @@ from ..core.db import utcnow
 from ..models import Job, User
 from ..models.kb import KbHealthSnapshot
 from ..services import jobs
+from . import meta
 from .demand_discovery import DiscoveryError, _details, _ref
 
 ACTION = "kb.trial_calibration"
@@ -41,7 +42,7 @@ SNAP_KEY = "__trial__"
 LINK = "/kb/card/trial?ref={ref}"            # 六期 A156：负责人审批抽屉，单卡直达
 DECISIONS = {"accept": "批准", "dismiss": "不批准"}
 COLORS = {"writable": "绿", "blocked": "红"}
-LAYERS = ("方法", "实践")                       # 依据层须原文核对过（负责人 12-05 第 3 条），不给放宽或收紧建议
+LAYERS = meta.TRUST_ADJUSTABLE_LAYERS          # 依据层须原文核对过（负责人 12-05 第 3 条），不给放宽或收紧建议
 DEFAULT = {"interval_days": 30, "green": 3, "red": 3, "agent": "compliance-basis", "good": 80, "poor": 50,
            "points": ["差距", "整改|建议"]}
 CLIENT = "BANK-A"                              # 只用虚拟客户
@@ -106,7 +107,7 @@ def judge(status: str, s: int | None, cfg: dict[str, Any]) -> str | None:
 
 
 def suggest(cells: list[list[Any]], rules: Any, cfg: dict[str, Any]) -> list[dict[str, Any]]:
-    """同色偏差占比 >= diverge_rate → 方法、实践层可信门槛调整建议（建议值与理由，不改配置）；两个方向同时偏出不给。"""
+    """同色偏差占比 >= diverge_rate → 依据以外各层可信门槛调整建议（建议值与理由，不改配置）；两个方向同时偏出不给。"""
     rate = float(rules.calibration["diverge_rate"])
     out: dict[str, list[dict[str, Any]]] = {}
     for status, direction in (("writable", "lenient"), ("blocked", "strict")):

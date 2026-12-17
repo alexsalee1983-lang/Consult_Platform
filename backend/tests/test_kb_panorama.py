@@ -27,13 +27,13 @@ def _row(i: int, doc_type: str = "SRC", controls: tuple[str, ...] = ("SOC.ORG.01
 
 
 def test_layer_of_four_layers():
-    assert pn.layer_of("SRC", "") == "外部公共"
-    assert pn.layer_of("REF", "") == "外部公共"
-    assert pn.layer_of("MTD", "") == "公司方法"
-    assert pn.layer_of("TPL", "practice") == "公司实践"      # 公司做法按知识类型归实践
-    assert pn.layer_of("CAS", "") == "公司实践"
+    assert pn.layer_of("SRC", "") == "依据"
+    assert pn.layer_of("REF", "") == "依据"
+    assert pn.layer_of("MTD", "") == "方法"
+    assert pn.layer_of("TPL", "practice") == "实践"      # 公司做法按知识类型归实践
+    assert pn.layer_of("CAS", "") == "实践"
     assert pn.layer_of("REF", "industry") == "行业参考"
-    assert pn.LAYERS == ("外部公共", "公司方法", "公司实践", "行业参考")
+    assert pn.LAYERS == ("依据", "方法", "实践", "样例", "行业参考")   # O7 四层 + 行业参考
 
 
 def test_aggregate_domains_layers_unmounted_new_and_as_of():
@@ -47,7 +47,7 @@ def test_aggregate_domains_layers_unmounted_new_and_as_of():
     out = pn.aggregate(rows, onto, pn.mappings_doc(), today=TODAY)
     assert [d["key"] for d in out["domains"]] == [d.key for d in onto.domains] and len(out["domains"]) == 12
     cell = next(d for d in out["domains"] if d["key"] == dom)
-    assert cell["cells"] == {"外部公共": 2, "公司方法": 1, "公司实践": 1, "行业参考": 1}
+    assert cell["cells"] == {"依据": 2, "方法": 1, "实践": 1, "样例": 0, "行业参考": 1}
     assert cell["new_30d"] == 2
     assert cell["controls"] == sum(1 for c in onto.controls.values() if c.domain_key == dom)
     assert cell["checkpoints"] == sum(len(c.checkpoints) for c in onto.controls.values() if c.domain_key == dom)
@@ -108,10 +108,10 @@ def test_api_roles_unmounted_drill_and_find():
         assert len(body["domains"]) == 12 and body["view"] == "ontology"
         d = c.get(f"/api/kb/panorama/domains/{dom}").json()
         row = next(x for x in d["controls"] if x["id"] == "SOC.ORG.01")
-        assert row["cells"]["外部公共"] >= 1 and "citations" in row and "SOC" in row["products"]
+        assert row["cells"]["依据"] >= 1 and "citations" in row and "SOC" in row["products"]
         ctl = c.get("/api/kb/panorama/controls/SOC.ORG.01").json()
         hit = next(x for x in ctl["items"] if x["doc_id"] == doc)
-        assert hit["layer"] == "外部公共" and hit["title"].startswith("全景测试") and "body" not in hit
+        assert hit["layer"] == "依据" and hit["title"].startswith("全景测试") and "body" not in hit
         assert ctl["checkpoints"] and all("objective" in x for x in ctl["checkpoints"])
         assert any(h["control"] == "SOC.ORG.01" for h in c.get("/api/kb/panorama/find", params={"q": doc}).json()["hits"])
         assert any(h["control"] == "SOC.ORG.01" for h in c.get("/api/kb/panorama/find", params={"q": "SOC.ORG.01"}).json()["hits"])
