@@ -42,7 +42,8 @@ REASONS = {"none": "没有", "stale": "过时", "untrusted": "不可信", "notfo
 PAGE_REASON = {"none": "missing", "stale": "stale", "untrusted": "untrusted", "notfound": "unfound"}   # 页面键（frontend/src/kbHealth.js REASONS）
 CHAPTER = ("writable", "weak", "blocked", "grey")
 LABEL = {"ok": "可用", "weak": "勉强", "missing": "缺", "writable": "可写", "blocked": "不能写", "grey": "未定义"}
-FILL = {"依据": "采集", "方法": "Agent 起草", "实践": "专家 / 投料箱"}
+FILL = {"依据": "采集", "方法": "Agent 起草", "实践": "专家 / 投料箱", "样例": "专家 / 投料箱", meta.INDUSTRY_LAYER: "采集"}
+HOURS = {"依据": 0.25, "方法": 0.5, "实践": 1.0, "样例": 1.0, meta.INDUSTRY_LAYER: 0.5}   # 默认预估工时（同 health_rules_v1）
 GENERIC = "通用"
 VOID = ("repealed", "superseded")
 REGION_NAMES = {"CN": "中国大陆", "HK": "香港", "MO": "澳门", "SEA": "东南亚", "AF": "非洲"}   # 页面显示名 ↔ 辖区代码
@@ -66,7 +67,7 @@ class Rules:
     severity: dict[str, float] = field(default_factory=lambda: dict(SEVERITY))   # 必填 / 可选 / 默认组合以外兜底
     default_combo: tuple[str, str, str] = ("SOC", "银行", "CN")                  # 产品、行业、地域代码（X21）
     fabricated_days: int = 90                            # 编造条款号横幅看近多少天
-    hours: dict[str, float] = field(default_factory=lambda: {"依据": 0.25, "方法": 0.5, "实践": 1.0})
+    hours: dict[str, float] = field(default_factory=lambda: dict(HOURS))
     discovery_days: int = 90                             # B72：零命中聚类看近多少天
     zero_hit_min: int = 3                                # B72：同类零命中几次出“新增槽位提议”
     calibration: dict[str, float] = field(default_factory=lambda: dict(CALIBRATION))   # B73：签字交付件校准
@@ -87,7 +88,7 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
         problems.append("reconcile.contexts 应为非空的 {industry, jurisdiction} 列表")
     tg = {str(k): tuple(map(str, v or [])) for k, v in (r.get("trusted_grades") or {}).items()}
     if set(tg) != set(meta.KNOWLEDGE_LAYERS):
-        problems.append(f"reconcile.trusted_grades 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 三层")
+        problems.append(f"reconcile.trusted_grades 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 各层")
     dc = r.get("default_combo") or {"product": "SOC", "industry": "银行", "jurisdiction": "CN"}
     combo = tuple(str(dc.get(k) or "").strip() for k in ("product", "industry", "jurisdiction"))
     if not all(combo):
@@ -103,13 +104,13 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
         problems.append("reconcile.version 必填")
     u = r.get("urgency") or {}
     sev = {str(k): v for k, v in {**SEVERITY, **(u.get("severity") or {})}.items()}      # C2：页面只改一项时其余取缺省
-    hours = {str(k): v for k, v in {"依据": 0.25, "方法": 0.5, "实践": 1, **(u.get("hours") or {})}.items()}
+    hours = {str(k): v for k, v in {**HOURS, **(u.get("hours") or {})}.items()}
     if set(sev) != set(SEVERITY) or not all(isinstance(v, int | float) and v > 0 for v in sev.values()):
         problems.append("reconcile.urgency.severity 应恰为 required、optional、fallback 三项正数")
     elif not (sev["fallback"] <= 1 and sev["optional"] <= sev["required"]):
         problems.append("reconcile.urgency.severity 应满足 optional <= required、fallback <= 1")
     if set(hours) != set(meta.KNOWLEDGE_LAYERS) or not all(isinstance(v, int | float) and v > 0 for v in hours.values()):
-        problems.append(f"reconcile.urgency.hours 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 三层正数（小时）")
+        problems.append(f"reconcile.urgency.hours 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 各层正数（小时）")
     disc = r.get("discovery") or {}
     days, hits = disc.get("window_days", 90), disc.get("zero_hit_min", 3)
     weekly, excl = disc.get("weekly_max", 3), disc.get("exclude_actors") or []
@@ -597,9 +598,9 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
             "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
 
 
-SLOT_LAYER = {"依据": "basis", "方法": "method", "实践": "practice"}
+SLOT_LAYER = meta.LAYER_KEYS
 PAGE_STATE = {"writable": "writable", "weak": "weak", "blocked": "blocked", "grey": "undefined"}
-PAGE_FILL = {"依据": "collect", "方法": "intake", "实践": "expert"}
+PAGE_FILL = {"依据": "collect", "方法": "intake", "实践": "expert", "样例": "expert", meta.INDUSTRY_LAYER: "collect"}
 
 
 def _page_reason(s: Mapping[str, Any]) -> str:
@@ -634,7 +635,7 @@ def _page_cell(ctxs: list[dict[str, Any]], minutes: int = 15) -> dict[str, Any]:
     basis = {"have": sum(x["state"] == "ok" for x in items), "need": len(items), "items": items} if items else None
     gaps = [s for s in slots if s["state"] != "ok"]
     todo = [{"action": "补做法" if s["state"] == "missing" else "认可", "what": s["slot"], "who": "产品专家",
-             "minutes": minutes, "fill": "expert"} for s in gaps if s["layer"] == "实践"]
+             "minutes": minutes, "fill": "expert"} for s in gaps if s["layer"] in ("实践", "样例")]
     return {
         "state": state, "scope": f"{main['industry']} · {region_name(main['jurisdiction'])}",
         "chapters": [f"{ch['chapter']} {ch['title']}".strip() for ch in main["chapters"]],
