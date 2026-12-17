@@ -422,9 +422,13 @@ def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
         elif e["kind"] == "event":
             db.add(MeetingEvent(project_id=project.id, meeting_id=m.id, item_id=by_key[e["item"]].id,
                                 target=e["target"], status="open"))
+    depts = 0
+    if m.kind == "kickoff" and "line_contacts" in by_key and _final(by_key["line_contacts"]).strip():
+        from . import source_map   # #1529：启动会回流的部门与接口人直接落全景干系人（调研准备矩阵列从此读）
+        depts = source_map.from_kickoff(db, user, project, _final(by_key["line_contacts"]))
     m.status, m.confirmed_by, m.confirmed_at = "confirmed", user.username, utcnow()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
-                 meeting=m.id, effects=len(effects), stale_sections=stale, acceptance_ticked=ticked,
+                 meeting=m.id, effects=len(effects), stale_sections=stale, acceptance_ticked=ticked, departments=depts,
                  changed=sum(1 for i in rows if i.result == "change"),
                  pending=sum(1 for i in rows if i.result == "pending"))
     db.commit()

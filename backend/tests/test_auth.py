@@ -394,6 +394,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/facts/risks.risks/impact"),        # 六期 A230 信息源地图（issue 1529）
+    ("GET", "/api/projects/BANK-A/sources"),
+    ("GET", "/api/projects/BANK-A/departments/impact?name=x"),
+    ("POST", "/api/projects/BANK-A/departments/retire"),
     ("GET", "/api/projects/BANK-A/gate0"),                     # 六期 工序 v2 关口 0（#1502）
     ("POST", "/api/projects/BANK-A/gate0/release"),
     ("GET", "/api/projects/BANK-A/gates"),                     # 统一三关口与合同映射（#1503）

@@ -591,6 +591,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/facts/risks.risks/revisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/facts", None), (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/facts/risks.risks", {"value": "x"}), (404, 404, 403, 403, 403)),
+    # 信息源地图与停用部门（六期 A230，issue 1529）：成员可看，非成员 404
+    (("GET", "/api/projects/BANK-A/sources", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/facts/risks.risks/impact", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/sources", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/departments/impact?name=x", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/departments/retire", {"name": "x", "revision": 1}), (404, 404, 403, 403, 403)),
     # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
