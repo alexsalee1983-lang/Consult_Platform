@@ -10,6 +10,7 @@ import {
   Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
 import { EmptyState } from "../components/kit.jsx";
+import KbPending from "../components/KbPending.jsx";
 
 const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
@@ -366,6 +367,7 @@ export default function KbIntake() {
   return (
     <>
       <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
+      <KbPending page="intake" />
       <div className="kbin">
         <div className="col g14 mw0">
           <Uploader gap={gap} current={detail || mine[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />

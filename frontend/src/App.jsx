@@ -19,6 +19,7 @@ import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
+import KbPending from "./components/KbPending.jsx";
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
 function lazyPage(load, name = "default") {
@@ -64,7 +65,8 @@ const RuntimeConfig = lazyPage(() => import("./pages/RuntimeConfig.jsx"));
 const Users = lazyPage(() => import("./pages/Users.jsx"));
 
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
-const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
+// #1586：知识运营页签之上放“待你处理：例外 N · 下发包异常 N · 投毒 N”（总成 v3.5 6.0 第 1 条）
+const Ops = ({ children }) => <><KbPending page="ops" /><SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs></>;
 const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 

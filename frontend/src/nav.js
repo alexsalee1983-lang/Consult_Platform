@@ -1,7 +1,7 @@
 // 六期 A139 左栏 v3（docs/平台整体设计总成.md 2.1，示意 52）的纯逻辑：五块按角色、账户区菜单、项目面包屑。
 // 左栏只是按角色把入口藏起来，路由与后端权限不变。这里不引 auth.jsx，便于 node --test 直接跑。
 import { stepName } from "./cockpit/navTree.js";
-import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
+import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS, kbOpsHome } from "./systemTabs.js";
 import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
 
@@ -19,7 +19,7 @@ export function navGroups(user, todo, qualityOpen = 0) {
   const sys = [
     canSee(user, "indicators") && { to: "/indicators", icon: "chart", label: "指标看板" },
     canSee(user, "quality") && { to: "/quality-incidents", icon: "flag", label: "质量事件", badge: qualityOpen || 0 },
-    canSee(user, "kbOps") && { to: "/kb/sources", icon: "layers", label: "知识运营", match: tabPaths(KB_OPS_TABS) },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
+    canSee(user, "kbOps") && { to: kbOpsHome(user), icon: "layers", label: "知识运营", match: tabPaths(KB_OPS_TABS) },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
     canSee(user, "audit") && { to: "/audit", icon: "audit", label: "审计日志", match: tabPaths(AUDIT_TABS) },
     has(user, "security_auditor") && canSee(user, "deletions") && { to: "/audit/deletions", icon: "trash", label: "资料删除（只读）" },
     canSee(user, "platform") && { to: "/admin/users", icon: "console", label: "平台管理", match: tabPaths(ADMIN_TABS) },   // A142 改成用户 · 模型 · 运行配置页签

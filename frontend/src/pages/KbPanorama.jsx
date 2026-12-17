@@ -8,6 +8,7 @@ import RelLink from "../components/RelLink.jsx";
 import { useAuth } from "../auth.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
 import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import KbPending from "../components/KbPending.jsx";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
 // 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
@@ -278,6 +279,7 @@ export default function KbPanorama() {
         </div>
         {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
       </PageHeader>
+      <KbPending page="panorama" />
 
       <div className="row wrap">
         <div className="u-tabs" role="tablist" aria-label="视图">

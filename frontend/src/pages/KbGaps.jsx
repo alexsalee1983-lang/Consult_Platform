@@ -9,6 +9,7 @@ import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components
 import PoolEntry from "../components/PoolEntry.jsx";
 import { bjDay } from "../localDate.js";
 import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS } from "../kbGapCopy.js";
+import KbPending from "../components/KbPending.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -442,6 +443,7 @@ export default function KbGaps() {
   return (
     <>
       <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
+      <KbPending page="gaps" />
       <GapIntro />
       {!d ? <Loading error={error} /> : (
         <>
