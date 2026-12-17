@@ -31,6 +31,7 @@ RESULTS: list[tuple[str, str, str]] = [
     ("selected", "已选定", "muted"), ("stored", "已保存", "muted"), ("rewritten", "已重写", "muted"),
     ("paused", "已暂停", "muted"), ("drafted", "已起草", "muted"),
     ("archived", "已归档", "muted"), ("merged", "已合并", "muted"),
+    ("routed", "已转模板候选", "muted"),   # 六期 A219：投料箱识别为公司模板，转新版候选
 ]
 
 # 详情里常见的键名（详情只有元数据：长度、哈希、类别、编号）
@@ -145,7 +146,7 @@ NAMES: dict[str, str] = {
     "slides_qa.draft": "起草汇报材料预判问答",
     "llm.chat": "模型调用",
     "loadtest.accounts": "压测账号",
-    "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.return": "登记会后回流材料", "meeting.where": "确认项会上 / 会后打标", "meeting.note": "会上记录", "meeting.minutes": "会议纪要", "meeting.offline_export": "导出离线确认表", "meeting.offline_import": "导入离线确认表", "meeting.offline_apply": "应用离线确认表",
+    "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.return": "登记会后回流材料", "meeting.where": "确认项会上 / 会后打标", "meeting.note": "会上记录", "meeting.tag": "会议条目速记标签", "meeting.reflow": "会议回流一键提交", "meeting.action_done": "会议行动项完成", "meeting.minutes": "会议纪要", "meeting.offline_export": "导出离线确认表", "meeting.offline_import": "导入离线确认表", "meeting.offline_apply": "应用离线确认表",
     "onsite.finish": "现场工具结束", "onsite.lock": "访谈记录加锁", "onsite.lock_takeover": "访谈记录锁接管", "onsite.mask": "现场脱敏",
     "outputs.stage_export": "导出阶段产出",
     "plan.export": "导出计划", "plan.review_export": "导出计划评审稿",
@@ -162,8 +163,9 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
-    "facts.save": "修改项目全景", "project.gate0.release": "关口 0 放行", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
+    "facts.save": "修改项目全景", "facts.department_retire": "停用部门", "project.gate0.release": "关口 0 放行", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
     "project.statutory_hold": "法定底稿保留标注",
+    "project.import": "统一导入",   # 六期 A210（#1497）
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.facts": "读项目全景",   # 六期 A206（#1492）：工具名被审计名扫描收进，登记中文名
     "project.voice_add": "项目口径新增", "project.voice_update": "项目口径修改", "project.voice_delete": "项目口径删除",
@@ -215,6 +217,7 @@ NAMES: dict[str, str] = {
     "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
     "template.company.candidate": "提交公司模板新版候选", "template.company.review": "公司模板新版专业审核",
     "template.company.expert": "公司模板新版业务负责人审批",
+    "template.kind.use": "生成文件取用模板库模板", "template.kind.upload": "登记模板库文本模板新版",
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
     "tradeoff.change": "改选关键方向",

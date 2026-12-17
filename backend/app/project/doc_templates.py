@@ -121,6 +121,19 @@ def open_checked(data: bytes) -> DocxDocument:
     return doc
 
 
+def lock_marks(data: bytes) -> list[str]:
+    """六期 A219：文件里出现了哪些程序锁定区标记（正文、表格、页眉页脚）；打不开或不是 Word 返回空。
+    出现任一标记即按公司模板格式认（投料箱误投识别用），只读不校验。"""
+    from .export import _paragraphs_everywhere
+
+    try:
+        doc = Document(io.BytesIO(data))
+    except Exception:
+        return []
+    text = "\n".join(p.text for p in [*_paragraphs_everywhere(doc), *_footer_paragraphs(doc)])
+    return [m for m in LOCKS if m in text]
+
+
 def lock_values(level: str, revision_note: str) -> dict[str, str]:
     return {QUAL_MARK: QUAL_TEXT, LEVEL_MARK: level, REVISION_MARK: revision_note}
 
@@ -143,6 +156,11 @@ def _save_index(items: list[dict[str, Any]]) -> None:
     task_store.bump({TASKS_DEP})
 
 
+def _kind(v: dict[str, Any]) -> str:
+    """A214：条目 kind 区分公司 Word 母版（word，A214 之前的条目）与五类文本模板（template_kinds.KINDS）。"""
+    return v.get("kind") or "word"
+
+
 def _stage(v: dict[str, Any]) -> str:
     """A209 之前的条目没有 stage：待审批的都是知识管理员上传的，视为已审。"""
     return v.get("stage") or (REVIEWED if v["status"] == PENDING else v["status"])
@@ -155,8 +173,11 @@ def _needs_expert(v: dict[str, Any]) -> bool:
 def _out(v: dict[str, Any]) -> dict[str, Any]:
     stage = _stage(v)
     status_name = STAGE_NAMES[stage] if v["status"] == PENDING else STATUS_NAMES.get(v["status"], v["status"])
+    from .template_kinds import KINDS
+    kind = _kind(v)
     return {"origin": "upload", "source_ref": "", "project_count": 0, "layout_change": False, "sign_level": False,
-            "expert_by": "", "reviewed_by": "", **v, "stage": stage, "stage_name": STAGE_NAMES[stage],
+            "expert_by": "", "reviewed_by": "", "clause_change": False, **v, "kind": kind,
+            "kind_name": KINDS[kind].name if kind in KINDS else "公司 Word 母版", "stage": stage, "stage_name": STAGE_NAMES[stage],
             "origin_name": ORIGINS.get(v.get("origin", "upload"), ""), "needs_expert": _needs_expert(v),
             "status_name": status_name}
 
@@ -165,7 +186,7 @@ def list_company() -> dict[str, Any]:
     if not storage.enabled():
         return {"storage": False, "versions": [], "active": None}
     items = _index()
-    active = next((v["id"] for v in items if v["status"] == ACTIVE), None)
+    active = next((v["id"] for v in items if v["status"] == ACTIVE and _kind(v) == "word"), None)
     return {"storage": True, "versions": [_out(v) for v in reversed(items)], "active": active}
 
 
@@ -174,7 +195,8 @@ def approval_tasks() -> list[dict[str, Any]]:
     只给版本号，不带修订说明。"""
     if not storage.enabled():
         return []
-    return [{"kind": "template_approval", "ref_id": v["id"], "title": f"公司模板 {v['label']} 待审批",
+    return [{"kind": "template_approval", "ref_id": v["id"],
+             "title": f"公司模板 {_out(v)['kind_name'] if _kind(v) != 'word' else ''}{v['label']} 待审批",
              "link": "/settings/rules?tab=tpl", "uploaded_at": v.get("uploaded_at"), "uploaded_by": v["uploaded_by"]}
             for v in _index() if v["status"] == PENDING and _stage(v) == REVIEWED
             and (not _needs_expert(v) or v.get("expert_by"))]
@@ -207,7 +229,7 @@ def upload_company(db: Session, user: User, data: bytes, note: str) -> dict[str,
     items = _index()
     now = utcnow()
     vid = max((v["id"] for v in items), default=0) + 1
-    n = sum(1 for v in items if v["label"].startswith(f"v{now.year}.")) + 1
+    n = sum(1 for v in items if _kind(v) == "word" and v["label"].startswith(f"v{now.year}.")) + 1
     v = {"id": vid, "label": f"v{now.year}.{n}", "kind": "word", "status": PENDING, "note": note,
          "size": len(data), "sha": _sha(data), "uploaded_by": user.username, "uploaded_at": now.isoformat(),
          "decided_by": "", "decided_at": None, "reject_reason": "",
@@ -252,11 +274,11 @@ def decide(db: Session, user: User, vid: int, approve: bool, reason: str = "") -
     now = utcnow().isoformat()
     if approve:
         for x in items:
-            if x["status"] == ACTIVE:
+            if x["status"] == ACTIVE and _kind(x) == _kind(v):      # A214：同类只停用同类的上一版
                 x["status"] = SUPERSEDED
     if approve:
         for x in items:
-            if x["status"] == SUPERSEDED:
+            if x["status"] == SUPERSEDED and _kind(x) == _kind(v):
                 x["stage"] = SUPERSEDED
     v.update(status=ACTIVE if approve else REJECTED, stage=ACTIVE if approve else REJECTED, decided_by=user.username,
              decided_at=now, reject_reason=reason[:MAX_NOTE])
@@ -268,7 +290,7 @@ def decide(db: Session, user: User, vid: int, approve: bool, reason: str = "") -
 
 def _layout_changed(items: list[dict[str, Any]], data: bytes) -> bool:
     """与生效版比页面设置、页眉、页脚、样式；还没有生效版时不算版式变更（首版）。"""
-    base = next((x for x in items if x["status"] == ACTIVE), None)
+    base = next((x for x in items if x["status"] == ACTIVE and _kind(x) == "word"), None)
     if base is None:
         return False
     old = _parts(Document(io.BytesIO(company_bytes(base["id"]))))
@@ -308,7 +330,7 @@ def register_candidate(db: Session, actor: str, data: bytes, note: str, origin: 
     sha = _sha(data)
     # 同一改动按内容指纹（文字与页面设置）认，Word 每次保存的字节不同
     fp = _sha(json.dumps(_parts(Document(io.BytesIO(data))), ensure_ascii=False, sort_keys=True).encode("utf-8"))
-    same = next((x for x in items if x["status"] == PENDING and x.get("origin") == origin and x.get("fp") == fp), None)
+    same = next((x for x in items if x["status"] == PENDING and _kind(x) == "word" and x.get("origin") == origin and x.get("fp") == fp), None)
     if same is not None:
         same["project_count"] = int(same.get("project_count") or 0) + project_count
         _save_index(items)
@@ -318,7 +340,7 @@ def register_candidate(db: Session, actor: str, data: bytes, note: str, origin: 
         return _out(same)
     now = utcnow()
     vid = max((v["id"] for v in items), default=0) + 1
-    n = sum(1 for v in items if v["label"].startswith(f"v{now.year}.")) + 1
+    n = sum(1 for v in items if _kind(v) == "word" and v["label"].startswith(f"v{now.year}.")) + 1
     v = {"id": vid, "label": f"v{now.year}.{n}", "kind": "word", "status": PENDING, "note": note,
          "size": len(data), "sha": sha, "uploaded_by": actor, "uploaded_at": now.isoformat(),
          "decided_by": "", "decided_at": None, "reject_reason": "",
@@ -389,7 +411,8 @@ def expert_ack(db: Session, user: User, vid: int) -> dict[str, Any]:
 
 def company_bytes(vid: int) -> bytes:
     _require_storage()
-    _find(_index(), vid)
+    if _kind(_find(_index(), vid)) != "word":
+        raise TemplateError(409, "这是文本模板，没有 Word 母版，不能试导出或对比")
     return storage.get(COMPANY_AREA, f"{COMPANY_PREFIX}{vid}.docx")
 
 
@@ -402,7 +425,7 @@ def active_company() -> tuple[int, bytes] | None:
     """生效中的公司模板（版本号, 文件）；没有或存储未启用时 None。"""
     if not storage.enabled():
         return None
-    v = next((x for x in _index() if x["status"] == ACTIVE), None)
+    v = next((x for x in _index() if x["status"] == ACTIVE and _kind(x) == "word"), None)
     if v is None:
         return None
     return v["id"], storage.get(COMPANY_AREA, f"{COMPANY_PREFIX}{v['id']}.docx")
@@ -455,8 +478,11 @@ def compare(vid: int) -> dict[str, Any]:
     _require_storage()   # 未启用时与试导出、审批同样 503，不抛到 500（#1124 白盒渗透 W-08）
     items = _index()
     v = _find(items, vid)
+    if _kind(v) != "word":
+        from .template_kinds import compare_text
+        return compare_text(items, v)
     new = _parts(Document(io.BytesIO(company_bytes(vid))))
-    base = next((x for x in items if x["status"] == ACTIVE and x["id"] != vid), None)
+    base = next((x for x in items if x["status"] == ACTIVE and _kind(x) == "word" and x["id"] != vid), None)
     old = _parts(Document(io.BytesIO(company_bytes(base["id"])))) if base else {}
     rows = [{"part": k, "changed": old.get(k) != val, "layout": k in LAYOUT_PARTS, "diff": _diff(old.get(k), val)}
             for k, val in new.items()]
