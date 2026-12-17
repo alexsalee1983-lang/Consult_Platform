@@ -436,8 +436,10 @@ export default function KbGaps() {
     return <NoPermission title="缺口与补齐只给业务负责人、知识管理员、知识专家">项目侧要你做的事会经“我的任务”送达。</NoPermission>;
   }
   const cell = params.get("cell");
-  const rows = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
-  const title = cell ? `${cell.replace(":", " × ")} 未关闭、卡在人身上的 ${rows.length} 个`
+  const focus = Number(params.get("gap")) || 0;   // 总成 6.8 A1：准备度卡“去补齐”带 ?gap=编号 只看那一条
+  const all = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
+  const rows = focus ? all.filter((r) => r.id === focus) : all;
+  const title = focus ? `缺口 #${focus}` : cell ? `${cell.replace(":", " × ")} 未关闭、卡在人身上的 ${rows.length} 个`
     : kind === "rev" ? `知识审批 ${rows.length} 个` : `${mine ? "与我相关、" : ""}卡在人身上的 ${rows.length} 个`;
 
   return (
@@ -478,7 +480,9 @@ export default function KbGaps() {
                 </>
               )}
               {cell && <><span className="u-chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="u-btn sm" onClick={() => update("cell", "")}>清除</button></>}
+              {focus > 0 && <><span className="u-chip c-a">只看缺口 #{focus}</span><button type="button" className="u-btn sm" onClick={() => update("gap", "")}>清除</button></>}
             </div>
+            {focus > 0 && d && !rows.length && <div className="sub mt6">缺口 #{focus} 不在卡在人身上的清单里：正由 Agent 自动补，或已补齐。</div>}
             {GAP_KIND_TEXT[kind] && <div className="sub mt6">{GAP_KIND_TEXT[kind]}</div>}
             {kind === "archive" ? (
               knowledge ? <ArchiveView admin={isKnowledgeAdmin(user)} /> : <div className="sub">归档候选由知识管理员、知识专家处理。</div>

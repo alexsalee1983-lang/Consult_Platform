@@ -1,7 +1,8 @@
 // 六期 工序 v2 6.1（issue 1502）：项目全景右栏 · 知识准备度（原知识预检）。
 // 交付件 × 章节热力格（绿可写 / 琥珀短板 / 猩红无知识，一色一义）+ 补齐期限时间轴（各缺口补齐期限与起草日），
 // 下方只列需要顾问动手的补齐卡。数据取 /api/projects/{code}/kb-precheck，不新增接口；逐章明细在 立项 › 预检。
-import { fillTimeline, handCards, HEAT, heatRows } from "../gate0.js";
+import { useAuth } from "../auth.jsx";
+import { fillLink, fillTimeline, handCards, HEAT, heatRows } from "../gate0.js";
 import { mmdd } from "../kbWritable.js";
 import RelLink from "./RelLink.jsx";
 
@@ -48,7 +49,9 @@ function Timeline({ points }) {
   );
 }
 
-export default function KbReadiness({ code, pre }) {
+export default function KbReadiness({ code, pre, user: userProp }) {
+  const auth = useAuth();
+  const user = userProp || auth?.user;
   const link = `/project/${encodeURIComponent(code)}/p0-kb`;
   if (!pre) return <section className="pnl pad mb8" aria-label="知识准备度"><div className="cap">知识准备度</div><div className="sub mt8">正在取数…</div></section>;
   if (!pre.defined) {
@@ -72,7 +75,7 @@ export default function KbReadiness({ code, pre }) {
       <div className="sub">圆点 = 补齐期限，方块 = 起草日</div>
       {cards.length > 0 && (
         <ul className="lst mt8" aria-label="需要你动手的补齐">
-          {cards.map((c) => <li key={c.key} data-key={c.key}><b>{c.name}</b> <span className="sub">{c.what}{c.by ? `，${mmdd(c.by)} 前` : ""}</span></li>)}
+          {cards.map((c) => <li key={c.key} data-key={c.key}><b>{c.name}</b> <span className="sub">{c.what}{c.by ? `，${mmdd(c.by)} 前` : ""}</span> <RelLink to={fillLink(c, user)}>去补齐</RelLink></li>)}
         </ul>
       )}
     </section>
