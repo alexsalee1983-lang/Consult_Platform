@@ -104,6 +104,23 @@ test("本体变更：认可可带检查点目标", async () => {
   expect(c.textContent).toContain("已收 1 张");
 });
 
+test("本体变更：差异视图左现行检查点、右多出新检查点，目标随输入更新（总成 6.0 第 5 条）", async () => {
+  stub.kbLinkPool = vi.fn(async () => ({ pool: {}, cards: [{ ref_id: 56, product: "SOC", control: "C9", control_name: "日志留存",
+    size: 3, reason: "", title: "本体变更：SOC C9 新增检查点", next_checkpoint: "C9.p3",
+    checkpoints: [{ code: "C9.p1", objective: "核对日志留存期限" }, { code: "C9.p2", objective: "核对日志完整性" }] }] }));
+  const c = await render("/kb/card/pool?ref=56");
+  const diff = c.querySelector('[aria-label="差异视图"]');
+  expect(diff).not.toBeNull();
+  expect(diff.textContent).toContain("1 处差异");
+  const left = diff.querySelector('[aria-label="现行检查点"]');
+  const right = diff.querySelector('[aria-label="认可后"]');
+  expect(left.textContent).toContain("C9.p2 核对日志完整性");
+  expect(left.textContent).not.toContain("C9.p3");
+  expect(right.textContent).toContain("C9.p3 （检查点目标待填）");
+  await type(c.querySelector("textarea"), "核对日志集中存储");
+  expect(right.textContent).toContain("C9.p3 核对日志集中存储");
+});
+
 test("本体变更待核对（工作项1264）：知识管理员看编号、措辞、作者，核对通过或退回", async () => {
   roles = ["knowledge_admin"];
   const CHECKS = [{ checkpoint: "SOC.C9.p1", product: "SOC", control: "C9", author: "u2", objective: "核对交接班工单闭环" },
