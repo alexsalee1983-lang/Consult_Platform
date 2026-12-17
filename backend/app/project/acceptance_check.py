@@ -83,12 +83,14 @@ def table(db: Session, p: Project) -> dict:
             "gate": gates.brief(db, p, "3"), "proof_kind": "acceptance"}
 
 
-def export_docx(p: Project, t: dict) -> bytes:
+def export_docx(p: Project, t: dict, db: Session | None = None, actor: str = "") -> bytes:
+    """A214：标题、声明与签字栏取模板库“验收单”生效版（无则内置版，文本未改）；对照表按合同要点卡生成。"""
+    from . import template_kinds
+    r = template_kinds.render(db, "acceptance", {"客户名": p.code}, p.code if actor else "", actor)
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
-    doc.add_heading(f"{p.code} 项目验收单", level=1)
-    doc.add_paragraph("按合同约定的交付件与验收标准逐条列出平台留存的证据；“缺”栏列出尚缺的证据，请双方核对后签字。"
-                      "本单只记录交付与验收事实，不构成任何测评或认证意见。")
+    doc.add_heading(r["title"], level=1)
+    doc.add_paragraph(r["intro"])
     for title, rows in (("一、合同交付件", t["deliverables"]), ("二、验收标准", t["criteria"])):
         doc.add_heading(title, level=2)
         if not rows:
@@ -98,15 +100,15 @@ def export_docx(p: Project, t: dict) -> bytes:
         tbl.style = "Table Grid"
         for cell, h in zip(tbl.rows[0].cells, ("序号", "合同条目", "平台证据", "缺"), strict=True):
             cell.text = h
-        for i, r in enumerate(rows, 1):
+        for i, row in enumerate(rows, 1):
             cells = tbl.add_row().cells
             cells[0].text = str(i)
-            cells[1].text = r["text"]
-            cells[2].text = "；".join(r["evidence"]) or "—"
-            cells[3].text = "；".join(r["missing"]) or "无"
-    doc.add_heading("三、签字", level=2)
-    doc.add_paragraph("甲方（客户）代表：____________　日期：____________")
-    doc.add_paragraph("乙方（咨询方）项目经理：____________　日期：____________")
+            cells[1].text = row["text"]
+            cells[2].text = "；".join(row["evidence"]) or "—"
+            cells[3].text = "；".join(row["missing"]) or "无"
+    doc.add_heading(r["sign_head"], level=2)
+    doc.add_paragraph(r["sign_a"])
+    doc.add_paragraph(r["sign_b"])
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

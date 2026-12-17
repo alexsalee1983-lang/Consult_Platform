@@ -102,6 +102,18 @@ def dimensions(project: Project | None = None) -> list[Dimension]:
                       d.client_side) for d in dims]
 
 
+def matrix(code: str) -> list[dict[str, Any]]:
+    """A234（#1534）：规则与阈值 › 产品与模块配置的“全景字段清单 · 产品 × 9 维度”（按 products 过滤，只读）。"""
+    code = code.upper()
+    if not _path().is_file():          # 自定义配置目录可以没有字段清单：不列矩阵
+        return []
+    out = []
+    for d in dimensions():
+        labels = [f.label for f in d.fields if not f.products or code in f.products]
+        out.append({"key": d.key, "name": d.name, "count": len(labels), "fields": labels, "readonly": d.readonly})
+    return out
+
+
 def field_of(project: Project, key: str) -> Field | None:
     return next((f for d in dimensions(project) for f in d.fields if f.key == key), None)
 
@@ -255,14 +267,19 @@ def save(db: Session, user: User, project: Project, key: str, if_match: str | No
                          else (row.source_type if row is not None else "consultant"))
     ref = why if status == "gap_na" else (
         source_ref or ("" if value is not None or row is None or status in GAP_CHOICES else row.source_ref))
+    old_text = (row.value or "") if row is not None else ""
     row = _write(db, user, project, f, row, text, status, st, ref,
                  active if active is not None else (row.active if row is not None else True))
+    stale = 0
+    if text != old_text:
+        from . import source_map
+        stale = source_map.mark_stale_for_key(db, project, key)   # 改后传法“需更新”（#1529）：引用本字段的段落
     if f.origin == "profile" and value is not None:
         _profile_sync(db, user, project, f.ref, text)
     db.flush()
     audit.record(db, actor=user.username, action="facts.save", result="allowed", project_code=project.code,
                  key=key, revision=row.revision, status=status, length=len(text), hash=_hash(text)[:16],
-                 active=row.active)
+                 active=row.active, stale_sections=stale)
     db.commit()
     return _field_out(f, row, None)
 

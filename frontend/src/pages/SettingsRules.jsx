@@ -100,8 +100,96 @@ function Readiness({ r, open, onToggle }) {
   );
 }
 
+// 六期 A234（#1534）：全景字段清单 · 产品 × 9 维度（格内数字 = 字段数，悬停看字段名）；知识管理员提议改动出负责人审批卡
+function FieldList({ products, propose }) {
+  const dims = products.find((p) => p.facts?.length)?.facts || [];
+  const [product, setProduct] = useState(products[0]?.code || "");
+  const [dim, setDim] = useState(dims[0]?.key || "");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  if (!dims.length) return null;
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api.proposeFieldList(product, dim, reason.trim());
+      setMsg(r.created ? "已提交，已生成一张负责人审批卡，批准前字段清单不变" : "同样的提议已有一张待审批卡");
+      setReason("");
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="pnl pad mt12" aria-label="全景字段清单">
+      <div className="row g6 wrap mb8"><b>全景字段清单 · 产品 × 9 维度</b><span className="sub">格内数字 = 字段数，悬停看字段名</span></div>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>产品</th>{dims.map((d) => <th key={d.key}>{d.name}</th>)}<th>合计</th></tr></thead>
+        <tbody>
+          {products.filter((p) => p.facts?.length).map((p) => (
+            <tr key={p.code}>
+              <td>{p.code} {p.name}</td>
+              {dims.map((d) => {
+                const cell = p.facts.find((x) => x.key === d.key);
+                return <td key={d.key} className="mono" title={(cell?.fields || []).join("、")}>{cell ? cell.count : "—"}</td>;
+              })}
+              <td className="mono">{p.facts_total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      {propose ? (
+        <div className="mt8">
+          <div className="row g6 wrap">
+            <select className="inp" aria-label="提议产品" value={product} onChange={(e) => setProduct(e.target.value)}>
+              {products.filter((p) => p.facts?.length).map((p) => <option key={p.code} value={p.code}>{p.code} {p.name}</option>)}
+            </select>
+            <select className="inp" aria-label="提议维度" value={dim} onChange={(e) => setDim(e.target.value)}>
+              {dims.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+            </select>
+          </div>
+          <textarea className="inp w-full mt6" aria-label="字段清单提议理由" maxLength={REASON_MAX} placeholder="要加、删或改哪些字段，为什么（必填）"
+            value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="u-btn sm mt6" disabled={busy || !reason.trim()} onClick={save}>提交字段清单提议</button>
+          {msg && <div className="note-amber mt6" role="status">{msg}</div>}
+        </div>
+      ) : <div className="sub mt8">只读：字段清单改动由知识管理员提议、业务负责人批准，随产品配置发版。</div>}
+    </section>
+  );
+}
+
+// 产品基线：问卷、资料清单、观察清单（版本随产品配置）；候选只经 公司模板 › 版本与审批，本页只读
+function Baselines({ products }) {
+  const rows = products.flatMap((p) => (p.baselines || []).map((b) => ({ ...b, product: p })));
+  if (!rows.length) return null;
+  const items = (b) => (b.items == null ? "随题库生成" : b.required != null ? `${b.items} 项（必需 ${b.required}）` : `${b.items} 题以内`);
+  return (
+    <section className="pnl pad mt12" aria-label="产品基线">
+      <div className="row g6 wrap mb8"><b>产品基线</b><span className="sub">问卷、资料清单、观察清单</span></div>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>基线</th><th>产品</th><th>版本</th><th>条目</th><th>流程</th></tr></thead>
+        <tbody>
+          {rows.map((b) => (
+            <tr key={`${b.product.code}-${b.kind}`}>
+              <td>{b.kind}</td><td>{b.product.name}</td><td className="mono">{show(b.version)}</td>
+              <td>{items(b)}</td><td>{b.flow}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      <div className="sub mt8">项目里改过的问卷、资料清单、观察清单经去标识检查后由程序移交候选，进 公司模板 › 版本与审批，不进投料箱；严格保护项目不产生候选。</div>
+    </section>
+  );
+}
+
 // 产品与模块配置（只读）：产品目录 + 产品级流程模板随产品配置文件版本
-function Products() {
+function Products({ propose }) {
   const meta = useKbMeta();
   const [products, setProducts] = useState(null);
   const [open, setOpen] = useState(null);
@@ -111,6 +199,7 @@ function Products() {
   if (bad) return <LoadFail what="产品与模块配置" onRetry={loadProducts} />;
   if (!products) return <Loading />;
   return (
+    <>
     <section className="pnl pad" aria-label="产品与模块配置">
       <div className="tbl-wrap">
       <table className="tbl">
@@ -143,6 +232,9 @@ function Products() {
       {meta && <div className="row g6 wrap mt8">
         {(meta.industries || []).map((i) => <span key={i} className="u-chip">{i}</span>)}</div>}
     </section>
+    <FieldList products={products} propose={propose} />
+    <Baselines products={products} />
+    </>
   );
 }
 
@@ -566,7 +658,7 @@ export default function SettingsRules() {
   const pending = !view && !denied;
   const body = pending
     ? (error ? <LoadFail what="规则与阈值" onRetry={() => { setError(""); load(); }} /> : <Loading />)
-    : { prod: <Products />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
+    : { prod: <Products propose={!!view?.can_propose} />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
       <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title="规则与阈值"

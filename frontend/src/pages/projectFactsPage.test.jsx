@@ -84,6 +84,7 @@ test("回写带修订号，保存后重新取数，环随之更新", async () =>
   stub.project = async () => PROJECT;
   stub.projectFacts = async () => facts(saved);
   stub.saveFact = vi.fn(async (code, key, body) => { saved = body.value; return {}; });
+  stub.factImpact = async () => ({ impacts: [{ kind: "paragraphs", count: 0, mode: "stale" }] });   // 没有影响直接保存（issue 1529）
   const c = await render();
   expect(c.querySelectorAll('.fx-seg[data-dim="risks"][data-group="gap"]').length).toBe(1);
   const ta = c.querySelector('[data-key="risks.risks"] textarea');

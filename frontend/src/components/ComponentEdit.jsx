@@ -2,7 +2,6 @@
 // PPT 先选页（标需更新 / 人工定稿）再选元素；Excel 按行选发现。这里只放人要做的事。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import PptReturn from "./PptReturn.jsx";
 import { Loading } from "./common.jsx";
 import { EmptyState, onEnter } from "./kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
@@ -84,7 +83,12 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
           {err && <div className="note-amber mt6">{err}</div>}
         </div>
       </div>
-      {editable && <PptReturn code={code} dcode={dcode} onChanged={() => { load(); onChanged?.(); }} />}
+      {editable && (
+        <div aria-label="下载改完导入" className="mt12 bt-ln2">
+          <div className="sub">本地改：下载 PPT（每页元素带隐藏编号）→ 在 Office 里改完 → 用页头“导入”传回，逐处接受后写回。</div>
+          <button type="button" className="u-btn sm mt6" onClick={() => api.exportPpt(code, dcode).catch((e) => setErr(e.message || "下载失败"))}>下载 PPT</button>
+        </div>
+      )}
     </section>
   );
 }

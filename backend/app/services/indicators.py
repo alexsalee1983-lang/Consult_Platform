@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import (AgentRun, AuditLog, Deliverable, DeliverableSection, Evidence, Job, JudgmentEvent, KbItem, KbReview,
-                      KbVersion, Project, SectionVersion, SignOff)
+                      KbVersion, LlmUsage, Project, SectionVersion, SignOff)
 from ..core.db import aware
 
 EVAL_ACTION = "kb.eval_compare"
@@ -202,6 +202,32 @@ def _runs(db: Session, start: datetime, end: datetime) -> dict[str, int]:
     return {"jobs": n(jobs), "jobs_failed": n(jobs.where(failed)),
             "kb_failed": n(jobs.where(failed, Job.kind.startswith("kb."), Job.project_code == "")),
             "runs": n(runs), "runs_failed": n(runs.where(AgentRun.status == "failed"))}
+
+
+def agent_results(db: Session, start: datetime, end: datetime) -> list[dict]:
+    """六期 A221（总成 v3.2 7.3）：指标看板 › Agent 运行结果，按名册 9 个列运行次数、成功率、平均耗时、异常数。
+
+    复用网关用量记录 llm_usage（每次经网关的调用一条，带 Agent 代号），不新建表；旧代号并进新代号，
+    名册外（脱敏审查等工具层）和不经 Agent 的调用不列。运行 = 调用次数，成功 = status ok，
+    异常 = error / blocked，耗时 = latency_ms 平均。只出数字，不出项目代号和内容。
+    """
+    from ..agents import roster
+
+    agg: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])     # 运行、成功、耗时毫秒合计
+    q = (select(LlmUsage.agent_code, LlmUsage.status, func.count(LlmUsage.id), func.sum(LlmUsage.latency_ms))
+         .where(LlmUsage.agent_code != "", LlmUsage.at >= start, LlmUsage.at < end)
+         .group_by(LlmUsage.agent_code, LlmUsage.status))
+    for code, status, n, ms in db.execute(q):
+        a = agg[roster.canonical(code)]
+        a[0] += n
+        a[1] += n if status == "ok" else 0
+        a[2] += int(ms or 0)
+    out = []
+    for code, name, _side in roster.NINE:
+        runs, ok, ms = agg.get(code, [0, 0, 0])
+        out.append({"code": code, "name": name, "runs": runs, "success_rate": _ratio(ok, runs),
+                    "avg_seconds": round(ms / runs / 1000, 1) if runs else None, "anomalies": runs - ok})
+    return out
 
 
 def _archive_indicator(db: Session, end: datetime) -> Indicator:
