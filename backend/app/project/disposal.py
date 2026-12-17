@@ -160,17 +160,17 @@ def export_docx(p: Project, inv: dict, db: Session | None = None, actor: str = "
     保存期限读项目保留月数（retention.py 单一来源）。给了 actor 时审计记下所用模板版本。"""
     from . import template_kinds
     ret = inv["retention"]
-    r = template_kinds.render(db, "disposal", {
+    t = template_kinds.render(db, "disposal", {
         "客户名": p.code, "保存期限": template_kinds.months(p), "验收日": ret["accepted_on"] or "未登记",
         "到期删除日": ret["deletion_due_on"] or "验收登记后确定"}, p.code if actor else "", actor)
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
-    doc.add_heading(r["title"], level=1)
-    doc.add_paragraph(r["intro"])
+    doc.add_heading(t["title"], level=1)
+    doc.add_paragraph(t["intro"])
     doc.add_heading("一、授权台账与保留承诺", level=2)
     for r in inv["ledger"]:
         doc.add_paragraph(f"{r['kind_name']}：{r['status_name']}（{r['signed_on']}）")
-    doc.add_paragraph(r["retention"])
+    doc.add_paragraph(t["retention"])
     doc.add_heading("二、处置清单", level=2)
     tbl = doc.add_table(rows=1, cols=5)
     tbl.style = "Table Grid"
@@ -182,10 +182,10 @@ def export_docx(p: Project, inv: dict, db: Session | None = None, actor: str = "
         cells[2].text = "—" if r["count"] is None else str(r["count"])
         cells[3].text, cells[4].text = r["method_name"], r["proof"]
     doc.add_heading("三、说明", level=2)
-    doc.add_paragraph(r["note"])
+    doc.add_paragraph(t["note"])
     doc.add_heading("四、签字", level=2)
-    doc.add_paragraph(r["sign_a"])
-    doc.add_paragraph(r["sign_b"])
+    doc.add_paragraph(t["sign_a"])
+    doc.add_paragraph(t["sign_b"])
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
