@@ -123,7 +123,7 @@ def test_commit_dispatches_to_five_places_in_one_transaction(proj):
 
     # 我的任务：行动项给负责人，可点回那一条，逾期冒泡；标完成即收
     cards = _cards(member, code, "meeting_action")
-    assert len(cards) == 1 and f"item={act['id']}" in cards[0]["link"] and cards[0]["layer"] == "today"
+    assert len(cards) == 1 and cards[0]["link"].endswith("?stage=post") and cards[0]["layer"] == "today"
     assert not _cards(pm, code, "meeting_action")
     # 提交后只能追加更正
     assert member.post(f"/api/projects/{code}/meetings/{mid}/reflow/commit").status_code == 409

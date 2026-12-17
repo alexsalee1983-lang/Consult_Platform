@@ -1094,17 +1094,17 @@ def _src_meeting_reflow(c: Ctx) -> list[Task]:
     for m, i in mr.open_actions(db, set(codes)):
         if i.owner != me:
             continue
-        code, late = codes[m.project_id], bool(i.due_on and i.due_on < today)
+        code, late, page = codes[m.project_id], bool(i.due_on and i.due_on < today), meetings.page(m.kind)
         tasks.append(Task(kind="meeting_action", ref_id=i.id, project_code=code,
-                          link=f"/project/{code}/{meetings.page(m.kind)}?tab=reflow&item={i.id}",
+                          link=f"/project/{code}/{page}?stage=post",   # 会议页“会后 · 回流预览”段（MeetingTabs 读 ?stage=）
                           title=f"{meetings.KINDS.get(m.kind, '会议')}行动项：{mr.text_of(i)[:40]}", due=i.due_on,
                           urgent=late, late=late, impact=1.0, situation="会上记下的行动项，回流后派给你",
                           impact_text="完成后在会议页标完成即收卡",
                           fields=[_field("due", "截止", i.due_on.isoformat() if i.due_on else "", not i.due_on)]))
     for m in mr.unreflowed(db, managed):
-        code = codes[m.project_id]
+        code, page = codes[m.project_id], meetings.page(m.kind)
         tasks.append(Task(kind="meeting_reflow", ref_id=m.id, project_code=code,
-                          link=f"/project/{code}/{meetings.page(m.kind)}?tab=reflow",
+                          link=f"/project/{code}/{page}?stage=post",
                           title=f"{meetings.KINDS.get(m.kind, '会议')}已确认，打标条目还没回流", impact=1.0,
                           urgent=bool(m.confirmed_at and aware(m.confirmed_at).date() < today - timedelta(days=1)),
                           situation="回流预览已按规则给出去向，核对后一键提交",
