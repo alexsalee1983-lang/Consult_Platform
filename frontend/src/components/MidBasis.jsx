@@ -39,7 +39,8 @@ export default function MidBasis({ code }) {
             <span className="u-kpi"><span className="cap">不清楚 / 未答</span><span className="n">{q.unclear}</span></span>
           </div>
           {q.triggers.length > 0 && (
-            <div className="tbl-wrap"><table className="u-tbl" aria-label="触发">
+            <div className="tbl-wrap">
+              <table className="u-tbl" aria-label="触发">
               <thead><tr><th>检查点</th><th>触发</th><th>来源</th></tr></thead>
               <tbody>{q.triggers.map((t) => (
                 <tr key={`${t.trigger}-${t.ref}`}><td>{t.control}</td>
@@ -51,7 +52,8 @@ export default function MidBasis({ code }) {
       ) : (
         <section aria-label={`${part === "i" ? "访谈" : "观察"}汇总`}>
           {evs.length ? (
-            <div className="tbl-wrap"><table className="u-tbl">
+            <div className="tbl-wrap">
+              <table className="u-tbl">
               <thead><tr><th>编号</th><th>{part === "i" ? "受访角色" : "观察"}</th><th>日期</th><th>检查点</th></tr></thead>
               <tbody>{evs.map((e) => (
                 <tr key={e.code}><td>{e.code}</td><td>{part === "i" ? e.role || e.title : e.title}</td><td>{e.date || "—"}</td><td>{join(e.controls)}</td></tr>
@@ -63,7 +65,8 @@ export default function MidBasis({ code }) {
       <section aria-label="按检查点">
         <h4>按检查点</h4>
         {d.controls.length ? (
-          <div className="tbl-wrap"><table className="u-tbl">
+          <div className="tbl-wrap">
+            <table className="u-tbl">
             <thead><tr><th>检查点</th><th>问卷</th><th>访谈</th><th>观察</th><th>资料</th></tr></thead>
             <tbody>{d.controls.map((r) => (
               <tr key={r.control}><td>{r.control}{r.domain ? <span className="sub"> · {r.domain}</span> : null}</td>
