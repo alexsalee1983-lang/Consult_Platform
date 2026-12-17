@@ -87,7 +87,7 @@ def test_retired_old_code_runs_as_new_agent_in_tools_and_conversation():
                              .order_by(AuditLog.id.desc())).first()
             detail = json.loads(log.detail)
             assert detail["agent"] == "consult-coordinator" and detail["alias_of"] == "consultant-lead"
-            assert runtime.ready_doc(db, "consultant-lead").md_version.startswith("0.2")
+            assert runtime.ready_doc(db, "consultant-lead").md_version == runtime.ready_doc(db, "consult-coordinator").md_version
         c = logged_in_client(app, cred)
         try:
             r = c.post("/api/projects/BANK-A/conversations", json={"agent_code": "consultant-lead"})
