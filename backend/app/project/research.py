@@ -28,7 +28,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -341,7 +341,7 @@ def wrap_preview(db: Session, project: Project, m: Meeting) -> dict[str, Any]:
     """收尾一屏三块，不写库。"""
     if m.status not in ("live", "wrap_pending"):
         raise ResearchError(409, f"场次{STATUS.get(m.status, m.status)}，不能收尾")
-    due = add_workdays(m.day or date.today(), DUE_WORKDAYS).isoformat()
+    due = add_workdays(m.day or bj_today(), DUE_WORKDAYS).isoformat()
     notes, cards = _items(db, m, "note"), _items(db, m, "card")
     recv = [{"source": f"note:{i.id}", "name": i.lead_name, "checkpoint": i.checkpoint, "due_on": due}
             for i in notes if i.tag == "lead" and i.lead_name]
@@ -916,6 +916,11 @@ def list_asks(db: Session, project: Project, status: str = "open") -> list[dict[
 
 def _on(dt: datetime | None, day: date) -> bool:
     return dt is not None and (dt + timedelta(hours=8)).date() == day     # 北京时间
+
+
+def bj_today() -> date:
+    """北京时间的今天（服务器可能跑在 UTC）。"""
+    return (datetime.now(UTC) + timedelta(hours=8)).date()
 
 
 def daily_summary(db: Session, project: Project, day: date) -> dict[str, Any]:

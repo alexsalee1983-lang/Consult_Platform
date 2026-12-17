@@ -212,7 +212,7 @@ def asks(code: str, status: str = Query(default="open", max_length=12), user: Us
 @router.get(P + "/daily")
 def daily(code: str, day: date | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
-    return svc.daily_summary(db, p, day or date.today())
+    return svc.daily_summary(db, p, day or svc.bj_today())
 
 
 # 放在最后：/{step} 不能挡住 notes、marks、wrap 等固定路径

@@ -314,7 +314,7 @@ def test_non_member_404(proj):
 
 def test_daily_summary(proj):
     code, lead, _, _, lu, _ = proj
-    s = _session(lead, code, lead=lu, day=date.today())
+    s = _session(lead, code, lead=lu, day=research.bj_today())
     _session(lead, code, day=date(2030, 1, 2), start=False)
     _note(lead, code, s["id"], "fact", text="有台账", checkpoint="CP-1")
     _wrap(lead, code, s["id"])
