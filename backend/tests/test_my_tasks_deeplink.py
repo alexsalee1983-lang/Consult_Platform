@@ -183,7 +183,7 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
     assert len(links) >= 10
     from app.project import meetings
     links = [raw.replace("{page}", seg) for raw in links          # A188：会议卡按会议类别落页，逐个类别核路由
-             for seg in ({*meetings.PAGES.values(), meetings.page(""), "n2-back"} if "{page}" in raw else {""})]
+             for seg in ({*meetings.PAGES.values(), meetings.page(""), "n2-run"} if "{page}" in raw else {""})]
     for raw in links:
         path, _, query = re.sub(r"\{[^}]*\}", "X", raw).partition("?")
         path = path.split("#")[0]

@@ -18,7 +18,7 @@ import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
-import { legacyOnsite } from "./research.js";   // issue 1595 旧路由并入现场调研
+import { legacyOnsite } from "./onsiteLegacy.js";   // issue 1595 旧路由并入现场调研
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
