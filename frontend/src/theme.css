@@ -632,6 +632,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-1); margin-right: 6px; }
 .ind-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ind-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--sp-3); }
+.ind-top.ind-ag { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; } .ag-bars { width: 100%; height: auto; display: block; }
 .ind-quad { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
 .ind-north { min-width: 110px; }
 .ind-big { font-size: var(--fs-1); line-height: 1; display: block; }
