@@ -8,6 +8,8 @@ client 待客户 / done 已定稿，外加 stale“需更新”；前端按当�
 - 待我处理数 = /api/my-tasks 里本项目、本人可处理的卡按链接落到哪个子项（与左栏、驾驶舱同一口径，A188）；
 - 需更新：章节已标“需更新”的（loops.on_upstream_change），加上读时比对——上游交付件在本稿最后写入之后又改过（freeze.UPSTREAM）。
 - 截止日：主计划里程碑（会名认节点，认不出按阶段，pm_line.meeting_page）。
+- A248（总成 2.12 ①④）：时点 today 取全局时点（app/core/clock.py，服务器北京时间），节点 overdue = 截止日早于时点且
+  还有子项未定稿；范围变更纳入后待补签（scope_ripple.resign_due）在启动材料子项“需更新”列一条。
 只给代号、标题、计数和日期，不含正文。
 """
 from __future__ import annotations
@@ -17,9 +19,10 @@ from urllib.parse import parse_qs, urlsplit
 
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core.db import aware
 from ..models import Deliverable, Project, User
-from . import customizations, depth, freeze, meeting_returns, meetings, my_tasks, pm_line
+from . import customizations, depth, freeze, meeting_returns, meetings, my_tasks, pm_line, scope_ripple
 
 # 与前端 frontend/src/cockpit/navTree.js 的 NODES 一致（路由段即子项键）
 STD: list[tuple[str, str, list[tuple[str, str]]]] = [
@@ -149,6 +152,10 @@ def build(db: Session, p: Project, user: User) -> dict:
     mine, total = mine_counts(db, user, p.code)
     client = _client(db, p)
     stale = _stale(delivs)
+    if (o := scope_ripple.resign_due(db, p)) is not None:
+        stale.setdefault(scope_ripple.RESIGN_SEG, []).append(
+            {"what": "范围与计划确认单待补签", "why": scope_ripple.resign_text(o), "to": scope_ripple.RESIGN_SEG})
+    today = clock.today().isoformat()
     due = _due(db, p, nodes)
     held = {m.kind for m in meetings.list_meetings(db, p) if m.status != "open"}
     out_nodes, prev = [], None
@@ -165,7 +172,9 @@ def build(db: Session, p: Project, user: User) -> dict:
             steps.append({"seg": seg, "label": label, "state": st, "stale": stale.get(seg, []), "due": due.get(nid),
                           "missing": need, "mine": mine.get(seg, 0), "client": client.get(seg, 0),
                           "owner": "项目经理" if seg in PM_SEGS else "顾问"})
-        node = {"id": nid, "name": name, "due": due.get(nid), "mine": sum(s["mine"] for s in steps), "steps": steps}
+        d = due.get(nid)
+        node = {"id": nid, "name": name, "due": d, "mine": sum(s["mine"] for s in steps), "steps": steps,
+                "overdue": bool(d and d < today and any(s["state"] != "done" for s in steps))}
         out_nodes.append(node)
         prev = node
-    return {"depth": dep, "nodes": out_nodes, "mine_total": total}
+    return {"depth": dep, "today": today, "nodes": out_nodes, "mine_total": total}
