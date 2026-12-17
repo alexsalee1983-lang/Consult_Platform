@@ -18,6 +18,8 @@ POST /api/projects/{code}/research/matrix/cell                       人改格�
 POST /api/projects/{code}/research/coverage-threshold                项目经理调取证覆盖率阈值（50%～100%）
 GET  /api/projects/{code}/research/asks?status=                      追问清单（target_session 为空 = 书面追问表）
 GET  /api/projects/{code}/research/daily?day=                        今日进度摘要（程序出，不调模型）
+GET  /api/projects/{code}/research/sessions/{mid}/cofill             陪填层（题目、已答、未答数；A240，5.13.4）
+POST /api/projects/{code}/research/sessions/{mid}/cofill             陪填提交（进问卷汇总、“有证据”加应收、重算追问）
 规则见 app/project/research.py。
 """
 from datetime import date
@@ -31,6 +33,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
+from ..project import cofill
 from ..project import research as svc
 
 router = APIRouter(prefix="/api/projects", tags=["research"], dependencies=[Depends(require_business)])
@@ -214,6 +217,28 @@ def daily(code: str, day: date | None = None, user: User = Depends(current_user)
     p = project_for_member(db, code, user)
     return svc.daily_summary(db, p, day or svc.bj_today())
 
+
+class CofillAnswerIn(BaseModel):
+    qid: str = Field(max_length=32)
+    value: str = Field(max_length=8)
+    evidence: bool = False
+
+
+class CofillIn(BaseModel):
+    answers: list[CofillAnswerIn] = Field(max_length=cofill.MAX_ANSWERS)
+
+
+@router.get(P + "/sessions/{mid}/cofill")
+def cofill_view(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return cofill.view(db, p, svc.get_session(db, p, mid))
+
+
+@router.post(P + "/sessions/{mid}/cofill")
+def cofill_submit(code: str, mid: int, body: CofillIn, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return cofill.submit(db, user, p, svc.get_session(db, p, mid), [a.model_dump() for a in body.answers])
 
 # 放在最后：/{step} 不能挡住 notes、marks、wrap 等固定路径
 @router.post(P + "/sessions/{mid}/{step}")
