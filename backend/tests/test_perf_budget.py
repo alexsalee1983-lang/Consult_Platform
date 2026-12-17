@@ -8,6 +8,10 @@
 当前 main 上已知超标的接口（我的任务、本周客户会、组合视图等）先按实测上限加余量登记（注释里写目标值），
 #1403、A182 合并后按实测收紧到目标值；预算只许收紧，放宽要在 PR 里说明理由。
 耗时取 3 次里最快的一次（去掉首次缓存预热和 runner 抖动），预热请求不计。
+
+六期 A251（#1608，总成 2.7 第 6 条）：种子扩到约 50 个项目（每项目 64 检查点要点、7 份部门问卷、22 场次、86 条应收），
+另加 test_page_main_p95：页面主接口各跑 20 次取 P95，超过 100ms 即失败；当前已知超标的按实测上限登记在 P95_KNOWN_OVER，
+聚合接口、写入时计数表落地后逐个删掉，只许收紧。
 """
 import os
 import time
@@ -21,14 +25,19 @@ from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import Confirmation, KbItem, KbVersion, Project, ProjectMember, User
 from app.models.conversation import Conversation, Message
+from app.models.interview import InterviewSchedule
+from app.models.research import ResearchAsk, ResearchPoint
+from app.models.survey import SurveyPack
 from app.project import configs
 
 from .conftest import create_user, logged_in_client
 
 pytestmark = pytest.mark.skipif(not os.environ.get("PERF_BUDGET"), reason="性能预算只在 PERF_BUDGET=1 时跑（CI perf-budget job）")
 
-# 试用机量级（12-13 走查实测）：34 个项目、250 张确认卡、知识条目 300（九成已发布）、一个对话 777 条消息
-N_PROJECTS, N_CONFIRMATIONS, N_KB, N_MESSAGES = 34, 250, 300, 777
+# 试用机量级（12-13 走查实测）：250 张确认卡、知识条目 300（九成已发布）、一个对话 777 条消息；
+# 项目数按总成 2.7 第 6 条取约 50 个（A251），每项目调研数据量见 _seed_research
+N_PROJECTS, N_CONFIRMATIONS, N_KB, N_MESSAGES = 50, 250, 300, 777
+N_POINTS, N_PACKS, N_SESSIONS, N_ASKS = 64, 7, 22, 86
 CODE = "PERF-P00"
 
 # (接口, 账号, 耗时 ms, 字节 KB, SQL 条数)。账号：lead = 业务负责人 + 知识管理员 + 知识专家（看到的最多），cons = 顾问
@@ -43,7 +52,8 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/my-tasks/meetings", "lead", 1500, 5, 300),   # 实测约 0.6s / 241 条
     ("/api/projects", "lead", 800, 40, 80),
     (f"/api/projects/{CODE}/health", "lead", 300, 2, 40),   # 目标 ≤60ms / ≤15 条
-    ("/api/portfolio", "lead", 2000, 35, 80),             # 目标 ≤400ms / ≤30KB / ≤60 条；实测约 0.9s / 27KB / 62 条
+    # A251：项目 34→50 后组合视图按项目线性变大（本机 SQLite 39KB / 78 条），字节预算 35→50KB
+    ("/api/portfolio", "lead", 2000, 50, 80),             # 目标 ≤400ms / ≤30KB / ≤60 条；实测约 0.9s / 27KB / 62 条
     (f"/api/projects/{CODE}", "lead", *DEFAULT),
     (f"/api/projects/{CODE}/panorama", "lead", 300, 15, 25),
     (f"/api/projects/{CODE}/pm", "lead", 300, 15, 25),
@@ -69,6 +79,9 @@ def clients():
             db.add(ProjectMember(project_id=p.id, user_id=consultant.id, project_role="member", added_by="perf"))
         db.commit()
         pids = list(db.scalars(select(Project.id).where(Project.code.like("PERF-P%"))))
+        for pid in pids:
+            _seed_research(db, pid)
+        db.commit()
         db.add_all(Confirmation(project_id=pids[i % len(pids)], kind="范围确认", title=f"确认{i}", agent="perf", status="open")
                    for i in range(N_CONFIRMATIONS))
         db.commit()
@@ -102,6 +115,22 @@ def clients():
         c.__exit__(None, None, None)
 
 
+def _seed_research(db, pid: int) -> None:
+    """每项目 64 检查点要点、7 份部门问卷、22 场次、86 条应收（虚拟数据，不含任何客户信息）。"""
+    db.add_all(ResearchPoint(project_id=pid, code=f"I-{i // 8:02d}-{i % 8:02d}", statement=f"制度已发布第{i}条",
+                             checkpoint=f"CP-{i:03d}", dept=f"部门{i % 7}", evidence_state=("said", "evidenced", "verified")[i % 3],
+                             status="confirmed" if i % 2 else "draft") for i in range(N_POINTS))
+    db.add_all(SurveyPack(project_id=pid, code=f"P-{i + 1:02d}", pack_hash=f"{i:064x}", tier="standard",
+                          qids=list(range(1, 31)), created_by="perf") for i in range(N_PACKS))
+    sessions = [{"id": i + 1, "title": f"场次{i + 1}", "dept": f"部门{i % 7}", "role": f"岗位{i % 7}",
+                 "day": i // 6 + 1, "slot": i % 6}
+                for i in range(N_SESSIONS)]
+    db.add(InterviewSchedule(project_id=pid, auto=sessions, sessions=sessions, status="confirmed"))
+    db.add_all(ResearchAsk(project_id=pid, code=f"Z-{i + 1:02d}", checkpoint=f"CP-{i % N_POINTS:03d}", dept=f"部门{i % 7}",
+                           kind="evidence", text=f"请提供第{i}项材料", origin="matrix",
+                           status="closed" if i % 3 == 0 else "open") for i in range(N_ASKS))
+
+
 REPORT: list[str] = []
 
 
@@ -131,3 +160,53 @@ def test_first_screen_budget(clients, count_sql, path, who, ms, kb, sql):
         + [f"SQL {n} 条 > {sql} 条"] * (n > sql)
     REPORT.append(f"| `{path}` | {who} | {took:.0f}（{ms}） | {size / 1024:.1f}（{kb}） | {n}（{sql}） | {'超出' if over else '通过'} |")
     assert not over, f"{path}（{who}）超出性能预算：{'；'.join(over)}"
+
+
+# 六期 A251（#1608，总成 2.7 第 6 条）：页面主接口服务端 P95 ≤100ms。跑 20 次取 P95（第 19 快的一次），预热不计。
+P95_MS, P95_RUNS = 100, 20
+R = f"/api/projects/{CODE}/research"
+PAGE_MAIN: list[tuple[str, str]] = [
+    ("/api/auth/me", "lead"),
+    ("/api/my-tasks", "cons"),
+    ("/api/my-tasks", "lead"),
+    ("/api/projects", "lead"),
+    ("/api/portfolio", "lead"),
+    (f"/api/projects/{CODE}", "lead"),
+    (f"/api/projects/{CODE}/panorama", "lead"),
+    (f"/api/projects/{CODE}/health", "lead"),
+    (f"/api/projects/{CODE}/pm", "lead"),
+    (f"{R}/sessions", "lead"),
+    (f"{R}/points", "lead"),
+    (f"{R}/matrix", "lead"),
+    (f"{R}/asks", "lead"),
+    (f"{R}/daily", "lead"),
+    (f"/api/projects/{CODE}/survey/packs", "lead"),
+    ("/api/kb/panorama", "lead"),
+    ("/api/kb/health/overview", "lead"),
+    ("/api/indicators?days=30", "lead"),
+]
+# 当前已知超标（目标都是 100ms）：按 CI PostgreSQL 实测上限加余量登记，聚合接口 / 写入时计数表落地后逐个删掉，只许收紧
+# （括号里是 50 项目种子本机 SQLite 实测 P95）
+P95_KNOWN_OVER: dict[tuple[str, str], int] = {
+    ("/api/projects", "lead"): 600,                  # 221ms：逐项目算健康灯，改写入时计数表后收紧
+    ("/api/portfolio", "lead"): 1500,                # 617ms：组合视图逐项目汇总
+    ("/api/kb/panorama", "lead"): 400,               # 107ms：目录缓存（R4.1）后收紧
+    ("/api/kb/health/overview", "lead"): 400,        # 137ms
+    ("/api/indicators?days=30", "lead"): 900,        # 333ms：100 余条 SQL 现算
+}
+
+
+@pytest.mark.parametrize(("path", "who"), PAGE_MAIN, ids=[f"{w}:{p}" for p, w in PAGE_MAIN])
+def test_page_main_p95(clients, path, who):
+    c = clients[who]
+    assert c.get(path).status_code == 200   # 预热
+    times = []
+    for _ in range(P95_RUNS):
+        t = time.perf_counter()
+        r = c.get(path)
+        times.append((time.perf_counter() - t) * 1000)
+        assert r.status_code == 200, r.text[:200]
+    p95 = sorted(times)[int(P95_RUNS * 0.95) - 1]
+    limit = P95_KNOWN_OVER.get((path, who), P95_MS)
+    REPORT.append(f"| `{path}` P95 | {who} | {p95:.0f}（{limit}，目标 {P95_MS}） | - | - | {'超出' if p95 > limit else '通过'} |")
+    assert p95 <= limit, f"{path}（{who}）页面主接口 P95 {p95:.0f}ms > {limit}ms（总成 2.7：目标 ≤{P95_MS}ms）"
