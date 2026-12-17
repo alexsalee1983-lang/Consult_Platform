@@ -4,8 +4,8 @@
 // #1231：中期汇报 / 方案评审的预判问答走 slides-qa（Agent 起草、不落库、会前自用）。
 // issue 1361（54-v4 f-m3-pre）：页结构（中期汇报分管理层版 / 部门版）、汇报对象（启动会会后确认值）、
 // 会前检查（复用导出前自动检查，客户版）、附件（事实清单客户版、发现表计数）。
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
@@ -14,10 +14,12 @@ import RelLink from "./RelLink.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import Workbench from "./Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
-import Tradeoffs from "./Tradeoffs.jsx";
 import PlanRoadmap from "./PlanRoadmap.jsx";
 import PolicyPack from "./PolicyPack.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
+
+// A244：取舍卡体量大，按需加载，免得主包超 G12 预算
+const Tradeoffs = lazy(() => import("./Tradeoffs.jsx"));
 
 export const SLIDES = {
   "n3-slides": {
@@ -78,6 +80,8 @@ export default function SlidesPage({ code, seg }) {
   const [busy, setBusy] = useState(false);
   const [ver, setVer] = useState("mgmt");
   const [members, setMembers] = useState([]);
+  const [sp] = useSearchParams();
+  const at = sp.get("tab") || "ppt";               // A244：决策卡“预判问答”入口直达本工作台预判问答页签
   useEffect(() => {
     Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
   }, [code]);
@@ -128,11 +132,16 @@ export default function SlidesPage({ code, seg }) {
   const render = (k) => {
     if (k === "ppt") return c.closing ? closing("mat", <>{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></>)
       : <div className="desk">{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></div>;
-    if (k === "qa") return c.closing ? closing("qa") : <SlidesQa code={code} stage={c.stage} title={c.title} />;
+    if (k === "qa") return c.closing ? closing("qa") : (
+      <div className="desk">
+        {sp.get("card") && <div className="sub" role="note">从取舍决策卡 #{sp.get("card")} 进入：方案会前过一遍与这一项相关的问答。</div>}
+        <SlidesQa code={code} stage={c.stage} title={c.title} />
+      </div>
+    );
     if (k === "facts") return <GoCard label="事实清单" text="事实清单在“中期汇报 › 事实”逐条核对，来源只写到部门。" to={`${b}/n3-facts`} link="中期汇报 › 事实" />;
     if (k === "facts_confirm") return <GoCard label="事实确认表" text="客户版事实确认表从事实清单导出，客户回填后导入刷新。" to={`${b}/n3-facts`} link="中期汇报 › 事实（导出客户版）" />;
     if (k === "report") return <WbEntry code={code} dcode="D4" what="差距报告" />;
-    if (k === "tradeoff") return <div className="desk"><Tradeoffs code={code} /><RelLink to={`${b}/n4-plan`}>方案与制度 · 关键方向</RelLink></div>;
+    if (k === "tradeoff") return <div className="desk"><Suspense fallback={<Loading />}><Tradeoffs code={code} qaTo={(id) => `${b}/n4-slides?tab=qa&card=${id}`} /></Suspense><RelLink to={`${b}/n4-plan`}>方案与制度 · 关键方向</RelLink></div>;
     if (k === "target") return <WbEntry code={code} dcode="D5" what="目标方案" />;
     if (k === "roadmap") return <PlanRoadmap code={code} />;
     if (k === "policy") return <PolicyPack code={code} />;
@@ -149,7 +158,7 @@ export default function SlidesPage({ code, seg }) {
   return (
     <section className="desk" aria-label={c.title}>
       {msg && <div className="sub" role="status">{msg}</div>}
-      <Workbench title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render)} at="ppt" reopen="version"
+      <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render)} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
         onExport={busy ? undefined : exportPpt} onFinal={() => navigate(deliv(code, c.from))} />
     </section>
