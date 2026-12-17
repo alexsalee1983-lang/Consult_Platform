@@ -109,3 +109,26 @@ test("质量事件：分级计数带遏制倒计时、根因环形、八步进�
   expect(c.textContent).toContain("B-TEST-01");
   expect(c.textContent).not.toContain("知识 · 投毒防护");     // 嵌入时不重复页头
 });
+
+test("A221：Agent 运行结果面板（横条与表格，低于 98.5% 标琥珀）；平台管理无 Agent 页签", async () => {
+  const rows = [
+    { code: "qa-reviewer", name: "质量评审", runs: 310, success_rate: 1, avg_seconds: 9, anomalies: 0 },
+    { code: "compliance-basis", name: "依据与差距分析", runs: 1240, success_rate: 0.976, avg_seconds: 64, anomalies: 5 },
+    { code: "kb-builder", name: "知识建设与萃取", runs: 0, success_rate: null, avg_seconds: null, anomalies: 0 },
+  ];
+  stub.indicators = vi.fn(async () => ({ ...DATA, agent_results: { days: 7, rows } }));
+  stub.qualityIncidents = vi.fn(async () => ({ items: [], summary: {} }));
+  stub.kbHealthOverview = vi.fn(async () => null);
+  const el = await render(<Indicators />);
+  const p = el.querySelector('[aria-label="Agent 运行结果"]');
+  expect(p.textContent).toContain("Agent 运行结果 · 近 7 天");
+  const bars = [...p.querySelectorAll("svg .ag-bar")];
+  expect(bars).toHaveLength(3);
+  expect(bars.map((b) => b.getAttribute("fill"))).toEqual(["var(--ok)", "var(--amber)", "var(--ok)"]);   // 97.6% 标琥珀
+  expect(bars[1].getAttribute("width")).toBe(String(280 * 0.976));
+  const tr = [...p.querySelectorAll("tbody tr")].map((r) => [...r.cells].map((c) => c.textContent));
+  expect(tr[1]).toEqual(["依据与差距分析", "1,240", "97.6%", "64 秒", "5"]);
+  expect(tr[2]).toEqual(["知识建设与萃取", "0", "—", "—", "0"]);
+  const { ADMIN_TABS } = await import("../systemTabs.js");
+  expect(ADMIN_TABS.some((t) => /Agent/.test(t.label))).toBe(false);
+});

@@ -1,0 +1,87 @@
+# 六期 A230（issue 1529）信息源地图：13 类主数据各一个源头（总成 v3.2 5.5、《调研与数据同步优化方案》第二节、演示 v7 p59-sources）。
+# 规则只在 app/project/source_map.py；界面按这份清单渲染，代码不写死。
+#   source:     唯一源头（只存一份，别处引用）
+#   edit_at:    还能在哪改（就地改回写源头）；空 = 只在源头改
+#   downstream: 谁跟着变
+#   modes:      改后怎么传：cascade 级联（结构性数据直接改）/ stale 需更新（文本段落标记）/ notify 只提示
+#   note:       传法补充说明
+#   fact_keys:  落在项目全景里的字段键（改这些字段前可看影响）
+rules:
+  - {name: 一类一个源头, text: 只存一份，别处引用}
+  - {name: 就地改回写, text: 矩阵里停用部门 = 改全景干系人}
+  - {name: 改前看影响, text: 几页、几处、已外发否}
+  - {name: 改后三种传法, text: 级联 / 需更新 / 只提示}
+  - {name: 停用不删除, text: 删除只在收尾处置}
+classes:
+  - name: 客户部门、接口人、受访人
+    source: 项目全景 › 干系人
+    edit_at: 调研准备矩阵、日程、会议页参会人
+    downstream: 矩阵列、问卷份数、场次、台账责任部门、提纲、纪要、事实确认表
+    modes: [cascade, stale]
+    note: 通知文本
+    fact_keys: [stakeholders.departments]
+  - name: 范围
+    source: 项目全景 › 范围（基线锁定）
+    edit_at: 只经变更登记册
+    downstream: 控制项适用性、资料清单、问卷、观察清单、差距报告
+    modes: [cascade]
+    note: 变更接受后级联
+    fact_keys: [scope.scope, scope.exclusions, scope.scale]
+  - name: 项目控制项
+    source: 产品基线 × 范围
+    edit_at: 矩阵（标不适用须填理由）
+    downstream: 问卷、提纲、事实清单、差距报告
+    modes: [cascade, stale]
+  - name: 部门分工
+    source: 调研准备 › 矩阵
+    downstream: 问卷题目、提纲必问、追问指派
+    modes: [notify]
+    note: 问卷已发：补发增量或转访谈追问
+  - name: 我方成员
+    source: 交付设置 › 团队与转交
+    downstream: 主问与记录人、任务、签署链
+    modes: [cascade]
+  - name: 周期里程碑
+    source: 项目全景 › 周期里程碑（基线）+ 当前计划
+    edit_at: 驾驶舱 › 调整计划
+    downstream: 日程窗口、材料截止、台账截止、任务到期、验收映射
+    modes: [cascade]
+    note: 延期四步
+    fact_keys: [schedule.period, schedule.milestones, schedule.meetings]
+  - name: 场次
+    source: 日程
+    edit_at: 现场场次卡（跳日程）
+    downstream: 提纲顺序、调研助手今日列表
+    modes: [cascade]
+    note: 通知文本
+  - name: 资料项
+    source: 回收台账
+    edit_at: 问卷勾“有证据”自动加项
+    downstream: 回收完成关口、事实依据
+    modes: [cascade]
+  - name: 自评结果
+    source: 回收与汇总 › 问卷汇总
+    edit_at: 调研助手 › 陪填
+    downstream: 追问清单 → 提纲、差距报告现状段
+    modes: [stale]
+  - name: 访谈、观察记录
+    source: 现场记录（只读可更正）
+    downstream: 访谈汇总、观察汇总、事实清单
+    modes: [stale]
+  - name: 客户意见、敏感措辞
+    source: 项目口径
+    edit_at: 会议记录台、调研助手速记
+    downstream: 全部起草
+    modes: [notify]
+    note: 起草时注入
+  - name: 超范围事项
+    source: 变更登记册
+    edit_at: 任何页“记为变更”
+    downstream: 接受后回写全景
+    modes: [cascade]
+  - name: 客户概况、驱动、期望
+    source: 项目全景
+    edit_at: 启动会记录台
+    downstream: 启动材料、各报告引言
+    modes: [stale]
+    fact_keys: [client.overview, drivers.goal, drivers.reasons, expectations.requirements, expectations.avoid_topics]

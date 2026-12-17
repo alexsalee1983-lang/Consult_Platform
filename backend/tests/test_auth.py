@@ -327,6 +327,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("POST", "/api/projects/BANK-A/meetings/1/items/1/tag"),     # 六期 A222 速记标签与回流
+    ("POST", "/api/projects/BANK-A/meetings/1/items/1/done"),
+    ("GET", "/api/projects/BANK-A/meetings/1/reflow"),
+    ("POST", "/api/projects/BANK-A/meetings/1/reflow/commit"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
     ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
@@ -394,6 +398,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/facts/risks.risks/impact"),        # 六期 A230 信息源地图（issue 1529）
+    ("GET", "/api/projects/BANK-A/sources"),
+    ("GET", "/api/projects/BANK-A/departments/impact?name=x"),
+    ("POST", "/api/projects/BANK-A/departments/retire"),
     ("GET", "/api/projects/BANK-A/gate0"),                     # 六期 工序 v2 关口 0（#1502）
     ("POST", "/api/projects/BANK-A/gate0/release"),
     ("GET", "/api/projects/BANK-A/gates"),                     # 统一三关口与合同映射（#1503）

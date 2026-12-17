@@ -255,14 +255,19 @@ def save(db: Session, user: User, project: Project, key: str, if_match: str | No
                          else (row.source_type if row is not None else "consultant"))
     ref = why if status == "gap_na" else (
         source_ref or ("" if value is not None or row is None or status in GAP_CHOICES else row.source_ref))
+    old_text = (row.value or "") if row is not None else ""
     row = _write(db, user, project, f, row, text, status, st, ref,
                  active if active is not None else (row.active if row is not None else True))
+    stale = 0
+    if text != old_text:
+        from . import source_map
+        stale = source_map.mark_stale_for_key(db, project, key)   # 改后传法“需更新”（#1529）：引用本字段的段落
     if f.origin == "profile" and value is not None:
         _profile_sync(db, user, project, f.ref, text)
     db.flush()
     audit.record(db, actor=user.username, action="facts.save", result="allowed", project_code=project.code,
                  key=key, revision=row.revision, status=status, length=len(text), hash=_hash(text)[:16],
-                 active=row.active)
+                 active=row.active, stale_sections=stale)
     db.commit()
     return _field_out(f, row, None)
 
