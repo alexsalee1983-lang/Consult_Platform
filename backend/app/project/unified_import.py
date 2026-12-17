@@ -95,7 +95,8 @@ def _exports(db: Session, eid: str) -> list[AuditLog]:
 
 
 def _locate(db: Session, p: Project, ids: list[str], fmt: str) -> tuple[str, Deliverable | None, dict] | None:
-    """导出编号 → (编号, 本项目交付件或 None=别的项目, 导出记录)。"""
+    """导出编号 → (编号, 本项目交付件或 None=别的项目, 导出记录)；多个编号时本项目优先。"""
+    foreign: tuple[str, Deliverable | None, dict] | None = None
     for eid in ids:
         for a in _exports(db, eid):
             try:
@@ -105,17 +106,18 @@ def _locate(db: Session, p: Project, ids: list[str], fmt: str) -> tuple[str, Del
             if det.get("export_id") != eid or det.get("format", "docx") != fmt:
                 continue
             if a.project_code != p.code:
-                return eid, None, det
+                foreign = foreign or (eid, None, det)
+                continue
             d = next((x for x in p.deliverables if x.code == det.get("deliverable")), None)
             if d is not None:
                 return eid, d, det
-    return None
+    return foreign
 
 
 def _excel_meta(sheets: list[tuple[str, list[list[str]]]]) -> dict[str, str]:
     row = next((rows[0] for name, rows in sheets if name == client_excel.META and rows), [])
     return {"kind": client_excel._cell(row, 1), "pack": client_excel._cell(row, 3),
-            "items_hash": client_excel._cell(row, 5)}
+            "items_hash": client_excel._cell(row, 5), "project": client_excel._cell(row, 7)}
 
 
 def _refuse(db: Session, user: User, p: Project, reason: str, status: int, detail: object, **meta: Any) -> None:
@@ -171,6 +173,8 @@ def identify(db: Session, user: User, p: Project, filename: str, data: bytes) ->
                 raise UnifiedImportError(e.status, e.detail) from e
     elif fmt == "xlsx":
         m = _excel_meta(obj)
+        if m["kind"] in EXCEL_TYPE and m["project"] and m["project"] != p.code:   # 隐藏页项目标识（旧文件无此栏照旧对位）
+            _refuse(db, user, p, "foreign", 422, FOREIGN, **meta)
         if m["kind"] in EXCEL_TYPE:
             t = EXCEL_TYPE[m["kind"]]
             out.update(type=t, type_name=TYPES[t], target=m["pack"], status="matched", template=m["items_hash"],
@@ -202,13 +206,21 @@ def apply(db: Session, user: User, p: Project, batch: str, data: bytes, accept: 
             if not only:
                 raise UnifiedImportError(422, "没有接受任何一处，未写回")
             r = word_return.apply(db, user, p, d, data, only=only)
-            return {"target": d.code, "changed": r.changed, "review": r.review, "review_note": r.review_note}
-        prev = component_return.apply(db, user, p, d, data, {}, dry_run=True)
-        acc = set(accept) - set(reject)
-        if not acc:
-            raise UnifiedImportError(422, "没有接受任何一处，未写回")
-        decisions = {x["id"]: (PPT_ACCEPT.get(x["category"], "") if x["id"] in acc else "skip") for x in prev["items"]}
-        r = component_return.apply(db, user, p, d, data, {k: v for k, v in decisions.items() if v})
-        return {"target": d.code, "changed": r["changed"], "review": r["review"], "review_note": r["review_note"]}
+            res = {"target": d.code, "changed": r.changed, "review": r.review, "review_note": r.review_note}
+            n = len(only)
+        else:
+            prev = component_return.apply(db, user, p, d, data, {}, dry_run=True)
+            acc = set(accept) - set(reject)
+            if not acc:
+                raise UnifiedImportError(422, "没有接受任何一处，未写回")
+            decisions = {x["id"]: (PPT_ACCEPT.get(x["category"], "") if x["id"] in acc else "skip")
+                         for x in prev["items"]}
+            r2 = component_return.apply(db, user, p, d, data, {k: v for k, v in decisions.items() if v})
+            res = {"target": d.code, "changed": r2["changed"], "review": r2["review"], "review_note": r2["review_note"]}
+            n = len(acc)
     except (word_return.WordReturnError, component_return.ReturnError, dsvc.DeliverableError) as e:
         raise UnifiedImportError(e.status, e.detail) from e
+    audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, stage="apply",
+                 format=fmt, target=d.code, accepted=n, changed=len(res["changed"]), size=len(data), file_sha=batch)
+    db.commit()
+    return res

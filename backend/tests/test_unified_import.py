@@ -136,10 +136,27 @@ def test_ppt_edit_matched_items_and_reject_keeps_original(pproj):
 def test_client_excel_matched_by_hidden_ids_even_old_version(proj):
     code, c, _ = proj
     old = [ce.Item(code="SOC-ORG-001", text="是否有夜班", domain="组织", choices=["A", "B"])]
-    data = ce.build("questionnaire", "P-01", "BANK-A", old)
+    data = ce.build("questionnaire", "P-01", code, old)
     r = _imp(c, code, data, "问卷.xlsx")
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["type"] == "questionnaire" and out["type_name"] == "问卷回填" and out["target"] == "P-01"
     assert out["status"] == "matched" and out["template"] == ce.items_hash(old)
     assert "隐藏编号" in out["note"]
+
+
+def test_foreign_project_client_excel_refused(proj):
+    code, c, _ = proj
+    items = [ce.Item(code="SOC-ORG-001", text="是否有夜班", domain="组织", choices=["A", "B"])]
+    data = ce.build("questionnaire", "P-01", code, items)
+    other = tw._new_project()
+    oc = logged_in_client(app, create_user(("consultant",), {other: "member"}))
+    try:
+        r = _imp(oc, other, data, "问卷.xlsx")
+        assert r.status_code == 422 and "本项目导出" in r.json()["detail"] and code not in r.json()["detail"]
+    finally:
+        oc.__exit__(None, None, None)
+    with SessionLocal() as db:
+        a = db.scalars(select(AuditLog).where(AuditLog.action == "project.import", AuditLog.project_code == other)
+                       .order_by(AuditLog.id.desc())).first()
+        assert a is not None and a.result == "blocked" and json.loads(a.detail)["reason"] == "foreign"
