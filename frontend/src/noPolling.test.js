@@ -8,7 +8,7 @@ import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SRC = dirname(fileURLToPath(import.meta.url));
-const ALLOWED = new Set(["components/GlobalSearch.jsx", "components/OnsiteRecord.jsx"]);
+const ALLOWED = new Set(["components/GlobalSearch.jsx"]);
 const TIMER_FETCH = /set(?:Interval|Timeout)\([^;]*\b(?:load[A-Za-z]*|poll|api\.)/;
 
 function files(dir = SRC, out = []) {

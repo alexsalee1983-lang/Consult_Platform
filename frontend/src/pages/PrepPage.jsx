@@ -427,8 +427,8 @@ export function PrepPage({ code }) {
         guide={{ text: "先在问卷页审阅问卷全景、勾“本场先确认”、标访谈要追问，审阅完成才开始访谈；观察只记文字不拍照；现场不能连网时在发放页导出离线包。" }}
         onExport={strict ? undefined : exportPack} onFinal={() => navigate(delivTo(p.code, "D2"))} />
       <div className="row mt8">
-        <RelLink to={`${b}/n2-run`}>现场访谈 › 现场</RelLink>
-        <RelLink to={`${b}/n2-back`}>现场访谈 › 回收（资料、纪要与观察）</RelLink>
+        <RelLink to={`${b}/n2-run`}>现场调研</RelLink>
+        <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（资料、纪要与观察）</RelLink>
         <RelLink to={`${b}/p0-contract`}>立项 › 合同（要点卡与授权台账）</RelLink>
       </div>
     </>
