@@ -353,6 +353,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
     ("GET", "/api/projects/BANK-A/research/asks"),
     ("GET", "/api/projects/BANK-A/research/daily"),
+    ("GET", "/api/projects/BANK-A/collect/summary"),
+    ("GET", "/api/projects/BANK-A/collect/digests"),
+    ("POST", "/api/projects/BANK-A/collect/asks/refresh"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
     ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
