@@ -163,7 +163,8 @@ def test_wrap_one_transaction(proj):
         assert db.scalar(select(ProjectTerm.id).where(ProjectTerm.project_id == p.id, ProjectTerm.kind == "avoid"))
     _note(lead, code, s["id"], "fact", status=409, text="收尾后锁定")
     first = lead.get(f"{_base(code)}/sessions/{nxt['id']}").json()["first_confirm"]
-    assert [a["checkpoint"] for a in first] == ["CP-3"]
+    assert {(a["checkpoint"], a["kind"]) for a in first} == {("CP-3", "ask"), ("CP-1", "evidence"), ("CP-2", "evidence")}
+    # 没问完的题卡 → 本部门下一场；题卡有说法无证据 → 矩阵缺口“要证据”也派到下一场（5.15.4）
     with SessionLocal() as db:
         logs = [x.detail for x in db.scalars(select(AuditLog).where(AuditLog.action == "research.wrap"))]
     assert logs and all("值守" not in x and "值班记录表" not in x for x in logs)   # 红线 4
