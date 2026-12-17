@@ -2,7 +2,7 @@
 // - 未签署：工作台顶部“依据已换版”条，列受影响章节、点击跳到该章；改写该章后后端不再返回，条自动消失。
 // - 已签署：勘误卡只提示、不改已签内容；要改正文走“签署依据”的更正版草稿（修订清单）。
 // 不显示内部编号（条目编号只在勘误页里给顾问核对）。
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 
 const BASIS = "basis";
@@ -33,11 +33,12 @@ export function BasisChangedBar({ sections, onPick }) {
   );
 }
 
-export function ErrataCard({ code, dcode, sections, revision, onPick }) {
+export function ErrataCard({ code, dcode, sections, revision, onPick, autoOpen = false }) {
   const rows = errataSections(sections);
   const [page, setPage] = useState(null);
   const [error, setError] = useState("");
-  if (!rows.length) return null;
+  const opened = useRef(false);
+  const has = rows.length > 0;
   async function open() {
     setError("");
     try {
@@ -46,6 +47,13 @@ export function ErrataCard({ code, dcode, sections, revision, onPick }) {
       setError(e.message);
     }
   }
+  // 质量事件“引用已废止依据”带 errata=1 进来：直接展开勘误页（只一次）
+  useEffect(() => {
+    if (!autoOpen || !has || opened.current) return;
+    opened.current = true;
+    open();
+  }, [autoOpen, has]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!has) return null;
   return (
     <section className="pnl pad bd-a" aria-label="勘误卡">
       <div className="sb"><span className="cap">勘误卡</span><span className="u-chip c-a">只提示 · 不改已签内容</span></div>
