@@ -3,7 +3,8 @@
 POST /api/kb/intake          上传一个文件（multipart，字段名 file；可选 project 来源项目，须是成员，否则 404；
                              A96：可选 client 平台外项目客户代号、gap “补这个”的缺口编号），
                              返回投料记录（不含来源项目）；机密级命中 422、重复 409；
-                             A219：带程序锁定区标记的 Word 转公司模板新版候选（返回 routed=template_candidate），
+                             A219：带程序锁定区标记的 Word：知识管理员投的转公司模板新版候选（返回 routed=template_candidate），
+                             其他角色 422（模板请交知识管理员登记）；
                              客户来源的模板 422 已拒收
 GET  /api/kb/intake/wanted   A96“现在最缺”：投料能补的缺口最多 3 条
 GET  /api/kb/intake          投料列表：知识专家、知识管理员看全部，其他人只看自己上传的

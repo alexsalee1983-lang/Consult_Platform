@@ -13,8 +13,12 @@ from .kb_samples import docx_bytes
 from .test_doc_templates import _tpl, mem  # noqa: F401  公司模板夹具与样例
 
 
-def _c():
-    return logged_in_client(app, create_user(("consultant",)))
+def _c(roles=("consultant",)):
+    return logged_in_client(app, create_user(roles))
+
+
+def _km():
+    return _c(("knowledge_admin",))
 
 
 def _drop(c, name: str, data: bytes, client: str = ""):
@@ -36,7 +40,7 @@ def _no_upload(data: bytes) -> bool:
 
 def test_company_template_routed_to_candidate_not_knowledge(mem):  # noqa: F811
     data = _tpl(cover="投料误投的公司报告母版")
-    r = _drop(_c(), "报告母版.docx", data)
+    r = _drop(_km(), "报告母版.docx", data)
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["routed"] == "template_candidate" and body["template_candidate"] > 0
@@ -44,6 +48,7 @@ def test_company_template_routed_to_candidate_not_knowledge(mem):  # noqa: F811
     cands = doc_templates.list_candidates()
     assert [x["id"] for x in cands] == [body["template_candidate"]]
     assert cands[0]["origin"] == "upload" and cands[0]["stage"] == "candidate"
+    assert "来源未声明" in cands[0]["note"]                    # 统筹初审：未声明来源，审核时确认
     assert _no_upload(data)                                   # 不进知识投料、不起草知识条目
     a = _last_intake_audit()
     d = json.loads(a.detail)
@@ -69,7 +74,7 @@ def test_client_template_rejected_and_audited(mem):  # noqa: F811
 
 def test_incomplete_company_template_rejected_with_hint(mem):  # noqa: F811
     data = _tpl(skip="{{密级}}", cover="缺密级位的母版")
-    r = _drop(_c(), "母版.docx", data)
+    r = _drop(_km(), "母版.docx", data)
     assert r.status_code == 422 and "缺少程序锁定区" in r.json()["detail"]
     assert doc_templates.list_candidates() == [] and _no_upload(data)
 
@@ -77,5 +82,25 @@ def test_incomplete_company_template_rejected_with_hint(mem):  # noqa: F811
 def test_name_only_without_lock_marks_stays_knowledge(mem):  # noqa: F811
     data = docx_bytes([("Heading 1", "值班交接写法模板"), ("Normal", "交接时逐项核对告警队列。")])
     r = _drop(_c(), "值班交接模板.docx", data)
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "received" and doc_templates.list_candidates() == []
+
+
+def test_non_admin_template_rejected_not_registered(mem):  # noqa: F811
+    """统筹初审 #1575：登记模板候选只给知识管理员（同 POST /api/settings/templates/candidates），其他角色投模板 422。"""
+    for roles in (("consultant",), ("knowledge_expert",), ("project_lead",)):
+        data = _tpl(cover=f"非管理员误投的母版 {roles[0]}")
+        r = _drop(_c(roles), "报告母版.docx", data)
+        assert r.status_code == 422 and "知识管理员" in r.json()["detail"], roles
+        assert doc_templates.list_candidates() == [] and _no_upload(data)
+        a = _last_intake_audit()
+        assert a.result == "blocked" and json.loads(a.detail)["reason"] == "template_not_admin"
+        assert "母版" not in a.detail
+
+
+def test_client_writing_material_named_template_stays_knowledge(mem):  # noqa: F811
+    """统筹初审 #1575 反例：客户来源、文件名带“模板”的写法资料（无锁定区标记）不算文档模板，照常进知识投料。"""
+    data = docx_bytes([("Heading 1", "值班交接写法模板"), ("Normal", "交接时逐项核对告警队列。")])
+    r = _drop(_c(), "值班交接写法模板.docx", data, client="MFG-C")
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "received" and doc_templates.list_candidates() == []
