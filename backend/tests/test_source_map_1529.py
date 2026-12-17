@@ -136,6 +136,42 @@ def test_retire_department_preview_matches_cascade(proj):
                   json={"name": "审计部", "revision": rev + 1}).status_code == 409
 
 
+# issue 1592：“审计部”不能误命中“内部审计部”的场次、问卷、答案与段落（无论内部审计部是否登记在干系人里）
+@pytest.mark.parametrize("registered", [True, False])
+def test_retire_department_exact_match(proj, registered):
+    code, c = proj
+    _put(c, code, KEY, "审计部" + ("\n内部审计部" if registered else ""))
+    with SessionLocal() as db:
+        pid = _pid(db, code)
+        db.add(InterviewSchedule(project_id=pid, auto=[], status="draft", rev=1, sessions=[
+            {"name": "张某", "role": "审计部负责人", "date": "2026-12-14", "start": "09:00", "end": "10:00"},
+            {"name": "赵某", "role": "内部审计部", "date": "2026-12-15", "start": "09:00", "end": "10:00"},
+            {"name": "钱某", "role": "内部审计部负责人", "date": "2026-12-15", "start": "10:00", "end": "11:00"}]))
+        pack = SurveyPack(project_id=pid, code="P-01", pack_hash="h" * 64, tier="standard", qids=[], created_by="t")
+        db.add(pack)
+        db.flush()
+        for n, role in enumerate(["审计部", "内部审计部"]):
+            db.add(SelfEvalPack(project_id=pid, pack_id=pack.id, code=f"S-0{n + 1}", respondent_role=role,
+                                pack_hash="h" * 64, qids=[], due_date=date(2026, 12, 20), status="sent", created_by="t"))
+        db.add(SurveyAnswer(project_id=pid, pack_id=pack.id, qid="SOC-ORG-001", control="ORG-1",
+                            respondent_role="内部审计部", kind="closed", value="A"))
+        _section(db, pid, "D3", "内部审计部负责内部审计。")
+        db.commit()
+    pre = c.get(f"/api/projects/{code}/departments/impact", params={"name": "审计部"}).json()
+    assert {x["kind"]: x["count"] for x in pre["impacts"]} == {
+        "sessions": 1, "questionnaires": 1, "outlines": 1, "paragraphs": 0, "answers": 0}
+    r = c.post(f"/api/projects/{code}/departments/retire", json={"name": "审计部", "revision": pre["revision"]})
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        pid = _pid(db, code)
+        sch = db.scalar(select(InterviewSchedule).where(InterviewSchedule.project_id == pid))
+        assert [s["role"] for s in sch.sessions] == ["内部审计部", "内部审计部负责人"]
+        st = {p.code: p.status for p in db.scalars(select(SelfEvalPack).where(SelfEvalPack.project_id == pid))}
+        assert st == {"S-01": "superseded", "S-02": "sent"}
+        secs = db.scalars(select(DeliverableSection).join(Deliverable).where(Deliverable.project_id == pid)).all()
+        assert not any(s.stale_reason for s in secs)
+
+
 def test_retire_unknown_department_404(proj):
     code, c = proj
     _put(c, code, KEY, "信息科技部")
