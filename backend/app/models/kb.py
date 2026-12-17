@@ -16,6 +16,7 @@ from datetime import date, datetime
 from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import false as sql_false
+from sqlalchemy.sql import true as sql_true
 
 from ..core.db import KbBase, utcnow
 
@@ -325,6 +326,9 @@ class KbFramework(KbBase):
     name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(12), default="current")        # current / superseded
     superseded_by_id: Mapped[int | None] = mapped_column(ForeignKey("kb_frameworks.id"), nullable=True)
+    # 六期 O2（k0033，总成 6.9）：所属视角（依据 / 能力）；basis 假 = 方法参考（ISO 27001、CSF）
+    view_kind: Mapped[str] = mapped_column(String(12), default="依据", server_default="依据")
+    basis: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sql_true())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -381,7 +385,45 @@ class KbControlMapping(KbBase):
     strength: Mapped[int] = mapped_column(Integer)
     rationale: Mapped[str] = mapped_column(String(300), default="")
     mapping_version: Mapped[str] = mapped_column(String(16))
-    status: Mapped[str] = mapped_column(String(12), default="draft")
+    status: Mapped[str] = mapped_column(String(12), default="draft")          # draft / active / 待复核（依据换版，O3）
+    verified_on: Mapped[date | None] = mapped_column(Date, nullable=True)     # 映射核对日期（O2，k0033）
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class KbItemRelation(KbBase):
+    """条目之间的关系（六期 O2，k0033，总成 6.9 第 4 条）：实施 / 佐证 / 细化 / 取代。
+    to_item_id 指库内条目；对不上库内条目的（如 ref_replaces 迁入的旧文号）只留 to_ref 文本。"""
+    __tablename__ = "kb_item_relations"
+    __table_args__ = (UniqueConstraint("from_item_id", "relation", "to_item_id", "to_ref",
+                                       name="uq_kb_item_relations_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_item_id: Mapped[int] = mapped_column(ForeignKey("kb_items.id", ondelete="CASCADE"), index=True)
+    relation: Mapped[str] = mapped_column(String(8))
+    to_item_id: Mapped[int | None] = mapped_column(ForeignKey("kb_items.id", ondelete="CASCADE"), nullable=True,
+                                                   index=True)
+    to_ref: Mapped[str] = mapped_column(String(200), default="")
+    source: Mapped[str] = mapped_column(String(12), default="manual")         # manual / auto / migrated
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class KbCheckpointNode(KbBase):
+    """检查点下的正式本体节点（六期 O2，k0033，总成 6.0 第 2 条）：kind=rubric 评分标准（levels 1～5 级判据，MAT 并入）、
+    kind=evidence 证据项（accepted_sources 可接受来源、validity_months 有效期，EVD 并入）。带版本，改版加新行。"""
+    __tablename__ = "kb_checkpoint_nodes"
+    __table_args__ = (UniqueConstraint("checkpoint_id", "code", "version", name="uq_kb_checkpoint_nodes_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    checkpoint_id: Mapped[int] = mapped_column(ForeignKey("kb_control_checkpoints.id", ondelete="CASCADE"),
+                                               index=True)
+    kind: Mapped[str] = mapped_column(String(12))                             # rubric / evidence
+    code: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    levels: Mapped[dict] = mapped_column(JSON, default=dict)
+    accepted_sources: Mapped[list] = mapped_column(JSON, default=list)
+    validity_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="draft")          # draft / approved / retired
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
