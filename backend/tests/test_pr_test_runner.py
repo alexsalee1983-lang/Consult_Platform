@@ -272,7 +272,8 @@ def test_run_agent_under_cap_runs_to_end(tmp_path: Path) -> None:
                       encoding="utf-8")
     import sys as _sys
     stats = R.run_agent([_sys.executable, str(script)], str(tmp_path), {}, tmp_path / "a.jsonl", 30000)
-    assert stats == {"calls": 2, "max_ctx": 3000, "avg_ctx": 2000, "capped": False, "call_capped": False}
+    assert stats == {"calls": 2, "max_ctx": 3000, "avg_ctx": 2000, "ctx_calls": 2,
+                     "capped": False, "call_capped": False}
 
 
 def test_agent_env_caps_tool_output(monkeypatch) -> None:
@@ -340,7 +341,7 @@ def test_stats_flags_agent_without_usage_lines(tmp_path: Path, monkeypatch, caps
                                                           "capped": False, "call_capped": False})
     monkeypatch.setattr(R, "pr_labels", lambda pr: ["测试通过"])
     R.agent_sessions("A", 7, "abcdef123", tmp_path, "p")
-    assert "未读到逐次用量" in capsys.readouterr().out
+    assert "未读到用量" in capsys.readouterr().out
 
 
 def test_finish_does_not_redispatch_after_call_budget_spent(tmp_path: Path, monkeypatch) -> None:

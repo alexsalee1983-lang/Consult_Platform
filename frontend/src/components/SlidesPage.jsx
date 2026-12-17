@@ -5,16 +5,23 @@
 // issue 1361（54-v4 f-m3-pre）：页结构（中期汇报分管理层版 / 部门版）、汇报对象（启动会会后确认值）、
 // 会前检查（复用导出前自动检查，客户版）、附件（事实清单客户版、发现表计数）。
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
 import { delivTo } from "../cockpit/navTree.js";
+import Workbench from "./Workbench.jsx";
+import { BENCHES, benchTabs } from "../bench/benches.js";
+import Tradeoffs from "./Tradeoffs.jsx";
+import PlanRoadmap from "./PlanRoadmap.jsx";
+import PolicyPack from "./PolicyPack.jsx";
+import ClientFileBench from "./ClientFileBench.jsx";
 
 export const SLIDES = {
   "n3-slides": {
-    title: "中期汇报材料", from: "D4", ppt: "midtermPpt", label: "生成中期汇报 PPT", stage: "midterm", attach: true,
+    title: "中期汇报材料", bench: "mid", from: "D4", ppt: "midtermPpt", label: "生成中期汇报 PPT", stage: "midterm", attach: true,
     desc: "从差距分析报告抽页生成；内部评审（会前 3 个工作日）签字后导出投屏",
     versions: {
       mgmt: ["管理层版", [["封面", "自动填"], ["调研开展情况", "取发现表计数"], ["总体结论", "取差距分析报告第 1 章"],
@@ -26,13 +33,13 @@ export const SLIDES = {
     },
   },
   "n4-slides": {
-    title: "方案评审材料", from: "D5", ppt: "exportPlanReview", label: "生成评审 PPT", points: true, stage: "review",
+    title: "方案评审材料", bench: "plan", from: "D5", ppt: "exportPlanReview", label: "生成评审 PPT", points: true, stage: "review",
     desc: "上会评的是目标方案 + 路线图 + 待客户决定的取舍点；制度包不上会逐条评，走批注",
     outline: [["封面", "自动填"], ["目标蓝图", "取目标方案第 1 章"], ["实施路线图", "取路线图"], ["项目包", "取四要素与追溯的差距发现"],
       ["待您决定的取舍点", "取关键方向里未定的"], ["请您评审", "固定文本"]],
   },
   "n5-slides": {
-    title: "结项汇报材料", from: "D8", closing: true, label: "导出结项汇报 PPT",
+    title: "结项汇报材料", bench: "close", from: "D8", closing: true, label: "导出结项汇报 PPT",
     desc: "从客户确认版差距分析与定稿方案取要点；Agent 起草结论与预判问答，你核过后写入，内部评审签字后导出",
     outline: [["封面", "自动填"], ["结论", "你核过的结论，先行"], ["差距分析要点", "取差距分析报告客户确认版"],
       ["方案与路线图要点", "取定稿方案"], ["备用页：预判问答", "取预判问答页签"]],
@@ -40,7 +47,6 @@ export const SLIDES = {
 };
 
 const deliv = delivTo;   // #1236：交付件工作台在所属工序页
-export const TABS = [["wb", "工作台"], ["mat", "材料"], ["qa", "预判问答"]];
 
 // issue 1373（54-v4 n1-mat / n3-slides 的“工作台”页签）：在线编辑留痕、导入离线修改、导入客户批注、导出自动登记都在交付件统一工作台，这里给入口
 export function WbEntry({ code, dcode, what }) {
@@ -52,13 +58,29 @@ export function WbEntry({ code, dcode, what }) {
   );
 }
 
-// #1231（54-v4 n3/n4/n5-slides）：两个页签“材料 / 预判问答”，不再有旧页头和页面结构清单
+// #1231（54-v4 n3/n4/n5-slides）：不再有旧页头和页面结构清单。
+// issue 1528 第 7 条：换成工作台外壳，页签按 v7 中期 / 方案 / 结项材料（一页签一份文件）；旧“材料”搬进 PPT 页签，
+// 旧“工作台”入口并到 PPT 页签末尾，进页默认停在 PPT 页签；导出编辑 = 生成 PPT，定稿去来源交付件签字（定稿链从团队表取）。
+const base = (code) => `/project/${encodeURIComponent(code)}`;
+function GoCard({ label, text, to, link }) {
+  return (
+    <section className="pnl pad" aria-label={label}>
+      <div className="sub">{text}</div>
+      <RelLink to={to}>{link}</RelLink>
+    </section>
+  );
+}
+
 export default function SlidesPage({ code, seg }) {
   const c = SLIDES[seg];
-  const [tab, setTab] = useState("mat");
+  const navigate = useNavigate();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [ver, setVer] = useState("mgmt");
+  const [members, setMembers] = useState([]);
+  useEffect(() => {
+    Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
+  }, [code]);
   const run = async (fn, ok = "") => {
     setBusy(true);
     setMsg("");
@@ -66,49 +88,70 @@ export default function SlidesPage({ code, seg }) {
   };
   const exportPpt = () => run(() => (c.closing ? api.exportPpt(code, c.from) : c.versions ? api[c.ppt](code, ver) : api[c.ppt](code)));
   const outline = c.versions ? c.versions[ver][1] : c.outline;
+  const b = base(code);
+
+  const mat = (
+    <div className="grid-main">
+      <div className="desk">
+        <section className="pnl pad" aria-label="页结构">
+          {c.versions && (
+            <div className="row" aria-label="汇报版本">
+              {Object.entries(c.versions).map(([k, [name]]) => (
+                <button key={k} type="button" className={`u-btn sm${ver === k ? " on" : ""}`} aria-pressed={ver === k} onClick={() => setVer(k)}>{name}</button>
+              ))}
+            </div>
+          )}
+          {!c.closing && <Audience code={code} />}
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>页</th><th>内容</th><th>取数来源</th></tr></thead>
+              <tbody>{outline.map(([t, src], i) => <tr key={t}><td>{i + 1}</td><td>{t}</td><td className="sub">{src}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </section>
+        {c.points && <ReviewPoints code={code} />}
+        <div className="sub">本材料为差距分析与整改建议，不构成测评或认证结论。</div>
+      </div>
+      <aside className="pnl pad" aria-label="生成与评审">
+        <div className="cap">生成 → 内部评审 → 导出</div>
+        <div className="sub">{c.desc}</div>
+        <div className="sub">内容来源：{delivName(c.from)}{c.from === "D5" ? "、实施路线图" : ""}。改内容在来源交付件里改，材料重新生成即同步。</div>
+        <button type="button" className="u-btn pri" disabled={busy} onClick={exportPpt}>{c.label}</button>
+        <RelLink to={deliv(code, c.from)}>{delivName(c.from)} · 内部评审与签字</RelLink>
+        <PreCheck code={code} dcode={c.from} />
+        {c.attach && <Attachments code={code} />}
+      </aside>
+    </div>
+  );
+  // 结项汇报：起草与预判问答共用一份草稿，两个页签都把 ClosingDraft 放在同一位置，切页签不丢草稿
+  const closing = (t, rest = null) => <div className="desk"><ClosingDraft code={code} busy={busy} run={run} tab={t} />{rest}</div>;
+  const render = (k) => {
+    if (k === "ppt") return c.closing ? closing("mat", <>{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></>)
+      : <div className="desk">{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></div>;
+    if (k === "qa") return c.closing ? closing("qa") : <SlidesQa code={code} stage={c.stage} title={c.title} />;
+    if (k === "facts") return <GoCard label="事实清单" text="事实清单在“中期汇报 › 事实”逐条核对，来源只写到部门。" to={`${b}/n3-facts`} link="中期汇报 › 事实" />;
+    if (k === "facts_confirm") return <GoCard label="事实确认表" text="客户版事实确认表从事实清单导出，客户回填后导入刷新。" to={`${b}/n3-facts`} link="中期汇报 › 事实（导出客户版）" />;
+    if (k === "report") return <WbEntry code={code} dcode="D4" what="差距报告" />;
+    if (k === "tradeoff") return <div className="desk"><Tradeoffs code={code} /><RelLink to={`${b}/n4-plan`}>方案与制度 · 关键方向</RelLink></div>;
+    if (k === "target") return <WbEntry code={code} dcode="D5" what="目标方案" />;
+    if (k === "roadmap") return <PlanRoadmap code={code} />;
+    if (k === "policy") return <PolicyPack code={code} />;
+    if (k === "list") return <GoCard label="交付件清单" text="本项目全部交付件的状态、版本与外发登记在交付管理里看。" to={`${b}/docs`} link="交付管理 › 交付件" />;
+    if (k === "accept") return (
+      <div className="desk">
+        <ClientFileBench code={code} kind="acceptance" title="验收单" exportLabel="导出验收单" onExport={() => api.acceptanceExport(code)} />
+        <RelLink to={`${b}/n5-close?tab=accept`}>收尾 · 验收对照</RelLink>
+      </div>
+    );
+    return null;
+  };
 
   return (
     <section className="desk" aria-label={c.title}>
-      <div className="u-tabs" role="tablist" aria-label={`${c.title}页签`}>
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
-        ))}
-      </div>
       {msg && <div className="sub" role="status">{msg}</div>}
-      {tab === "wb" ? <WbEntry code={code} dcode={c.from} what={c.title} /> : c.closing ? <ClosingDraft code={code} busy={busy} run={run} tab={tab} /> : tab === "qa" && <SlidesQa code={code} stage={c.stage} title={c.title} />}
-      {tab === "mat" && (
-        <div className="grid-main">
-          <div className="desk">
-            <section className="pnl pad" aria-label="页结构">
-              {c.versions && (
-                <div className="row" aria-label="汇报版本">
-                  {Object.entries(c.versions).map(([k, [name]]) => (
-                    <button key={k} type="button" className={`u-btn sm${ver === k ? " on" : ""}`} aria-pressed={ver === k} onClick={() => setVer(k)}>{name}</button>
-                  ))}
-                </div>
-              )}
-              {!c.closing && <Audience code={code} />}
-              <div className="tbl-wrap">
-                <table className="tbl">
-                  <thead><tr><th>页</th><th>内容</th><th>取数来源</th></tr></thead>
-                  <tbody>{outline.map(([t, src], i) => <tr key={t}><td>{i + 1}</td><td>{t}</td><td className="sub">{src}</td></tr>)}</tbody>
-                </table>
-              </div>
-            </section>
-            {c.points && <ReviewPoints code={code} />}
-            <div className="sub">本材料为差距分析与整改建议，不构成测评或认证结论。</div>
-          </div>
-          <aside className="pnl pad" aria-label="生成与评审">
-            <div className="cap">生成 → 内部评审 → 导出</div>
-            <div className="sub">{c.desc}</div>
-            <div className="sub">内容来源：{delivName(c.from)}{c.from === "D5" ? "、实施路线图" : ""}。改内容在来源交付件里改，材料重新生成即同步。</div>
-            <button type="button" className="u-btn pri" disabled={busy} onClick={exportPpt}>{c.label}</button>
-            <RelLink to={deliv(code, c.from)}>{delivName(c.from)} · 内部评审与签字</RelLink>
-            <PreCheck code={code} dcode={c.from} />
-            {c.attach && <Attachments code={code} />}
-          </aside>
-        </div>
-      )}
+      <Workbench title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render)} at="ppt" reopen="version"
+        members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
+        onExport={busy ? undefined : exportPpt} onFinal={() => navigate(deliv(code, c.from))} />
     </section>
   );
 }

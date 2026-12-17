@@ -26,7 +26,7 @@ async function render(node, path) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
 const tabs = (c) => [...c.querySelectorAll('[role="tab"]')];
-const tab = (c, t) => tabs(c).find((b) => b.textContent === t);
+const tab = (c, t) => tabs(c).find((b) => b.textContent.startsWith(t));   // issue 1528：外壳页签带形态小字
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent === t);
 const click = async (b) => { await act(async () => { b.click(); }); await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const PROJECT = { code: "BANK-A", industry: "银行", service: "数据安全咨询", phase_name: "调研", phase: 1, tier: "standard", week: 3,
@@ -71,15 +71,19 @@ function base() {
   stub.clientFiles = async () => ({ exports: [] });
 }
 
-test("访谈准备（issue 1360，54 v4 n2-prep）：四页签（问卷对齐 / 提纲 / 观察清单 / 日程），离线包是页头导出动作", async () => {
+test("访谈准备（issue 1528 第 7 条，v7 调研准备）：工作台外壳五页签，默认停在问卷；离线包在“发放”页签，导出编辑 = 导出离线包", async () => {
   base();
+  stub.interviewExport = vi.fn(async () => ({ name: "BANK-A-访谈计划与提纲.docx" }));
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
   expect(c.querySelector("h1").textContent).toContain("访谈准备");
-  expect(tabs(c).map((b) => b.textContent)).toEqual(["问卷对齐", "提纲", "观察清单", "日程"]);
+  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["部门分工矩阵", "问卷", "访谈提纲", "观察清单", "发放"]);
+  expect(tab(c, "问卷").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="本次离线包"]')).toBeNull();
-  await click(btn(c, "导出离线包"));
+  await click(tab(c, "发放"));
   expect(c.querySelector('[aria-label="本次离线包"]')).toBeTruthy();
-  expect(btn(c, "收起离线包")).toBeTruthy();
+  await click(btn(c, "导出编辑"));
+  expect(stub.interviewExport).toHaveBeenCalledWith("BANK-A");
+  expect(c.textContent).toContain("已导出 BANK-A-访谈计划与提纲.docx");
 });
 
 test("问卷全景（issue 1360，f-m2-survey）：回收部门、自评已具备、部门间矛盾、待确认四块 + 分领域自评", async () => {
@@ -167,10 +171,10 @@ test("提纲与日程页签各只显示访谈计划的一面，不再套一层�
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=outline");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeTruthy();
   expect(c.textContent).not.toContain("自动排");
-  await click(tab(c, "日程"));
+  await click(tab(c, "部门分工矩阵"));
   expect(c.textContent).toContain("自动排");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeNull();
-  expect(tabs(c)).toHaveLength(4);
+  expect(tabs(c)).toHaveLength(5);
 });
 
 test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上次导出版本、现场模式三选、禁拍照", async () => {

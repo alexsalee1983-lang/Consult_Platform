@@ -64,7 +64,7 @@ from ..models.survey import SelfEvalPack
 from ..services import jobs
 from . import task_store
 from .card_model import OWNER_OF
-from .loops import REMIND_TEXT
+from .loops import remind_text
 from ..core.db import aware
 from ..core.errors import ServiceError
 
@@ -102,10 +102,12 @@ KINDS: dict[str, str] = {
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
-    "auth_signback": "授权书签回提醒",
+    "auth_signback": "授权书签回提醒",                 # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
+    "meeting_action": "会议行动项",                     # 六期 A222：回流后的行动项给负责人，逾期冒泡（app/project/meeting_reflow.py）
+    "meeting_reflow": "会议待回流",                     # 六期 A222：已确认、有打标条目、还没提交回流的会，给项目经理
+    "reflow_stale": "需更新汇总",                       # 六期 A222：会议回流改了全景，按受影响文件给文件负责人一张汇总卡
     "meeting_return": "会后回流逾期",                   # issue 1342：会后固定回流材料过了截止未回流（app/project/meeting_returns.py）
     "retro_team": "复盘团队补充",                    # #1339：项目经理填了三问，成员各补一条（app/project/retro.py）
-    "manday_deviation": "人日偏差提醒",                # issue 1298：实际与计划人日差超过 0.5 天（app/project/plan_mandays.py）                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
     "quarter_review": "季度评审",                       # 六期 A175：给业务负责人（app/services/quarter_review.py）
@@ -128,14 +130,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "meeting_return": "去催收", "retro_team": "去补一条", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "daily_report": "去看日报", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "retro_team": 3, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -186,7 +188,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "retro_team": "material", "manday_deviation": "exception",
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
             "daily_report": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
@@ -471,33 +473,36 @@ def _content_kind(v: KbVersion) -> str:
     return "benchmark" if v.item.doc_type == "BMK" else "practice"
 
 
-def remind_stage(start: datetime | None, now: datetime) -> int:
-    """#1151 D31：0 未到；1 已 3 个工作日未处理（提醒）；2 已 7 天未处理（升级）。"""
-    from .loops import ESCALATE_DAYS, REMIND_WORKDAYS, workdays_between
+def remind_stage(start: datetime | None, now: datetime, timeouts: tuple[int, int] | None = None) -> int:
+    """#1151 D31：0 未到；1 已 N 个工作日未处理（提醒）；2 已 M 天未处理（升级）。N、M 取交付规则“任务超时”（#1525）。"""
+    from ..services.rule_set import task_timeouts
+    from .loops import workdays_between
 
     if start is None:
         return 0
+    remind, escalate = timeouts or task_timeouts()
     start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
-    if now - start >= timedelta(days=ESCALATE_DAYS):
+    if now - start >= timedelta(days=escalate):
         return 2
-    return 1 if workdays_between(beijing(start).date(), beijing(now).date()) >= REMIND_WORKDAYS else 0
+    return 1 if workdays_between(beijing(start).date(), beijing(now).date()) >= remind else 0
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-KB_REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级业务负责人）"}
-
-
 def _remind(tasks: list[Task], now: datetime) -> None:
+    from ..services.rule_set import task_timeouts
+
+    timeouts = task_timeouts()
     for t in tasks:
         if t.kind not in REMIND_KINDS or not t.created_ts:
             continue
-        stage = remind_stage(datetime.fromtimestamp(t.created_ts, timezone.utc), now)
+        stage = remind_stage(datetime.fromtimestamp(t.created_ts, timezone.utc), now, timeouts)
         if stage:
             t.late = t.urgent = True
-            t.situation = (t.situation or SITUATION.get(t.kind, KINDS.get(t.kind, t.kind))) + KB_REMIND_TEXT[stage]
+            t.situation = ((t.situation or SITUATION.get(t.kind, KINDS.get(t.kind, t.kind)))
+                           + remind_text(stage, "业务负责人", timeouts))
 
 
 def _confirm_queue(db: Session) -> list[dict]:
@@ -510,9 +515,9 @@ def _confirm_queue(db: Session) -> list[dict]:
 def _kb_overdue(db: Session, now: datetime, submitted: list[datetime | None] | None = None) -> list[Task]:
     """#1151 D31：超 7 天没人处理的知识待审版本与来源确认缺口，只给条数，业务负责人督办。
     submitted：本次已读过的待审版本提交时间（知识角色的待审路由），没有才另查一次。"""
-    from .loops import ESCALATE_DAYS
+    from ..services.rule_set import task_timeouts
 
-    cut = now - timedelta(days=ESCALATE_DAYS)
+    cut = now - timedelta(days=task_timeouts()[1])
     versions = submitted if submitted is not None else db.scalars(
         select(KbVersion.submitted_at).where(KbVersion.status == "in_review", KbVersion.submitted_at.is_not(None))).all()
     gaps = [i["opened_at"] for g in _confirm_queue(db) for i in g["items"]]
@@ -969,7 +974,7 @@ def _src_confirmation(c: Ctx) -> list[Task]:
             continue                                    # 六期 F1：定制项审批卡只进项目经理的待办
         code = codes[c.project_id]
         unsure = not c.recommendation                   # Agent 没给推荐 = 存疑
-        tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + REMIND_TEXT.get(c.remind_stage, ""),
+        tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + remind_text(c.remind_stage),
                           project_code=code, link=f"/project/{code}?focus=card:{c.id}",   # 六期 F2：深链直达这张卡
                           impact=1 + bool(c.deliverable_code) + c.remind_stage, late=c.remind_stage > 0,   # 四期 A31⑤：提醒、升级只提前排序
                           urgent=bool(c.deliverable_code) or c.remind_stage > 0,  # A84：卡着交付件或已超时
@@ -1079,22 +1084,42 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
     return tasks
 
 
-def _src_manday_deviation(c: Ctx) -> list[Task]:
-    db, codes, managed = c.db, c.codes, c.managed
-    tasks: list[Task] = []
-    today = date.today()
-    from .plan_mandays import deviation_projects               # issue 1298：人日偏差超过 0.5 天
+def _src_meeting_reflow(c: Ctx) -> list[Task]:
+    """六期 A222：会议行动项（负责人本人，可点回那一条，逾期冒泡）、会议待回流（项目经理）、需更新汇总（文件负责人）。"""
+    from . import meeting_reflow as mr, meetings
 
-    for p, d in deviation_projects(db, managed, today):
-        code = codes[p.id]
-        tasks.append(Task(kind="manday_deviation", ref_id=p.id, project_code=code,
-                          link=f"/project/{code}/plan",          # issue 1333：甘特页“问题与风险”
-                          title=f"人日{d['word']}计划 {abs(d['deviation']):g} 天（截至 {d['week']}）",
-                          impact=1.0, situation=d["text"],
-                          impact_text="偏差大要么调整计划、要么登记变更，复盘的估算偏差也取这里",
-                          fields=[_field("actual", "实际人日", str(d["actual"])),
-                                  _field("planned", "计划人日", str(d["planned"]))]))
+    db, codes, managed, me = c.db, c.codes, c.managed, c.me
+    today = date.today()
+    tasks: list[Task] = []
+    for m, i in mr.open_actions(db, set(codes)):
+        if i.owner != me:
+            continue
+        code, late, page = codes[m.project_id], bool(i.due_on and i.due_on < today), meetings.page(m.kind)
+        tasks.append(Task(kind="meeting_action", ref_id=i.id, project_code=code,
+                          link=f"/project/{code}/{page}?stage=post",   # 会议页“会后 · 回流预览”段（MeetingTabs 读 ?stage=）
+                          title=f"{meetings.KINDS.get(m.kind, '会议')}行动项：{mr.text_of(i)[:40]}", due=i.due_on,
+                          urgent=late, late=late, impact=1.0, situation="会上记下的行动项，回流后派给你",
+                          impact_text="完成后在会议页标完成即收卡",
+                          fields=[_field("due", "截止", i.due_on.isoformat() if i.due_on else "", not i.due_on)]))
+    for m in mr.unreflowed(db, managed):
+        code, page = codes[m.project_id], meetings.page(m.kind)
+        tasks.append(Task(kind="meeting_reflow", ref_id=m.id, project_code=code,
+                          link=f"/project/{code}/{page}?stage=post",
+                          title=f"{meetings.KINDS.get(m.kind, '会议')}已确认，打标条目还没回流", impact=1.0,
+                          urgent=bool(m.confirmed_at and aware(m.confirmed_at).date() < today - timedelta(days=1)),
+                          situation="回流预览已按规则给出去向，核对后一键提交",
+                          impact_text="提交前全景、回收台账、行动项、变更登记册、项目口径都不会更新"))
+    for d, n in mr.stale_files(db, set(codes)):
+        owner = mr.file_owner(db, d)
+        if owner != me and not (not owner and d.project_id in managed):
+            continue
+        code = codes[d.project_id]
+        tasks.append(Task(kind="reflow_stale", ref_id=d.id, project_code=code, link=f"/project/{code}/docs?d={d.code}",
+                          title=f"{d.title}：会议回流后 {n} 段需更新", impact=1.0, count=1,
+                          situation="会议回流改了项目全景，引用它的段落已标“需更新”",
+                          impact_text="需更新的段落拦签署，改写后自动清除"))
     return tasks
+
 
 
 def _src_retro_team(c: Ctx) -> list[Task]:
@@ -1540,7 +1565,8 @@ SOURCES: tuple[Source, ...] = (
     Source("client_request", _src_client_request, {"client_request"}, lambda c: bool(c.managed)),
     Source("auth_signback", _src_auth_signback, {"auth_signback"}, lambda c: bool(c.managed)),
     Source("meeting_return", _src_meeting_return, {"meeting_return"}, lambda c: bool(c.managed)),
-    Source("manday_deviation", _src_manday_deviation, {"manday_deviation"}, lambda c: bool(c.managed)),
+    Source("meeting_reflow", _src_meeting_reflow, {"meeting_action", "meeting_reflow", "reflow_stale"},
+           lambda c: bool(c.codes)),
     Source("retro_team", _src_retro_team, {"retro_team"}, lambda c: bool(c.codes)),
     Source("expert_review", _src_expert_review, {"expert_review"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
     Source("kb_review", _src_kb_review, {*CONTENT_KINDS, "kb_compliance"}, lambda c: bool(c.roles & rv.KNOWLEDGE_ROLES)),

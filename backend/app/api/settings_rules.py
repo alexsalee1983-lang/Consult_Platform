@@ -4,6 +4,7 @@ GET  /api/settings/rules                  当前规则集 r#、每项现值与�
 POST /api/settings/rules                  提议改规则（必须写理由），一次提议只出一张负责人审批卡；知识管理员
 POST /api/settings/rules/rollback         回退到某次已生效改动之后（0 = 文件值），同样走审批
 POST /api/settings/rules/writable-default 可写率默认组合（产品 × 行业 × 地域）；业务负责人写理由直接设定，升 r#
+POST /api/settings/rules/fieldlist       A234（#1534）：提议改全景字段清单（产品 × 维度 + 理由），出负责人审批卡，只采纳不自动生效；知识管理员
 54-v4（#917 分诊）：项目经理只读可进；知识管理员提议；业务负责人审批（不直接提议）。
 GET  /api/settings/approvals              负责人审批卡：规则改动 + 运行层敏感项（原“二次确认”并入）；只给业务负责人
 POST /api/settings/approvals/{id}/approve 批准生效；发起人不能批自己的
@@ -43,6 +44,12 @@ class WritableDefaultIn(BaseModel):
     product: str = Field(default="", max_length=32)
     industry: str = Field(default="", max_length=32)
     region: str = Field(default="", max_length=32)
+
+
+class FieldListIn(BaseModel):
+    product: str = Field(min_length=1, max_length=32)
+    dimension: str = Field(min_length=1, max_length=32)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class ApprovalItem(BaseModel):
@@ -103,6 +110,32 @@ def rules_propose(body: RuleChangeIn, db: Session = Depends(get_db), user: User 
 @router.post("/rules/rollback", status_code=201, dependencies=propose_only)
 def rules_rollback(body: RuleRollbackIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return _call(rule_set.rollback, db, user.username, body.reason, body.to_version)
+
+
+@router.post("/rules/fieldlist", status_code=201, dependencies=propose_only)
+def rules_fieldlist(body: FieldListIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """全景字段清单改动走负责人审批卡（模板与产品基线候选同一种卡，批准只记采纳，清单文件随产品配置发版）。"""
+    import hashlib
+
+    from ..project import configs, facts
+    from ..services import guard, owner_gate
+
+    code, reason = body.product.strip().upper(), body.reason.strip()
+    if code not in {p["code"] for p in configs.options()}:
+        raise HTTPException(422, "没有这个产品")
+    dim = next((d for d in facts.dimensions() if d.key == body.dimension), None)
+    if dim is None:
+        raise HTTPException(422, "没有这个维度")
+    if not reason:
+        raise HTTPException(422, "必须填写理由")
+    hit = guard.check(reason)
+    if hit.blocked:
+        raise HTTPException(422, "理由含机密级内容，已拒收：" + hit.labels())
+    sig = hashlib.sha256("|".join(("fieldlist", code, dim.key, reason)).encode()).hexdigest()[:16]
+    v, created = owner_gate.propose_template(db, user.username, sig, {
+        "target": f"{code} 全景字段清单", "trigger": "知识管理员提议", "kind": f"全景字段清单 · {dim.name}",
+        "draft": reason, "basis": [], "agent": ""})
+    return {"id": v.id, "status": v.status, "created": created}
 
 
 @router.get("/approvals", response_model=ApprovalsOut, dependencies=lead_only)

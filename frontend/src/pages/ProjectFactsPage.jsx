@@ -2,12 +2,17 @@
 // 主角图 9 维度完整度环（每维一段，段内按 已确认 / 待核 / 缺口 着色，点一段过滤到该维度）；
 // 左 9 维度目录带缺口数；中字段卡（值、来源角标、状态，可编辑回写，带修订号防并发）；
 // 范围、交付与验收、周期里程碑三维度是只读的合同要点预览（可点跳原文；不一致项选以哪份为准）；
-// 右栏知识准备度与团队摘要先留容器，内容下一单接入。
+// 右栏（issue 1502）：关口 0 清单 + 放行（GateChecklist，只给项目经理）、知识准备度卡、团队摘要（只读 + 维护 →）。
+// 缺口三去向（我来补 / 问客户 / 不需要，“不需要”必填理由）；预分类 A 内部能定 / B 已定需告知 / C 要客户定由后端程序规则给。
+// issue 1529：“信息源地图”视图（五条同步规则、13 类主数据、干系人部门与停用）；改字段值前先看影响（有影响才要再点确认）。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import { RelLink, StatusChip } from "../components/kit.jsx";
 import { Legend } from "../components/charts.jsx";
+import GateChecklist from "../components/GateChecklist.jsx";
+import KbReadiness from "../components/KbReadiness.jsx";
+import { ImpactTable, SourceMapPanel } from "../components/SourceMap.jsx";
 import { stepName } from "../cockpit/navTree.js";
 import { head, useProject } from "./ProjectPages.jsx";
 
@@ -64,20 +69,56 @@ function SourceTag({ f }) {
   return <StatusChip tone="info" title={f.source_ref || f.source_name}>{f.source_name}{f.source_ref ? ` · ${f.source_ref}` : ""}</StatusChip>;
 }
 
-function FieldCard({ code, f, onSaved }) {
+// 缺口去向：合同没写明的只读字段也能选（关口 0 放行前）；“不需要”要写一句理由
+function GapChoices({ f, busy, save, cls }) {
+  const [why, setWhy] = useState(null);
+  return (
+    <>
+      {GAP_CHOICES.map(([k, n]) => (
+        <button key={k} type="button" className="u-btn sm" aria-pressed={f.status === k} disabled={busy || (f.status === k && k !== "gap_na")}
+          onClick={() => (k === "gap_na" ? setWhy(f.reason || "") : save({ status: k }))}>{n}</button>
+      ))}
+      {cls && <StatusChip tone="muted" title="预分类：谁能决定">{`${cls.class} ${cls.class_name}`}</StatusChip>}
+      {f.status === "gap_na" && f.reason && why === null && <span className="sub">理由：{f.reason}</span>}
+      {why !== null && (
+        <span className="row g6">
+          <input className="inp" aria-label={`${f.label}不需要的理由`} placeholder="写一句理由" maxLength={200} value={why}
+            onChange={(e) => setWhy(e.target.value)} />
+          <button type="button" className="u-btn sm" disabled={busy || !why.trim()}
+            onClick={() => save({ status: "gap_na", reason: why.trim() }).then((ok) => ok && setWhy(null))}>确定</button>
+        </span>
+      )}
+    </>
+  );
+}
+
+function FieldCard({ code, f, cls, locked, onSaved }) {
   const [text, setText] = useState(f.value || "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [impact, setImpact] = useState(null);
+  const gapish = !f.value && (f.group === "gap" || f.status === "gap_na");
   useEffect(() => { setText(f.value || ""); }, [f.value, f.revision]);
   const save = async (body) => {
     setBusy(true); setMsg("");
     try {
       await api.saveFact(code, f.key, body, f.revision);
       onSaved();
+      return true;
     } catch (e) {
       setMsg(e.status === 409 ? "这一项已被别人改过，已刷新为最新值" : (e.detail?.summary || e.message || "没有保存"));
       if (e.status === 409) onSaved();
+      return false;
     } finally { setBusy(false); }
+  };
+  // 改前看影响：有段落或日程、问卷受影响就先列出来，再点“确认保存”；没有影响直接保存
+  const preview = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const pv = await api.factImpact(code, f.key);
+      if ((pv.impacts || []).some((x) => x.count > 0)) { setImpact(pv.impacts); return; }
+    } catch { /* 取不到影响不拦保存 */ } finally { setBusy(false); }
+    save({ value: text });
   };
   return (
     <article className="pnl pad mb8" aria-label={f.label} data-key={f.key}>
@@ -89,20 +130,32 @@ function FieldCard({ code, f, onSaved }) {
         </span>
       </div>
       {f.readonly ? (
-        <div className="sub mt8">{f.value || "合同未写明"}{f.source_type === "contract" && <> · <RelLink to={`${base(code)}/p0-contract`}>看原文</RelLink></>}</div>
+        <>
+          <div className="sub mt8">{f.value || "合同未写明"}{f.source_type === "contract" && <> · <RelLink to={`${base(code)}/p0-contract`}>看原文</RelLink></>}</div>
+          {gapish && !locked && <div className="row g6 mt8"><GapChoices f={f} busy={busy} save={save} cls={cls} /></div>}
+        </>
       ) : (
         <>
           <textarea className="inp w-full mt8" rows={2} aria-label={`${f.label}的值`} value={text} disabled={busy}
             onChange={(e) => setText(e.target.value)} />
           <div className="row g6 mt8">
             <button type="button" className="u-btn sm" disabled={busy || text.trim() === (f.value || "")}
-              onClick={() => save({ value: text })}>保存</button>
-            {f.group === "gap" && !text.trim() && GAP_CHOICES.map(([k, n]) => (
-              <button key={k} type="button" className="u-btn sm" disabled={busy || f.status === k} onClick={() => save({ status: k })}>{n}</button>
-            ))}
+              onClick={preview}>保存</button>
+            {gapish && !text.trim() && <GapChoices f={f} busy={busy} save={save} cls={cls} />}
             {f.revision > 0 && <span className="sub mono">修订 {f.revision}</span>}
           </div>
         </>
+      )}
+      {impact && (
+        <div className="mt8" role="dialog" aria-label={`改${f.label}前看影响`}>
+          <div className="sub">改这一项会影响下面这些地方：</div>
+          <ImpactTable impacts={impact} label="改前影响" />
+          <div className="row g6 mt8">
+            <button type="button" className="u-btn sm" onClick={() => setImpact(null)}>取消</button>
+            <button type="button" className="u-btn pri sm" disabled={busy}
+              onClick={() => save({ value: text }).then(() => setImpact(null))}>确认保存</button>
+          </div>
+        </div>
       )}
       {msg && <div className="sub mt8" role="alert">{msg}</div>}
     </article>
@@ -133,14 +186,39 @@ function Inconsistencies({ code, items, onDone }) {
   );
 }
 
+function TeamSummary({ code, members }) {
+  return (
+    <section className="pnl pad" aria-label="团队摘要">
+      <div className="sb"><span className="cap">团队摘要</span><RelLink to={`${base(code)}/settings?tab=team`}>维护 →</RelLink></div>
+      {members === null ? <div className="sub mt8">正在取数…</div> : (
+        <ul className="lst mt8">
+          {members.map((m) => <li key={m.username}>{m.display_name || m.username} <span className="sub">{m.project_role === "manager" ? "项目经理" : "项目成员"}</span></li>)}
+          {!members.length && <li className="sub">还没有成员</li>}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function ProjectFactsPage({ code }) {
   const { p, error, load } = useProject(code);
   const [data, setData] = useState(null);
+  const [gate, setGate] = useState(null);
+  const [pre, setPre] = useState(null);
+  const [members, setMembers] = useState(null);
   const [bad, setBad] = useState(false);
   const [dim, setDim] = useState("");
+  const [view, setView] = useState("fields");
+  const [smap, setSmap] = useState(null);
   const reload = useCallback(() => {
     setBad(false);
     api.projectFacts(code).then(setData).catch(() => setBad(true));
+    api.sourceMap(code).then(setSmap).catch(() => setSmap(null));
+    api.gate0(code).then(setGate).catch(() => setGate(null));
+  }, [code]);
+  useEffect(() => {
+    api.kbPrecheck(code).then(setPre).catch(() => setPre({ defined: false }));
+    api.members(code).then((ms) => setMembers(ms || [])).catch(() => setMembers([]));
   }, [code]);
   useEffect(() => { reload(); }, [reload]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
@@ -165,8 +243,14 @@ export function ProjectFactsPage({ code }) {
                 {data.strict && "；严格保护项目不预填，只收去标识后的摘要"}
               </div>
               {dim && <button type="button" className="u-btn sm mt8" onClick={() => setDim("")}>看全部维度</button>}
+              <div className="u-seg mt8" role="group" aria-label="视图">
+                <button type="button" className={view === "fields" ? "on" : ""} aria-pressed={view === "fields"} onClick={() => setView("fields")}>字段卡</button>
+                <button type="button" className={view === "sources" ? "on" : ""} aria-pressed={view === "sources"} onClick={() => setView("sources")}>信息源地图</button>
+              </div>
             </div>
           </section>
+          {view === "sources" && <div className="fx-wide"><SourceMapPanel code={code} data={smap} onChanged={reload} /></div>}
+          {view === "fields" && <>
           <nav className="fx-l pnl pad" aria-label="9 维度目录">
             <ul className="lst">
               {dims.map((d) => (
@@ -186,19 +270,21 @@ export function ProjectFactsPage({ code }) {
                   {d.readonly && <span className="sub">合同要点预览 · 只读，改动走 <RelLink to={`${base(code)}/change`}>交付管理 › 变更</RelLink></span>}
                 </div>
                 {d.key === "scope" && <Inconsistencies code={code} items={data.inconsistencies} onDone={reload} />}
-                {d.fields.map((f) => <FieldCard key={f.key} code={code} f={f} onSaved={reload} />)}
+                {d.fields.map((f) => <FieldCard key={f.key} code={code} f={f} onSaved={reload}
+                  cls={gate?.items?.find((x) => x.kind === "gap" && x.key === f.key)} locked={!!gate?.released && d.readonly} />)}
               </div>
             ))}
           </section>
+          </>}
           <aside className="fx-r">
-            <section className="pnl pad mb8" aria-label="知识准备度">
-              <div className="cap">知识准备度</div>
-              <div className="sub mt8">交付件 × 章节热力格与补齐期限下一步接入；现在看 <RelLink to={`${base(code)}/p0-kb`}>立项 › 预检</RelLink></div>
-            </section>
-            <section className="pnl pad" aria-label="团队摘要">
-              <div className="cap">团队摘要</div>
-              <div className="sub mt8">只读摘要下一步接入。<RelLink to={`${base(code)}/settings?tab=team`}>维护 →</RelLink></div>
-            </section>
+            {gate && (
+              <GateChecklist code={code} title="关口 0 · 放行清单" checks={gate.checks} released={gate.released}
+                canRelease={(gate.allowed_actions || []).includes("release")} blockedReason={gate.blocked_reason}
+                onRelease={() => api.releaseGate0(code).then(setGate).then(reload)} />
+            )}
+            {gate?.released && <div className="sub mb8">合同要点基线已锁定（基线 v{gate.released.baseline_version}），改动走 <RelLink to={`${base(code)}/change`}>交付管理 › 变更</RelLink></div>}
+            <KbReadiness code={code} pre={pre} />
+            <TeamSummary code={code} members={members} />
           </aside>
         </div>
       )}

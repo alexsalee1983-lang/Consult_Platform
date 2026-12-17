@@ -3,10 +3,12 @@
 #   from: contract:<合同要点键> = 由合同要点卡（抽取快照）预填，范围、交付与验收、周期里程碑三维度在全景页只读，改动走变更；
 #         profile:<画像键>      = 原项目画像（迁移 0107 迁入，保存时与画像双写，起草仍按画像带入）。
 #   products: 只对这些产品出现（不写 = 全部产品）。
+#   client_side: true = 客户侧事实维度：缺口与不一致按程序规则预分类为 C（要客户定），见 app/project/gate0.py。
 #   周期里程碑只写起止日、里程碑、会议计划日期，不设人日字段（工序 v2 6.1）。
 dimensions:
   - key: client
     name: 客户概况
+    client_side: true
     fields:
       - {key: client.overview, label: 机构概况与组织架构}
       - {key: client.existing_tools, label: 现有工具, from: "profile:existing_tools"}
@@ -14,6 +16,7 @@ dimensions:
       - {key: client.core_systems, label: 核心业务系统与数据目录, from: "profile:core_systems", products: [DSM]}
   - key: drivers
     name: 驱动
+    client_side: true
     fields:
       - {key: drivers.goal, label: 目标, from: "contract:goal"}
       - {key: drivers.reasons, label: 驱动因素（监管、事件、战略）}
@@ -41,11 +44,14 @@ dimensions:
       - {key: schedule.meetings, label: 会议计划日期（启动、中期、方案、结项）, editable: true}
   - key: stakeholders
     name: 干系人
+    client_side: true
     fields:
       - {key: stakeholders.roles, label: 双方角色与对接人, from: "contract:roles"}
+      - {key: stakeholders.departments, label: 客户部门与接口人（一行一个：部门｜接口人；停用不删除，见信息源地图）}
       - {key: stakeholders.audience, label: 汇报对象与关注点, from: "profile:audience"}
   - key: constraints
     name: 约束
+    client_side: true
     fields:
       - {key: constraints.budget, label: 预算区间与周期, from: "profile:budget"}
       - {key: constraints.headcount_cap, label: 编制上限, from: "profile:headcount_cap"}
@@ -55,6 +61,7 @@ dimensions:
       - {key: constraints.retention, label: 保留期, from: "contract:retention"}
   - key: expectations
     name: 期望与口径
+    client_side: true
     fields:
       - {key: expectations.requirements, label: 客户书面要求, from: "contract:requirements"}
       - {key: expectations.avoid_topics, label: 回避话题, from: "profile:avoid_topics"}
