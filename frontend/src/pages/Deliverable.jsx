@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { onChange } from "../push.js";
-import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
+import { BasisChangedBar, BasisErrataCard, ErrataCard, chapterBasis, rewritePrompt, withKeepNote } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
@@ -248,8 +248,32 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     setAskReq({ from: 0, to: s.body.length, text: s.body, prompt: KB_REWRITE_PROMPT, at: Date.now() });
   }
 
+  // 总成 6.7 项目侧：依据换版勘误卡——按新版重写本段（写稿助手锁定本段）/ 保留并注明（段末加注、存新版本）
+  const [errata, setErrata] = useState(false);
+  function rewriteForBasis(para, row) {
+    const p = para || { from: 0, to: s.body.length, text: s.body };
+    setErrata(false);
+    setEdit({ body: s.body, note: "依据已换版，按新版重写", base: s.body });
+    setAskReq({ from: p.from, to: p.to, text: p.text, prompt: rewritePrompt(row), at: Date.now() });
+  }
+  async function keepWithNote(para, row) {
+    setBusy(true);
+    setSaveError("");
+    try {
+      await api.putSection(code, dcode, seq, withKeepNote(s.body, para, row), "依据已换版，保留并注明", s.current_version || null, []);
+      setErrata(false);
+      await load();
+      await onSaved();
+    } catch (e) {
+      setSaveError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!s) return <Loading error={error} />;
   const isCurrent = s.version === s.current_version;
+  const basisRows = editable && !signed && isCurrent && !edit && s.version > 0 ? chapterBasis(sections, s.seq) : [];
   const unresolved = s.sources?.unresolved || [];
   const mark = sectionMark(kbw, s.seq);
 
@@ -263,6 +287,9 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           {mark?.updated && editable && isCurrent && !edit && s.version > 0 && (
             <UpdateBadge label="知识有更新 · 重写本章" title="写本章时知识不能写或勉强，现在已补齐为可写" onClick={rewriteForKb} />
+          )}
+          {basisRows.length > 0 && (
+            <UpdateBadge label="依据已换版 · 看勘误" title="本章所引依据已换版或废止" onClick={() => setErrata((x) => !x)} />
           )}
           <div className="row">
             {s.versions.length > 1 && (
@@ -278,6 +305,10 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           </div>
         </div>
         <h2 className="h1">{s.title}</h2>
+        {errata && basisRows.length > 0 && (
+          <BasisErrataCard rows={basisRows} body={s.body} busy={busy} onRewrite={rewriteForBasis} onKeep={keepWithNote} onClose={() => setErrata(false)} />
+        )}
+        {errata && saveError && !edit && <div className="err" role="alert">{saveError}</div>}
         {mark?.weakRefs.length > 0 && (
           <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
             <span key={x.ref} className="u-chip c-a mono mr-2" title={x.why}>{x.ref} · {x.why}</span>

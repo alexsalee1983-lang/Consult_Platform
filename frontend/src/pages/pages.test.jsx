@@ -924,6 +924,30 @@ test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", 
   expect(c.querySelector("textarea").value).toBe("按更新后的知识重写本章");
 });
 
+// ---- 六期 issue 1586（总成 6.7 项目侧）：章头“依据已换版 · 看勘误”→ 勘误卡 → 保留并注明存新版本 ----
+test("在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
+  const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已被替代", new: "某办法（2031 修订）" };
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [basis], human_final: false }] },
+  { ...SO, status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  const body = "BANK-A 值班交接为纸质记录。" + String.fromCharCode(10, 10) + "日志应集中分析 [L3-X-001]。";
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 2, version: 2, body,
+    sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  const puts = [];
+  stub.putSection = async (...a) => { puts.push(a); return {}; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const badge = [...c.querySelectorAll("button")].find((b) => b.textContent.includes("依据已换版 · 看勘误"));
+  expect(badge).toBeTruthy();
+  await act(async () => badge.click());
+  const card = c.querySelector('[aria-label="依据换版勘误卡"]');
+  expect(card.textContent).toContain("L4-REG-009 已被替代");
+  expect(card.textContent).toContain("受影响段落：日志应集中分析");
+  await act(async () => { [...card.querySelectorAll("button")].find((b) => b.textContent === "保留并注明").click(); });
+  expect(puts[0][3]).toContain("[L3-X-001]。（注：所引依据 L4-REG-009 已被替代 → 某办法（2031 修订），经核对本段表述仍适用。）");
+  expect(puts[0][4]).toBe("依据已换版，保留并注明");
+});
+
 // ---- 四期 A32：合同要点卡（输入页） ----
 const { default: Intake, defaultState } = await import("../components/Intake.jsx");
 const INTAKE_FIELDS = [{ key: "goal", name: "目标", drives: "D1" }, { key: "payments", name: "付款节点", drives: "进度" }];
