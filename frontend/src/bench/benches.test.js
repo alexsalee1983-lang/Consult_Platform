@@ -13,10 +13,13 @@ function v7Tabs(key) {
   return [...wb.slice(start, end).matchAll(/\{ n: "([^"]+)"/g)].map((m) => m[1]);
 }
 
+// issue 1514：总成 v3.5 5.12.2 部门分工矩阵升级为信息源地图（附录 B #17），只改名
+const RENAMED = { 部门分工矩阵: "信息源地图" };
+
 test("对照 v7 五个工作台：启动、调研准备、中期、方案、结项材料，页签名称与依赖顺序一致", () => {
   assert.deepEqual(Object.keys(BENCHES), ["kick", "survey", "mid", "plan", "close"]);
   for (const k of Object.keys(BENCHES)) {
-    assert.deepEqual(BENCHES[k].tabs.map((t) => t[1]), v7Tabs(k), k);
+    assert.deepEqual(BENCHES[k].tabs.map((t) => t[1]), v7Tabs(k).map((n) => RENAMED[n] || n), k);
   }
 });
 

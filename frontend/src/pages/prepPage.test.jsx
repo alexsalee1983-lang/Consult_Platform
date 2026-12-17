@@ -76,7 +76,7 @@ test("访谈准备（issue 1528 第 7 条，v7 调研准备）：工作台外壳
   stub.interviewExport = vi.fn(async () => ({ name: "BANK-A-访谈计划与提纲.docx" }));
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
   expect(c.querySelector("h1").textContent).toContain("访谈准备");
-  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["部门分工矩阵", "问卷", "访谈提纲", "观察清单", "发放"]);
+  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["信息源地图", "问卷", "访谈提纲", "观察清单", "发放"]);
   expect(tab(c, "问卷").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="本次离线包"]')).toBeNull();
   await click(tab(c, "发放"));
@@ -171,7 +171,7 @@ test("提纲与日程页签各只显示访谈计划的一面，不再套一层�
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=outline");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeTruthy();
   expect(c.textContent).not.toContain("自动排");
-  await click(tab(c, "部门分工矩阵"));
+  await click(tab(c, "信息源地图"));
   expect(c.textContent).toContain("自动排");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeNull();
   expect(tabs(c)).toHaveLength(5);
