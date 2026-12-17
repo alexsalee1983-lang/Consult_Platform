@@ -8,7 +8,10 @@ GET  /api/projects/{code}/survey/prep/items/{id}            选中题详情：�
 PATCH /api/projects/{code}/survey/prep/items/{id}           行内改：题面、评估项；checked 核对 Agent 改写
 POST /api/projects/{code}/survey/prep/items/{id}/delete     删除（必须写一句理由）
 POST /api/projects/{code}/survey/prep/items/{id}/restore    恢复标准版
-规则见 app/project/survey_prep.py。
+GET  /api/projects/{code}/survey/prep/map                   信息源地图：控制项 × 部门、五态、实时检查（E5，issue 1514）
+POST /api/projects/{code}/survey/prep/map/na                某行标“不适用”（必须写理由，留痕）
+POST /api/projects/{code}/survey/prep/map/na/restore        恢复适用
+规则见 app/project/survey_prep.py、app/project/evidence_map.py。
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -18,6 +21,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
+from ..project import evidence_map
 from ..project import survey_prep as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey-prep"], dependencies=[Depends(require_business)])
@@ -38,6 +42,11 @@ class EditIn(BaseModel):
 
 
 class DeleteIn(BaseModel):
+    reason: str = Field("", max_length=1000)
+
+
+class NaIn(BaseModel):
+    control: str = Field(..., min_length=1, max_length=64)
     reason: str = Field("", max_length=1000)
 
 
@@ -97,3 +106,21 @@ def delete(code: str, item_id: int, body: DeleteIn, db: Session = Depends(get_db
 def restore(code: str, item_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return svc.item_json(_call(svc.restore, db, user, p, item_id))
+
+
+@router.get("/{code}/survey/prep/map")
+def source_map(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return evidence_map.view(db, p)
+
+
+@router.post("/{code}/survey/prep/map/na")
+def mark_na(code: str, body: NaIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _call(evidence_map.mark_na, db, user, p, body.control, body.reason)
+
+
+@router.post("/{code}/survey/prep/map/na/restore")
+def undo_na(code: str, body: NaIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _call(evidence_map.undo_na, db, user, p, body.control)
