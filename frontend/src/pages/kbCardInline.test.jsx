@@ -56,9 +56,22 @@ test("来源确认：只显示任务卡这一组，确认后组没了回我的�
   expect(c.textContent).toContain("d30.example.org/n/1");
   expect(c.textContent).not.toContain("other.example.org");
   await act(async () => c.querySelector('input[aria-label="全选 d30.example.org"]').click());
-  await act(async () => btn(c, "确认（1）").click());
+  await act(async () => btn(c, "加入白名单（1）").click());
   await tick();
   expect(stub.kbConfirmDecide).toHaveBeenCalledWith([7], "approve", null);
+  expect(c.textContent).toContain("我的任务页 已收 1 张");
+});
+
+test("来源确认（总成 6.10 D1）：卡内三个动作——加入白名单 / 不采 / 转法务；转法务带 legal", async () => {
+  const groups = [{ group: "d30.example.org", items: [{ id: 7, gap_key: "https://d30.example.org/n/1", kinds: {}, score: 1, impact: 1, authority: 1, opened_at: "2026-12-01T00:00:00Z" }] }];
+  stub.kbConfirmQueue = vi.fn(async () => groups);
+  stub.kbConfirmDecide = vi.fn(async () => { groups.shift(); return {}; });
+  const c = await render("/kb/card/source?ref=7");
+  for (const t of ["加入白名单（0）", "不采", "转法务"]) expect(btn(c, t)).toBeDefined();
+  await act(async () => c.querySelector('input[aria-label="全选 d30.example.org"]').click());
+  await act(async () => btn(c, "转法务").click());
+  await tick();
+  expect(stub.kbConfirmDecide).toHaveBeenCalledWith([7], "legal", null);
   expect(c.textContent).toContain("我的任务页 已收 1 张");
 });
 
@@ -67,7 +80,8 @@ test("来源确认：知识专家只读，没有确认按钮", async () => {
   stub.kbConfirmQueue = vi.fn(async () => [{ group: "d30.example.org", items: [{ id: 7, gap_key: "https://d30.example.org/n/1", kinds: {}, score: 1, impact: 1, authority: 1, opened_at: "2026-12-01T00:00:00Z" }] }]);
   const c = await render("/kb/card/source?ref=7");
   expect(c.textContent).toContain("d30.example.org/n/1");
-  expect(btn(c, "确认")).toBeUndefined();
+  expect(btn(c, "加入白名单")).toBeUndefined();
+  expect(btn(c, "转法务")).toBeUndefined();
 });
 
 test("批次合并：按批次列出条目，卡内逐条审，全部办完回我的任务", async () => {

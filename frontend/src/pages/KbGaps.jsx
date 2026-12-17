@@ -168,6 +168,7 @@ function GapAct({ r, onDone, span = 8 }) {
         <span className="sub">来源 <span className="mono">{r.key}</span>：确认后进入采集；不采纳即关闭这条缺口。</span>
         <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "approve"))}>确认来源</button>
         <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "reject"))}>不采纳</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "legal"))}>转法务</button>
       </div>
     ) : <span className="sub">等知识管理员确认来源。</span>;
   } else if (r.fix === "手动下载") {
