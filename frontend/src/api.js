@@ -671,6 +671,8 @@ export const api = {
     return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
   },
   deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
+  templateUpdates: (code) => request(`/api/projects/${encodeURIComponent(code)}/templates/updates`),   // A213 有新版角标
+  rebaseTemplate: (code, dcode = "") => request(`/api/projects/${encodeURIComponent(code)}/templates/rebase`, { method: "POST", body: JSON.stringify({ code: dcode }) }),
   saveClientFormat: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/client-template/format`, { method: "PUT", body: JSON.stringify(body) }),   // issue 1372 / 1373：交付语言、联合署名、术语映射
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();

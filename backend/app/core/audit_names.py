@@ -209,7 +209,7 @@ NAMES: dict[str, str] = {
     "survey.selfeval_sent": "自评包已发出", "survey.selfeval_undo": "撤回自评包", "survey.spot_check": "调研抽检",
     "system.selfcheck": "系统自检",
     "tasks.return": "退回任务", "tasks.trade": "工时取舍",
-    "template.client.delete": "删除客户模板", "template.client.upload": "上传客户模板",
+    "template.client.delete": "删除客户模板", "template.project.rebase": "按新版重套模板", "template.client.upload": "上传客户模板",
     "template.company.approve": "批准公司模板", "template.company.reject": "退回公司模板",
     "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
     "template.company.candidate": "提交公司模板新版候选", "template.company.review": "公司模板新版专业审核",

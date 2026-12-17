@@ -435,6 +435,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),
     ("PUT", "/api/projects/BANK-A/client-template/format"),        # issue 1372 对外格式字段
+    ("GET", "/api/projects/BANK-A/templates/updates"),              # A213 有新版角标与按新版重套
+    ("POST", "/api/projects/BANK-A/templates/rebase"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/retro/preview"),
