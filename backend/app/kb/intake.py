@@ -39,9 +39,45 @@ class IntakeError(ServiceError, ValueError):
 
 @dataclass
 class IntakeResult:
-    upload: KbUpload
+    upload: KbUpload | None
     job_id: int
     golden_note: str = ""       # #1224 K1：勾了黄金样例时 hint_check 的核对结论（核不到降为写法参考）
+    template: dict | None = None    # 六期 A219：识别为公司模板、已转新版候选时为候选条目（此时 upload 为空）
+
+
+# 六期 A219（总成 v3.2 附录 B #8）：投料箱误投模板——带程序锁定区标记的 Word 按公司模板认，转新版候选；
+# 客户来源（平台项目或平台外客户代号）的模板拒收，不进公司库。只看 Word，平台内部生成的 Markdown 不受影响。
+_TEMPLATE_NAME = re.compile(r"模板|母版|template", re.I)
+CLIENT_TEMPLATE_REJECT = "已拒收：客户提供的模板不进公司库（只用于该客户项目导出，请在项目的交付设置里上传客户模板）"
+TEMPLATE_NOTE = "投料箱识别为公司模板，转为新版候选"
+
+
+def _route_template(db: Session, user: User, filename: str, data: bytes, kind: str, project: str) -> dict | None:
+    """是模板就分流：客户来源拒收（IntakeError 422），公司模板格式登记为新版候选并返回候选；不是模板返回 None。"""
+    if kind != "docx":
+        return None
+    from ..project import doc_templates
+
+    marks = doc_templates.lock_marks(data)
+    if not marks and not (project and _TEMPLATE_NAME.search(filename)):
+        return None
+    if project:
+        audit.record(db, actor=user.username, action="kb.intake", result="blocked", reason="client_template",
+                     project_code=project, ext=_ext(filename), size=len(data), marks=len(marks))
+        db.commit()
+        raise IntakeError(422, CLIENT_TEMPLATE_REJECT)
+    try:
+        cand = doc_templates.register_candidate(db, user.username, data, TEMPLATE_NOTE, "upload")
+    except doc_templates.TemplateError as e:
+        detail = e.detail.get("summary", "") if isinstance(e.detail, dict) else str(e.detail)
+        audit.record(db, actor=user.username, action="kb.intake", result="blocked", reason="template_invalid",
+                     ext=_ext(filename), size=len(data), marks=len(marks))
+        db.commit()
+        raise IntakeError(e.status, f"识别为公司模板，但{detail}") from e
+    audit.record(db, actor=user.username, action="kb.intake", result="routed", reason="template",
+                 template_candidate=cand["id"], ext=_ext(filename), size=len(data))
+    db.commit()
+    return cand
 
 
 # #1224 K1：投标方案入库只留方法结构——报价、商务价格和招标原文整节不收
@@ -163,6 +199,9 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
 
     if not storage.enabled():
         raise IntakeError(503, "对象存储未启用，暂时不能投料")
+    tpl = _route_template(db, user, filename, data, doc.kind, project)
+    if tpl is not None:
+        return IntakeResult(None, 0, template=tpl)
     sha = hashlib.sha256(data).hexdigest()
     dup = db.scalar(select(KbUpload).where(KbUpload.sha256 == sha))
     if dup is not None:

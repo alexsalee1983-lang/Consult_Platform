@@ -2,7 +2,9 @@
 
 POST /api/kb/intake          上传一个文件（multipart，字段名 file；可选 project 来源项目，须是成员，否则 404；
                              A96：可选 client 平台外项目客户代号、gap “补这个”的缺口编号），
-                             返回投料记录（不含来源项目）；机密级命中 422、重复 409
+                             返回投料记录（不含来源项目）；机密级命中 422、重复 409；
+                             A219：带程序锁定区标记的 Word 转公司模板新版候选（返回 routed=template_candidate），
+                             客户来源的模板 422 已拒收
 GET  /api/kb/intake/wanted   A96“现在最缺”：投料能补的缺口最多 3 条
 GET  /api/kb/intake          投料列表：知识专家、知识管理员看全部，其他人只看自己上传的
 DELETE /api/kb/intake/{id}   撤回投料（#906，只限上传人；冒烟测试收尾）：删原件、解析和去标识结果；已起草草稿 409
@@ -75,7 +77,15 @@ def _out(up: KbUpload, db: Session | None = None) -> UploadOut:
     return out
 
 
-@router.post("/intake", response_model=UploadOut, status_code=201)
+class TemplateRoutedOut(BaseModel):
+    """六期 A219：投料识别为公司模板，已转新版候选（不进知识条目）。"""
+    routed: str = "template_candidate"
+    template_candidate: int     # 候选版本编号（公司模板 › 版本与审批）
+    label: str
+    message: str
+
+
+@router.post("/intake", response_model=UploadOut | TemplateRoutedOut, status_code=201)
 def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), client: str = Form("", max_length=24),
            gap: int = Form(0, ge=0), golden: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(current_user)):
     limit = parse.max_bytes()
@@ -87,6 +97,10 @@ def submit(file: UploadFile = File(...), project: str = Form("", max_length=32),
                           golden=golden)
     except intake.IntakeError as e:
         raise HTTPException(e.status, e.detail) from e
+    if r.upload is None:
+        t = r.template or {}
+        return TemplateRoutedOut(template_candidate=t["id"], label=t.get("label", ""),
+                                 message=f"已转模板候选 {t.get('label', '')}，待知识管理员审，不进知识条目")
     return _out(r.upload).model_copy(update={"golden_note": r.golden_note})
 
 
