@@ -217,7 +217,7 @@ chain:
   # ch3 方案取舍说明、ch4 设计与主要差距的对应关系；全部待专家勾选。
   slots:
   - {id: d5-ch1-method, chapter: SOC.D5.ch1, type: MTD, query: SOC 目标运营模型 设计步骤 设计原则, need: 1, required: false, expert_review: pending, checkpoint: SOC.ORG.01, layer: 方法, scope: {industries: [通用]}}
-  - {id: d5-ch1-rar, chapter: SOC.D5.ch1, type: RAR, query: SOC 参考架构 集中 混合 运营体系, need: 1, required: false, expert_review: pending, checkpoint: SOC.TEC.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch1-rar, chapter: SOC.D5.ch1, type: RAR, query: SOC 参考架构 集中 混合 运营体系, need: 1, required: false, expert_review: pending, checkpoint: SOC.TEC.03, layer: 行业参考, scope: {industries: [通用]}}
   - {id: d5-ch2-org, chapter: SOC.D5.ch2, type: MTD, query: SOC 组织模式 岗位设计 编制估算 班次 值班, need: 2, required: false, expert_review: pending, checkpoint: SOC.ORG.01, layer: 方法, scope: {industries: [通用]}}
   - {id: d5-ch2-proc, chapter: SOC.D5.ch2, type: MTD, query: 事件分级 告警研判 升级 处置流程 SLA, need: 2, required: false, expert_review: pending, checkpoint: SOC.PRC.01, layer: 方法, scope: {industries: [通用]}}
   - {id: d5-ch2-tech, chapter: SOC.D5.ch2, type: MTD, query: 日志源 接入优先级 检测用例 平台 数据源, need: 2, required: false, expert_review: pending, checkpoint: SOC.TEC.01, layer: 方法, scope: {industries: [通用]}}
@@ -245,7 +245,7 @@ chain:
   - {id: d7-ch2-dep, chapter: SOC.D7.ch2, type: MTD, query: 路线图 依赖 前置条件 里程碑 速赢, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 方法, scope: {industries: [通用]}}
   - {id: d7-ch2-trial, chapter: SOC.D7.ch2, type: MTD, query: 试运行 计划 退出标准 过渡 组织切换, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 方法, scope: {industries: [通用]}}
   - {id: d7-ch3-budget, chapter: SOC.D7.ch3, type: MTD, query: 预算估算 编制估算 资源需求, need: 2, required: false, expert_review: pending, checkpoint: SOC.ORG.01, layer: 方法, scope: {industries: [通用]}}
-  - {id: d7-ch3-bmk, chapter: SOC.D7.ch3, type: BMK, query: SOC 建设周期 投入 人力 经验数值, need: 1, required: false, expert_review: pending, checkpoint: SOC.ORG.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch3-bmk, chapter: SOC.D7.ch3, type: BMK, query: SOC 建设周期 投入 人力 经验数值, need: 1, required: false, expert_review: pending, checkpoint: SOC.ORG.01, layer: 行业参考, scope: {industries: [通用]}}
   - {id: d7-ch4-pit, chapter: SOC.D7.ch4, type: PIT, query: 路线图 愿望清单 范围蔓延, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 实践, scope: {industries: [通用]}}
   - {id: d7-ch4-risk, chapter: SOC.D7.ch4, type: MTD, query: 假设 风险 待确认事项, need: 1, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 方法, scope: {industries: [通用]}}
 - key: briefing
@@ -262,7 +262,7 @@ chain:
   # 四期 #461 槽位规格 v0（公开方法版，开发线 2 起草，逐条待专家勾选）；章号同本交付件 outline，全部 required: false。
   slots:
   - {id: d8-ch1-method, chapter: SOC.D8.ch1, type: MTD, query: 高层汇报 管理层 结论先行 管理报告, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.02, layer: 方法, scope: {industries: [通用]}}
-  - {id: d8-ch1-gld, chapter: SOC.D8.ch1, type: GLD, query: SOC 高层汇报 黄金样例, need: 1, required: false, expert_review: pending, checkpoint: SOC.MET.02, layer: 实践, scope: {industries: [通用]}}
+  - {id: d8-ch1-gld, chapter: SOC.D8.ch1, type: GLD, query: SOC 高层汇报 黄金样例, need: 1, required: false, expert_review: pending, checkpoint: SOC.MET.02, layer: 样例, scope: {industries: [通用]}}
   - {id: d8-ch2-impact, chapter: SOC.D8.ch2, type: MTD, query: 业务影响 排序 风险 管理层语言, need: 1, required: false, expert_review: pending, checkpoint: SOC.MET.02, layer: 方法, scope: {industries: [通用]}}
   - {id: d8-ch3-model, chapter: SOC.D8.ch3, type: MTD, query: SOC 组织模式 概览 目标运营模型, need: 1, required: false, expert_review: pending, checkpoint: SOC.ORG.01, layer: 方法, scope: {industries: [通用]}}
   - {id: d8-ch4-budget, chapter: SOC.D8.ch4, type: MTD, query: 投资优先级 预算估算 资源需求 速赢, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.02, layer: 方法, scope: {industries: [通用]}}
