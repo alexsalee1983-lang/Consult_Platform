@@ -933,3 +933,10 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .mx-way { display: block; color: var(--tx); letter-spacing: .1em; }
 .mx-warn { color: var(--crim); }
 .mx-why { width: 100%; min-height: 48px; margin: var(--sp-1) 0; background: var(--s2); color: var(--tx); border: 1px solid var(--ln2); border-radius: var(--r-1); font: inherit; font-size: var(--fs-5); }
+/* A242 调研准备 › 发放：流水线折行（窄屏三渠道整块换行）、部门卡 */
+.dist-pipe { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-2); }
+.dist-ch { display: flex; flex-direction: column; gap: var(--sp-1); flex: 2 1 260px; min-width: 0; }
+.dist-st { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; padding: var(--sp-2) var(--sp-3); background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-1); }
+.dist-st.end { border-color: var(--ok); }
+.dist-ar { align-self: center; color: var(--tx2); }
+.dist-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-2); }

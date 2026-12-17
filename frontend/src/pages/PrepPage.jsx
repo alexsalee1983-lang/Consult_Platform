@@ -13,6 +13,7 @@ import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import EvidenceMap from "../components/EvidenceMap.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
+import { CalTab, DistTab } from "../components/PrepCalDist.jsx";
 import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
@@ -380,8 +381,15 @@ function OfflinePack({ code, strict }) {
 // 现场访谈 › 准备。issue 1528 第 7 条：换工作台外壳，页签按 v7 调研准备（信息源地图 / 问卷 / 访谈提纲 / 观察清单 / 发放）；
 // issue 1514：首页签为信息源地图（满宽矩阵，总成 v3.5 5.12.2），访谈日程暂在其下，日程页签另由 A242 搬；
 // 旧四页签与页头离线包搬入：日程 = 信息源地图页签，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
-// 老链接 ?tab=survey / outline / obsl / sched / pack 仍直达对应页签；不带 ?tab 停在问卷（访谈前先对齐问卷）。
-const OLD_TAB = { survey: "survey", outline: "outline", obsl: "observe", observe: "observe", sched: "matrix", matrix: "matrix", pack: "send", send: "send" };
+// A242（总成 5.13.2）：日程搬入“日程”页签，发放页签加三渠道计数、发放表、部门卡与流水线，离线包留在发放页签下部。
+// 老链接 ?tab=survey / outline / obsl / sched / pack 仍直达对应页签，v10 锚点 map / q / guide / cal / dist 同样直达；不带 ?tab 停在问卷（访谈前先对齐问卷）。
+const OLD_TAB = { survey: "survey", outline: "outline", obsl: "observe", observe: "observe", sched: "cal", cal: "cal", matrix: "matrix", pack: "send", send: "send",
+  map: "matrix", q: "survey", guide: "outline", dist: "send" };
+
+function Dist({ code, base: b, strict }) {
+  const outline = useLoad(useCallback(() => api.interviewOutline(code), [code]));
+  return <DistTab code={code} base={b} observe={outline.d ? obsList(outline.d).length : null}><OfflinePack code={code} strict={strict} /></DistTab>;
+}
 
 export function PrepPage({ code }) {
   const { p, error, load } = useProject(code);
@@ -399,27 +407,18 @@ export function PrepPage({ code }) {
     .then((r) => setMsg({ ok: `已导出 ${r?.name || "访谈计划与提纲"}（日程 + 各场提纲，含现场要看），外发已自动登记` }))
     .catch((e) => setMsg({ err: e.message || "导出失败" }));
   const render = (k) => {
-    if (k === "matrix") return (
-      <>
-        <EvidenceMap code={p.code} base={b} />
-        <h2 className="h2 mt12">访谈日程</h2>
-        <InterviewPlan code={p.code} view="schedule" />
-        <div className="row mt8">
-          <RelLink to={`${b}/plan`}>交付管理 › 计划（拉长访谈周期、影响客户会议）</RelLink>
-          <RelLink to={`${b}/change`}>交付管理 › 变更（超出合同工期）</RelLink>
-        </div>
-      </>
-    );
+    if (k === "matrix") return <EvidenceMap code={p.code} base={b} />;
+    if (k === "cal") return <CalTab code={p.code} base={b} />;
     if (k === "survey") return <SurveyAlign code={p.code} strict={strict} />;
     if (k === "outline") return <InterviewPlan code={p.code} view="outline" />;
     if (k === "observe") return <ObsChecklist code={p.code} />;
-    if (k === "send") return <OfflinePack code={p.code} strict={strict} />;
+    if (k === "send") return <Dist code={p.code} base={b} strict={strict} />;
     return null;
   };
   return (
     <>
       <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`访谈准备 · ${p.service}`}
-        desc="这次现场怎么问、怎么看：部门分工 → 问卷对齐 → 提纲 → 观察清单 → 发放（离线包）" />
+        desc="这次现场怎么问、怎么看：信息源地图 → 问卷对齐 → 提纲 → 观察清单 → 日程 → 发放" />
       {msg.ok && <div className="sub ok-msg mb8" role="status">{msg.ok}</div>}
       {msg.err && <div className="err sub mb8" role="alert">{msg.err}</div>}
       <Workbench title={BENCHES.survey.title} tabs={benchTabs("survey", render)} at={OLD_TAB[params.get("tab")] || "survey"}
