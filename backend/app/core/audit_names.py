@@ -63,7 +63,7 @@ NAMES: dict[str, str] = {
     "client_file.export": "对客文件外发登记", "client_file.import": "导入对客文件修改或批注",
     "change_order.create": "发起变更单", "plan.manday": "确认人日", "plan.adjust": "调整计划", "plan.meeting": "调整客户会议",
     "project.handover": "团队转交",
-    "plan.gate_due": "约定签回日期", "plan.gate_refused": "登记拒签", "change_order.decide": "变更单决定", "change_order.export": "导出变更单", "change_order.writeback": "变更回写全景",
+    "plan.gate_due": "约定签回日期", "plan.gate_refused": "登记拒签", "change_order.decide": "变更单决定", "change_order.export": "导出变更单", "change_order.writeback": "变更回写全景", "change_order.ripple": "范围变更拉回需更新",
     "chat.landing": "对话落地为任务",
     "closeout.acceptance": "结项验收",
     "closeout.revisit": "客户回访",

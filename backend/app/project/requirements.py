@@ -33,7 +33,7 @@ from ..core import allowed, audit
 from ..core.db import utcnow
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
 from ..services import guard
-from . import bulk, change_ledger, comments, confirmations, customizations, loops
+from . import bulk, change_ledger, comments, confirmations, customizations, loops, scope_ripple
 from ..core.errors import ServiceError
 
 STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
@@ -185,8 +185,9 @@ def baseline(db: Session, project: Project) -> int:
 
 def _apply(db: Session, user: User, project: Project, o: ChangeOrder) -> None:
     """生效：范围类转定制项；带工期周数的累加总周数（A81）；工期、交付件影响回写全景（A227）；
-    正式变更签回或回写了全景的升范围基线。"""
+    正式变更签回或回写了全景的升范围基线。A248：范围类纳入先沿依赖把下游已定稿件拉回“需更新”（scope_ripple）。"""
     if o.kind in CUSTOMIZE_KINDS:
+        scope_ripple.on_accept(db, project, o)
         o.customization_id = _to_customization(db, user, project, o).id
     keys = change_ledger.writeback(db, user, project, o)
     if o.verdict == "formal" or keys:
