@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
+import EvidenceMap from "../components/EvidenceMap.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import QuestionnaireEditor from "../components/QuestionnaireEditor.jsx";
 import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
@@ -377,8 +378,9 @@ function OfflinePack({ code, strict }) {
   );
 }
 
-// 现场访谈 › 准备。issue 1528 第 7 条：换工作台外壳，页签按 v7 调研准备（部门分工矩阵 / 问卷 / 访谈提纲 / 观察清单 / 发放）；
-// 旧四页签与页头离线包搬入：日程 = 部门分工矩阵，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
+// 现场访谈 › 准备。issue 1528 第 7 条：换工作台外壳，页签按 v7 调研准备（信息源地图 / 问卷 / 访谈提纲 / 观察清单 / 发放）；
+// issue 1514：首页签为信息源地图（满宽矩阵，总成 v3.5 5.12.2），访谈日程暂在其下，日程页签另由 A242 搬；
+// 旧四页签与页头离线包搬入：日程 = 信息源地图页签，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
 // 老链接 ?tab=survey / outline / obsl / sched / pack 仍直达对应页签；不带 ?tab 停在问卷（访谈前先对齐问卷）。
 const OLD_TAB = { survey: "survey", outline: "outline", obsl: "observe", observe: "observe", sched: "matrix", matrix: "matrix", pack: "send", send: "send" };
 
@@ -400,6 +402,8 @@ export function PrepPage({ code }) {
   const render = (k) => {
     if (k === "matrix") return (
       <>
+        <EvidenceMap code={p.code} base={b} />
+        <h2 className="h2 mt12">访谈日程</h2>
         <InterviewPlan code={p.code} view="schedule" />
         <div className="row mt8">
           <RelLink to={`${b}/plan`}>交付管理 › 计划（拉长访谈周期、影响客户会议）</RelLink>

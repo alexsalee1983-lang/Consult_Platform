@@ -555,6 +555,11 @@ export const api = {
   surveyQRemove: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/q/items/${id}/remove`, { method: "POST", body: JSON.stringify(body) }),
   surveyQIssue: (code, dept, kind) => download(`/api/projects/${encodeURIComponent(code)}/survey/q/issue.xlsx?dept=${encodeURIComponent(dept)}&kind=${kind}`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
+  prepMap: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map`),   // 六期 E5 信息源地图
+  prepMapNa: (code, control, reason) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na`, { method: "POST", body: JSON.stringify({ control, reason }) }),
+  prepMapNaUndo: (code, control) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na/restore`, { method: "POST", body: JSON.stringify({ control }) }),
   // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
   interviewOutline: (code, extra = []) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),

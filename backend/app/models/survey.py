@@ -139,7 +139,7 @@ class SurveyPrepItem(Base):
     prefill: Mapped[str] = mapped_column(Text, server_default="")              # 预填值（答案池已有的）
     prefill_source: Mapped[str] = mapped_column(String(64), server_default="")
     delete_reason: Mapped[str] = mapped_column(String(200), server_default="")
-    # 六期 A241（迁移 0112）：问卷页内增删改与增量补发，规则见 app/project/survey_qedit.py
+    # 六期 A241（迁移 0113）：问卷页内增删改与增量补发，规则见 app/project/survey_qedit.py
     options: Mapped[list | None] = mapped_column(JSON, nullable=True)          # [{"key","text","level"}]；空 = 用题库
     role: Mapped[str] = mapped_column(String(32), server_default="")            # 建议填写角色
     skip_if: Mapped[str] = mapped_column(String(200), server_default="")        # 跳题条件
@@ -172,7 +172,7 @@ class SurveyPrepChange(Base):
 
 
 class SurveyQIssue(Base):
-    """六期 A241：按部门的问卷发放记录（迁移 0112）。v1 全量，之后每次改动只增量补发（kind delta，codes 只含改动的题）。
+    """六期 A241：按部门的问卷发放记录（迁移 0113）。v1 全量，之后每次改动只增量补发（kind delta，codes 只含改动的题）。
 
     只存版本、题号清单与文件哈希，不存文件正文和答案；项目删除时随调研数据一并删除。
     """
