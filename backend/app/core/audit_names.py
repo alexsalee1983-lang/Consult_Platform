@@ -31,6 +31,7 @@ RESULTS: list[tuple[str, str, str]] = [
     ("selected", "已选定", "muted"), ("stored", "已保存", "muted"), ("rewritten", "已重写", "muted"),
     ("paused", "已暂停", "muted"), ("drafted", "已起草", "muted"),
     ("archived", "已归档", "muted"), ("merged", "已合并", "muted"),
+    ("routed", "已转模板候选", "muted"),   # 六期 A219：投料箱识别为公司模板，转新版候选
 ]
 
 # 详情里常见的键名（详情只有元数据：长度、哈希、类别、编号）
