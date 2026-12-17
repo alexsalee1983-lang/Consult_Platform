@@ -118,3 +118,41 @@ test("没有部门、没有控制项时给空态，接口失败给重试", async
   c = await render();
   expect(btn(c, "重试")).toBeTruthy();
 });
+
+// 六期 A250（总成 2.7 做法 2、5）：标不适用 / 恢复适用乐观更新，失败回滚并提示；超过 100 行的矩阵只渲染可见行
+test("标不适用：本地先变（提交未返回时已显示理由），失败回滚并提示“没保存上 · 原因”", async () => {
+  stub.prepMap = async () => MAP;
+  stub.prepMapNa = () => new Promise(() => {});
+  const c = await render();
+  await click(btn(c, "标不适用"));
+  const ta = c.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "客户本期无该场景");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { ta.form.requestSubmit(); });
+  expect(c.textContent).toContain("不适用：客户本期无该场景");
+  act(() => root.unmount()); el.remove();
+  stub.prepMapNa = async () => { throw Object.assign(new Error("别人刚改过"), { status: 409 }); };
+  const c2 = await render();
+  await click(btn(c2, "标不适用"));
+  const ta2 = c2.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta2, "客户本期无该场景");
+    ta2.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { ta2.form.requestSubmit(); });
+  await tick();
+  expect(c2.textContent).not.toContain("不适用：客户本期无该场景");
+  expect(c2.querySelector("[role=alert]").textContent).toBe("没保存上 · 别人刚改过");
+});
+
+test("长矩阵虚拟化：300 个控制项只渲染可见窗口，上下用占位行撑高", async () => {
+  const rows = Array.from({ length: 300 }, (_, i) => ({ ...MAP.rows[1], control: `C-${i}` }));
+  stub.prepMap = async () => ({ ...MAP, rows, summary: { ...MAP.summary, rows: 300 } });
+  const c = await render();
+  const real = c.querySelectorAll("tbody tr:not([aria-hidden])");
+  expect(real.length).toBeGreaterThan(0);
+  expect(real.length).toBeLessThan(60);
+  expect(c.querySelector("tbody tr[aria-hidden]")).toBeTruthy();
+});

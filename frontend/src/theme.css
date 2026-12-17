@@ -933,3 +933,6 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .mx-way { display: block; color: var(--tx); letter-spacing: .1em; }
 .mx-warn { color: var(--crim); }
 .mx-why { width: 100%; min-height: 48px; margin: var(--sp-1) 0; background: var(--s2); color: var(--tx); border: 1px solid var(--ln2); border-radius: var(--r-1); font: inherit; font-size: var(--fs-5); }
+/* 六期 A250 长列表虚拟化（speed.js useVirtual）：容器限高自身滚动，上下占位行撑出滚动高度 */
+[data-vbox] { max-height: var(--vbox); overflow-y: auto; }
+.vpad { height: var(--vpad); padding: 0; border: 0; }

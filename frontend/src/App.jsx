@@ -16,6 +16,7 @@ import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
+import { usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
@@ -75,6 +76,7 @@ const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">
 function Shell() {
   const { pathname } = useLocation();
   useHashScroll();
+  usePageTiming(pathname);   // 六期 A250：页面切换耗时埋点（只记页面与耗时）
   return (
     <RequireAuth>
       <div className="layout">
