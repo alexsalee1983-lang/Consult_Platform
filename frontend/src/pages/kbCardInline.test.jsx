@@ -150,3 +150,38 @@ test("抽检批次：全部是 Agent 建议通过的，一键批完回我的任�
   await tick();
   expect(c.textContent).toContain("我的任务页 已收 1 张");
 });
+
+const DUAL = { conflict: true, checks_diff: ["no_addition"],
+  first: { model: "模型甲", family: "A", passed: true, conclusion: "通过" },
+  second: { model: "模型乙", family: "B", passed: false, conclusion: "存疑" } };
+const dualVersion = { id: 7, doc_id: "KB-BANK-A-001", version: 2, title: "值班交接", status: "in_review", summary: "交接要点",
+  body: "正文", reviews: [{ review_role: "agent", decision: "flag", findings: { dual: DUAL } }] };
+
+test("裁决视图：两家模型意见并排，选一方 + 理由；以存疑一方为准即退回，办完回我的任务", async () => {
+  roles = ["knowledge_expert"];
+  stub.kbVersion = vi.fn(async () => dualVersion);
+  stub.kbReview = vi.fn(async () => ({}));
+  const c = await render("/kb/card/arbitrate?ref=7");
+  expect(stub.kbVersion).toHaveBeenCalledWith("7");
+  expect(c.querySelector('[aria-label="甲方意见"]').textContent).toContain("模型甲");
+  expect(c.querySelector('[aria-label="乙方意见"]').textContent).toContain("存疑");
+  expect(c.textContent).toContain("分歧在：不添加要求");
+  expect(btn(c, "先选").disabled).toBe(true);
+  await act(async () => btn(c, "以乙方为准").click());
+  const ta = c.querySelector('[aria-label="裁决理由"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "确实添加了要求");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => btn(c, "裁决：退回").click());
+  await tick();
+  expect(stub.kbReview).toHaveBeenCalledWith(7, "content", "reject", "裁决：以乙方为准。确实添加了要求");
+  expect(c.textContent).toContain("我的任务页");
+});
+
+test("裁决视图：已不冲突（或已处理）显示空态", async () => {
+  roles = ["knowledge_expert"];
+  stub.kbVersion = vi.fn(async () => ({ ...dualVersion, status: "published" }));
+  const c = await render("/kb/card/arbitrate?ref=7");
+  expect(c.textContent).toContain("这张裁决卡已处理");
+});

@@ -7,7 +7,7 @@ import { Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
 import PoolEntry from "./PoolEntry.jsx";
 import { Group } from "./SourceConfirm.jsx";
-import { Findings, ReviewActions, SampleActions } from "../pages/KbReview.jsx";
+import { CHECK_LABEL, Findings, ReviewActions, SampleActions } from "../pages/KbReview.jsx";
 
 // 加载、出错、空三态；load 变了就重取
 function useLoad(load) {
@@ -171,6 +171,71 @@ function AgreeAgent({ rows, onDone }) {
       <span className="sub">只批 Agent 建议通过的；其余逐条看</span>
       {error && <span className="err" role="alert">{error}</span>}
     </div>
+  );
+}
+
+// 裁决视图（总成 6.0 第 5 条，六期 G3）：两家模型结论冲突时，两方意见并排，选一个 + 一句理由。
+// 以“通过”一方为准 = 采纳发布；以“存疑”一方为准 = 退回。理由只进审核记录（审计记哈希）。
+export function dualOf(v) {
+  for (const r of [...(v?.reviews || [])].reverse()) {
+    const d = r.findings?.dual;
+    if (d?.conflict) return d;
+  }
+  return null;
+}
+
+function Side({ s, name, picked, onPick }) {
+  return (
+    <section className="pnl pad col g6" aria-label={`${name}意见`}>
+      <div className="sb"><span className="cap">{name} · {s.model || "模型"}{s.family ? `（${s.family}）` : ""}</span>
+        <span className={`u-chip ${s.passed ? "c-g" : "c-a"}`}>{s.passed ? "通过" : "存疑"}</span></div>
+      {s.conclusion && <div className="sub">结论：{s.conclusion}</div>}
+      <button type="button" className={`u-btn sm${picked ? " on" : ""}`} aria-pressed={picked} onClick={onPick}>以{name}为准</button>
+    </section>
+  );
+}
+
+export function ArbitrateView({ refId, onAllDone }) {
+  const load = useCallback(() => api.kbVersion(refId), [refId]);
+  const { data, error, run } = useLoad(load);
+  const [pick, setPick] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (error) return <Fail error={error} onRetry={run} />;
+  if (data === null) return <Loading />;
+  const d = dualOf(data);
+  if (!d || data.status !== "in_review") return <EmptyState title="这张裁决卡已处理或已不在待办里">回我的任务看其他待办。</EmptyState>;
+  const sides = [["first", "甲方"], ["second", "乙方"]];
+  async function submit() {
+    setBusy(true);
+    setErr("");
+    try {
+      await api.kbReview(data.id, "content", d[pick].passed ? "approve" : "reject", `裁决：以${pick === "first" ? "甲方" : "乙方"}为准。${reason.trim()}`);
+      onAllDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="pnl pad g8" aria-label="裁决视图">
+      <div className="sb"><h2 className="h2">{data.title}</h2><span className="mono sub">{data.doc_id} v{data.version}</span></div>
+      {data.summary && <div>{data.summary}</div>}
+      <Source v={data} />
+      {data.body && <details><summary className="sub">看正文</summary><pre className="inp">{data.body}</pre></details>}
+      <div className="grid2">
+        {sides.map(([k, name]) => <Side key={k} s={d[k] || {}} name={name} picked={pick === k} onPick={() => setPick(k)} />)}
+      </div>
+      {d.checks_diff?.length > 0 && <div className="sub">分歧在：{d.checks_diff.map((k) => CHECK_LABEL[k] || k).join("、")}</div>}
+      <textarea className="inp" rows={2} maxLength={500} aria-label="裁决理由" value={reason}
+        placeholder="一句理由（必填，勿写客户原文）" onChange={(e) => setReason(e.target.value)} />
+      <div className="row g6">
+        <button type="button" className="u-btn pri sm" disabled={busy || !pick || reason.trim().length < 2} onClick={submit}>
+          {!pick ? "先选以哪一方为准" : d[pick].passed ? "裁决：采纳发布" : "裁决：退回"}</button>
+      </div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </section>
   );
 }
 
