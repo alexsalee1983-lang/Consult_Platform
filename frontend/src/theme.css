@@ -903,6 +903,12 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
 .bd-a .kpi-v { color: var(--amber); }
 .w-spark { width: 110px; }
+/* 六期 A217 进度泳道：实条为当前计划，虚框为基线（基线虚影），竖线为今天 */
+svg.lanes { display: block; width: 100%; height: auto; }
+.lane-cur { fill: var(--cyan); }
+.lane-base { fill: none; stroke: var(--tx3); stroke-dasharray: 4 3; }
+.lane-today { stroke: var(--amber); stroke-width: 1.5; }
+.lane-tx { fill: var(--tx2); font-size: var(--fs-6); }
 /* issue 1528（A229）：工作台外壳——三栏 目录 / 编辑区 / 审阅；来源色带青 = 上游，需更新琥珀 = 要你动手 */
 .wb-body { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px; gap: var(--sp-3); align-items: start; margin-top: var(--sp-2); }
 .wb-p { padding: var(--sp-1) var(--sp-2); border-left: 3px solid transparent; line-height: 1.8; }

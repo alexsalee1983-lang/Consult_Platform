@@ -12,8 +12,8 @@
 到期（承诺日已到）仍是未提供或被拦截退回的项，worker 每日扫描（scan_chases）或成员手动（start_chase）
 排后台任务，由咨询协调 Agent（经 agents/call.py）拟催收函；Agent 不可用、输出触发机密级检测时回落程序模板。
 收件人取已确认的启动会回流 C 日常接口人（岗位），没有时写“贵方接口人”。项目成员审一下“一键发接口人”只把催收函
-标为待发——平台不外发，由顾问经公司渠道发出。同一项目有未审完的催收函不重复拟；发出后 CHASE_INTERVAL_DAYS 天内
-不再自动拟。审计只记编号与数量，不记正文和接口人。
+标为待发——平台不外发，由顾问经公司渠道发出。同一项目有未审完的催收函不重复拟；发出后 N 天内不再自动拟
+（N = 交付规则“回收催办”，缺省 CHASE_INTERVAL_DAYS，#1525）。审计只记编号与数量，不记正文和接口人。
 
 第三段：自评进答案池利旧 E3 自评包导入（selfeval.import_answers，A104 授权关口已在其中）。资料入库后排后台任务，
 调研访谈 Agent（经 agents/call.py）按最近一次调研包的封闭题读这份资料，只给资料明确写到的题的选项键；
@@ -39,7 +39,7 @@ from ..core.permissions import membership
 from ..models import (Evidence, MaterialChase, MaterialReceipt, Meeting, MeetingItem, Project, SurveyAnswer, SurveyPack,
                       SurveyQuestion, User)
 from ..models.material import CHASE_STATUS, MATERIAL_STATUS
-from ..services import gateway, guard, jobs
+from ..services import gateway, guard, jobs, rule_set
 from . import evidence, survey
 from ..core.errors import ServiceError
 
@@ -48,7 +48,7 @@ _CODE = re.compile(r"M-[0-9A-Z]{2,8}", re.IGNORECASE)
 _STRIP = re.compile(r"[\s\W_]+", re.UNICODE)
 CHASE_OPEN = ("missing", "blocked")          # 到期仍是这两种状态才催
 CHASE_JOB = "project.material_chase"
-CHASE_INTERVAL_DAYS = 3                      # 发出后几天内不再自动拟
+CHASE_INTERVAL_DAYS = 3                      # 发出后几天内不再自动拟（缺省；生效值读交付规则）
 AGENT = "consult-coordinator"
 DEFAULT_RECIPIENT = "贵方接口人"
 CHASE_TASK = """
@@ -419,6 +419,7 @@ def send_chase(db: Session, user: User, project: Project, chase_id: int, body: s
 def scan_chases(db: Session, today: date | None = None) -> list[str]:
     """worker 每日：到期项自动排催收函起草（可重复执行）。返回排了的项目编号。"""
     today = today or date.today()
+    interval = rule_set.delivery_value(rule_set.CHASE_INTERVAL_KEY, db)
     made: list[str] = []
     pids = set(db.scalars(select(MaterialReceipt.project_id).where(MaterialReceipt.due_on.is_not(None),
                                                                    MaterialReceipt.due_on <= today,
@@ -430,7 +431,7 @@ def scan_chases(db: Session, today: date | None = None) -> list[str]:
         last = db.scalar(select(MaterialChase).where(MaterialChase.project_id == pid)
                          .order_by(MaterialChase.id.desc()).limit(1))
         if last is not None and (last.status != "ready" or (last.sent_at is not None and
-                                 last.sent_at.date() > today - timedelta(days=CHASE_INTERVAL_DAYS))):
+                                 last.sent_at.date() > today - timedelta(days=interval))):
             continue
         try:
             _, new = start_chase(db, "platform", project, today, source="auto")

@@ -671,6 +671,8 @@ export const api = {
     return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
   },
   deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
+  templateUpdates: (code) => request(`/api/projects/${encodeURIComponent(code)}/templates/updates`),   // A213 有新版角标
+  rebaseTemplate: (code, dcode = "") => request(`/api/projects/${encodeURIComponent(code)}/templates/rebase`, { method: "POST", body: JSON.stringify({ code: dcode }) }),
   saveClientFormat: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/client-template/format`, { method: "PUT", body: JSON.stringify(body) }),   // issue 1372 / 1373：交付语言、联合署名、术语映射
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();
@@ -1118,6 +1120,10 @@ export const api = {
   // issue 1229：人日、调整计划、客户侧安排、D4/D5 约定签回日期与拒签
   planVersions: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`),
   adjustPlan: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`, { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A217：驾驶舱 › 进度泳道 › 调整计划四步向导（基线虚影、可能延期预警、两方案与影响预览、确认）
+  planAdjust: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust`),
+  planAdjustPreview: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust/preview`, { method: "POST", body: JSON.stringify(body) }),
+  planAdjustConfirm: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/adjust/confirm`, { method: "POST", body: JSON.stringify(body) }),
   clientSchedule: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule`),
   applyClientSuggestion: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule/apply-suggestion`, { method: "POST" }),   // issue 1372 / 1373
   setSignoff: (code, dcode, body) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}`, { method: "POST", body: JSON.stringify(body) }),

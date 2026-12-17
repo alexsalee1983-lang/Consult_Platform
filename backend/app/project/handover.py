@@ -18,7 +18,7 @@ from ..core.db import utcnow
 from ..core.permissions import membership
 from ..models import Confirmation, Deliverable, Handover, Project, User
 from ..services import gateway, guard
-from . import plan_mandays
+from . import member_events, plan_mandays
 from .plan_mandays import PlanError
 
 AGENT = "report-writer"
@@ -118,6 +118,7 @@ def confirm(db: Session, user: User, p: Project, hid: int, summary: str | None) 
     for d in ds:
         d.updated_by = h.to_user
     h.todos, h.deliverables, h.status, h.done_at = len(cards), len(ds), "done", utcnow()
+    member_events.record(db, p, h.from_user, member_events.HANDOVER, user.username, to_user=h.to_user)   # A225
     audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, op="confirm",
                  handover=h.id, todos=len(cards), deliverables=len(ds), length=len(h.summary))
     db.commit()
