@@ -21,4 +21,6 @@ def test_g20_knowledge_side_rewritten() -> None:
     assert "kb-reviewer.md" in text
     assert "知识采集" in text and "知识审核" in text
     assert "知识库建设 Agent ──▶ 脱敏审查 Agent" not in text
-    assert "sanitizer.md" not in text
+    assert "名册外保留：脱敏审查（sanitizer.md）" in text
+    assert "去标识工具内的模型复查" in text and "不计入名册" in text
+    assert "| 2 | 脱敏审查 |" not in text
