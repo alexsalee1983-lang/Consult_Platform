@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { LoadFail, Loading } from "./common.jsx";
+import ImportPanel from "./ImportPanel.jsx";
 import { StatusChip } from "./kit.jsx";
 
 // 六期 #1232（收口 #1204 A108）：现场访谈 › 回收 › 资料 的导入栏。
@@ -216,11 +217,6 @@ export default function MaterialImport({ code, onChange }) {
     setBusy(true); setErr("");
     try { await fn(); onChange?.(); } catch (e) { setErr(typeof e.message === "string" ? e.message : "操作失败"); } finally { setBusy(false); }
   };
-  const pick = (files) => run(async () => {
-    if (!files?.length) return;
-    const r = await api.materialsIntake(code, Array.from(files));
-    setResults(r.results); setV(r.ledger);
-  });
   const chase = () => run(async () => { await api.chaseMaterials(code); load(); });
   return (
     <section className="pnl pad mb8" aria-label="资料回流">
@@ -235,10 +231,11 @@ export default function MaterialImport({ code, onChange }) {
       </div>
       {v.refusal && <div className="mt6" role="note"><StatusChip tone="warn">{v.refusal}</StatusChip></div>}
       {open && !v.refusal && (
-        <label className={`drop mt8${busy ? " busy" : ""}`} aria-label="拖入回收资料">
-          <span>拖入或点击选择文件（可多选，可把文件夹里的文件一起拖入，含离线包回填的 Word / Excel）· 先过机密级检测，按隐藏编号或文件名挂资料清单项；压缩包请先解压</span>
-          <input type="file" multiple aria-label="选择回收资料" disabled={busy} onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
-        </label>
+        <div className="mt8" aria-label="回收投放区">
+          {/* 六期 A210：投放区与页头“导入”共用同一个导入面板；无编号的选“资料”后归入资料台账 */}
+          <ImportPanel code={code} disabled={busy} onChanged={onChange}
+            onIntake={(r) => { setResults(r.results); setV(r.ledger); }} />
+        </div>
       )}
       {err && <div className="err mt6" role="alert">{err}</div>}
       {results && <ImportResults results={results} />}

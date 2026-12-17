@@ -136,7 +136,7 @@ def build(kind: str, pack: str, project_label: str, items: list[Item], due: str 
         prog.write_formula(n, 4, f'=COUNTIFS({req},"是",{ans},"")', None, sum(1 for it in rows if it.required))
 
     meta = wb.add_worksheet(META)
-    meta.write_row(0, 0, ["类型", kind, "包号", pack, "校验码", items_hash(items[:MAX_ITEMS])])
+    meta.write_row(0, 0, ["类型", kind, "包号", pack, "校验码", items_hash(items[:MAX_ITEMS]), "项目", project_label])
     meta.hide()
     wb.close()
     return buf.getvalue()

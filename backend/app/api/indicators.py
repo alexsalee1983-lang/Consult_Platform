@@ -1,5 +1,6 @@
 """指标看板 v1（三期 F2①）：GET /api/indicators?days=30，只给业务负责人（其他角色 403）。
 四期 F5：GET /api/projects/{code}/automation?days=7 自动化账本，项目成员可看。
+六期 A221：agent_results 按 Agent 列近 7 天运行结果（平台管理不设 Agent 页签）。
 五期 A65：两处都带 cards（每类卡片的待处理、卡门禁、已处理、推翻、自动确认、抽检），口径见 app/project/card_model.py。
 
 只返回数字和口径，不返回项目代号、标题和正文；口径见 app/services/indicators.py。
@@ -34,7 +35,9 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
                            "spot": automation_ledger.adaptive_spot_rate(db, _base_rate())},
             "cards": card_model.stats(db, practice.real_ids(db)),   # #1251 练习项目不计入   # 五期 A65：与全景同一口径
             "sign_calibration": sign_calibration.metrics(db, start, end),         # 六期 B73：签字交付件校准一致率
-            "kb_board": indicators.kb_board(db, start, end),                      # 六期 A131：知识格八项里看板侧的数
+            "kb_board": indicators.kb_board(db, start, end),
+            # 六期 A221：Agent 运行结果固定近 7 天（v7 演示），不随时间窗变
+            "agent_results": {"days": 7, "rows": indicators.agent_results(db, end - timedelta(days=7), end)},                      # 六期 A131：知识格八项里看板侧的数
             # 六期 A143 一屏经营盘：北极星与上一个同长时间窗比；自动化“谁在做”只要计数，不出条目
             "prev_qualified": indicators.qualified_count(db, start - (end - start), start),
             "ledger": {k: v for k, v in automation_ledger.ledger(db, start, end).items() if k != "entries"}}
