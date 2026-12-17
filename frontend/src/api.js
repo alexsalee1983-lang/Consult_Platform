@@ -1055,6 +1055,18 @@ export const api = {
   tradeoffChoose: (code, id, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A244 取舍决策卡：联动预览（将重写的目标方案章节、路线图任务数、进附录的未选项）；五项行内改；建议项 + 理由；须谁定
+  tradeoffPreview: (code, id, choice) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/preview?choice=${encodeURIComponent(choice)}`),
+  tradeoffOption: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/option`,
+      { method: "POST", body: JSON.stringify(body) }),
+  tradeoffRecommend: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/recommend`,
+      { method: "POST", body: JSON.stringify(body) }),
+  tradeoffDecider: (code, id, decider) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/decider`,
+      { method: "POST", body: JSON.stringify({ decider }) }),
   // 六期 A116 制度包清单（#1196 接上前端）：来源/状态/批注数/四件套、从制度库加、删要理由、改名、标注、导入客户批注 Word、冲突批注人定
   policyPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack`),
   policyPackAdd: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack/add`,
