@@ -77,7 +77,7 @@ function Flow({ f }) {
     <section className="pnl pad" aria-label="缺口流向">
       <b>缺口去哪了</b> <span className="sub">— 多数自动补，琥珀色才要人</span>
       <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
-        className="svg-fluid">
+        className="ch-main">
         <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
         <path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" strokeOpacity=".35" strokeWidth="20" fill="none" />
         <path d="M420,60 L480,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="16" fill="none" />
@@ -124,7 +124,7 @@ function Trend({ trend }) {
     <section className="pnl pad" aria-label="可写率趋势">
       <b>可写率</b> <span className="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 {g.target}%{trend?.eta ? `，预计 ${trend.eta} 达标` : ""}</span>
       {g.last ? (
-        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="svg-fluid">
+        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="ch-main">
           <line x1="20" y1={g.targetY} x2="430" y2={g.targetY} stroke="var(--tx3)" strokeDasharray="3 4" />
           <text x="330" y={g.targetY - 6} fill="var(--tx3)" fontSize="12">验收线 {g.target}%</text>
           <polyline points={g.solid} fill="none" stroke="var(--cyan)" strokeWidth="2.5" />

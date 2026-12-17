@@ -9,6 +9,7 @@ import { useAuth } from "../auth.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
 import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
+import { CHART_H } from "../components/charts.jsx";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
 // 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
@@ -46,7 +47,7 @@ function Ring({ label, rate, sub }) {
   const [len, circ] = ringDash(rate, 16);
   return (
     <div className="row">
-      <svg width="40" height="40" viewBox="0 0 40 40" role="img" aria-label={`${label} ${rate}%`}>
+      <svg width={CHART_H.card} height={CHART_H.card} viewBox="0 0 40 40" role="img" aria-label={`${label} ${rate}%`}>
         <circle cx="20" cy="20" r="16" fill="none" stroke="var(--ln)" strokeWidth="5" />
         <circle cx="20" cy="20" r="16" fill="none" stroke="var(--cyan)" strokeWidth="5" strokeDasharray={`${len} ${circ}`} transform="rotate(-90 20 20)" />
       </svg>
@@ -96,8 +97,8 @@ function Side({ data }) {
       )}
       <section className="pnl pad" aria-label="90 天增长">
         <div className="cap">90 天增长 — 条目累计</div>
-        <svg width="100%" height="60" viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
-          <polyline points={linePoints(data.growth, 200, 46)} fill="none" stroke="var(--cyan)" strokeWidth="2" />
+        <svg width="100%" height={CHART_H.card} viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
+          <polyline points={linePoints(data.growth, 200, 46)} fill="none" stroke="var(--cyan)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="sb sub"><span>{data.growth[0]?.date.slice(5)}</span><span>{last?.date.slice(5)} · {last?.n} 条</span></div>
       </section>

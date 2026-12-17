@@ -11,7 +11,7 @@ function Heat({ rows }) {
   const cols = Math.max(1, ...rows.map((r) => r.cells.length));
   const w = LEFT + cols * (CELL + GAP), h = rows.length * (CELL + GAP);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="交付件 × 章节热力格" className="mt8">
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="交付件 × 章节热力格" className="mt8 ch-main">
       {rows.map((r, i) => (
         <g key={r.deliv}>
           <text x="0" y={i * (CELL + GAP) + CELL - 2} fill="var(--tx2)" fontSize="9">{r.name}</text>

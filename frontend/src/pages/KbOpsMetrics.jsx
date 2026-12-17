@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { Ring, Spark } from "../components/charts.jsx";
+import { CHART_H, Ring, Spark } from "../components/charts.jsx";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 
@@ -37,7 +37,7 @@ function Metric({ cap, value, sub, values }) {
     <div className="pnl pad g4">
       <div className="cap">{cap}</div>
       <div className="kpi-v">{value}</div>
-      {values?.length ? <Spark values={values} h={36} label={`${cap}走势`} /> : null}
+      {values?.length ? <Spark values={values} h={36} tier="card" label={`${cap}走势`} /> : null}
       <div className="sub">{sub}</div>
     </div>
   );
@@ -53,7 +53,7 @@ function Renew({ r }) {
     <section className="pnl pad" aria-label="到期复核">
       <h2 className="h2">到期：自动续期 {r.renewed} · 待复核 {r.flagged}</h2>
       <div className="row mt6">
-        <Ring parts={parts} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期处理构成" />
+        <Ring parts={parts} size={CHART_H.main} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期处理构成" />
         <div className="sub">
           {r.handled ? (
             <>近 {r.days} 天到期 {r.handled} 条：Agent 比对近期签字改动与顾问反馈，无异常自动续期 <b>{r.renewed}</b>
