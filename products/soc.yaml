@@ -442,15 +442,15 @@ file_baselines:
 
 # 五期 B54 产品视图（docs/知识中心整体架构.md 3.6）：从统一本体（knowledge/controls/v0.yaml + domains_v1.yaml）选控制项，
 # 不复制本体。include 按本体 product 整组选入，controls 逐项覆盖或跨产品选；required 必填、weight 聚合权重、
-# checkpoints 所选检查点（缺省全选）、tools 要哪几类判断工具（题库/评分锚定/发现初判/整改建议模板/基准数据）、
+# checkpoints 所选检查点（缺省全选）、tools 要哪几类判断工具（题库/发现初判/整改建议模板/基准数据）、rubric 要不要检查点下评分标准节点（六期 O4）、
 # practice 要不要公司实践。必填与深度为起草建议，待专家复核。
 view:
   view_kind: 能力   # 六期 O5（总成 6.9 第 2 条）：热力与可写率按能力视角展开
   include: [SOC]
-  defaults: {required: true, weight: 1, tools: [题库, 评分锚定, 发现初判, 整改建议模板]}
+  defaults: {required: true, weight: 1, tools: [题库, 发现初判, 整改建议模板], rubric: true}
   controls:
   - {id: SOC.PRC.01, weight: 2, practice: true}
   - {id: SOC.TEC.01, weight: 2, practice: true}
-  - {id: SOC.MET.01, tools: [题库, 评分锚定, 发现初判, 整改建议模板, 基准数据]}
-  - {id: SOC.MET.05, required: false, tools: [基准数据]}
-  - {id: IRE.GOV.03, required: false, tools: [题库, 评分锚定]}
+  - {id: SOC.MET.01, tools: [题库, 发现初判, 整改建议模板, 基准数据]}
+  - {id: SOC.MET.05, required: false, tools: [基准数据], rubric: false}
+  - {id: IRE.GOV.03, required: false, tools: [题库]}
