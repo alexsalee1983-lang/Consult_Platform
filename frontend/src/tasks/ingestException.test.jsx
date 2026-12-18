@@ -40,6 +40,7 @@ const ROWS = { items: [
   { kind: "verify_failed", label: "核验失败", doc_id: "KB-L-0001", version: 2, version_id: 41, batch: "G-ab12" },
   { kind: "rolled_back", label: "整批撤回", doc_id: "KB-L-0002", version: 1, version_id: 42, batch: "G-cd34" },
   { kind: "batch_rejected", label: "整批拒收", batch: "G-ef56", at: "2026-12-11T02:00:00" },
+  { kind: "expire_flag", label: "到期异常", doc_id: "KB-L-0003", version: 4, version_id: 43, batch: "", tab: "sample" },
 ] };
 
 test("点卡打开抽屉，列出例外类别、条目和批次，条目链到审批队列", async () => {
@@ -56,6 +57,8 @@ test("点卡打开抽屉，列出例外类别、条目和批次，条目链到�
   expect(dlg.textContent).toContain("G-ef56");
   const hrefs = [...dlg.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   expect(hrefs).toContain("/kb/card/version?version=41");
+  expect(dlg.textContent).toContain("到期异常");                     // #1586 总成 6.7：依据层到期异常直达抽检页签
+  expect(hrefs).toContain("/kb/card/version?tab=sample&version=43");
 });
 
 test("读取失败在抽屉里报错", async () => {

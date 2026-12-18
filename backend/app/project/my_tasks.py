@@ -768,7 +768,12 @@ def published_queue(db: Session, state: str) -> list[KbVersion]:
             "single": KbVersion.single_review.is_(True)}[state]
     ids = (select(KbVersion.id).join(KbItem, KbItem.current_version_id == KbVersion.id)
            .where(KbItem.retired.is_(False), cond))
-    return _once(db, ("queue", state), lambda: version_rows(db, ids))  # type: ignore[return-value]
+    if state != "recheck":
+        return _once(db, ("queue", state), lambda: version_rows(db, ids))  # type: ignore[return-value]
+    from ..kb import auto_renew                         # #1586 总成 6.7：依据层到期异常归知识管理员例外清单
+
+    return _once(db, ("queue", state), lambda: [  # type: ignore[return-value]
+        v for v in version_rows(db, ids) if not auto_renew.basis_expiry(v)])
 
 
 def _recheck_queue(db: Session) -> list[KbVersion]:
