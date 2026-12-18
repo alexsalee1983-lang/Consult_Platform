@@ -303,6 +303,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/review-tier"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/review/bulk-pass"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/review/pass"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/finalize"),        # 六期 #1606 定稿按审阅分级
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),

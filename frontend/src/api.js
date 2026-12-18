@@ -298,6 +298,9 @@ export const api = {
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   // 立项与合同要点卡、授权台账、先行启动（四期 A32）
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
+  // 六期 issue 1606 A249：审阅级（签 / 审 / 看 / 免）与按级定稿（签进定稿链、审通过即定稿、看直接定稿、免无定稿）
+  reviewTier: (code, dcode) => request(`${dpath(code, dcode)}/review-tier`),
+  finalize: (code, dcode) => request(`${dpath(code, dcode)}/finalize`, { method: "POST" }),
   // issue 1345（54 v4 f-p-contract）：不一致项逐项定、核对完成并锁定为范围基线
   decideContract: (code, key, choice) => request(`/api/projects/${encodeURIComponent(code)}/intake/decisions`,
     { method: "PUT", body: JSON.stringify({ key, choice }) }),
