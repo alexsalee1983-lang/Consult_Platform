@@ -22,6 +22,12 @@ from app.core.yamlx import yaml_load
 from ..models import KbControl, KbControlCheckpoint, KbControlMapping, KbFramework
 
 RELATIONS = ("等价", "子集", "超集", "交集")
+# 六期 O3（总成 6.9）：视角目录。中枢（控制项 → 检查点）不变，等保 / 行业监管 / 方法参考挂“依据”视角，
+# SOC-CMM 一类成熟度能力项挂“能力”视角（公司自写，只引编号）；六期只做这两个，其他视角不预留。
+VIEW_KINDS = {"依据": "依据视角（等保、行业监管；ISO 27001、CSF 为方法参考 basis=false）", "能力": "能力视角（成熟度能力项）"}
+ITEM_RELATIONS = ("实施", "佐证", "细化", "取代")      # 条目之间（kb_item_relations，O2）
+NODE_KINDS = {"rubric": "评分标准", "evidence": "证据项"}  # 检查点下两类正式节点（kb_checkpoint_nodes，O2）
+REVIEW_PENDING = "待复核"                               # 依据换版后映射的状态
 METHODS = ("examine", "interview", "test")          # SP 800-53A：检查、访谈、测试
 RULE_KEYS = {"industries": "industry", "mlps_levels": "mlps_level", "jurisdictions": "jurisdiction",
              "deployments": "deployment"}
@@ -63,6 +69,8 @@ def _validate_controls(catalog: Mapping[str, Any]) -> set[str]:
 def _validate_mappings(codes: set[str], mappings: Mapping[str, Any]) -> None:
     frameworks = mappings.get("frameworks") or {}
     for code, fw in frameworks.items():   # 六期 B71：scope 只用适用性规则的维度
+        if (fw or {}).get("view_kind", "依据") not in VIEW_KINDS:
+            raise ControlDataError(f"框架 {code} 视角须为 {'/'.join(VIEW_KINDS)}")
         unknown = set((fw or {}).get("scope") or {}) - set(RULE_KEYS)
         if unknown:
             raise ControlDataError(f"框架 {code} 适用范围维度未知：{sorted(unknown)}")
@@ -122,7 +130,8 @@ def import_catalog(db: Session, catalog: Mapping[str, Any],
             fv = str(fw["version"])
             row = db.scalar(select(KbFramework).where(KbFramework.code == code, KbFramework.version == fv))
             if row is None:
-                row = KbFramework(code=code, version=fv, name=fw["name"])
+                row = KbFramework(code=code, version=fv, name=fw["name"], view_kind=fw.get("view_kind", "依据"),
+                                  basis=bool(fw.get("basis", True)))
                 db.add(row)
                 db.flush()
                 added["frameworks"] += 1
@@ -165,23 +174,59 @@ def applies(rule: Mapping[str, Any], context: Mapping[str, Any]) -> bool:
     return True
 
 
+def view_catalog(db: Session) -> list[dict[str, Any]]:
+    """O3：视角目录——按视角列现行框架（编号、版本、是否依据、映射条数）。"""
+    from sqlalchemy import func
+
+    counts = dict(db.execute(select(KbControlMapping.framework_id, func.count())
+                             .group_by(KbControlMapping.framework_id)).all())
+    rows = db.scalars(select(KbFramework).where(KbFramework.status == "current")
+                      .order_by(KbFramework.view_kind, KbFramework.code)).all()
+    return [{"kind": k, "name": name,
+             "frameworks": [{"code": f.code, "version": f.version, "name": f.name, "basis": f.basis,
+                             "mappings": int(counts.get(f.id, 0))} for f in rows if f.view_kind == k]}
+            for k, name in VIEW_KINDS.items()]
+
+
 def supersede_framework(db: Session, code: str, version: str, *, new_version: str, new_name: str) -> dict[str, Any]:
-    """标准换版：登记新版、旧版标 superseded，返回挂在旧版上的映射与控制项清单（供重新映射）。调用方负责 commit。"""
+    """标准换版：登记新版、旧版标 superseded，返回挂在旧版上的映射（带核对日期）、控制项与受影响条目（O3）。
+    依据框架（basis）换版时，旧版上的映射降“待复核”。调用方负责 commit。"""
     old = db.scalar(select(KbFramework).where(KbFramework.code == code, KbFramework.version == version))
     if old is None or old.status != "current":
         raise ControlDataError(f"{code} {version} 不存在或已不是现行版本")
     new = db.scalar(select(KbFramework).where(KbFramework.code == code, KbFramework.version == new_version))
     if new is None:
-        new = KbFramework(code=code, version=new_version, name=new_name)
+        new = KbFramework(code=code, version=new_version, name=new_name, view_kind=old.view_kind, basis=old.basis)
         db.add(new)
         db.flush()
     old.status = "superseded"
     old.superseded_by_id = new.id
-    rows = db.execute(select(KbControl.code, KbControlMapping.clause, KbControlMapping.relation)
+    rows = db.execute(select(KbControl.code, KbControlMapping)
                       .join(KbControl, KbControl.id == KbControlMapping.control_id)
                       .where(KbControlMapping.framework_id == old.id)
                       .order_by(KbControl.code, KbControlMapping.clause)).all()
+    if old.basis:
+        for _, m in rows:
+            m.status = REVIEW_PENDING
+    ctl_codes = sorted({c for c, _ in rows})
     db.flush()
     return {"framework": f"{code} {version}", "superseded_by": f"{code} {new_version}",
-            "mappings": [{"control": r.code, "clause": r.clause, "relation": r.relation} for r in rows],
-            "controls": sorted({r.code for r in rows})}
+            "mappings": [{"control": c, "clause": m.clause, "relation": m.relation, "status": m.status,
+                          "verified_on": m.verified_on.isoformat() if m.verified_on else None} for c, m in rows],
+            "controls": ctl_codes, "items": affected_items(db, ctl_codes)}
+
+
+def affected_items(db: Session, control_codes: list[str]) -> list[dict[str, Any]]:
+    """O3：挂在这些控制项（或其检查点）上的现行条目。control_ids 存控制项或检查点编号，检查点编号取前三段比对。"""
+    from ..models import KbItem
+
+    wanted = set(control_codes)
+    if not wanted:
+        return []
+    out = []
+    for it in db.scalars(select(KbItem).where(KbItem.retired.is_(False), KbItem.current_version_id.is_not(None))
+                         .order_by(KbItem.doc_id)):
+        hit = sorted({c for c in (it.control_ids or []) if ".".join(str(c).split(".")[:3]) in wanted})
+        if hit:
+            out.append({"doc_id": it.doc_id, "controls": hit})
+    return out
