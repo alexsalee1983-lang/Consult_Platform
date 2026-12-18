@@ -1,12 +1,12 @@
 """六期 A239（issue 1596）：现场调研 › 场次 › 会前 ① 部门问卷汇总切片与场次回收台账切片（总成 v3.5 5.13.3、5.13.5）。
 
-选好场次就定下部门（场次角色按 source_map.role_matches 对全景登记的部门），只读、现算、不调模型、不加表、不写审计：
+场次即 #1585 的现场调研场次（/research/sessions/{mid}），部门取场次登记的 dept；答卷、自评包、资料按 source_map.role_matches 归部门，只读、现算、不调模型、不加表、不写审计：
 - 切片 brief：自评雷达（按控制域，本部门 vs 其他部门均值，等级 / 选项数归一到 0～1）、
   矛盾（同题本部门与其他部门自评等级不一致）、不清楚（答 X 或自评包记下的不清楚题）、
   有证据缺资料（题有可预填资料来源却没收到预填资料，或事实状态为待补证）、陪填（本部门自评包未答题数）。
 - 台账 ledger：资料台账（materials.ledger）中提供方属本部门的条目 + 本部门的自评包回收状态。
 #1585 的要点表、取证矩阵不在这里；回收台账只有一份，这里只按部门过滤，不另存。
-只返回角色、题号、编号，不带受访人姓名。
+只返回角色、题号、编号，不带受访人姓名（场次主持、记录人不回）。
 """
 from __future__ import annotations
 
@@ -19,24 +19,23 @@ from sqlalchemy.orm import Session
 from ..core.errors import ServiceError
 from ..models import Project
 from ..models.survey import SelfEvalPack, SurveyAnswer, SurveyQuestion
-from . import materials, source_map, survey
+from . import materials, research, source_map, survey
 
 SELF = "self_assess"
 SKIP = ("superseded",)
 
 
-def _session(db: Session, project: Project, no: int) -> tuple[dict[str, Any], str, list[str]]:
-    row = source_map._schedule(db, project)
-    sessions = list(row.sessions or []) if row else []
-    if not 1 <= no <= len(sessions):
-        raise ServiceError(404, "场次不存在")
-    s = sessions[no - 1]
-    names = source_map._names(db, project)
-    role = str(s.get("role", ""))
-    dept = next((n for n in names if source_map.role_matches(role, n, names)), "")
+def _session(db: Session, project: Project, mid: int) -> tuple[dict[str, Any], str, list[str]]:
+    """场次就是 #1585 的现场调研场次（Meeting），部门取场次自带的 dept。"""
+    m = research.get_session(db, project, mid)
+    dept = (m.dept or "").strip()
     if not dept:
-        raise ServiceError(422, "本场受访角色对不上全景登记的部门，先在全景登记部门")
-    view = {"no": no, **{k: str(s.get(k, "")) for k in ("role", "date", "start", "end")}}
+        raise ServiceError(422, "本场没有登记部门，先在场次上填部门")
+    names = source_map._names(db, project)
+    if dept not in names:
+        names = [*names, dept]
+    view = {"id": m.id, "seq": m.seq, "kind": m.kind, "role_layer": m.role_layer or "",
+            "day": m.day.isoformat() if getattr(m, "day", None) else ""}
     return view, dept, names
 
 
@@ -74,8 +73,8 @@ def _packs(db: Session, project: Project, dept: str, names: list[str]) -> list[S
     return [p for p in rows if p.status not in SKIP and source_map.role_matches(p.respondent_role or "", dept, names)]
 
 
-def brief(db: Session, project: Project, no: int) -> dict[str, Any]:
-    view, dept, names = _session(db, project, no)
+def brief(db: Session, project: Project, mid: int) -> dict[str, Any]:
+    view, dept, names = _session(db, project, mid)
     rows = [a for a in db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id)
                                   .order_by(SurveyAnswer.id)) if a.fact_status not in SKIP]
     qs = {q.qid: q for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_({a.qid for a in rows})))}
@@ -132,8 +131,8 @@ def brief(db: Session, project: Project, no: int) -> dict[str, Any]:
     }
 
 
-def ledger(db: Session, project: Project, no: int) -> dict[str, Any]:
-    view, dept, names = _session(db, project, no)
+def ledger(db: Session, project: Project, mid: int) -> dict[str, Any]:
+    view, dept, names = _session(db, project, mid)
     mats = [m for m in materials.ledger(db, project)["items"] if source_map.role_matches(m["provider"], dept, names)]
     today = date.today()
     surveys = [{"code": p.code, "role": p.respondent_role, "status": p.status, "due": p.due_date.isoformat(),

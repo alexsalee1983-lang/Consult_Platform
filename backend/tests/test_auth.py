@@ -159,8 +159,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/packs/P-01/client.xlsx"),   # 六期 A107
     ("GET", "/api/projects/BANK-A/survey/materials/client.xlsx"),
     ("GET", "/api/projects/BANK-A/survey/facts"),
-    ("GET", "/api/projects/BANK-A/onsite/sessions/1/brief"),          # 六期 A239
-    ("GET", "/api/projects/BANK-A/onsite/sessions/1/ledger"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/brief"),          # 六期 A239
+    ("GET", "/api/projects/BANK-A/research/sessions/1/ledger"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/confirm"),
     ("GET", "/api/projects/BANK-A/survey/pool"),
     ("GET", "/api/projects/BANK-A/survey/spot-checks"),
