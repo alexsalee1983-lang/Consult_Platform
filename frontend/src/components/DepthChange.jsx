@@ -10,7 +10,7 @@ export default function DepthChange({ code, onChange }) {
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState("");
   const load = () => api.projectDepth(code).then((r) => { setV(r); setTo(r.depth); }).catch((e) => setMsg(e.message));
-  useEffect(() => { load(); }, [code]);
+  useEffect(() => { load(); }, [code]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!v) return msg ? <div className="err">{msg}</div> : null;
   const submit = async () => {
     setMsg("");
