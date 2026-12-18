@@ -405,8 +405,8 @@ interview:
 view:
   view_kind: 能力   # 六期 O5（总成 6.9 第 2 条）：热力与可写率按能力视角展开
   include: [IRE]
-  defaults: {required: true, weight: 1, tools: [题库, 评分锚定, 发现初判, 整改建议模板]}
+  defaults: {required: true, weight: 1, tools: [题库, 发现初判, 整改建议模板], rubric: true}
   controls:
   - {id: IRE.INC.03, weight: 2, practice: true}
   - {id: IRE.RSP.02, weight: 2, practice: true}
-  - {id: SOC.TEC.05, required: false, tools: [题库, 发现初判]}
+  - {id: SOC.TEC.05, required: false, tools: [题库, 发现初判], rubric: false}
