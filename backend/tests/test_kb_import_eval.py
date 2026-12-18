@@ -225,7 +225,7 @@ def test_draft_rejects_clauses_not_in_source(model, tmp_path):
     assert any("第九十九条" in r for r in reasons) and len(reasons) == 2       # 编造的条款号 + 格式不对
     assert all(e.content.source_detail == "某某法全文（公开）" for e in report.accepted)
     system = m.requests[0]["messages"][0]["content"]
-    assert "知识库建设" in system and "不得凭记忆补写" in system
+    assert "知识建设与萃取" in system and "不得凭记忆补写" in system
     written = drafting.write_report(report, tmp_path / "out")
     assert sorted(p.name for p in written) == ["demo-art21.md", "demo-method.md"]
     assert len(list((tmp_path / "out" / "_rejected").glob("*.md"))) == 2
