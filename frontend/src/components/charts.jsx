@@ -1,5 +1,40 @@
 import { sparkPoints } from "../indicatorsBoard.js";
 
+// 六期 A252（总成 2.11 断言 3）：SVG 文字按宽度折行，最多两行，超出省略并悬停显示全称。宽度按字估（中文 1 字号宽，其余 0.6），偏保守。
+export const textW = (s, fs) => [...String(s ?? "")].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? fs : fs * 0.6), 0);
+export function labelLines(text, maxW, fs, max = 2) {
+  const lines = [];
+  let cur = "";
+  for (const ch of String(text ?? "")) {
+    if (cur && textW(cur + ch, fs) > maxW) {
+      if (lines.length === max - 1) {
+        let t = cur;
+        while (t && textW(`${t}…`, fs) > maxW) t = t.slice(0, -1);
+        return { lines: [...lines, `${t}…`], cut: true };
+      }
+      lines.push(cur);
+      cur = "";
+    }
+    cur += ch;
+  }
+  return { lines: cur ? [...lines, cur] : lines, cut: false };
+}
+// x、y 为首行（单行时即该行）基线位置；多行时整体上移半行保持居中。bound 给画布宽时，居中文字整体挪进画布
+export function SvgLabel({ x, y, fs, maxW, max = 2, bound, textAnchor = "start", children, ...rest }) {
+  const full = String(children ?? "");
+  const { lines, cut } = labelLines(full, maxW, fs, max);
+  const lh = Math.round(fs * 1.2);
+  const w = Math.max(0, ...lines.map((l) => textW(l, fs)));
+  const cx = bound && textAnchor === "middle" ? Math.min(Math.max(x, w / 2 + 1), bound - w / 2 - 1) : x;
+  const y0 = y - ((lines.length - 1) * lh) / 2;
+  return (
+    <text x={cx} y={y0} fontSize={fs} textAnchor={textAnchor} {...rest}>
+      {cut && <title>{full}</title>}
+      {lines.map((l, i) => <tspan key={i} x={cx} dy={i ? lh : 0}>{l}</tspan>)}
+    </text>
+  );
+}
+
 // 六期 A143：看板用的两种小图（折线、环形），纯 SVG，颜色只用 theme.css 令牌。
 // 总成 2.5 图表尺寸三档（负责人 12-17 上调）：概览小卡图 128px、主图 240～280px、详情图 300～400px；
 // 主图 / 详情图在 CSS（.ch-main / .ch-detail）里随卡宽在区间内伸缩，这里给 SVG 固定尺寸时的取值。
@@ -83,7 +118,7 @@ export function Radar({ items = [], size = 150, pad = 26, warn = 60, label }) {
         return (
           <g key={x.axis}>
             <line x1={c} y1={c} x2={x2} y2={y2} stroke="var(--ln2)" />
-            <text x={lx} y={ly + 3.5} textAnchor="middle" fill="var(--tx2)" fontSize="9.5">{x.axis}</text>
+            <SvgLabel x={lx} y={ly + 3.5} fs={9.5} maxW={Math.max(pad * 2, size * 0.36)} bound={size} textAnchor="middle" fill="var(--tx2)">{x.axis}</SvgLabel>
           </g>
         );
       })}
