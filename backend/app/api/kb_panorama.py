@@ -5,6 +5,7 @@
 - GET /api/kb/panorama/domains/{key}：域下控制项（各层条数、对应条款、用到的产品、近 90 天引用数）；
 - GET /api/kb/panorama/controls/{id}：检查点与条目（编号、标题、层、来源级别、版本、复审日、引用数；不含正文）；
 - GET /api/kb/panorama/find?q=：按控制项、条目编号、标准条款号反查。
+- GET /api/kb/panorama/items/{doc_id}/relations：条目关系（O9，实施 / 佐证 / 细化 / 取代）；产品视图选能力视角时总览带 capabilities（O8）。
 引用数只有计数、不含项目；受限条目对顾问不列标题（同 review.can_view）。
 """
 from datetime import date
@@ -17,6 +18,7 @@ from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_business, roles_of
 from ..kb import cite_archive, feedback, ontology, reconcile
+from ..kb import refs as kb_refs
 from ..kb import panorama as pn
 from ..kb import review as rv
 from ..models import User
@@ -56,7 +58,11 @@ def get_panorama(view: str = Query("ontology", pattern="^(ontology|product)$"), 
     out["reuse"] = pn.reuse([r for r in rows if r.created <= ref and (in_view is None or set(pn.mounted(r, onto)) & in_view)],
                             cite_archive.citations(db), knowledge=rv.is_knowledge_user(db, user))
     cat = config.catalog()
-    return {**out, "view": view, "product": product if view == "product" else None,
+    # O8（总成 v3.5 6.9 第 3 条）：产品视图所选视角为能力时，另按能力项展开（同一批条目，只换分组）
+    kind = cat.products[product].view_kind if view == "product" and product in cat.products else "依据"
+    if kind == "能力" and in_view is not None:
+        out["capabilities"] = pn.capabilities(rows, onto, in_view, as_of=as_of)
+    return {**out, "view": view, "product": product if view == "product" else None, "view_kind": kind,
             "filters": {"industry": industry, "region": region},
             "options": {"products": [{"code": p.code, "name": p.name} for p in cat.products.values()],
                         "industries": sorted(cat.industries), "regions": reconcile.REGION_NAMES}}
@@ -88,3 +94,15 @@ def get_control(cid: str, industry: str | None = Query(None, max_length=32), reg
 @router.get("/find")
 def find(q: str = Query(..., min_length=1, max_length=64), db: Session = Depends(get_db)) -> dict[str, Any]:
     return {"q": q, "hits": pn.find(pn.load_rows(db), ontology.load(), pn.mappings_doc(), q)}
+
+
+@router.get("/items/{doc_id}/relations")
+def get_relations(doc_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict[str, Any]:
+    """O9（总成 v3.5 6.9 第 4 条）：条目之间的关系（实施 / 佐证 / 细化 / 取代，含指进来的）；对方看不到的只计数。"""
+    from ..models import KbItem
+
+    ref = kb_refs.resolve(db, [doc_id]).get(doc_id)          # 现行编号或别名（B15），同条目详情
+    item = db.get(KbItem, ref.item_id) if ref else None
+    if item is None or not rv.can_view(db, user, item):
+        raise HTTPException(404, "没有这个条目")
+    return pn.relations(db, item, can_view=lambda i: rv.can_view(db, user, i))
