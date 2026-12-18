@@ -102,6 +102,7 @@ def test_conflict_holds_and_makes_arbitration_card(lib, models):  # noqa: F811
         tasks = my_tasks.collect(db, db.scalar(select(User).where(User.username == expert.username)))
     card = next(t for t in tasks if t.ref_id == vid and t.kind == "kb_content")
     assert card.know_type == "裁决冲突" and card.action == "去裁决" and "两家模型" in card.situation
+    assert card.link == f"/kb/card/arbitrate?ref={vid}"           # 总成 6.0 第 5 条：裁决视图（两方意见并排）在卡内完成
 
 
 def test_both_doubt_is_not_conflict(lib, models):  # noqa: F811

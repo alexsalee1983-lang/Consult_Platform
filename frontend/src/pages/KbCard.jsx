@@ -5,11 +5,12 @@ import { hasRole, RequirePage, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { BatchView, LowView, OverdueView, SettingView, SourceView, StuckView } from "../components/KbCardViews.jsx";
+import { ArbitrateView, BatchView, LowView, OverdueView, SettingView, SourceView, StuckView } from "../components/KbCardViews.jsx";
 import ExpertBench from "./ExpertBench.jsx";
 import KbReview from "./KbReview.jsx";
 import KbSignoff from "./KbSignoff.jsx";
 import { useDoneBack } from "../components/FromBack.jsx";
+import DiffView from "../components/KbDiffView.jsx";
 
 // 六期 A156（总成 2.3“从任务卡进来就是这张卡的处理页”；走查 EX1、EX2、EX3、LD1）：知识侧单卡处理页。
 // 我的任务里的新增槽位提议、槽位删减 / 降级、规则校准、黄金样例认可、本体变更、试写校准规则变更待审卡直达这里，
@@ -18,6 +19,11 @@ import { useDoneBack } from "../components/FromBack.jsx";
 export const DONE_NOTICE = "已收 1 张";
 const slotText = (s) => (s ? `need ${s.need}${s.required ? " · 必需" : ""}` : "已删除");
 const sameRef = (ref) => (c) => String(c.ref_id) === ref;
+// 总成 6.0 第 5 条：本体变更提议用差异视图——左 = 控制项现行检查点，右 = 认可后（多出新检查点，目标随输入框更新）
+const ontologyDiff = (c, objective) => [
+  ...(c.checkpoints || []).map((p) => ` ${p.code} ${p.objective}`),
+  `+${c.next_checkpoint} ${objective?.trim() || "（检查点目标待填）"}`,
+];
 
 // title 页标题；load 取数据并挑出这张卡涉及的条目；who 能处理的角色；
 // text 需要写的一句话（required 为必填）；yes/no 两个按钮；body 条目明细
@@ -35,6 +41,8 @@ export const CARD_KINDS = {
   setting: { title: "修改设置", who: "sys_admin", View: SettingView },
   // #1234 K2 ②：确认低置信标签（待挂载池汇总卡，知识管理员；知识专家后端只给本专业）
   low: { title: "确认低置信标签", View: LowView },
+  // 总成 6.0 第 5 条：裁决视图（两家模型结论冲突，两方意见并排选一个 + 理由），知识专家
+  arbitrate: { title: "裁决", who: "knowledge_expert", View: ArbitrateView },
   proposal: {
     title: "新增槽位提议", who: "knowledge_expert", yes: "采纳", no: "不采纳",
     load: (ref, product) => api.kbDiscovery().then((d) => (d.proposals || []).filter((p) => p.product === product)),
@@ -66,7 +74,12 @@ export const CARD_KINDS = {
     text: { label: "检查点目标（选填）" },
     load: (ref) => api.kbLinkPool().then((d) => (d.cards || []).filter(sameRef(ref))),
     decide: (c, decision, objective) => api.kbDecideOntologyChange(c.ref_id, decision, objective),
-    body: (c) => <span className="sub">{c.product} · {c.control} {c.control_name} · 待挂载 {c.size} 条{c.reason ? ` · ${c.reason}` : ""}</span>,
+    body: (c, objective) => (
+      <div className="col g6">
+        <span className="sub">{c.product} · {c.control} {c.control_name} · 待挂载 {c.size} 条{c.reason ? ` · ${c.reason}` : ""}</span>
+        {c.next_checkpoint && <DiffView lines={ontologyDiff(c, objective)} oldLabel="现行检查点" newLabel="认可后" />}
+      </div>
+    ),
   },
   // #1234 K2 ②：决定采购（54-v4 K_MD.buy）：付费标准采集机拿不到原件，负责人定买不买
   buy: {
@@ -110,8 +123,7 @@ export const CARD_KINDS = {
 
 const WHO = ROLE_NAMES;   // A194：角色名唯一定义在 auth.jsx
 
-function Decide({ spec, card, can, mine, onDone }) {
-  const [text, setText] = useState("");
+function Decide({ spec, card, can, mine, onDone, text, setText }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const short = spec.text?.required && text.trim().length < 2;
@@ -146,11 +158,12 @@ function Decide({ spec, card, can, mine, onDone }) {
 }
 
 function CardItem({ spec, card, can, mine, onDone }) {
+  const [text, setText] = useState("");   // 本体变更卡的差异视图右栏随输入更新
   return (
     <section className="pnl pad g8" aria-label={card.title}>
       <h2 className="h2">{card.title}</h2>
-      {spec.body(card)}
-      <Decide spec={spec} card={card} can={can} mine={mine} onDone={onDone} />
+      {spec.body(card, text)}
+      <Decide spec={spec} card={card} can={can} mine={mine} onDone={onDone} text={text} setText={setText} />
     </section>
   );
 }

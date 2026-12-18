@@ -11,7 +11,7 @@
 - 放行（只给本项目项目经理）：校验清单 → 锁定合同要点基线快照（范围、交付与验收、周期里程碑三维度，
   不含可填的会议计划日期）：还没有全景行的字段按当前预填值落一行修订，快照只记 {字段键: 修订号}，
   值从修订表按号取（修订只增不改，快照即不可变）。快照与放行人、时间、基线版本（取当前范围基线版本，
-  变更签回后由变更登记册升版）记在项目配置快照 gate0 键下——只有键与号，不含客户原文；不加迁移。
+  变更签回后由变更登记册升版）及本体版本指纹（ontology_lock，#1584）记在项目配置快照 gate0 键下——只有键与号，不含客户原文；不加迁移。
   放行后这些字段在全景里不能再改，改动走变更登记册。
 - 审计只记计数与基线版本，不记原文（红线 4）。
 """
@@ -142,7 +142,8 @@ def view(db: Session, user: User, p: Project) -> dict[str, Any]:
         acts["release"] = "清单还有未满足项"
     asks = [x for x in items if x["kind"] == "gap" and x["disposition"] == "gap_client"]
     released = None if g is None else {"at": g.get("at"), "by": g.get("by", ""), "baseline_version": g.get("baseline_version"),
-                                       "baseline": _baseline_out(db, p, g)}
+                                       "baseline": _baseline_out(db, p, g),
+                                       "ontology_version": (g.get("ontology") or {}).get("version")}
     return {"checks": checks, "ready": ready, "released": released, "items": items,
             "counts": {c: sum(1 for x in items if x["class"] == c) for c in CLASSES},
             "asks": asks, "kickoff": {"confirm": [x for x in items if x["class"] == "C"],
@@ -183,10 +184,12 @@ def release(db: Session, user: User, p: Project) -> dict[str, Any]:
                                    x["source_ref"])
             snap[f.key] = row.revision
     version = requirements.baseline(db, p)
-    g = {"at": utcnow().isoformat(timespec="seconds"), "by": user.username, "baseline_version": version, "baseline": snap}
+    from . import ontology_lock   # 同时锁本体版本（总成 v3.5 5.x，#1584）
+    g = {"at": utcnow().isoformat(timespec="seconds"), "by": user.username, "baseline_version": version, "baseline": snap,
+         "ontology": ontology_lock.lock(db, p)}
     depth._save(db, depth._row(db, p), KEY, g)
     db.flush()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
-                 baseline_version=version, fields=len(snap), gaps=sum(1 for x in items if x["kind"] == "gap"))
+                 baseline_version=version, ontology_version=g["ontology"]["version"], fields=len(snap), gaps=sum(1 for x in items if x["kind"] == "gap"))
     db.commit()
     return view(db, user, p)
