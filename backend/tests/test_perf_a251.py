@@ -100,3 +100,29 @@ def test_prefetched_snapshot_parsed_once_and_follows_writes(monkeypatch):
         configs.prefetch(db, [pid])
         assert configs.snapshot(db, db.get(Project, pid))["depth"] == "deep"
     assert parsed == [1]
+
+
+def test_supply_skips_items_without_controls():
+    """对账供给只读挂了控制项的条目：没挂控制项（control_ids 为空列表）的不整行读出再丢掉（组合视图每请求一次）。"""
+    from datetime import date
+
+    from sqlalchemy import event
+
+    from app.models import KbItem
+
+    with SessionLocal() as db:
+        for i, ctl in enumerate(([], [], ["GB-T-22239.8.1.1"])):
+            db.add(KbItem(doc_id=f"L2-OPS-SOC-TPL-S{i:05d}", layer="L2", domain="OPS", product="SOC", doc_type="TPL",
+                          stage="S3", classification="internal", owner="perf", control_ids=ctl))
+        db.commit()
+        loaded: list[int] = []
+
+        def on_load(target, _ctx):
+            loaded.append(target.id)
+
+        event.listen(KbItem, "load", on_load)
+        try:
+            reconcile.supply_rows(db, date.today(), reconcile.load_rules())
+        finally:
+            event.remove(KbItem, "load", on_load)
+        assert len(loaded) == 1

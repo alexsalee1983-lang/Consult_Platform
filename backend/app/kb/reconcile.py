@@ -28,7 +28,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import String, cast, select
 from sqlalchemy.orm import Session
 
 from app.core.yamlx import yaml_load
@@ -391,7 +391,10 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
 def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
     from ..models import KbChunk, KbItem, KbVersion
 
-    items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None))) if i.control_ids]
+    # #1652：空列表（入库默认值 "[]"）在库里先滤掉，不整行读出再丢（组合视图每请求一次，知识条目多数没挂控制项）；
+    # 其他写法的空列表仍由下面的 if 兜底
+    items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None),
+                                                        cast(KbItem.control_ids, String) != "[]")) if i.control_ids]
     vids = [i.current_version_id for i in items if i.current_version_id]
     # #1172：还没有现行版本的条目取候选影子期版本，只单列计数（state=candidate），不算可用
     shadow = {v.item_id: v for v in db.scalars(select(KbVersion).where(
