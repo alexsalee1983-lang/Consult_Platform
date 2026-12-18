@@ -27,6 +27,8 @@ POST /api/projects/{code}/survey/interview-plan/saved/send     一键发客户�
 POST /api/projects/{code}/survey/interview-plan/saved/confirm  登记客户已确认（可带客户调整后的日程），回填主计划
 GET  /api/projects/{code}/survey/interview-plan/plan-entries   回填主计划的访谈场次（客户确认后才有）
 GET  /api/projects/{code}/survey/interview-plan/export   导出访谈计划与提纲 Word（按角色分节）
+GET  /api/projects/{code}/onsite/sessions/{no}/brief     现场调研场次会前 ① 部门问卷汇总切片：自评雷达对比、矛盾、不清楚、有证据缺资料、陪填题数（六期 A239）
+GET  /api/projects/{code}/onsite/sessions/{no}/ledger    按场次所属部门过滤的回收台账切片（资料 + 自评包，六期 A239）
 GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
 PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
@@ -39,7 +41,7 @@ POST /api/projects/{code}/d3/client-confirm/items/{id}    逐条处理异议：e
 from datetime import date, datetime
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -56,6 +58,7 @@ from ..project import selfeval as se
 from ..project import agenda as agenda_svc
 from ..project import d2pack
 from ..project import d3_confirm as d3c
+from ..project import dept_slice
 from ..project import interview_plan as iplan
 from ..project.node_names import file_label
 from ..project import onsite
@@ -431,6 +434,20 @@ def selfeval_undo(code: str, s: str, db: Session = Depends(get_db), user: User =
         return se.undo_import(db, user, p, se.get(db, p, s))
     except svc.SurveyError as e:
         _raise(e)
+
+
+@router.get("/{code}/onsite/sessions/{no}/brief")
+def onsite_session_brief(code: str, no: int = Path(ge=1, le=10000), db: Session = Depends(get_db),
+                         user: User = Depends(current_user)) -> dict:
+    return dept_slice.brief(db, project_for_member(db, code, user), no)
+
+
+@router.get("/{code}/onsite/sessions/{no}/ledger")
+def onsite_session_ledger(code: str, no: int = Path(ge=1, le=10000), db: Session = Depends(get_db),
+                          user: User = Depends(current_user)) -> dict:
+    return dept_slice.ledger(db, project_for_member(db, code, user), no)
+
+
 @router.get("/{code}/survey/agenda")
 def survey_agenda(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
