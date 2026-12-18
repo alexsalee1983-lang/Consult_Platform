@@ -11,6 +11,7 @@ import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, WbEntry } from "./SlidesPage.jsx";
 import Workbench from "./Workbench.jsx";
 import { benchTabs } from "../bench/benches.js";
+import { useFinal } from "../bench/useFinal.js";
 
 const MISSING = "待补";
 // issue 1335 / 1342：在哪确认（产品基线默认，会前可改并落库；开会时会后项自动记“待定”进离线确认表，启动会开了以后只读）
@@ -32,6 +33,7 @@ export default function KickoffPack({ code }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const fin = useFinal(code, "D1");          // issue 1606：定稿按审阅分级
   const [busy, setBusy] = useState(false);
   const [members, setMembers] = useState([]);
   const navigate = useNavigate();
@@ -159,7 +161,8 @@ export default function KickoffPack({ code }) {
         members={members} drafter="Agent" changeTo={`/project/${code}/change`}
         guide={{ text: "会前：过一遍待确认事项（默认只看与基线不同的项），存疑会前补上；内部评审签字后会上投屏讲，会后留档才导出（自动登记）：用“导出编辑”导出全部（PPT + Word + Excel），会后在回流页逐项确认。" }}
         onExport={d.export?.ready && !busy ? () => run(() => api.kickoffPackExport(code)) : undefined}
-        onFinal={() => navigate(d1)} />
+        level={fin.level} pending={fin.pending} projectCode={code}
+        onFinal={() => run(async () => { await fin.finalize(); navigate(d1); })} />
     </section>
   );
 }

@@ -101,6 +101,12 @@ export default function ProjectRail({ code }) {
             {seg === "docs" && chg > 0 && <span className="n" title={`变更待判定 ${chg} 条`}>{chg}</span>}
           </NavLink>
         ))}
+        {/* 六期 A220（issue 1516）：严格保护项目多一项“严格保护”，集中显示五步进度（总成 5.11） */}
+        {p?.tier === "strict" && (
+          <NavLink to={`${base}/strict`} className={() => (here.seg === "strict" ? "on" : undefined)} style={{ "--i": i++ }}>
+            <Icon name={RAIL_ICONS.strict} /><span className="lbl">严格保护</span>
+          </NavLink>
+        )}
       </div>
     </nav>
   );

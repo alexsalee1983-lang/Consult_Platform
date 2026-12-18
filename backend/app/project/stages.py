@@ -134,11 +134,12 @@ def gate1_exit_missing(db: Session, p: Project) -> list[str]:
 def phase2_exit_missing(db: Session, p: Project) -> list[str]:
     """调研 → 分析除签署外还差的事（#1243，#1228 Q3 负责人 12-11 拍板）：只看资料回收完成——
     必需清单项不能还是未提供或被拦截退回（替代 / 不适用、已收未传、已入库都算回收）。新流程（intake）项目才查。"""
+    from . import materials, research
+    gap = research.gate_missing(db, p)       # v3.5 5.15.4 第六条取证覆盖率（开过调研场次的项目才查）
     if not p.intake:
-        return []
-    from . import materials
+        return gap
     n = materials.required_open(db, p)
-    return [f"必需资料还有 {n} 项未回收（未提供或被拦截退回）"] if n else []
+    return ([f"必需资料还有 {n} 项未回收（未提供或被拦截退回）"] if n else []) + gap
 
 
 def analysis_exit_missing(db: Session, p: Project) -> list[str]:

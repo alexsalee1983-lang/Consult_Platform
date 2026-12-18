@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
+import EvidenceMap from "../components/EvidenceMap.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
 import SelfEval from "../components/SelfEval.jsx";
@@ -18,6 +19,7 @@ import StrictCards from "../components/StrictCards.jsx";
 import { useProject } from "./ProjectPages.jsx";
 import Workbench from "../components/Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
+import { useFinal } from "../bench/useFinal.js";
 import { delivTo } from "../cockpit/navTree.js";
 import { fmtTime } from "../localDate.js";
 
@@ -376,8 +378,9 @@ function OfflinePack({ code, strict }) {
   );
 }
 
-// 现场访谈 › 准备。issue 1528 第 7 条：换工作台外壳，页签按 v7 调研准备（部门分工矩阵 / 问卷 / 访谈提纲 / 观察清单 / 发放）；
-// 旧四页签与页头离线包搬入：日程 = 部门分工矩阵，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
+// 现场访谈 › 准备。issue 1528 第 7 条：换工作台外壳，页签按 v7 调研准备（信息源地图 / 问卷 / 访谈提纲 / 观察清单 / 发放）；
+// issue 1514：首页签为信息源地图（满宽矩阵，总成 v3.5 5.12.2），访谈日程暂在其下，日程页签另由 A242 搬；
+// 旧四页签与页头离线包搬入：日程 = 信息源地图页签，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
 // 老链接 ?tab=survey / outline / obsl / sched / pack 仍直达对应页签；不带 ?tab 停在问卷（访谈前先对齐问卷）。
 const OLD_TAB = { survey: "survey", outline: "outline", obsl: "observe", observe: "observe", sched: "matrix", matrix: "matrix", pack: "send", send: "send" };
 
@@ -387,6 +390,7 @@ export function PrepPage({ code }) {
   const navigate = useNavigate();
   const [members, setMembers] = useState([]);
   const [msg, setMsg] = useState({});
+  const fin = useFinal(code, "D2");            // issue 1606：定稿按审阅分级
   useEffect(() => {
     Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
   }, [code]);
@@ -399,6 +403,8 @@ export function PrepPage({ code }) {
   const render = (k) => {
     if (k === "matrix") return (
       <>
+        <EvidenceMap code={p.code} base={b} />
+        <h2 className="h2 mt12">访谈日程</h2>
         <InterviewPlan code={p.code} view="schedule" />
         <div className="row mt8">
           <RelLink to={`${b}/plan`}>交付管理 › 计划（拉长访谈周期、影响客户会议）</RelLink>
@@ -421,7 +427,9 @@ export function PrepPage({ code }) {
       <Workbench title={BENCHES.survey.title} tabs={benchTabs("survey", render)} at={OLD_TAB[params.get("tab")] || "survey"}
         reopen="version" members={members} drafter="Agent" changeTo={`${b}/change`}
         guide={{ text: "先在问卷页审阅问卷全景、勾“本场先确认”、标访谈要追问，审阅完成才开始访谈；观察只记文字不拍照；现场不能连网时在发放页导出离线包。" }}
-        onExport={strict ? undefined : exportPack} onFinal={() => navigate(delivTo(p.code, "D2"))} />
+        level={fin.level} pending={fin.pending} projectCode={p.code}
+        onExport={strict ? undefined : exportPack}
+        onFinal={() => fin.finalize().then(() => navigate(delivTo(p.code, "D2"))).catch((e) => setMsg({ err: e.message || "定稿失败" }))} />
       <div className="row mt8">
         <RelLink to={`${b}/n2-run`}>现场访谈 › 现场</RelLink>
         <RelLink to={`${b}/n2-back`}>现场访谈 › 回收（资料、纪要与观察）</RelLink>

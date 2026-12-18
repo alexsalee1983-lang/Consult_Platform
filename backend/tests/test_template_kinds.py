@@ -38,7 +38,7 @@ def _paras(data: bytes) -> list[str]:
 
 
 def test_five_kinds_listed():
-    assert set(SAMPLES) == set(tk.KINDS)
+    assert set(SAMPLES) | {"offline_form", "ppt_master", "word_style"} == set(tk.KINDS)   # A233 另三类见 test_template_rest_a233
     names = [k.name for k in tk.KINDS.values()]
     for n in ("授权与告知书", "范围与计划确认单", "验收单", "数据处置确认书", "会议纪要（客户版）", "会议纪要（内部版）"):
         assert n in names
@@ -194,7 +194,7 @@ def test_kinds_roles(mem):  # noqa: F811
     code = _new_project()
     pm = _c((), {code: "manager"})
     body = pm.get("/api/settings/templates/kinds").json()
-    assert body["mode"] == "readonly" and len(body["kinds"]) == 6
+    assert body["mode"] == "readonly" and len(body["kinds"]) == 9
     notice = next(k for k in body["kinds"] if k["kind"] == "notice")
     assert notice["clause_change"] and len(notice["variables"]) == 5 and "clause1" in notice["locked"]
     assert pm.post("/api/settings/templates/kinds/notice", json={"sections": {}, "note": "x"}).status_code == 403

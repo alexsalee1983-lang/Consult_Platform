@@ -54,6 +54,19 @@ test("GateChecklist：全部满足且可放行才启用放行；未满足项给�
   expect(onRelease).toHaveBeenCalledTimes(1);
 });
 
+test("GateChecklist：已放行后条件被推翻不显示“已放行”，放行记录保留（A248，总成 2.12 ②）", async () => {
+  const rel = { by: "经理甲", at: "2027-01-08T02:00:00" };
+  let c = await mount(<GateChecklist code="BANK-A" checks={CHECKS(true, false)} released={rel} />);
+  expect(c.textContent).toContain("条件被推翻");
+  expect(c.querySelector(".sb").textContent).not.toMatch(/^关口清单已放行$/);
+  expect(c.textContent).toContain("经理甲");
+  expect(releaseBtn(c)).toBeUndefined();
+  act(() => root.unmount()); el.remove();
+  c = await mount(<GateChecklist code="BANK-A" checks={CHECKS(true, true)} released={rel} />);
+  expect(c.querySelector(".sb").textContent).toContain("已放行");
+  expect(c.textContent).not.toContain("条件被推翻");
+});
+
 const PRE = {
   defined: true, product: "SOC", need_by: "2027-03-01",
   chapters: [

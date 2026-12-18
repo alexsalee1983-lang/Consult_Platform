@@ -53,7 +53,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("3", ("验收", "结项", "尾款", "终验")),
 )
 KINDS = {"acceptance": "验收条款", "payment": "付款节点"}
-STATUS = {"open": "未满足", "ready": "可放行", "passed": "已放行"}
+STATUS = {"open": "未满足", "ready": "可放行", "passed": "已放行", "stale": "已放行 · 条件被推翻，需更新"}
 NOT_MANAGER = "只有本项目的项目经理能放行或改映射"
 
 
@@ -134,11 +134,14 @@ def checks(db: Session, p: Project, gid: str) -> list[dict[str, Any]]:
         from . import intake
         st = intake.auth_state(db, p)
         miss = [intake.AUTH_KINDS[k] for k in intake.required_auths(p) if not intake._signed(st, k)]
+        from . import scope_ripple
         scope = _proof(db, p, "scope")
+        resign = scope_ripple.resign_due(db, p) if scope else None     # A248：范围变更纳入后待补签 → 条件被推翻
         return [
-            {"key": "scope_signed", "label": "范围与计划确认单签回", "met": scope is not None,
-             "detail": f"签字日期 {scope.signed_on.isoformat()}" if scope else "上传确认单签字页",
-             "to": "n1-meet", "to_label": "去会后回收"},
+            {"key": "scope_signed", "label": "范围与计划确认单签回", "met": scope is not None and resign is None,
+             "detail": scope_ripple.resign_text(resign) if resign else
+             f"签字日期 {scope.signed_on.isoformat()}" if scope else "上传确认单签字页",
+             "to": scope_ripple.RESIGN_SEG if resign else "n1-meet", "to_label": "去补签" if resign else "去会后回收"},
             {"key": "auth_signed", "label": "授权书签回", "met": not miss,
              "detail": "必签项都已签回" if not miss else "还差：" + "、".join(miss),
              "to": "p0-contract", "to_label": "去授权台账"},
@@ -153,6 +156,13 @@ def checks(db: Session, p: Project, gid: str) -> list[dict[str, Any]]:
     return [_ack_check(db, p, "D5", "stage_confirmed", "合同约定的阶段验收：方案客户确认")]
 
 
+def _status(released: bool, ready: bool) -> str:
+    """A248（总成 2.12 ②）：由条件实时算；已放行后条件被推翻的不显示“已放行”（放行快照保留）。"""
+    if released:
+        return "passed" if ready else "stale"
+    return "ready" if ready else "open"
+
+
 def _gate_ids(rows: list[dict[str, Any]]) -> list[str]:
     return [*FIXED, *[g for g in OPTIONAL if any(x["gate"] == g for x in rows)]]
 
@@ -162,7 +172,7 @@ def _gate_out(db: Session, p: Project, gid: str, rows: list[dict[str, Any]],
     cs = checks(db, p, gid)
     ready = all(c["met"] for c in cs)
     r = rel.get(gid) if isinstance(rel.get(gid), dict) else None
-    status = "passed" if r else "ready" if ready else "open"
+    status = _status(bool(r), ready)
     acts = {} if r else {"release": NOT_MANAGER if not manager else None if ready else "清单还有未满足项"}
     mine = [x for x in rows if x["gate"] == gid]
     return {"id": gid, **META[gid], "optional": gid in OPTIONAL, "checks": cs, "ready": ready, "status": status,
@@ -183,7 +193,7 @@ def view(db: Session, user: User, p: Project) -> dict[str, Any]:
     rel = _released(db, p)
     manager = is_manager(db, p, user)
     gates = [_gate_out(db, p, g, rows, rel, manager) for g in _gate_ids(rows)]
-    ready = {g["id"]: g["status"] != "open" for g in gates}
+    ready = {g["id"]: g["status"] in ("ready", "passed") for g in gates}
     for x in rows:
         x["met"] = bool(ready.get(x["gate"]))
     return {"gates": gates, "map": rows, "unmapped": [x for x in rows if x["gate"] not in ready],
@@ -200,7 +210,7 @@ def brief(db: Session, p: Project, gid: str) -> dict[str, Any]:
     r = _released(db, p).get(gid)
     ready = all(c["met"] for c in cs)
     return {"id": gid, "name": META[gid]["name"], "title": META[gid]["title"], "ready": ready,
-            "status": "passed" if r else "ready" if ready else "open"}
+            "status": _status(bool(r), ready)}
 
 
 def _deny(db: Session, user: User, p: Project, action: str, **why: Any) -> None:
