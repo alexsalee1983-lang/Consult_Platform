@@ -8,8 +8,9 @@ import { api } from "../api.js";
 import { CoFillEntry } from "./CoFill.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
-import { CARD_KEYS, CELL_LOOK, NOTE_TAGS, ROW_TONE, collapseInterview, coverageGate, domainOf, filterRows, hotkeyTag,
-  pointSessionHref, segmentsOf } from "../research.js";
+import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
+import { CARD_KEYS, CELL_LOOK, KIND_BADGE, NOTE_TAGS, ROW_TONE, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
+  hotkeyTag, pointSessionHref, segmentsOf } from "../research.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -450,30 +451,54 @@ function WrapHotkey({ on, onWrap }) {
   return null;
 }
 
-export function SessionsTab({ code }) {
+// 场次页签（5.13.3）：左场次列表按日期 / 部门分组，每行类型标识、部门、角色层、状态与两个角标；右选中场次两段。
+// ?kind=tech 来自旧“验证”路由，只看技术验证；?view=fill 陪填问卷，?view=points 收工确认
+export function SessionsTab({ code, tier }) {
   const [params, setParams] = useSearchParams();
   const [d, err, load] = useLoad(() => api.research.sessions(code), [code]);
   const [mx] = useLoad(() => api.research.matrix(code).then((m) => m.rows.map((r) => r.checkpoint)).catch(() => []), [code]);
+  const [by, setBy] = useState("date");
   const sid = Number(params.get("s")) || null;
   const view = params.get("view");
+  const kind = KIND_BADGE[params.get("kind")] ? params.get("kind") : "";
   const go = (patch) => setParams((cur) => { const n = new URLSearchParams(cur); for (const [k, v] of Object.entries(patch)) { if (v == null) n.delete(k); else n.set(k, String(v)); } return n; });
   if (err) return <LoadFail what="场次" onRetry={load} />;
   if (!d) return <Loading what="场次" />;
-  if (!d.sessions.length) return <EmptyState title="还没有场次">在 日程 排访谈、观察或技术验证后，场次出现在这里作为记录入口。</EmptyState>;
+  if (view === "fill") return <Survey code={code} tier={tier} />;
+  if (!d.sessions.length) return <EmptyState title="还没有场次">在 调研准备 › 日程 排访谈、观察或技术验证后，场次出现在这里作为记录入口。</EmptyState>;
   const pick = d.sessions.find((x) => x.id === sid) || null;
+  const groups = groupSessions(d.sessions, by, kind);
   return (
     <div className="row" aria-label="场次页签">
-      <ul className="lst pnl pad" aria-label="场次卡">
-        {d.sessions.map((s) => (
-          <li key={s.id} aria-current={pick?.id === s.id ? "true" : undefined}>
-            <button type="button" className="btn-plain" onClick={() => go({ s: s.id, view: null })}>
-              场次 {s.seq} · {s.day || "未定日期"} · {s.kind_name} · {s.dept || "—"}
-            </button>
-            <StatusChip tone={s.status === "confirmed" ? "ok" : s.status === "cancelled" ? "muted" : "warn"}>{s.status_name}</StatusChip>
-            {s.points_pending > 0 && <button type="button" className="u-btn sm" onClick={() => go({ s: s.id, view: "points" })}><span className="dot a" /> 要点待确认 {s.points_pending}</button>}
-            {s.receivables > 0 && <RelLink to={`${base(code)}/n2-run?tab=collect&src=${s.id}`}><span className="dot c" /> 应收 {s.receivables}</RelLink>}
-          </li>))}
-      </ul>
+      <div className="pnl pad">
+        <div className="row g14 mb8">
+          <b>场次</b>
+          <span className="u-seg" role="group" aria-label="场次分组">
+            {[["date", "按日期"], ["dept", "按部门"]].map(([k, n]) => (
+              <button key={k} type="button" className={by === k ? "on" : ""} aria-pressed={by === k} onClick={() => setBy(k)}>{n}</button>))}
+          </span>
+        </div>
+        {kind && <div className="sub mb8">只看{KIND_BADGE[kind].name} · <button type="button" className="btn-plain" onClick={() => go({ kind: null })}>看全部</button></div>}
+        <div aria-label="场次卡">
+          {groups.map((g) => (
+            <div key={g.key} role="group" aria-label={g.label}>
+              <div className="cap mt6">{g.label}</div>
+              <ul className="lst">
+                {g.items.map((s) => (
+                  <li key={s.id} aria-current={pick?.id === s.id ? "true" : undefined}>
+                    <span className={`u-chip ${KIND_BADGE[s.kind]?.tone || ""}`}>{KIND_BADGE[s.kind]?.name || s.kind_name}</span>{" "}
+                    <button type="button" className="btn-plain" onClick={() => go({ s: s.id, view: null })}>
+                      场次 {s.seq} · {by === "dept" ? s.day || "未定日期" : s.dept || "—"}{s.role_layer ? ` · ${s.role_layer}` : ""}
+                    </button>
+                    <StatusChip tone={s.status === "confirmed" ? "ok" : s.status === "cancelled" ? "muted" : "warn"}>{s.status_name}</StatusChip>
+                    {s.points_pending > 0 && <button type="button" className="u-btn sm" onClick={() => go({ s: s.id, view: "points" })}><span className="dot a" /> 要点待确认 {s.points_pending}</button>}
+                    {s.receivables > 0 && <RelLink to={`${base(code)}/n2-run?tab=collect&src=${s.id}`}><span className="dot c" /> 应收 {s.receivables}</RelLink>}
+                  </li>))}
+              </ul>
+            </div>))}
+        </div>
+        <div className="sub mt8"><button type="button" className="btn-plain" onClick={() => go({ view: "fill" })}>陪填问卷（客户没自评时，全屏逐题）</button></div>
+      </div>
       <div className="f1">
         {view === "points" ? <DayConfirm code={code} session={sid} onChange={load} />
           : pick ? <SessionView key={pick.id} code={code} sid={pick.id} checkpoints={mx || []} onChange={load} />

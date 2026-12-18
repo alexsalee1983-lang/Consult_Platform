@@ -431,8 +431,8 @@ export function PrepPage({ code }) {
         onExport={strict ? undefined : exportPack}
         onFinal={() => fin.finalize().then(() => navigate(delivTo(p.code, "D2"))).catch((e) => setMsg({ err: e.message || "定稿失败" }))} />
       <div className="row mt8">
-        <RelLink to={`${b}/n2-run`}>现场访谈 › 现场</RelLink>
-        <RelLink to={`${b}/n2-back`}>现场访谈 › 回收（资料、纪要与观察）</RelLink>
+        <RelLink to={`${b}/n2-run`}>现场调研</RelLink>
+        <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（资料、纪要与观察）</RelLink>
         <RelLink to={`${b}/p0-contract`}>立项 › 合同（要点卡与授权台账）</RelLink>
       </div>
     </>

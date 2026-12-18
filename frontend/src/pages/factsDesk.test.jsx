@@ -99,7 +99,7 @@ test("事实清单：按域大纲、置信计数口径；F 编号与来源列；
   expect(c.querySelector('[aria-label="提交"]').textContent).toContain("还有 2 条待你确认");
   const rels = [...c.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   expect(rels).toContain("/project/BANK-A/n3-report?tab=judge");
-  expect(rels).toContain("/project/BANK-A/n2-back?tab=docs");
+  expect(rels).toContain("/project/BANK-A/n2-run?tab=collect");   // issue 1595 回收并入现场调研
   expect(c.textContent).not.toMatch(/\bD[1-9]\b|DSM-X/);   // 不出现题号、交付件代码；事实编号用 F-xx
 });
 

@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
-let sess, pts, mx, failMatrix = false;
+let sess, pts, mx, failMatrix = false, sessList = null;
 const NOTE = (o) => ({ kind: "note", seq: 1, label: "", rev: 0, to_dept: "", lead_name: "", locked: false, checkpoint_by: "agent", ...o });
 const fresh = () => {
   sess = {
@@ -47,13 +47,14 @@ const fresh = () => {
 };
 fresh();
 
+vi.mock("./Survey.jsx", () => ({ default: () => <div aria-label="陪填问卷">陪填</div> }));
 vi.mock("./kit.jsx", async (orig) => ({ ...(await orig()), askConfirm: async () => true }));
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
     cofill: async () => ({ questions: [], unanswered: 19, open: true }),
     research: {
-      sessions: async () => ({ sessions: [{ ...sess, points_pending: 3, receivables: 2 }] }),
+      sessions: async () => ({ sessions: sessList || [{ ...sess, points_pending: 3, receivables: 2 }] }),
       session: async () => sess,
       step: async (c, mid, s) => { calls.push(["step", s]); return sess; },
       note: async (c, mid, body) => { calls.push(["note", body]); return {}; },
@@ -80,7 +81,7 @@ const { SessionsTab, EvidenceMatrix, DailySummaryCard, DayConfirm, ResearchOverv
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; fresh(); });
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; sessList = null; fresh(); });
 const btn = (t, box = el) => [...box.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (node, url = "/project/BANK-A/n2-run?tab=sess&s=3") => {
   el = document.body.appendChild(document.createElement("div"));
@@ -276,4 +277,32 @@ test("A240 陪填入口（总成 5.13.4）：访谈会前“陪填问卷（N 题
   expect(layer).toBeTruthy();
   await act(async () => { layer.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true })); });
   expect(el.querySelector('[role="radio"][aria-checked="true"]').textContent).toContain("现状事实");
+});
+
+// ---- issue 1595（A238）：场次列表按日期 / 部门分组、类型标识；技术验证筛选；陪填在场次里打开（总成 5.13.3、5.13.4） ----
+const S = (o) => ({ ...sess, points_pending: 0, receivables: 0, role_layer: "", ...o });
+test("issue 1595：场次列表默认按日期分组，每行类型标识；切按部门重新分组；kind=tech 只留技术验证", async () => {
+  sessList = [
+    S({ id: 1, seq: 1, day: "2027-03-09", dept: "信息科技部", kind: "interview", kind_name: "访谈", role_layer: "主管" }),
+    S({ id: 2, seq: 2, day: "2027-03-09", dept: "风险管理部", kind: "observe", kind_name: "观察" }),
+    S({ id: 4, seq: 4, day: "2027-03-10", dept: "信息科技部", kind: "tech", kind_name: "技术验证" }),
+  ];
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess");
+  const heads = () => [...el.querySelectorAll('[aria-label="场次卡"] [role="group"]')].map((g) => g.getAttribute("aria-label"));
+  expect(heads()).toEqual(["03-09", "03-10"]);
+  const rows = [...el.querySelectorAll('[aria-label="场次卡"] li')];
+  expect(rows.map((r) => r.querySelector(".u-chip")?.textContent)).toEqual(["访谈", "观察", "技术验证"]);
+  expect(rows[0].textContent).toContain("主管");
+  expect(btn("按日期").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => { btn("按部门").click(); });
+  expect(heads()).toEqual(["信息科技部", "风险管理部"]);
+  root.unmount(); el.remove();
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&kind=tech");
+  expect([...el.querySelectorAll('[aria-label="场次卡"] li')].map((r) => r.querySelector(".u-chip").textContent)).toEqual(["技术验证"]);
+  expect(el.textContent).toContain("只看技术验证");
+});
+
+test("issue 1595：陪填问卷在场次页签里打开（view=fill），调研准备页不放", async () => {
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&view=fill");
+  expect(el.querySelector('[aria-label="陪填问卷"]')).toBeTruthy();
 });
