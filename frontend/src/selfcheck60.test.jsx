@@ -224,16 +224,26 @@ describe("2.5 主图与信息卡等高", () => {
     expect(r).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
     expect(r).toMatch(/align-items:\s*stretch/);
   });
-  test("主图高 220px，信息卡不定高（随主图拉伸）", () => {
-    expect(rule(".ch-main svg")).toMatch(/height:\s*220px/);
+  test("图表三档（12-17 上调）：主图 240～280px、详情图 300～400px 随卡宽伸缩，信息卡不定高", () => {
+    expect(rule(".ch-main")).toMatch(/height:\s*clamp\(240px,[^)]*,\s*280px\)/);
+    expect(rule(".ch-detail")).toMatch(/height:\s*clamp\(300px,[^)]*,\s*400px\)/);
+    expect(css).not.toMatch(/\.ch-main svg\s*\{/);
     expect(rule(".ch-pair > *")).not.toMatch(/(^|[^-])height:/);
   });
-  test("知识中心页面里的主图都放在主图行里，且同排有信息卡", () => {
+  test("知识中心页面里的主图都放在主图行里（同排是信息卡或另一张主图）", () => {
     const bad = FILES.filter(([f]) => /^pages\/Kb/.test(f)).flatMap(([f, s]) => {
       const mains = (s.match(/className="[^"]*\bch-main\b/g) || []).length, pairs = (s.match(/className="[^"]*\bch-pair\b/g) || []).length;
       const infos = (s.match(/className="[^"]*\bch-info\b/g) || []).length;
-      return mains && (pairs < mains || infos < mains) ? [`${f}: 主图 ${mains} · 主图行 ${pairs} · 信息卡 ${infos}`] : [];
+      return mains && (pairs * 2 < mains || pairs * 2 > mains + infos) ? [`${f}: 主图 ${mains} · 主图行 ${pairs} · 信息卡 ${infos}`] : [];
     });
     expect(bad).toEqual([]);
+  });
+  test("首屏先见待你处理和指标行：缺口与补齐的说明段放到工作区，不压在指标行前", () => {
+    const s = readFileSync(join(SRC, "pages", "KbGaps.jsx"), "utf8");
+    const at = (k) => s.indexOf(k, s.indexOf("<PageHeader"));
+    expect(at("<KbPending")).toBeGreaterThan(-1);
+    expect(at("<KbPending")).toBeLessThan(at("<Kpis"));
+    expect(at("<Kpis")).toBeLessThan(at("ch-pair"));
+    expect(at("<Kpis")).toBeLessThan(at("<GapIntro"));
   });
 });
