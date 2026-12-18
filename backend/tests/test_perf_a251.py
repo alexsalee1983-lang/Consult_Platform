@@ -69,3 +69,34 @@ def test_d1_sections_loaded_once(count_sql, path):
     finally:
         client.close()
     assert sum("FROM deliverable_sections" in s for s in stmts) <= 1
+
+
+def test_prefetched_snapshot_parsed_once_and_follows_writes(monkeypatch):
+    """组合视图三成耗时在逐项目解析配置快照 JSON：快照原文没变就复用上次解析结果，写入（改档位等）后重新解析。"""
+    from app.project import depth
+
+    lead = create_user({PROJECT_LEAD}, username="a251-snap")
+    with SessionLocal() as db:
+        manager = db.scalar(select(User).where(User.username == lead[0]))
+        p = configs.create(db, actor=lead[0], code="SNAP-A1", tier="standard", manager=manager,
+                           product="SOC", industry="银行")
+        db.commit()
+        pid = p.id
+    with SessionLocal() as db:
+        configs.prefetch(db, [pid])
+        first = configs.snapshot(db, db.get(Project, pid))
+    parsed: list[int] = []
+    real = configs._parse
+    monkeypatch.setattr(configs, "_parse", lambda raw: parsed.append(1) or real(raw))
+    with SessionLocal() as db:
+        configs.prefetch(db, [pid])
+        assert configs.snapshot(db, db.get(Project, pid)) is first
+    assert parsed == []
+    with SessionLocal() as db:
+        p = db.get(Project, pid)
+        depth._save(db, depth._row(db, p), "depth", "deep")
+        db.commit()
+    with SessionLocal() as db:
+        configs.prefetch(db, [pid])
+        assert configs.snapshot(db, db.get(Project, pid))["depth"] == "deep"
+    assert parsed == [1]
