@@ -1,0 +1,71 @@
+"""六期 A251 续（#1652）：页面主接口 P95 的进程级与请求级优化。
+
+- 启动后冻结 GC：长寿对象（模块、配置缓存）移到永久代，第 2 代回收不再每次扫全堆（实测 P95 尖刺 170～270ms 全是第 2 代回收）；
+- 需求槽位、对账规则按配置文件指纹复用，不在逐项目调用里重复解析；
+- 指标与自动化账本逐项目取产品代号改为一次取齐。
+"""
+import gc
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.core.db import SessionLocal
+from app.kb import reconcile
+from app.main import app
+from app.core.permissions import PROJECT_LEAD
+from app.models import Project, User
+from app.project import configs
+from app.services import indicators_v4, rule_set
+
+from .conftest import create_user, logged_in_client
+
+
+def test_gc_frozen_while_running_and_released_on_shutdown():
+    gc.unfreeze()
+    with TestClient(app):
+        assert gc.get_freeze_count() > 0
+    assert gc.get_freeze_count() == 0
+
+
+def test_demands_reused_while_catalog_unchanged():
+    assert reconcile.demands() is reconcile.demands()
+
+
+def test_rules_reused_and_follow_overlay(monkeypatch):
+    a = reconcile.load_rules()
+    assert reconcile.load_rules() is a
+    monkeypatch.setattr(rule_set, "_bumps", rule_set._bumps + 1)
+    b = reconcile.load_rules()
+    assert b is not a and b.version != a.version
+
+
+def test_product_of_one_query_per_session(count_sql):
+    with SessionLocal() as db:
+        ps = list(db.query(Project).limit(5))
+        with count_sql() as stmts:
+            got = [indicators_v4._product_of(db, p) for p in ps]
+        assert len(stmts) == 1
+        assert all(isinstance(x, str) for x in got)
+
+
+@pytest.mark.parametrize("path", ["/api/portfolio", "/api/projects/health"])
+def test_d1_sections_loaded_once(count_sql, path):
+    """主计划读 D1 正文：各项目交付件的章节一次取齐，不逐项目懒加载（50 项目种子下组合视图 53 条 → 1 条）。"""
+    tag = "PF" if "portfolio" in path else "PH"
+    lead = create_user({PROJECT_LEAD}, username=f"a251-{tag}")
+    with SessionLocal() as db:
+        manager = db.scalar(select(User).where(User.username == lead[0]))
+        for i in range(3):
+            p = configs.create(db, actor=lead[0], code=f"SECT-{tag}{i}", tier="standard", manager=manager,
+                               product="SOC", industry="银行")
+            assert any(d.code == "D1" for d in p.deliverables)
+        db.commit()
+    client = logged_in_client(app, lead)
+    try:
+        assert client.get(path).status_code == 200
+        with count_sql() as stmts:
+            assert client.get(path).status_code == 200
+    finally:
+        client.close()
+    assert sum("FROM deliverable_sections" in s for s in stmts) <= 1

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
-from ..models import KbReview, Project, ProjectDeletion, ProjectMember, User
+from ..models import Deliverable, KbReview, Project, ProjectDeletion, ProjectMember, User
 from ..project import bulk, configs, depth, health5, practice, retention
 from ..schemas import PHASES
 
@@ -84,7 +84,7 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
     if PROJECT_LEAD not in roles_of(db, user.id):
         raise HTTPException(403, "项目总览只给业务负责人")
     projects = db.scalars(select(Project).where(practice.real())   # 六期 #1251：练习项目不计入组合
-                          .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
+                          .options(selectinload(Project.deliverables).selectinload(Deliverable.sections)).order_by(Project.code)).all()
     members = db.execute(select(ProjectMember.project_id, ProjectMember.user_id, ProjectMember.project_role, User.display_name,
                                 User.username).join(User, User.id == ProjectMember.user_id)).all()
     latest: dict[int, str] = {}

@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -104,7 +105,11 @@ async def lifespan(app: FastAPI):
     follower = None
     if int(os.environ.get("WEB_CONCURRENCY", "1") or 1) > 1:  # 多进程：定时追别的进程改过的运行层配置（G11 #1423）
         follower = asyncio.create_task(runtime_config.follow(10))
+    # #1652：启动对象（模块、配置缓存）移进永久代，第 2 代回收不再每次扫全堆（实测页面主接口 P95 尖刺 170～270ms 全是它）
+    gc.collect()
+    gc.freeze()
     yield
+    gc.unfreeze()
     if follower:
         follower.cancel()
 

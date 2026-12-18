@@ -59,8 +59,17 @@ def grid_keys() -> set[str]:
     return {g["key"] for g in grid_rows()}
 
 
+_PRODUCTS = "indicators_v4_products"
+
+
 def _product_of(db: Session, project: Project) -> str:
-    cfg = db.scalar(select(ProjectConfig.product).where(ProjectConfig.project_id == project.id))
+    # #1652：同一请求逐项目调用（指标、自动化账本），一次取齐全部项目的产品代号放进会话，免 N+1
+    cache = db.info.get(_PRODUCTS)
+    if cache is None:
+        cache = db.info[_PRODUCTS] = dict(db.execute(select(ProjectConfig.project_id, ProjectConfig.product)).tuples().all())
+    cfg = cache.get(project.id)
+    if project.id not in cache:
+        cfg = db.scalar(select(ProjectConfig.product).where(ProjectConfig.project_id == project.id))
     if cfg:
         return str(cfg).upper()
     head = (project.service or "").strip().split(" ")[0].upper()
