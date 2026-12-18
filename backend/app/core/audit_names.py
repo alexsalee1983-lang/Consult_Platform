@@ -88,7 +88,7 @@ NAMES: dict[str, str] = {
     "deliverable.return": "退回交付件", "deliverable.revise": "改稿", "deliverable.revise.request": "申请改稿",
     "deliverable.section_review": "章节审阅", "deliverable.sign": "签署交付件", "deliverable.expert_review": "知识专家审阅", "deliverable.submit": "提交交付件",
     "deliverable.upstream_stale": "上游变更提醒", "deliverable.word_return": "Word 回传", "deliverable.write": "撰写交付件",
-    "deliverable.review_tier_raise": "审阅分级升级", "deliverable.review_bulk_pass": "审级批量通过", "deliverable.review_pass": "审级逐条通过",
+    "deliverable.review_tier_raise": "审阅分级升级", "deliverable.review_bulk_pass": "审级批量通过", "deliverable.review_pass": "审级逐条通过", "deliverable.finalize": "定稿（按审阅级）",
     "disposal.confirm": "确认数据处置", "disposal.export": "导出数据处置确认书",
     "eval_gate.run": "运行回归评测", "eval_gate.verdict": "回归评测结论",
     "evidence.injection": "证据注入检测",
