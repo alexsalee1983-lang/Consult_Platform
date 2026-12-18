@@ -48,9 +48,10 @@ MANUAL = "manual"                # 需人工下载：采集机取不到，等人
 UPLOADED = "uploaded"            # 原件已上传、后台核对入库中
 INTAKE = "intake:"               # #1234 K2：events 里的投料记号（intake:<上传编号>），不算信号
 UNAVAILABLE = "unavailable"      # 暂无可用来源：获取失败满 MAX_ATTEMPTS 次，每月自动再试（四期 B41）
-HELD = (MANUAL, UPLOADED, UNAVAILABLE)   # 每周计划不再重排这几类
+LEGAL = "legal"                  # 来源确认卡“转法务”（总成 6.5 D1）：等法务意见，不关闭、不重排
+HELD = (MANUAL, UPLOADED, UNAVAILABLE, LEGAL)   # 每周计划不再重排这几类
 MAX_ATTEMPTS = 3
-DECISIONS = ("approve", "reject")
+DECISIONS = ("approve", "reject", "legal")
 
 
 def record(db: Session, signals: list[acq.Signal]) -> list[KbGap]:
@@ -111,7 +112,8 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
     # 来源转正式后的确认缺口、带白名单内正文网址的缺口（B41 来源推荐 / 栏目页解析）直接采集
     promoted = {r.gap_key for r in rows if r.plan not in HELD and (r.plan == CONFIRMED or r.source_url)
                 and acq.in_whitelist(target(r), wl)}
-    manual = [r for r in rows if r.plan in HELD]
+    manual = [r for r in rows if r.plan in HELD and r.plan != LEGAL]
+    legal = sum(1 for r in rows if r.plan == LEGAL)
     # 没有评测集的格（B53，gap_loop.EVALSET）靠内容线补评测集；方法、实践槽位缺口（slot:，六期 B70）由 B45 分流给
     # Agent 起草、专家补，都不排进采集计划
     rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith(("evalset:", "slot:"))]
@@ -134,6 +136,8 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
         out[CONFIRMED] = len(held)
     if manual:
         out[MANUAL] = len(manual)
+    if legal:
+        out[LEGAL] = legal
     audit.record(db, actor=actor, action="kb.gap.week", result="allowed", today=today.isoformat(), **out)
     return out
 
@@ -185,11 +189,12 @@ def confirm_queue(db: Session) -> list[dict[str, Any]]:
 
 def decide_confirm(db: Session, user: User, gap_ids: list[int], decision: str,
                    source: dict[str, str] | None = None) -> dict[str, Any]:
-    """只限知识管理员。approve：缺口标 confirmed，带 source 则登记候选来源；reject：关闭（dropped）。"""
+    """只限知识管理员。approve：缺口标 confirmed，带 source 则登记候选来源；reject：关闭（dropped）；
+    legal：转法务，缺口保持未关闭、标 legal，移出确认队列、每周计划不重排（总成 6.5 D1）。"""
     if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
         raise reg.SourceError(403, "只有知识管理员能确认来源")
     if decision not in DECISIONS:
-        raise reg.SourceError(422, "决定只能是 approve 或 reject")
+        raise reg.SourceError(422, "决定只能是 approve、reject 或 legal")
     ids = sorted(set(gap_ids))
     rows = list(db.scalars(select(KbGap).where(KbGap.id.in_(ids), KbGap.status == "open", KbGap.plan == "confirm")))
     if not ids or len(rows) != len(ids):
@@ -204,6 +209,8 @@ def decide_confirm(db: Session, user: User, gap_ids: list[int], decision: str,
     for r in rows:
         if decision == "approve":
             r.plan, r.updated_at = CONFIRMED, now
+        elif decision == LEGAL:
+            r.plan, r.updated_at = LEGAL, now
         else:
             r.status, r.close_reason, r.plan, r.closed_at, r.updated_at = "closed", "dropped", "", now, now
     db.commit()

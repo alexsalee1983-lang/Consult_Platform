@@ -202,6 +202,20 @@ def test_section_citing_flagged_item_needs_update():
     assert kb_impact._changes(sv, old) == []                     # 章节在降级之后写的，不再提示
 
 
+def test_basis_change_row_carries_old_and_new_clause():
+    """#1586（总成 6.7）：勘误卡“旧条款 → 新条款”取自降级原因。"""
+    t0 = datetime(2032, 6, 1, tzinfo=UTC)
+    sv = SectionVersion(created_at=t0, sources={"knowledge": [{"ref": "L3-X-001", "found": True}]})
+    why = f"{bd.REASON}L4-REG-009 已被替代，新版 某办法（2031 修订），请按新版复审"
+    state = {"L3-X-001": ("L3-X-001", False, 2, t0 - timedelta(days=9), t0 + timedelta(hours=1), why)}
+    ch = kb_impact._changes(sv, state)[0]
+    assert (ch["old"], ch["new"]) == ("L4-REG-009 已被替代", "某办法（2031 修订）")
+    why = f"{bd.REASON}L4-REG-009 已废止，无替代，请按新版复审"
+    state["L3-X-001"] = state["L3-X-001"][:5] + (why,)
+    ch = kb_impact._changes(sv, state)[0]
+    assert (ch["old"], ch["new"]) == ("L4-REG-009 已废止", "无替代")
+
+
 def test_recheck_goes_to_owner():
     item = KbItem(id=7, owner="zhang")
     v = KbVersion(id=11, item=item, created_by="li")

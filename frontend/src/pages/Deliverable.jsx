@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { onChange } from "../push.js";
-import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
+import { BasisChangedBar, BasisErrataCard, ErrataCard, basisSections, chapterBasis, rewritePrompt, withKeepNote } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
@@ -22,6 +22,7 @@ import DocBody from "../components/DocBody.jsx";
 import OutputMarks from "../components/OutputMarks.jsx";   // 六期 A197：Agent 产出统一标识
 import Timeline from "../components/Timeline.jsx";         // 六期 A197：对象动态时间线
 import { sectionMark, tocDot } from "../kbWritable.js";
+import UpdateBadge from "../components/UpdateBadge.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -41,6 +42,9 @@ import { delivTo } from "../cockpit/navTree.js";
 import { useDoneBack } from "../components/FromBack.jsx";
 import { fromOf } from "../fromBack.js";
 import { fmtTime } from "../localDate.js";
+
+// 总成 6.8 A3：“知识有更新 · 重写本章”给写稿助手的要求
+const KB_REWRITE_PROMPT = "本章用到的知识已补齐为可写，请按更新后的知识重写本章，保留来源标注，不臆造事实。";
 
 // A15：编辑器按需加载（旧文本框于六期 A193 下线）
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -141,7 +145,7 @@ export function withInserted(list, snippet) {
   return [...(list || []), t.slice(0, 20000)].slice(-50);
 }
 
-function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [], persist = true }) {
+function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [], persist = true, openErrata = false }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(null);       // null = 当前版本
@@ -238,8 +242,39 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     }
   }
 
+  // 总成 6.8 A3：知识补齐后让写稿助手按更新后的知识重写本章（进修改态、锁定全章、预填要求，结果由顾问比对后接受）
+  function rewriteForKb() {
+    setEdit({ body: s.body, note: "知识有更新，按更新后的知识重写", base: s.body });
+    setAskReq({ from: 0, to: s.body.length, text: s.body, prompt: KB_REWRITE_PROMPT, at: Date.now() });
+  }
+
+  // 总成 6.7 项目侧：依据换版勘误卡——按新版重写本段（写稿助手锁定本段）/ 保留并注明（段末加注、存新版本）
+  const [errata, setErrata] = useState(false);
+  useEffect(() => { if (openErrata) setErrata(true); }, [openErrata]);   // 质量事件“引用已废止依据”带 errata=1 进来直接打开
+  function rewriteForBasis(para, row) {
+    const p = para || { from: 0, to: s.body.length, text: s.body };
+    setErrata(false);
+    setEdit({ body: s.body, note: "依据已换版，按新版重写", base: s.body });
+    setAskReq({ from: p.from, to: p.to, text: p.text, prompt: rewritePrompt(row), at: Date.now() });
+  }
+  async function keepWithNote(para, row) {
+    setBusy(true);
+    setSaveError("");
+    try {
+      await api.putSection(code, dcode, seq, withKeepNote(s.body, para, row), "依据已换版，保留并注明", s.current_version || null, []);
+      setErrata(false);
+      await load();
+      await onSaved();
+    } catch (e) {
+      setSaveError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!s) return <Loading error={error} />;
   const isCurrent = s.version === s.current_version;
+  const basisRows = editable && !signed && isCurrent && !edit && s.version > 0 ? chapterBasis(sections, s.seq) : [];
   const unresolved = s.sources?.unresolved || [];
   const mark = sectionMark(kbw, s.seq);
 
@@ -251,6 +286,12 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           {s.version > 0 && !s.agent_code && docClass && <span className="u-chip c-g">人工定稿</span>}
           {s.version > 0 && s.agent_code && <OutputMarks marks={s.marks} />}
           {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
+          {mark?.updated && editable && isCurrent && !edit && s.version > 0 && (
+            <UpdateBadge label="知识有更新 · 重写本章" title="写本章时知识不能写或勉强，现在已补齐为可写" onClick={rewriteForKb} />
+          )}
+          {basisRows.length > 0 && (
+            <UpdateBadge label="依据已换版 · 看勘误" title="本章所引依据已换版或废止" onClick={() => setErrata((x) => !x)} />
+          )}
           <div className="row">
             {s.versions.length > 1 && (
               <select className="sm" aria-label="版本" value={version ?? ""} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)}>
@@ -265,6 +306,10 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           </div>
         </div>
         <h2 className="h1">{s.title}</h2>
+        {errata && basisRows.length > 0 && (
+          <BasisErrataCard rows={basisRows} body={s.body} busy={busy} onRewrite={rewriteForBasis} onKeep={keepWithNote} onClose={() => setErrata(false)} />
+        )}
+        {errata && saveError && !edit && <div className="err" role="alert">{saveError}</div>}
         {mark?.weakRefs.length > 0 && (
           <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
             <span key={x.ref} className="u-chip c-a mono mr-2" title={x.why}>{x.ref} · {x.why}</span>
@@ -513,7 +558,8 @@ function TableNote({ tab }) {
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const fromTasks = Boolean(fromOf(useLocation()));   // 六期 #919 / A186：带来源进来的，签完或退回后 replace 回来源
+  const location = useLocation();
+  const fromTasks = Boolean(fromOf(location));   // 六期 #919 / A186：带来源进来的，签完或退回后 replace 回来源
   const done = useDoneBack();
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
@@ -543,6 +589,21 @@ export default function Deliverable({ code, dcode }) {
   const [intentTick, setIntentTick] = useState(0);  // A35 保存后识别改动意图
   const [kbw, setKbw] = useState(null);             // B48① 目录每章知识小点（A90 kb-writable）
   const rev = d?.revision;
+  // 总成 6.7 项目侧：质量事件“引用已废止依据”去向勘误卡（?errata=1）——在办件跳到第一章受影响章节并打开依据换版勘误卡，
+  // 已签件由 ErrataCard 直接展开勘误页；只在首次载入时生效一次
+  const wantErrata = new URLSearchParams(location.search).get("errata") === "1";
+  const [errataSeq, setErrataSeq] = useState(0);
+  const errataDone = useRef(false);
+  useEffect(() => {
+    if (!wantErrata || !d || errataDone.current) return;
+    errataDone.current = true;
+    if (d.status === "signed") return;
+    const r = basisSections(d.sections)[0];
+    if (!r) return;
+    setSeq(r.seq);
+    setErrataSeq(r.seq);
+    if (d.tabs?.length) setTab(Math.max(0, d.tabs.findIndex((x) => x.view === "doc")));
+  }, [wantErrata, d]);
   useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, rev]);
 
   const loadForm = useCallback(() => {
@@ -652,7 +713,7 @@ export default function Deliverable({ code, dcode }) {
       <div className={`kb3${dropped ? " op5" : ""}`}>
         <div className="col g14 mw0">
           {!dropped && !signed && <BasisChangedBar sections={d.sections} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
-          {!dropped && signed && <ErrataCard code={code} dcode={dcode} sections={d.sections} revision={d.revision}
+          {!dropped && signed && <ErrataCard code={code} dcode={dcode} sections={d.sections} revision={d.revision} autoOpen={wantErrata}
             onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
             onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? done() : load(); }} />}
@@ -704,7 +765,7 @@ export default function Deliverable({ code, dcode }) {
             : cur ? (
               <>
                 <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} docClass={docClass} persist={!strict}
-                  onSaved={async () => { await load(); setIntentTick((n) => n + 1); }} sections={d.sections} />
+                  onSaved={async () => { await load(); setIntentTick((n) => n + 1); }} sections={d.sections} openErrata={errataSeq === cur} />
                 {editable && <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />}
               </>
             ) : null}
