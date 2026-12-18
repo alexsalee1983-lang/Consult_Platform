@@ -157,3 +157,30 @@ def test_supply_skips_items_without_controls():
         # 全量测试库里别的用例留下的条目也会被读到，只核本用例造的三条
         assert not empty_ids & set(loaded), loaded
         assert with_ctl_id in loaded
+
+
+def test_panorama_rows_one_query_without_body(count_sql):
+    """知识全景每请求读一遍现行条目：一条 SQL 取齐，只取列表要的列，不读正文、不逐条懒加载条目（#1652）。"""
+    from app.kb import panorama as pn
+    from app.models import KbItem, KbVersion
+
+    with SessionLocal() as db:
+        it = KbItem(doc_id="L1-GOV-SOC-STD-Q00001", layer="L1", domain="GOV", product="SOC", doc_type="STD", stage="S3",
+                    classification="internal", owner="perf", control_ids=["GOV.01.01.01"], industries=["银行"])
+        db.add(it)
+        db.flush()
+        v = KbVersion(item_id=it.id, version=2, title="全景行", body="正文" * 50, status="published", source_type="public",
+                      ref_document="GB/T 22239-2019", created_by="perf")
+        db.add(v)
+        db.flush()
+        it.current_version_id = v.id
+        db.commit()
+        db.expunge_all()
+        with count_sql() as stmts:
+            rows = pn.load_rows(db)
+        row = next(r for r in rows if r.doc_id == "L1-GOV-SOC-STD-Q00001")
+        assert len(stmts) == 1, stmts
+        assert "body" not in stmts[0].lower()
+        assert (row.title, row.version, row.controls, row.industries) == ("全景行", 2, ("GOV.01.01.01",), ("银行",))
+        db.expunge_all()
+        assert row.level == pn.precedence.tier(db.get(KbVersion, v.id))
