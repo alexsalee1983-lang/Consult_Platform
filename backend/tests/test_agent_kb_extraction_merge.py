@@ -29,7 +29,7 @@ def _meta() -> dict:
 
 def test_renamed_and_versioned_without_new_tools_or_write_scope():
     doc, meta = _doc(), _meta()
-    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7", "0.8", "0.9"))
+    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7", "0.8", "0.9", "0.10"))
     assert [registry.TOOL_NAMES[t] for t in doc.md_tools] == ["kb.search", "basis.lookup", "kb.stage_write", "deid.check",
                                                             "baseline.propose"]  # 0.9.0 #1485 只写升版候选（配置区）
     assert meta["knowledge_access"]["write"] == ["待入库区"]
@@ -50,7 +50,7 @@ def test_overview_lists_every_mode_once_and_each_mode_section_kept():
 
 def test_extraction_common_rules():
     body = _doc().body
-    for word in ("只由事件触发", "一律是候选", "第三级审核", "不碰项目区", "结项回流单", "不是作者本人"):
+    for word in ("只由事件触发", "一律是候选", "认可只一次", "不碰项目区", "结项回流单", "不是作者本人"):  # #1588 G13
         assert word in body, word
     mode_d = body[body.index("## 模式 D："):body.index("## 模式 E：")]
     assert "结项回流单" in mode_d and "项目区原件不读" in mode_d
