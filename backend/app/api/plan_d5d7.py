@@ -13,10 +13,10 @@ POST /api/projects/{code}/plan/review-return/items/{iid}     处理：accept / c
                                                              start_month、months）
 GET  /api/projects/{code}/plan/review-return/preview         确认前影响预览：下游刷新、重排后的甘特、资源与依赖冲突
 POST /api/projects/{code}/plan/review-return/confirm         项目经理确认并刷新（其他成员 403）
-GET  /api/projects/{code}/plan/roadmap/table                  六期 A245 路线图表格（按季度）、冲突标红、节奏模板默认值
-POST /api/projects/{code}/plan/roadmap/table                  行内改（只改给出的字段；冲突 422 不落库）
-POST /api/projects/{code}/plan/roadmap/schedule               程序排程：accept=false 出原 / 新对照，accept=true 写回 D7
-POST /api/projects/{code}/plan/roadmap/restore                恢复 Agent 起草版
+GET  /api/projects/{code}/plan/timeline/table                  六期 A245 路线图表格（按季度）、冲突标红、节奏模板默认值
+POST /api/projects/{code}/plan/timeline/table                  行内改（只改给出的字段；冲突 422 不落库）
+POST /api/projects/{code}/plan/timeline/schedule               程序排程：accept=false 出原 / 新对照，accept=true 写回 D7
+POST /api/projects/{code}/plan/timeline/restore                恢复 Agent 起草版
 规则见 app/project/plan_d5d7.py、app/project/roadmap_table.py。
 """
 from typing import NoReturn
@@ -187,25 +187,25 @@ class RoadmapSchedule(BaseModel):
     accept: bool = False
 
 
-@router.get("/{code}/plan/roadmap/table")
+@router.get("/{code}/plan/timeline/table")
 def roadmap_table(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return rmt.table(db, project_for_member(db, code, user))
 
 
-@router.post("/{code}/plan/roadmap/table")
+@router.post("/{code}/plan/timeline/table")
 def roadmap_save(code: str, body: RoadmapSave, db: Session = Depends(get_db),
                  user: User = Depends(current_user)) -> dict:
     edits = [e.model_dump(exclude_none=True) for e in body.edits]
     return rmt.save(db, user, project_for_member(db, code, user), edits)
 
 
-@router.post("/{code}/plan/roadmap/schedule")
+@router.post("/{code}/plan/timeline/schedule")
 def roadmap_schedule(code: str, body: RoadmapSchedule, db: Session = Depends(get_db),
                      user: User = Depends(current_user)) -> dict:
     return rmt.schedule(db, user, project_for_member(db, code, user), body.template, body.budget_years,
                         body.capacity, body.deadline_q, body.accept)
 
 
-@router.post("/{code}/plan/roadmap/restore")
+@router.post("/{code}/plan/timeline/restore")
 def roadmap_restore(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return rmt.restore(db, user, project_for_member(db, code, user))

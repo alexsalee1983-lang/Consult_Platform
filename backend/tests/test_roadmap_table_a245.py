@@ -44,7 +44,7 @@ def proj():
 
 
 def _u(code: str, tail: str) -> str:
-    return f"/api/projects/{code}/plan/roadmap/{tail}"
+    return f"/api/projects/{code}/plan/timeline/{tail}"
 
 
 def _row(t: dict, mid: str) -> dict:

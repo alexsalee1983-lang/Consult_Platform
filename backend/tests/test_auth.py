@@ -383,10 +383,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/plan/review-return/items/1"),
     ("GET", "/api/projects/BANK-A/plan/review-return/preview"),
     ("POST", "/api/projects/BANK-A/plan/review-return/confirm"),
-    ("GET", "/api/projects/BANK-A/plan/roadmap/table"),         # 六期 A245 路线图表格编辑 + 程序排程
-    ("POST", "/api/projects/BANK-A/plan/roadmap/table"),
-    ("POST", "/api/projects/BANK-A/plan/roadmap/schedule"),
-    ("POST", "/api/projects/BANK-A/plan/roadmap/restore"),
+    ("GET", "/api/projects/BANK-A/plan/timeline/table"),         # 六期 A245 路线图表格编辑 + 程序排程
+    ("POST", "/api/projects/BANK-A/plan/timeline/table"),
+    ("POST", "/api/projects/BANK-A/plan/timeline/schedule"),
+    ("POST", "/api/projects/BANK-A/plan/timeline/restore"),
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
