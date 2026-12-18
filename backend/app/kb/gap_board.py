@@ -22,10 +22,10 @@ from ..core.db import aware, utcnow
 from ..models import KbGap
 from . import gap_pool, health_snapshot, reconcile
 
-HUMAN_PLANS = {"confirm": "来源确认", gap_pool.MANUAL: "手动下载"}
+HUMAN_PLANS = {"confirm": "来源确认", gap_pool.MANUAL: "手动下载", gap_pool.LEGAL: "待法务"}
 HUMAN_ROUTES = {"extract": "萃取题", "solicit": "征集"}
 FIX = {"collect": "采集", "draft": "Agent 起草", "extract": "萃取题", "solicit": "征集", "project": "项目沉淀"}
-WHO = {"confirm": "知识管理员", gap_pool.MANUAL: "知识管理员"}
+WHO = {"confirm": "知识管理员", gap_pool.MANUAL: "知识管理员", gap_pool.LEGAL: "法务"}
 DONE = ("published", "collected")
 ROW_LIMIT = 200
 

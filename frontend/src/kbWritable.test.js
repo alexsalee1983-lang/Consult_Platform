@@ -6,7 +6,7 @@ import { chapterName, kbLineLink, kbLineRate, kbLineText, mmdd, precheckCards, p
 const view = { product: "SOC", sections: [
   { seq: 1, status: "blocked", slots: [{ slot: "d4-basis", layer: "依据", state: "missing", reasons: ["没有"] }], weak_refs: [] },
   { seq: 2, status: "weak", slots: [], weak_refs: [{ ref: "KB-000001", why: "即将生效（2027-01-01）" }] },
-  { seq: 3, status: "writable", slots: [], weak_refs: [] },
+  { seq: 3, status: "writable", slots: [], weak_refs: [], kb_updated: true },
   { seq: 4, status: "grey", slots: [], weak_refs: [] },
 ] };
 
@@ -16,6 +16,8 @@ test("章节：不能写与勉强出标，可写和需求未定义不出", () =>
   assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识勉强"]);
   assert.equal(sectionMark(view, 2).weakRefs[0].why, "即将生效（2027-01-01）");
   assert.equal(sectionMark(view, 3).chip, undefined);
+  assert.equal(sectionMark(view, 3).updated, true);      // 总成 6.8 A3：写时不能写 / 勉强，现在可写
+  assert.equal(sectionMark(view, 1).updated, false);
   assert.equal(sectionMark(view, 4).chip, undefined);
   assert.equal(sectionMark(view, 9), null);
   assert.equal(sectionMark(null, 1), null);
