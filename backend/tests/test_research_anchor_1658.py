@@ -97,6 +97,7 @@ def test_user_anchor_not_overwritten(proj, monkeypatch):  # noqa: F811
     assert _item(n1["id"]).checkpoint_by == "user"                          # 顾问指定的不调 Agent
     i2 = _item(n2["id"])
     assert (i2.checkpoint, i2.checkpoint_by) == ("CP-ORG-09", "user")       # 人改过的不覆盖
+    assert all("顾问自己挂" not in x["message"] for x in seen)
 
 
 def test_gateway_error_keeps_default(proj, monkeypatch):  # noqa: F811
