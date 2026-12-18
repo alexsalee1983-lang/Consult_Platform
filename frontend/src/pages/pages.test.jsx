@@ -276,7 +276,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
   expect(nodes.map((b) => b.textContent.replace("▸", ""))).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = [...rail.querySelectorAll('[aria-label="工序"] .kids a')];
-  expect(kids).toHaveLength(19);
+  expect(kids).toHaveLength(18);   // issue 1595：调研段只 调研准备 / 现场调研
   expect(kids.every((a) => [...a.textContent].length <= 5)).toBe(true);
   expect(kids.every((a) => !/[①-⑳]|D\d/.test(a.textContent))).toBe(true);   // 不显示节点编号与内部编号
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯

@@ -3,6 +3,7 @@
 // 一色一义：级联绿、需更新琥珀、只提示灰、保留青。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { SvgLabel } from "./charts.jsx";
 import { StatusChip } from "./kit.jsx";
 
 export const MODE_TONE = { cascade: "ok", stale: "warn", notify: "muted", keep: "info" };
@@ -17,8 +18,8 @@ function RuleSteps({ rules }) {
         <g key={r.name} transform={`translate(${step * i + step / 2},0)`}>
           <circle cx="0" cy="22" r="13" fill="var(--s2)" stroke="var(--ok)" strokeWidth="2" />
           <text x="0" y="27" textAnchor="middle" fill="var(--tx)" fontSize="13" fontWeight="700">{i + 1}</text>
-          <text x="0" y="56" textAnchor="middle" fill="var(--tx)" fontSize="13" fontWeight="600">{r.name}</text>
-          <text x="0" y="74" textAnchor="middle" fill="var(--tx3)" fontSize="11">{r.text}</text>
+          <SvgLabel x={0} y={56} fs={13} maxW={step - 8} max={1} textAnchor="middle" fill="var(--tx)" fontWeight="600">{r.name}</SvgLabel>
+          <SvgLabel x={0} y={74} fs={11} maxW={step - 8} max={1} textAnchor="middle" fill="var(--tx3)">{r.text}</SvgLabel>
         </g>
       ))}
     </svg>
