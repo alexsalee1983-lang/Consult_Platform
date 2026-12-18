@@ -143,7 +143,7 @@ export function DeliveryManagePage({ code }) {
               <AdjustPlan code={code} edit={can(p, "manage")} onSaved={() => setPlanKey((n) => n + 1)} />
               <Tabs label="计划页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
               {pn === "gantt" && <><PmLine key={planKey} code={code} part="plan" /><ClientMeetings key={`m${planKey}`} code={code} /></>}
-              {pn === "cust" && <ClientSide code={code} />}
+              {pn === "cust" && <ClientSide code={code} edit={can(p, "manage")} />}
             </>
           )}
           {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}

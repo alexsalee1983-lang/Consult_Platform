@@ -327,9 +327,13 @@ def supersede_pending(db: Session, user: User, manifest: Path, src_dir: Path, ap
                 out.other += 1
             else:
                 out.superseded += 1
-                if apply:
-                    db.add(KbReview(version_id=latest.id, reviewer=PLATFORM, review_role=PLATFORM,
-                                    decision="reject", comment=SUPERSEDE_REASON))
+                if apply:   # 已有平台核验意见就改写为作废（#1615：同一版本同一审核人同一角色唯一）
+                    r = db.scalar(select(KbReview).where(KbReview.version_id == latest.id, KbReview.reviewer == PLATFORM,
+                                                         KbReview.review_role == PLATFORM))
+                    if r is None:
+                        r = KbReview(version_id=latest.id, reviewer=PLATFORM, review_role=PLATFORM)
+                        db.add(r)
+                    r.decision, r.comment = "reject", SUPERSEDE_REASON
                     latest.status = "rejected"
         if apply:
             db.commit()
