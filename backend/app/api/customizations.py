@@ -3,6 +3,7 @@
 GET  /api/projects/{code}/customizations                 定制项清单（含优先级裁决结果）与各交付件“需更新”的章
 POST /api/projects/{code}/customizations                 对话入口（source=chat，拆条发确认卡）或编辑器入口（source=editor，一次性）
 POST /api/projects/{code}/customizations/{cid}/withdraw  撤回（生效后撤回按上游变更处理）
+POST /api/projects/{code}/customizations/research-weekly  开“调研周报”交付件（合同要求交周报；只项目经理；撤回即关，issue 1530）
 D1 客户要求栏经启动包表单提交（forms.submit）；确认与项目经理审批经确认卡 /api/confirmations/{id}/resolve。
 规则见 app/project/customizations.py。
 """
@@ -58,6 +59,16 @@ def create_customization(code: str, body: CustomizationIn, db: Session = Depends
         _raise(e)
     lost = svc.resolve_priority(svc.list_items(db, p))
     return {"items": [svc.out(i, lost) for i in items]}
+
+
+@router.post("/{code}/customizations/research-weekly", status_code=201)
+def open_research_weekly(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        item = svc.open_research_weekly(db, user, p)
+    except svc.CustomizationError as e:
+        _raise(e)
+    return svc.out(item, {})
 
 
 @router.post("/{code}/customizations/{cid}/withdraw")

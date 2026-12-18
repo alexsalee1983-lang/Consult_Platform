@@ -159,6 +159,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/packs/P-01/client.xlsx"),   # 六期 A107
     ("GET", "/api/projects/BANK-A/survey/materials/client.xlsx"),
     ("GET", "/api/projects/BANK-A/survey/facts"),
+    ("GET", "/api/projects/BANK-A/mid-basis"),                       # 六期 A243
     ("GET", "/api/projects/BANK-A/research/sessions/1/brief"),          # 六期 A239
     ("GET", "/api/projects/BANK-A/research/sessions/1/ledger"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/confirm"),
@@ -364,6 +365,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
     ("GET", "/api/projects/BANK-A/research/asks"),
     ("GET", "/api/projects/BANK-A/research/daily"),
+    ("GET", "/api/projects/BANK-A/research/weekly"),              # issue 1530 调研周报（定制里开）
+    ("POST", "/api/projects/BANK-A/customizations/research-weekly"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
     ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),

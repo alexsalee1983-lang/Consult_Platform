@@ -597,6 +597,7 @@ export const api = {
   surveyResults: (code, pack, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
+  midBasis: (code) => request(`/api/projects/${encodeURIComponent(code)}/mid-basis`),   // 六期 A243 中期材料右栏“依据”
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
   prepMap: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map`),   // 六期 E5 信息源地图
   prepMapNa: (code, control, reason) =>
@@ -1155,6 +1156,9 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/customizations`, { method: "POST", body: JSON.stringify(body) }),
   withdrawCustomization: (code, id) =>
     request(`/api/projects/${encodeURIComponent(code)}/customizations/${id}/withdraw`, { method: "POST" }),
+  // issue 1530：合同要求交周报的，在定制里开“调研周报”交付件（只项目经理；恢复默认即关）；周报本周进展取每日进度摘要汇总
+  openResearchWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/customizations/research-weekly`, { method: "POST" }),
+  researchWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/weekly`),
   // 五期 A56 项目画像与“只有你知道的”：dcode 为空 = 立项页的项目画像
   projectProfile: (code, dcode = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/profile${dcode ? `?deliverable=${encodeURIComponent(dcode)}` : ""}`),

@@ -72,6 +72,7 @@ NAMES: dict[str, str] = {
     "contract.answer": "合同核对答复", "contract.clarify_export": "导出合同澄清单", "contract.minutes": "合同会议纪要",
     "conversation.create": "新建对话",
     "customization.create": "提定制项", "customization.decide": "定制项决定", "customization.withdraw": "撤回定制项",
+    "customization.open_weekly": "开调研周报",
     "d2.basis": "D2 依据选定", "d2.generate": "生成 D2 依据清单",
     "d3.client_export": "D3 导出客户核对表", "d3.client_import": "D3 导入客户核对结果", "d3.client_resolve": "D3 处理客户意见",
     "d3.sign.pending_evidence": "D3 签署时证据未齐",

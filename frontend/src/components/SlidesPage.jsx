@@ -19,6 +19,7 @@ import PlanRoadmap from "./PlanRoadmap.jsx";
 import PolicyPack from "./PolicyPack.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 import { useReviewDeck } from "./useReviewDeck.js";
+import MidBasis from "./MidBasis.jsx";
 
 // A244：取舍卡体量大，按需加载，免得主包超 G12 预算
 const Tradeoffs = lazy(() => import("./Tradeoffs.jsx"));
@@ -167,7 +168,8 @@ export default function SlidesPage({ code, seg }) {
       <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render, c.bench === "plan" ? { ppt: deck.extra } : {})} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
         level={fin.level} pending={fin.pending} projectCode={code}
-        onExport={busy ? undefined : exportPpt} onFinal={() => run(async () => { await fin.finalize(); navigate(deliv(code, c.from)); })} />
+        onExport={busy ? undefined : exportPpt} onFinal={() => run(async () => { await fin.finalize(); navigate(deliv(code, c.from)); })}
+        basisExtra={c.bench === "mid" ? <MidBasis code={code} /> : null} />
     </section>
   );
 }
