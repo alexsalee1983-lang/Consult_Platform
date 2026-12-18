@@ -519,3 +519,14 @@ def tier_pass(code: str, dcode: str, body: TierPassIn, db: Session = Depends(get
     p, d = _load(db, code, dcode, user)
     _tier(review_tier.pass_sections, db, user, p, d, [body.seq])
     return review_tier.view(db, p, d)
+
+
+# ---- 六期 #1606 A249：定稿按审阅分级（签进定稿链 / 审通过即定稿 / 看直接定稿 / 免无定稿）----
+
+@router.post("/{code}/deliverables/{dcode}/finalize")
+def finalize(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    try:
+        return review_tier.finalize(db, user, p, d, is_manager(db, p, user))
+    except review_tier.TierError as e:
+        raise HTTPException(e.status, e.detail) from None

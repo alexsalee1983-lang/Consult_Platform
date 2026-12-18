@@ -14,6 +14,7 @@ import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232
 import OnsiteDaily from "../components/OnsiteDaily.jsx";
 import Survey from "../components/Survey.jsx";
 import OnsiteRecord from "../components/OnsiteRecord.jsx";   // 六期 #1232 第三批（收口 #1204 A109/C11）
+import { ResearchOverview, SessionsTab } from "../components/OnsiteResearch.jsx";   // 六期 v3.5 5.15（#1587）场次两段、取证矩阵、收工确认
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
@@ -332,7 +333,7 @@ function OnsiteOverview({ code, recs }) {
 export function OnsiteRunPage({ code }) {
   const { p, error, load } = useProject(code);
   const { evs, bad, load: loadEvs } = useEvidences(code);
-  const [tab, setTab] = useTab(["ov", "survey", "rec", "obs", "daily"]);
+  const [tab, setTab] = useTab(["ov", "sess", "survey", "rec", "obs", "daily"]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const b = base(p.code);
   const live = (evs || []).filter((e) => e.status !== "deleted");
@@ -343,10 +344,11 @@ export function OnsiteRunPage({ code }) {
   return (
     <>
       {head(p, stepName("n2-run", p.depth) || "现场")}
-      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["survey", "调研助手"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
+      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["sess", "场次"], ["survey", "调研助手"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
       {bad && <LoadFail what="现场记录" onRetry={loadEvs} />}
       {tab === "ov" && (
         <>
+          <ResearchOverview code={p.code} />
           <OnsiteOverview code={p.code} recs={evs ? recs : null} />
           <div className="pnl pad mt8" role="note">现场访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
         </>
@@ -358,6 +360,7 @@ export function OnsiteRunPage({ code }) {
           <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />
         </>)}
       {tab === "survey" && <Survey code={p.code} tier={p.tier} />}{/* #1236：调研助手全屏页 /survey 下线，并入本页页签 */}
+      {tab === "sess" && <SessionsTab code={p.code} />}
       {tab === "daily" && <OnsiteDaily code={p.code} base={b} />}
     </>
   );

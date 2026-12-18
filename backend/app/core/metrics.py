@@ -172,3 +172,46 @@ class MetricsMiddleware:
             method = scope.get("method", "")
             HTTP_REQUESTS.labels(method, route, str(status)).inc()
             HTTP_LATENCY.labels(method, route).observe(time.perf_counter() - start)
+
+
+# 六期 A251（#1608）：前端交互耗时，只按路由模板计数（app/api/client_perf.py）；慢 = 超过 SLOW_MS
+SLOW_MS = 100
+_MAX_ROUTES = 200
+CLIENT_INTERACTIONS = Counter("cp_client_interactions", "前端交互次数（六期 A251，按页面路由模板）", ["route"],
+                              registry=REGISTRY)
+CLIENT_SLOW = Counter("cp_client_slow_interactions", "前端交互慢于 100ms 的次数（六期 A251）", ["route"],
+                      registry=REGISTRY)
+_routes: set[str] = set()
+
+
+def record_interaction(route: str, ms: int) -> None:
+    if route not in _routes:
+        if len(_routes) >= _MAX_ROUTES:
+            route = "other"
+        else:
+            _routes.add(route)
+    CLIENT_INTERACTIONS.labels(route=route).inc()
+    if ms > SLOW_MS:
+        CLIENT_SLOW.labels(route=route).inc()
+
+
+def speed_summary(top: int = 10) -> dict:
+    """指标看板“速度”块：自进程启动以来（多进程时汇总各进程）各页交互次数与慢交互次数，慢的多的排前。"""
+    if _MULTIPROC_DIR:
+        reg = CollectorRegistry()
+        MultiProcessCollector(reg, path=_MULTIPROC_DIR)
+        families = list(reg.collect())
+    else:
+        families = [*CLIENT_INTERACTIONS.collect(), *CLIENT_SLOW.collect()]
+    rows: dict[str, dict] = {}
+    for fam in families:
+        key = {"cp_client_interactions": "total", "cp_client_slow_interactions": "slow"}.get(fam.name)
+        if not key:
+            continue
+        for s in fam.samples:
+            if s.name.endswith("_total"):
+                r = rows.setdefault(s.labels["route"], {"route": s.labels["route"], "total": 0, "slow": 0})
+                r[key] += int(s.value)
+    pages = sorted(rows.values(), key=lambda r: (-r["slow"], -r["total"], r["route"]))
+    return {"threshold_ms": SLOW_MS, "total": sum(r["total"] for r in pages), "slow": sum(r["slow"] for r in pages),
+            "pages": pages[:top]}

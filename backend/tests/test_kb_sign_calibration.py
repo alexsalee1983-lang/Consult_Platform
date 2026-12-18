@@ -30,7 +30,7 @@ def test_rules_calibration_params():
     assert rc.load_rules().calibration == {"window_days": 180, "heavy": 0.3, "light": 0.1, "min_samples": 3,
                                            "diverge_rate": 0.5}
     base = {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-            "trusted_grades": {"依据": [], "方法": [], "实践": []}}
+            "trusted_grades": {"依据": [], "方法": [], "实践": [], "样例": [], "行业参考": []}}
     for bad in ({"heavy": 0.05}, {"extra": 1}, {"min_samples": 0}, {"diverge_rate": 2}):
         with pytest.raises(ValueError, match="calibration"):
             rc.parse_rules({"reconcile": {**base, "calibration": bad}})

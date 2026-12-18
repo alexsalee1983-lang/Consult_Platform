@@ -73,7 +73,7 @@ def test_banned_never_collides_with_standard() -> None:
         assert any(b in r["banned"] for r in rows), f"禁用词缺 {b}"  # type: ignore[operator]
 
 
-def test_process_terms_left_open() -> None:
-    """工序/节点/关口用词随第 3 批定稿再补：先占一行、不列词。"""
-    rows = [r for r in load_glossary() if r["category"] == "工序/节点/关口"]
-    assert len(rows) == 1 and rows[0]["terms"] == [] and "第 3 批" in str(rows[0]["note"])
+def test_process_terms_settled() -> None:
+    """工序/节点/关口用词按工序 v2 定稿（C34：T26 并入 T21，只留一行）。"""
+    rows = [r for r in load_glossary() if str(r["category"]).startswith("工序/节点/关口")]
+    assert len(rows) == 1 and "关口 0" in rows[0]["terms"] and "第 3 批" not in str(rows[0]["note"])

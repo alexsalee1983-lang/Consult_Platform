@@ -1,0 +1,70 @@
+// 六期 v3.5 5.15（issue 1587）：现场调研三条界面的纯函数——标签、场次分段、矩阵五态、折叠、筛选、覆盖率关口
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CELL_LOOK, NOTE_TAGS, bestState, collapseInterview, coverageGate, domainOf, filterRows, hotkeyTag, pointSessionHref,
+  segmentsOf } from "./research.js";
+
+test("访谈 5 标签按 1～5 键，与客户会标签不同（AC-p59-onsite-07、自检 10）", () => {
+  assert.deepEqual(NOTE_TAGS.map((t) => t.name), ["现状事实", "证据线索", "疑似差距", "待追问·转其他部门", "敏感措辞"]);
+  assert.deepEqual(NOTE_TAGS.map((t) => t.key), ["fact", "lead", "gap", "ask", "sensitive"]);
+  assert.equal(hotkeyTag("2"), "lead");
+  assert.equal(hotkeyTag("6"), null);
+  assert.ok(!(NOTE_TAGS.map((t) => t.name)).includes("客户意见"));
+});
+
+test("场次两段：访谈 会前 / 会上，没有会后；观察、技术验证只有记录段（自检 8）", () => {
+  assert.deepEqual(segmentsOf("interview"), [["pre", "会前"], ["in", "会上"]]);
+  assert.deepEqual(segmentsOf("observe"), [["in", "观察表"]]);
+  assert.deepEqual(segmentsOf("tech"), [["in", "验证记录"]]);
+  for (const k of ["interview", "observe", "tech"]) assert.equal(segmentsOf(k).some(([, n]) => n === "会后"), false);
+});
+
+test("矩阵五态：一色一义加形状（自检 11）", () => {
+  assert.deepEqual(Object.keys(CELL_LOOK), ["none", "said", "evidenced", "verified", "conflict"]);
+  assert.equal(CELL_LOOK.none.color, "var(--ln2)");
+  assert.deepEqual({ ...CELL_LOOK.said, ...{ color: "var(--cyan)", shape: "ring" } }, CELL_LOOK.said);
+  assert.deepEqual({ ...CELL_LOOK.evidenced, ...{ color: "var(--cyan)", shape: "disc" } }, CELL_LOOK.evidenced);
+  assert.deepEqual({ ...CELL_LOOK.verified, ...{ color: "var(--ok)", shape: "check" } }, CELL_LOOK.verified);
+  assert.deepEqual({ ...CELL_LOOK.conflict, ...{ color: "var(--crim)", shape: "cross" } }, CELL_LOOK.conflict);
+});
+
+const cols = (n) => [{ key: "survey", name: "问卷" },
+  ...Array.from({ length: n }, (_, i) => ({ key: `interview:部门${i}`, name: `访谈 · 部门${i}`, group: "interview" })),
+  { key: "observe", name: "观察" }, { key: "docs", name: "资料" }];
+const row = (cp, states) => ({ checkpoint: cp, state: "said", cells: states.map(([source, state]) => ({ source, state })) });
+
+test("访谈部门超过 5 个默认折叠成一列，显示该行最好状态；展开后原样", () => {
+  const c6 = cols(6);
+  const r = row("ORG.01", c6.map((c, i) => [c.key, i === 2 ? "verified" : i === 3 ? "said" : "none"]));
+  const out = collapseInterview(c6, [r], false);
+  assert.deepEqual(out.columns.map((c) => c.key), ["survey", "interview", "observe", "docs"]);
+  assert.equal(out.rows[0].cells.find((c) => c.source === "interview").state, "verified");
+  assert.equal((collapseInterview(c6, [r], true).columns).length, 9);
+  assert.equal((collapseInterview(cols(5), [r], false).columns).length, 8);
+  assert.equal(bestState(["none", "said", "evidenced"]), "evidenced");
+});
+
+test("计数条点某段筛行；覆盖率未达筛未证实且未放弃的行", () => {
+  const rows = [
+    { ...row("A.01", [["survey", "said"]]), state: "said" },
+    { ...row("A.02", [["survey", "conflict"]]), state: "conflict" },
+    { ...row("B.01", [["survey", "verified"]]), state: "verified" },
+    { ...row("B.02", [["survey", "none"]]), state: "todo", waived: true },
+  ];
+  assert.equal((filterRows(rows, "").map((r) => r.checkpoint)).length, 4);
+  assert.deepEqual(filterRows(rows, "conflict").map((r) => r.checkpoint), ["A.02"]);
+  assert.deepEqual(filterRows(rows, "unmet").map((r) => r.checkpoint), ["A.01", "A.02"]);
+  assert.equal(domainOf("ORG.01"), "ORG");
+  assert.equal(domainOf("无分隔"), "无分隔");
+});
+
+test("80% 关口：已证实比例与未取证行都满足才算满足（AC-p59-onsite-ov-04）", () => {
+  assert.deepEqual({ ...coverageGate({ ratio: 0.75, threshold: 0.8, untouched: [] }), ...{ pct: 75, line: 80, met: false } }, coverageGate({ ratio: 0.75, threshold: 0.8, untouched: [] }));
+  assert.equal(coverageGate({ ratio: 0.85, threshold: 0.8, untouched: ["A.01"] }).met, false);
+  assert.equal(coverageGate({ ratio: 0.8, threshold: 0.8, untouched: [] }).met, true);
+  assert.equal(coverageGate(null), null);
+});
+
+test("要点回跳来源场次", () => {
+  assert.equal(pointSessionHref("BANK-A", 7), "/project/BANK-A/n2-run?tab=sess&s=7");
+});

@@ -12,6 +12,7 @@ import { notifyTodos, TODOS_EVENT } from "../cockpit/view.js";
 import { LoadFail, useFails } from "./common.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import NodeHeader from "./NodeHeader.jsx";
+import PageTodo from "./PageTodo.jsx";
 
 export default function StepHead({ code, seg }) {
   const { user } = useAuth();
@@ -68,6 +69,7 @@ export default function StepHead({ code, seg }) {
         </NodeHeader>
       )}
       {msg && <div className="sub mb8" role="status">{msg}</div>}
+      <PageTodo code={code} seg={seg} />{/* 六期 A247（总成 2.10）：第二层“待你处理”，与左栏本段角标同数 */}
       {ms && (
         <div className="raci" aria-label="页头三格">
           <div><span className="cap">录入</span><b className="sub">{r.input}</b></div>

@@ -13,6 +13,14 @@
 - “哪些项目在用”：生成时审计记下项目与所用版本号（template.kind.use，0 = 内置版），按审计计数，不存副本；
   只给项目数，不给项目代号（非项目成员看不到项目）。
 审计只记类别、版本号、长度与摘要哈希，不记模板文字和变量取值。
+
+六期 A233（#1533）：另三类版式模板——离线记录表、PPT 母版、Word 样式（layout=True）：
+- 锁定区一律三段：密级、资质边界页脚、修订说明位（“模板版本：{{模板版本}}”，生成时自动填所用版本号，内置版填“内置版”）；
+  缺锁定区或被改拒收，不接受条款改动声明。
+- 版式类与生效版（无则内置版）任一段不同即“版式变更”，须知识专家认可后业务负责人才能批（doc_templates.decide）。
+- 字体槽位（*font）只收 1～32 字、单行、不含变量。
+- 离线记录表接入会后离线确认表导出（onsite_daily.offline_export），PPT 母版接入幻灯导出（export_pptx）；
+  Word 样式本单只入模板库（版本、锁定区、专家认可），接入 Word 导出另单。
 """
 from __future__ import annotations
 
@@ -50,6 +58,10 @@ SIGN_BOTH = ("甲方（客户）代表：____________　日期：____________",
 
 LEVELS = {"standard": "标准保护", "strict": "严格保护"}
 DISPOSAL_WAYS = {"delete": "删除", "archive": "按合同归档", "retain": "保留", "onsite": "现场删除"}
+AUTO_VERSION = "模板版本"
+BUILTIN_LABEL = "内置版"
+MAX_FONT = 32
+LEVEL_TEXT = "密级：客户与咨询方之间保密，仅限本项目使用"
 
 
 @dataclass(frozen=True)
@@ -68,6 +80,7 @@ class Kind:
     clause_change: bool = False                      # 条款改动可经业务负责人批（对客户的承诺）
     outward: bool = True
     note: str = ""
+    layout: bool = False                             # A233：版式类，任一段改动都算版式变更，须知识专家认可
 
     def builtin(self) -> dict[str, str]:
         return {k: t for k, t, _ in self.sections}
@@ -83,6 +96,13 @@ V_WAY = Var("处置方式", "数据处置约定")
 V_SCOPE = Var("资料范围", "产品基线 · 资料清单")
 V_MEETING = Var("会议名", "会议")
 V_TIME = Var("时间", "会议")
+V_AUTO = Var(AUTO_VERSION, "平台自动填（所用模板版本）", required=False)
+
+
+def _layout_locked(footer: str) -> tuple[tuple[str, str, bool], ...]:
+    """A233 版式类三段锁定区：密级、资质边界页脚、修订说明位。"""
+    return (("level", LEVEL_TEXT, True), ("footer", footer, True),
+            ("revision", f"{AUTO_VERSION}：{{{{{AUTO_VERSION}}}}}", True))
 
 KINDS: dict[str, Kind] = {k.key: k for k in (
     Kind("notice", "授权与告知书", (V_CLIENT, V_LEVEL, V_MONTHS, V_WAY, V_SCOPE), (
@@ -126,6 +146,19 @@ KINDS: dict[str, Kind] = {k.key: k for k in (
         ("info", "时间：{{时间}}", False),
         ("level", "密级：内部", True),
     ), outward=False, note="密级固定“内部”、不外发"),
+    Kind("offline_form", "离线记录表", (V_CLIENT, V_AUTO), (
+        ("title", "{{客户名}} 离线确认表", False),
+        *_layout_locked("本表只记录会议待定事项的确认情况，不构成任何测评或认证意见。"),
+    ), layout=True, note="封面标题可改；密级、资质边界页脚、修订说明位锁定；版式改动须知识专家认可"),
+    Kind("ppt_master", "PPT 母版", (V_AUTO,), (
+        ("font", "微软雅黑", False),
+        *_layout_locked("本材料为差距分析、符合性初判与整改建议，不构成任何测评或认证意见。"),
+    ), layout=True, note="幻灯字体可改；每页页脚加密级、资质边界与模板版本；版式改动须知识专家认可"),
+    Kind("word_style", "Word 样式", (V_AUTO,), (
+        ("body_font", "宋体", False),
+        ("heading_font", "黑体", False),
+        *_layout_locked("本文件为差距分析、符合性初判与整改建议，不构成任何测评或认证意见。"),
+    ), layout=True, note="正文与标题字体可改；密级、资质边界页脚、修订说明位锁定；版式改动须知识专家认可"),
 )}
 
 
@@ -173,6 +206,8 @@ def check_values(kind: str, values: dict[str, Any]) -> dict[str, str]:
         raise KindError(422, f"{k.name}没有这些变量：{'、'.join(sorted(extra))}")
     out = {}
     for v in k.variables:
+        if v.name == AUTO_VERSION:                  # 平台自动填，调用方给了也不用
+            continue
         if v.name not in values:
             if v.required:
                 raise KindError(422, f"缺少变量：{v.name}")
@@ -193,14 +228,14 @@ def _kind_of(v: dict[str, Any]) -> str:
     return v.get("kind") or WORD
 
 
-def _active(kind: str) -> tuple[int, dict[str, str]] | None:
+def _active(kind: str) -> tuple[int, dict[str, str], str] | None:
     if not storage.enabled():
         return None
     v = next((x for x in dt._index() if x["status"] == dt.ACTIVE and _kind_of(x) == kind), None)
     if v is None:
         return None
     body = json.loads(storage.get(dt.COMPANY_AREA, f"{dt.COMPANY_PREFIX}{v['id']}.json").decode("utf-8"))
-    return v["id"], dict(body["sections"])
+    return v["id"], dict(body["sections"]), v["label"]
 
 
 @dataclass
@@ -226,6 +261,8 @@ def render(db: Session | None, kind: str, values: dict[str, Any], project_code: 
     vals = check_values(kind, values)
     act = _active(kind)
     version, body = (act[0], act[1]) if act else (None, k.builtin())
+    if any(v.name == AUTO_VERSION for v in k.variables):
+        vals[AUTO_VERSION] = act[2] if act else BUILTIN_LABEL
     sections = {key: fill(body.get(key, text), vals) for key, text, _ in k.sections}
     r = Rendered(kind, version, sections, vals, {key: sections[key] for key in k.locked_keys()})
     if db is not None and project_code:
@@ -247,7 +284,13 @@ def upload(db: Session, user: User, kind: str, sections: dict[str, str], note: s
         if not note or len(note) > dt.MAX_NOTE:
             raise KindError(422, f"请写修订说明（不超过 {dt.MAX_NOTE} 字）")
         keys = [key for key, _, _ in k.sections]
-        if not isinstance(sections, dict) or set(sections) != set(keys):
+        if not isinstance(sections, dict):
+            raise KindError(422, {"summary": "段落槽位须与本类一致", "slots": keys})
+        missing = [key for key in k.locked_keys() if key not in sections]
+        if missing:
+            raise KindError(422, {"summary": "缺锁定区，拒收：" + "、".join(missing), "slots": keys,
+                                  "missing_locked": missing})
+        if set(sections) != set(keys):
             raise KindError(422, {"summary": "段落槽位须与本类一致", "slots": keys})
         if any(not isinstance(t, str) or len(t) > MAX_SECTION for t in sections.values()):
             raise KindError(422, f"每段不超过 {MAX_SECTION} 字")
@@ -255,6 +298,9 @@ def upload(db: Session, user: User, kind: str, sections: dict[str, str], note: s
         unknown = sorted({m for t in sections.values() for m in VAR.findall(t)} - allowed)
         if unknown:
             raise KindError(422, {"summary": "用了本类变量表之外的变量：" + "、".join(unknown), "unknown": unknown})
+        for key, t in sections.items():
+            if key.endswith("font") and (not t.strip() or len(t) > MAX_FONT or "\n" in t or "{" in t):
+                raise KindError(422, f"字体名须为 1～{MAX_FONT} 字的单行文字")
         act = _active(kind)
         base = act[1] if act else k.builtin()
         changed = [key for key in k.locked_keys() if sections[key] != base.get(key)]
@@ -263,6 +309,7 @@ def upload(db: Session, user: User, kind: str, sections: dict[str, str], note: s
                                   + "；条款改动请声明并由业务负责人批准", "locked": changed})
         if guard.check(note + "\n" + "\n".join(sections.values())).blocked:
             raise KindError(422, "模板文字或修订说明含机密级内容，拒收")
+        layout = k.layout and any(sections[key] != base.get(key) for key in keys)
     except dt.TemplateError:
         audit.record(db, actor=user.username, action=UPLOAD_ACTION, result="blocked", kind=kind)
         db.commit()
@@ -275,14 +322,14 @@ def upload(db: Session, user: User, kind: str, sections: dict[str, str], note: s
     v = {"id": vid, "label": f"v{now.year}.{n}", "kind": kind, "status": dt.PENDING, "note": note,
          "size": len(data), "sha": dt._sha(data), "uploaded_by": user.username, "uploaded_at": now.isoformat(),
          "decided_by": "", "decided_at": None, "reject_reason": "", "origin": "upload", "stage": dt.REVIEWED,
-         "reviewed_by": user.username, "reviewed_at": now.isoformat(), "layout_change": False, "sign_level": False,
+         "reviewed_by": user.username, "reviewed_at": now.isoformat(), "layout_change": layout, "sign_level": False,
          "source_ref": "", "project_count": 0, "expert_by": "", "expert_at": None,
          "clause_change": bool(changed), "locked_changed": changed}
     storage.put(dt.COMPANY_AREA, f"{dt.COMPANY_PREFIX}{vid}.json", data, "application/json")
     items.append(v)
     dt._save_index(items)
     audit.record(db, actor=user.username, action=UPLOAD_ACTION, result="allowed", kind=kind, version=vid,
-                 size=len(data), sha=v["sha"], note_len=len(note), clause_change=bool(changed))
+                 size=len(data), sha=v["sha"], note_len=len(note), clause_change=bool(changed), layout_change=layout)
     db.commit()
     return dt._out(v)
 
@@ -320,7 +367,7 @@ def catalog(db: Session) -> dict[str, Any]:
     for k in KINDS.values():
         active = next((x["id"] for x in items if x["status"] == dt.ACTIVE and _kind_of(x) == k.key), None)
         out.append({"kind": k.key, "name": k.name, "outward": k.outward, "clause_change": k.clause_change,
-                    "note": k.note, "active": active,
+                    "note": k.note, "active": active, "layout": k.layout,
                     "variables": [{"name": v.name, "source": v.source, "required": v.required} for v in k.variables],
                     "locked": list(k.locked_keys()),
                     "sections": [{"key": key, "text": text, "locked": lk} for key, text, lk in k.sections]})
@@ -336,6 +383,6 @@ def compare_text(items: list[dict[str, Any]], v: dict[str, Any]) -> dict[str, An
            if base_v else k.builtin())
     locked = set(k.locked_keys())
     rows = [{"part": key + ("（锁定区）" if key in locked else ""), "changed": old.get(key) != new.get(key),
-             "layout": False, "locked": key in locked and old.get(key) != new.get(key),
+             "layout": k.layout and old.get(key) != new.get(key), "locked": key in locked and old.get(key) != new.get(key),
              "diff": dt._diff(old.get(key), new.get(key, ""))} for key, _, _ in k.sections]
     return {"version": v["label"], "base": base_v["label"] if base_v else "内置版", "rows": rows}
