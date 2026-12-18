@@ -357,6 +357,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/cofill"),
     ("GET", "/api/projects/BANK-A/research/points"),
     ("POST", "/api/projects/BANK-A/research/points/1"),
     ("POST", "/api/projects/BANK-A/research/points/confirm-all"),
