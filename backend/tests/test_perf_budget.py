@@ -121,7 +121,7 @@ def _seed_research(db, pid: int) -> None:
                              checkpoint=f"CP-{i:03d}", dept=f"部门{i % 7}", evidence_state=("said", "evidenced", "verified")[i % 3],
                              status="confirmed" if i % 2 else "draft") for i in range(N_POINTS))
     db.add_all(SurveyPack(project_id=pid, code=f"P-{i + 1:02d}", pack_hash=f"{i:064x}", tier="standard",
-                          qids=list(range(1, 31)), created_by="perf") for i in range(N_PACKS))
+                          qids=[f"SOC-PERF-{q:03d}" for q in range(1, 31)], created_by="perf") for i in range(N_PACKS))
     sessions = [{"id": i + 1, "title": f"场次{i + 1}", "dept": f"部门{i % 7}", "role": f"岗位{i % 7}",
                  "day": i // 6 + 1, "slot": i % 6}
                 for i in range(N_SESSIONS)]
