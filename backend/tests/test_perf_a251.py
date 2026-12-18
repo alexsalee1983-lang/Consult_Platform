@@ -8,13 +8,14 @@ import gc
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.orm.strategies import SelectInLoader
 
 from app.core.db import SessionLocal
 from app.kb import reconcile
 from app.main import app
 from app.core.permissions import PROJECT_LEAD
-from app.models import Project, User
+from app.models import Deliverable, Project, User
 from app.project import configs
 from app.services import indicators_v4, rule_set
 
@@ -68,7 +69,10 @@ def test_d1_sections_loaded_once(count_sql, path):
             assert client.get(path).status_code == 200
     finally:
         client.close()
-    assert sum("FROM deliverable_sections" in s for s in stmts) <= 1
+    # selectinload 每批 IN 至多 500 个交付件：全量测试库里交付件上千，按批数计，不随项目数逐个增长
+    with SessionLocal() as db:
+        batches = max(1, -(-(db.scalar(select(func.count(Deliverable.id))) or 0) // SelectInLoader._chunksize))
+    assert sum("FROM deliverable_sections" in s for s in stmts) <= batches
 
 
 def test_prefetched_snapshot_parsed_once_and_follows_writes(monkeypatch):
