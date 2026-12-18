@@ -1,5 +1,5 @@
 // 六期 工序 v2 4.6（issue 1502）：关口页公共组件——清单 + 放行按钮（立项项目全景、各会后关口共用）。
-// 六期 A252（总成 2.12 ②）：任一条件不满足不显示“已放行”，改标“已放行 · 条件有变”，放行人与时间（快照）照留。
+// A248（总成 2.12 ②）：已放行后条件被推翻（如范围变更纳入待补签）显示“条件被推翻”，放行记录保留。
 // 每项“已满足 / 未满足（去处理 →）”，全部满足且当前用户可放行（后端 allowed_actions 含 release）才能点“放行”。
 import { useState } from "react";
 import { gateReady } from "../gate0.js";
@@ -19,9 +19,7 @@ export default function GateChecklist({ code, title = "关口清单", checks, ca
   return (
     <section className="pnl pad mb8" aria-label={title}>
       <div className="sb"><span className="cap">{title}</span>
-        {released
-          ? (ready ? <StatusChip tone="ok">已放行</StatusChip> : <StatusChip tone="warn" title="放行后条件被推翻（如范围变更），放行快照保留，按需更新处理">已放行 · 条件有变</StatusChip>)
-          : <StatusChip tone={ready ? "ok" : "warn"}>{ready ? "可放行" : "未满足"}</StatusChip>}
+        {released ? <StatusChip tone={ready ? "ok" : "warn"}>{ready ? "已放行" : "已放行 · 条件被推翻，需更新"}</StatusChip> : <StatusChip tone={ready ? "ok" : "warn"}>{ready ? "可放行" : "未满足"}</StatusChip>}
       </div>
       <ul className="lst mt8">
         {(checks || []).map((c) => (

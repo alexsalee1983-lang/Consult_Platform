@@ -36,7 +36,7 @@ def test_coordinator_md_loads_with_standard_tier_and_known_tools():
 
 def test_coordinator_md_covers_both_old_agents_modes():
     body = _doc().body
-    for word in ("分派", "【交接】", "项目启动", "范围确认单", "周报", "阶段确认", "范围变更", "会议纪要", "回流单"):
+    for word in ("分派", "【交接】", "项目启动", "范围确认单", "周报", "关口", "范围变更", "会议纪要", "回流单"):
         assert word in body, f"咨询协调 md 缺少“{word}”"
 
 

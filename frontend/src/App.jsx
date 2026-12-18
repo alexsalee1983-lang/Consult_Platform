@@ -16,9 +16,9 @@ import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
+import { usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
-import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
 function lazyPage(load, name = "default") {
@@ -56,6 +56,7 @@ const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPa
 const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 回收 / 验证 / 报告
 const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
 const PrepPage = lazyPage(() => import("./pages/PrepPage.jsx"), "PrepPage");   // 六期 #1179 访谈准备（替换四期输入页）
+const StrictPage = lazyPage(() => import("./pages/StrictPage.jsx"), "StrictPage");   // 六期 A220 严格保护五步页（issue 1516）
 const ProjectFactsPage = lazyPage(() => import("./pages/ProjectFactsPage.jsx"), "ProjectFactsPage");   // 六期 工序 v2 立项 · 项目全景
 const FactsPage = lazyPage(() => import("./pages/FactsPage.jsx"), "FactsPage");   // 六期 #1180 事实清单工作台
 const KickoffPack = lazyPage(() => import("./components/KickoffPack.jsx"));
@@ -74,6 +75,7 @@ const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">
 function Shell() {
   const { pathname } = useLocation();
   useHashScroll();
+  usePageTiming(pathname);   // 六期 A250：页面切换耗时埋点（只记页面与耗时）
   return (
     <RequireAuth>
       <div className="layout">
@@ -118,11 +120,13 @@ const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
 const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);
 const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].map((s) => [s, meetAt(s)]));
 // #1146：中期汇报、方案评审、结项汇报三个材料页同一个组件，按工序取来源与导出
-const SLIDE_PAGES = Object.fromEntries(Object.keys(SLIDES).map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
+// 六期 A250 渲染块拆分：材料页按需加载，不进主包（段名与 SlidesPage.jsx 的 SLIDES 键一致）
+const SlidesPage = lazyPage(() => import("./components/SlidesPage.jsx"));
+const SLIDE_PAGES = Object.fromEntries(["n3-slides", "n4-slides", "n5-slides"].map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-export const STEP_PAGES = { "p0-facts": ProjectFacts, "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
-const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
+export const STEP_PAGES = { "p0-facts": ProjectFacts, "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, strict: withCode(StrictPage), ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), "strict", ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
 // #1236：?d= 交付件时在工序页下方挂统一工作台（示意 54 v4“编辑都在各工序页的统一工作台里”）；落错页（例如旧任务卡的 docs?d=D5）转到所属工序页

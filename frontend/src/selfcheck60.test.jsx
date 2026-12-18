@@ -157,11 +157,11 @@ describe("2.11-5 关口状态由条件算出", () => {
     expect(chips(c)).not.toContain("可放行");
     expect(byText(c, "放行").disabled).toBe(true);
   });
-  test("已放行后条件被推翻：不能再显示“已放行”，标“条件有变”并保留放行快照", async () => {
+  test("已放行后条件被推翻：不能再显示“已放行”，标“条件被推翻”并保留放行快照", async () => {
     const released = { by: "虚拟项目经理", at: "2027-01-06T09:00:00+08:00" };
     const c = await mount(<GateChecklist code="BANK-A" checks={checks(false)} released={released} />, { path: "/" });
     expect(chips(c)).not.toContain("已放行");
-    expect(chips(c).some((t) => /条件有变/.test(t))).toBe(true);
+    expect(chips(c).some((t) => /条件被推翻/.test(t))).toBe(true);
     expect(c.textContent).toMatch(/虚拟项目经理 于 .* 放行/);
   });
   test("已放行且条件仍全满足：显示“已放行”", async () => {
