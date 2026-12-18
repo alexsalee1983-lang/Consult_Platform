@@ -603,6 +603,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/domains/GOV"),
     ("GET", "/api/kb/panorama/controls/SOC.ORG.01"),
     ("GET", "/api/kb/panorama/find?q=SOC"),
+    ("GET", "/api/kb/panorama/items/KB-NOPE/relations"),   # 六期 O9 条目关系
     ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),

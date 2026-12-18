@@ -364,6 +364,37 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
             "chapter_list": list(chapters.values()), "cells": cells}
 
 
+def capability_cells(r: Mapping[str, Any], onto: Any) -> list[dict[str, Any]]:
+    """O8（总成 v3.5 6.9 第 3 条）：同一份对账槽位按能力项投影——槽位检查点 → 控制项 → 挂它的能力项。
+    底数（槽位三态）只算一次，视角只是换分组；格子形状同 overview.heat，没有落到的能力项为灰。"""
+    slots = [s for ch in r["chapter_list"] for s in ch["slots"]]
+    out: list[dict[str, Any]] = []
+    for node in onto.capabilities.values():
+        ctl = {m.control for m in node.mounts}
+        rows = [s for s in slots if ".".join(str(s["checkpoint"]).split(".")[:3]) in ctl]
+        by_ch: dict[str, list[dict[str, Any]]] = {}
+        why: dict[str, int] = {}
+        for s in rows:
+            by_ch.setdefault(s["chapter"], []).append(s)
+            for x in s["reasons"] if s["state"] != "ok" else ():
+                why[x] = why.get(x, 0) + 1
+        chapters = {k: 0 for k in CHAPTER[:3]}
+        for rs in by_ch.values():
+            chapters[chapter_status(rs)] += 1
+        out.append({"key": node.id, "name": node.name, "ref": node.ref, "status": chapter_status(rows),
+                    **{st: sum(s["state"] == st for s in rows) for st in STATES}, "chapters": chapters,
+                    "reasons": {k: why[k] for k in REASONS if why.get(k)}})
+    return out
+
+
+def _view_kind(product: str) -> str:
+    """产品视图所选视角（O5 view.view_kind）；不在产品目录里的按依据视角。"""
+    from ..products import config
+
+    prod = config.catalog().products.get(product)
+    return prod.view_kind if prod else "依据"
+
+
 # ---- 读库 ----
 
 def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
@@ -466,6 +497,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     head = product.upper() if product else combo[0]
     prods = [p for p in sorted(eng.demands) if not product or p == product.upper()]
     rows, heat, runs = [], {}, {}
+    kinds = {p: _view_kind(p) for p in prods}
     basis_ok = basis_all = 0
     for p in prods:
         r = runs[p] = eng.run(p, ind, jur)
@@ -516,8 +548,13 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                         "product": product.upper() if product else "全部"},
             # A191（#1433）：domain_rates 给健康总览雷达，按格 可写章节 / 影响章节，前端不另算
             "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()},
-                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}}
-                      for p, r in zip(prods, rows, strict=True)]}
+                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}, "view_kind": kinds[p]}
+                      for p, r in zip(prods, rows, strict=True)],
+            # O8：所选视角为能力的产品，同一份槽位再按能力项展开一行（格子形状同 cells.domains）
+            "views": [{"product": p, "view_kind": kinds[p],
+                       "nodes": [{"key": c["key"], "name": c["name"], "ref": c["ref"], "counts": _chapter_counts(c)}
+                                 for c in capability_cells(runs[p], eng.onto)]}
+                      for p in prods if kinds[p] == "能力"]}
 
 
 def region_code(region: str | None) -> str | None:
