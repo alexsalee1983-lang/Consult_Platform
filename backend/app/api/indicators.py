@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.config import get_settings
+from ..core.metrics import speed_summary
 from ..core.permissions import PROJECT_LEAD, require_business, roles_of
 from ..models import User
 from ..kb import sign_calibration
@@ -40,7 +41,9 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
             "agent_results": {"days": 7, "rows": indicators.agent_results(db, end - timedelta(days=7), end)},                      # 六期 A131：知识格八项里看板侧的数
             # 六期 A143 一屏经营盘：北极星与上一个同长时间窗比；自动化“谁在做”只要计数，不出条目
             "prev_qualified": indicators.qualified_count(db, start - (end - start), start),
-            "ledger": {k: v for k, v in automation_ledger.ledger(db, start, end).items() if k != "entries"}}
+            "ledger": {k: v for k, v in automation_ledger.ledger(db, start, end).items() if k != "entries"},
+            # 六期 A251：“速度”块，交互慢于 100ms 的次数（自进程启动起，按页面路由模板，不随时间窗）
+            "speed": speed_summary()}
 
 
 @router.get("/indicators/quarter")

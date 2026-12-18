@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
+import { hoverPrefetch } from "../speed.js";   // 六期 A250 悬停预取
 import { hasBusinessRole, isSysAdmin, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { navActive, navGroups } from "../nav.js";
@@ -47,7 +48,7 @@ function Item({ it, i = 0, all }) {
   const on = navActive(it, pathname, all);
   return (
     <NavLink to={it.to} end={it.end} title={it.hint ? `${it.label} · ${it.hint}` : it.label} className={on ? "on" : undefined}
-      aria-current={on ? "page" : undefined} style={{ "--i": i }}>
+      aria-current={on ? "page" : undefined} style={{ "--i": i }} {...hoverPrefetch(it.to)}>
       <Icon name={it.icon} />
       <span className="lbl">{it.label}</span>
       {it.badge > 0 && <span key={it.badge} className="n pop">{it.badge}</span>}

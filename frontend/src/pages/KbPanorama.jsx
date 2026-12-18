@@ -7,7 +7,9 @@ import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { useAuth } from "../auth.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
-import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import { domainChapters, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import KbPending from "../components/KbPending.jsx";
+import { CHART_H, Legend, Ring as Donut } from "../components/charts.jsx";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
 // 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
@@ -17,6 +19,7 @@ import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, sh
 // 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
 // K3（#1228，54-v4 kpano）：“看缺口”放进每一格；“未挂 N”可点，到缺口与补齐的待挂载池；右栏补“引用 · 复用”表。
 const REF = "行业参考";
+const COLS = ["依据", "方法", "实践", "样例", REF];   // O7：四层 + 行业参考（后端 meta.KNOWLEDGE_LAYERS）
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项", 3: "条目" };
 // #1432（A190 N-06）：域、控制项、条目都是真链接（可新开、可复制地址）；条目进 ?item= 详情
 // A187：下钻链接保留地址里的视图、筛选与对照日期，只替换 domain/control/item
@@ -45,7 +48,7 @@ function Ring({ label, rate, sub }) {
   const [len, circ] = ringDash(rate, 16);
   return (
     <div className="row">
-      <svg width="40" height="40" viewBox="0 0 40 40" role="img" aria-label={`${label} ${rate}%`}>
+      <svg width={CHART_H.card} height={CHART_H.card} viewBox="0 0 40 40" role="img" aria-label={`${label} ${rate}%`}>
         <circle cx="20" cy="20" r="16" fill="none" stroke="var(--ln)" strokeWidth="5" />
         <circle cx="20" cy="20" r="16" fill="none" stroke="var(--cyan)" strokeWidth="5" strokeDasharray={`${len} ${circ}`} transform="rotate(-90 20 20)" />
       </svg>
@@ -95,8 +98,8 @@ function Side({ data }) {
       )}
       <section className="pnl pad" aria-label="90 天增长">
         <div className="cap">90 天增长 — 条目累计</div>
-        <svg width="100%" height="60" viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
-          <polyline points={linePoints(data.growth, 200, 46)} fill="none" stroke="var(--cyan)" strokeWidth="2" />
+        <svg width="100%" height={CHART_H.card} viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
+          <polyline points={linePoints(data.growth, 200, 46)} fill="none" stroke="var(--cyan)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="sb sub"><span>{data.growth[0]?.date.slice(5)}</span><span>{last?.date.slice(5)} · {last?.n} 条</span></div>
       </section>
@@ -140,6 +143,46 @@ function Matrix({ data, onDomain }) {
   );
 }
 
+// issue 1586（v10 域详情）：控制项状态环 + 各层条数，全部取真数。环取健康总览本域各产品章节合计（同一筛选），
+// 取不到只写一行，不挡控制项表（F.2）；条数取本域控制项各层合计（不分好坏，单色）
+function DomainCharts({ d, dkey, layers, hq }) {
+  const [ov, setOv] = useState(undefined);
+  const hqs = JSON.stringify(hq);
+  useEffect(() => {
+    let live = true;
+    setOv(undefined);
+    Promise.resolve().then(() => api.kbHealthOverview(JSON.parse(hqs))).then((x) => live && setOv(x)).catch(() => live && setOv(null));
+    return () => { live = false; };
+  }, [hqs]);
+  const ch = domainChapters(ov, dkey);
+  const parts = ch && [{ label: "可写", value: ch.writable, color: "var(--ok)" },
+    { label: "勉强", value: ch.weak, color: "var(--amber)" }, { label: "不能写", value: ch.blocked, color: "var(--crim)" }];
+  const rows = domainLayers(d.controls, layers);
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return (
+    <div className="row g12 wrap">
+      <section className="pnl pad row g14" aria-label="本域章节状态">
+        {ov === undefined && <span className="sub">章节状态 …</span>}
+        {ov === null && <span className="sub">章节状态暂时取不到，看健康总览</span>}
+        {ov && !ch && <span className="sub">本域还没有定义章节需求</span>}
+        {ch && <>
+          <Donut parts={parts} size={CHART_H.card} center={`${ch.writable}/${ch.writable + ch.weak + ch.blocked}`} label="本域章节可写" />
+          <div><div className="cap">控制项状态 · 章节可写</div><Legend parts={parts} /></div>
+        </>}
+      </section>
+      <section className="pnl pad f1" aria-label="本域各层条数">
+        <div className="cap">各层条数</div>
+        {rows.map((r) => (
+          <div key={r.layer} className="mt8">
+            <div className="sb"><span>{r.layer}</span><span className="mono">{r.n} 条</span></div>
+            <div className="hbar"><i className="bg-c" style={{ "--w": (r.n * 100) / max }} /></div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
 function DomainView({ d, dkey, onControl }) {
   const href = useHref();
   return (
@@ -147,13 +190,13 @@ function DomainView({ d, dkey, onControl }) {
       <div className="cap">{d.controls.length} · {d.checkpoints} 控制项 · 检查点 · {d.items} 条目 · 用到的产品 {d.products.join(" · ") || "—"}</div>
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>编号</th><th>控制项</th><th>产品</th><th>等保 · ISO · CSF</th><th>外部</th><th>方法</th><th>实践</th><th>参考</th><th>近 90 天引用</th></tr></thead>
+        <thead><tr><th>编号</th><th>控制项</th><th>产品</th><th>等保 · ISO · CSF</th><th>依据</th><th>方法</th><th>实践</th><th>样例</th><th>参考</th><th>近 90 天引用</th></tr></thead>
         <tbody>
           {d.controls.map((c) => (
             <tr key={c.id} onClick={() => onControl(c.id)} tabIndex={0} onKeyDown={onEnter(() => onControl(c.id))} className="rowsel">
               <td className="mono">{c.id}</td><td><Link to={href({ domain: dkey, control: c.id })} onClick={stop}>{c.name}</Link></td><td>{c.products.join(" ")}</td>
               <td className="mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0] || "—").join(" · ")}</td>
-              <td>{c.cells["外部公共"]}</td><td>{c.cells["公司方法"]}</td><td>{c.cells["公司实践"]}</td><td>{c.cells[REF]}</td>
+              {COLS.map((l) => <td key={l}>{c.cells[l] ?? 0}</td>)}
               <td className="mono">{c.citations}</td>
             </tr>
           ))}
@@ -278,6 +321,7 @@ export default function KbPanorama() {
         </div>
         {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
       </PageHeader>
+      <KbPending page="panorama" />
 
       <div className="row wrap">
         <div className="u-tabs" role="tablist" aria-label="视图">
@@ -332,6 +376,8 @@ export default function KbPanorama() {
       <div className="grid-side g12">
         <div className="col g12">
           {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
+          {level === 1 && domain && <DomainCharts d={domain} dkey={dkey} layers={data.layers}
+            hq={{ ...(view === "product" && product ? { product } : {}), ...(industry ? { industry } : {}), ...(region ? { region } : {}) }} />}
           {level === 1 && domain && <DomainView d={domain} dkey={dkey} onControl={(c) => go({ domain: dkey, control: c })} />}
           {level === 2 && control && <ControlView c={control} dkey={dkey} />}
           {level === 3 && <ItemView doc={doc} />}

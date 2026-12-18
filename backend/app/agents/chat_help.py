@@ -59,7 +59,7 @@ def why_blocked(db: Session, user: User, project: Project, dcode: str = "") -> d
     other = []
     refusal = intake.data_refusal(db, project)
     if refusal:
-        other.append(_item("导入客户资料", f"{base}/n2-back?tab=docs", [("data_refusal", refusal)]))
+        other.append(_item("导入客户资料", f"{base}/n2-run?tab=collect", [("data_refusal", refusal)]))
     missing = intake.gate1_missing(db, project)
     if missing:
         other.append(_item("关口 1（启动）推进", base,
@@ -88,7 +88,7 @@ def my_tasks(db: Session, user: User, limit: int = 10) -> dict[str, Any]:
 # ---------- 六期 A87：查缺口与经验访谈 ----------
 
 WHO = {"client": "客户提供", "consultant": "顾问或专家补", "agent": "Agent 自动补"}
-LAYER_NAMES = {"方法": "模板与基线", "实践": "公司实践"}      # B70 对账的层（依据层由 Agent 自动采集，只给条数）
+LAYER_NAMES = {"方法": "模板与基线", "实践": "公司实践", "样例": "黄金样例", "行业参考": "行业参考"}   # B70 对账的层（依据层由 Agent 自动采集，只给条数）
 INTERVIEW_MAX = 5           # 一次访谈最多几题（与产品配置 interview.max_questions 同口径）
 GAPS_NOTE = ("只读查询：Agent 自动补的只告知不列；顾问或专家补的知识缺口可在对话里逐条访谈，"
              "访谈答完由用户到投料箱提交（去标识与入库由平台按投料箱流程自动处理），对话里不执行写入。")
@@ -165,7 +165,7 @@ def gaps(db: Session, project: Project, chapter: str = "", dcode: str = "") -> d
                               "question": f"在“{ch['title']}”这一章，关于“{title}”：你做过的同类项目通常怎么做？"
                                           "踩过什么坑、客户常提什么异议、你会怎么应答？（不要说客户名称和机密信息）"})
     return {"project": project.code, "product": product, "tier": project.tier,
-            "client": {"who": WHO["client"], "items": client, "link": f"{base}/n2-back?tab=docs"},
+            "client": {"who": WHO["client"], "items": client, "link": f"{base}/n2-run?tab=collect"},
             "consultant": {"who": WHO["consultant"], "items": consultant},
             "agent": {"who": WHO["agent"], "count": auto,
                       "note": f"另有 {auto} 项法规标准缺口由 Agent 自动采集中，不需要你做" if auto else ""},

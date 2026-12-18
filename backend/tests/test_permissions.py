@@ -284,6 +284,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/survey/questions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/packs", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/facts", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/mid-basis", None), (200, 404, 403, 403, 403)),   # 六期 A243
     (("GET", "/api/projects/BANK-A/survey/packs/P-99/client.xlsx", None), (404, 404, 403, 403, 403)),   # 六期 A107
     (("POST", "/api/projects/BANK-A/survey/packs/P-99/results", {"pack_hash": "0", "responses": []}),
      (404, 404, 403, 403, 403)),
@@ -292,6 +293,10 @@ MATRIX = [
     # 答案池（四期 E3①）：成员看池子和抽检队列 200；不存在的事实 404；GRID-B 非成员 404
     (("GET", "/api/projects/BANK-A/survey/pool", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/spot-checks", None), (200, 404, 403, 403, 403)),
+    # 现场调研场次会前切片与台账切片（六期 A239）：成员查不存在的场次 404；GRID-B 非成员 404
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/brief", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/ledger", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/research/sessions/1/brief", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),   # 五期 A60
     (("POST", "/api/projects/BANK-A/survey/facts/999999/revise", {"value": "A", "confirmed_role": "负责人"}),
@@ -405,6 +410,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/option", {"key": "A", "cost": "低"}), (404, 404, 403, 403, 403)),   # A244
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/recommend", {"key": "A", "reason": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/decider", {"decider": "exec"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
     (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
@@ -477,6 +485,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D7/review/bulk-pass", None), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/review/bulk-pass", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/review/pass", {"seq": 1}), (404, 404, 403, 403, 403)),
+    # 六期 #1606 定稿按审阅分级：D7 签级没正文，进定稿链被门禁拦 409；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D7/finalize", None), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/finalize", None), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),
@@ -514,6 +525,10 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/customizations", {"source": "chat", "text": "D4 表格加编号列"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/customizations/999999/withdraw", None), (404, 404, 403, 403, 403)),
+    # issue 1530：开调研周报只给项目经理（成员 403 在 test_onsite_complete_1530 里测），非成员 404；周报成员可看
+    (("POST", "/api/projects/GRID-B/customizations/research-weekly", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/research/weekly", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/research/weekly", None), (404, 404, 403, 403, 403)),
     # 需求页（五期 A73）：变更单、决定记录、修订指令成员可看，非成员 404；变更单确认只给项目经理（普通成员 403 在
     # test_requirements_a73 里测），编号不存在 404
     (("GET", "/api/projects/BANK-A/change-orders", None), (200, 404, 403, 403, 403)),
@@ -606,6 +621,9 @@ MATRIX = [
     # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
+    # 本体版本锁定（#1584）：成员可看，升级 / 保持只给项目经理（非经理成员 403 在 test_ontology_lock 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/ontology-lock", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/ontology-lock/decide", {"choice": "keep"}), (404, 404, 403, 403, 403)),
     # 统一三关口与合同映射（#1503）：成员可看，放行与改映射只给项目经理（非经理成员 403 在 test_gates 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gates", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/gates", None), (404, 404, 403, 403, 403)),

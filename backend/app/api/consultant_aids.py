@@ -14,6 +14,9 @@ GET  /api/projects/{code}/tradeoffs                                    六期 A1
 POST /api/projects/{code}/tradeoffs/generate                           六期 A114 Agent 逐题给 2～3 个选项与利弊（后台任务）
 GET  /api/projects/{code}/tradeoffs/{id}/preview?choice=               六期 A114 选某项对 D5 / D6 / D7 的影响预览（不落库）
 POST /api/projects/{code}/tradeoffs/{id}                               六期 A114 人选并可写一句理由；A129 自定义、change 改选
+POST /api/projects/{code}/tradeoffs/{id}/option                        六期 A244 决策卡选项五项行内改（卡未表决）
+POST /api/projects/{code}/tradeoffs/{id}/recommend                     六期 A244 设为建议项 + 理由
+POST /api/projects/{code}/tradeoffs/{id}/decider                       六期 A244 标须客户高层定 / 顾问可定（项目经理）
 GET  /api/projects/{code}/post-interview                               六期 A110 访谈后补充：矛盾定案、口径敏感点、低置信确认、启动会待定项
 POST /api/projects/{code}/post-interview/{qid}                         六期 A110 逐题选定（含再补证、改为…），结果进决定记录（post_interview.py）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
@@ -27,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import project_for_member, require_business
+from ..core.permissions import is_manager, project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
 from ..project import ask_now
@@ -135,7 +138,8 @@ def gap_judgement_act(code: str, fid: str, body: GapJudgeIn, db: Session = Depen
 
 @router.get("/{code}/tradeoffs")
 def tradeoffs_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return tradeoffs.view(db, project_for_member(db, code, user))
+    p = project_for_member(db, code, user)
+    return {**tradeoffs.view(db, p), "manager": is_manager(db, p, user)}   # A244：须谁定只项目经理切换
 
 
 @router.post("/{code}/tradeoffs/generate", status_code=202)
@@ -167,6 +171,57 @@ def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depend
     except tradeoffs.TradeoffError as e:
         raise HTTPException(e.status, e.detail) from e
     ask_now.on_card(db, user, c)               # 六期 B49：方案取舍作出选择后落补经验卡进“我的任务”（不阻塞）
+    return tradeoffs.question_out(c)
+
+
+class TradeoffOptionIn(BaseModel):
+    key: str
+    text: str | None = None
+    cost: str | None = None
+    period: str | None = None
+    risk: str | None = None
+    roadmap: str | None = None
+
+
+@router.post("/{code}/tradeoffs/{cid}/option")
+def tradeoffs_option(code: str, cid: int, body: TradeoffOptionIn, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        c = tradeoffs.edit_option(db, user, p, cid, body.key, body.model_dump(exclude={"key"}))
+    except tradeoffs.TradeoffError as e:
+        raise HTTPException(e.status, e.detail) from e
+    return tradeoffs.question_out(c)
+
+
+class TradeoffRecommendIn(BaseModel):
+    key: str
+    reason: str = ""
+
+
+@router.post("/{code}/tradeoffs/{cid}/recommend")
+def tradeoffs_recommend(code: str, cid: int, body: TradeoffRecommendIn, db: Session = Depends(get_db),
+                        user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        c = tradeoffs.recommend(db, user, p, cid, body.key, body.reason)
+    except tradeoffs.TradeoffError as e:
+        raise HTTPException(e.status, e.detail) from e
+    return tradeoffs.question_out(c)
+
+
+class TradeoffDeciderIn(BaseModel):
+    decider: str
+
+
+@router.post("/{code}/tradeoffs/{cid}/decider")
+def tradeoffs_decider(code: str, cid: int, body: TradeoffDeciderIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        c = tradeoffs.set_decider(db, user, p, cid, body.decider)
+    except tradeoffs.TradeoffError as e:
+        raise HTTPException(e.status, e.detail) from e
     return tradeoffs.question_out(c)
 
 

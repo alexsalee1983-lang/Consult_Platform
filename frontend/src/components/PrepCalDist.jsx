@@ -1,0 +1,143 @@
+// 六期 A242（总成 v3.5 5.13.2，示意 v10 `p59-survey-prep` 的 cal / dist 页签）：调研准备 › 日程、发放。
+// 日程 = 原访谈日程（InterviewPlan schedule 面）搬来，版本读保存记录（rev、状态、发确认 / 客户确认时间）；
+// 延期分三段：段内本页拖动，出段去 交付管理 › 计划，超合同去 变更。
+// 发放 = 三渠道（邮件发问卷 / 现场访谈 / 现场观察）计数、发放表、部门卡，流水线折行，终点链到 现场调研 › 回收。
+// 只读已有接口：部门与接口人读项目全景（sources），问卷读客户自评包（selfeval），访谈读保存的日程，观察读提纲“现场要看”。
+// 平台不代发邮件，只出文件与通知文本。
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api.js";
+import { fmtTime } from "../localDate.js";
+import { SELFEVAL_STATUS } from "../survey/selfeval.js";
+import InterviewPlan from "./InterviewPlan.jsx";
+import { EmptyState, RelLink, StatusChip } from "./kit.jsx";
+
+const tryLoad = (fn, set) => Promise.resolve().then(fn).then(set).catch(() => set(null));
+
+export function scheduleVersion(saved) {
+  if (!saved) return "日程 未保存";
+  const parts = [`日程 v${saved.rev || 0}`, saved.status_name || ""];
+  if (saved.confirmed_at) parts.push(`${fmtTime(saved.confirmed_at, { short: true })} 客户确认`);
+  else if (saved.sent_at) parts.push(`${fmtTime(saved.sent_at, { short: true })} 发客户确认`);
+  return parts.filter(Boolean).join(" · ");
+}
+
+export function CalTab({ code, base }) {
+  const [saved, setSaved] = useState(null);
+  return (
+    <>
+      <div className="sb mb8" aria-label="日程版本">
+        <b>{scheduleVersion(saved)}</b>
+        <span className="sub">保存即版本 +1；已发客户确认后再改，回到草稿并需重新发确认。</span>
+      </div>
+      <InterviewPlan code={code} view="schedule" onSaved={setSaved} />
+      <section className="pnl pad mt8" aria-label="延期怎么办">
+        <b>延期怎么办</b>
+        <ul className="lst sub">
+          <li><StatusChip tone="ok">段内</StatusChip> 在本页拖动场次：日程版本 +1，提纲顺序跟着变。</li>
+          <li><StatusChip tone="warn">出段</StatusChip> 拖出现场窗口、会议改期、回收顺延：统一进 <RelLink to={`${base}/plan`}>交付管理 › 计划</RelLink>。</li>
+          <li><StatusChip tone="danger">超合同</StatusChip> 超出合同工期：登记 <RelLink to={`${base}/change`}>交付管理 › 变更</RelLink>，带工期影响与客户确认文本。</li>
+        </ul>
+      </section>
+    </>
+  );
+}
+
+// 角色名与部门名互相包含即算该部门（“科技部负责人”属“科技部”）
+const inDept = (role, dept) => !!role && !!dept && (role.includes(dept) || dept.includes(role));
+
+export function distRows(sources, packs, saved) {
+  const live = new Map();
+  for (const p of packs || []) {
+    if (p.status === "superseded") continue;
+    const cur = live.get(p.respondent_role);
+    if (!cur || p.version > cur.version) live.set(p.respondent_role, p);
+  }
+  const sessions = saved?.sessions || [];
+  const depts = (sources?.departments || []).filter((d) => d.active !== false);
+  const rows = depts.map((d) => ({
+    name: d.name, contact: d.contact || "",
+    pack: [...live.values()].find((p) => inDept(p.respondent_role, d.name)) || null,
+    sessions: sessions.filter((s) => inDept(s.role, d.name)).length,
+  }));
+  for (const p of live.values()) {   // 全景里还没登记的部门，问卷照样列出
+    if (!rows.some((r) => r.pack === p)) rows.push({ name: p.respondent_role, contact: "", pack: p, sessions: sessions.filter((s) => inDept(s.role, p.respondent_role)).length });
+  }
+  return rows;
+}
+
+function PackChip({ pack }) {
+  if (!pack) return <StatusChip tone="muted">未生成</StatusChip>;
+  const [name, cls] = SELFEVAL_STATUS[pack.status] || [pack.status, ""];
+  return <StatusChip tone={cls === "c-g" ? "ok" : "warn"}>{name}</StatusChip>;
+}
+
+export function DistTab({ code, base, observe, children }) {
+  const [sources, setSources] = useState(null);
+  const [packs, setPacks] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const load = useCallback(() => {
+    tryLoad(() => api.sourceMap(code), setSources);
+    tryLoad(() => api.selfevalPacks(code), setPacks);
+    tryLoad(() => api.interviewSaved(code), setSaved);
+  }, [code]);
+  useEffect(load, [load]);
+  const rows = distRows(sources, packs, saved);
+  const sent = rows.filter((r) => r.pack).length;
+  const back = rows.filter((r) => r.pack?.status === "imported").length;
+  const itv = saved?.sessions?.length || 0;
+  return (
+    <>
+      <section className="pnl pad mb8" aria-label="发放流水线">
+        <div className="sb"><b>发放流水线 · 三个渠道</b><span className="sub">平台不代发邮件：只出文件与通知文本，你自行发送</span></div>
+        <div className="dist-pipe mt6">
+          <div className="dist-st"><b>来源</b><span className="sub">项目全景 · 组织架构 {rows.length} 部门 · 接口人</span></div>
+          <span className="dist-ar" aria-hidden="true">→</span>
+          <div className="dist-ch">
+            <div className="dist-st"><b>邮件发问卷 {sent} 份</b><span className="sub">生成 Excel 与通知文本，你自行发送；已回 {back}</span></div>
+            <div className="dist-st"><b>现场访谈 {itv} 场</b><span className="sub">提纲随场次生成 · 看日程页签</span></div>
+            <div className="dist-st"><b>现场观察 {observe == null ? "—" : observe} 项</b><span className="sub">观察表随离线包带走，只记文字</span></div>
+          </div>
+          <span className="dist-ar" aria-hidden="true">→</span>
+          <div className="dist-st end"><b>回收</b><span className="sub">统一导入 · 台账 · 追问 <RelLink to={`${base}/n2-back`}>去回收</RelLink></span></div>
+        </div>
+      </section>
+      <div className="row g14 od-top">
+        <section className="pnl pad f1 mw0" aria-label="发放表区">
+          <div className="sb"><b>发放表</b><span className="sub">部门与接口人读项目全景，一处维护</span></div>
+          {rows.length ? (
+            <div className="tbl-wrap">
+              <table className="tbl" aria-label="发放表">
+                <thead><tr><th align="left">部门</th><th align="left">接口人</th><th align="left">问卷</th><th align="left">截止</th><th align="left">状态</th><th align="left">访谈</th></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.name}>
+                      <td>{r.name}</td>
+                      <td>{r.contact || <span className="sub">未登记</span>}</td>
+                      <td>{r.pack ? `问卷 v${r.pack.version} · ${r.pack.questions} 题` : "—"}</td>
+                      <td className="mono">{r.pack?.due_date ? r.pack.due_date.slice(5) : "—"}</td>
+                      <td><PackChip pack={r.pack} /></td>
+                      <td>{r.sessions ? `访谈 ${r.sessions} 场` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <EmptyState title="还没有部门">先在项目全景 › 组织架构登记客户部门与接口人。</EmptyState>}
+        </section>
+        <section className="mw0 prep-side" aria-label="部门卡区">
+          <div className="sb"><b>部门卡</b><RelLink to={`${base}/p0-facts`}>改接口人（项目全景）</RelLink></div>
+          <div className="dist-cards mt6">
+            {rows.map((r) => (
+              <div key={r.name} className="pnl pad" aria-label={`部门卡 ${r.name}`}>
+                <b>{r.name}</b>
+                <div className="sub">接口人 {r.contact || "未登记"}</div>
+                <div className="row g10 mt6"><PackChip pack={r.pack} /><span className="sub">访谈 {r.sessions} 场</span></div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <div className="mt8">{children}</div>
+    </>
+  );
+}

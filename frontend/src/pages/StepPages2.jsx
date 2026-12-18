@@ -1,7 +1,7 @@
-// 六期 #1147 第二批：现场访谈 › 回收、验证（深度交付），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`）。
+// 六期 #1147 第二批：现场调研（issue 1595 起 回收、验证并入 n2-run 页签），中期汇报 › 报告（总成 5.3、5.13.3）。
 // 只复用已有接口与组件，不加接口、不加迁移：
-// 回收 = 资料（还缺的资料取驻场日报 GET /onsite/daily；严格保护为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
-// 验证 = 抽样记录按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单；
+// 回收 = 导入拖放区｜追问清单｜台账（还缺的资料取 GET /onsite/daily 的 missing；严格保护为摘要卡）｜纪要与观察；
+// 技术验证抽样 = 按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单（深度交付在回收页签列结果表）；
 // 报告 = 差距分析报告一个交付件三侧面：工作台（交付件页）｜判定例外（差距判定清单，从 事实 搬来）｜专家审阅（评审意见里专家来源的）。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -11,14 +11,13 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
-import OnsiteDaily from "../components/OnsiteDaily.jsx";
-import Survey from "../components/Survey.jsx";
-import OnsiteRecord from "../components/OnsiteRecord.jsx";   // 六期 #1232 第三批（收口 #1204 A109/C11）
+import { ResearchOverview, SessionsTab } from "../components/OnsiteResearch.jsx";   // 六期 v3.5 5.15（#1587）场次两段、取证矩阵、收工确认
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import { stepName } from "../cockpit/navTree.js";
+import { ONSITE_TABS } from "../research.js";
 import Deliverable from "./Deliverable.jsx";
 import { head, useProject } from "./ProjectPages.jsx";
 
@@ -126,91 +125,6 @@ function Missing({ code, received = 0 }) {
   );
 }
 
-// 现场访谈 › 回收：本阶段要回到平台的全部东西——资料、观察（含访谈纪要）、访谈后待确认
-export function BackPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const { evs, bad, load: loadEvs } = useEvidences(code);
-  const [tab, setTab] = useTab(["docs", "obs", "follow"]);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const strict = p.tier === "strict";
-  // 抽样记录（深度交付 验证 页）不在这里重复列
-  const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind) && !(e.kind === "observation" && e.title?.startsWith(SAMPLE_PREFIX)));
-  const reload = () => { load(); loadEvs(); };
-  const b = base(p.code);
-  return (
-    <>
-      {head(p, stepName("n2-back", p.depth) || "回收")}
-      <Tabs label="回收页签" tab={tab} onTab={setTab}
-        tabs={[["docs", strict ? "摘要卡" : "资料"], ["obs", "观察"], ["follow", "访谈后待确认"]]} />
-      {bad && <LoadFail what="回收记录" onRetry={loadEvs} />}
-      {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
-        <>
-          <MaterialImport code={p.code} onChange={reload} />
-          <Missing code={p.code} received={evs ? items(["document"]).filter((e) => e.status !== "deleted").length : 0} />
-          <MissingFacts code={p.code} />
-          <Evidence code={p.code} strict={false} only="document" items={evs && items(["document"])} onChange={reload} />
-        </>
-      ))}
-      {tab === "obs" && (strict
-        ? <div className="pnl pad sub" role="note">严格保护不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
-        : <Evidence code={p.code} strict={false} only="note" items={evs && items(["interview", "observation"])} onChange={reload} />)}
-      {tab === "follow" && (
-        <>
-          <div className="pnl pad sub" role="note">只问访谈后才知道的：矛盾定案、口径敏感点、低置信确认、启动会待定项。没有题目时这里为空。</div>
-          <PostInterview code={p.code} />
-        </>
-      )}
-      <div className="row mt8">
-        <RelLink to={`${b}/change`}>交付管理 › 变更登记册（范围类）</RelLink>
-        <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（受回收影响）</RelLink>
-        <RelLink to="/my-tasks">我的任务</RelLink>
-        <RelLink to={`${b}/docs`}>交付管理 › 交付件</RelLink>
-      </div>
-    </>
-  );
-}
-
-// 现场访谈 › 验证（深度交付）：按控制点抽样，只记结论与样本编号，不存配置原文；结论进事实清单，只做符合性初判
-export function VerifyPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const { evs, bad, load: loadEvs } = useEvidences(code);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const b = base(p.code);
-  const title = stepName("n2-verify", p.depth) || "现场访谈 › 验证";
-  if (p.depth !== "deep") {
-    return (
-      <>
-        {head(p, title)}
-        <EmptyState title="本项目不做技术抽样验证">验证只在深度交付有；标准深度的现场核对在 现场访谈 › 现场 和 回收 里完成。</EmptyState>
-      </>
-    );
-  }
-  const samples = (evs || []).filter((e) => e.kind === "observation" && e.title?.startsWith(SAMPLE_PREFIX));
-  return (
-    <>
-      {head(p, title)}
-      <section className="pnl pad" aria-label="抽样怎么记">
-        <h2 className="h2">抽样怎么记</h2>
-        <ol className="lst">
-          <li>客户同意抽样范围后开始；样本数在深度交付上限内，不登记变更。</li>
-          <li>点“录入纪要 / 观察”，类别选“现场观察”，标题写“{SAMPLE_PREFIX} · 控制点 · 样本编号 · 初判”（如 {SAMPLE_PREFIX} · 生产取数审批 · SMP-01～08 · 不符合）。</li>
-          <li>正文只写抽样方法和结论（如“抽 8 张，6 张无审批记录”），不贴配置原文、截图、IP、账号。</li>
-          <li>结论进事实清单（来源标“抽样”），只做符合性初判，不做测评结论。</li>
-        </ol>
-      </section>
-      {bad && <LoadFail what="抽样记录" onRetry={loadEvs} />}
-      {evs && p.tier !== "strict" && <SampleResults samples={samples} raw={(evs || []).filter((e) => e.kind === "document" && e.status !== "deleted" && e.title?.startsWith(SAMPLE_PREFIX)).length} />}
-      {p.tier === "strict"
-        ? <div className="pnl pad sub" role="note">严格保护抽样结论在客户现场去标识后按摘要卡提交，见 回收 › 摘要卡。</div>
-        : <Evidence code={p.code} strict={false} only="note" items={evs && samples} onChange={() => { load(); loadEvs(); }} />}
-      <div className="row mt8">
-        <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（来源 抽样）</RelLink>
-        <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink>
-      </div>
-    </>
-  );
-}
-
 // 六期 #1232：抽样结果表（54 v4 n2-verify）——标题“抽样 · 控制点 · 样本编号 · 初判”拆列；
 // 汇总 样本 / 不符合 / 原文留存（以“抽样”开头的资料原件条数，应为 0：只记结论和样本编号，不存配置原文）
 export const VERDICTS = ["不符合", "部分符合", "符合"];
@@ -246,119 +160,110 @@ function SampleResults({ samples, raw }) {
   );
 }
 
-// 六期 issue 1360：现场 › 总览（54 v4 n2-run ov）六块 + 场次表，只用已有接口：
-// 场次 = 驻场日报的已访谈 / 日程总场次；本场先确认 = 议程里需当场确认的题（矛盾、无证据、开放）中已有确认事实的；
-// 题目覆盖率 = 有答案的题 / 议程题数，未问的转 回收 › 访谈后待确认；访谈中新增 = 驻场期间新到资料 + 现场疑点；还缺资料取资料台账。
-const FIRST = new Set(["conflict", "insufficient", "open"]);
-export function onsiteStats(agenda, facts) {
-  const first = new Set();
-  for (const r of agenda?.roles || []) for (const q of r.agenda || []) if (FIRST.has(q.reason)) first.add(q.qid);
-  const live = (facts || []).filter((f) => f.fact_status !== "superseded");
-  const answered = new Set(live.filter((f) => f.value || f.text).map((f) => f.qid));
-  const settled = new Set(live.filter((f) => f.fact_status === "confirmed" || f.fact_status === "auto").map((f) => f.qid));
-  const total = agenda?.counts?.questions || 0;
-  return {
-    first: first.size, firstDone: [...first].filter((q) => settled.has(q)).length,
-    coverage: total ? Math.round((Math.min(answered.size, total) / total) * 100) : null,
-    unasked: Math.max(total - answered.size, 0),
-  };
-}
-
-function OnsiteOverview({ code, recs }) {
+// issue 1595（A238）：现场调研（总成 5.13.3、5.15；演示 v10 p59-onsite）一页三页签 总览 · 场次 · 回收，默认场次。
+// 原 回收（n2-back）、验证（n2-verify）并入本页；驻场日报下线（5.12.9，今日进度摘要在总览）；调研助手下线（陪填在场次里，5.13.4）。
+// 总览：原六块收成矩阵上方一行数字链接（5.15.4），主图取证矩阵；数据只取 /research/*（唯一数据源，2.12）。
+function OnsiteNumbers({ code }) {
   const [d, setD] = useState({});
   useEffect(() => {
     const put = (k) => (v) => setD((x) => ({ ...x, [k]: v }));
-    const bad = (k) => () => setD((x) => ({ ...x, [k]: false }));
-    api.onsiteDaily(code).then(put("daily")).catch(bad("daily"));
-    api.surveyAgenda(code).then(put("agenda")).catch(bad("agenda"));
-    api.surveyFacts(code).then(put("facts")).catch(bad("facts"));
-    api.interviewSaved(code).then(put("saved")).catch(bad("saved"));
+    api.research.sessions(code).then(put("s")).catch(() => {});   // 可忽略：取不到显示“—”，矩阵与各页签照常
+    api.research.asks(code).then(put("a")).catch(() => {});   // 可忽略：取不到显示“—”，矩阵与各页签照常
+    api.research.daily(code).then(put("d")).catch(() => {});   // 可忽略：取不到显示“—”，矩阵与各页签照常
   }, [code]);
-  const iv = d.daily?.interviews;
-  const st = d.agenda && d.facts ? onsiteStats(d.agenda, d.facts) : null;
-  const added = d.daily ? (d.daily.materials?.total || 0) + (d.daily.conflicts?.total || 0) : null;
-  const pct = (a, b) => (b ? (a / b) * 100 : 0);
-  const kpi = (cap, v, sub, bar, color = "var(--ok)") => (
-    <div className="pnl pad">
-      <div className="cap">{cap}</div><div className="kpi-v mono">{v}</div>
-      {bar != null && (
-        <svg viewBox="0 0 100 4" width="100%" height="6" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="0" y="0" width="100" height="4" fill="var(--s3)" /><rect x="0" y="0" width={bar} height="4" fill={color} />
-        </svg>
-      )}
-      <div className="sub">{sub}</div>
+  const b = `${base(code)}/n2-run`;
+  const recv = d.s ? d.s.sessions.reduce((n, x) => n + (x.receivables || 0), 0) : null;
+  const n = (v) => <b className="mono">{v ?? "—"}</b>;
+  return (
+    <div className="row g14 mb8" aria-label="现场调研数字">
+      <span>今日场次 {n(d.d?.sessions)}</span><RelLink to={`${b}?tab=sess`}>场次</RelLink>
+      <span className="sub">|</span>
+      <span>未闭合追问 {n(d.a?.asks?.length)}</span><RelLink to={`${b}?tab=collect`}>追问清单</RelLink>
+      <span className="sub">|</span>
+      <span>应收待导入 {n(recv)} 份</span><RelLink to={`${b}?tab=collect`}>回收台账</RelLink>
     </div>
   );
-  const done = new Set((recs || []).map((e) => e.interviewee_role).filter(Boolean));
-  const sessions = d.saved?.sessions || [];
+}
+
+// 回收 › 追问清单（5.12.10、5.15.4）：未闭合的，派到下一场或书面追问表；访谈后待确认（PostInterview）并在这里
+function AskList({ code }) {
+  const [d, setD] = useState(null);
+  const [bad, setBad] = useState(false);
+  const load = useCallback(() => { setBad(false); api.research.asks(code).then(setD).catch(() => setBad(true)); }, [code]);
+  useEffect(load, [load]);
+  const asks = d?.asks || [];
+  return (
+    <section className="pnl pad mt8" aria-label="追问清单">
+      <div className="mb8"><b>追问清单</b> <span className="sub">未闭合 {d ? asks.length : "—"}</span></div>
+      {bad ? <LoadFail what="追问清单" onRetry={load} /> : !d ? <Loading inline /> : asks.length ? (
+        <ul className="lst">{asks.map((a) => (
+          <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.checkpoint} · {a.dept || "—"} · {a.written ? "书面追问表" : "下一场会前"}{a.text ? ` · ${a.text}` : ""}</li>))}
+        </ul>) : <div className="sub">没有未闭合的追问。</div>}
+      <div className="sub mt8">访谈后待确认：只问访谈后才知道的（矛盾定案、口径敏感点、低置信确认、启动会待定项）。</div>
+      <PostInterview code={code} />
+    </section>
+  );
+}
+
+// 回收（5.13.3、5.15.2）：离线记录唯一导入处。叠放 导入拖放区 → 追问清单 → 台账 → 纪要与观察（深度交付加技术验证抽样）
+function CollectTab({ p, evs, onChange }) {
+  const live = (evs || []).filter((e) => e.status !== "deleted");
+  const docs = (evs || []).filter((e) => e.kind === "document");
+  const notes = (evs || []).filter((e) => e.kind === "interview" || (e.kind === "observation" && !e.title?.startsWith(SAMPLE_PREFIX)));
+  const samples = live.filter((e) => e.kind === "observation" && e.title?.startsWith(SAMPLE_PREFIX));
+  if (p.tier === "strict") {
+    return (
+      <>
+        <StrictCards code={p.code} onChange={onChange} />
+        <div className="pnl pad sub mt8" role="note">严格保护不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
+      </>
+    );
+  }
   return (
     <>
-      <div className="kpis ov6 mb8" aria-label="现场总览">
-        {kpi("场次", iv ? `${iv.done} / ${iv.total}` : "—", "已访谈 / 日程", iv ? pct(iv.done, iv.total) : null)}
-        {kpi("本场先确认", st ? `${st.firstDone} / ${st.first}` : "—", "已有确认事实", st ? pct(st.firstDone, st.first) : null)}
-        {kpi("题目覆盖率", st?.coverage == null ? "—" : `${st.coverage}%`, "有答案的题 / 议程题数", st?.coverage ?? null, "var(--cyan)")}
-        {kpi("未问转补充", st ? st.unasked : "—", <RelLink to={`${base(code)}/n2-back?tab=follow`}>回收 › 访谈后待确认</RelLink>)}
-        {kpi("访谈中新增", added ?? "—", d.daily ? `资料 ${d.daily.materials?.total || 0} · 疑点 ${d.daily.conflicts?.total || 0}` : "驻场日报")}
-        {kpi("还缺资料", d.daily ? d.daily.missing?.count || 0 : "—",
-          <>{d.daily?.missing?.overdue ? `逾期 ${d.daily.missing.overdue} · ` : ""}<RelLink to={`${base(code)}/change`}>超范围记变更</RelLink></>)}
-      </div>
-      {(d.daily === false || d.agenda === false || d.facts === false) && <div className="sub err" role="alert">部分现场数据没取到，稍后刷新。</div>}
-      <section className="pnl pad" aria-label="现场场次区">
-        <div className="mb8"><b>场次</b></div>
-        {d.saved === undefined ? <Loading inline /> : sessions.length ? (
-          <div className="tbl-wrap">
-            <table className="tbl" aria-label="现场场次">
-              <thead><tr><th align="left">场次</th><th align="left">受访</th><th align="left">时间</th><th align="left">状态</th></tr></thead>
-              <tbody>
-                {sessions.map((x, i) => (
-                  <tr key={`${x.role}-${x.date}-${x.start}`}>
-                    <td className="mono">S-{String(i + 1).padStart(2, "0")}</td>
-                    <td>{x.role} · {x.name}</td>
-                    <td className="mono">{x.date.slice(5)} {x.start}-{x.end}</td>
-                    <td>{done.has(x.role) ? <StatusChip tone="ok">已记录</StatusChip> : <StatusChip tone="muted">未开始</StatusChip>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <div className="sub">还没排日程：在 访谈准备 › 日程 排好后列在这里。</div>}
-        <div className="sub mt6">同一时段两组并行时按组区分，记录锁在记录人手上。</div>
-      </section>
+      <MaterialImport code={p.code} onChange={onChange} />
+      <AskList code={p.code} />
+      <div className="mt8"><b>台账</b></div>
+      <Missing code={p.code} received={evs ? docs.filter((e) => e.status !== "deleted").length : 0} />
+      <MissingFacts code={p.code} />
+      <Evidence code={p.code} strict={false} only="document" items={evs && docs} onChange={onChange} />
+      <Evidence code={p.code} strict={false} only="note" items={evs && notes} onChange={onChange} />
+      {p.depth === "deep" && evs && (
+        <SampleResults samples={samples} raw={live.filter((e) => e.kind === "document" && e.title?.startsWith(SAMPLE_PREFIX)).length} />)}
     </>
   );
 }
 
-// 六期 #1232：现场访谈 › 现场（54 v4 n2-run）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；现场录入用调研助手（全屏）
+const ONSITE_KEYS = ["sess", ...ONSITE_TABS.map(([k]) => k).filter((k) => k !== "sess")];   // keys[0] 为默认页签
 export function OnsiteRunPage({ code }) {
   const { p, error, load } = useProject(code);
   const { evs, bad, load: loadEvs } = useEvidences(code);
-  const [tab, setTab] = useTab(["ov", "survey", "rec", "obs", "daily"]);
+  const [tab, setTab] = useTab(ONSITE_KEYS);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const b = base(p.code);
-  const live = (evs || []).filter((e) => e.status !== "deleted");
-  const recs = live.filter((e) => e.kind === "interview");
-  const obs = live.filter((e) => e.kind === "observation" && !e.title?.startsWith(SAMPLE_PREFIX));
   const reload = () => { load(); loadEvs(); };
-  const strict = p.tier === "strict";
   return (
     <>
-      {head(p, stepName("n2-run", p.depth) || "现场")}
-      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["survey", "调研助手"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
-      {bad && <LoadFail what="现场记录" onRetry={loadEvs} />}
+      {head(p, stepName("n2-run", p.depth) || "现场调研")}
+      <Tabs label="现场调研页签" tab={tab} onTab={setTab} tabs={ONSITE_TABS} />
       {tab === "ov" && (
         <>
-          <OnsiteOverview code={p.code} recs={evs ? recs : null} />
-          <div className="pnl pad mt8" role="note">现场访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
+          <OnsiteNumbers code={p.code} />
+          <ResearchOverview code={p.code} />
         </>
       )}
-      {(tab === "rec" || tab === "obs") && (strict
-        ? <div className="pnl pad sub" role="note">严格保护不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
-        : <>
-          {tab === "rec" && <OnsiteRecord code={p.code} onDone={reload} />}
-          <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />
-        </>)}
-      {tab === "survey" && <Survey code={p.code} tier={p.tier} />}{/* #1236：调研助手全屏页 /survey 下线，并入本页页签 */}
-      {tab === "daily" && <OnsiteDaily code={p.code} base={b} />}
+      {tab === "sess" && <SessionsTab code={p.code} tier={p.tier} />}
+      {tab === "collect" && (
+        <>
+          {bad && <LoadFail what="回收记录" onRetry={loadEvs} />}
+          <CollectTab p={p} evs={evs} onChange={reload} />
+          <div className="row mt8">
+            <RelLink to={`${b}/change`}>交付管理 › 变更登记册（范围类）</RelLink>
+            <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（受回收影响）</RelLink>
+            <RelLink to="/my-tasks">我的任务</RelLink>
+          </div>
+        </>
+      )}
     </>
   );
 }

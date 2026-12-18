@@ -68,9 +68,23 @@ DOC_TYPES = {
 KNOWLEDGE_KINDS = {"": "通用", "practice": "公司做法", "golden": "黄金样例", "industry": "行业参考"}   # industry：六期 B68，k0029
 PRACTICE_TYPES = ("TPL", "MTD", "CAS", "PIT", "POL", "OBJ", "BMK")   # 模板、方法、案例、常见坑、制度母版、异议应答、经验数值
 EXPERT_ONLY_KINDS = ("practice", "golden")
-# 知识层（六期 v3.3 槽位新格式：检查点 × 层 × 适用范围）：依据按条款清单逐条核对，方法、实践按条数；条目层由类型推出
-KNOWLEDGE_LAYERS = {"依据": ("SRC", "REF", "ENF"), "方法": ("MTD", "TPL", "MAP", "BMK", "POL", "RAR", "GLS"),
-                    "实践": ("PIT", "GLD", "CAS", "OBJ")}
+# 知识层（唯一常量，六期 O7；总成 v3.5 6.0 第 2 条 D4）：依据、方法、实践、样例四层 + 行业参考。
+# 槽位新格式“检查点 × 层 × 适用范围”的 layer、知识全景的列、试写校准的层都从这里取；依据按条款清单逐条核对，其余按条数。
+# 条目层先看知识类型（行业参考 industry、黄金样例 golden、公司做法 practice），再按类型推出。
+INDUSTRY_LAYER = "行业参考"
+KNOWLEDGE_LAYERS = {"依据": ("SRC", "REF", "ENF"), "方法": ("MTD", "TPL", "MAP", "POL", "GLS"),
+                    "实践": ("PIT", "CAS", "OBJ"), "样例": ("GLD",), INDUSTRY_LAYER: ("BMK", "RAR")}
+LAYER_KEYS = {"依据": "basis", "方法": "method", "实践": "practice", "样例": "sample", INDUSTRY_LAYER: "industry"}
+TRUST_ADJUSTABLE_LAYERS = tuple(k for k in KNOWLEDGE_LAYERS if k != "依据")   # 依据层须原文核对过，不给放宽或收紧建议
+_KIND_LAYER = {"industry": INDUSTRY_LAYER, "golden": "样例", "practice": "实践"}
+_TYPE_LAYER = {t: k for k, ts in KNOWLEDGE_LAYERS.items() for t in ts}
+
+
+def layer_of(doc_type: str, kind: str = "") -> str:
+    """条目所在知识层：知识类型优先，其次按类型；未知类型归方法层。"""
+    return _KIND_LAYER.get(kind) or _TYPE_LAYER.get(doc_type, "方法")
+
+
 SLOT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")             # C10 章节槽位键，例 SOC.D5.ch3；C10 落配置后再收紧
 # 能力域标签（可多选）
 CAPABILITIES = ("管理", "运营", "技术支撑")

@@ -53,8 +53,10 @@ from .api import client_files as client_files_api   # 六期 D10
 from .api import unified_import as unified_import_api   # 六期 A210 统一导入
 from .api import practice as practice_api   # 六期 #1251 练习项目
 from .api import client_errors as client_errors_api   # 六期 A184 前端错误上报
+from .api import client_perf as client_perf_api   # 六期 A251 前端交互耗时上报
 from .api import notifications as notifications_api   # 六期 A198 通知中心与推送通道
 from .api import voice as voice_api   # 六期 A223 项目口径
+from .api import mid_basis as mid_basis_api   # 六期 A243 中期材料右栏“依据”
 from .api import research as research_api   # 六期 v3.5 5.15 现场调研
 from .api import collect as collect_api   # 六期 E4 回收与汇总
 from .core import audit as core_audit
@@ -62,6 +64,7 @@ from .core.auth import authenticate
 from .core.bootstrap import check_settings
 from .core.config import get_settings
 from .core.db import SessionLocal
+from .core.etag import ETagMiddleware
 from .core.errors import (ServiceError, out_of_range_handler, reject_control_chars, service_error_handler,
                           validation_error_handler)
 from .core.metrics import MetricsMiddleware, register_state_collector, start_server
@@ -127,6 +130,7 @@ app.add_exception_handler(ServiceError, service_error_handler)
 # 审计记录来源地址（core/audit.py）
 app.add_middleware(core_audit.ClientIPMiddleware)
 app.add_middleware(MetricsMiddleware)  # 只记路由模板、方法、状态码和耗时（core/metrics.py）
+app.add_middleware(ETagMiddleware)  # 六期 A251：GET /api/ 的 JSON 带 ETag，未变回 304（core/etag.py）
 
 
 class NoSniffMiddleware:
@@ -226,7 +230,10 @@ app.include_router(client_files_api.router)
 app.include_router(unified_import_api.router)
 app.include_router(practice_api.router)
 app.include_router(client_errors_api.router)
+app.include_router(client_perf_api.router)
 app.include_router(notifications_api.router)
 app.include_router(voice_api.router)
+app.include_router(mid_basis_api.router)
 app.include_router(research_api.router)
 app.include_router(collect_api.router)
+app.include_router(research_api.today_router)   # E7 今日场次

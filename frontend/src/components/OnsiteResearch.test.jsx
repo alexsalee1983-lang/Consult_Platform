@@ -1,0 +1,293 @@
+// 六期 v3.5 5.15（issue 1587）：现场调研三条界面——总成附录 F.10 验收用例 AC-p59-onsite-* 与演示 v10 自检 8、10、11 转前端测试。
+// 接口打桩，只用虚拟客户 BANK-A；后端条件（应收入台账、追问派到下一场、审计不记文字、非成员 404）在 backend/tests/test_onsite_research_1585.py。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const calls = [];
+let sess, pts, mx, failMatrix = false, sessList = null;
+const NOTE = (o) => ({ kind: "note", seq: 1, label: "", rev: 0, to_dept: "", lead_name: "", locked: false, checkpoint_by: "agent", ...o });
+const fresh = () => {
+  sess = {
+    id: 3, seq: 3, kind: "interview", kind_name: "访谈", dept: "信息科技部", day: "2027-03-09", lead: "pm1", scribe: "c1",
+    status: "live", status_name: "进行中", points_pending: 0, receivables: 0,
+    first_confirm: [{ id: 9, code: "A-001", kind_name: "本场先确认", checkpoint: "ORG.02", text: "" }],
+    tag_names: [],
+    items: [
+      { id: 11, kind: "card", seq: 1, key: "", name: "", label: "漏洞扫描频率", checkpoint: "ORG.01", rev: 0, locked: false },
+      NOTE({ id: 12, seq: 2, key: "fact", name: "现状事实", text: "每季度扫描一次", checkpoint: "ORG.01" }),
+      NOTE({ id: 13, seq: 3, key: "fact", name: "现状事实", text: "网关不可用时记的", checkpoint: "ORG.01", checkpoint_by: "default" }),
+    ],
+  };
+  pts = { total: 3, pending: 3, groups: [
+    { checkpoint: "ORG.01", points: [
+      { id: 1, code: "I-03-01", statement: "季度扫描", checkpoint: "ORG.01", dept: "信息科技部", role_layer: "主管", evidence_state: "said",
+        evidence_state_name: "有说法", sessions: [3], merged_from: 2, conflict_with: [], rev: 0, agent_made: false, status: "draft" }] },
+    { checkpoint: "RSK.01", points: [
+      { id: 2, code: "I-03-02", statement: "有评估", checkpoint: "RSK.01", dept: "信息科技部", evidence_state: "conflict", evidence_state_name: "矛盾",
+        sessions: [3], merged_from: 1, conflict_with: [4], rev: 0, status: "draft" },
+      { id: 4, code: "I-05-01", statement: "没评估", checkpoint: "RSK.01", dept: "风险管理部", evidence_state: "conflict", evidence_state_name: "矛盾",
+        sessions: [5], merged_from: 1, conflict_with: [2], rev: 0, status: "draft" }] }] };
+  const cell = (source, state, extra = {}) => ({ source, state, state_name: "", pending: false, manual: false, ...extra });
+  mx = {
+    columns: [{ key: "survey", name: "问卷" }, { key: "interview:信息科技部", name: "访谈 · 信息科技部", group: "interview" },
+      { key: "observe", name: "观察" }, { key: "docs", name: "资料" }],
+    rows: [
+      { checkpoint: "ORG.01", state: "said", state_name: "已答未证", open_asks: 0, waived: false,
+        cells: [cell("survey", "said"), cell("interview:信息科技部", "none"), cell("observe", "none"), cell("docs", "none")] },
+      { checkpoint: "ORG.02", state: "verified", state_name: "已证实", open_asks: 0, waived: false,
+        cells: [cell("survey", "verified"), cell("interview:信息科技部", "none"), cell("observe", "none"), cell("docs", "verified")] },
+      { checkpoint: "RSK.01", state: "conflict", state_name: "有冲突", open_asks: 2, waived: false,
+        cells: [cell("survey", "none"), cell("interview:信息科技部", "conflict", { pending: true }), cell("observe", "none"), cell("docs", "none")] },
+    ],
+    counts: { none: 7, said: 1, evidenced: 0, verified: 2, conflict: 1 },
+    coverage: { total: 4, verified: 3, ratio: 0.75, threshold: 0.8, untouched: [], waived: [] },
+  };
+};
+fresh();
+
+vi.mock("./Survey.jsx", () => ({ default: () => <div aria-label="陪填问卷">陪填</div> }));
+vi.mock("./kit.jsx", async (orig) => ({ ...(await orig()), askConfirm: async () => true }));
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: {
+    research: {
+      sessions: async () => ({ sessions: sessList || [{ ...sess, points_pending: 3, receivables: 2 }] }),
+      session: async () => sess,
+      step: async (c, mid, s) => { calls.push(["step", s]); return sess; },
+      note: async (c, mid, body) => { calls.push(["note", body]); return {}; },
+      anchor: async (c, mid, iid, cp) => { calls.push(["anchor", iid, cp]); return {}; },
+      mark: async (c, mid, body) => { calls.push(["mark", body]); return {}; },
+      wrapView: async () => ({ session: 3, receivables: [
+        { source: "note:20", name: "漏洞扫描报告 2026Q3.xlsx", checkpoint: "ORG.01", due_on: "2027-03-12" },
+        { source: "card:21", name: "补证：备份记录", checkpoint: "ORG.03", due_on: "2027-03-12" }],
+      unasked: [{ item_id: 11, label: "漏洞扫描频率", checkpoint: "ORG.01" }], next_session: 8, points_hint: "速记 2 条将整理为要点，收工时确认" }),
+      wrap: async (c, mid, body) => { calls.push(["wrap", body]); return {}; },
+      points: async (c, s, st) => { calls.push(["points", s, st]); return pts; },
+      point: async (c, pid, body) => { calls.push(["point", pid, body]); return {}; },
+      confirmAll: async (c, s) => { calls.push(["all", s]); return { confirmed: 1 }; },
+      matrix: async () => { if (failMatrix) throw new Error("网络不通"); return mx; },
+      cell: async (c, cp, src) => ({ checkpoint: cp, source: src, refs: [{ ref: "Q-12", kind: "问卷" }], manual: null }),
+      setCell: async (c, body) => { calls.push(["cell", body]); return {}; },
+      asks: async () => ({ asks: [{ id: 1, code: "A-002", checkpoint: "RSK.01", dept: "风险管理部", kind_name: "本场先确认", written: false }] }),
+      daily: async () => ({ day: "2027-03-09", sessions: 3, points: { confirmed: 4, edited: 1, deleted: 0 }, verified: 3, total: 4, conflicts: 1,
+        untouched: 0, new_asks: 2, new_receivables: 2, next_day: "2027-03-10", next_sessions: 2, text: "2027-03-09 场次 3 场；…" }),
+    },
+  },
+}));
+const { SessionsTab, EvidenceMatrix, DailySummaryCard, DayConfirm, ResearchOverview } = await import("./OnsiteResearch.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; sessList = null; fresh(); });
+const btn = (t, box = el) => [...box.querySelectorAll("button")].find((b) => b.textContent.includes(t));
+const render = async (node, url = "/project/BANK-A/n2-run?tab=sess&s=3") => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}>{node}</MemoryRouter>); });
+};
+const key = async (k, o = {}) => { await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...o })); }); };
+const type = async (input, v) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, v);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+test("AC-p59-onsite-01：不在输入框按 2 → 证据线索，输入文件名 Enter 保存（只记文件名）", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  await key("2");
+  expect(el.querySelector('[role="radio"][aria-checked="true"]').textContent).toContain("证据线索");
+  const box = el.querySelector('input[aria-label="速记"]');
+  await type(box, "漏洞扫描报告 2026Q3.xlsx");
+  await act(async () => { box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  expect(calls).toContainEqual(["note", { tag: "lead", text: "", card_id: 11, lead_name: "漏洞扫描报告 2026Q3.xlsx" }]);
+});
+
+test("AC-p59-onsite-02：网关不可用时挂的默认检查点标“默认”；挂点标签点一下可改", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  const list = el.querySelector('[aria-label="速记列表"]');
+  expect(list.textContent).toContain("ORG.01 · 默认");
+  expect(list.textContent).toContain("ORG.01 · Agent");
+  await act(async () => { btn("ORG.01 · Agent", list).click(); });
+  const sel = el.querySelector('select[aria-label="改挂检查点"]');
+  expect([...sel.options].map((o) => o.value)).toEqual(["", "ORG.01", "ORG.02", "RSK.01"]);
+  await act(async () => { sel.value = "RSK.01"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(calls).toContainEqual(["anchor", 12, "RSK.01"]);
+});
+
+test("AC-p59-onsite-03：Ctrl+Enter 开收尾一屏三块，完成收尾按应收与没问完提交；角标 要点待确认 / 应收", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  expect(btn("要点待确认 3")).toBeTruthy();
+  expect(el.querySelector('a[href="/project/BANK-A/n2-run?tab=collect&src=3"]').textContent).toContain("应收 2");
+  await key("Enter", { ctrlKey: true });
+  const w = el.querySelector('[aria-label="收尾"]');
+  expect(w.textContent).toContain("① 应收 · 2 份");
+  expect(w.textContent).toContain("② 没问完 · 1 题 → 本部门下一场（场次 8）会前");
+  expect(w.textContent).toContain("速记 2 条将整理为要点");
+  await act(async () => { btn("完成收尾", w).click(); });
+  expect(calls).toContainEqual(["wrap", {
+    receivables: [{ name: "漏洞扫描报告 2026Q3.xlsx", due_on: "2027-03-12" }, { name: "补证：备份记录", due_on: "2027-03-12" }],
+    unasked: [{ item_id: 11, drop: false }] }]);
+});
+
+test("AC-p59-onsite-04：已收尾的场次没有速记输入，只能追加更正；挂点不可改", async () => {
+  sess = { ...sess, status: "points_pending", status_name: "要点待确认", items: sess.items.map((i) => ({ ...i, locked: true })) };
+  await render(<SessionsTab code="BANK-A" />);
+  expect(el.querySelector('input[aria-label="速记"]')).toBeNull();
+  expect(el.textContent).toContain("只能追加更正");
+  expect(btn("ORG.01 · Agent").disabled).toBe(true);
+  expect(btn("收尾")).toBeFalsy();
+});
+
+test("AC-p59-onsite-07 / 自检 8、10：访谈会上五个访谈标签，分段只有 会前 / 会上，没有会后与纪要入口", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  const tags = [...el.querySelectorAll('[role="radiogroup"] [role="radio"]')].map((b) => b.textContent);
+  expect(tags).toEqual(["1 现状事实", "2 证据线索", "3 疑似差距", "4 待追问·转其他部门", "5 敏感措辞"]);
+  const segs = [...el.querySelectorAll('[aria-label="场次分段"] [role="tab"]')].map((b) => b.textContent);
+  expect(segs).toEqual(["会前", "会上"]);
+  expect(el.textContent).not.toContain("会后");
+  expect(el.textContent).not.toContain("纪要");
+  expect(btn("导入")).toBeFalsy();                       // AC-06：场次页没有导入
+  await act(async () => { btn("会前").click(); });
+  expect(el.textContent).toContain("本场先确认 · 1 题");
+});
+
+test("题卡四键：证实 / 推翻 / 部分 / 需补证", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  const card = el.querySelector('[aria-label="题卡"]');
+  expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["证实", "推翻", "部分", "需补证"]);
+  await act(async () => { btn("需补证", card).click(); });
+  expect(calls).toContainEqual(["mark", { kind: "card", checkpoint: "ORG.01", result: "need_evidence", label: "漏洞扫描频率" }]);
+});
+
+test("AC-p59-onsite-05：收工确认按检查点分组，Shift+Y 全部认（只含高把握）；认 / 改 / 删、合并可拆开、矛盾并排", async () => {
+  await render(<DayConfirm code="BANK-A" session={3} />);
+  expect(el.textContent).toContain("今日要点待确认 3");
+  expect([...el.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["检查点 ORG.01", "检查点 RSK.01"]);
+  await key("Y", { shiftKey: true });
+  expect(calls).toContainEqual(["all", 3]);
+  const p1 = el.querySelector('[data-point="I-03-01"]');
+  expect(p1.textContent).toContain("合并自 2 条");
+  expect(p1.querySelector('a[href="/project/BANK-A/n2-run?tab=sess&s=3"]')).toBeTruthy();   // 每条可回跳来源场次
+  await act(async () => { btn("认", p1).click(); });
+  expect(calls).toContainEqual(["point", 1, { rev: 0, action: "confirm" }]);
+  await act(async () => { btn("拆开", p1).click(); });
+  expect(calls).toContainEqual(["point", 1, { rev: 0, action: "split" }]);
+  const p2 = el.querySelector('[data-point="I-03-02"]');
+  expect(p2.querySelector('[aria-label="矛盾并排"]').textContent).toContain("I-05-01");
+  expect(btn("认", p2)).toBeFalsy();
+  expect(btn("以本条为准", p2).disabled).toBe(true);    // 以某方为准要写一句理由
+  await act(async () => { btn("保留矛盾", p2).click(); });
+  expect(calls).toContainEqual(["point", 2, { rev: 0, action: "keep" }]);
+});
+
+test("收工确认在场次页签：角标“要点待确认 N”进本场收工确认视图", async () => {
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&s=3&view=points");
+  expect(el.querySelector('[aria-label="今日收工确认"]')).toBeTruthy();
+  expect(calls).toContainEqual(["points", 3, "draft"]);
+});
+
+test("AC-p59-onsite-ov-01、ov-03 / 自检 11：矩阵五态加形状，待确认虚线框，行状态由格子推出；图例五态", async () => {
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  const said = el.querySelector('[aria-label="取证矩阵"] tbody svg[data-state="said"]');
+  expect(said.querySelector("circle").getAttribute("fill")).toBe("none");
+  expect(said.querySelector("circle").getAttribute("stroke")).toBe("var(--cyan)");
+  expect(el.querySelector('tbody svg[data-state="verified"] path').getAttribute("stroke")).toBe("var(--ok)");
+  const x = el.querySelector('tbody svg[data-state="conflict"]');
+  expect(x.querySelector("path").getAttribute("stroke")).toBe("var(--crim)");
+  expect(x.querySelector('rect[stroke-dasharray]')).toBeTruthy();
+  expect(el.textContent).toContain("已答未证");
+  expect(el.textContent).toContain("有冲突");
+  expect(el.querySelectorAll('[aria-label="图例"] svg').length).toBe(5);
+  expect(el.querySelector(".tbl-wrap table")).toBeTruthy();
+});
+
+test("矩阵：点矛盾格开抽屉列来源与已派追问，可人改状态", async () => {
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  await act(async () => { el.querySelector('tbody svg[data-state="conflict"]').closest("button").click(); });
+  const dr = document.body.textContent;
+  expect(dr).toContain("Q-12");
+  expect(dr).toContain("A-002");
+  expect(dr).toContain("下一场会前");
+  const fix = [...document.querySelectorAll('[aria-label="改格子状态"] button')].find((b) => b.textContent === "证实");
+  await act(async () => { fix.click(); });
+  expect(calls).toContainEqual(["cell", { checkpoint: "RSK.01", source: "interview:信息科技部", state: "verified" }]);
+});
+
+test("AC-p59-onsite-ov-04：覆盖率 75% 低于 80% 关口，去处理 → 筛出未达行；计数条点某段筛行", async () => {
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  const cov = el.querySelector('[aria-label="覆盖率条"]');
+  expect(cov.textContent).toContain("75%");
+  expect(cov.textContent).toContain("关口 80%");
+  expect(cov.textContent).toContain("未满足");
+  await act(async () => { btn("去处理", cov).click(); });
+  expect([...el.querySelectorAll("tbody td.mono")].map((t) => t.textContent.split(" ")[0])).toEqual(["ORG.01", "RSK.01"]);
+  await act(async () => { btn("清除筛选").click(); });
+  await act(async () => { btn("矛盾 1").click(); });
+  expect([...el.querySelectorAll("tbody td.mono")].map((t) => t.textContent.split(" ")[0])).toEqual(["RSK.01"]);
+});
+
+test("访谈部门超过 5 个默认折叠为一列，点列头展开", async () => {
+  const depts = ["甲", "乙", "丙", "丁", "戊", "己"];
+  mx = { ...mx, columns: [mx.columns[0], ...depts.map((d) => ({ key: `interview:${d}`, name: `访谈 · ${d}`, group: "interview" })), ...mx.columns.slice(2)],
+    rows: mx.rows.map((r) => ({ ...r, cells: [r.cells[0], ...depts.map((d, i) => ({ source: `interview:${d}`, state: i === 4 ? "evidenced" : "none" })), ...r.cells.slice(2)] })) };
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  const heads = () => [...el.querySelectorAll("thead th")].map((t) => t.textContent);
+  expect(heads()).toContain("访谈（6 部门） ▸");
+  await act(async () => { btn("访谈（6 部门）").click(); });
+  expect(heads()).toContain("访谈 · 己");
+});
+
+test("F.2 空态与出错：没有检查点写下一步；矩阵没加载出来给重试，不白屏", async () => {
+  mx = { ...mx, rows: [] };
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  expect(el.textContent).toContain("还没有检查点进入取证矩阵");
+  act(() => root.unmount()); el.remove(); root = undefined;
+  failMatrix = true;
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  expect(btn("重试")).toBeTruthy();
+});
+
+test("今日进度摘要：程序出的数字，可复制文本；总览有“今日要点待确认 N”入口", async () => {
+  const write = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: write } });
+  await render(<DailySummaryCard code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  expect(el.textContent).toContain("要点 认 4 / 改 1 / 删 0");
+  expect(el.textContent).toContain("下一调研日 2027-03-10 · 2 场");
+  await act(async () => { btn("复制").click(); });
+  expect(write).toHaveBeenCalledWith("2027-03-09 场次 3 场；…");
+  vi.unstubAllGlobals();
+  act(() => root.unmount()); el.remove(); root = undefined;
+  await render(<ResearchOverview code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  expect(el.querySelector('a[href="/project/BANK-A/n2-run?tab=sess&view=points"]')).toBeTruthy();
+  expect(el.textContent).toContain("今日要点待确认 3");
+});
+
+// ---- issue 1595（A238）：场次列表按日期 / 部门分组、类型标识；技术验证筛选；陪填在场次里打开（总成 5.13.3、5.13.4） ----
+const S = (o) => ({ ...sess, points_pending: 0, receivables: 0, role_layer: "", ...o });
+test("issue 1595：场次列表默认按日期分组，每行类型标识；切按部门重新分组；kind=tech 只留技术验证", async () => {
+  sessList = [
+    S({ id: 1, seq: 1, day: "2027-03-09", dept: "信息科技部", kind: "interview", kind_name: "访谈", role_layer: "主管" }),
+    S({ id: 2, seq: 2, day: "2027-03-09", dept: "风险管理部", kind: "observe", kind_name: "观察" }),
+    S({ id: 4, seq: 4, day: "2027-03-10", dept: "信息科技部", kind: "tech", kind_name: "技术验证" }),
+  ];
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess");
+  const heads = () => [...el.querySelectorAll('[aria-label="场次卡"] [role="group"]')].map((g) => g.getAttribute("aria-label"));
+  expect(heads()).toEqual(["03-09", "03-10"]);
+  const rows = [...el.querySelectorAll('[aria-label="场次卡"] li')];
+  expect(rows.map((r) => r.querySelector(".u-chip")?.textContent)).toEqual(["访谈", "观察", "技术验证"]);
+  expect(rows[0].textContent).toContain("主管");
+  expect(btn("按日期").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => { btn("按部门").click(); });
+  expect(heads()).toEqual(["信息科技部", "风险管理部"]);
+  root.unmount(); el.remove();
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&kind=tech");
+  expect([...el.querySelectorAll('[aria-label="场次卡"] li')].map((r) => r.querySelector(".u-chip").textContent)).toEqual(["技术验证"]);
+  expect(el.textContent).toContain("只看技术验证");
+});
+
+test("issue 1595：陪填问卷在场次页签里打开（view=fill），调研准备页不放", async () => {
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&view=fill");
+  expect(el.querySelector('[aria-label="陪填问卷"]')).toBeTruthy();
+});

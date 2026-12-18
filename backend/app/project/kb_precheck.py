@@ -71,7 +71,7 @@ def _gap_rows(db: Session, gaps: list[dict[str, Any]], ref: str) -> list[dict[st
         r = rows.get(g["key"])
         pushed = r is not None and ref in (r.events or [])
         state = (r.status if r.status in GAP_STATE else "open") if pushed and r is not None else "pending"
-        out.append({"key": g["key"], "layer": g["layer"], "chapters": g["chapters"][:20], "sort": g["sort"],
+        out.append({"key": g["key"], "id": r.id if pushed and r is not None else None, "layer": g["layer"], "chapters": g["chapters"][:20], "sort": g["sort"],
                     "pushed": pushed, "state": state, "state_label": GAP_STATE[state],
                     "route": r.route if r is not None else "",
                     "route_label": gap_plan.ROUTES.get(r.route, "") if r is not None else "",

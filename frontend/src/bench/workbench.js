@@ -66,3 +66,22 @@ export function tabMarks(tab) {
     stale: items.some((i) => i.stale),
   };
 }
+
+// issue 1606（A249；总成 v3.5 2.10 动作表“定稿”、2.11 第 7 条；v10 “定稿 · 按审阅级分级”弹框）：定稿按审阅分级。
+// 签 → 进定稿链；审 → 项目经理审核，全部通过即定稿；看 → 已阅即定稿；免 → 程序产出，无定稿按钮。
+export const TIERS = {
+  sign: { name: "签", chip: "v", rule: "签：进定稿链（顾问起草 → 项目经理复核 → 签署人签署），签前锁定版本；页脚资质边界声明锁定" },
+  review: { name: "审", chip: "a", rule: "审：项目经理逐处通过或退回，全部通过即定稿；与产品基线一致的段可批量通过" },
+  glance: { name: "看", chip: "", rule: "看：已阅即定稿，不需签字；相关人进展汇总出“新产出”" },
+  exempt: { name: "免", chip: "", rule: "免：程序产出，直接留痕，无定稿按钮" },
+};
+
+// 定稿弹框能否确认：签级要定稿链齐、输入项目代号二次确认；审级要无未通过段；看级要勾“已阅”；免级不出弹框
+export function finalCheck(level, { chain = { ok: true }, pending = 0, code = "", typed = "", seen = false } = {}) {
+  if (level === "exempt") return { ok: false, why: "免级材料程序产出，无定稿按钮" };
+  if (level === "review") return pending > 0 ? { ok: false, why: `还有 ${pending} 段没审核通过：先在审阅栏批量通过与基线一致的段，差异段逐条通过` } : { ok: true, why: "" };
+  if (level === "glance") return seen ? { ok: true, why: "" } : { ok: false, why: "勾选“已阅”后定稿" };
+  if (!chain.ok) return { ok: false, why: "团队表缺少复核人或签署人，先到团队表指定" };
+  if (code && typed.trim() !== code) return { ok: false, why: `输入项目代号 ${code} 确认进定稿链` };
+  return { ok: true, why: "" };
+}

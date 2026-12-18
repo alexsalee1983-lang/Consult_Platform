@@ -1,4 +1,4 @@
-// 六期 A141 知识全景页：12 域 × 4 层、行业参考列提示、未挂载数按角色、下钻到条目标题、反查；接口打桩，只用虚拟数据
+// 六期 A141 知识全景页：12 域 × 四层 + 行业参考、行业参考列提示、未挂载数按角色、下钻到条目标题、反查；接口打桩，只用虚拟数据
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -7,9 +7,10 @@ import { FORBIDDEN_WORDS } from "../kbPanorama.js";
 
 let roles = ["consultant"];
 const calls = [];
-const LAYERS = ["外部公共", "公司方法", "公司实践", "行业参考"];
+const healthQ = [];
+const LAYERS = ["依据", "方法", "实践", "样例", "行业参考"];
 const dom = (key, name, n) => ({ key, name, controls: 3, checkpoints: 9, in_view: null, new_30d: n,
-  cells: { 外部公共: n * 4, 公司方法: n, 公司实践: 0, 行业参考: 1 } });
+  cells: { 依据: n * 4, 方法: n, 实践: 0, 样例: 0, 行业参考: 1 } });
 const PANO = (withUnmounted) => ({
   view: "ontology", product: null, as_of: null, layers: LAYERS,
   domains: [dom("GOV", "治理与战略", 2), dom("MON", "安全监测与运营", 5)],
@@ -27,13 +28,14 @@ vi.mock("../api.js", async (orig) => ({
     kbPanorama: async (q) => { calls.push(q); return PANO(roles.some((r) => r !== "consultant")); },
     kbPanoramaDomain: async () => ({ key: "MON", name: "安全监测与运营", items: 25, checkpoints: 9, products: ["SOC"],
       controls: [{ id: "SOC.MET.05", name: "告警分级与研判", products: ["SOC", "IRE"], checkpoints: 3, citations: 12,
-        clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 外部公共: 3, 公司方法: 2, 公司实践: 1, 行业参考: 0 } }] }),
+        clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 依据: 3, 方法: 2, 实践: 1, 样例: 0, 行业参考: 0 } }] }),
     kbPanoramaControl: async () => ({ id: "SOC.MET.05", name: "告警分级与研判", domain: "MON", total: 1,
       checkpoints: [{ id: "SOC.MET.05.a", objective: "分级标准已书面化" }],
-      items: [{ doc_id: "KB-000001", title: "虚拟告警分级锚定", layer: "公司方法", level: "公司实践", version: 3, review_date: "2027-06-01", citations: 4 }] }),
+      items: [{ doc_id: "KB-000001", title: "虚拟告警分级锚定", layer: "方法", level: "公司实践", version: 3, review_date: "2027-06-01", citations: 4 }] }),
     kbItem: async (doc) => ({ doc_id: doc, title: "虚拟告警分级锚定", layer: "L3", domain: "OPS", product: "SOC", products: ["SOC"], doc_type: "MTD",
       stage: "通用", control_ids: ["SOC.MET.05"], retired: false, current: { id: 41, version: 3, review_date: "2027-06-01" } }),
     kbVersion: async () => ({ id: 41, title: "虚拟告警分级锚定", summary: "告警按影响分四级。", body: "## 分级 虚拟正文。", ref_document: "虚拟标准" }),
+    kbHealthOverview: async (q) => { healthQ.push(q); return { cells: [{ product: "SOC", domains: { MON: { writable: 4, weak: 2, blocked: 1, undefined: 3 } } }] }; },
     kbPanoramaFind: async () => ({ hits: [{ kind: "clause", control: "SOC.MET.05", name: "告警分级与研判", domain: "MON", label: "GB/T 22239 8.1.5.4" }] }),
   },
 }));
@@ -52,7 +54,7 @@ const clickText = async (sel, text) => {
   await act(async () => { b.click(); });
 };
 
-test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数、每格“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
+test("顾问：12 域 × 四层 + 行业参考矩阵、行业参考列提示、无未挂载数、每格“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
   await render();
   const heads = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] thead th")].map((t) => t.textContent);
   for (const l of LAYERS) expect(heads.some((h) => h.includes(l))).toBe(true);
@@ -60,7 +62,7 @@ test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数�
   expect(el.textContent).toContain("治理与战略");
   expect(el.textContent).not.toContain("未挂");
   expect(el.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够/);
-  expect([...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody td a")].filter((x) => x.textContent === "→ 看缺口").length).toBe(8);   // K3：2 域 × 4 层，每格一个
+  expect([...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody td a")].filter((x) => x.textContent === "→ 看缺口").length).toBe(10);   // K3：2 域 × 5 列（四层 + 行业参考，O7），每格一个
   expect([...el.querySelectorAll("a")].find((x) => x.textContent.includes("看缺口")).getAttribute("href")).toBe("/kb/health");   // 顾问看不到缺口页
   expect(el.textContent).toContain("等保 2.0");
   expect(el.textContent).toContain("现状");
@@ -156,4 +158,18 @@ test("A187：视图、产品、行业、对照日期从地址还原（刷新/复
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
   await clickText("button[role=tab]", "现状");
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
+});
+
+test("issue 1586：域详情控制项状态环与各层条数取真数（健康总览本域章节合计、本域控制项各层合计）", async () => {
+  await render("/kb/panorama?domain=MON&industry=银行");
+  const ring = el.querySelector("[aria-label='本域章节状态']");
+  expect(ring.querySelector("svg text").textContent).toBe("4/7");
+  expect(ring.textContent).toContain("可写 4");
+  expect(ring.textContent).toContain("勉强 2");
+  expect(ring.textContent).toContain("不能写 1");
+  expect(healthQ.at(-1)).toMatchObject({ industry: "银行" });
+  const bars = el.querySelector("[aria-label='本域各层条数']");
+  expect(bars.textContent).toContain("依据");
+  expect(bars.textContent).toContain("3 条");
+  expect(bars.textContent).toContain("实践");
 });

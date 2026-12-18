@@ -6,7 +6,7 @@ import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
-import { Radar, Ring, Spark } from "../components/charts.jsx";
+import { CHART_H, Radar, Ring, Spark } from "../components/charts.jsx";
 import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
   parseCellKey, rateTone, reasonText, trendText, trendWindow, versionMarks } from "../kbHealth.js";
 
@@ -80,7 +80,7 @@ function Trend30({ trend }) {
   return (
     <div aria-label="30 天走势" className="kb-trend30">
       <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
-      <Spark values={pts.map((p) => p.rate)} h={48} label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
+      <Spark values={pts.map((p) => p.rate)} h={48} tier="card" label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
     </div>
   );
 }
@@ -97,7 +97,7 @@ function DomainRadar({ d }) {
     <section className="pnl pad" aria-label="各域可写率">
       <b>各域可写率</b> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
       <div className="row jcc">
-        <Radar items={items} size={260} pad={50} warn={d.trend?.target ?? 70} label={`${row.product} 各域可写率`} />
+        <Radar items={items} size={CHART_H.main} pad={50} warn={d.trend?.target ?? 70} label={`${row.product} 各域可写率`} />
       </div>
     </section>
   );
@@ -142,7 +142,7 @@ function CellDrawer({ title, c, onClose, fill }) {
     const s = (c.slots || []).filter((x) => x.layer === layer);
     return s.length ? `${LAYERS[layer]} ${s.filter((x) => x.state === "ok").length}/${s.length}` : null;
   };
-  const slotSum = ["method", "practice"].map(layerCount).filter(Boolean).join(" · ");
+  const slotSum = ["method", "practice", "sample", "industry"].map(layerCount).filter(Boolean).join(" · ");
   return (
     <Drawer title={title} onClose={onClose}>
       <div>
@@ -331,10 +331,10 @@ export default function KbHealthOverview({ fill = false }) {
               {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {d.basis_target ?? 95}%</span>
         </div>
         <div className="row g14 wrap" aria-label="三环">
-          <div className="row g8"><RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={96} /><span className="cap">可写率</span></div>
-          <div className="row g8"><RateRing name="需求已定义率" rate={d.defined_rate} color="var(--tx2)" size={76} /><span className="cap">需求已定义率<br /><span className="sub">并列看，防少定义刷高</span></span></div>
+          <div className="row g8"><RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={CHART_H.card} /><span className="cap">可写率</span></div>
+          <div className="row g8"><RateRing name="需求已定义率" rate={d.defined_rate} color="var(--tx2)" size={CHART_H.card} /><span className="cap">需求已定义率<br /><span className="sub">并列看，防少定义刷高</span></span></div>
           <div className="row g8"><RateRing name="依据层可用率" rate={d.basis_rate}
-            color={d.basis_rate != null && d.basis_rate >= (d.basis_target ?? 95) ? "var(--ok)" : "var(--crim)"} size={76} />
+            color={d.basis_rate != null && d.basis_rate >= (d.basis_target ?? 95) ? "var(--ok)" : "var(--crim)"} size={CHART_H.card} />
             <span className="cap">依据层可用率<br /><span className="sub">门槛 {d.basis_target ?? 95}%</span></span></div>
           <Trend30 trend={d.trend} />
         </div>
