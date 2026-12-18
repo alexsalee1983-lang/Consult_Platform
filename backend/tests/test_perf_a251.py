@@ -184,3 +184,53 @@ def test_panorama_rows_one_query_without_body(count_sql):
         assert (row.title, row.version, row.controls, row.industries) == ("全景行", 2, ("GOV.01.01.01",), ("银行",))
         db.expunge_all()
         assert row.level == pn.precedence.tier(db.get(KbVersion, v.id))
+
+
+def test_rules_file_parsed_once_until_changed(monkeypatch, tmp_path):
+    """#1652：“我的任务”每请求读两次任务超时，规则 yaml 不再每次重新解析；文件改了才重读。"""
+    from app.kb.reconcile import RULES_FILE
+    from app.products import config as product_config
+
+    f = tmp_path / RULES_FILE
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("delivery:\n  task_remind_days: 3\n", encoding="utf-8")
+    monkeypatch.setattr(product_config, "catalog_dir", lambda: tmp_path)
+    calls = []
+    real = rule_set.yaml_load
+    monkeypatch.setattr(rule_set, "yaml_load", lambda s: calls.append(1) or real(s))
+    a = rule_set._file_raw()
+    assert rule_set._file_raw() is a and len(calls) == 1
+    f.write_text("delivery:\n  task_remind_days: 55\n", encoding="utf-8")
+    assert rule_set._get(rule_set._file_raw(), "delivery.task_remind_days") == 55 and len(calls) == 2
+
+
+def test_task_payload_decoded_once_and_not_shared():
+    """#1652：待办表 payload 同一内容只解析一次；读出的 Task 改了卡内字段不影响下次读出。"""
+    import json
+
+    from app.project import my_tasks as mt
+
+    payload = json.dumps([{"kind": "confirm", "ref_id": 1, "title": "t", "link": "/x",
+                           "fields": [{"label": "甲", "value": ""}], "due": "2026-12-01", "refs": [1]}])
+    a = mt._decode(payload)
+    assert mt._decode(payload) is a
+    t = mt._load(a[0])
+    t.fields[0]["value"] = "改过"
+    t.fields.append({"label": "乙", "value": ""})
+    again = mt._load(mt._decode(payload)[0])
+    assert again.fields == [{"label": "甲", "value": ""}] and again.refs == (1,)
+
+
+def test_tally_matches_card_count():
+    """#1652：summary 的各维度计数一遍数齐，与逐维度 card_count 同口径（拆份同卡只算一张）。"""
+    from app.project import my_tasks as mt
+
+    a = mt.Task(kind="kb_content", ref_id=1, title="a", link="/", part=1, layer="today")
+    b = mt.Task(kind="kb_content", ref_id=1, title="a", link="/", part=2, layer="today")
+    c = mt.Task(kind="confirm", ref_id=2, title="c", link="/", layer="week")
+    got = mt._tally([a, b, c])
+    for dim, pick in (("all", None), (("kind", "kb_content"), lambda t: t.kind == "kb_content"),
+                      (("layer", "week"), lambda t: t.layer == "week"), (("domain", "knowledge"), lambda t: t.domain == "knowledge"),
+                      (("group", c.group), lambda t: t.group == c.group)):
+        assert len(got[dim]) == mt.card_count([t for t in [a, b, c] if pick is None or pick(t)])
+    assert len(got["all"]) == 2

@@ -114,18 +114,29 @@ def _base_number(raw: Mapping[str, Any]) -> int:
     return int(m.group(1)) if m else 1
 
 
-def _file_raw() -> dict[str, Any]:
+_raw_memo: tuple[tuple[str, int, int], dict[str, Any]] | None = None
 
+
+def _file_raw() -> dict[str, Any]:
+    """规则文件原始内容（补上缺省）。按文件指纹（路径、修改时间、大小）复用，文件改了才重读（#1652：
+    “我的任务”每请求读两次任务超时）。返回值各处共用、只读：要改先 overlay()（深拷贝）。"""
+    global _raw_memo
     from ..kb.reconcile import RULES_FILE
     from ..products.config import catalog_dir
     from ..project.retention import DEFAULT_MONTHS
 
-    raw = yaml_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
+    path = catalog_dir() / RULES_FILE
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if _raw_memo is not None and _raw_memo[0] == key:
+        return _raw_memo[1]
+    raw = yaml_load(path.read_text(encoding="utf-8")) or {}
     if _get(raw, RETENTION_KEY) is None:
         _set(raw, RETENTION_KEY, DEFAULT_MONTHS)
     for k, v in DELIVERY_DEFAULTS.items():
         if _get(raw, k) is None:
             _set(raw, k, v)
+    _raw_memo = (key, raw)
     return raw
 
 
