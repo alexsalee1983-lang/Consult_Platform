@@ -201,12 +201,33 @@ def scope(db: Session, user: User | None) -> set[str] | None:
     return set(p.products) if p and p.products else None
 
 
+def _control_row(db: Session, code: str) -> KbControl | None:
+    return db.scalar(select(KbControl).where(KbControl.code == code)
+                     .order_by(KbControl.catalog_version.desc(), KbControl.id.desc()))
+
+
+def _next_seq(db: Session, row: KbControl) -> int:
+    return 1 + max(db.scalars(select(KbControlCheckpoint.seq).where(KbControlCheckpoint.control_id == row.id)),
+                   default=0)
+
+
+def _current(db: Session, code: str) -> dict[str, Any]:
+    """总成 6.0 第 5 条差异视图：本体变更卡左栏 = 该控制项现行检查点，右栏多出的一行 = 认可后要加的检查点编号。"""
+    row = _control_row(db, code)
+    if row is None:
+        return {"checkpoints": [], "next_checkpoint": ""}
+    cps = db.scalars(select(KbControlCheckpoint).where(KbControlCheckpoint.control_id == row.id)
+                     .order_by(KbControlCheckpoint.seq, KbControlCheckpoint.id))
+    return {"checkpoints": [{"code": p.code, "objective": p.objective} for p in cps],
+            "next_checkpoint": f"{row.code}.p{_next_seq(db, row)}"[:48]}
+
+
 def listing(db: Session, user: User | None = None) -> dict[str, Any]:
     s = summary(db)
     mine = scope(db, user)
     cards = [{k: c[k] for k in ("ref_id", "product", "control", "control_name", "kind", "size", "reason", "mapping",
-                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)
-             if mine is None or c["product"] in mine]
+                                "examples", "titles")} | {"title": _title(c)} | _current(db, c["control"])
+             for c in clusters(db) if mine is None or c["product"] in mine]
     entries = [{k: e[k] for k in ("version_id", "doc_id", "product", "title", "candidates")}
                for e in pool(db) if mine is None or e["product"] in mine][:ENTRY_LIMIT]
     return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards,
@@ -252,12 +273,10 @@ def decide(db: Session, user: User, ref_id: int, decision: str, objective: str =
             controls._check_text("检查点目标", objective)
         except controls.ControlDataError as e:
             raise PoolError(422, str(e)) from e
-        row = db.scalar(select(KbControl).where(KbControl.code == c["control"])
-                        .order_by(KbControl.catalog_version.desc(), KbControl.id.desc()))
+        row = _control_row(db, c["control"])
         if row is None:
             raise PoolError(409, "控制项目录还没导入这个控制项")
-        seq = 1 + max(db.scalars(select(KbControlCheckpoint.seq).where(KbControlCheckpoint.control_id == row.id)),
-                      default=0)
+        seq = _next_seq(db, row)
         checkpoint = f"{row.code}.p{seq}"[:48]
         db.add(KbControlCheckpoint(control_id=row.id, code=checkpoint, seq=seq, objective=objective[:500],
                                    methods=["examine"], status="draft"))

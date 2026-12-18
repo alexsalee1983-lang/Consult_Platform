@@ -53,20 +53,31 @@ function FillCard({ template, fill, setFill }) {
   );
 }
 
-function ConflictCard({ conflict }) {
+// 六期 issue 1586（总成 6.0 第 5 条）：冲突处理卡左右并排——左已有条目，右本条，对照着判重复或矛盾
+export function ConflictCard({ conflict, card }) {
   return (
     <div className="pnl pad mt6" aria-label="冲突处理卡">
       <div className="sub">Agent 的理由：{conflict.reason || "没写"}</div>
-      {conflict.items.length ? (
-        <ul className="lst">
-          {conflict.items.map((x) => (
-            <li key={x.doc_id}>
-              <span className="mono">{x.doc_id} v{x.version}</span> {x.title}
-              <div className="sub">{x.summary}</div>
-            </li>
-          ))}
-        </ul>
-      ) : <div className="sub">没找到对应的已有条目，按理由判断即可。</div>}
+      <div className="grid2 mt4">
+        <div aria-label="已有条目">
+          <div className="cap">已有条目</div>
+          {conflict.items.length ? (
+            <ul className="lst">
+              {conflict.items.map((x) => (
+                <li key={x.doc_id}>
+                  <span className="mono">{x.doc_id} v{x.version}</span> {x.title}
+                  <div className="sub">{x.summary}</div>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="sub">没找到对应的已有条目，按理由判断即可。</div>}
+        </div>
+        <div aria-label="本条">
+          <div className="cap">本条</div>
+          <div><span className="mono">{card.doc_id} v{card.version}</span> {card.title}</div>
+          <div className="sub">{card.summary || (card.body || "").slice(0, 200)}</div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -155,7 +166,7 @@ function BenchCard({ card, plain, onDone }) {
       {showCompare && <ComparePanel versionId={card.version_id} />}
       {showRevise && <ReviseBox card={card} onDone={onDone} />}
       {showBody && <pre className="pnl pad pre mt6">{card.body}</pre>}
-      {card.conflict && <ConflictCard conflict={card.conflict} />}
+      {card.conflict && <ConflictCard conflict={card.conflict} card={card} />}
       <ul className="lst mt6">
         {card.questions.map((q) => (
           <Question key={q.id} q={q} a={state[q.id]} onChange={(a) => setState({ ...state, [q.id]: a })} />

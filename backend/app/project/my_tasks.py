@@ -453,6 +453,7 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
              batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
     if kind in CONTENT_KINDS and (dual := _dual_conflict(v)):     # 六期 G3：两家模型结论冲突 → 裁决卡，不并进批次卡
         t.ktype, t.act, t.batch = "裁决冲突", "去裁决", ""
+        t.link = f"/kb/card/arbitrate?ref={v.id}"                 # 总成 6.0 第 5 条：裁决视图，两家意见并排选一个 + 理由
         t.situation = f"两家模型审核结论冲突（{dual}），请裁决"
     return t
 
