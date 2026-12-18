@@ -110,11 +110,25 @@ def stop_rule(checked: int, failed: int, fail_max: float) -> bool:
     return failed > fail_max * RECENT_SAMPLES
 
 
+def _recent(db: Session, kind: str) -> list[tuple[int, str]]:
+    """最近 RECENT_SAMPLES 次抽检 (版本号, 结果)；来源重跑作废的旧切条（supersede_pending）不计入（#1615）。"""
+    voided = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.reviewer == PLATFORM,
+                                        KbReview.review_role == PLATFORM, KbReview.comment == SUPERSEDE_REASON)
+              .exists())
+    return [tuple(r) for r in db.execute(
+        select(KbVersion.id, KbVersion.sample_state)
+        .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")), ~voided)
+        .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES))]
+
+
+def recent_sample_ids(db: Session, kind: str = PLATFORM) -> list[int]:
+    """计入抽检窗口的版本 id（测试和排障用）。"""
+    return [i for i, _ in _recent(db, kind)]
+
+
 def sample_stats(db: Session, kind: str = PLATFORM) -> dict:
     """某类自动发布（platform 平台核验 / agent 知识审核 Agent）最近 RECENT_SAMPLES 次抽检的结果和是否暂停。"""
-    rows = db.scalars(select(KbVersion.sample_state)
-                      .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")))
-                      .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES)).all()
+    rows = [s for _, s in _recent(db, kind)]
     failed = sum(1 for s in rows if s == "failed")
     pending = db.scalar(select(KbVersion.id).where(KbVersion.auto_review == kind,
                                                    KbVersion.sample_state == "pending").limit(1)) is not None

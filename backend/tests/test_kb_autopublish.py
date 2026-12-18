@@ -272,6 +272,24 @@ def test_supersede_pending_existing_platform_review(tmp_path):
             assert len(rows) == 1 and rows[0].decision == "reject" and rows[0].comment == autopublish.SUPERSEDE_REASON
 
 
+def test_superseded_leaves_sample_window(tmp_path):
+    """#1615：作废的旧切条不再计入抽检窗口；抽检不通过而退回的版本照旧计入。"""
+    op, _ = _users()
+    law = LAW.replace("运营者应当建立管理制度", "监管机构应当发布实施细则")
+    manifest, src, titles = _batch(tmp_path, [("a.txt", law, {"url": ""})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+        old = _versions(db, titles["a.txt"])
+        for v in old:
+            v.auto_review, v.sample_state = autopublish.PLATFORM, "failed"
+        db.commit()
+        ids = {v.id for v in old}
+        assert ids <= set(autopublish.recent_sample_ids(db))
+        _remanifest(manifest, titles, "https://www.example.gov.cn/2")
+        autopublish.supersede_pending(db, db.merge(op), manifest, src, apply=True)
+        assert not ids & set(autopublish.recent_sample_ids(db))
+
+
 def test_supersede_pending_cli(tmp_path, capsys):
     """四期 A46：命令行默认 dry-run 不改库；--yes 作废后接着按新清单重跑；缺文件、切不出条文的按来源列出原因。"""
     from app import cli
