@@ -498,3 +498,50 @@ test("issue 1376 客户会议表在计划页（54-v4 主计划含会议），定
   const a = [...c.querySelectorAll("a")].find((x) => x.textContent === "→ 客户会议表已移至计划页");
   expect(a.getAttribute("href")).toBe("/project/BANK-A/plan");
 });
+
+// ---- issue 1530 第 4 条：合同要求交周报的，在 交付设置 › 定制 里开“调研周报”交付件（默认关），开启后进交付件总表 ----
+test("issue 1530 定制：项目经理可开调研周报（默认关）；开了不再出开关", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: ["manage"] });
+  stub.customizations = async () => ({ items: [] });
+  const calls = [];
+  stub.openResearchWeekly = async (code) => { calls.push(code); return {}; };
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  const w = c.querySelector('[aria-label="调研周报"]');
+  expect(w.textContent).toContain("默认关");
+  const btn = [...w.querySelectorAll("button")].find((b) => b.textContent === "开调研周报");
+  await act(async () => btn.click());
+  expect(calls).toEqual(["BANK-A"]);
+  act(() => root.unmount()); el.remove();
+  stub.customizations = async () => ({ items: [{ id: 9, code: "C-9", kind_name: "结构类", action: "open", section_title: "调研周报",
+    text: "合同要求交周报：开“调研周报”交付件", source_name: "合同要求", status: "active" }] });
+  const c2 = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  expect(c2.querySelector('[aria-label="与默认不同的项"]').textContent).toContain("调研周报");
+  expect([...c2.querySelectorAll("button")].some((b) => b.textContent === "开调研周报")).toBe(false);
+});
+
+test("issue 1530 定制：只读成员不出开调研周报", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: [] });
+  stub.customizations = async () => ({ items: [] });
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "开调研周报")).toBe(false);
+});
+
+test("issue 1530 交付件总表：调研周报默认不出现，开启后进总表，内容取每日进度摘要汇总", async () => {
+  base();
+  stub.clientFiles = async () => ({ kinds: [], exports: [] });
+  stub.researchWeekly = async () => ({ on: false });
+  const c = await MANAGE("/project/BANK-A/docs");
+  expect(c.querySelector('table[aria-label="交付件总表"]').textContent).not.toContain("调研周报");
+  act(() => root.unmount()); el.remove();
+  stub.researchWeekly = async () => ({ on: true, week_start: "2027-01-18", week_end: "2027-01-24", sessions: 5,
+    text: "本周进展（2027-01-18～2027-01-24）：场次 5 场；新追问 2" });
+  const c2 = await MANAGE("/project/BANK-A/docs");
+  const t = c2.querySelector('table[aria-label="交付件总表"]');
+  const row = [...t.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("调研周报"));
+  expect(row.textContent).toContain("本周 5 场");
+  expect(row.textContent).toContain("2027-01-18～2027-01-24");
+  expect(row.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/n2-run");
+  expect(c2.querySelector('[aria-label="调研周报本周进展"]').textContent).toContain("场次 5 场");
+});

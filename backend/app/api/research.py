@@ -273,6 +273,16 @@ def cofill_submit(code: str, mid: int, body: CofillIn, user: User = Depends(curr
     p = project_for_member(db, code, user)
     return cofill.submit(db, user, p, svc.get_session(db, p, mid), [a.model_dump() for a in body.answers])
 
+@router.get(P + "/weekly")
+def weekly(code: str, day: date | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """issue 1530：调研周报（定制里开，默认关）；本周进展由每日进度摘要汇总，程序出、不调模型。"""
+    from ..project import customizations
+    p = project_for_member(db, code, user)
+    if customizations.research_weekly(db, p) is None:
+        return {"on": False}
+    return {"on": True, **svc.weekly_summary(db, p, day or svc.bj_today())}
+
+
 # 放在最后：/{step} 不能挡住 notes、marks、wrap 等固定路径
 @router.post(P + "/sessions/{mid}/{step}")
 def step(code: str, mid: int, step: Literal["start", "end", "cancel"], user: User = Depends(current_user),
