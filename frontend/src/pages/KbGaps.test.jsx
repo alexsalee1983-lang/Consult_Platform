@@ -77,6 +77,17 @@ test("健康总览点格进来只显示该格，筛选整页联动", async () =>
   expect(c.textContent).toContain("只看 SOC × GOV");
 });
 
+test("总成 6.8 A1：准备度卡“去补齐”带 ?gap= 进来只显示那一条；不在人手清单时说明去向", async () => {
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
+  const c = await render(<KbGaps />, "/kb/gaps?gap=2&scope=all");
+  expect(c.textContent).toContain("只看缺口 #2");
+  expect(c.textContent).toContain("缺口 #2");
+  expect(c.textContent).not.toContain("SOC.IR.03.01");
+  act(() => { root.unmount(); }); el.remove();
+  const d = await render(<KbGaps />, "/kb/gaps?gap=99&scope=all");
+  expect(d.textContent).toContain("缺口 #99 不在卡在人身上的清单里");
+});
+
 test("类别：知识审批只留来源确认、手动下载；待挂载池与本体变更取池接口", async () => {
   roles = ["knowledge_admin"];
   const pool = vi.fn(() => Promise.resolve({ pool: { count: 1, oldest: "2026-11-20T00:00:00" },

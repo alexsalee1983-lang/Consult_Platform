@@ -53,6 +53,7 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
     if (!request || running) return;
     setMode((m) => (m === "options" ? m : "edit"));
     setTarget({ from: request.from, to: request.to, text: request.text });
+    if (request.prompt) setPrompt(request.prompt);   // 总成 6.8 A3：“知识有更新 · 重写本章”带要求进来
     setReply("");
     setDone(null);
     setApplied(null);

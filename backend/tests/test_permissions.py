@@ -613,6 +613,9 @@ MATRIX = [
     # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
+    # 本体版本锁定（#1584）：成员可看，升级 / 保持只给项目经理（非经理成员 403 在 test_ontology_lock 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/ontology-lock", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/ontology-lock/decide", {"choice": "keep"}), (404, 404, 403, 403, 403)),
     # 统一三关口与合同映射（#1503）：成员可看，放行与改映射只给项目经理（非经理成员 403 在 test_gates 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gates", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/gates", None), (404, 404, 403, 403, 403)),

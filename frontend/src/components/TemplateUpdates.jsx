@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import Drawer from "./Drawer.jsx";
+import UpdateBadge from "./UpdateBadge.jsx";
 
 function errText(e) {
   const d = e?.detail;
@@ -56,9 +57,7 @@ export default function TemplateUpdates({ code }) {
       {items.map((x) => (
         <div key={x.code} className="row" data-code={x.code}>
           <b>{x.code} {x.title}</b>
-          <button type="button" className="u-btn sm" onClick={() => setOpen(x.code)}>
-            <span className="dot a" aria-hidden="true" /> {x.label}
-          </button>
+          <UpdateBadge label={x.label} onClick={() => setOpen(x.code)} />
           <span className="sub">当前用 v{x.used}</span>
           {x.locked && <span className="sub" role="note">{x.hint}</span>}
         </div>
