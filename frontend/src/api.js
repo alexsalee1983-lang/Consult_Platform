@@ -546,6 +546,11 @@ export const api = {
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
   midBasis: (code) => request(`/api/projects/${encodeURIComponent(code)}/mid-basis`),   // 六期 A243 中期材料右栏“依据”
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
+  prepMap: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map`),   // 六期 E5 信息源地图
+  prepMapNa: (code, control, reason) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na`, { method: "POST", body: JSON.stringify({ control, reason }) }),
+  prepMapNaUndo: (code, control) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na/restore`, { method: "POST", body: JSON.stringify({ control }) }),
   // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
   interviewOutline: (code, extra = []) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),
@@ -1051,6 +1056,18 @@ export const api = {
   tradeoffChoose: (code, id, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A244 取舍决策卡：联动预览（将重写的目标方案章节、路线图任务数、进附录的未选项）；五项行内改；建议项 + 理由；须谁定
+  tradeoffPreview: (code, id, choice) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/preview?choice=${encodeURIComponent(choice)}`),
+  tradeoffOption: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/option`,
+      { method: "POST", body: JSON.stringify(body) }),
+  tradeoffRecommend: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/recommend`,
+      { method: "POST", body: JSON.stringify(body) }),
+  tradeoffDecider: (code, id, decider) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/decider`,
+      { method: "POST", body: JSON.stringify({ decider }) }),
   // 六期 A116 制度包清单（#1196 接上前端）：来源/状态/批注数/四件套、从制度库加、删要理由、改名、标注、导入客户批注 Word、冲突批注人定
   policyPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack`),
   policyPackAdd: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack/add`,

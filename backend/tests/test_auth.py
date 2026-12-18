@@ -199,6 +199,9 @@ PROTECTED = [
     ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
+    ("GET", "/api/projects/BANK-A/survey/prep/map"),          # 六期 E5 信息源地图
+    ("POST", "/api/projects/BANK-A/survey/prep/map/na"),
+    ("POST", "/api/projects/BANK-A/survey/prep/map/na/restore"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/statutory-hold"),   # 六期 #1237 G2 第 8 条
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
@@ -276,6 +279,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
     ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/option"),   # 六期 A244 决策卡
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/recommend"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/decider"),
     ("GET", "/api/projects/BANK-A/post-interview"),   # 六期 A110 访谈后补充
     ("POST", "/api/projects/BANK-A/post-interview/p:1"),
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
@@ -333,6 +339,24 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings/1/items/1/done"),
     ("GET", "/api/projects/BANK-A/meetings/1/reflow"),
     ("POST", "/api/projects/BANK-A/meetings/1/reflow/commit"),
+    ("GET", "/api/projects/BANK-A/research/sessions"),
+    ("POST", "/api/projects/BANK-A/research/sessions"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/start"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/notes"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/items/1/checkpoint"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("GET", "/api/projects/BANK-A/research/points"),
+    ("POST", "/api/projects/BANK-A/research/points/1"),
+    ("POST", "/api/projects/BANK-A/research/points/confirm-all"),
+    ("GET", "/api/projects/BANK-A/research/matrix"),
+    ("GET", "/api/projects/BANK-A/research/matrix/cell"),
+    ("POST", "/api/projects/BANK-A/research/matrix/cell"),
+    ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
+    ("GET", "/api/projects/BANK-A/research/asks"),
+    ("GET", "/api/projects/BANK-A/research/daily"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
     ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
