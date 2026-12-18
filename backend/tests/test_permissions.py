@@ -524,6 +524,10 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/customizations", {"source": "chat", "text": "D4 表格加编号列"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/customizations/999999/withdraw", None), (404, 404, 403, 403, 403)),
+    # issue 1530：开调研周报只给项目经理（成员 403 在 test_onsite_complete_1530 里测），非成员 404；周报成员可看
+    (("POST", "/api/projects/GRID-B/customizations/research-weekly", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/research/weekly", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/research/weekly", None), (404, 404, 403, 403, 403)),
     # 需求页（五期 A73）：变更单、决定记录、修订指令成员可看，非成员 404；变更单确认只给项目经理（普通成员 403 在
     # test_requirements_a73 里测），编号不存在 404
     (("GET", "/api/projects/BANK-A/change-orders", None), (200, 404, 403, 403, 403)),

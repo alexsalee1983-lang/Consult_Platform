@@ -125,3 +125,55 @@ def test_today_sessions_link(deep):
     # 非项目成员看不到别的项目的场次
     with logged_in_client(app, create_user(("consultant",), {})) as other:
         assert all(x["project"] != code for x in other.get("/api/research/today").json()["items"])
+
+
+# ---- 第 4 条：合同要求交周报的，在 交付设置 › 定制 里开“调研周报”交付件（默认关），本周进展取每日进度摘要汇总 ----
+
+def test_research_weekly_default_off_pm_opens(deep):
+    code, lead, pm, _ = deep
+    r = lead.get(f"{_b(code)}/weekly")
+    assert r.status_code == 200 and r.json()["on"] is False
+    items = lead.get(f"/api/projects/{code}/customizations").json()["items"]
+    assert not [i for i in items if i["action"] == "open"]
+    # 只有项目经理能开
+    assert lead.post(f"/api/projects/{code}/customizations/research-weekly").status_code == 403
+    r = pm.post(f"/api/projects/{code}/customizations/research-weekly")
+    assert r.status_code == 201, r.text
+    it = r.json()
+    assert it["status"] == "active" and it["action"] == "open" and it["section_title"] == "调研周报"
+    assert it["source_name"] == "合同要求" and it["layer"] == "客户书面要求"
+    assert pm.post(f"/api/projects/{code}/customizations/research-weekly").status_code == 409
+    assert lead.get(f"{_b(code)}/weekly").json()["on"] is True
+    with SessionLocal() as db:
+        from app.models import Project
+        from app.project import customizations as cz
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert cz.prompt_block(db, p, "D2") == ""          # 开交付件不进起草提示词、不触发上游变更
+        acts = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.project_code == code))]
+    assert "customization.open_weekly" in acts
+    # 恢复默认（撤回）即关
+    assert pm.post(f"/api/projects/{code}/customizations/{it['id']}/withdraw").status_code == 200
+    assert lead.get(f"{_b(code)}/weekly").json()["on"] is False
+
+
+def test_research_weekly_sums_daily(deep):
+    code, lead, pm, _ = deep
+    assert pm.post(f"/api/projects/{code}/customizations/research-weekly").status_code == 201
+    today = research.bj_today()
+    _sess(lead, code, "interview", today)
+    _sess(lead, code, "observe", today)
+    w = lead.get(f"{_b(code)}/weekly", params={"day": today.isoformat()}).json()
+    monday = today - timedelta(days=today.weekday())
+    assert w["week_start"] == monday.isoformat() and w["week_end"] == (monday + timedelta(days=6)).isoformat()
+    daily = [lead.get(f"{_b(code)}/daily", params={"day": d}).json() for d in (x["day"] for x in w["days"])]
+    assert w["sessions"] == sum(d["sessions"] for d in daily) >= 2
+    assert w["new_asks"] == sum(d["new_asks"] for d in daily)
+    assert w["new_receivables"] == sum(d["new_receivables"] for d in daily)
+    assert "本周进展" in w["text"] and f"场次 {w['sessions']} 场" in w["text"]
+
+
+def test_research_weekly_non_member_404(deep):
+    code, *_ = deep
+    with logged_in_client(app, create_user(("consultant",), {})) as c:
+        assert c.get(f"{_b(code)}/weekly").status_code == 404
+        assert c.post(f"/api/projects/{code}/customizations/research-weekly").status_code == 404
