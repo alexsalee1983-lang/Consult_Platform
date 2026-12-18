@@ -8,14 +8,13 @@ import gc
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
-from sqlalchemy.orm.strategies import SelectInLoader
+from sqlalchemy import select
 
 from app.core.db import SessionLocal
 from app.kb import reconcile
 from app.main import app
 from app.core.permissions import PROJECT_LEAD
-from app.models import Deliverable, Project, User
+from app.models import Project, User
 from app.project import configs
 from app.services import indicators_v4, rule_set
 
@@ -69,10 +68,32 @@ def test_d1_sections_loaded_once(count_sql, path):
             assert client.get(path).status_code == 200
     finally:
         client.close()
-    # selectinload 每批 IN 至多 500 个交付件：全量测试库里交付件上千，按批数计，不随项目数逐个增长
+    # 只预取 D1 的章节（plan_source 只读 D1），一条 SQL，不随交付件数分批增长
+    assert sum("FROM deliverable_sections" in s for s in stmts) == 1
+
+
+def test_prefetch_plan_sections_only_d1():
+    """组合视图 P95 余量：章节只取 D1 的（全部交付件的章节整行载入约占组合视图四成耗时），别的交付件章节仍按需懒加载。"""
+    from sqlalchemy import inspect
+
+    from app.project import stages
+
+    lead = create_user({PROJECT_LEAD}, username="a251-d1only")
     with SessionLocal() as db:
-        batches = max(1, -(-(db.scalar(select(func.count(Deliverable.id))) or 0) // SelectInLoader._chunksize))
-    assert sum("FROM deliverable_sections" in s for s in stmts) <= batches
+        manager = db.scalar(select(User).where(User.username == lead[0]))
+        p = configs.create(db, actor=lead[0], code="SECT-D1ONLY", tier="standard", manager=manager,
+                           product="SOC", industry="银行")
+        db.commit()
+        pid = p.id
+    with SessionLocal() as db:
+        projects = db.scalars(select(Project).where(Project.id == pid)).all()
+        stages.prefetch_plan_sections(db, projects)
+        ds = projects[0].deliverables
+        assert any(d.code == "D1" for d in ds) and any(d.code != "D1" for d in ds)
+        for d in ds:
+            assert ("sections" in inspect(d).dict) == (d.code == "D1"), d.code
+        d1 = next(d for d in ds if d.code == "D1")
+        assert [s.seq for s in d1.sections] == sorted(s.seq for s in d1.sections)
 
 
 def test_prefetched_snapshot_parsed_once_and_follows_writes(monkeypatch):
