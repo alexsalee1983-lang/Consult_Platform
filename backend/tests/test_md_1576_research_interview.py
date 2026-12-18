@@ -14,7 +14,7 @@ def _section(head: str) -> str:
 
 
 def test_s1_mode_d_points_not_minutes() -> None:
-    d = _section("## 模式 D：速记整理为要点（标准档）")
+    d = _section("## 模式 D：速记整理为要点（标准保护）")
     assert all(k in d for k in ("现状事实", "证据线索", "疑似差距", "待追问·转其他部门", "敏感措辞"))
     assert "证实 / 推翻 / 部分 / 需补证" in d and "≤80 字" in d and "来源速记编号" in d
     assert "不再输出纪要正文" in d and "**客户诉求和痛点**" not in d
