@@ -411,6 +411,26 @@ export const api = {
   pushOnsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily/push`,
     { method: "POST", body: JSON.stringify({ day }) }),   // issue 1345：发项目组（站内我的任务，不外发）
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
+  // 六期 v3.5 5.15（issue 1587）：现场调研三条——场次两段、速记挂点、收尾、收工确认、取证矩阵、今日进度摘要（后端 /research，#1585）
+  research: {
+    sessions: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions`),
+    session: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}`),
+    step: (code, mid, step) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/${step}`, { method: "POST", body: "{}" }),
+    note: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/notes`, { method: "POST", body: JSON.stringify(body) }),
+    anchor: (code, mid, iid, checkpoint, rev) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/items/${iid}/checkpoint`,
+      { method: "POST", body: JSON.stringify({ checkpoint, rev }) }),
+    mark: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/marks`, { method: "POST", body: JSON.stringify(body) }),
+    wrapView: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`),
+    wrap: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`, { method: "POST", body: JSON.stringify(body) }),
+    points: (code, session, status = "draft") => request(`/api/projects/${encodeURIComponent(code)}/research/points?status=${encodeURIComponent(status)}${session ? `&session=${session}` : ""}`),
+    point: (code, pid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/points/${pid}`, { method: "POST", body: JSON.stringify(body) }),
+    confirmAll: (code, session) => request(`/api/projects/${encodeURIComponent(code)}/research/points/confirm-all`, { method: "POST", body: JSON.stringify({ session: session || null }) }),
+    matrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix`),
+    cell: (code, checkpoint, source) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell?checkpoint=${encodeURIComponent(checkpoint)}&source=${encodeURIComponent(source)}`),
+    setCell: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell`, { method: "POST", body: JSON.stringify(body) }),
+    asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
+    daily: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/daily`),
+  },
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // #1146：中期汇报回流（A113，发现逐条 接受 / 补证 / 改措辞）、方案评审回流（A117，评审意见逐条处理）各走自己的接口

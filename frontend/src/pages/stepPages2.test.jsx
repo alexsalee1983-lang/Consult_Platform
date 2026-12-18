@@ -149,7 +149,7 @@ test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 
   stub.project = async () => PROJECT;
   stub.evidences = async () => EVS;
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
-  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "调研助手", "访谈记录", "观察", "驻场日报"]);
+  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "场次", "调研助手", "访谈记录", "观察", "驻场日报"]);   // issue 1587 加 场次
   expect(c.querySelector('[aria-label="现场总览"]')).toBeTruthy();
   expect(c.querySelector('a[href="/project/BANK-A/survey"]')).toBeNull();
   expect(c.querySelector('a[href="/project/BANK-A/n2-run?tab=survey"]')).toBeTruthy();
