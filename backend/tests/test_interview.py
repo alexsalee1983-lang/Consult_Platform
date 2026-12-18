@@ -29,6 +29,7 @@ def on(monkeypatch):
     monkeypatch.setattr(get_settings(), "silent_mining", True)
     monkeypatch.setattr(storage, "enabled", lambda: True)
     monkeypatch.setattr(storage, "put", lambda area, key, data, ct: None)
+    monkeypatch.setattr(storage, "stat", lambda area, key: None)       # #1586 版式认可卡来源读模板索引
     calls: list[str] = []
 
     def fake(db, code, msg, **kw):

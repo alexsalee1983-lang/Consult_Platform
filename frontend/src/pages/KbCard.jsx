@@ -81,6 +81,17 @@ export const CARD_KINDS = {
       </div>
     ),
   },
+  // #1586 总成 6.10、A12：版式认可（公司模板版式变更或签级模板，知识管理员审过后），差异视图左生效版右本版、逐部位标差异
+  layout: {
+    title: "版式认可", who: "knowledge_expert", yes: "认可版式",
+    load: (ref) => Promise.all([api.companyTemplates(), api.companyTemplateCompare(ref)]).then(([list, cmp]) => {
+      const v = (list.versions || []).find((x) => String(x.id) === ref);
+      if (!v || v.status !== "pending" || v.stage !== "reviewed" || !v.needs_expert || v.expert_by) return [];
+      return [{ ...cmp, ref_id: v.id, title: `公司模板 ${v.kind_name} ${v.label} 版式变更待认可` }];
+    }),
+    decide: (c) => api.expertAckCompanyTemplate(c.ref_id),
+    body: (c) => <LayoutDiff c={c} />,
+  },
   // #1234 K2 ②：决定采购（54-v4 K_MD.buy）：付费标准采集机拿不到原件，负责人定买不买
   buy: {
     title: "决定采购", who: "project_lead", yes: "同意采购", no: "暂不采购",
@@ -120,6 +131,23 @@ export const CARD_KINDS = {
     ),
   },
 };
+
+function LayoutDiff({ c }) {
+  const rows = (c.rows || []).filter((r) => r.changed);
+  const locked = (c.rows || []).some((r) => r.locked && !r.changed);
+  return (
+    <div className="col g8">
+      <span className="sub">认可后交业务负责人批，批准前旧版继续用{locked ? " · 程序锁定区（资质边界页脚、密级、修订说明位）锁定区未改" : ""}</span>
+      {rows.map((r) => (
+        <div key={r.part} className="col g6">
+          <span className="cap">{r.part}{r.layout ? " · 版式" : ""}</span>
+          <DiffView lines={(r.diff || []).map((d) => `${d.op === "-" ? "-" : "+"}${d.text}`)}
+            oldLabel={`生效版 ${c.base}`} newLabel={`本版 ${c.version}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const WHO = ROLE_NAMES;   // A194：角色名唯一定义在 auth.jsx
 
