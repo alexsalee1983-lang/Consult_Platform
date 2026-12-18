@@ -571,6 +571,7 @@ export const api = {
     { method: "POST", body: JSON.stringify(replacement ? { replacement } : {}) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
+  team: (code) => request(`/api/projects/${encodeURIComponent(code)}/team`),   // issue 1531：成员时间线与每人作业汇总
   putMember: (code, username, project_role) =>
     request(`/api/projects/${encodeURIComponent(code)}/members/${encodeURIComponent(username)}`,
       { method: "PUT", body: JSON.stringify({ project_role }) }),

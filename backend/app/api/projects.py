@@ -509,6 +509,13 @@ def member_work(code: str, username: str, db: Session = Depends(get_db), user: U
     return got
 
 
+@router.get("/projects/{code}/team")
+def team(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1531（A231）：团队成员时间线与每人作业汇总（含已离开的人，只标离开不删）；成员可看，非成员 404。"""
+    p = project_for_member(db, code, user)
+    return {"today": date.today().isoformat(), "people": member_events.team(db, p)}
+
+
 @router.put("/projects/{code}/members/{username}", response_model=list[MemberOut])
 def put_member(code: str, username: str, body: MemberIn, db: Session = Depends(get_db),
                user: User = Depends(current_user)):
