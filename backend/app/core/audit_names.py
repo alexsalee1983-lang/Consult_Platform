@@ -152,6 +152,8 @@ NAMES: dict[str, str] = {
     "plan.export": "导出计划", "plan.review_export": "导出计划评审稿",
     "plan.review_open": "发起方案评审回流", "plan.review_opinion": "录入评审意见", "plan.review_mark": "处理评审意见",
     "plan.review_confirm": "确认方案评审回流", "plan.review_rework": "评审意见 Agent 回改",
+    "plan.roadmap_edit": "路线图表格编辑",
+    "plan.roadmap_schedule": "路线图程序排程", "plan.roadmap_restore": "恢复路线图 Agent 起草版",
     "plan.client_adopt": "采纳客户侧调整建议", "plan.client_limit": "设置客户每周小时上限",
     "plan.client_preread": "编辑会前预读说明", "plan.client_preread_delete": "删除会前预读说明",
     "plan.client_task": "新增客户侧事项", "plan.client_task_delete": "删除客户侧事项",

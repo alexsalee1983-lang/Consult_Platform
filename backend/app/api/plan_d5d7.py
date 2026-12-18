@@ -13,7 +13,11 @@ POST /api/projects/{code}/plan/review-return/items/{iid}     处理：accept / c
                                                              start_month、months）
 GET  /api/projects/{code}/plan/review-return/preview         确认前影响预览：下游刷新、重排后的甘特、资源与依赖冲突
 POST /api/projects/{code}/plan/review-return/confirm         项目经理确认并刷新（其他成员 403）
-规则见 app/project/plan_d5d7.py。
+GET  /api/projects/{code}/plan/roadmap/table                  六期 A245 路线图表格（按季度）、冲突标红、节奏模板默认值
+POST /api/projects/{code}/plan/roadmap/table                  行内改（只改给出的字段；冲突 422 不落库）
+POST /api/projects/{code}/plan/roadmap/schedule               程序排程：accept=false 出原 / 新对照，accept=true 写回 D7
+POST /api/projects/{code}/plan/roadmap/restore                恢复 Agent 起草版
+规则见 app/project/plan_d5d7.py、app/project/roadmap_table.py。
 """
 from typing import NoReturn
 from urllib.parse import quote
@@ -29,6 +33,7 @@ from ..models import User
 from ..project import export, export_pptx
 from ..project import plan_d5d7 as svc
 from ..project import plan_review as review
+from ..project import roadmap_table as rmt
 
 router = APIRouter(prefix="/api/projects", tags=["plan-d5d7"], dependencies=[Depends(require_business)])
 
@@ -154,3 +159,53 @@ def review_confirm(code: str, db: Session = Depends(get_db), user: User = Depend
         return review.confirm(db, user, p)
     except review.ReviewError as e:
         _review(e)
+
+
+# ---- 六期 A245：路线图表格编辑 + 甘特预览 + 程序排程 ----
+
+class RoadmapEdit(BaseModel):
+    id: str = Field(min_length=1, max_length=16)
+    phase: str | None = Field(default=None, max_length=8)
+    start_q: int | None = Field(default=None, ge=1, le=rmt.QUARTERS)
+    quarters: int | None = Field(default=None, ge=1, le=rmt.QUARTERS)
+    depends: list[str] | None = Field(default=None, max_length=20)
+    owner: str | None = Field(default=None, min_length=1, max_length=100)
+    gaps: list[str] | None = Field(default=None, max_length=50)
+    tradeoff: str | None = Field(default=None, max_length=32)
+    priority: str | None = Field(default=None, pattern="^(高|中|低)$")
+
+
+class RoadmapSave(BaseModel):
+    edits: list[RoadmapEdit] = Field(min_length=1, max_length=300)
+
+
+class RoadmapSchedule(BaseModel):
+    template: str = Field(max_length=16)
+    budget_years: int = Field(default=3, ge=1, le=3)
+    capacity: int = Field(default=0, ge=0, le=50)
+    deadline_q: int = Field(default=0, ge=0, le=rmt.QUARTERS)
+    accept: bool = False
+
+
+@router.get("/{code}/plan/roadmap/table")
+def roadmap_table(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return rmt.table(db, project_for_member(db, code, user))
+
+
+@router.post("/{code}/plan/roadmap/table")
+def roadmap_save(code: str, body: RoadmapSave, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    edits = [e.model_dump(exclude_none=True) for e in body.edits]
+    return rmt.save(db, user, project_for_member(db, code, user), edits)
+
+
+@router.post("/{code}/plan/roadmap/schedule")
+def roadmap_schedule(code: str, body: RoadmapSchedule, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    return rmt.schedule(db, user, project_for_member(db, code, user), body.template, body.budget_years,
+                        body.capacity, body.deadline_q, body.accept)
+
+
+@router.post("/{code}/plan/roadmap/restore")
+def roadmap_restore(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return rmt.restore(db, user, project_for_member(db, code, user))
