@@ -166,7 +166,7 @@ def test_wrap_one_transaction(proj):
     assert {(a["checkpoint"], a["kind"]) for a in first} == {("CP-3", "ask"), ("CP-1", "evidence"), ("CP-2", "evidence")}
     # 没问完的题卡 → 本部门下一场；题卡有说法无证据 → 矩阵缺口“要证据”也派到下一场（5.15.4）
     with SessionLocal() as db:
-        logs = [x.detail for x in db.scalars(select(AuditLog).where(AuditLog.action == "research.wrap"))]
+        logs = [x.detail for x in db.scalars(select(AuditLog).where(AuditLog.action == "research.wrap", AuditLog.project_code == code).order_by(AuditLog.id))]
     assert logs and all("值守" not in x and "值班记录表" not in x for x in logs)   # 红线 4
     assert json.loads(logs[-1])["tags"]["fact"] == 1
 
