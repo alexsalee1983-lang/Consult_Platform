@@ -97,6 +97,7 @@ PROTECTED = [
     ("POST", "/api/settings/rules"),
     ("POST", "/api/settings/rules/rollback"),
     ("POST", "/api/settings/rules/writable-default"),
+    ("POST", "/api/settings/rules/fieldlist"),
     ("GET", "/api/settings/approvals"),
     ("POST", "/api/settings/approvals/1/approve"),
     ("POST", "/api/settings/approvals/1/reject"),
@@ -197,6 +198,9 @@ PROTECTED = [
     ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
+    ("GET", "/api/projects/BANK-A/survey/prep/map"),          # 六期 E5 信息源地图
+    ("POST", "/api/projects/BANK-A/survey/prep/map/na"),
+    ("POST", "/api/projects/BANK-A/survey/prep/map/na/restore"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/statutory-hold"),   # 六期 #1237 G2 第 8 条
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
@@ -274,6 +278,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
     ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/option"),   # 六期 A244 决策卡
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/recommend"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/decider"),
     ("GET", "/api/projects/BANK-A/post-interview"),   # 六期 A110 访谈后补充
     ("POST", "/api/projects/BANK-A/post-interview/p:1"),
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
@@ -327,6 +334,28 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("POST", "/api/projects/BANK-A/meetings/1/items/1/tag"),     # 六期 A222 速记标签与回流
+    ("POST", "/api/projects/BANK-A/meetings/1/items/1/done"),
+    ("GET", "/api/projects/BANK-A/meetings/1/reflow"),
+    ("POST", "/api/projects/BANK-A/meetings/1/reflow/commit"),
+    ("GET", "/api/projects/BANK-A/research/sessions"),
+    ("POST", "/api/projects/BANK-A/research/sessions"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/start"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/notes"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/items/1/checkpoint"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("GET", "/api/projects/BANK-A/research/points"),
+    ("POST", "/api/projects/BANK-A/research/points/1"),
+    ("POST", "/api/projects/BANK-A/research/points/confirm-all"),
+    ("GET", "/api/projects/BANK-A/research/matrix"),
+    ("GET", "/api/projects/BANK-A/research/matrix/cell"),
+    ("POST", "/api/projects/BANK-A/research/matrix/cell"),
+    ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
+    ("GET", "/api/projects/BANK-A/research/asks"),
+    ("GET", "/api/projects/BANK-A/research/daily"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
     ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
@@ -394,6 +423,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/facts/risks.risks/impact"),        # 六期 A230 信息源地图（issue 1529）
+    ("GET", "/api/projects/BANK-A/sources"),
+    ("GET", "/api/projects/BANK-A/departments/impact?name=x"),
+    ("POST", "/api/projects/BANK-A/departments/retire"),
     ("GET", "/api/projects/BANK-A/gate0"),                     # 六期 工序 v2 关口 0（#1502）
     ("POST", "/api/projects/BANK-A/gate0/release"),
     ("GET", "/api/projects/BANK-A/gates"),                     # 统一三关口与合同映射（#1503）
@@ -434,6 +467,11 @@ PROTECTED = [
     ("POST", "/api/settings/templates/candidates"),
     ("POST", "/api/settings/templates/1/review"),
     ("POST", "/api/settings/templates/1/expert-ack"),
+    ("GET", "/api/settings/templates/kinds"),                       # 六期 A214 模板库五类文本模板
+    ("POST", "/api/settings/templates/kinds/notice"),
+    ("GET", "/api/settings/template-packs"),                        # 六期 A218 产品模板包
+    ("GET", "/api/settings/template-packs/SOC"),
+    ("GET", "/api/settings/template-packs/SOC/files/02"),
     ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),
@@ -469,6 +507,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/disposal/export"),
     ("GET", "/api/projects/BANK-A/client-files"),
     ("POST", "/api/projects/BANK-A/client-files/weekly/import"),
+    ("POST", "/api/projects/BANK-A/import"),                              # 六期 A210 统一导入
+    ("POST", "/api/projects/BANK-A/import/0123456789abcdef/apply"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1/certificate"),

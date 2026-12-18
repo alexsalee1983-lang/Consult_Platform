@@ -46,28 +46,29 @@ test("先列已知约束，逐题给选项利弊并标推荐", async () => {
   const q = c.querySelector('[aria-label="日志审计：自建还是采购"]').textContent;
   expect(q).toContain("上线快");
   expect(q).toContain("人力多");
-  expect(q).toContain("推荐");
+  expect(q).toContain("建议");
   expect(q).toContain("受预算约束（F-03）");
 });
 
-test("点选项先看 D5/D6/D7 影响预览，写理由后选定", async () => {
+test("点选定先看联动与 D5/D6/D7 影响预览，写理由后确认选定（A244）", async () => {
   stub.tradeoffs = async () => VIEW;
+  stub.tradeoffPreview = async (code, id, key) => ({ sections: [], roadmap_tasks: 0, appendix: ["B"], roadmap: "",
+    badges: ["目标方案", "整改建议路线图", "评审 PPT"], lines: [`D5 测算：D5 ${key === "A" ? "自建" : "采购"}`, "D6 制度清单：D6 自建"] });
   const sent = [];
   stub.tradeoffChoose = async (code, id, body) => { sent.push([code, id, body]); return {}; };
   const c = await render(<Tradeoffs code="BANK-A" />);
-  const opt = [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("A 自建"));
-  await act(async () => opt.click());
+  const row = c.querySelector('[aria-label="选项 A"]');
+  await act(async () => [...row.querySelectorAll("button")].find((b) => b.textContent === "选定").click());
   expect(sent).toEqual([]);
-  const pv = c.querySelector('[aria-label="影响预览"]').textContent;
-  expect(pv).toContain("目标方案测算：D5 自建");
-  expect(pv).toContain("制度清单：D6 自建");
-  expect(pv).not.toContain("路线图项目包");
+  const pv = c.querySelector('[aria-label="联动预览"]').textContent;
+  expect(pv).toContain("D5 测算：D5 自建");
+  expect(pv).toContain("D6 制度清单：D6 自建");
   const ta = c.querySelector('textarea[aria-label="一句理由"]');
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "已有运维团队");
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const ok = [...c.querySelectorAll("button")].find((b) => b.textContent === "选定");
+  const ok = [...c.querySelectorAll("button")].find((b) => b.textContent === "确认选定");
   await act(async () => ok.click());
   expect(sent).toEqual([["BANK-A", 9, { choice: "A", reason: "已有运维团队" }]]);
   const rec = c.querySelector("details");

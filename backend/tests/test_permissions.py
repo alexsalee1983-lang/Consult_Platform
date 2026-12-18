@@ -164,6 +164,9 @@ MATRIX = [
     (("POST", "/api/settings/templates/candidates", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/templates/1/review", {"approve": True}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/templates/1/expert-ack", None), (403, 403, 403, 403, 403)),
+    # 六期 A214：模板库五类文本模板，项目经理只读、登记只知识管理员（四角色细测在 test_template_kinds）
+    (("GET", "/api/settings/templates/kinds", None), (200, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/kinds/notice", {"sections": {}, "note": "x"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
     # A213：有新版角标成员可看、非成员 404；按新版重套仅本项目项目经理（member 即 BANK-A 项目经理，无可套项 200 不改数据）
@@ -325,6 +328,9 @@ MATRIX = [
     (("PATCH", "/api/projects/BANK-A/survey/prep/items/999999", {"checked": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/prep/items/999999/delete", {"reason": "不适用"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/prep/items/999999/restore", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/prep/map", None), (200, 404, 403, 403, 403)),          # 六期 E5
+    (("GET", "/api/projects/GRID-B/survey/prep/map", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/prep/map/na", {"control": "X", "reason": "r"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/prep/items", {"kind": "question", "qid": "SOC-NONE-001"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/prep", None), (404, 404, 403, 403, 403)),
@@ -399,6 +405,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/option", {"key": "A", "cost": "低"}), (404, 404, 403, 403, 403)),   # A244
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/recommend", {"key": "A", "reason": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/decider", {"decider": "exec"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
     (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
@@ -591,6 +600,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/facts/risks.risks/revisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/facts", None), (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/facts/risks.risks", {"value": "x"}), (404, 404, 403, 403, 403)),
+    # 信息源地图与停用部门（六期 A230，issue 1529）：成员可看，非成员 404
+    (("GET", "/api/projects/BANK-A/sources", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/facts/risks.risks/impact", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/sources", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/departments/impact?name=x", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/departments/retire", {"name": "x", "revision": 1}), (404, 404, 403, 403, 403)),
     # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
@@ -637,6 +652,8 @@ MATRIX = [
     (("POST", "/api/settings/rules", {"reason": "x", "values": {"reconcile.discovery.window_days": 60}}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/rules/rollback", {"reason": "x", "to_version": 0}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/rules/writable-default", {"reason": "x", "product": "SOC"}), (403, 403, 403, 403, 403)),
+    # A234（#1534）：全景字段清单提议只给知识管理员（201 / 422 在 test_facts_fieldlist 里测）
+    (("POST", "/api/settings/rules/fieldlist", {"reason": "x", "product": "SOC", "dimension": "client"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/settings/approvals", None),          (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/approvals/999999/approve", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/approvals/999999/reject", None), (403, 403, 403, 403, 403)),
@@ -1325,3 +1342,26 @@ def test_config_zone_hard_rule_1485():
     assert violates_hard_rule("knowledge", "config", "write") is None
     assert violates_hard_rule("delivery", "config", "write") == "交付侧 Agent 不能写配置区"
     assert violates_hard_rule("collector", "config", "write") is not None
+
+
+def test_intake_template_candidate_only_knowledge_admin(monkeypatch):
+    """六期 A219（统筹初审 #1575）：投料箱登记公司模板候选与 POST /api/settings/templates/candidates 同权——
+    只给知识管理员，其他角色投模板 422，不生成候选。"""
+    from app.project import doc_templates
+    from app.services import storage
+
+    from .test_doc_templates import _tpl
+
+    objs: dict[str, bytes] = {}
+    monkeypatch.setattr(storage, "enabled", lambda: True)
+    monkeypatch.setattr(storage, "put", lambda area, key, data, *a, **k: objs.__setitem__(key, data))
+    monkeypatch.setattr(storage, "get", lambda area, key: objs[key])
+    monkeypatch.setattr(storage, "stat", lambda area, key: object() if key in objs else None)
+    monkeypatch.setattr(storage, "delete", lambda area, key: objs.pop(key, None))
+    for roles, code in ((("consultant",), 422), (("knowledge_expert",), 422), (("project_lead",), 422),
+                        (("knowledge_admin",), 201)):
+        c = logged_in_client(app, create_user(roles))
+        r = c.post("/api/kb/intake", files={"file": ("母版.docx", _tpl(cover=f"权限矩阵 {roles[0]}"),
+                                                     "application/octet-stream")})
+        assert r.status_code == code, (roles, r.text)
+    assert len(doc_templates.list_candidates()) == 1

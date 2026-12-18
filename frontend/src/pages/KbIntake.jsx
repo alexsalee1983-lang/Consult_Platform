@@ -40,6 +40,10 @@ function Steps({ upload }) {
   );
 }
 
+// 六期 A219：带程序锁定区标记的公司模板转模板候选（不进知识条目）；客户模板由后端 422“已拒收”，队列里原样显示
+const doneText = (u) => (u.routed === "template_candidate" ? u.message
+  : `编号 #${u.id}，平台正在处理${u.golden_note ? `；${u.golden_note}` : ""}`);
+
 function Uploader({ onDone, gap, onClearGap, current }) {
   const [src, setSrc] = useState("other");   // 54-v4：第一项“平台外项目”在前且默认
   const [code, setCode] = useState("");
@@ -51,7 +55,7 @@ function Uploader({ onDone, gap, onClearGap, current }) {
       <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} icon="⇣" label="把文件拖到这里，或点一下选择"
         send={(file, onProgress) => (needCode ? Promise.reject(Object.assign(new Error(NEED_CODE), { status: 429 }))
           : api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id, golden }, onProgress))}
-        onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理${u.golden_note ? `；${u.golden_note}` : ""}`}>
+        onDone={onDone} doneText={doneText}>
         <span className="sub">模板、制度母版、做法、踩坑、培训课件、投标方案（只收方法结构，不收报价与客户信息）…</span>
       </BatchUpload>
       <div className="pnl pad">
@@ -368,7 +372,7 @@ export default function KbIntake() {
       <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
       <div className="kbin">
         <div className="col g14 mw0">
-          <Uploader gap={gap} current={detail || mine[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
+          <Uploader gap={gap} current={detail || mine[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); if (up.id) setSelected(up.id); }} />
           <section className="pnl" aria-label="投料列表">
             <h2 className="h2 pnl-h">我投的</h2>
             {error && <div className="err">{error}</div>}

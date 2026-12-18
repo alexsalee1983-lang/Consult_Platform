@@ -53,7 +53,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.types import NullType
 
-from ..core import audit
+from ..core import audit, clock
 from ..core.config import get_settings
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
@@ -102,7 +102,11 @@ KINDS: dict[str, str] = {
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
+    "resign": "范围变更后补签",                         # 六期 A248：范围变更纳入后已签的范围与计划确认单待补签（app/project/scope_ripple.py）
     "auth_signback": "授权书签回提醒",                 # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
+    "meeting_action": "会议行动项",                     # 六期 A222：回流后的行动项给负责人，逾期冒泡（app/project/meeting_reflow.py）
+    "meeting_reflow": "会议待回流",                     # 六期 A222：已确认、有打标条目、还没提交回流的会，给项目经理
+    "reflow_stale": "需更新汇总",                       # 六期 A222：会议回流改了全景，按受影响文件给文件负责人一张汇总卡
     "meeting_return": "会后回流逾期",                   # issue 1342：会后固定回流材料过了截止未回流（app/project/meeting_returns.py）
     "retro_team": "复盘团队补充",                    # #1339：项目经理填了三问，成员各补一条（app/project/retro.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
@@ -127,14 +131,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "meeting_return": "去催收", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "daily_report": "去看日报", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -177,7 +181,7 @@ KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_
 # 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
 LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
-GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
+GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
@@ -185,7 +189,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "retro_team": "material",
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
             "daily_report": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
@@ -592,7 +596,7 @@ def _returned(db: Session) -> set[tuple[str, int]]:
                                                  .where(TaskReturn.status.in_(PENDING_RETURN))).all()}
 
 
-CST = timezone(timedelta(hours=8))
+CST = clock.BJ                                         # 六期 A248：全局时点只有一个（app/core/clock.py）
 
 
 def beijing(t: datetime) -> datetime:
@@ -1058,6 +1062,23 @@ def _src_auth_signback(c: Ctx) -> list[Task]:
     return tasks
 
 
+def _src_resign(c: Ctx) -> list[Task]:
+    """六期 A248（总成 2.12 ④）：范围变更纳入后，已签的范围与计划确认单待补签，给项目经理；补签回即收卡。"""
+    from .scope_ripple import ref, resign_due
+
+    tasks: list[Task] = []
+    for p in c.db.scalars(select(Project).where(Project.id.in_(c.managed))):
+        if (o := resign_due(c.db, p)) is None:
+            continue
+        code = c.codes[p.id]
+        tasks.append(Task(kind="resign", ref_id=p.id, project_code=code, link=f"/project/{code}/n1-mat",   # = scope_ripple.RESIGN_SEG
+                          title=f"补签范围与计划确认单（范围变更 {ref(o)} 已纳入）", impact=1.0,
+                          situation="范围基线已变，原确认单不再覆盖现范围；关口 ① 条件被推翻",
+                          impact_text="出修订版或补充协议，外发登记、回收台账签回",
+                          fields=[_field("change", "变更登记编号", ref(o))]))
+    return tasks
+
+
 def _src_meeting_return(c: Ctx) -> list[Task]:
     db, codes, managed = c.db, c.codes, c.managed
     tasks: list[Task] = []
@@ -1078,6 +1099,43 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
                           situation="会后固定回流材料过了截止未回流",
                           impact_text="回流齐了才算会议收口，逾期在驾驶舱“客户”灯标红",
                           fields=[_field("due", "截止", rs[0]["due"])]))
+    return tasks
+
+
+def _src_meeting_reflow(c: Ctx) -> list[Task]:
+    """六期 A222：会议行动项（负责人本人，可点回那一条，逾期冒泡）、会议待回流（项目经理）、需更新汇总（文件负责人）。"""
+    from . import meeting_reflow as mr, meetings
+
+    db, codes, managed, me = c.db, c.codes, c.managed, c.me
+    today = date.today()
+    tasks: list[Task] = []
+    for m, i in mr.open_actions(db, set(codes)):
+        if i.owner != me:
+            continue
+        code, late, page = codes[m.project_id], bool(i.due_on and i.due_on < today), meetings.page(m.kind)
+        tasks.append(Task(kind="meeting_action", ref_id=i.id, project_code=code,
+                          link=f"/project/{code}/{page}?stage=post",   # 会议页“会后 · 回流预览”段（MeetingTabs 读 ?stage=）
+                          title=f"{meetings.KINDS.get(m.kind, '会议')}行动项：{mr.text_of(i)[:40]}", due=i.due_on,
+                          urgent=late, late=late, impact=1.0, situation="会上记下的行动项，回流后派给你",
+                          impact_text="完成后在会议页标完成即收卡",
+                          fields=[_field("due", "截止", i.due_on.isoformat() if i.due_on else "", not i.due_on)]))
+    for m in mr.unreflowed(db, managed):
+        code, page = codes[m.project_id], meetings.page(m.kind)
+        tasks.append(Task(kind="meeting_reflow", ref_id=m.id, project_code=code,
+                          link=f"/project/{code}/{page}?stage=post",
+                          title=f"{meetings.KINDS.get(m.kind, '会议')}已确认，打标条目还没回流", impact=1.0,
+                          urgent=bool(m.confirmed_at and aware(m.confirmed_at).date() < today - timedelta(days=1)),
+                          situation="回流预览已按规则给出去向，核对后一键提交",
+                          impact_text="提交前全景、回收台账、行动项、变更登记册、项目口径都不会更新"))
+    for d, n in mr.stale_files(db, set(codes)):
+        owner = mr.file_owner(db, d)
+        if owner != me and not (not owner and d.project_id in managed):
+            continue
+        code = codes[d.project_id]
+        tasks.append(Task(kind="reflow_stale", ref_id=d.id, project_code=code, link=f"/project/{code}/docs?d={d.code}",
+                          title=f"{d.title}：会议回流后 {n} 段需更新", impact=1.0, count=1,
+                          situation="会议回流改了项目全景，引用它的段落已标“需更新”",
+                          impact_text="需更新的段落拦签署，改写后自动清除"))
     return tasks
 
 
@@ -1524,7 +1582,10 @@ SOURCES: tuple[Source, ...] = (
     Source("run_delay", _src_run_delay, {"run_delay"}, lambda c: bool(c.managed)),
     Source("client_request", _src_client_request, {"client_request"}, lambda c: bool(c.managed)),
     Source("auth_signback", _src_auth_signback, {"auth_signback"}, lambda c: bool(c.managed)),
+    Source("resign", _src_resign, {"resign"}, lambda c: bool(c.managed)),
     Source("meeting_return", _src_meeting_return, {"meeting_return"}, lambda c: bool(c.managed)),
+    Source("meeting_reflow", _src_meeting_reflow, {"meeting_action", "meeting_reflow", "reflow_stale"},
+           lambda c: bool(c.codes)),
     Source("retro_team", _src_retro_team, {"retro_team"}, lambda c: bool(c.codes)),
     Source("expert_review", _src_expert_review, {"expert_review"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
     Source("kb_review", _src_kb_review, {*CONTENT_KINDS, "kb_compliance"}, lambda c: bool(c.roles & rv.KNOWLEDGE_ROLES)),

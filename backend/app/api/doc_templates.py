@@ -4,6 +4,9 @@ GET  /api/settings/templates                    版本列表（知识管理员�
 POST /api/settings/templates                    上传新版本（multipart：file、note），仅知识管理员；锁定区缺则拒收
 GET  /api/settings/templates/{vid}/trial        试导出样张（虚拟数据）
 GET  /api/settings/templates/{vid}/compare      与当前生效版逐部位对比
+GET  /api/settings/templates/kinds              模板库五类文本模板（A214）与离线记录表、PPT 母版、Word 样式（A233）：变量表、锁定区、生效版本、内置文本、各版本在用项目数
+POST /api/settings/templates/kinds/{kind}       登记某类新版（json：sections、note、clause_change），仅知识管理员；锁定区被改拒收，
+                                                授权与告知书、数据处置确认书条款改动须声明，业务负责人批准后才生效
 GET  /api/settings/templates/candidates         新版候选（A209：来源、涉及项目数、阶段），涉及项目多的排前
 POST /api/settings/templates/candidates         登记候选（multipart：file、note、origin、source_ref、project_count、
                                                 layout_change、sign_level），仅知识管理员；依据修订等触发走服务函数
@@ -14,6 +17,9 @@ POST /api/settings/templates/{vid}/reject       退回（json：reason 必填）
 GET    /api/projects/{code}/client-template     客户模板状态（项目成员；非成员 404）
 POST   /api/projects/{code}/client-template     上传客户模板（multipart：file），仅本项目项目经理
 DELETE /api/projects/{code}/client-template     删除客户模板，仅本项目项目经理
+GET  /api/settings/template-packs                   产品模板包（A218：SOC、IRE v1 已生效、待专家复核；版本记录），业务角色可看
+GET  /api/settings/template-packs/{product}         一个模板包（文件清单、版本记录）
+GET  /api/settings/template-packs/{product}/files/{key}  预览一个文件（报告框架、问卷、访谈提纲等，md 原文）
 PUT    /api/projects/{code}/client-template/format  对外格式字段（交付语言、联合署名、术语映射），仅本项目项目经理（issue 1372）
 GET    /api/projects/{code}/templates/updates   A213：各交付件“有新版 vN”与差异（项目成员；已外发 / 已签 locked）
 POST   /api/projects/{code}/templates/rebase    A213：按新版重套（json：code，空 = 全部可套的），仅本项目项目经理
@@ -33,7 +39,9 @@ from ..core.db import get_db
 from ..core.permissions import (KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, project_for_member,
                                 require_business, user_roles)
 from ..models import ProjectMember, User
+from ..products import packs
 from ..project import doc_templates as svc
+from ..project import template_kinds
 from ..project import client_side, consistency, template_rebase
 from ..project.plan_mandays import PlanError
 from ..project.export import MIME, level_text
@@ -68,7 +76,33 @@ def _need(roles: set[str], role: str, what: str) -> None:
 def list_templates(db: Session = Depends(get_db), user: User = Depends(current_user),
                    roles: set[str] = Depends(user_roles)) -> dict:
     mode = _mode(db, user, roles)
-    return {"mode": mode, "locks": list(svc.LOCKS.values()), **svc.list_company()}
+    data = svc.list_company()
+    used = template_kinds.usage(db)
+    for v in data["versions"]:
+        v["used_by"] = used.get(v["id"], 0)     # A214：哪些项目在用（只给项目数）
+    return {"mode": mode, "locks": list(svc.LOCKS.values()), **data}
+
+
+@router.get("/api/settings/templates/kinds")
+def list_kinds(db: Session = Depends(get_db), user: User = Depends(current_user),
+               roles: set[str] = Depends(user_roles)) -> dict:
+    return {"mode": _mode(db, user, roles), **template_kinds.catalog(db)}
+
+
+class KindIn(BaseModel):
+    sections: dict[str, str] = Field(default_factory=dict)
+    note: str = Field(default="", max_length=svc.MAX_NOTE)
+    clause_change: bool = False
+
+
+@router.post("/api/settings/templates/kinds/{kind}", status_code=201)
+def upload_kind(kind: str, body: KindIn, db: Session = Depends(get_db), user: User = Depends(current_user),
+                roles: set[str] = Depends(user_roles)) -> dict:
+    _need(roles, KNOWLEDGE_ADMIN, "知识管理员")
+    try:
+        return template_kinds.upload(db, user, kind, body.sections, body.note, body.clause_change)
+    except svc.TemplateError as e:
+        raise _err(e) from e
 
 
 @router.post("/api/settings/templates", status_code=201)
@@ -230,6 +264,29 @@ def delete_client_template(code: str, db: Session = Depends(get_db), user: User 
         svc.delete_client(db, user, p)
     except svc.TemplateError as e:
         raise _err(e) from e
+
+
+# ---- 六期 A218（#1511）：产品模板包，只读预览；改动走上面的新版候选 ----
+
+@router.get("/api/settings/template-packs", dependencies=[Depends(require_business)])
+def list_template_packs() -> dict:
+    return {"packs": packs.list_packs()}
+
+
+@router.get("/api/settings/template-packs/{product}", dependencies=[Depends(require_business)])
+def get_template_pack(product: str) -> dict:
+    try:
+        return packs.get(product)
+    except packs.PackError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.get("/api/settings/template-packs/{product}/files/{key}", dependencies=[Depends(require_business)])
+def template_pack_file(product: str, key: str) -> dict:
+    try:
+        return packs.file_text(product, key)
+    except packs.PackError as e:
+        raise HTTPException(e.status, e.detail) from None
 
 
 # ---- A213：项目侧“有新版 vN”与按新版重套（规则见 app/project/template_rebase.py） ----

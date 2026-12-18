@@ -65,8 +65,10 @@ def items_hash(items: list[Item]) -> str:
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def build(kind: str, pack: str, project_label: str, items: list[Item], due: str = "") -> bytes:
-    """生成交给客户的 Excel。kind：questionnaire / materials；project_label 只放虚拟客户代号或项目名。"""
+def build(kind: str, pack: str, project_label: str, items: list[Item], due: str = "", heading: str = "",
+          footer: tuple[str, ...] = ()) -> bytes:
+    """生成交给客户的 Excel。kind：questionnaire / materials；project_label 只放虚拟客户代号或项目名。
+    A233：heading 替换封面标题，footer 逐行追加在封面末尾（离线记录表模板的密级、资质边界页脚、修订说明位）。"""
     title = KIND_TITLE[kind]
     domains: dict[str, list[Item]] = {}
     for it in items[:MAX_ITEMS]:
@@ -83,14 +85,14 @@ def build(kind: str, pack: str, project_label: str, items: list[Item], due: str 
 
     cover = wb.add_worksheet(COVER)
     cover.set_column(0, 0, 100)
-    lines = [(f"{project_label} {title}", big), (f"包号：{pack}" + (f"　交回日期：{due}" if due else ""), bold), ("", None),
+    lines = [(heading or f"{project_label} {title}", big), (f"包号：{pack}" + (f"　交回日期：{due}" if due else ""), bold), ("", None),
              ("填写说明", bold),
              ("1. 按“填写进度”页看各领域还差几项；每个领域一页，在“回答”列填写，黄色格为必填。", None),
              ("2. “回答”列点单元格右侧下拉选择；问卷不清楚选 X，资料清单按实际选“已提供 / 后补 / 无此资料 / 不便提供”，"
               "离线确认表选“确认 / 按备注修改 / 仍待定”（按备注修改请在“备注”列写改后内容）。", None),
              ("3. 可在“备注”列补充说明；题面有歧义可直接改题面或加行，我们导回时会逐条识别。", None),
              ("4. 不要删除或改动隐藏列与“_编号”表，以便导回时逐题对上。", None),
-             (RED_LINE, warn)]
+             (RED_LINE, warn), *((t, None) for t in footer)]
     for r, (text, fmt) in enumerate(lines):
         cover.write(r, 0, text, fmt) if fmt else cover.write(r, 0, text)
 
@@ -136,7 +138,7 @@ def build(kind: str, pack: str, project_label: str, items: list[Item], due: str 
         prog.write_formula(n, 4, f'=COUNTIFS({req},"是",{ans},"")', None, sum(1 for it in rows if it.required))
 
     meta = wb.add_worksheet(META)
-    meta.write_row(0, 0, ["类型", kind, "包号", pack, "校验码", items_hash(items[:MAX_ITEMS])])
+    meta.write_row(0, 0, ["类型", kind, "包号", pack, "校验码", items_hash(items[:MAX_ITEMS]), "项目", project_label])
     meta.hide()
     wb.close()
     return buf.getvalue()

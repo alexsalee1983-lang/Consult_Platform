@@ -47,6 +47,7 @@ dimensions:
     client_side: true
     fields:
       - {key: stakeholders.roles, label: 双方角色与对接人, from: "contract:roles"}
+      - {key: stakeholders.departments, label: 客户部门与接口人（一行一个：部门｜接口人；停用不删除，见信息源地图）}
       - {key: stakeholders.audience, label: 汇报对象与关注点, from: "profile:audience"}
   - key: constraints
     name: 约束

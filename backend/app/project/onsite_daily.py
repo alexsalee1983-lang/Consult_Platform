@@ -31,7 +31,7 @@ from ..core import audit
 from ..services import guard
 from ..core.db import utcnow
 from ..models import Evidence, Meeting, MeetingEvent, MeetingItem, Project, ProjectMember, ProjectNotice, User
-from . import client_excel, materials
+from . import client_excel, materials, template_kinds
 from . import interview_plan as iplan
 from . import meetings as mt
 from ..core.errors import ServiceError
@@ -237,9 +237,11 @@ def offline_export(db: Session, user: User, project: Project, m: Meeting) -> tup
     if not rows:
         raise OfflineError(409, "这场会没有待定项，不用出离线确认表")
     its = excel_items(project, rows)
-    data = client_excel.build("confirm", _pack(m), project.code, its)
+    tpl = template_kinds.render(db, "offline_form", {"客户名": project.code}, project.code, user.username)   # A233
+    data = client_excel.build("confirm", _pack(m), project.code, its, heading=tpl["title"],
+                              footer=(tpl["level"], tpl["footer"], tpl["revision"]))
     audit.record(db, actor=user.username, action="meeting.offline_export", result="ok", project_code=project.code,
-                 meeting=m.id, items=len(its), items_hash=client_excel.items_hash(its))
+                 meeting=m.id, items=len(its), items_hash=client_excel.items_hash(its), template=tpl.version or 0)
     db.commit()
     return f"{project.code}-{mt.KINDS.get(m.kind, m.kind)}-离线确认表.xlsx", data
 

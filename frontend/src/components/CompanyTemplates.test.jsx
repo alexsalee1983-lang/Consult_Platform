@@ -178,3 +178,36 @@ test("页签切到版本与审批；组件无硬编码颜色", async () => {
   expect(c.textContent).toContain("新版候选");
   expect(stub.companyTemplateCandidates).toHaveBeenCalled();
 });
+
+// 六期 A214（#1501）：模板库五类文本模板按类分组；“在用项目”计数；变量表只读展示
+const KINDS = [
+  { kind: "notice", name: "授权与告知书", outward: true, clause_change: true, note: "条款全文锁定", active: 7,
+    variables: [{ name: "客户名", source: "项目全景 · 客户代号", required: true }, { name: "保存期限", source: "平台保留期（月）", required: true }],
+    locked: ["legal", "clause1"], sections: [{ key: "title", text: "{{客户名}} 告知书", locked: false }, { key: "legal", text: "【待法务】正式模板待法务定稿", locked: true }, { key: "clause1", text: "1. 平台只接收", locked: true }] },
+  { kind: "minutes_internal", name: "会议纪要（内部版）", outward: false, clause_change: false, note: "", active: null,
+    variables: [{ name: "会议名", source: "会议", required: true }], locked: ["level"], sections: [{ key: "level", text: "密级：内部", locked: true }] },
+];
+
+test("按类分组：Word 母版与文本模板各一组，在用项目计数，变量表只读", async () => {
+  const versions = [
+    { ...V[1], kind: "word", used_by: 3 },
+    { id: 7, label: "v2026.1", kind: "notice", status: "active", status_name: "生效中", note: "首版", uploaded_by: "km1", reject_reason: "", used_by: 2, clause_change: false },
+  ];
+  stub.companyTemplates = vi.fn(async () => ({ mode: "readonly", storage: true, versions, locks: LOCKS }));
+  stub.companyTemplateKinds = vi.fn(async () => ({ mode: "readonly", kinds: KINDS }));
+  const c = await render(<CompanyTemplates />);
+  const groups = [...c.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"));
+  expect(groups).toEqual(["公司 Word 母版", "授权与告知书", "会议纪要（内部版）"]);
+  const notice = c.querySelector('[role="group"][aria-label="授权与告知书"]');
+  expect(notice.querySelector('[data-testid="used-by"]').textContent).toBe("2 个");
+  expect(c.querySelector('[role="group"][aria-label="公司 Word 母版"] [data-testid="used-by"]').textContent).toBe("3 个");
+  expect(notice.textContent).toContain("条款改动须业务负责人批准");
+  expect(notice.querySelector('table[aria-label="授权与告知书变量表"]').textContent).toContain("{{保存期限}}");
+  expect(notice.textContent).toContain("锁定区 2 段");
+  expect(notice.querySelector("input, textarea")).toBeNull();                      // 变量表只读
+  expect(btn(notice, "试导出")).toBeUndefined();                                  // 文本模板没有 Word 试导出
+  const internal = c.querySelector('[role="group"][aria-label="会议纪要（内部版）"]');
+  expect(internal.textContent).toContain("不外发");
+  expect(internal.textContent).toContain("还没有会议纪要（内部版）模板");
+  expect(c.textContent).not.toMatch(BANNED);
+});

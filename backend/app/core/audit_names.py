@@ -8,7 +8,7 @@
 PREFIXES: list[tuple[str, str]] = [
     ("indicators.", "指标与评审"), ("auth.", "登录与退出"), ("user.", "账号与角色"), ("project.deletion.", "资料删除"),
     ("project.", "项目（立项、成员、删除）"), ("kb.", "知识库"), ("deliverable.", "交付件"),
-    ("survey.", "调研"), ("run.", "交付链运行"), ("confirmation.", "待确认事项"), ("policy_pack.", "制度包"),
+    ("survey.", "调研"), ("research.", "现场调研"), ("run.", "交付链运行"), ("confirmation.", "待确认事项"), ("policy_pack.", "制度包"),
     ("job.", "后台任务"), ("backup.", "备份与恢复"), ("quality_incident.", "质量事件"), ("quality.", "质量门禁"),
     ("llm.", "模型调用"), ("guard.", "机密级检查"), ("tool.", "Agent 工具调用"), ("agent.", "Agent 与提示词"),
     ("audit.", "审计操作"), ("disposal.", "数据处置"), ("closeout.", "结项"), ("customization.", "定制项"),
@@ -31,6 +31,7 @@ RESULTS: list[tuple[str, str, str]] = [
     ("selected", "已选定", "muted"), ("stored", "已保存", "muted"), ("rewritten", "已重写", "muted"),
     ("paused", "已暂停", "muted"), ("drafted", "已起草", "muted"),
     ("archived", "已归档", "muted"), ("merged", "已合并", "muted"),
+    ("routed", "已转模板候选", "muted"),   # 六期 A219：投料箱识别为公司模板，转新版候选
 ]
 
 # 详情里常见的键名（详情只有元数据：长度、哈希、类别、编号）
@@ -62,7 +63,7 @@ NAMES: dict[str, str] = {
     "client_file.export": "对客文件外发登记", "client_file.import": "导入对客文件修改或批注",
     "change_order.create": "发起变更单", "plan.manday": "确认人日", "plan.adjust": "调整计划", "plan.meeting": "调整客户会议",
     "project.handover": "团队转交",
-    "plan.gate_due": "约定签回日期", "plan.gate_refused": "登记拒签", "change_order.decide": "变更单决定", "change_order.export": "导出变更单", "change_order.writeback": "变更回写全景",
+    "plan.gate_due": "约定签回日期", "plan.gate_refused": "登记拒签", "change_order.decide": "变更单决定", "change_order.export": "导出变更单", "change_order.writeback": "变更回写全景", "change_order.ripple": "范围变更拉回需更新",
     "chat.landing": "对话落地为任务",
     "closeout.acceptance": "结项验收",
     "closeout.revisit": "客户回访",
@@ -145,7 +146,7 @@ NAMES: dict[str, str] = {
     "slides_qa.draft": "起草汇报材料预判问答",
     "llm.chat": "模型调用",
     "loadtest.accounts": "压测账号",
-    "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.return": "登记会后回流材料", "meeting.where": "确认项会上 / 会后打标", "meeting.note": "会上记录", "meeting.minutes": "会议纪要", "meeting.offline_export": "导出离线确认表", "meeting.offline_import": "导入离线确认表", "meeting.offline_apply": "应用离线确认表",
+    "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.return": "登记会后回流材料", "meeting.where": "确认项会上 / 会后打标", "meeting.note": "会上记录", "meeting.tag": "会议条目速记标签", "meeting.reflow": "会议回流一键提交", "meeting.action_done": "会议行动项完成", "meeting.minutes": "会议纪要", "meeting.offline_export": "导出离线确认表", "meeting.offline_import": "导入离线确认表", "meeting.offline_apply": "应用离线确认表",
     "onsite.finish": "现场工具结束", "onsite.lock": "访谈记录加锁", "onsite.lock_takeover": "访谈记录锁接管", "onsite.mask": "现场脱敏",
     "outputs.stage_export": "导出阶段产出",
     "plan.export": "导出计划", "plan.review_export": "导出计划评审稿",
@@ -162,8 +163,9 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
-    "facts.save": "修改项目全景", "project.gate0.release": "关口 0 放行", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
+    "facts.save": "修改项目全景", "facts.department_retire": "停用部门", "project.gate0.release": "关口 0 放行", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
     "project.statutory_hold": "法定底稿保留标注",
+    "project.import": "统一导入",   # 六期 A210（#1497）
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.facts": "读项目全景",   # 六期 A206（#1492）：工具名被审计名扫描收进，登记中文名
     "project.voice_add": "项目口径新增", "project.voice_update": "项目口径修改", "project.voice_delete": "项目口径删除",
@@ -194,7 +196,7 @@ NAMES: dict[str, str] = {
     "project.opportunity_remove": "删除后续机会", "closeout.archive": "生成归档包", "closeout.archive_download": "下载归档包",
     "project.sign_proof": "签署凭证", "project.stage_pack": "阶段包",
     "project.summary_card": "摘要卡", "project.summary_card.withdraw": "撤回摘要卡",
-    "project.survey_prep_rewrite": "调研准备重写", "project.terminate": "终止项目", "project.tradeoffs": "取舍建议",
+    "project.survey_prep_rewrite": "调研准备重写", "project.terminate": "终止项目", "project.tradeoffs": "取舍建议", "project.tradeoff_rewrite": "按决策卡重写目标方案",
     "project.weekly_report_export": "导出周报",
     "quality.check": "质量检查", "quality.request": "申请质量审核", "quality.review": "质量审核", "quality.waive": "质量项豁免",
     "quality_incident.event": "质量事件记录", "quality_incident.register": "登记质量事件",
@@ -208,6 +210,9 @@ NAMES: dict[str, str] = {
     "survey.prep": "调研准备", "survey.results": "调研结果", "survey.route": "调研分派",
     "survey.selfeval_import": "导入客户自评", "survey.selfeval_pack": "客户自评包", "survey.selfeval_remind_auto": "自评自动提醒",
     "survey.selfeval_sent": "自评包已发出", "survey.selfeval_undo": "撤回自评包", "survey.spot_check": "调研抽检",
+    "research.session_create": "新建调研场次", "research.anchor": "速记改挂检查点", "research.wrap": "场次收尾",
+    "research.points": "整理访谈要点", "research.point": "修改访谈要点", "research.point_all": "全部确认访谈要点",
+    "research.coverage_min": "调整取证覆盖率阈值", "research.cell": "人工改取证矩阵格子",
     "system.selfcheck": "系统自检",
     "tasks.return": "退回任务", "tasks.trade": "工时取舍",
     "template.client.delete": "删除客户模板", "template.project.rebase": "按新版重套模板", "template.client.upload": "上传客户模板",
@@ -215,9 +220,12 @@ NAMES: dict[str, str] = {
     "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
     "template.company.candidate": "提交公司模板新版候选", "template.company.review": "公司模板新版专业审核",
     "template.company.expert": "公司模板新版业务负责人审批",
+    "template.kind.use": "生成文件取用模板库模板", "template.kind.upload": "登记模板库文本模板新版",
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
     "tradeoff.change": "改选关键方向",
+    "tradeoff.option_edit": "改决策卡选项", "tradeoff.recommend": "设决策卡建议项", "tradeoff.decider": "标决策卡须谁定",
+    "tradeoff.link": "决策卡选定联动", "tradeoff.rewrite": "按决策卡重写目标方案",
     "user.bootstrap": "初始化管理员", "user.create": "创建账号", "user.disable": "停用账号", "user.enable": "启用账号",
     "user.reset_password": "重置口令", "user.reset_totp": "重置动态口令", "user.role_grant": "授予角色",
     "user.role_revoke": "收回角色", "user.roles": "修改角色", "user.roles_propose": "提请授予角色",
