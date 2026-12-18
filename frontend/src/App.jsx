@@ -27,6 +27,9 @@ function lazyPage(load, name = "default") {
     return <Suspense fallback={<Loading />}><Page {...props} /></Suspense>;
   };
 }
+// #1586：待你处理条按需加载（入口包体积预算 125KB），加载中不占位
+const KbPendingLazy = lazy(() => import("./components/KbPending.jsx"));
+const KbPending = (props) => <Suspense fallback={null}><KbPendingLazy {...props} /></Suspense>;
 const Audit = lazyPage(() => import("./pages/Audit.jsx"));
 const AuditDeletions = lazyPage(() => import("./pages/AuditDeletions.jsx"));
 const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));
@@ -65,7 +68,8 @@ const RuntimeConfig = lazyPage(() => import("./pages/RuntimeConfig.jsx"));
 const Users = lazyPage(() => import("./pages/Users.jsx"));
 
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
-const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
+// #1586：知识运营页签之上放“待你处理：例外 N · 下发包异常 N · 投毒 N”（总成 v3.5 6.0 第 1 条）
+const Ops = ({ children }) => <><KbPending page="ops" /><SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs></>;
 const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 

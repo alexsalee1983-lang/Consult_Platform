@@ -68,6 +68,8 @@ def test_section_mounts_controls_reverse_lookup_and_basis_change_locates_section
         rows = _updates(code)
         assert [(r["section"], r["doc_id"], r["change"], r["control_ids"]) for r in rows] == \
             [(1, basis, "basis", [control])]
+        # #1586（总成 6.7）：勘误卡要“旧条款 → 新条款”
+        assert (rows[0]["old"], rows[0]["new"]) == ("挂载测试标准 2019", "挂载测试标准-2030")
         # 改写本章后提醒消失
         assert c.put(f"{_base(code)}/sections/1", json={"body": f"日志应集中分析并留存 [{practice}]。"}).status_code == 201
         assert _updates(code) == []
