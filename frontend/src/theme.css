@@ -662,6 +662,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 
 /* 六期 A138 缺口与补齐页 */
 .svg-fluid { width: 100%; height: auto; margin-top: var(--sp-2); }
+/* 总成 2.5 图表三档（12-17 上调）：主图 240～280px、详情图 300～400px，随卡宽伸缩；小卡 128px 在 charts.jsx CHART_H */
+.ch-main { display: block; width: 100%; height: clamp(240px, 24vw, 280px); margin-top: var(--sp-2); }
+.ch-detail { display: block; width: 100%; height: clamp(300px, 32vw, 400px); margin-top: var(--sp-2); }
 .gap-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--sp-3); margin: var(--sp-3) 0; }
 @media (max-width: 760px) { .gap-split { grid-template-columns: minmax(0, 1fr); } }
 .my8 { margin: var(--sp-2) 0; }

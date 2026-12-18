@@ -89,9 +89,9 @@ test("A124 图标一图一义：全部角色合起来，入口图标两两不重
   put(ACCOUNT_ICON, "账户区");
 });
 
-test("六期走查 知识运营直达来源与采集，不经 /system（兼任负责人时不会被带去指标看板）", () => {
+test("知识运营直达第一个页签（知识管理员 = 入库批次，issue 1586），不经 /system（兼任负责人时不会被带去指标看板）", () => {
   const items = navGroups(u("project_lead", "knowledge_admin"), 0).flatMap((g) => g.items);
-  assert.equal(items.find((it) => it.label === "知识运营").to, "/kb/sources");
+  assert.equal(items.find((it) => it.label === "知识运营").to, "/kb/batches");
 });
 
 // #1198（#1194 中-4、低-5）：质量事件带未关闭数角标（总成 v2 表“质量事件（带未关闭数）”）；系统块第二个及以后页签左栏仍高亮

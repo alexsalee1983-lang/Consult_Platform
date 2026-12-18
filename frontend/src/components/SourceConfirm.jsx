@@ -1,5 +1,6 @@
 // 三期 B25②：知识审批队列“来源确认”类。本周计划落在 confirm 的知识缺口按网址主机分组（编号类一组）；
-// 知识管理员按组勾选后“确认”（可顺带登记覆盖这批网址的候选来源，许可、权威类别必填）或“不做”；知识专家只读。
+// 知识管理员按组勾选后“加入白名单”（可顺带登记覆盖这批网址的候选来源，许可、权威类别必填）、“不采”或“转法务”
+// （总成 6.5 / 6.10，D1：待法务的缺口不关闭、移出本队列，卡点看板记“待法务”）；知识专家只读。
 // 确认不绕过白名单：登记的来源仍是候选，转正式进白名单后每周任务才排进采集下发包。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -65,7 +66,7 @@ export function Group({ g, canDecide, onDone }) {
   }
 
   async function decide(decision) {
-    if (decision === "reject" && !(await askConfirm(`所选 ${ids.length} 个缺口将关闭为“不做”。确认？`))) return;
+    if (decision === "reject" && !(await askConfirm(`所选 ${ids.length} 个缺口将关闭为“不采”。确认？`))) return;
     setBusy(true);
     setError("");
     try {
@@ -116,8 +117,9 @@ export function Group({ g, canDecide, onDone }) {
       {error && <div className="err" role="alert">{error}</div>}
       {canDecide && (
         <div className="row">
-          <button type="button" className="u-btn pri" disabled={busy || !ids.length || !sourceOk} onClick={() => decide("approve")}>确认（{ids.length}）</button>
-          <button type="button" className="u-btn" disabled={busy || !ids.length} onClick={() => decide("reject")}>不做</button>
+          <button type="button" className="u-btn pri" disabled={busy || !ids.length || !sourceOk} onClick={() => decide("approve")}>加入白名单（{ids.length}）</button>
+          <button type="button" className="u-btn" disabled={busy || !ids.length} onClick={() => decide("reject")}>不采</button>
+          <button type="button" className="u-btn" disabled={busy || !ids.length} onClick={() => decide("legal")}>转法务</button>
         </div>
       )}
     </section>
@@ -142,9 +144,9 @@ export default function SourceConfirm() {
   return (
     <div className="col g12 mw0">
       <div className="sub">
-        本周采集计划中不在来源白名单内的知识缺口，按网址主机分组。确认后缺口转为“已确认”，登记的来源仍是候选，
-        须由另一位知识管理员转正式进白名单后才排进采集下发包；“不做”关闭缺口。
-        {!canDecide && " 你是知识专家，只能查看；确认与不做由知识管理员操作。"}
+        本周采集计划中不在来源白名单内的知识缺口，按网址主机分组。“加入白名单”后缺口转为“已确认”，登记的来源仍是候选，
+        须由另一位知识管理员转正式进白名单后才排进采集下发包；“不采”关闭缺口；“转法务”的缺口保留、等法务意见，在缺口与补齐里记“待法务”。
+        {!canDecide && " 你是知识专家，只能查看；加入白名单、不采、转法务由知识管理员操作。"}
       </div>
       {error && <div className="err" role="alert">{error}</div>}
       {groups && groups.length === 0 && <section className="pnl pad sub">本周没有待确认的来源。</section>}
