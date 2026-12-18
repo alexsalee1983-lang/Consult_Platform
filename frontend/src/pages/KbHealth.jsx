@@ -3,6 +3,7 @@ import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
 import { MonthPlan, RevisionMonthly } from "./KbHealthPlan.jsx";
+import KbPending from "../components/KbPending.jsx";
 
 // 五期 A52 知识健康（知识中心改版方案 v3.1 第三节）：原“知识地图与健康”“就绪度看板”“知识使用统计”合成一页，
 // 所有业务角色只读；逐条明细（贡献者、待复审、反馈条目、专家校准、使用统计）只给知识专家、知识管理员。
@@ -32,6 +33,7 @@ export default function KbHealth() {
   return (
     <>
       <PageHeader cap="知识中心 · 所有人只读" title="健康总览" />
+      <KbPending page="health" />
       {tabs.length > 1 && <div className="u-tabs" role="tablist" aria-label="健康总览分页">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined}

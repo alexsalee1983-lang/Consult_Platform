@@ -915,6 +915,70 @@ test("写稿助手 A35②：选中一段给几种改法，一键选用替换原�
   expect(c.textContent).toContain("回退这次改写");
 });
 
+// ---- 六期 issue 1586（总成 6.8 A3）：“知识有更新 · 重写本章”带要求打开写稿助手 ----
+test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", async () => {
+  const { default: AssistPanel } = await import("../components/AssistPanel.jsx");
+  const body = "第 4 章正文。";
+  const c = await render(<AssistPanel code="BANK-A" dcode="D4" seq={4} getContext={() => body} getRange={() => null}
+    onInsert={() => {}} onReplace={() => true} request={{ from: 0, to: body.length, text: body, prompt: "按更新后的知识重写本章", at: 1 }} />);
+  expect(c.querySelector("textarea").value).toBe("按更新后的知识重写本章");
+});
+
+// ---- 六期 issue 1586（总成 6.7 项目侧）：章头“依据已换版 · 看勘误”→ 勘误卡 → 保留并注明存新版本 ----
+test("在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
+  const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已被替代", new: "某办法（2031 修订）" };
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [basis], human_final: false }] },
+  { ...SO, status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  const body = "BANK-A 值班交接为纸质记录。" + String.fromCharCode(10, 10) + "日志应集中分析 [L3-X-001]。";
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 2, version: 2, body,
+    sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  const puts = [];
+  stub.putSection = async (...a) => { puts.push(a); return {}; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const badge = [...c.querySelectorAll("button")].find((b) => b.textContent.includes("依据已换版 · 看勘误"));
+  expect(badge).toBeTruthy();
+  await act(async () => badge.click());
+  const card = c.querySelector('[aria-label="依据换版勘误卡"]');
+  expect(card.textContent).toContain("L4-REG-009 已被替代");
+  expect(card.textContent).toContain("受影响段落：日志应集中分析");
+  await act(async () => { [...card.querySelectorAll("button")].find((b) => b.textContent === "保留并注明").click(); });
+  expect(puts[0][3]).toContain("[L3-X-001]。（注：所引依据 L4-REG-009 已被替代 → 某办法（2031 修订），经核对本段表述仍适用。）");
+  expect(puts[0][4]).toBe("依据已换版，保留并注明");
+});
+
+// ---- 六期 issue 1586（总成 6.7）：质量事件“引用已废止依据”去向勘误卡（?errata=1 直接打开） ----
+test("带 errata=1 进在办件：跳到受影响章节并直接打开依据换版勘误卡", async () => {
+  const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已废止", new: "" };
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [], human_final: false },
+    { seq: 2, title: "日志管理", current_version: 2, unresolved: [], knowledge_updates: [basis], human_final: false }] },
+  { ...SO, status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  const asked = [];
+  stub.section = async (code, dcode, seq) => { asked.push(seq); return { seq, title: seq === 2 ? "日志管理" : "现状概述",
+    current_version: seq, version: seq, body: "日志应集中分析 [L3-X-001]。", sources: {}, note: "", author: "u1",
+    agent_code: "", created_at: null, versions: [] }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />, "/project/BANK-A/n3-report?tab=wb&errata=1");
+  expect(asked).toContain(2);
+  const card = c.querySelector('[aria-label="依据换版勘误卡"]');
+  expect(card).toBeTruthy();
+  expect(card.textContent).toContain("L4-REG-009 已废止");
+});
+
+test("带 errata=1 进已签件：勘误卡直接展开勘误页", async () => {
+  const retired = { doc_id: "L3-X-001", ref: "L3-X-001", change: "retired" };
+  stubDeliverable({ ...DELIV, status: "signed", sections: [
+    { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [retired], human_final: true }] },
+  { ...SO, status: "signed", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  let calls = 0;
+  stub.errata = async () => { calls += 1; return { items: [] }; };
+  await render(<Deliverable code="BANK-A" dcode="D4" />, "/project/BANK-A/n3-report?tab=wb&errata=1");
+  expect(calls).toBe(1);
+});
+
 // ---- 四期 A32：合同要点卡（输入页） ----
 const { default: Intake, defaultState } = await import("../components/Intake.jsx");
 const INTAKE_FIELDS = [{ key: "goal", name: "目标", drives: "D1" }, { key: "payments", name: "付款节点", drives: "进度" }];

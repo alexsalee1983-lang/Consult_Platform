@@ -16,9 +16,9 @@ import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
+import { usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
-import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
 function lazyPage(load, name = "default") {
@@ -27,6 +27,9 @@ function lazyPage(load, name = "default") {
     return <Suspense fallback={<Loading />}><Page {...props} /></Suspense>;
   };
 }
+// #1586：待你处理条按需加载（入口包体积预算 125KB），加载中不占位
+const KbPendingLazy = lazy(() => import("./components/KbPending.jsx"));
+const KbPending = (props) => <Suspense fallback={null}><KbPendingLazy {...props} /></Suspense>;
 const Audit = lazyPage(() => import("./pages/Audit.jsx"));
 const AuditDeletions = lazyPage(() => import("./pages/AuditDeletions.jsx"));
 const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));
@@ -65,7 +68,8 @@ const RuntimeConfig = lazyPage(() => import("./pages/RuntimeConfig.jsx"));
 const Users = lazyPage(() => import("./pages/Users.jsx"));
 
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
-const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
+// #1586：知识运营页签之上放“待你处理：例外 N · 下发包异常 N · 投毒 N”（总成 v3.5 6.0 第 1 条）
+const Ops = ({ children }) => <><KbPending page="ops" /><SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs></>;
 const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
@@ -75,6 +79,7 @@ const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">
 function Shell() {
   const { pathname } = useLocation();
   useHashScroll();
+  usePageTiming(pathname);   // 六期 A250：页面切换耗时埋点（只记页面与耗时）
   return (
     <RequireAuth>
       <div className="layout">
@@ -119,7 +124,9 @@ const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
 const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);
 const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].map((s) => [s, meetAt(s)]));
 // #1146：中期汇报、方案评审、结项汇报三个材料页同一个组件，按工序取来源与导出
-const SLIDE_PAGES = Object.fromEntries(Object.keys(SLIDES).map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
+// 六期 A250 渲染块拆分：材料页按需加载，不进主包（段名与 SlidesPage.jsx 的 SLIDES 键一致）
+const SlidesPage = lazyPage(() => import("./components/SlidesPage.jsx"));
+const SLIDE_PAGES = Object.fromEntries(["n3-slides", "n4-slides", "n5-slides"].map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
 const STEP_PAGES = { "p0-facts": ProjectFacts, "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, strict: withCode(StrictPage), ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };

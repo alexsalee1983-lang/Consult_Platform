@@ -119,3 +119,26 @@ def test_approve_source_must_cover_urls(people):
     body = {"gap_ids": [ids["GB/T 22239"]], "decision": "approve"}
     r = people["admin"].post("/api/kb/sources/confirm-queue/decide", json=body)
     assert r.status_code == 200 and r.json() == {"decided": 1, "source": None}
+
+
+def test_legal_holds_gap_out_of_queue_and_weekly_plan(people):
+    """总成 6.5 / 6.10（D1）：来源确认卡“转法务”——缺口不关闭、移出确认队列，每周计划不重排，卡点看板记“待法务”。"""
+    from app.kb import gap_board
+
+    ids = _seed()
+    gid = ids["GB/T 22239"]
+    body = {"gap_ids": [gid], "decision": "legal"}
+    assert people["expert"].post("/api/kb/sources/confirm-queue/decide", json=body).status_code == 403
+    r = people["admin"].post("/api/kb/sources/confirm-queue/decide", json=body)
+    assert r.status_code == 200 and r.json() == {"decided": 1, "source": None}
+    groups = {g["group"] for g in people["admin"].get("/api/kb/sources/confirm-queue").json()}
+    assert "编号" not in groups
+    with SessionLocal() as db:
+        g = db.get(KbGap, gid)
+        assert g.status == "open" and g.plan == "legal"
+        gap_pool.run_week(db, TODAY)
+        db.refresh(g)
+        assert g.plan == "legal"
+        assert gap_board.owner(g) == "human" and gap_board.HUMAN_PLANS["legal"] == "待法务"
+    assert people["admin"].post("/api/kb/sources/confirm-queue/decide",
+                                json={"gap_ids": [gid], "decision": "maybe"}).status_code == 422

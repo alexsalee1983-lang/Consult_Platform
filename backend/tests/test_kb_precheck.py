@@ -64,6 +64,7 @@ def test_precheck_view_states_need_by_and_source(stub):
     keys = {g["key"]: g for g in j["gaps"]}
     assert set(keys) == {f"FW-{stub}", f"slot:SOC:{stub}-pit", f"slot:SOC:{stub}-mtd"}   # 可用槽位、可用条款不出
     assert all(g["state"] == "pending" and not g["pushed"] for g in j["gaps"])           # 还没推入
+    assert all(g["id"] is None for g in j["gaps"])                                         # 总成 6.8 A1：未推入无缺口编号
     assert j["pushed"] == 0 and j["intake_link"].startswith("/kb/intake")
 
 
@@ -81,6 +82,7 @@ def test_fill_pushes_gaps_into_pool_with_project_deadline(stub):
         assert r.status_code == 200
         j = r.json()
         assert j["pushed"] == 3 and all(g["pushed"] and g["state"] == "open" for g in j["gaps"])
+        assert all(isinstance(g["id"], int) for g in j["gaps"])                            # “去补齐”按编号预填投料箱 / 定位缺口
         again = c.post(f"/api/projects/{code}/kb-precheck/fill").json()                  # 重复点不重复记信号
         assert again["pushed"] == 3
         view = c.get(f"/api/projects/{code}/kb-precheck").json()
