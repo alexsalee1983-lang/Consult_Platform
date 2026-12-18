@@ -4,7 +4,12 @@ GET /api/projects/{code}/plan/workpage                       D5 + D7 一个工�
 GET /api/projects/{code}/plan/sections/{dcode}/{seq}/writable 起草前再取一次该章可写状态（现算；勉强只出骨架）
 （#1204 下线 GET plan/roadmap：路线图出图数据已随 GET plan 工作页的 roadmap 字段给出）
 GET /api/projects/{code}/plan/export.docx                    D5 + D7 合成一份 Word
-GET /api/projects/{code}/plan/review.pptx                    评审 PPT（复用中期汇报抽页版式）
+GET /api/projects/{code}/plan/review.pptx                    评审 PPT（复用中期汇报抽页版式；与工作台同一份幻灯）
+评审 PPT 工作台（六期 A246，总成 v3.5 5.14.2；规则见 app/project/review_deck.py）：
+GET  /api/projects/{code}/plan/review-deck                   前三份就绪情况、幻灯（来源、改字、批注、需更新）、审级、母版
+PUT  /api/projects/{code}/plan/review-deck/slides/{key}      幻灯文字改 {title, points, notes, version}（新版本）
+POST /api/projects/{code}/plan/review-deck/slides/{key}/comments  批注 {text}
+POST /api/projects/{code}/plan/review-deck/slides/{key}/stale     需更新处理 {action: use_source / ignore}
 ⑰ 方案评审回流（六期 A117，借 A103 会议表 kind review；规则见 app/project/plan_review.py）：
 GET  /api/projects/{code}/plan/review-return                 最近一次回流（含意见）、评审意见处理表、设计 → 验收关口
 POST /api/projects/{code}/plan/review-return                 建回流，未确认的直接返回它
@@ -29,6 +34,7 @@ from ..models import User
 from ..project import export, export_pptx
 from ..project import plan_d5d7 as svc
 from ..project import plan_review as review
+from ..project import review_deck as deck
 
 router = APIRouter(prefix="/api/projects", tags=["plan-d5d7"], dependencies=[Depends(require_business)])
 
@@ -77,6 +83,54 @@ def review_pptx(code: str, db: Session = Depends(get_db), user: User = Depends(c
     except svc.PlanError as e:
         _raise(e)
     return _file(r, p.code, "plan-review.pptx", export_pptx.MIME)
+
+
+# ---- 评审 PPT 工作台（六期 A246） ----
+
+class SlideIn(BaseModel):
+    title: str = Field(max_length=200)
+    points: list[str] = Field(default_factory=list, max_length=deck.MAX_POINTS * 2)
+    notes: str = Field(default="", max_length=deck.MAX_NOTES * 2)
+    version: int = Field(ge=0)
+
+
+class SlideCommentIn(BaseModel):
+    text: str = Field(max_length=deck.MAX_COMMENT * 2)
+
+
+class SlideStaleIn(BaseModel):
+    action: str = Field(max_length=16)
+
+
+def _deck(fn, *args) -> dict:
+    try:
+        return fn(*args)
+    except deck.DeckError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/plan/review-deck")
+def review_deck(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return deck.view(db, project_for_member(db, code, user))
+
+
+@router.put("/{code}/plan/review-deck/slides/{key}")
+def review_slide_edit(code: str, key: str, body: SlideIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _deck(deck.edit, db, user, p, key, body.title, body.points, body.notes, body.version)
+
+
+@router.post("/{code}/plan/review-deck/slides/{key}/comments")
+def review_slide_comment(code: str, key: str, body: SlideCommentIn, db: Session = Depends(get_db),
+                         user: User = Depends(current_user)) -> dict:
+    return _deck(deck.comment, db, user, project_for_member(db, code, user), key, body.text)
+
+
+@router.post("/{code}/plan/review-deck/slides/{key}/stale")
+def review_slide_stale(code: str, key: str, body: SlideStaleIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    return _deck(deck.resolve_stale, db, user, project_for_member(db, code, user), key, body.action)
 
 
 # ---- ⑰ 方案评审回流（六期 A117） ----

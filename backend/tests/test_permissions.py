@@ -569,6 +569,15 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
+    # 评审 PPT 工作台（六期 A246）：成员可看可改可批注，非成员 404
+    (("GET", "/api/projects/BANK-A/plan/review-deck", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/review-deck", None), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/plan/review-deck/slides/target",
+      {"title": "x", "points": ["y"], "notes": "", "version": 0}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/plan/review-deck/slides/target/comments", {"text": "x"}),
+     (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/plan/review-deck/slides/target/stale", {"action": "ignore"}),
+     (404, 404, 403, 403, 403)),
     # 方案评审回流（六期 A117）：成员可看可录可处理，非成员 404；确认只给项目经理（普通成员 403 在 test_plan_review_a117 里测）
     (("GET", "/api/projects/BANK-A/plan/review-return", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/review-return", None), (404, 404, 403, 403, 403)),

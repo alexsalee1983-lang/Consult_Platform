@@ -1145,6 +1145,14 @@ export const api = {
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
   exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
+  // 六期 A246 评审 PPT 工作台（总成 5.14.2）：幻灯、改字、批注、需更新处理
+  reviewDeck: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck`),
+  reviewSlideEdit: (code, key, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}`,
+    { method: "PUT", body: JSON.stringify(body) }),
+  reviewSlideComment: (code, key, text) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}/comments`,
+    { method: "POST", body: JSON.stringify({ text }) }),
+  reviewSlideStale: (code, key, action) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}/stale`,
+    { method: "POST", body: JSON.stringify({ action }) }),
   // 五期 A61：多文件交付件的本次文件清单、增减（记定制项）、导出全部（后台 zip）
   deliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files`),
   changeDeliverableFiles: (code, dcode, body) =>

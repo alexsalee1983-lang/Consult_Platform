@@ -377,6 +377,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/plan/sections/D5/1/writable"),
     ("GET", "/api/projects/BANK-A/plan/export.docx"),
     ("GET", "/api/projects/BANK-A/plan/review.pptx"),
+    ("GET", "/api/projects/BANK-A/plan/review-deck"),            # 六期 A246 评审 PPT 工作台
+    ("PUT", "/api/projects/BANK-A/plan/review-deck/slides/target"),
+    ("POST", "/api/projects/BANK-A/plan/review-deck/slides/target/comments"),
+    ("POST", "/api/projects/BANK-A/plan/review-deck/slides/target/stale"),
     ("GET", "/api/projects/BANK-A/plan/review-return"),         # 六期 A117 方案评审回流
     ("POST", "/api/projects/BANK-A/plan/review-return"),
     ("POST", "/api/projects/BANK-A/plan/review-return/opinions"),

@@ -17,9 +17,11 @@ import { BENCHES, benchTabs } from "../bench/benches.js";
 import PlanRoadmap from "./PlanRoadmap.jsx";
 import PolicyPack from "./PolicyPack.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
+import { useReviewDeck } from "./useReviewDeck.js";
 
 // A244：取舍卡体量大，按需加载，免得主包超 G12 预算
 const Tradeoffs = lazy(() => import("./Tradeoffs.jsx"));
+const ReviewDeck = lazy(() => import("./ReviewDeck.jsx"));   // A246 同理
 
 export const SLIDES = {
   "n3-slides": {
@@ -82,6 +84,7 @@ export default function SlidesPage({ code, seg }) {
   const [members, setMembers] = useState([]);
   const [sp] = useSearchParams();
   const at = sp.get("tab") || "ppt";               // A244：决策卡“预判问答”入口直达本工作台预判问答页签
+  const deck = useReviewDeck(code, c.bench === "plan");   // A246：评审 PPT 工作台（目录、来源、批注交给外壳）
   useEffect(() => {
     Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
   }, [code]);
@@ -130,6 +133,7 @@ export default function SlidesPage({ code, seg }) {
   // 结项汇报：起草与预判问答共用一份草稿，两个页签都把 ClosingDraft 放在同一位置，切页签不丢草稿
   const closing = (t, rest = null) => <div className="desk"><ClosingDraft code={code} busy={busy} run={run} tab={t} />{rest}</div>;
   const render = (k) => {
+    if (k === "ppt" && c.bench === "plan") return <div className="desk"><Suspense fallback={<Loading />}><ReviewDeck code={code} deck={deck} /></Suspense>{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></div>;
     if (k === "ppt") return c.closing ? closing("mat", <>{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></>)
       : <div className="desk">{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></div>;
     if (k === "qa") return c.closing ? closing("qa") : (
@@ -158,7 +162,7 @@ export default function SlidesPage({ code, seg }) {
   return (
     <section className="desk" aria-label={c.title}>
       {msg && <div className="sub" role="status">{msg}</div>}
-      <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render)} at={at} reopen="version"
+      <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render, c.bench === "plan" ? { ppt: deck.extra } : {})} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
         onExport={busy ? undefined : exportPpt} onFinal={() => navigate(deliv(code, c.from))} />
     </section>

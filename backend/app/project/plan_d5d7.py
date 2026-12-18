@@ -279,46 +279,33 @@ def _gantt(bars: list[dict[str, Any]], horizon: int) -> list[list[str]]:
 
 
 def review_pptx(db: Session, user: User, project: Project) -> ExportResult:
+    from . import review_deck                                  # A246：与评审 PPT 工作台读同一份幻灯（含人工改字）
     d5, d7 = _deliverable(project, "D5"), _deliverable(project, "D7")
+    _, slides, summary = review_deck.slides(db, project)
     rm = roadmap(db, project)
-    sec = next((s for s in d5.sections if s.seq == 1), None) if d5 is not None else None
-    v = dsvc.get_version(sec) if sec is not None else None
-    summary = v.body if v is not None and v.body.strip() else ""
     if not summary and not rm["bars"]:
         raise PlanError(409, "D5 第 1 章和 D7 路线图都还没有，先起草再出评审 PPT")
-    bars = rm["bars"]
-    points = tradeoffs.review_points(tradeoffs.directions(db, project))
-    point_lines = [f"方向 {x['no']} · {x['title']}：候选 {' / '.join(x['candidates'])}" for x in points]
-    extra = [summary, *(f"{b['title']} {b['acceptance']}" for b in bars), *point_lines]
+    extra = [t for s in slides for t in (s["title"], *s["points"], s["notes"], *(c for r in s["table"] or [] for c in r))]
     _guard(db, user, project, [], "plan.review_export", extra)
     prs, deck, template_kind, now, export_id = d4_midterm.open_deck(project, d7, "D5+D7", f"{NAME}评审", "方案评审")
     draft = any(d is None or d.status != "signed" for d in (d5, d7))
-    deck.section("目标方案要点", ex._xml_safe(summary or "（D5 第 1 章还没有正文）"))
-    deck.text_slide("实施路线图（短 / 中 / 长期）",
-                    [(f"{p['name']}（第 {p['start']}～{p['end']} 月）：{p['count']} 项", 0, False) for p in rm["phases"]],
-                    [])
-    if bars:
-        deck.table_slide("实施路线图（甘特，按季度）", [[ex._xml_safe(c) for c in r] for r in _gantt(bars, rm["horizon"])])
-    deck.table_slide("项目包（四要素与追溯 D4 发现）",
-                     [["编号", "措施", "优先级", "责任部门", "周期", "验收标准", "追溯 D4 发现"]]
-                     + [[b["id"], ex._xml_safe(b["title"]),
-                         *[ex._xml_safe(b[k]) if label not in b["missing"] else "缺" for k, label in ELEMENTS],
-                         "、".join(b["trace"]) or "—"] for b in bars]
-                     if bars else [["编号", "说明"], ["—", "D7 路线图还没有结构化措施"]])
-    if point_lines:                                           # A129：未定方向请客户在评审会上定
-        deck.text_slide("待您决定的取舍点", [(ex._xml_safe(t), 0, False) for t in point_lines], [])
-    asks = [(f"{i + 1}. {t}", 0, False) for i, t in enumerate(REVIEW_POINTS)]
-    if rm["uncovered"]:
-        asks.append((f"尚无措施覆盖的发现：{'、'.join(rm['uncovered'][:30])}", 0, False))
-    asks.append((d4_midterm.DISCLAIMER, 0, False))
-    deck.text_slide("请您评审", asks, [])
+    for s in slides:
+        title = ex._xml_safe(s["title"])
+        if s["table"] is not None:
+            deck.table_slide(title, [[ex._xml_safe(c) for c in r] for r in s["table"]])
+        elif s["key"] == "target" and not s["edited"]:
+            deck.section(title, ex._xml_safe(summary or "（D5 第 1 章还没有正文）"))
+        else:
+            deck.text_slide(title, [(ex._xml_safe(t), 0, False) for t in s["points"]],
+                            [ex._xml_safe(s["notes"])] if s["notes"] else [])
     deck.mark(draft, f"导出：{user.username}　{now:%Y-%m-%d %H:%M}　导出编号 {export_id}　{project.code} {NAME}评审")
     buf = io.BytesIO()
     prs.save(buf)
     data = buf.getvalue()
     audit.record(db, actor=user.username, action="plan.review_export", result="allowed", project_code=project.code,
-                 measures=len(bars), uncovered=len(rm["uncovered"]), slides=len(prs.slides), draft=draft,
-                 template=template_kind, size=len(data), export_id=export_id)
+                 measures=len(rm["bars"]), uncovered=len(rm["uncovered"]), slides=len(prs.slides), draft=draft,
+                 template=template_kind, size=len(data), export_id=export_id,
+                 edited=sum(s["edited"] for s in slides))
     db.commit()
     suffix = "-草稿" if draft else ""
     return ExportResult(data=data, filename=f"{project.code}-{NAME}评审{suffix}.pptx", export_id=export_id, draft=draft)
