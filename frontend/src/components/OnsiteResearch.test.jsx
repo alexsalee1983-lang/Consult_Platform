@@ -51,6 +51,7 @@ vi.mock("./kit.jsx", async (orig) => ({ ...(await orig()), askConfirm: async () 
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
+    cofill: async () => ({ questions: [], unanswered: 19, open: true }),
     research: {
       sessions: async () => ({ sessions: [{ ...sess, points_pending: 3, receivables: 2 }] }),
       session: async () => sess,
@@ -261,4 +262,18 @@ test("今日进度摘要：程序出的数字，可复制文本；总览有“�
   await render(<ResearchOverview code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
   expect(el.querySelector('a[href="/project/BANK-A/n2-run?tab=sess&view=points"]')).toBeTruthy();
   expect(el.textContent).toContain("今日要点待确认 3");
+});
+
+test("A240 陪填入口（总成 5.13.4）：访谈会前“陪填问卷（N 题未答）”，会上“打开陪填”；陪填层里按 1 不触发速记热键", async () => {
+  sess.status = "planned"; sess.status_name = "未开始";
+  await render(<SessionsTab code="BANK-A" />);
+  await act(async () => { btn("会前").click(); });
+  expect(btn("陪填问卷（19 题未答）")).toBeTruthy();
+  act(() => root.unmount()); el.remove(); root = undefined; fresh();
+  await render(<SessionsTab code="BANK-A" />);
+  await act(async () => { btn("打开陪填").click(); });
+  const layer = el.querySelector(".cf-layer");
+  expect(layer).toBeTruthy();
+  await act(async () => { layer.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true })); });
+  expect(el.querySelector('[role="radio"][aria-checked="true"]').textContent).toContain("现状事实");
 });

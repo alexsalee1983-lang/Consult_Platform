@@ -79,6 +79,7 @@ export default function CoFill({ code, session, onClose, onSubmitted }) {
   useEffect(() => { ref.current?.focus(); }, [data]);
 
   const onKey = (e) => {
+    e.stopPropagation();   // 全屏层独占键盘：不让场次页速记 1～5、收尾 Ctrl+Enter 等热键同时触发
     if (!data || busy || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === "Escape") { e.preventDefault(); onClose?.(); return; }
     if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); return; }
