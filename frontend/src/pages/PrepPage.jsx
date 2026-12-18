@@ -20,6 +20,7 @@ import StrictCards from "../components/StrictCards.jsx";
 import { useProject } from "./ProjectPages.jsx";
 import Workbench from "../components/Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
+import { useFinal } from "../bench/useFinal.js";
 import { delivTo } from "../cockpit/navTree.js";
 import { fmtTime } from "../localDate.js";
 
@@ -397,6 +398,7 @@ export function PrepPage({ code }) {
   const navigate = useNavigate();
   const [members, setMembers] = useState([]);
   const [msg, setMsg] = useState({});
+  const fin = useFinal(code, "D2");            // issue 1606：定稿按审阅分级
   useEffect(() => {
     Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
   }, [code]);
@@ -424,7 +426,9 @@ export function PrepPage({ code }) {
       <Workbench title={BENCHES.survey.title} tabs={benchTabs("survey", render)} at={OLD_TAB[params.get("tab")] || "survey"}
         reopen="version" members={members} drafter="Agent" changeTo={`${b}/change`}
         guide={{ text: "先在问卷页审阅问卷全景、勾“本场先确认”、标访谈要追问，审阅完成才开始访谈；观察只记文字不拍照；现场不能连网时在发放页导出离线包。" }}
-        onExport={strict ? undefined : exportPack} onFinal={() => navigate(delivTo(p.code, "D2"))} />
+        level={fin.level} pending={fin.pending} projectCode={p.code}
+        onExport={strict ? undefined : exportPack}
+        onFinal={() => fin.finalize().then(() => navigate(delivTo(p.code, "D2"))).catch((e) => setMsg({ err: e.message || "定稿失败" }))} />
       <div className="row mt8">
         <RelLink to={`${b}/n2-run`}>现场访谈 › 现场</RelLink>
         <RelLink to={`${b}/n2-back`}>现场访谈 › 回收（资料、纪要与观察）</RelLink>

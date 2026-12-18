@@ -495,7 +495,7 @@ def _targets(project: Project, c: Confirmation, written: bool = True) -> list[De
 def roadmap_tasks(db: Session, project: Project, c: Confirmation) -> int:
     """受影响的路线图任务数：标了来源决策卡（tradeoff）的措施；都没标时按全部措施重排。"""
     ms = [m for m in ((structured.load(db, project.id, "D7") or {}).get("measures") or []) if isinstance(m, dict)]
-    tagged = [m for m in ms if m.get("tradeoff") == c.id]
+    tagged = [m for m in ms if str(m.get("tradeoff") or "") == str(c.id)]   # A245：真源里存字符串
     return len(tagged) if tagged else len(ms)
 
 

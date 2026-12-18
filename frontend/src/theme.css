@@ -424,6 +424,13 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .nh2 { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); margin: 0 0 10px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s1); font-size: var(--fs-5); }
 .nh2 .nhs { font-weight: var(--fw-b); }
 .nh2.st-blocked .nhs { color: var(--tx3); } .nh2.st-drafting .nhs, .nh2.st-client .nhs { color: var(--cyan); } .nh2.st-review .nhs { color: var(--amber); } .nh2.st-done .nhs { color: var(--ok); }
+/* 六期 A247（总成 2.10 第二层）：待你处理（N）——琥珀左边框卡片；无事可做时一行下一步 */
+.ptodo { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.ptodo .pth { font-size: var(--fs-5); color: var(--tx2); font-weight: var(--fw-m); }
+.ptc { display: flex; align-items: center; gap: 10px; padding: var(--sp-2) var(--sp-3); background: var(--s1); border: 1px solid var(--ln); border-left: 3px solid var(--amber); border-radius: var(--r-1); font-size: var(--fs-5); }
+.ptc .ptt { flex: 1; color: var(--tx); }
+.ptc .pdue { color: var(--tx3); white-space: nowrap; } .ptc .pdue.late { color: var(--crim); }
+.ptodo.empty { display: block; padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--ln2); border-radius: var(--r-1); color: var(--tx3); font-size: var(--fs-5); }
 .nh2 .due { margin-left: auto; color: var(--tx3); font-size: var(--fs-6); }
 .nh2 .need { display: inline-flex; gap: var(--sp-1); flex-wrap: wrap; }
 .nh2 .stale { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--amber); }
@@ -940,3 +947,6 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .dist-st.end { border-color: var(--ok); }
 .dist-ar { align-self: center; color: var(--tx2); }
 .dist-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-2); }
+/* 六期 A250 长列表虚拟化（speed.js useVirtual）：容器限高自身滚动，上下占位行撑出滚动高度 */
+[data-vbox] { max-height: var(--vbox); overflow-y: auto; }
+.vpad { height: var(--vpad); padding: 0; border: 0; }

@@ -2,13 +2,16 @@
 // 满宽：矩阵占满子版面，行高统一、列宽均分（超过 8 个部门横向滚动、冻结首列）；列头只放部门名（接口人在发放页签）。
 // 五态细条在矩阵上方，点某段即筛出对应行（写地址 ?st=）。行可标“不适用”须写理由并留痕；增删行只走全景 › 变更，
 // 部门只在项目全景 › 组织架构增删（“+ 部门”跳过去，办完回跳）。
-import { useCallback, useEffect, useState } from "react";
+// 六期 A250（总成 2.7）：有缓存先渲染、后台刷新；标不适用 / 恢复适用乐观更新，失败回滚；超过 100 行只渲染可见行。
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { api } from "../api.js";
+import { api, peek } from "../api.js";
+import { optimistic, useVirtual } from "../speed.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState, RelLink } from "./kit.jsx";
 
 export const STATE_COLOR = { todo: "var(--tx3)", answered: "var(--cyan)", proven: "var(--ok)", conflict: "var(--crim)", followup: "var(--amber)" };
+const px = (n) => `${n}px`;
 const ROLE = { lead: "主责", witness: "印证" };
 const CHECK = { gap: "没有部门取证", few_depts: "不足两个部门" };
 
@@ -68,9 +71,24 @@ function RowHead({ r, busy, onNa, onUndo }) {
   );
 }
 
+// 渲染块拆分（A250）：一行一个记忆化块，乐观更新改一行时其余行不重渲染
+const MapRow = memo(function MapRow({ r, busy, onMark }) {
+  return (
+    <tr className={r.na ? "na" : ""}>
+      <RowHead r={r} busy={busy} onNa={(why) => onMark(r.control, true, why)} onUndo={() => onMark(r.control, false, "")} />
+      {r.cells.map((x) => (
+        <td key={x.dept} className={`mx-c ${x.role || "none"}`}>
+          {x.role && <span className="mx-role">{ROLE[x.role]}</span>}
+          {x.ways.length > 0 && <span className="mx-way mono">{x.ways.join("")}</span>}
+        </td>
+      ))}
+    </tr>
+  );
+});
+
 export default function EvidenceMap({ code, base }) {
   const [params, setParams] = useSearchParams();
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(() => peek(`/api/projects/${encodeURIComponent(code)}/survey/prep/map`) || null);
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -81,10 +99,21 @@ export default function EvidenceMap({ code, base }) {
   useEffect(load, [load]);
   const st = params.get("st") || "";
   const pick = (k) => { const n = new URLSearchParams(params); if (k) n.set("st", k); else n.delete("st"); setParams(n, { replace: true }); };
-  const act = (fn) => { setBusy(true); setErr(""); fn().then(setD).catch((e) => setErr(e.message || "没保存上")).finally(() => setBusy(false)); };
-  if (bad) return <LoadFail onRetry={load} />;
+  // 乐观更新：该行先变，服务端返回整张图再覆盖；失败回滚到提交前
+  const dRef = useRef(d);
+  dRef.current = d;
+  const mark = useCallback((control, na, why) => {
+    setBusy(true); setErr("");
+    optimistic({
+      prev: dRef.current, set: setD, page: `/project/${code}/prep/map`, action: "map.na",
+      commit: () => (na ? api.prepMapNa(code, control, why) : api.prepMapNaUndo(code, control)),
+      apply: (x) => ({ ...x, rows: x.rows.map((r) => (r.control === control ? { ...r, na, na_reason: why } : r)) }),
+    }).then((r) => { if (!r.ok) setErr(r.message); }).finally(() => setBusy(false));
+  }, [code]);
+  const rows = !d ? [] : st ? d.rows.filter((r) => !r.na && r.state === st) : d.rows;
+  const v = useVirtual(rows.length, { rowH: 72, height: 640 });
+  if (bad && !d) return <LoadFail onRetry={load} />;
   if (!d) return <Loading />;
-  const rows = st ? d.rows.filter((r) => !r.na && r.state === st) : d.rows;
   const s = d.summary;
   return (
     <section className="mx-wrap" aria-label="信息源地图">
@@ -95,30 +124,21 @@ export default function EvidenceMap({ code, base }) {
         <RelLink to={`${base}/p0-facts`}>+ 部门（项目全景 › 组织架构）</RelLink>
         <RelLink to={`${base}/change`}>增删控制项走变更</RelLink>
       </div>
-      {err && <div className="err sub mb8" role="alert">没保存上 · {err}</div>}
+      {err && <div className="err sub mb8" role="alert">{err}</div>}
+      {bad && <div className="sub mb8" role="status">没加载出来 · 显示上次的数据 · <button type="button" className="u-btn sm" onClick={load}>重试</button></div>}
       {!d.departments.length ? (
         <EmptyState title="还没有部门">先在项目全景 › 干系人登记客户部门，矩阵的列从那里读。</EmptyState>
       ) : !d.rows.length ? (
         <EmptyState title="还没有控制项">先在问卷页生成问卷清单，矩阵的行按题目的控制项排。</EmptyState>
       ) : (
-        <div className="tbl-wrap">
+        <div className="tbl-wrap" {...v.box}>
           <table className={`tbl mx${d.departments.length > 8 ? " wide" : ""}`} aria-label="信息源地图矩阵">
             <colgroup><col className="mx-c0" />{d.departments.map((n) => <col key={n} />)}</colgroup>
             <thead><tr><th scope="col">控制项</th>{d.departments.map((n) => <th key={n} scope="col">{n}</th>)}</tr></thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.control} className={r.na ? "na" : ""}>
-                  <RowHead r={r} busy={busy}
-                    onNa={(why) => act(() => api.prepMapNa(code, r.control, why))}
-                    onUndo={() => act(() => api.prepMapNaUndo(code, r.control))} />
-                  {r.cells.map((x) => (
-                    <td key={x.dept} className={`mx-c ${x.role || "none"}`}>
-                      {x.role && <span className="mx-role">{ROLE[x.role]}</span>}
-                      {x.ways.length > 0 && <span className="mx-way mono">{x.ways.join("")}</span>}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {v.padTop > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(v.padTop) }} />}
+              {rows.slice(v.start, v.end).map((r) => <MapRow key={r.control} r={r} busy={busy} onMark={mark} />)}
+              {v.padBottom > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(v.padBottom) }} />}
             </tbody>
           </table>
         </div>
