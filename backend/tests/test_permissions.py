@@ -284,6 +284,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/survey/questions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/packs", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/facts", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/mid-basis", None), (200, 404, 403, 403, 403)),   # 六期 A243
     (("GET", "/api/projects/BANK-A/survey/packs/P-99/client.xlsx", None), (404, 404, 403, 403, 403)),   # 六期 A107
     (("POST", "/api/projects/BANK-A/survey/packs/P-99/results", {"pack_hash": "0", "responses": []}),
      (404, 404, 403, 403, 403)),
