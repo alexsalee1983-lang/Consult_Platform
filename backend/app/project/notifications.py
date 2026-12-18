@@ -4,17 +4,22 @@
   个人设置选“每张卡都推送”时推全部本人可处理的卡；别人卡住的不推。条目直接取“我的任务”待办表（A195），不另建表。
 - 已读按卡记（kind:ref_id[:batch]），存会话所在的 Redis（单测为内存），每人最多 SEEN_CAP 条、保留 SEEN_TTL；
   丢了只会让已办卡重新显示未读，不影响待办本身。不记原文：只存卡的编号。
+- 总成 6.8 A3、附录 F.6：只发通知不建卡的消息（kind 不进“我的任务”）——补齐回通知：本人是文件负责人的章节，
+  写正文时知识不能写 / 勉强、现在可写，同项目每日合并一条（键带日期）；重写后消失。已签署的交付件不动。
 """
 from __future__ import annotations
 
 import json
 import threading
+from datetime import date
 
 from sqlalchemy.orm import Session
 
 from ..core import sessions
 from ..core.permissions import BUSINESS_ROLES, SYS_ADMIN, roles_of
-from ..models import User
+from sqlalchemy import select
+
+from ..models import Deliverable, DeliverableSection, SectionVersion, User
 from . import my_tasks as mt
 
 SEEN_CAP = 500
@@ -62,9 +67,52 @@ def pushed(db: Session, user: User) -> list[mt.Task]:
     if (user.notify_mode or "urgent") != "all":
         tasks = [t for t in tasks if t.layer == "today"]
     out: dict[str, mt.Task] = {}
-    for t in tasks:
+    for t in tasks + kb_updated(db, user):
         out.setdefault(key(t), t)
     return list(out.values())
+
+
+KB_UPDATED = "kb_updated"
+
+
+def kb_updated(db: Session, user: User, today: date | None = None) -> list[mt.Task]:
+    """补齐回通知（总成 6.8 A3）：本人负责的文件里“知识有更新 · 重写本章”的章，每项目每日一条。
+    先按当前版本记下的 kb_status 预筛（不能写 / 勉强），有候选的项目才对账，免得每次推送都跑对账。"""
+    from . import kb_writable, meeting_reflow
+
+    live = mt._memberships(db, user)
+    if not live:
+        return []
+    codes = {m.project_id: m.code for m in live}
+    managed = {m.project_id for m in live if m.project_role == mt.PROJECT_MANAGER}
+    rows = db.execute(select(Deliverable, SectionVersion.sources)
+                      .join(DeliverableSection, DeliverableSection.deliverable_id == Deliverable.id)
+                      .join(SectionVersion, (SectionVersion.section_id == DeliverableSection.id)
+                            & (SectionVersion.version == DeliverableSection.current_version))
+                      .where(Deliverable.project_id.in_(codes), Deliverable.status != "signed")).all()
+    cand: dict[int, Deliverable] = {}
+    for d, src in rows:
+        if str((src or {}).get("kb_status", "")) in ("weak", "blocked"):
+            cand[d.id] = d
+    mine: dict[int, list[Deliverable]] = {}
+    for d in cand.values():
+        owner = meeting_reflow.file_owner(db, d)
+        if owner == user.username or (not owner and d.project_id in managed):
+            mine.setdefault(d.project_id, []).append(d)
+    day = f"{today or date.today():%Y%m%d}"
+    out: list[mt.Task] = []
+    for pid, ds in sorted(mine.items()):
+        p = ds[0].project
+        hits = [(d, s["seq"]) for d in sorted(ds, key=lambda x: x.code)
+                for s in kb_writable.deliverable_view(db, p, d)["sections"] if s["kb_updated"]]
+        if not hits:
+            continue
+        code, first = codes[pid], hits[0][0]
+        where = "、".join(f"{d.code} 第 {seq} 章" for d, seq in hits[:3]) + (" 等" if len(hits) > 3 else "")
+        out.append(mt.Task(kind=KB_UPDATED, ref_id=pid, batch=day, project_code=code, layer="note",
+                           link=f"/project/{code}/docs?d={first.code}",
+                           title=f"知识有更新：{len(hits)} 章已补齐为可写，可重写（{where}）"))
+    return out
 
 
 def state(db: Session, user: User) -> tuple[list[mt.Task], set[str], int]:

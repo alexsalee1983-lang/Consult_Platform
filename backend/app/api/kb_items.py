@@ -190,6 +190,7 @@ class VersionOut(VersionBrief):
     single_source: bool = False         # 四期 B42：只有一个人提供，检索降权；非作者知识专家确认第二来源后清除（#696 界面入口）
     reviews: list[ReviewOut] = []
     diff: list[str] = []
+    expiry_diff: bool = False           # 到期异常复核：diff 是“上次复审时的版本 → 现行版本”（总成 6.7）
     similar: list[dict] = []
     citations: list[dict] = []      # 二期 B8：引用核对（知识侧角色可见）
 
@@ -279,6 +280,7 @@ def _version_out(db: Session, v: KbVersion, user: User) -> VersionOut:
         out.single_source = bool(v.single_source)
         out.reviews = [ReviewOut.model_validate(r, from_attributes=True) for r in v.reviews]
         out.diff = rv.diff_with_current(db, v)
+        out.expiry_diff = rv.expiry_diff(v)
         out.similar = rv.similar_items(db, v) if v.status in ("draft", "in_review") else []
         out.citations = citations.as_dicts(citations.for_version(db, v))   # 二期 B8：引用核对，审核页并排看原文
     return out

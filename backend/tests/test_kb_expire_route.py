@@ -75,3 +75,20 @@ def test_admin_clears_basis_expiry_but_not_method():
         assert e.value.status == 403
     with SessionLocal() as db:
         assert basis not in _exc_ids(db)                                      # 处理完即出清单
+
+
+def test_expiry_recheck_diff_against_previous_version():
+    """总成 6.0 第 5 条、6.7：到期异常复核用差异视图——左上次复审时的版本、右现行版本（auto_renew 不改正文）。"""
+    vid = _flagged("MTD")
+    with SessionLocal() as db:
+        cur = db.get(KbVersion, vid)
+        cur.version = 2
+        cur.body = "第一行\n第二行改过"
+        db.add(KbVersion(item_id=cur.item_id, version=1, status="superseded", title="示范条目", body="第一行\n第二行",
+                         source_type="public", created_by="someone"))
+        db.commit()
+        lines = rv.diff_with_current(db, cur)
+        assert lines[:2] == ["--- v1", "+++ v2"] and "-第二行" in lines and "+第二行改过" in lines
+        assert rv.expiry_diff(cur)
+        cur.recheck_reason = "使用反馈待复查"                 # 不是到期复核：现行版本对自己没有差异
+        assert rv.diff_with_current(db, cur) == [] and not rv.expiry_diff(cur)
