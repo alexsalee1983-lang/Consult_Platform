@@ -447,7 +447,6 @@ export default function KbGaps() {
     <>
       <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
       <KbPending page="gaps" />
-      <GapIntro />
       {!d ? <Loading error={error} /> : (
         <>
           <ListBar page="kb-gaps" keys={GAP_VIEW_KEYS} />
@@ -462,10 +461,11 @@ export default function KbGaps() {
             ))}
           </div>
           <Kpis k={d.kpis} />
-          <div className="gap-split">
+          <div className="ch-pair c-3-2">
             <Flow f={d.flow} />
             <Trend trend={d.trend} />
           </div>
+          <GapIntro />
           <section className="pnl pad" aria-label="缺口清单">
             <div className="row g6 wrap" role="tablist" aria-label="类别">
               <span className="sub">类别</span>

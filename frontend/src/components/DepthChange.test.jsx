@@ -29,7 +29,8 @@ test("档位对照条：深度档用“证据充分 · 整改可落地”，不�
   expect(text).toContain("证据充分 · 整改可落地");
   expect(text).not.toMatch(/经得起检查|迎检|测评结论|认证结论/);
   const segs = (d) => nodesOf(d).flatMap(([, , kids]) => kids.map(([s]) => s));
-  expect(segs("deep")).toEqual(expect.arrayContaining(["n2-verify", "mm"]));
+  expect(segs("deep")).toEqual(expect.arrayContaining(["mm"]));   // issue 1595：技术验证是现场调研的场次类型，左栏不单列
+  expect(segs("deep")).not.toContain("n2-verify");
   expect(segs("standard")).not.toContain("mm");
 });
 

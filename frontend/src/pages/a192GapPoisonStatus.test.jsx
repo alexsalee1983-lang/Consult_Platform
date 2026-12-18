@@ -36,7 +36,7 @@ const BOARD = {
   rows: [], options: {}, trend: { points: [] },
 };
 
-test("缺口与补齐：顶部“缺口怎么来的”三句说明、来源与原因分类标签、当前类别说明", async () => {
+test("缺口与补齐：“缺口怎么来的”三句说明、来源与原因分类标签、当前类别说明", async () => {
   stub.kbGapBoard = vi.fn(async () => BOARD);
   const c = await render(<KbGaps />, "/kb/gaps");
   const box = c.querySelector('[aria-label="缺口怎么来的"]');
@@ -48,9 +48,9 @@ test("缺口与补齐：顶部“缺口怎么来的”三句说明、来源与�
     expect(t, o.label).toBeTruthy();
     expect(t.getAttribute("title")).toBe(o.text);
   }
-  // 说明在页头之后、四数之前（54-v4 顺序）
+  // 六期 A253（总成 2.5 首屏规则，演示 v10 取代 54-v4 顺序）：说明放到工作区，四数先进首屏
   const kpis = c.querySelector('[aria-label="缺口四数"]');
-  expect(box.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(box.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   expect(c.textContent).toContain("要人补的缺口，按紧迫度");
 });
 

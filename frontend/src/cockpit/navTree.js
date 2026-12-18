@@ -6,12 +6,12 @@
 const STD = [
   ["n0", "立项", [["p0-facts", "全景"], ["p0-contract", "合同"], ["p0-team", "团队"], ["p0-kb", "预检"]]],
   ["n1", "启动会", [["n1-mat", "材料"], ["n1-meet", "会议"]]],
-  ["n2", "现场访谈", [["n2-prep", "准备"], ["n2-run", "现场"], ["n2-back", "回收"]]],
+  ["n2", "现场访谈", [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]],   // 总成 5.13.1（issue 1595）：回收、技术验证并入现场调研
   ["n3", "中期汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n3-slides", "材料"], ["n3-meet", "会议"]]],
   ["n4", "方案评审", [["n4-plan", "方案与制度"], ["n4-slides", "材料"], ["n4-meet", "会议"]]],
   ["n5", "结项汇报", [["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
 ];
-const DEEP = STD.map(([id, name, kids]) => [id, name, id === "n2" ? [...kids.slice(0, 2), ["n2-verify", "验证"], kids[2]] : kids]);
+const DEEP = STD.map((n) => [...n]);   // 技术验证是现场调研的场次类型（5.13.3），左栏不再单列
 DEEP.splice(4, 0, ["n3m", "月度例会", [["mm", "例会"]]]);
 export const NODES = { standard: STD, deep: DEEP };   // 后端档位键 standard / deep（#1128）
 // 立项可选的咨询档位与对照条（#1128，总成 5.7 第 6 条：只说本档位做什么、不做什么；文案与 backend/app/project/depth.py 一致）

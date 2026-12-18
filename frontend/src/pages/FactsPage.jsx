@@ -213,7 +213,7 @@ export function FactsPage({ code }) {
       {msg && <div className="sub mb8" role="status">{msg}</div>}
       {err && <div className="err" role="alert">{err}</div>}
       {facts && !list.length ? (
-        <EmptyState title="还没有事实">问卷、访谈、观察和资料回收后，程序自动转成事实列在这里。<Link to={`${b}/n2-back`}>去 现场访谈 › 回收</Link></EmptyState>
+        <EmptyState title="还没有事实">问卷、访谈、观察和资料回收后，程序自动转成事实列在这里。<Link to={`${b}/n2-run?tab=collect`}>去 现场调研 › 回收</Link></EmptyState>
       ) : (
         <div className="kb3">
           <nav className="pnl pad" aria-label="大纲">
@@ -346,8 +346,7 @@ export function FactsPage({ code }) {
       </div>
       <div className="row mt8">
         <RelLink to={`${b}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
-        <RelLink to={`${b}/n2-back?tab=docs`}>现场访谈 › 回收（缺证来源）</RelLink>
-        <RelLink to={`${b}/n2-back?tab=follow`}>现场访谈 › 回收 › 访谈后待确认</RelLink>
+        <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（缺证来源、访谈后待确认）</RelLink>
       </div>
     </>
   );
