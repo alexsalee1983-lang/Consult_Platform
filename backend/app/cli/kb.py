@@ -921,6 +921,25 @@ def kb_gap_manual(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_watch_feed(args: argparse.Namespace) -> int:
+    """#1556：资料仓变化监测记录近几天的“有变化 / 取不到”进缺口池（直接采集 / 需人工下载），可反复跑不重复登记。"""
+    from datetime import date
+    from pathlib import Path
+
+    from ..kb import watch_feed
+
+    f = Path(args.csv)
+    if not f.is_file():
+        print("变化监测记录不存在", file=sys.stderr)
+        return 1
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    rows = watch_feed.parse(f.read_text(encoding="utf-8-sig"), today, days=args.days)
+    with SessionLocal() as db:
+        out = watch_feed.feed(db, rows, actor="cli")
+    print(f"变化监测：有变化 {out['changed']}，转需人工下载 {out['manual']}，白名单外 {out['outside']}，已登记 {out['duplicate']}")
+    return 0
+
+
 def kb_source_publish(args: argparse.Namespace) -> int:
     """依据原文自动核验发布（二期 B10）：从原件切条、核验，通过的由平台自动发布并抽检，没通过的转人工审核。"""
     import json

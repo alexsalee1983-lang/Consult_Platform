@@ -86,8 +86,8 @@ def test_research_interview_complements_and_cross_checks_materials():
     assert "| 与资料 / 问卷关系（对内） |" in outline and "只填两种：**互补**" in outline and "**印证**" in outline
     assert "与资料 / 问卷关系" in outline[outline.index("客户版提纲"):]   # 客户版去掉该内部列
     assert "控制项分配表" in outline and "主责角色" in outline and "印证来源" in outline
-    minutes = _section(text, "## 模式 D：访谈纪要整理（标准保护）")
-    assert all(k in minutes for k in ("已印证", "仅访谈", "与资料不一致"))
+    points = _section(text, "## 模式 D：速记整理为要点（标准保护）")   # #1576 S1：纪要改要点，印证状态改证据状态
+    assert all(k in points for k in ("**有说法**", "**有证据**", "**证实**", "**矛盾**"))
     assert "- [ ] 每个问题都标了与资料 / 问卷的关系" in text
 
 
@@ -100,7 +100,7 @@ def test_research_interview_questionnaire_and_interview_complement_and_cross_che
     d = _section(text, "## 模式 D：")
     assert "问卷" in d and "待核" in d and "kind=判断" in d
     items = re.findall(r"^(\d)\. \*\*", d, re.M)
-    assert items == sorted(items), items                                  # 纪要输出编号有序
+    assert items == sorted(items), items                                  # 要点输出编号有序
 
 
 @pytest.mark.parametrize("name, head", [

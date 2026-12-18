@@ -31,6 +31,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import InterviewSchedule, Meeting, MeetingItem, Project, User
 from ..products.config import catalog_dir
+from ..services import rule_set
 from ..core.errors import ServiceError, check_rev
 
 DEFAULT_MINUTES = 60
@@ -170,9 +171,11 @@ def _blocked(day: date, ranges: list[tuple[date, date]]) -> bool:
 
 
 def schedule(people: list[dict], window: dict, blackout: list[dict] | None = None,
-             unavailable: list[dict] | None = None, minutes: dict[str, int] | None = None) -> dict:
+             unavailable: list[dict] | None = None, minutes: dict[str, int] | None = None,
+             daily_max: int | None = None) -> dict:
     """纯程序排日程。people: [{name, role}]；window: {start, end}；blackout: [{start, end}]（全员不可用）；
-    unavailable: [{name, date}]（个人某天不可用）；minutes: 角色 → 时长。先管理后执行，同级按名单顺序，最早可用时段。"""
+    unavailable: [{name, date}]（个人某天不可用）；minutes: 角色 → 时长。先管理后执行，同级按名单顺序，最早可用时段。
+    daily_max：每日现场场次上限（#1525 交付规则，含客户排期上限），排满的日子不再加场；None 不限。"""
     start, end = _d(window.get("start", "")), _d(window.get("end", ""))
     if end < start:
         raise PlanError("现场窗口结束早于开始")
@@ -189,22 +192,24 @@ def schedule(people: list[dict], window: dict, blackout: list[dict] | None = Non
     order = sorted(enumerate(people), key=lambda x: (not is_manager(str(x[1].get("role", ""))), x[0]))
     sessions: list[dict] = []
     unscheduled: list[dict] = []
+    per_day: dict[date, int] = {}
     for _, p in order:
         name, role = str(p.get("name", "")).strip(), str(p.get("role", "")).strip()
         need = timedelta(minutes=int(minutes.get(role, DEFAULT_MINUTES)))
         placed = False
         for (d, i), at in sorted(cursor.items()):
-            if d in off.get(name, set()):
+            if d in off.get(name, set()) or (daily_max is not None and per_day.get(d, 0) >= daily_max):
                 continue
             if at + need <= datetime.combine(d, HALF_DAYS[i][1]):
                 sessions.append({"name": name, "role": role, "date": d.isoformat(),
                                  "start": at.strftime("%H:%M"), "end": (at + need).strftime("%H:%M")})
                 cursor[(d, i)] = at + need + timedelta(minutes=GAP_MINUTES)
+                per_day[d] = per_day.get(d, 0) + 1
                 placed = True
                 break
         if not placed:
             unscheduled.append({"name": name, "role": role,
-                                "reason": "现场窗口内没有可用工作日" if not days else "现场窗口内时段已排满或本人都不可用"})
+                                "reason": "现场窗口内没有可用工作日" if not days else "现场窗口内时段已排满（含每日场次上限）或本人都不可用"})
     sessions.sort(key=lambda s: (s["date"], s["start"]))
     return {"sessions": sessions, "unscheduled": unscheduled,
             "counts": {"people": len(people), "sessions": len(sessions), "unscheduled": len(unscheduled),
@@ -221,7 +226,7 @@ def schedule_for(project: Project, body: dict) -> dict:
             base = nearest(role, list(rows))
             mins[role] = rows.get(base or "", DEFAULT_MINUTES)
     return schedule(body.get("people") or [], body.get("window") or {}, body.get("blackout"),
-                    body.get("unavailable"), mins)
+                    body.get("unavailable"), mins, rule_set.delivery_value(rule_set.ONSITE_DAILY_MAX_KEY))
 
 
 # ---- 入参从 A103 启动会回流取 ----

@@ -5,6 +5,7 @@ POST /api/projects/{code}/change-orders                 六期 A125：任意页�
 POST /api/projects/{code}/change-orders/{oid}/decide    项目经理处理：clarify / adjust / formal / confirm / agreement_signed /
                                                          reject（其他成员 403）
 GET  /api/projects/{code}/change-orders/{oid}/export.docx  六期 A125：正式变更的变更单 Word（交客户签认，导出记审计）
+GET  /api/projects/{code}/changes/{oid}/impact         六期 A227：对照关口 0 锁定的合同要点基线看本条影响（工期、交付件）
 GET  /api/projects/{code}/decisions                     决定记录：签署、已处理的确认卡、项目经理处理过的变更单
 GET  /api/projects/{code}/revision-instructions         修订指令四路汇总：签署人退回、客户意见、上游变更、顾问对话
 规则见 app/project/requirements.py。
@@ -22,7 +23,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import requirements as svc
-from ..project import client_files
+from ..project import change_ledger, client_files
 
 router = APIRouter(prefix="/api/projects", tags=["requirements"], dependencies=[Depends(require_business)])
 
@@ -36,10 +37,12 @@ class RegisterIn(BaseModel):
     request: str = Field(max_length=svc.MAX_REQUEST * 2)
     kind: str = Field(max_length=16)
     origin: str = Field(default="", max_length=svc.MAX_ORIGIN * 2)
-    days: float | None = None
     weeks: int | None = None
     affects: list[str] = Field(default_factory=list, max_length=20)
     commercial: bool = False
+    duration_days: int | None = None                                  # 六期 A227：影响只记工期（天）与交付件增减
+    deliverables_add: list[str] = Field(default_factory=list, max_length=40)
+    deliverables_remove: list[str] = Field(default_factory=list, max_length=40)
 
 
 def _raise(e: svc.RequirementError) -> NoReturn:
@@ -52,18 +55,27 @@ def change_orders(code: str, db: Session = Depends(get_db), user: User = Depends
     blocked = svc.decide_blocked(db, p, user)
     base = svc.baseline(db, p)
     return {"items": [{**svc.change_order_out(o, base), **svc.change_order_actions(o, blocked)}
-                      for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p)}
+                      for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p, mandays=False)}
 
 
 @router.post("/{code}/change-orders")
 def register(code: str, body: RegisterIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        o = svc.register(db, user, p, body.request, body.kind, body.origin, body.days, body.weeks, body.affects,
-                         body.commercial)
+        o = svc.register(db, user, p, body.request, body.kind, body.origin, body.weeks, body.affects, body.commercial,
+                         body.duration_days, body.deliverables_add, body.deliverables_remove)
     except svc.RequirementError as e:
         _raise(e)
     return {**svc.change_order_out(o), **svc.change_order_actions(o, svc.decide_blocked(db, p, user))}
+
+
+@router.get("/{code}/changes/{oid}/impact")
+def impact(code: str, oid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    o = svc.get_change_order(db, p, oid)
+    if o is None:
+        raise HTTPException(404, "变更条目不存在")
+    return change_ledger.impact(db, p, o)
 
 
 @router.get("/{code}/change-orders/{oid}/export.docx")

@@ -1,4 +1,4 @@
-// issue 1229 ③（54-v4 P.plan / CUST / M6.sched）：交付管理 › 计划与人日的“客户侧安排”页签与“调整计划”弹框。
+// issue 1229 ③（54-v4 P.plan / CUST / M6.sched）：交付管理 › 计划的“客户侧安排”页签与“调整计划”弹框。
 // issue 1333：“人日”页签下线（工时不统计、不展示）；调整计划由项目经理保存（版本 +1），超合同工期自动登记变更（迁移 0095）。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";

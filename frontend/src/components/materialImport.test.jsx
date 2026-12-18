@@ -46,14 +46,20 @@ test("资料回流：汇总一行；点开拖入多份，逐份显示归入与�
   expect(bar.textContent).toContain("已回收 3");
   expect(bar.textContent).toContain("逾期 1");
   expect(bar.textContent).toContain("E-09");   // 未挂清单项
-  expect(c.querySelector('[aria-label="拖入回收资料"]')).toBeNull();
+  expect(c.querySelector('[aria-label="回收投放区"]')).toBeNull();
   await click(btn(c, "导入文件夹 / 压缩包 / 离线包"));
+  // 六期 A210：投放区就是统一导入面板；没有隐藏编号的进未对位，默认类型“资料”，归入资料台账
+  expect(c.querySelector('[aria-label="回收投放区"] [aria-label="导入面板"]')).not.toBeNull();
+  const TYPES = [{ type: "material", name: "资料" }, { type: "signback", name: "签回件" }];
+  stub.importFile = async (code, f) => ({ batch: `b-${f.name}`, filename: f.name, status: "unmatched", items: [], types: TYPES, type: "" });
   const input = c.querySelector('input[type="file"]');
   expect(input.multiple).toBe(true);
   const files = [new File(["x"], "数据管理办法.docx"), new File(["y"], "附件3.xlsx")];
   Object.defineProperty(input, "files", { value: files });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   await tick();
+  expect(c.querySelector('[aria-label="未对位"]').textContent).toContain("未对位 2 份");
+  await click(btn(c, "归入资料台账（2 份）"));
   expect(sent).toEqual([["BANK-A", 2]]);
   const res = c.querySelector('[aria-label="本次导入结果"]').textContent;
   expect(res).toContain("本次 2 份 · 已入库 1 · 拦截 1 · 未挂项 1");

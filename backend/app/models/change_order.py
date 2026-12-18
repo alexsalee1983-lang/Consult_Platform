@@ -15,6 +15,8 @@ class ChangeOrder(Base):
     六期 A125（迁移 0092）扩为全项目唯一的变更登记册：任意页“记为变更”登记（kind 类型、origin 来源页、days 人日影响），
     项目经理判定 verdict（clarify 范围内澄清 → recorded 只记录 / adjust 范围内调整 / formal 正式变更 → 待客户签回变更单），
     正式变更签回后 baseline 记升版后的范围基线版本号。
+    六期 A227（迁移 0110）去人日：影响只记 duration_days 工期（天，可负）与 deliverables_delta 交付件增减
+    {"add": [...], "remove": [...]}；days 列保留不删（#1493），新登记不再写。接受后回写全景见 app/project/change_ledger.py。
     """
 
     __tablename__ = "change_orders"
@@ -38,3 +40,5 @@ class ChangeOrder(Base):
     days: Mapped[float | None] = mapped_column(Float, nullable=True)     # 人日影响
     verdict: Mapped[str] = mapped_column(String(16), default="")         # clarify / adjust / formal
     baseline: Mapped[int | None] = mapped_column(Integer, nullable=True) # 正式变更签回后的范围基线版本
+    duration_days: Mapped[int | None] = mapped_column(Integer, nullable=True)        # 六期 A227：工期影响（天）
+    deliverables_delta: Mapped[dict | None] = mapped_column(JSON, nullable=True)     # 六期 A227：交付件增减

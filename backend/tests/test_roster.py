@@ -87,7 +87,7 @@ def test_retired_old_code_runs_as_new_agent_in_tools_and_conversation():
                              .order_by(AuditLog.id.desc())).first()
             detail = json.loads(log.detail)
             assert detail["agent"] == "consult-coordinator" and detail["alias_of"] == "consultant-lead"
-            assert runtime.ready_doc(db, "consultant-lead").md_version.startswith("0.2")
+            assert runtime.ready_doc(db, "consultant-lead").md_version == runtime.ready_doc(db, "consult-coordinator").md_version
         c = logged_in_client(app, cred)
         try:
             r = c.post("/api/projects/BANK-A/conversations", json={"agent_code": "consultant-lead"})
@@ -174,7 +174,7 @@ def test_c6_second_step_registered_by_migration():
         grants = set(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == new)))
         old = set(db.scalars(select(AgentToolGrant.tool_code).where(
             AgentToolGrant.agent_code.in_(("solution-designer", "policy-drafter")))))
-        assert grants - {"help.why_blocked", "help.my_tasks", "help.guide", "help.gaps"} == old == {   # A85（迁移 0080）只授权现役代号
+        assert grants - {"help.why_blocked", "help.my_tasks", "help.guide", "help.gaps", "project.facts"} == old == {   # A85（0080）、A206（0107）只授权现役代号
             "kb.search", "basis.lookup", "project.read", "project.evidence", "confirm.create", "kb.mapping",
             "doc.generate"}
         for code in ("solution-designer", "policy-drafter"):

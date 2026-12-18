@@ -265,3 +265,29 @@ def test_options_mode_needs_selection_and_returns_choices(team, model):
     assert done["mode"] == "options" and done["options"] == ["交接记录仍为纸质 [O-01]。", "值班交接靠纸质记录 [O-01]。"]
     msg = model.last["messages"][-1]["content"]
     assert "【改法1】" in msg and "选中的文字" in msg
+
+
+def test_agent_routed_by_deliverable():
+    """六期 #1488：按总成 v3.2 第 2.9 节，D5、D6 走方案与制度设计；D4、D7、D8 等其余走报告与客户沟通。"""
+    from app.project import assist
+    want = {f"D{i}": "report-writer" for i in range(1, 9)} | {
+        "D5": "solution-policy-designer", "D6": "solution-policy-designer"}
+    with SessionLocal() as db:
+        assert {c: assist.agent_for(db, c) for c in want} == want
+
+
+def test_policy_pack_assist_uses_solution_policy_designer(team, model):
+    code, member, _ = team
+    assert member.put(f"/api/projects/{code}/deliverables/D6/outline", json={"titles": ["总则"]}).status_code == 200
+    assert member.put(f"/api/projects/{code}/deliverables/D6/sections/1", json={"body": BODY}).status_code == 201
+    r = member.post(f"/api/projects/{code}/deliverables/D6/sections/1/assist",
+                    json={"mode": "ask", "prompt": "值班制度怎么写？"})
+    assert r.status_code == 200, r.text
+    assert sse(r)[-1][0] == "done"
+    assert "方案与制度设计" in model.last["messages"][0]["content"]
+    with SessionLocal() as db:
+        u = db.scalars(select(LlmUsage).where(LlmUsage.project_code == code).order_by(LlmUsage.id.desc())).first()
+        assert u.agent_code == "solution-policy-designer"
+        a = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "deliverable.assist")
+                       .order_by(AuditLog.id.desc())).first()
+        assert "solution-policy-designer" in a.detail

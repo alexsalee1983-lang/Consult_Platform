@@ -49,7 +49,7 @@ def export(code: str, db: Session = Depends(get_db), user: User = Depends(curren
     except svc.DisposalError as e:
         raise HTTPException(e.status, e.detail) from e
     inv = svc.inventory(db, p)
-    data = svc.export_docx(p, inv)
+    data = svc.export_docx(p, inv, db, user.username)
     audit.record(db, actor=user.username, action=svc.EXPORT_ACTION, result="allowed", project_code=p.code,
                  rows=len(inv["items"]), list_hash=inv["list_hash"], size=len(data), sha256=svc.digest(data)[:16])
     db.commit()

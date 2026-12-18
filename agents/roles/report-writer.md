@@ -8,7 +8,7 @@ takes_over: [qa-reviewer 模式二 异议应答]
 knowledge_access:
   read: [L1 写作规范, L2 报告模板与黄金样例, L4 依据库, L5 案例、异议应答库与踩坑记录]
   write: []
-tools: [知识检索, 读项目区, 文档生成]
+tools: [知识检索, 读项目区, 文档生成, 建议回流去向]
 depends_on: [01_公共规范.md]
 handoff_to: [qa-reviewer, consult-coordinator]
 ---

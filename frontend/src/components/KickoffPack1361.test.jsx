@@ -55,6 +55,7 @@ test("请您确认清单默认只看与基线不同的项，点“显示全部�
 
 test("模板条：写法随黄金样例更新，预览模板结构给逐页取数来源", async () => {
   await render();
+  await act(async () => { [...el.querySelectorAll("[role='tab']")].find((t) => t.textContent.startsWith("启动会 PPT")).click(); });
   const t = el.querySelector("[aria-label='模板']");
   expect(t.textContent).toContain("黄金样例");
   expect(t.textContent).toContain("本项目改动只改本项目稿");

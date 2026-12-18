@@ -85,6 +85,7 @@ export default function NewProject({ onClose }) {
           ))}
         </div>
       )}
+      {prod?.template_pack && <div className="sub">默认套用 {prod.code} 产品模板包 {prod.template_pack.version}（公司模板库生效版，项目只记版本号）</div>}
       {prod && <div className="sub">交付件：{prod.deliverables.map((d) => delivName(d.code, d.title)).join("、")}</div>}
       <div className="sub col g4">
         <span>档位（必须选；拿不准时按严格保护）</span>

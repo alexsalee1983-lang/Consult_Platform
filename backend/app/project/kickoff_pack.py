@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..models import Project, User
 from ..services import guard
-from . import agenda, contract_checks, meetings
+from . import agenda, contract_checks, meetings, template_kinds
+from .template_kinds import LEGAL_PENDING          # A214：告知条款移入模板库内置版，文本未改
 from .quality import qualification_hits
 from ..core.errors import ServiceError
 
@@ -29,7 +30,6 @@ BASELINE, TIER_RULE = "产品基线", "档位规则"
 # issue 1335（54-v4 m1“在哪确认”）：需客户内部请示 / 协调的项默认会后确认（进离线确认表），其余会上当场确认
 AFTER = {"exec_audience": "需客户内部请示", "decision": "需客户内部请示", "interviewees": "需客户内部协调",
          "line_contacts": "需客户内部协调", "signer": "需客户签字人确认"}
-LEGAL_PENDING = "待法务"
 ITEMS: tuple[tuple[str, str, str, str], ...] = (
     ("ppt", "启动会 PPT", "pptx", "按 A53 模板 14 页，含“请您确认”页；议程含授权书说明与签署安排"),
     ("confirm_sheet", "范围与计划确认单", "docx", "“请您确认”A～G 逐项，会上勾选或改写"),
@@ -39,12 +39,6 @@ ITEMS: tuple[tuple[str, str, str, str], ...] = (
 DOWNLOADS = {"confirm_sheet": "范围与计划确认单", "notice": "客户数据授权与告知书"}
 TIER_TRANSFER = {"standard": ("平台上传（入平台前过机密级检测；机密级资料不收）", "可带离，按告知书保留期处置"),
                  "strict": ("资料不出客户现场，平台只收客户书面同意后的去标识摘要卡", "不能带离现场")}
-NOTICE_POINTS = (
-    "平台只接收完成本次咨询所需的资料；口令、密钥、可利用的漏洞细节、完整网络拓扑与 IP 规划、业务数据和个人信息样本不收。",
-    "严格保护项目资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。",
-    "资料按约定保留期保存，到期或客户书面要求时删除，并出具删除说明。",
-    "咨询输出为差距分析、符合性初判与整改建议，不出具等保测评、密评或认证意见。",
-)
 
 
 class PackError(ServiceError):
@@ -144,10 +138,11 @@ def _bytes(doc: Any) -> bytes:
     return buf.getvalue()
 
 
-def confirm_sheet_docx(db: Session, project: Project) -> bytes:
-    doc = _doc(f"{project.code} 范围与计划确认单")
-    doc.add_paragraph("请您确认：以下建议值由平台按合同要点、立项与产品基线预填，会上逐项勾选“确认 / 改为 / 待定”；"
-                      "本项目输出为差距分析、符合性初判与整改建议。")
+def confirm_sheet_docx(db: Session, project: Project, actor: str = "") -> bytes:
+    """A214：标题、确认声明、签字栏取模板库“范围与计划确认单”生效版（无则内置版）；A～G 表格按项目数据生成。"""
+    r = template_kinds.render(db, "scope_confirm", {"客户名": project.code}, project.code if actor else "", actor)
+    doc = _doc(r["title"])
+    doc.add_paragraph(r["intro"])
     for cat, name in meetings.CATEGORIES.items():
         rows = [i for i in confirm_list(db, project) if i["category"] == cat]
         doc.add_heading(f"{cat}　{name}", level=2)
@@ -159,24 +154,34 @@ def confirm_sheet_docx(db: Session, project: Project) -> bytes:
             cells = t.add_row().cells
             cells[0].text, cells[1].text, cells[2].text = i["label"], i["suggested"] or "（会上补）", i["source"]
             cells[3].text = "☐ 确认　☐ 改为：______　☐ 待定"
-    doc.add_paragraph("客户项目负责人签字：____________　日期：____________")
+    doc.add_paragraph(r["sign"])
     return _bytes(doc)
 
 
-def notice_docx(project: Project) -> bytes:
-    doc = _doc(f"{project.code} 客户数据授权与告知书（{LEGAL_PENDING}）")
-    doc.add_paragraph(f"【{LEGAL_PENDING}】正式模板待法务定稿（issue #767 第 3 项），本稿用现有告知条款，签署前替换。")
-    for n, p in enumerate(NOTICE_POINTS, 1):
-        doc.add_paragraph(f"{n}. {p}")
-    doc.add_paragraph("授权人（客户）签字：____________　日期：____________")
+def notice_values(project: Project) -> dict[str, Any]:
+    """授权与告知书只有 5 个变量；保存期限读平台保留期单一来源（retention.py），不改告知条款文本。"""
+    scope = _baseline(project, "materials") or "按资料清单"
+    return {"客户名": project.code, "数据保护等级": template_kinds.LEVELS.get(project.tier, "标准保护"),
+            "保存期限": template_kinds.months(project),
+            "处置方式": template_kinds.DISPOSAL_WAYS["onsite" if project.tier == "strict" else "delete"],
+            "资料范围": scope if len(scope) <= template_kinds.MAX_VALUE else scope[:template_kinds.MAX_VALUE - 1] + "…"}
+
+
+def notice_docx(project: Project, db: Session | None = None, actor: str = "") -> bytes:
+    """A214：取模板库“授权与告知书”生效版（条款改动须业务负责人批准才生效），无则内置版（原告知条款，逐字未改）。"""
+    from .template_kinds import KINDS
+    r = template_kinds.render(db, "notice", notice_values(project), project.code if actor else "", actor)
+    doc = _doc(r["title"])
+    for key, _, _ in KINDS["notice"].sections[1:]:
+        doc.add_paragraph(r[key])
     return _bytes(doc)
 
 
-def download(db: Session, project: Project, key: str) -> tuple[str, bytes]:
+def download(db: Session, project: Project, key: str, actor: str = "") -> tuple[str, bytes]:
     if key == "confirm_sheet":
-        return f"{project.code}-{DOWNLOADS[key]}.docx", confirm_sheet_docx(db, project)
+        return f"{project.code}-{DOWNLOADS[key]}.docx", confirm_sheet_docx(db, project, actor)
     if key == "notice":
-        return f"{project.code}-{DOWNLOADS[key]}.docx", notice_docx(project)
+        return f"{project.code}-{DOWNLOADS[key]}.docx", notice_docx(project, db, actor)
     raise PackError(404, "没有这件材料（PPT 在 D1 交付件页导出；资料清单 Excel 随 A107 接入）")
 
 
@@ -186,7 +191,7 @@ def export_all(db: Session, user: User, project: Project) -> bytes:
         raise PackError(409, "内部评审签字（D1 已签署）后才能一键导出全部")
     from . import export_pptx
     from .export import ExportError
-    files = [download(db, project, k) for k in DOWNLOADS]
+    files = [download(db, project, k, user.username) for k in DOWNLOADS]
     try:
         r = export_pptx.export_deliverable(db, user, project, d1)
         files.append((f"{project.code}-启动会PPT.pptx", r.data))

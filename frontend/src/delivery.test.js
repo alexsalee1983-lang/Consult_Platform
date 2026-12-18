@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { BANNED, burnLines, currentExc, lateLevel, planTab, docKind, docRow, docTab, outFiles, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
 
 test("交付管理四页签、交付设置三页签、驾驶舱三页签（v4 自检）", () => {
-  assert.deepEqual(MANAGE_TABS.map((x) => x[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
+  assert.deepEqual(MANAGE_TABS.map((x) => x[1]), ["交付件", "计划", "变更", "异常处理"]);
   assert.deepEqual(SETTING_TABS.map((x) => x[1]), ["团队与转交", "定制", "对外格式"]);
-  assert.deepEqual(COCKPIT_TABS.map((x) => x[1]), ["计划与人日", "商务与付款", "风险与变更"]);
+  assert.deepEqual(COCKPIT_TABS.map((x) => x[1]), ["计划", "商务与付款", "风险与变更"]);
   for (const [, n] of [...MANAGE_TABS, ...SETTING_TABS, ...COCKPIT_TABS]) assert.doesNotMatch(n, BANNED);
 });
 
@@ -64,7 +64,7 @@ test("issue 1223 ⑧ 商务与付款：付款节点逐行，括号里是挂在�
   assert.deepEqual(payNodes(""), []);
 });
 
-test("issue 1223 ⑧ 计划与人日：估算 + 已生效 + 待定变更 = 预测，超出另列", () => {
+test("issue 1223 ⑧ 计划：估算 + 已生效 + 待定变更 = 预测，超出另列", () => {
   assert.deepEqual(dayKpi({ days: 96 }, { days_effective: 0, days_pending: 6 }), { est: 96, eff: 0, pend: 6, predicted: 102, over: 6 });
   assert.deepEqual(dayKpi({ days: 70 }, null), { est: 70, eff: 0, pend: 0, predicted: 70, over: 0 });
   assert.equal(dayKpi(null, { days_effective: 3 }), null);

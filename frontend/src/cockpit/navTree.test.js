@@ -4,11 +4,12 @@ import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, locate, MANAGE, manageOf, NOD
 
 const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
 
-test("工序树：标准档 6 节点 18 子项，子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会与验证", () => {
+test("工序树：标准档 6 节点 19 子项（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会与验证", () => {
   const std = NODES.standard;
   assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = std.flatMap((n) => n[2]);
-  assert.equal(kids.length, 18);
+  assert.equal(kids.length, 19);
+  assert.deepEqual(std[0][2].map((k) => k[1]), ["全景", "合同", "团队", "预检"]);   // 工序 v2 6.1：立项 · 项目全景
   assert.ok(kids.every(([, name]) => [...name].length <= 5));
   assert.equal(kids.find(([k]) => k === "n4-plan")[1], "方案与制度");
   assert.equal(new Set(kids.map((k) => k[0])).size, kids.length);
@@ -18,7 +19,7 @@ test("工序树：标准档 6 节点 18 子项，子项名 ≤5 字（v4“方�
   assert.equal(nodesOf(undefined), NODES.standard);
   assert.equal(nodesOf("lite"), NODES.standard);
   assert.deepEqual(MANAGE.map((m) => m[1]), ["交付管理", "交付设置"]);   // 示意 54 v4：项目管理只两项
-  assert.deepEqual(DM_TABS.map((m) => m[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
+  assert.deepEqual(DM_TABS.map((m) => m[1]), ["交付件", "计划", "变更", "异常处理"]);
   assert.deepEqual(CLOSE_STEPS.map((m) => m[1]), ["验收", "复盘", "归档", "处置"]);   // 收尾顺序：处置最后
 });
 
@@ -50,7 +51,7 @@ test("定位：新路由、旧路由、交付件工作台都落到对应节点�
 
 test("页面标签：节点 › 子项、交付管理 › 页签、交付设置；不出现节点编号", () => {
   assert.equal(stepName("n3-facts"), "中期汇报 › 事实");
-  assert.equal(stepName("plan"), "交付管理 › 计划与人日");
+  assert.equal(stepName("plan"), "交付管理 › 计划");
   assert.equal(stepName("exc"), "交付管理 › 异常处理");
   assert.equal(stepName("settings"), "交付设置");
   for (const d of ["standard", "deep"]) for (const [, , kids] of NODES[d]) for (const [seg] of kids) assert.doesNotMatch(stepName(seg, d), /[①-⑳]|D\d|n\d/);

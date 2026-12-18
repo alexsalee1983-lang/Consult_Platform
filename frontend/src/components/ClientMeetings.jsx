@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { LoadFail } from "./common.jsx";
+import RelLink from "./RelLink.jsx";
+import { adjustHref, workdaysBetween } from "./PlanAdjust.jsx";
 
 // #1363 ①：客户会议表；issue 1376 按 54-v4 P6.plan（主计划含会议与里程碑）移到交付管理 › 计划 › 主计划与周报。每场会日期、与另一场合并、跳过、加一场会；
 // 项目经理改，每次写一句理由，改动记计划版本并标“需客户确认”。成员只看。
@@ -20,6 +22,7 @@ export default function ClientMeetings({ code }) {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [late, setLate] = useState(null);      // 六期 A217：会议往后改，带起点跳调整计划 { from, days }
   const load = useCallback(() => api.clientMeetings(code).then((x) => { setD(x); setFailed(false); }).catch(() => setFailed(true)), [code]);
   useEffect(() => { load(); }, [load]);
 
@@ -29,13 +32,15 @@ export default function ClientMeetings({ code }) {
   const set = (k) => (e) => setEdit({ ...edit, [k]: e.target.value });
 
   async function save() {
-    setBusy(true); setError(""); setMsg("");
+    setBusy(true); setError(""); setMsg(""); setLate(null);
+    const old = !edit.add && edit.action === "date" ? d.items.find((m) => m.name === edit.name)?.date : null;
     try {
       const body = { reason: edit.reason, date: edit.date || null };
       const x = edit.add
         ? await api.addClientMeeting(code, { ...body, name: edit.name })
         : await api.changeClientMeeting(code, edit.name, { ...body, action: edit.action, into: edit.into || "" });
       setD(x); setEdit(null); setMsg("已改，计划版本 +1，待客户确认");
+      if (old && edit.date > old) setLate({ from: old, days: workdaysBetween(old, edit.date) });
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
 
@@ -93,6 +98,7 @@ export default function ClientMeetings({ code }) {
       )}
       {d.small_project && <div className="sub mt8">{d.hint}</div>}
       {msg && <div className="sub mt8" role="status">{msg}</div>}
+      {late && <div className="sub mt6">会议往后改了 {late.days} 个工作日，后续材料、台账、任务要不要一起顺延：<RelLink to={adjustHref(code, late.from, late.days)}>调整计划</RelLink></div>}
       {error && <div className="err mt8" role="alert">{error}</div>}
     </section>
   );

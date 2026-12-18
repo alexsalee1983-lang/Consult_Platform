@@ -62,12 +62,12 @@ def assist_section(code: str, dcode: str, seq: int, body: AssistIn, db: Session 
 
     username, pcode = user.username, project.code
     meta = {"deliverable": d.code, "section": s.seq, "mode": body.mode, "speed": body.speed, "level": p.level,
-            "agent": assist.AGENT, "prompt_version": p.version, "prompt_chars": len(body.prompt),
+            "agent": p.agent, "prompt_version": p.version, "prompt_chars": len(body.prompt),
             "prompt_sha": audit.digest(body.prompt), "context_chars": len(body.context or ""),
             "selection_chars": len(body.selection), "kb_refs": len(p.refs)}
     if p.findings:          # 只记计数，不记句子和用语原文
         meta |= {"unsourced": p.findings["unsourced"], "qualification": len(p.findings["qualification"])}
-    gen = call.stream(db, assist.AGENT, p.message, actor=username, system=p.system, project=project,
+    gen = call.stream(db, p.agent, p.message, actor=username, system=p.system, project=project,
                       level=p.level, level_override=True)
     try:
         first = next(gen)   # 拦截和开始输出前的失败以普通 HTTP 错误返回
