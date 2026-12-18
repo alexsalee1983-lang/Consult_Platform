@@ -8,7 +8,7 @@ export function useFinal(code, dcode) {
   useEffect(() => {
     let on = true;
     if (!code || !dcode) return undefined;
-    Promise.resolve().then(() => api.reviewTier?.(code, dcode)).then((t) => { if (on && t) setTier(t); }).catch(() => {});
+    Promise.resolve().then(() => api.reviewTier?.(code, dcode)).then((t) => { if (on && t) setTier(t); }).catch(() => {});   // 可忽略：取不到审阅级按签级（宁严勿宽）
     return () => { on = false; };
   }, [code, dcode]);
   const level = tier?.level || "sign";
