@@ -19,6 +19,7 @@ import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
+import { legacyOnsite } from "./onsiteLegacy.js";   // issue 1595 旧路由并入现场调研
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
 function lazyPage(load, name = "default") {
@@ -56,7 +57,7 @@ const Projects = lazyPage(() => import("./pages/Projects.jsx"));
 const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
 const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
-const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 回收 / 验证 / 报告
+const ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 报告；issue 1595 现场调研（回收、验证并入）
 const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
 const PrepPage = lazyPage(() => import("./pages/PrepPage.jsx"), "PrepPage");   // 六期 #1179 访谈准备（替换四期输入页）
 const StrictPage = lazyPage(() => import("./pages/StrictPage.jsx"), "StrictPage");   // 六期 A220 严格保护五步页（issue 1516）
@@ -115,10 +116,20 @@ function withCode(Page) {
     return <Page code={code} />;
   };
 }
+
+// issue 1595：回收（n2-back）、验证（n2-verify）及现场旧页签（调研助手 / 访谈记录 / 观察 / 驻场日报）并入现场调研，旧书签替换跳转
+function legacyOnsiteRoute(seg, Page) {
+  return function OnsiteRoute() {
+    const { code } = useParams();
+    const { search } = useLocation();
+    const to = legacyOnsite(code, seg, search);
+    return to ? <Navigate to={to} replace /> : Page ? <Page code={code} /> : null;
+  };
+}
 const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
-  Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = withCode(OnsiteRunPage),
+  Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = legacyOnsiteRoute("n2-run", OnsiteRunPage),
   PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
-  Back = withCode(BackPage), Verify = withCode(VerifyPage), Report = withCode(ReportPage), Facts = withCode(FactsPage), ProjectFacts = withCode(ProjectFactsPage);   // 六期 A129 方案与制度（关键方向条）
+  Back = legacyOnsiteRoute("n2-back"), Verify = legacyOnsiteRoute("n2-verify"), Report = withCode(ReportPage), Facts = withCode(FactsPage), ProjectFacts = withCode(ProjectFactsPage);   // 六期 A129 方案与制度（关键方向条）
 
 // #1146：其余四个会议节点同一个会议页，按工序取各自的回流
 const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);

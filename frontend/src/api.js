@@ -401,15 +401,13 @@ export const api = {
   },
   meetingOfflineApply: (code, mid, decisions) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/apply`,
     { method: "POST", body: JSON.stringify({ decisions }) }),
-  // 六期 A130：驻场日报（day 为 YYYY-MM-DD，空为今天）
+  // 六期 A130：现场资料缺口（回收 › 台账 还缺的资料取 missing；驻场日报界面 issue 1595 下线）
   // 六期 #1232 第三批（收口 #1204 A109/C11）：现场 › 访谈记录 在线记录本场——提纲、记录锁（取锁兼心跳）、打码检查、结束本场
   onsiteView: (code, role) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite?role=${encodeURIComponent(role)}`),
   onsiteLock: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock`, { method: "POST", body: JSON.stringify(body) }),
   onsiteUnlock: (code, role, day) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock?role=${encodeURIComponent(role)}&day=${encodeURIComponent(day)}`, { method: "DELETE" }),
   onsiteMask: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/mask`, { method: "POST", body: JSON.stringify({ text }) }),
   onsiteFinish: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/finish`, { method: "POST", body: JSON.stringify(body) }),
-  pushOnsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily/push`,
-    { method: "POST", body: JSON.stringify({ day }) }),   // issue 1345：发项目组（站内我的任务，不外发）
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   // 六期 v3.5 5.15（issue 1587）：现场调研三条——场次两段、速记挂点、收尾、收工确认、取证矩阵、今日进度摘要（后端 /research，#1585）
   research: {

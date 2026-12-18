@@ -68,3 +68,30 @@ export function coverageGate(cov) {
 }
 
 export const pointSessionHref = (code, sid) => `/project/${encodeURIComponent(code)}/n2-run?tab=sess&s=${sid}`;
+
+// ---- issue 1595（A238）：现场调研页骨架与路由（总成 5.13.3、5.15；演示 v10 p59-onsite） ----
+// 页签次序按演示；默认页签是场次（useTab 取 keys[0]，调用方把 sess 放第一）
+export const ONSITE_TABS = [["ov", "总览"], ["sess", "场次"], ["collect", "回收"]];
+
+// 场次类型标识（技术验证只深度交付才排得出来，后端日程决定，这里只管显示）
+export const KIND_BADGE = {
+  interview: { name: "访谈", tone: "c-c" },
+  observe: { name: "观察", tone: "c-g" },
+  tech: { name: "技术验证", tone: "c-a" },
+};
+
+// 场次列表按日期或部门分组；kind 非空时只留该类型。日期升序、未定日期最后；部门按首次出现、未定部门最后
+export function groupSessions(sessions, by = "date", kind = "") {
+  const list = (sessions || []).filter((s) => !kind || s.kind === kind);
+  const keyOf = by === "dept" ? (s) => s.dept || "" : (s) => s.day || "";
+  const map = new Map();
+  for (const s of list) { const k = keyOf(s); if (!map.has(k)) map.set(k, []); map.get(k).push(s); }
+  let keys = [...map.keys()].filter(Boolean);
+  if (by !== "dept") keys.sort();
+  if (map.has("")) keys = [...keys, ""];
+  const none = by === "dept" ? "未定部门" : "未定日期";
+  return keys.map((k) => ({ key: k || "-", label: k ? (by === "dept" ? k : k.slice(5)) : none, items: map.get(k) }));
+}
+
+// 旧路由映射单放 onsiteLegacy.js（App 主包只引它，守构建体积 G12）
+export { legacyOnsite } from "./onsiteLegacy.js";
