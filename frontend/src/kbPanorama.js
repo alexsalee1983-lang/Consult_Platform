@@ -40,3 +40,16 @@ export function panoramaQuery({ view = "ontology", product, industry, region, as
   if (asOf) q.push(["as_of", asOf]);
   return new URLSearchParams(q).toString();
 }
+
+// issue 1586（v10 域详情）：各层条数 = 本域控制项该层条数合计，层序跟全景 layers 走（四层合并后自动跟上）
+export function domainLayers(controls, layers) {
+  return layers.map((layer) => ({ layer, n: controls.reduce((s, c) => s + (c.cells?.[layer] || 0), 0) }));
+}
+
+// issue 1586（v10 域详情“控制项状态”环）：取健康总览本域各产品章节状态合计（可写 / 勉强 / 不能写，未定义不计）；没有该域返回 null
+export function domainChapters(overview, dkey) {
+  const rows = (overview?.cells || []).map((r) => r.domains?.[dkey]).filter(Boolean);
+  if (!rows.length) return null;
+  const sum = (k) => rows.reduce((s, c) => s + (c[k] || 0), 0);
+  return { writable: sum("writable"), weak: sum("weak"), blocked: sum("blocked") };
+}

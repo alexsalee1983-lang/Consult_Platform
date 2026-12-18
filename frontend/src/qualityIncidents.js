@@ -98,3 +98,10 @@ export function versionLabel(item, history) {
   if (history && item.version === history.current) parts.push("仓库当前");
   return parts.join(" · ");
 }
+
+// 总成 6.7 项目侧：“引用已废止依据”（如 QE-0105）去向为该交付件的勘误卡——影响面链接带 errata=1，
+// 交付件页据此直接打开勘误卡（在办章节开依据换版勘误卡，已签件展开勘误页）
+export function impactHref(category, href) {
+  if (category !== "repealed_basis") return href;
+  return `${href}${href.includes("?") ? "&" : "?"}errata=1`;
+}
