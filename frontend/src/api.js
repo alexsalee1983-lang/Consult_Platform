@@ -1145,6 +1145,13 @@ export const api = {
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
   exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
+  // 六期 A245：路线图表格编辑 + 甘特预览 + 程序排程、恢复 Agent 起草版
+  roadmapTable: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/table`),
+  roadmapSave: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/table`, { method: "POST", body: JSON.stringify(body) }),
+  roadmapSchedule: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/schedule`, { method: "POST", body: JSON.stringify(body) }),
+  roadmapRestore: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/restore`, { method: "POST" }),
   // 五期 A61：多文件交付件的本次文件清单、增减（记定制项）、导出全部（后台 zip）
   deliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files`),
   changeDeliverableFiles: (code, dcode, body) =>
