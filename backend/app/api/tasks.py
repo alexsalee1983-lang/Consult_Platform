@@ -83,6 +83,7 @@ class TaskOut(BaseModel):
     refs: list[int] = []       # 六期 A173：这张卡代表的各条 ref_id（单条卡即自身）
     overdue: bool = False      # 六期 F2：已超时提醒或过了截止日（驾驶舱“本项目待办 · 逾期”）
     part: int = 0              # 六期 F2（F31）：超 15 分钟的聚合卡拆份，第几份
+    due: str = ""               # 六期 A247（总成 2.10）：截止日 ISO，“待你处理”卡片显示；无则空
     items: list[OverdueRow] = []  # #1234 K2：超期汇总卡卡内明细（事项、派给、已等天数）
 
 
@@ -163,7 +164,7 @@ def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: in
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
                      card=[] if brief else [CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
                      refs=list(t.refs) or [t.ref_id],
-                     overdue=t.overdue_on(today), part=t.part,
+                     overdue=t.overdue_on(today), part=t.part, due=t.due.isoformat() if t.due else "",
                      items=[] if brief else [OverdueRow(**x) for x in t.items]) for t in page]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,

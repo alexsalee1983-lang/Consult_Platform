@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
+from ..core.db import utcnow
 from ..models import Deliverable, Project, SignOff, User
 from ..products import config
 from ..services import rule_set
@@ -188,3 +189,58 @@ def bulk_pass(db: Session, user: User, project: Project, d: Deliverable) -> None
 
 def pass_sections(db: Session, user: User, project: Project, d: Deliverable, seqs: list[int]) -> None:
     _pass(db, user, project, d, sorted(set(seqs)))
+
+
+# ---- 六期 #1606 A249：定稿按审阅分级（总成 v3.5 2.10 动作表“定稿”、2.11 第 7 条）----
+
+FINALIZE = "finalize"
+
+
+def finalize(db: Session, user: User, project: Project, d: Deliverable, is_manager: bool) -> dict:
+    """一个定稿入口按级分流：签 → 进定稿链（提交签署，顾问起草 → 项目经理复核 → 签署人签署）；
+    审 → 项目经理审核，各章当前版本都通过即定稿；看 → 项目经理直接定稿；免 → 程序产出，无定稿按钮。
+    审级、看级定稿记 SignOff（action=finalize，comment=级），状态同签署（signed，只读、下游发影响卡）。
+    审计记件型、版本、审阅级、操作者，不记原文。按级用含自检升级的级别（宁严勿宽）。"""
+    from . import freeze, quality
+    from .quality import _lock_deliverable
+
+    action = "deliverable.finalize"
+    lv = level(db, project, d)
+
+    def refuse(status: int, reason: str, detail: str) -> None:
+        audit.record(db, actor=user.username, action=action, result="denied" if status == 403 else "blocked",
+                     project_code=project.code, deliverable=d.code, level=lv, reason=reason)
+        db.commit()
+        raise TierError(status, detail)
+
+    if lv == "exempt":
+        refuse(409, "level:exempt", f"{d.title}属免级材料：程序产出，无定稿按钮（出异常才出卡）")
+    if lv == "sign":
+        quality.submit(db, user, project, d)        # 签级：进定稿链，门禁与状态校验沿用提交签署
+        audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                     deliverable=d.code, revision=d.revision, level=lv, outcome="submitted")
+        db.commit()
+        return {"result": "submitted", "level": lv, "level_name": NAMES[lv], "status": d.status}
+    if not is_manager:
+        refuse(403, "not_manager", f"{NAMES[lv]}级材料由项目经理定稿")
+    _lock_deliverable(db, d)
+    if d.status == "signed":
+        refuse(409, "signed", f"{d.code} 已定稿")
+    if d.status == "review":
+        refuse(409, "in_chain", f"{d.code} 已在定稿链中，等待签署或退回")
+    rows = [x for x in sections(db, project, d) if x["version"]]
+    if not rows:
+        refuse(409, "empty", f"{d.code} 还没有正文，不能定稿")
+    if lv == "review":
+        left = [x["seq"] for x in rows if not x["passed"]]
+        if left:
+            refuse(409, "not_passed", f"第 {'、'.join(map(str, left))} 章还没审核通过：与基线一致的可批量通过，差异段逐条通过")
+    db.add(SignOff(project_id=project.id, deliverable_id=d.id, action=FINALIZE, revision=d.revision,
+                   versions={str(x["seq"]): x["version"] for x in rows}, comment=lv, actor=user.username))
+    d.status, d.updated_at, d.updated_by = "signed", utcnow(), user.username
+    db.flush()
+    freeze.on_signed(db, project, d)                # 与签署一样：给受影响的下游发影响卡
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 deliverable=d.code, revision=d.revision, level=lv, outcome="finalized")
+    db.commit()
+    return {"result": "finalized", "level": lv, "level_name": NAMES[lv], "status": d.status}

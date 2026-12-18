@@ -88,6 +88,7 @@ class Measure(_Strict):
     depends: list[str] = Field(default_factory=list, max_length=20)
     resources: str = Field(default="", max_length=200)
     files: list[str] = Field(default_factory=list, max_length=20)  # 五期 A68：来源 D6 文件编号
+    tradeoff: str = Field(default="", max_length=32)               # 六期 A245：来源决策卡（取舍确认卡编号）
 
 
 class GapRef(_Strict):
@@ -444,7 +445,11 @@ def _render_d7(m: Roadmap) -> list[tuple[str, str]]:
                    [[f"{x.id} {x.title}", *["■" if x.start_month <= q * 3 and x.start_month + x.months - 1 > (q - 1) * 3
                                             else "" for q in quarters]] for x in ms])
     t2 = "\n\n".join(parts) + "\n\n甘特图（按季度）：\n\n" + gantt
-    t3 = _table(["编号", "措施", "阶段", "所需资源"], [[x.id, x.title, x.phase, x.resources] for x in ms])
+    if any(x.tradeoff for x in ms):                # 六期 A245：标了来源决策卡才加这一列，旧数据渲染不变
+        t3 = _table(["编号", "措施", "阶段", "所需资源", "来源决策卡"],
+                    [[x.id, x.title, x.phase, x.resources, x.tradeoff] for x in ms])
+    else:
+        t3 = _table(["编号", "措施", "阶段", "所需资源"], [[x.id, x.title, x.phase, x.resources] for x in ms])
     titles = {g.id: g.title for g in m.gap_list}
     gap_ids = [g.id for g in m.gap_list] or sorted({g for x in ms for g in x.gaps})
     gap_ids += sorted({g for x in ms for g in x.gaps} - set(gap_ids))

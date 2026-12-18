@@ -44,7 +44,7 @@ export function navActive(it, pathname, all = []) {
 
 // 六期 A124（示意 54-v4）一图一义：项目栏与账户区的图标也在这里登记，nav.test.js 查全部入口两两不重复
 // 交付管理、交付设置是 v4 项目栏下方两项（交付设置即现在的项目“设置”）；交付管理页面上线时用 deliv
-export const RAIL_ICONS = { newProject: "plus", cockpit: "dash", kickoff: "doc", survey: "field", manage: "deliv", settings: "sliders" };
+export const RAIL_ICONS = { newProject: "plus", cockpit: "dash", kickoff: "doc", survey: "field", manage: "deliv", settings: "sliders", strict: "lock" };
 export const ACCOUNT_ICON = "gear";
 
 // 底部账户区菜单（设置入口只在这里，总成 2.3）：按角色显示，最后固定“帮助与快捷键”“退出登录”（组件里加）

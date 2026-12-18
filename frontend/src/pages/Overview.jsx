@@ -10,12 +10,14 @@ import Drawer from "../components/Drawer.jsx";
 import { precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import PlanAdjust from "../components/PlanAdjust.jsx";
+import TodaySessions from "../components/TodaySessions.jsx";
 import { LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 import { delivTo, LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
 import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDates, scopeOf, topFindings } from "../cockpit/home.js";
 import { bjToday } from "../localDate.js";
+import PageTodo from "../components/PageTodo.jsx";
 
 // 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
 // 健康不健康、在等谁。顶部一行“本项目待办 N · 逾期 M →”（待办只在“我的任务”处理，驾驶舱不列待办，54-v4 规则 7）；
@@ -133,6 +135,7 @@ export default function Overview({ code, focus }) {
           <span className={`mono${tally?.overdue ? " tx-r" : ""}`}>{tally ? tally.overdue : "…"}</span> →</b>
         <span className="sub">待办只在“我的任务”处理，这里只给数</span>
       </Link>
+      <PageTodo code={p.code} />{/* 六期 A247（总成 2.10）：第二层“待你处理”，本项目全部、与左栏驾驶舱角标同数 */}
       {alone && <div className="sub mt6"><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>}
 
       {/* 档位对照条（54-v4 TIERBAR）：本档位做什么、不做什么，证据强度 */}
@@ -170,6 +173,8 @@ export default function Overview({ code, focus }) {
         </div>
         <div className="sub mt6">灯随页面状态；点节点直达。会议日期、延期天数都从“计划”来，这里不另维护</div>
       </section>
+
+      <TodaySessions project={p.code} />{/* 六期 E7：今日场次进调研助手 */}
 
       {/* 六期 A217：进度泳道（基线虚影）与调整计划四步向导，计划层延期唯一入口 */}
       <PlanAdjust code={p.code} />

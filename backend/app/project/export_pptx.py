@@ -38,6 +38,7 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Deliverable, Project, User
 from . import deliverables as dsvc
+from . import template_kinds
 from .export import (EXPORT_MARK, INTERNAL_MARK, _BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, STATUS_NAMES, TZ, ExportError,
                      ExportResult, _source_labels, _xml_safe)
 from .node_names import file_label
@@ -67,14 +68,14 @@ def _load_template() -> tuple[Prs, str]:
     return prs, "configured"
 
 
-def _font(run, size: int | None = None, bold: bool | None = None) -> None:
+def _font(run, size: int | None = None, bold: bool | None = None, font: str = FONT) -> None:
     f = run.font
-    f.name = FONT
+    f.name = font
     rpr = run._r.get_or_add_rPr()
     ea = rpr.find(qn("a:ea"))
     if ea is None:
         ea = etree.SubElement(rpr, qn("a:ea"))
-    ea.set("typeface", FONT)                                 # 中文字体，不落到西文字体
+    ea.set("typeface", font)                                 # 中文字体，不落到西文字体
     if size:
         f.size = Pt(size)
     if bold:
@@ -90,8 +91,9 @@ def _content_layout(prs: Prs):
 
 
 class _Deck:
-    def __init__(self, prs: Prs):
+    def __init__(self, prs: Prs, font: str = FONT):
         self.prs = prs
+        self.font = font                                      # 六期 A233：PPT 母版生效版的字体
         self.layout = _content_layout(prs)
         self.w, self.h = prs.slide_width, prs.slide_height
         self.refs: list[str] = []                             # 出现过的来源标注（去重、按出现顺序）
@@ -128,16 +130,16 @@ class _Deck:
         pos = 0
         for m in _BOLD.finditer(text):
             if m.start() > pos:
-                _font(para.add_run(), size, bold)
+                _font(para.add_run(), size, bold, self.font)
                 para.runs[-1].text = text[pos:m.start()]
             r = para.add_run()
             r.text = m.group(1)
-            _font(r, size, True)
+            _font(r, size, True, self.font)
             pos = m.end()
         if pos < len(text) or not para.runs:
             r = para.add_run()
             r.text = text[pos:]
-            _font(r, size, bold)
+            _font(r, size, bold, self.font)
         for m in _REF.finditer(text):
             ref = m.group(3) or (m.group(1) + (m.group(2) or ""))
             if ref not in self.refs:
@@ -238,7 +240,7 @@ class _Deck:
             flush(force=True)
 
     # ---- 每页标记 ----
-    def mark(self, draft: bool, footer: str) -> None:
+    def mark(self, draft: bool, footer: str, locked: str = "") -> None:
         for s in self.prs.slides:
             for sh in s.shapes:                               # 封面、模板自带形状：标 cp:x，传回时不当新增
                 if not sh.name.startswith(HIDDEN_PREFIX):
@@ -251,6 +253,8 @@ class _Deck:
             fb = s.shapes.add_textbox(Emu(int(self.w * 0.04)), Emu(int(self.h * 0.93)), Emu(int(self.w * 0.92)),
                                       Emu(int(self.h * 0.05)))
             self._runs(fb.text_frame.paragraphs[0], footer, 9)
+            if locked:                                        # A233：PPT 母版锁定区（密级、资质边界、模板版本）
+                self._runs(fb.text_frame.add_paragraph(), locked, 9)
             fb.name = HIDDEN_OTHER
 
 
@@ -285,7 +289,8 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     values = {k: _xml_safe(v) for k, v in values.items()}
     _replace_placeholders(prs, values)
 
-    deck = _Deck(prs)
+    master = template_kinds.render(db, "ppt_master", {}, project.code, user.username)
+    deck = _Deck(prs, master["font"])
     if not len(prs.slides):                                   # 模板没有封面：平台生成
         s = deck.slide(f"{d.code} {_xml_safe(d.title)}")
         tf = deck._box(s).text_frame
@@ -311,7 +316,7 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     internal = edition == "internal"
     if internal:
         footer = f"内部版 · {INTERNAL_MARK}　{footer}"
-    deck.mark(draft, footer)
+    deck.mark(draft, footer, "　".join(master[k] for k in ("level", "footer", "revision")))
 
     buf = io.BytesIO()
     prs.core_properties.identifier = EXPORT_MARK + export_id    # 四期 A43 传回凭此匹配（页脚导出编号兜底）
@@ -320,7 +325,8 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     audit.record(db, actor=user.username, action="deliverable.export", result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=versions, size=len(data),
                  file_sha=hashlib.sha256(data).hexdigest()[:16], template=template_kind, draft=draft,
-                 format="pptx", slides=len(prs.slides), sources=len(refs), export_id=export_id, edition=edition)
+                 format="pptx", slides=len(prs.slides), sources=len(refs), export_id=export_id, edition=edition,
+                 ppt_master=master.version or 0)
     db.commit()
     suffix = ("-内部版" if internal else "") + ("-草稿" if draft else "")
     return ExportResult(data=data, filename=f"{project.code}-{file_label(d.code, d.title)}-v{d.revision}{suffix}.pptx",

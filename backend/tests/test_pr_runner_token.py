@@ -190,3 +190,43 @@ def test_build_prompt_prefix_stable_across_prs(tmp_path: Path) -> None:
     p2 = R.build_prompt("B", 22, "bbbbbbb2", tmp_path, "通过", "y", "1", "## 怎么测\nbar", [])
     fixed = R.PROMPT_FIXED.format(gh=R.GH, ctx_max=R.CTX_MAX, tool_max=R.TOOL_OUTPUT_MAX, max_calls=R.MAX_CALLS or "不限")
     assert p1.startswith(fixed) and p2.startswith(fixed)
+
+
+def _rows(f: Path, rows: list[tuple]) -> None:
+    import csv
+    with f.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(R.USAGE_FIELDS)
+        for r in rows:
+            w.writerow(r)
+
+
+def test_usage_baseline_last_n_days(tmp_path: Path) -> None:
+    """A254：测试助手导出 7 天账单作基线——近 N 天合计、0 token 直跑占比、每单均值与单单峰值、额度用完单数。"""
+    f = tmp_path / "u.csv"
+    _rows(f, [
+        ("2026-12-01 10:00:00", 9, "A", "通过", "是", 50, 900000, 1000, 600, 0, 0),  # 窗口外
+        ("2026-12-10 10:00:00", 1, "A", "通过", "否", 0, 0, 0, 60, 0, 0),
+        ("2026-12-12 10:00:00", 2, "B", "不通过", "是", 10, 20000, 1000, 300, 15000, 5000),
+        ("2026-12-16 10:00:00", 3, "C", "调用额度用完", "是", 60, 40000, 3000, 900, 0, 0),
+        ("2026-12-16 11:00:00", 4, "D", "通过", "否", 0, 0, 0, 120, 0, 0),
+    ])
+    out = R.usage_baseline(path=f, days=7, today="2026-12-16")
+    assert "2026-12-10～2026-12-16" in out
+    assert "4 单" in out and "0 token 直跑 2 单（50%）" in out
+    assert "起会话 2 单" in out and "调用额度用完 1 单" in out
+    assert "调用 70 次" in out and "输入 60000 / 输出 4000" in out
+    assert "每会话单均 调用 35 次、token 32000" in out  # (60000+4000)/2
+    assert "单单峰值 调用 60 次、token 43000（PR #3）" in out
+    assert "命中率 75%" in out
+    assert R.usage_baseline(path=f, days=7, today="2027-02-01").startswith("无记账数据")
+    assert R.usage_baseline(path=tmp_path / "none.csv") == "无记账数据"
+
+
+def test_usage_baseline_cli(tmp_path: Path, monkeypatch, capsys) -> None:
+    f = tmp_path / "u.csv"
+    R.record_usage(1, "A", "通过", False, 0, 0, 0, 30, path=f)
+    monkeypatch.setattr(R, "USAGE_CSV", f)
+    monkeypatch.setattr(sys, "argv", ["pr_test_runner.py", "--usage-baseline", "7"])
+    assert R.main() == 0
+    assert "近 7 天" in capsys.readouterr().out

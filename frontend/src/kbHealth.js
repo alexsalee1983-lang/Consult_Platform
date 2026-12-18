@@ -50,7 +50,7 @@ export function reasonText(reasons) {
 }
 
 export const SLOT_STATES = { ok: ["可用", "var(--ok)"], weak: ["勉强", "var(--amber)"], missing: ["缺", "var(--crim)"] };
-export const LAYERS = { basis: "依据", method: "方法", practice: "实践" };
+export const LAYERS = { basis: "依据", method: "方法", practice: "实践", sample: "样例", industry: "行业参考" };   // O7：后端 meta.LAYER_KEYS
 
 export function rateTone(rate) {
   if (rate === null || rate === undefined) return "";
