@@ -158,7 +158,7 @@ jobs:
           TEST_KB_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_kb_test
       - name: 实测写进 job 摘要
         if: always()
-        run: cat perf_budget.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        run: cat perf_budget.md 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
 
   compose:
     runs-on: ubuntu-latest

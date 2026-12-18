@@ -53,7 +53,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.types import NullType
 
-from ..core import audit
+from ..core import audit, clock
 from ..core.config import get_settings
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
@@ -102,6 +102,7 @@ KINDS: dict[str, str] = {
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
+    "resign": "范围变更后补签",                         # 六期 A248：范围变更纳入后已签的范围与计划确认单待补签（app/project/scope_ripple.py）
     "auth_signback": "授权书签回提醒",                 # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "meeting_action": "会议行动项",                     # 六期 A222：回流后的行动项给负责人，逾期冒泡（app/project/meeting_reflow.py）
     "meeting_reflow": "会议待回流",                     # 六期 A222：已确认、有打标条目、还没提交回流的会，给项目经理
@@ -130,14 +131,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "daily_report": "去看日报", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -180,7 +181,7 @@ KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_
 # 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
 LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
-GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
+GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
@@ -595,7 +596,7 @@ def _returned(db: Session) -> set[tuple[str, int]]:
                                                  .where(TaskReturn.status.in_(PENDING_RETURN))).all()}
 
 
-CST = timezone(timedelta(hours=8))
+CST = clock.BJ                                         # 六期 A248：全局时点只有一个（app/core/clock.py）
 
 
 def beijing(t: datetime) -> datetime:
@@ -1058,6 +1059,23 @@ def _src_auth_signback(c: Ctx) -> list[Task]:
                           impact=1.0, situation="客户资料入口在授权书签回前关闭",
                           impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
                           fields=[_field("due", "承诺签回日期", due.isoformat())]))
+    return tasks
+
+
+def _src_resign(c: Ctx) -> list[Task]:
+    """六期 A248（总成 2.12 ④）：范围变更纳入后，已签的范围与计划确认单待补签，给项目经理；补签回即收卡。"""
+    from .scope_ripple import ref, resign_due
+
+    tasks: list[Task] = []
+    for p in c.db.scalars(select(Project).where(Project.id.in_(c.managed))):
+        if (o := resign_due(c.db, p)) is None:
+            continue
+        code = c.codes[p.id]
+        tasks.append(Task(kind="resign", ref_id=p.id, project_code=code, link=f"/project/{code}/n1-mat",   # = scope_ripple.RESIGN_SEG
+                          title=f"补签范围与计划确认单（范围变更 {ref(o)} 已纳入）", impact=1.0,
+                          situation="范围基线已变，原确认单不再覆盖现范围；关口 ① 条件被推翻",
+                          impact_text="出修订版或补充协议，外发登记、回收台账签回",
+                          fields=[_field("change", "变更登记编号", ref(o))]))
     return tasks
 
 
@@ -1564,6 +1582,7 @@ SOURCES: tuple[Source, ...] = (
     Source("run_delay", _src_run_delay, {"run_delay"}, lambda c: bool(c.managed)),
     Source("client_request", _src_client_request, {"client_request"}, lambda c: bool(c.managed)),
     Source("auth_signback", _src_auth_signback, {"auth_signback"}, lambda c: bool(c.managed)),
+    Source("resign", _src_resign, {"resign"}, lambda c: bool(c.managed)),
     Source("meeting_return", _src_meeting_return, {"meeting_return"}, lambda c: bool(c.managed)),
     Source("meeting_reflow", _src_meeting_reflow, {"meeting_action", "meeting_reflow", "reflow_stale"},
            lambda c: bool(c.codes)),

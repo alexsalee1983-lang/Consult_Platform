@@ -196,7 +196,7 @@ chain:
   instruction: 任务：交付链第 {number} 步。根据下面的网络安全规划设计和差距分析，起草 D5 网络安全规划，按大纲分章：规划背景与原则、愿景与目标、安全治理架构、重点任务、保障措施。规划取舍以顾问已确认事项为准；目标要可度量。保留证据编号和依据标注。D5 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样），改写成规划语言。
   slots:
   - {id: d5-ch1-method, chapter: NSG.D5.ch1, type: MTD, query: 网络安全规划 编制 背景 原则 方法, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
-  - {id: d5-ch1-rar, chapter: NSG.D5.ch1, type: RAR, query: 网络安全 参考架构 体系框架, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch1-rar, chapter: NSG.D5.ch1, type: RAR, query: 网络安全 参考架构 体系框架, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 行业参考, scope: {industries: [通用]}}
   - {id: d5-ch2-method, chapter: NSG.D5.ch2, type: MTD, query: 网络安全 愿景 目标 指标, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
   - {id: d5-ch3-method, chapter: NSG.D5.ch3, type: MTD, query: 网络安全 治理架构 委员会 三道防线 决策机制, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.02, layer: 方法, scope: {industries: [通用]}}
   - {id: d5-ch4-method, chapter: NSG.D5.ch4, type: MTD, query: 重点任务 安全技术体系 规划, need: 2, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
@@ -215,7 +215,7 @@ chain:
   slots:
   - {id: d7-ch1-method, chapter: NSG.D7.ch1, type: MTD, query: 实施路线图 分阶段 近期 中期 远期, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
   - {id: d7-ch2-method, chapter: NSG.D7.ch2, type: MTD, query: 建设项目清单 项目包 优先级, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
-  - {id: d7-ch3-bmk, chapter: NSG.D7.ch3, type: BMK, query: 网络安全 项目 投入量级 估算 经验, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch3-bmk, chapter: NSG.D7.ch3, type: BMK, query: 网络安全 项目 投入量级 估算 经验, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.01, layer: 行业参考, scope: {industries: [通用]}}
   - {id: d7-ch4-pit, chapter: NSG.D7.ch4, type: PIT, query: 路线图 愿望清单 依赖缺失, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 实践, scope: {industries: [通用]}}
 - key: briefing
   number: 7

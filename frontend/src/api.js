@@ -58,6 +58,35 @@ export function dropShared() {
   shared.clear();
 }
 
+// 六期 A250（总成 2.7 做法 1，先显示、后刷新）：记下每个 GET 的上次响应（键 = 地址含参数）与 ETag。
+// 进页面先用 peek() 渲染，后台再取；再取带 If-None-Match，304 或内容未变时返回上次那份对象（同一引用，React 不重渲染）。
+// 只在内存里，退出登录清空（auth.jsx）；最多留 CACHE_MAX 条，先进先出
+const CACHE_MAX = 300;
+const lastGood = new Map();   // 地址 → { data, etag, text }
+
+export function peek(path) {
+  return lastGood.get(path)?.data;
+}
+
+export function clearCache() {
+  lastGood.clear();
+  shared.clear();
+}
+
+function remember(path, data, etag) {
+  const old = lastGood.get(path);
+  let text = "";
+  try { text = JSON.stringify(data); } catch { /* 不可序列化：不比对 */ }
+  if (old && text && old.text === text) {
+    if (etag) old.etag = etag;
+    return old.data;
+  }
+  lastGood.delete(path);
+  lastGood.set(path, { data, etag, text });
+  if (lastGood.size > CACHE_MAX) lastGood.delete(lastGood.keys().next().value);
+  return data;
+}
+
 const shareMs = (path) => (PROJECT_DATA.test(path) ? PROJECT_SHARE_MS : GET_SHARE_MS);
 const live = (path) => {
   const e = shared.get(path);
@@ -82,7 +111,7 @@ function follow(e, signal) {
   });
 }
 
-function request(path, options = {}) {
+export function request(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   if (method !== "GET" || Object.keys(options).some((k) => k !== "signal")) return send(path, options);
   let e = live(path);
@@ -144,6 +173,8 @@ async function send(path, options = {}) {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const prev = method === "GET" ? lastGood.get(path) : null;
+  if (prev?.etag) headers["If-None-Match"] = prev.etag;
   const outer = options.signal || scopeSignal;
   const ctl = new AbortController();
   let timedOut = false;
@@ -165,6 +196,7 @@ async function send(path, options = {}) {
     outer?.removeEventListener("abort", relay);
   }
   netState(res.status < 502 || res.status > 504);   // 网关 502～504：后端重启中，同样算连接中断
+  if (res.status === 304 && prev) return prev.data;   // A250：ETag 未变，用上次那份
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
@@ -172,7 +204,7 @@ async function send(path, options = {}) {
     }
     throw new ApiError(res.status, data?.detail ?? data);
   }
-  return data;
+  return method === "GET" ? remember(path, data, res.headers?.get?.("ETag") || "") : data;
 }
 
 // 上传文件并回报进度（五期 A23）：fetch 拿不到上传进度，改用 XMLHttpRequest；
@@ -298,6 +330,9 @@ export const api = {
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   // 立项与合同要点卡、授权台账、先行启动（四期 A32）
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
+  // 六期 issue 1606 A249：审阅级（签 / 审 / 看 / 免）与按级定稿（签进定稿链、审通过即定稿、看直接定稿、免无定稿）
+  reviewTier: (code, dcode) => request(`${dpath(code, dcode)}/review-tier`),
+  finalize: (code, dcode) => request(`${dpath(code, dcode)}/finalize`, { method: "POST" }),
   // issue 1345（54 v4 f-p-contract）：不一致项逐项定、核对完成并锁定为范围基线
   decideContract: (code, key, choice) => request(`/api/projects/${encodeURIComponent(code)}/intake/decisions`,
     { method: "PUT", body: JSON.stringify({ key, choice }) }),
@@ -376,6 +411,26 @@ export const api = {
   pushOnsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily/push`,
     { method: "POST", body: JSON.stringify({ day }) }),   // issue 1345：发项目组（站内我的任务，不外发）
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
+  // 六期 v3.5 5.15（issue 1587）：现场调研三条——场次两段、速记挂点、收尾、收工确认、取证矩阵、今日进度摘要（后端 /research，#1585）
+  research: {
+    sessions: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions`),
+    session: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}`),
+    step: (code, mid, step) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/${step}`, { method: "POST", body: "{}" }),
+    note: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/notes`, { method: "POST", body: JSON.stringify(body) }),
+    anchor: (code, mid, iid, checkpoint, rev) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/items/${iid}/checkpoint`,
+      { method: "POST", body: JSON.stringify({ checkpoint, rev }) }),
+    mark: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/marks`, { method: "POST", body: JSON.stringify(body) }),
+    wrapView: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`),
+    wrap: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`, { method: "POST", body: JSON.stringify(body) }),
+    points: (code, session, status = "draft") => request(`/api/projects/${encodeURIComponent(code)}/research/points?status=${encodeURIComponent(status)}${session ? `&session=${session}` : ""}`),
+    point: (code, pid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/points/${pid}`, { method: "POST", body: JSON.stringify(body) }),
+    confirmAll: (code, session) => request(`/api/projects/${encodeURIComponent(code)}/research/points/confirm-all`, { method: "POST", body: JSON.stringify({ session: session || null }) }),
+    matrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix`),
+    cell: (code, checkpoint, source) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell?checkpoint=${encodeURIComponent(checkpoint)}&source=${encodeURIComponent(source)}`),
+    setCell: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell`, { method: "POST", body: JSON.stringify(body) }),
+    asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
+    daily: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/daily`),
+  },
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // #1146：中期汇报回流（A113，发现逐条 接受 / 补证 / 改措辞）、方案评审回流（A117，评审意见逐条处理）各走自己的接口
@@ -746,6 +801,7 @@ export const api = {
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   notifications: () => request("/api/notifications"),            // 六期 A198 通知中心：推送给本人的卡与未读数
   readNotifications: (keys) => request("/api/notifications/read", { method: "POST", body: JSON.stringify(keys ? { keys } : {}) }),
+  todaySessions: () => request("/api/research/today"),   // 六期 E7：今日场次（驾驶舱、我的任务进调研助手）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里
     request(`/api/my-tasks/locate?kind=${encodeURIComponent(kind)}&ref_id=${refId}`),
@@ -1055,6 +1111,18 @@ export const api = {
   tradeoffChoose: (code, id, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A244 取舍决策卡：联动预览（将重写的目标方案章节、路线图任务数、进附录的未选项）；五项行内改；建议项 + 理由；须谁定
+  tradeoffPreview: (code, id, choice) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/preview?choice=${encodeURIComponent(choice)}`),
+  tradeoffOption: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/option`,
+      { method: "POST", body: JSON.stringify(body) }),
+  tradeoffRecommend: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/recommend`,
+      { method: "POST", body: JSON.stringify(body) }),
+  tradeoffDecider: (code, id, decider) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/decider`,
+      { method: "POST", body: JSON.stringify({ decider }) }),
   // 六期 A116 制度包清单（#1196 接上前端）：来源/状态/批注数/四件套、从制度库加、删要理由、改名、标注、导入客户批注 Word、冲突批注人定
   policyPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack`),
   policyPackAdd: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack/add`,
@@ -1133,6 +1201,13 @@ export const api = {
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
   exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
+  // 六期 A245：路线图表格编辑 + 甘特预览 + 程序排程、恢复 Agent 起草版
+  roadmapTable: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/table`),
+  roadmapSave: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/table`, { method: "POST", body: JSON.stringify(body) }),
+  roadmapSchedule: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/schedule`, { method: "POST", body: JSON.stringify(body) }),
+  roadmapRestore: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/restore`, { method: "POST" }),
   // 五期 A61：多文件交付件的本次文件清单、增减（记定制项）、导出全部（后台 zip）
   deliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files`),
   changeDeliverableFiles: (code, dcode, body) =>
