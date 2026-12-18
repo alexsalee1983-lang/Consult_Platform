@@ -1,6 +1,7 @@
 ---
 name: policy-drafter
 display_name: 制度起草 Agent
+status: 已停用，只供追溯；由 solution-policy-designer（方案与制度设计） 取代，不再随决策同步修改（六期 C32 #1491，负责人 12-15“同意所有。”）
 version: 0.1
 phase: 一期
 primary_users: 交付顾问

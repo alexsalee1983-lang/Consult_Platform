@@ -3,7 +3,7 @@ name: qa-reviewer
 display_name: 质量评审 Agent
 version: 0.3  # 2026-12-15 六期 #1489：按审阅分级定评审深度，签级出挑战清单、预判问答由报告与客户沟通执笔（0.2：异议应答拆出）
 phase: 一期
-primary_users: 交付顾问、项目经理
+primary_users: 顾问、项目经理
 knowledge_access:
   read: [L1 质量门禁与写作规范, L4 依据库, L5 异议应答库与踩坑记录（只用于挑战预判）]
   write: []
