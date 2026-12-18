@@ -25,6 +25,9 @@ export function DocsTable({ p, out, msg, onExportStage }) {
   useEffect(loadAcks, [loadAcks]);
   const loadFiles = useCallback(() => { load("files", () => api.clientFiles(p.code), setFiles); }, [p.code, load]);
   useEffect(loadFiles, [loadFiles]);
+  // issue 1530：定制里开了“调研周报”才进总表（默认关），内容取每日进度摘要汇总，程序出
+  const [weekly, setWeekly] = useState(null);
+  useEffect(() => { api.researchWeekly(p.code).then((w) => setWeekly(w?.on ? w : null), () => setWeekly(null)); }, [p.code]);
   const comps = {};
   for (const st of out?.stages || []) for (const d of st.deliverables || []) comps[d.code] = d.components || [];
   const stages = (out?.stages || []).map((s) => s.stage).filter(Boolean);
@@ -50,9 +53,19 @@ export function DocsTable({ p, out, msg, onExportStage }) {
                 </tr>
               );
             })}
+            {weekly && (
+              <tr>
+                <td><RelLink to={`${base(p.code)}/n2-run`}>调研周报</RelLink></td>
+                <td className="sub">程序汇总</td>
+                <td><span className="u-chip c-n">本周 {weekly.sessions} 场</span></td>
+                <td className="mono">{weekly.week_start}～{weekly.week_end}</td>
+                <td className="sub">—</td>
+                <td className="sub">合同要求交周报：本周进展由每日进度摘要汇总</td>
+              </tr>)}
           </tbody>
         </table>
       </div>
+      {weekly && <div className="sub mt8" aria-label="调研周报本周进展">{weekly.text}</div>}
       {stages.length > 0 && (
         <div className="row wrap mt8" aria-label="阶段包">
           {stages.map((s) => <button key={s} type="button" className="u-btn" onClick={() => onExportStage(s)}>导出阶段包 · {s}</button>)}

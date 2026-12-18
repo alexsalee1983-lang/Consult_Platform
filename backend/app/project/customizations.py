@@ -39,12 +39,13 @@ from ..core.errors import ServiceError
 
 SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单",
            "change": "变更单", "card": "合同要点卡保密条款", "meeting": "启动会回流",
-           "midterm": "中期汇报回流"}
+           "midterm": "中期汇报回流", "contract": "合同要求"}
+# contract：六期 E7（issue 1530）合同要求交周报的，在定制里开“调研周报”交付件（action=open），与书面要求同层
 # files：五期 A61 多文件交付件增减文件；change：五期 A73 项目经理确认的变更单；card：五期 A78 要点卡核对完成时的保密条款
 # midterm：六期 A113 ⑬ 中期汇报回流 M 类口径要求，客户会上提的，与书面要求同层
 # meeting：六期 A110 启动会 F 类（期望与约束）待定项在访谈后补充定为“改为…”，客户会上确认的，与书面要求同层
 LAYERS = ("红线与资质", "客户书面要求", "项目定制项", "行业", "公司做法与黄金样例", "产品默认大纲")
-LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2, "change": 1, "card": 1, "meeting": 1, "midterm": 1}
+LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2, "change": 1, "card": 1, "meeting": 1, "midterm": 1, "contract": 1}
 KIND_NAMES = {"form": "形式类", "wording": "口径类", "structure": "结构类"}
 UPSTREAM = "定制项变更"
 STATUS_NAMES = {"proposed": "待顾问确认", "pending_pm": "待项目经理确认", "active": "已生效", "used": "已用（一次性）",
@@ -202,7 +203,7 @@ def _activate(item: Customization, username: str) -> None:
 def _upstream(db: Session, project: Project, item: Customization) -> None:
     """四期 A31⑫：定制项生效或生效后撤回按上游变更处理，已写正文的适用章标“需更新”。"""
     from . import loops
-    if item.source == "files":                     # 五期 A61：增减文件只影响那一份，由 multifile 落到清单并起草
+    if item.source == "files" or item.action == "open":   # 五期 A61 增减文件；E7 开调研周报：不影响已有交付件正文
         return
     if item.action == "drop":                  # 五期 A57：整份去掉的那份不用改，引用它的下游重写时不再引用
         targets: list[tuple[str | None, int | None]] = [(dc, None) for dc in downstream(db, project, item.deliverable_code)]
@@ -373,6 +374,34 @@ def withdraw(db: Session, user: User, project: Project, item: Customization) -> 
     return item
 
 
+# ---- 六期 E7（issue 1530）：合同要求交周报的，在定制里开“调研周报”交付件（默认关；撤回即恢复默认） ----
+
+WEEKLY_TITLE = "调研周报"
+WEEKLY_TEXT = "合同要求交周报：开“调研周报”交付件，本周进展取每日进度摘要汇总"
+
+
+def research_weekly(db: Session, project: Project) -> Customization | None:
+    return next((i for i in list_items(db, project)
+                 if i.action == "open" and i.section_title == WEEKLY_TITLE and i.status in EFFECTIVE), None)
+
+
+def open_research_weekly(db: Session, user: User, project: Project) -> Customization:
+    m = membership(db, project.id, user.id)
+    if m is None or m.project_role != PROJECT_MANAGER:
+        raise CustomizationError(403, "只有本项目项目经理能开调研周报")
+    if research_weekly(db, project) is not None:
+        raise CustomizationError(409, "本项目已开调研周报")
+    now = utcnow()
+    item = Customization(project_id=project.id, source="contract", kind="structure", action="open",
+                         section_title=WEEKLY_TITLE, text=WEEKLY_TEXT, status="active", created_by=user.username,
+                         decided_by=user.username, changed_at=now)
+    db.add(item)
+    db.flush()
+    _record(db, user, project, "customization.open_weekly", item)
+    db.commit()
+    return item
+
+
 def get(db: Session, project: Project, cid: int) -> Customization | None:
     item = db.get(Customization, cid)
     return item if item is not None and item.project_id == project.id else None
@@ -386,6 +415,8 @@ def list_items(db: Session, project: Project) -> list[Customization]:
 # ---- 优先级裁决 ----
 
 def _applies(item: Customization, dcode: str | None, seq: int | None) -> bool:
+    if item.action == "open":                  # 六期 E7：开调研周报是程序汇总的交付件，不进起草提示词、不改已有正文
+        return False
     if item.action == "drop":                  # 五期 A57：整份去掉对全部交付件生效（下游不得引用）
         return True
     if dcode is None:

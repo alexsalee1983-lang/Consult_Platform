@@ -128,7 +128,7 @@ function Pager({ items, children }) {
   );
 }
 
-export function ReviewPane({ tab, chain, hints, onBatchPass }) {
+export function ReviewPane({ tab, chain, hints, onBatchPass, basisExtra = null }) {
   const rv = tab.review || {};
   return (
     <aside className="col g8" aria-label="审阅 · 依据 · 版本">
@@ -142,7 +142,8 @@ export function ReviewPane({ tab, chain, hints, onBatchPass }) {
       </section>
       <section aria-label="依据">
         <h4>依据</h4>
-        {rv.basis?.length ? rv.basis.map((b) => <div key={b.label}>{b.to ? <RelLink to={b.to}>{b.label}</RelLink> : b.label}</div>) : <div className="sub">—</div>}
+        {rv.basis?.length ? rv.basis.map((b) => <div key={b.label}>{b.to ? <RelLink to={b.to}>{b.label}</RelLink> : b.label}</div>) : !basisExtra && <div className="sub">—</div>}
+        {basisExtra}
       </section>
       <section aria-label="版本">
         <h4>版本</h4>
@@ -160,7 +161,7 @@ export function ReviewPane({ tab, chain, hints, onBatchPass }) {
 export default function Workbench({
   title, tabs = [], state = "drafting", reopen = "version", baseline = false, guide = null,
   members = [], depth = "standard", drafter = "", changeTo = "", at = "", level = "sign", pending = 0, projectCode = "",
-  onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass,
+  onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass, basisExtra = null,
 }) {
   const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
   const [dlg, setDlg] = useState(null);
@@ -236,7 +237,7 @@ export default function Workbench({
             <Pager key={`${tab.key}-${mine}`} items={items}>{(rows) => <Editor tab={tab} rows={rows} ro={ro} handlers={handlers} />}</Pager>
           )}
         </div>
-        <ReviewPane tab={tab} chain={chain} hints={hints} onBatchPass={onBatchPass} />
+        <ReviewPane tab={tab} chain={chain} hints={hints} onBatchPass={onBatchPass} basisExtra={basisExtra} />
       </div>
 
       {dlg?.kind === "src" && (
