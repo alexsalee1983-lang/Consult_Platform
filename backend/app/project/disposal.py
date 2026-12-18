@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
-from ..models import AuditLog, Project, User
+from ..models import AuditLog, Deliverable, Project, User
 from . import client_docs, deletion, intake
 from ..core.errors import ServiceError
 
@@ -102,6 +102,20 @@ def _ledger(db: Session, p: Project) -> list[dict]:
             for k, r in sorted(intake.auth_state(db, p).items())]
 
 
+# issue 1531（A231）：处置谁能点、二次确认要什么（与 confirm() 和删除约定一致，只是给界面的说明）
+WHO = {"confirm": "项目经理确认处置清单：勾选“确认删除”并输入项目代号（二次确认）",
+       "final": "删除执行前由业务负责人终确认；客户签收《数据处置确认书》后结项"}
+
+
+def _statutory(db: Session, p: Project) -> list[dict]:
+    """issue 1531：被标“法定须保留”的工作底稿（#1465 标注）；执行删除时保留（deletion.purge 计 statutory_kept）。"""
+    return [{"code": d.code, "title": d.title, "basis": d.statutory_basis, "by": d.statutory_hold_by,
+             "method": "保留，不随删除"}
+            for d in db.scalars(select(Deliverable).where(Deliverable.project_id == p.id,
+                                                          Deliverable.statutory_hold.is_(True))
+                                .order_by(Deliverable.code))]
+
+
 def inventory(db: Session, p: Project) -> dict:
     items = _items(db, p)
     h = _hash(items)
@@ -116,7 +130,7 @@ def inventory(db: Session, p: Project) -> dict:
                          if dels else None),
             "tier": p.tier, "gate": g, "archived": g["done"] == g["total"],
             "archived_at": arch.at.isoformat() if arch and arch.at else None,
-            "proof_kind": "disposal"}
+            "proof_kind": "disposal", "statutory": _statutory(db, p), "who": WHO}
 
 
 def confirm(db: Session, user: User, p: Project, delete_confirmed: bool, project_code: str) -> dict:

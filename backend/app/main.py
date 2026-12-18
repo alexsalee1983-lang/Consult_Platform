@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -56,6 +57,7 @@ from .api import client_errors as client_errors_api   # 六期 A184 前端错误
 from .api import client_perf as client_perf_api   # 六期 A251 前端交互耗时上报
 from .api import notifications as notifications_api   # 六期 A198 通知中心与推送通道
 from .api import voice as voice_api   # 六期 A223 项目口径
+from .api import mid_basis as mid_basis_api   # 六期 A243 中期材料右栏“依据”
 from .api import research as research_api   # 六期 v3.5 5.15 现场调研
 from .core import audit as core_audit
 from .core.auth import authenticate
@@ -104,7 +106,11 @@ async def lifespan(app: FastAPI):
     follower = None
     if int(os.environ.get("WEB_CONCURRENCY", "1") or 1) > 1:  # 多进程：定时追别的进程改过的运行层配置（G11 #1423）
         follower = asyncio.create_task(runtime_config.follow(10))
+    # #1652：启动对象（模块、配置缓存）移进永久代，第 2 代回收不再每次扫全堆（实测页面主接口 P95 尖刺 170～270ms 全是它）
+    gc.collect()
+    gc.freeze()
     yield
+    gc.unfreeze()
     if follower:
         follower.cancel()
 
@@ -231,5 +237,6 @@ app.include_router(client_errors_api.router)
 app.include_router(client_perf_api.router)
 app.include_router(notifications_api.router)
 app.include_router(voice_api.router)
+app.include_router(mid_basis_api.router)
 app.include_router(research_api.router)
 app.include_router(research_api.today_router)   # E7 今日场次

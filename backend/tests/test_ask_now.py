@@ -92,6 +92,7 @@ def test_offer_template_no_client_text_and_caps(on, monkeypatch):
 def test_answer_merges_into_candidate_and_endorse(on, monkeypatch):
     monkeypatch.setattr(storage, "enabled", lambda: True)
     monkeypatch.setattr(storage, "put", lambda area, key, data, ct: None)
+    monkeypatch.setattr(storage, "stat", lambda area, key: None)       # #1586 版式认可卡来源读模板索引
     (u1, uid1), (u2, uid2) = _user(), _user()
     expert, eid = _user(("knowledge_expert",))
     monkeypatch.setattr(et, "_experts", lambda db: [eid])

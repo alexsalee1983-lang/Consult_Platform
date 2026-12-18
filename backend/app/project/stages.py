@@ -34,10 +34,11 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import AuditLog, ChangeOrder, Confirmation, Deliverable, Project, User
+from ..models import AuditLog, ChangeOrder, Confirmation, Deliverable, DeliverableSection, Project, User
 from ..products import config as product_config
 from ..schemas import PHASES
 from ..services import quality_incidents
@@ -238,6 +239,20 @@ def card_milestone_rows(value: str) -> list[tuple[str, str, str]]:
         what = (rest[:t.start()] + rest[t.end():]).strip(" ，,：:") if t else rest
         out.append((m.group(1), when, what))
     return out
+
+
+def prefetch_plan_sections(db: Session, projects: list[Project]) -> None:
+    """A251（#1652）：组合视图、我的项目健康卡逐项目读主计划，只用到 D1 正文。一条 SQL 取齐各项目 D1 的章节挂到对象上，
+    别的交付件章节不载入（全部整行载入约占组合视图四成耗时），需要时仍按需懒加载。"""
+    d1 = {d.id: d for p in projects for d in p.deliverables if d.code == "D1"}
+    if not d1:
+        return
+    by: dict[int, list[DeliverableSection]] = {i: [] for i in d1}
+    for s in db.scalars(select(DeliverableSection).where(DeliverableSection.deliverable_id.in_(list(d1)))
+                        .order_by(DeliverableSection.deliverable_id, DeliverableSection.seq)):
+        by[s.deliverable_id].append(s)
+    for i, d in d1.items():
+        set_committed_value(d, "sections", by[i])
 
 
 def plan_source(db: Session, p: Project) -> tuple[list[tuple[str, str, str]], str]:

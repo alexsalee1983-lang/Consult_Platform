@@ -10,11 +10,12 @@
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Text, cast, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -37,24 +38,37 @@ class CreateError(ValueError):
 
 
 DEPTHS = ("standard", "deep")   # 六期 #1128 咨询档位，名称与对照条见 app/project/depth.py
-_CACHE = "project_configs"   # prefetch() 放进 db.info 的快照行（快照立项后不变，同一请求会话内可复用）
+_CACHE = "project_configs"   # prefetch() 放进 db.info 的快照（项目 id → 解析后的快照，没有快照行的记 None）
+# #1652：进程级解析缓存 项目 id → (快照原文, 解析结果)。组合视图约三成耗时在逐项目解析快照 JSON；
+# 原文没变就复用上次的解析结果（只读，调用方不得修改），改档位等写入后原文变了自然重新解析。
+_PARSED: dict[int, tuple[str, Any]] = {}
+_PARSED_MAX = 5000
+
+
+def _parse(raw: str) -> Any:
+    return json.loads(raw)
 
 
 def _row(db: Session, project: Project) -> ProjectConfig | None:
-    cache = db.info.get(_CACHE, {})
-    if project.id in cache:
-        return cache[project.id]
     return db.scalar(select(ProjectConfig).where(ProjectConfig.project_id == project.id))
 
 
 def prefetch(db: Session, project_ids: list[int]) -> None:
-    """六期 #1115：列表接口一次取齐各项目的快照行，免得逐项目查（N+1）。"""
+    """六期 #1115：列表接口一次取齐各项目的快照，免得逐项目查（N+1）；#1652 只取原文，原文没变不重新解析。"""
     cache = db.info.setdefault(_CACHE, {})
     todo = [i for i in set(project_ids) if i not in cache]
-    if todo:
-        cache.update(dict.fromkeys(todo))           # 没有快照行的（一期项目、测试数据）也记下，不再逐个查
-        for row in db.scalars(select(ProjectConfig).where(ProjectConfig.project_id.in_(todo))):
-            cache[row.project_id] = row
+    if not todo:
+        return
+    cache.update(dict.fromkeys(todo))           # 没有快照行的（一期项目、测试数据）也记下，不再逐个查
+    if len(_PARSED) > _PARSED_MAX:
+        _PARSED.clear()
+    for pid, raw in db.execute(select(ProjectConfig.project_id, cast(ProjectConfig.snapshot, Text))
+                               .where(ProjectConfig.project_id.in_(todo))):
+        raw = raw or "{}"
+        hit = _PARSED.get(pid)
+        if hit is None or hit[0] != raw:
+            hit = _PARSED[pid] = (raw, _parse(raw))
+        cache[pid] = hit[1] if hit[1] is not None else {}
 
 
 def _store(db: Session, project: Project, snap: dict[str, Any], by: str) -> ProjectConfig:
@@ -93,10 +107,15 @@ def backfill(db: Session) -> int:
 
 def snapshot(db: Session, project: Project) -> dict[str, Any]:
     """项目的配置快照。还没补建快照的项目按当前 SOC、无模块现算（不写库）。配置有问题抛 config.CatalogError。"""
-    row = _row(db, project)
-    if row is None:
+    cache = db.info.get(_CACHE, {})
+    if project.id in cache:
+        snap = cache[project.id]
+    else:
+        row = _row(db, project)
+        snap = None if row is None else row.snapshot
+    if snap is None:
         return config.compose_codes(config.DEFAULT_PRODUCT)
-    return config.check_snapshot(row.snapshot)
+    return config.check_snapshot(snap)
 
 
 def product(db: Session, project: Project) -> str:

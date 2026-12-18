@@ -12,6 +12,8 @@
 - 二期 K7 范围内的（agent_review.eligible：公开 REF / MAP / MTD 等）照旧先由 reconfirm_agent 复查：本周期还没查完的不动，
   已顺延的自然不再到期，查出存疑（flag）的按异常处理（标待复查，B70 算过时）。
 - 已在待复查队列里（pending / failed）、已下线、不是现行版本的不处理；可重复执行。
+- 有异常按层分流（总成 v3.5 6.7“谁处理”，#1586）：依据层进知识管理员例外清单（ingest_run.exceptions“到期异常”），
+  知识管理员可在卡内了结；方法层、实践层等仍是知识专家的复核卡（my_tasks 复审队列不含依据层到期异常）。
 - 审计 kb.auto_renew 只记条目编号、版本、结论、信号计数、新复审日，不记正文、附言和项目信息。
 worker 每天扫描一次（app/worker.py），也可 python -m app.cli kb-auto-renew。
 资质边界：只判断知识条目是否仍可支撑差距分析与整改建议，不涉及测评或认证结论。
@@ -55,6 +57,12 @@ class Signals:
 
     def text(self) -> str:
         return f"签字改动 {self.removed + self.rewritten} 处（删引用 {self.removed}、改写 {self.rewritten}），顾问反馈“过时 / 不对” {self.feedback} 条"
+
+
+def basis_expiry(v: KbVersion) -> bool:
+    """依据层的到期异常（待复查且原因以“到期复核：”开头）：归知识管理员例外清单，不给知识专家出复核卡。"""
+    return (v.recheck_state in recheck.OPEN_STATES and (v.recheck_reason or "").startswith(REASON)
+            and meta.layer_of(v.item.doc_type, v.item.knowledge_kind) == "依据")
 
 
 def cycle_start(v: KbVersion) -> datetime:

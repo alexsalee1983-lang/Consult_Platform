@@ -80,11 +80,12 @@ test("issue 1334 整页模式（异常处理）仍是“结项清单”分节", 
   expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["验收对照", "复盘与沉淀", "归档", "数据处置"]);
 });
 
-test("issue 1334 复盘页签：① 计划 vs 实际数字卡（不画累积线）+ 回访空态，登记回访只传评分与固定要点", async () => {
+test("issue 1334 复盘页签：① 计划 vs 实际数字卡 + 回访空态（issue 1531 起加计划与实际对比线），登记回访只传评分与固定要点", async () => {
   stub.revisit = vi.fn(async () => ({}));
   const c = await setup("retro");
   expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["复盘与沉淀"]);
-  expect(c.querySelector("svg")).toBeNull();
+  expect(c.querySelector('[aria-label="计划与实际对比线"]')).not.toBeNull();   // issue 1531：v7 p59-wrapup 复盘图
+  expect(c.querySelector('[aria-label="回访雷达"]')).toBeNull();               // 没回访不画雷达
   const pa = c.querySelector('[aria-label="计划 vs 实际"]').textContent;
   expect(pa).toContain("— / 96");
   expect(pa).toContain("70 / 63");

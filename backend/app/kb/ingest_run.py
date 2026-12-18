@@ -49,7 +49,7 @@ PREFIX = "G-"
 ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
 EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROLLED_BACK: 3}
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
-                   "batch_rejected": "整批拒收"}
+                   "batch_rejected": "整批拒收", "expire_flag": "到期异常"}
 REJECTED_DAYS = 30
 
 
@@ -283,12 +283,29 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
                         .where(KbVersion.status == "published", KbVersion.sample_state == "pending", flagged)
                         .order_by(KbVersion.id.desc()).limit(limit))
     out += [_row("unsure", v) for v in unsure]
+    out += _expire_rows(db, limit)
     since = utcnow() - timedelta(days=REJECTED_DAYS)
     for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.result == "blocked",
                                                AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):
         out.append({"kind": "batch_rejected", "label": EXCEPTION_KINDS["batch_rejected"],
                     "batch": str(_detail(a).get("batch", "")), "at": a.at.isoformat() if a.at else ""})
     return out
+
+
+def _expire_rows(db: Session, limit: int) -> list[dict]:
+    """#1586 总成 6.7：依据层到期有异常（auto_renew 标待复查）进例外清单，卡内到抽检页签了结（同我的任务待复查卡的落点）。"""
+    from . import auto_renew, meta, recheck
+
+    types = meta.KNOWLEDGE_LAYERS["依据"]
+    rows = db.execute(select(KbVersion.id, KbVersion.version, KbVersion.batch_key, KbItem.doc_id, KbItem.knowledge_kind,
+                             KbItem.doc_type)
+                      .join(KbItem, KbItem.current_version_id == KbVersion.id)
+                      .where(KbItem.retired.is_(False), KbItem.doc_type.in_(types),
+                             KbVersion.recheck_state.in_(recheck.OPEN_STATES),
+                             KbVersion.recheck_reason.like(f"{auto_renew.REASON}%"))
+                      .order_by(KbVersion.id.desc()).limit(limit))
+    return [{**_row("expire_flag", v), "tab": "sample"} for v in rows
+            if meta.layer_of(v.doc_type, v.knowledge_kind) == "依据"]
 
 
 def _row(kind: str, v: Any) -> dict:

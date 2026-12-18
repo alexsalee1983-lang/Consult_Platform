@@ -73,14 +73,20 @@ def mounted(r: Row, onto: ontology.Ontology) -> tuple[str, ...]:
 def load_rows(db: Session) -> list[Row]:
     from ..models import KbItem, KbVersion
 
-    q = (select(KbItem, KbVersion).join(KbVersion, KbItem.current_version_id == KbVersion.id)
+    # #1652：每请求一次，只取列表要的列（不读正文、不逐条懒加载条目），一条 SQL 取齐
+    q = (select(KbItem.doc_id, KbVersion.title, KbItem.doc_type, KbItem.knowledge_kind, KbItem.control_ids,
+                KbItem.industries, KbItem.jurisdiction, KbItem.created_at, KbVersion.ref_document, KbVersion.ref_code,
+                KbVersion.source_type, KbItem.layer, KbVersion.version, KbVersion.review_date, KbItem.classification,
+                KbItem.visible_roles)
+         .join(KbVersion, KbItem.current_version_id == KbVersion.id)
          .where(KbItem.retired.is_(False), KbVersion.status == "published"))
     out = []
-    for i, v in db.execute(q).tuples():
-        out.append(Row(i.doc_id, v.title, i.doc_type, i.knowledge_kind or "", tuple(map(str, i.control_ids or ())),
-                       tuple(map(str, i.industries or ())), i.jurisdiction or "CN", i.created_at.date(),
-                       precedence.tier(v), v.version, v.review_date, i.classification == "restricted",
-                       tuple(i.visible_roles or ())))
+    for (doc_id, title, doc_type, kind, controls, industries, juris, created, ref_doc, ref_code, src, layer, version,
+         review, cls, roles) in db.execute(q).tuples():
+        level = precedence.tier_of(ref_document=ref_doc, ref_code=ref_code, source_type=src, layer=layer)
+        out.append(Row(doc_id, title, doc_type, kind or "", tuple(map(str, controls or ())),
+                       tuple(map(str, industries or ())), juris or "CN", created.date(), level, version, review,
+                       cls == "restricted", tuple(roles or ())))
     return out
 
 
@@ -140,8 +146,9 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
     counted: list[Row] = []
     unmounted = 0
     for r in rows:
-        mine = [c for c in mounted(r, onto) if c in ctl]
-        if not mounted(r, onto):
+        m = mounted(r, onto)
+        mine = [c for c in m if c in ctl]
+        if not m:
             unmounted += 1
         if in_view is not None and not mine:
             continue
@@ -158,9 +165,10 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
     levels = Counter(r.level for r in counted)
     types = Counter(INDUSTRY_TYPE if r.kind == "industry" else meta.DOC_TYPES.get(r.doc_type, r.doc_type) for r in counted)
     coverage = []
+    fw = {cid: _fw_clauses(mdoc, cid) for cid in ctl}   # #1652：每控制项算一次，不按框架组重复算
     for key, label, _ in FW_GROUPS:
-        hit = [cid for cid in ctl if _fw_clauses(mdoc, cid).get(key)]
-        clauses = {c for cid in hit for c in _fw_clauses(mdoc, cid)[key]}
+        hit = [cid for cid in ctl if fw[cid].get(key)]
+        clauses = {c for cid in hit for c in fw[cid][key]}
         coverage.append({"key": key, "label": label, "rate": _pct(len(hit), len(ctl)), "controls": len(hit),
                          "clauses": len(clauses)})
     days = sorted({ref - timedelta(days=n) for n in range(GROWTH_DAYS, -1, -STEP_DAYS)} | {ref})
@@ -279,3 +287,51 @@ def find(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], q: s
             if clause and (clause == q or clause in tokens):
                 add("clause", str(cid), f"{(fws.get(m.get('fw')) or {}).get('name', m.get('fw'))} {clause}")
     return hits
+
+
+def capabilities(rows: list[Row], onto: ontology.Ontology, in_view: set[str], *, as_of: date | None = None) -> list[dict[str, Any]]:
+    """O8（总成 v3.5 6.9 第 3 条）：产品视图选能力视角时，知识全景按能力项展开——
+    能力项挂的控制项（限本视图）上的条目按层计数；同一条目挂多个控制项只计一次，视角只是换分组。"""
+    rows = [r for r in rows if as_of is None or r.created <= as_of]
+    out: list[dict[str, Any]] = []
+    for node in onto.capabilities.values():
+        ctl = {m.control for m in node.mounts} & in_view
+        if not ctl:
+            continue
+        mine = [r for r in rows if set(mounted(r, onto)) & ctl]
+        layers = Counter(layer_of(r.doc_type, r.kind) for r in mine)
+        out.append({"key": node.id, "name": node.name, "ref": node.ref, "controls": sorted(ctl),
+                    "cells": {ly: layers[ly] for ly in LAYERS}, "items": len(mine)})
+    return out
+
+
+REL_REVERSE = {"实施": "被实施", "佐证": "被佐证", "细化": "被细化", "取代": "被取代"}
+
+
+def relations(db: Session, me: Any, *, can_view: Any) -> dict[str, Any]:
+    """O9（总成 v3.5 6.9 第 4 条，kb_item_relations）：一个条目的关系——指出去的（实施 / 佐证 / 细化 / 取代）与指进来的；
+    对方条目按 can_view(item) 过滤，看不到的只计数不列；只给编号、标题、关系，不含正文。me 由调用方查好并核过可见。"""
+    from ..models import KbItem, KbItemRelation, KbVersion
+
+    rels = db.scalars(select(KbItemRelation).where((KbItemRelation.from_item_id == me.id) | (KbItemRelation.to_item_id == me.id))
+                      .order_by(KbItemRelation.id)).all()
+    ids = {x for r in rels for x in (r.from_item_id, r.to_item_id) if x and x != me.id}
+    items = {i.id: i for i in db.scalars(select(KbItem).where(KbItem.id.in_(ids)))} if ids else {}
+    vids = [i.current_version_id for i in items.values() if i.current_version_id]
+    titles = {v.id: v.title for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids)))} if vids else {}
+    out: list[dict[str, Any]] = []
+    hidden = 0
+    for r in rels:
+        outgoing = r.from_item_id == me.id
+        oid = r.to_item_id if outgoing else r.from_item_id
+        other = items.get(oid) if oid else None
+        if other is not None and not can_view(other):
+            hidden += 1
+            continue
+        out.append({"relation": r.relation if outgoing else REL_REVERSE.get(r.relation, r.relation),
+                    "direction": "out" if outgoing else "in", "source": r.source,
+                    "doc_id": other.doc_id if other else None,
+                    "title": titles.get(other.current_version_id, "") if other else "",
+                    "retired": bool(other.retired) if other else False,
+                    "ref": r.to_ref if outgoing and other is None else ""})
+    return {"doc_id": me.doc_id, "relations": out, "hidden": hidden}

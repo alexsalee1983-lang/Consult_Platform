@@ -15,7 +15,7 @@ GET  /api/kb/review-queue?limit=&offset=&batch=   待审版本，轻量列表 {t
 GET  /api/kb/recheck-queue?limit=&offset=&batch=  待复审（单人发布、待补复审）的现行版本，同上；复审操作用 POST /items/{doc_id}/reconfirm
 GET  /api/kb/samples                     抽检队列：自动发布（平台核验的依据原文、知识审核 Agent 审过的）中待抽检、
                                          抽检不通过的，附两类各自的问题率（同上；B11）；另含使用反馈待复查的条目（B13）
-POST /api/kb/versions/{id}/sample        抽检：decision=pass|fail（知识专家，不能是导入人；二期 B10）
+POST /api/kb/versions/{id}/sample        抽检：decision=pass|fail（知识专家，不能是导入人；二期 B10；依据层到期异常知识管理员也可了结，#1586）
 GET  /api/kb/meta                        元数据取值表（层级、目录、产品、阶段、类型……），界面下拉框用
 GET  /api/kb/versions?status=&mine=      版本列表（知识专家、知识管理员）：草稿、待审、退回等
 GET  /api/kb/stats                       知识地图与健康（含近 30 天到期续期计数 renew，#1188）：来源构成、覆盖矩阵（按产品、模块，B6）、缺口 TOP、贡献统计、待复审、本月运营、顾问反馈（A17）（知识专家、知识管理员）
@@ -190,6 +190,7 @@ class VersionOut(VersionBrief):
     single_source: bool = False         # 四期 B42：只有一个人提供，检索降权；非作者知识专家确认第二来源后清除（#696 界面入口）
     reviews: list[ReviewOut] = []
     diff: list[str] = []
+    expiry_diff: bool = False           # 到期异常复核：diff 是“上次复审时的版本 → 现行版本”（总成 6.7）
     similar: list[dict] = []
     citations: list[dict] = []      # 二期 B8：引用核对（知识侧角色可见）
 
@@ -279,6 +280,7 @@ def _version_out(db: Session, v: KbVersion, user: User) -> VersionOut:
         out.single_source = bool(v.single_source)
         out.reviews = [ReviewOut.model_validate(r, from_attributes=True) for r in v.reviews]
         out.diff = rv.diff_with_current(db, v)
+        out.expiry_diff = rv.expiry_diff(v)
         out.similar = rv.similar_items(db, v) if v.status in ("draft", "in_review") else []
         out.citations = citations.as_dicts(citations.for_version(db, v))   # 二期 B8：引用核对，审核页并排看原文
     return out

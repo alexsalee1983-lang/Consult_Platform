@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import json
 import re
@@ -188,6 +189,12 @@ def catalog_dir() -> Path:
     configured = get_settings().catalog_dir
     if configured:
         return Path(configured)
+    return _default_dir()
+
+
+@functools.cache
+def _default_dir() -> Path:
+    """#1652：没配置时的目录按进程算一次（Path.resolve 和 is_dir 每次都碰文件系统，列表接口逐项目调用）。"""
     for candidate in (Path("/srv"), Path(__file__).resolve().parents[3]):
         if (candidate / "products").is_dir():
             return candidate

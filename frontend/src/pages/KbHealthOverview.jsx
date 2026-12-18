@@ -260,6 +260,43 @@ export function TrialLine({ t }) {
 
 // 六期 A91（54-v4 F11/F12）：去补、去处理链接（采集、投料箱、找专家）只给知识专家、知识管理员与业务负责人；
 // 顾问、项目经理从项目行点开只看格子状态抽屉，不出缺口处理入口。
+// 六期 O8（总成 v3.5 6.9 第 3 条）：产品视图选能力视角时，同一份槽位再按能力项展开一行（底数只算一次，视角是投影）；
+// 格子口径、颜色、原因角标同上面热力图；能力项只用于差距分析的组织方式，不代表测评或认证判定。
+function CapView({ v }) {
+  const n = v.nodes.filter((x) => cellState(x.counts) !== "undefined").length;
+  return (
+    <section className="pnl pad" aria-label={`${v.product} 能力视角`}>
+      <div className="cap">{v.product} 按{v.view_kind}视角展开 · {v.nodes.length} 个能力项（已定义 {n} 个）— 同一份槽位换分组</div>
+      {v.nodes.length ? (
+        <div className="tbl-wrap">
+          <table className="hm" aria-label={`${v.product} 能力视角热力图`}>
+            <thead><tr>{v.nodes.map((x) => <th key={x.key} title={x.ref ? `SOC-CMM ${x.ref}` : "公司自设"}>{x.name}</th>)}</tr></thead>
+            <tbody>
+              <tr>
+                {v.nodes.map((x) => {
+                  const s = cellState(x.counts);
+                  if (s === "undefined") return <td key={x.key}><div className="hc hc-n" title={`${v.product} × ${x.name}：需求未定义`} /></td>;
+                  const cs = CELL_STATES[s];
+                  const f = cellFraction(x.counts);
+                  const why = s === "writable" ? "" : cellReason(x.counts);
+                  return (
+                    <td key={x.key}>
+                      <div className={`hc ${cs.cls}${why ? " hc-w" : ""}`} aria-label={`${v.product} × ${x.name} ${cs.label}`}
+                        title={`${cellTitle(v.product, x.name, x.counts)}${why ? ` · 主要原因：${why}` : ""}`}>
+                        <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ) : <EmptyState title="能力视角还没有能力项">能力视角目录维护后这里按能力项展开；先看上面的统一控制域热力图。</EmptyState>}
+    </section>
+  );
+}
+
 export default function KbHealthOverview({ fill = false }) {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
@@ -388,6 +425,7 @@ export default function KbHealthOverview({ fill = false }) {
         <TrialLine t={trial} />
         {sideFail.trial && <LoadFail what="试写校准" onRetry={() => setRetry((n) => n + 1)} />}
       </section>
+      {d.views?.map((v) => <CapView key={v.product} v={v} />)}
       <div className="grid2">
         <DomainRadar d={d} />
         <ProductBars cells={d.cells} />

@@ -41,6 +41,12 @@ def tier(v) -> str:
     return AUTHORITY_ORDER[authority_rank(level_of(v))]
 
 
+def tier_of(*, ref_document: str, ref_code: str, source_type: str, layer: str) -> str:
+    """同 tier，按已取出的列算（列表接口只取列、不整行读版本时用，#1652）。"""
+    return AUTHORITY_ORDER[authority_rank(authority.infer_level(ref_document=ref_document or "", ref_code=ref_code or "",
+                                                                source_type=source_type or "", layer=layer or ""))]
+
+
 def currency_rank(v, today: date | None = None) -> int:
     """现行=0、即将实施=1（施行日期在今天之后）、已替代=2（条目下线或版本被替代）。"""
     if getattr(v.item, "retired", False) or v.status == "superseded" or v.candidate_result == "superseded":

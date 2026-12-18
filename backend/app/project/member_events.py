@@ -143,5 +143,23 @@ def work(db: Session, p: Project, username: str) -> dict[str, Any] | None:
                         "to_role": _role(e.to_role), "to_user": e.to_user, "actor": e.actor} for e in events]}
 
 
+def team(db: Session, p: Project) -> list[dict[str, Any]]:
+    """issue 1531（A231）：团队成员时间线，现有成员按加入先后在前，已离开（只有事件）的在后；since = 首条事件或加入时间。"""
+    rows = db.execute(select(User.username, ProjectMember.added_at).join(ProjectMember, ProjectMember.user_id == User.id)
+                      .where(ProjectMember.project_id == p.id).order_by(ProjectMember.added_at, User.username)).all()
+    added = {str(u): at for u, at in rows}
+    names = list(added) + [str(u) for u in db.scalars(
+        select(MemberEvent.username).where(MemberEvent.project_id == p.id).group_by(MemberEvent.username)
+        .order_by(func.min(MemberEvent.at))) if u not in added]
+    out = []
+    for u in names:
+        w = work(db, p, u)
+        if w is None:
+            continue
+        w["since"] = w["events"][0]["at"] if w["events"] else added.get(u)   # 加入时即记 join；早于 0109 的成员取加入时间
+        out.append(w)
+    return out
+
+
 def delete_for_project(db: Session, pid: int) -> int:
     return db.execute(delete(MemberEvent).where(MemberEvent.project_id == pid)).rowcount or 0
