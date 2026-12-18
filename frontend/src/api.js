@@ -58,6 +58,35 @@ export function dropShared() {
   shared.clear();
 }
 
+// 六期 A250（总成 2.7 做法 1，先显示、后刷新）：记下每个 GET 的上次响应（键 = 地址含参数）与 ETag。
+// 进页面先用 peek() 渲染，后台再取；再取带 If-None-Match，304 或内容未变时返回上次那份对象（同一引用，React 不重渲染）。
+// 只在内存里，退出登录清空（auth.jsx）；最多留 CACHE_MAX 条，先进先出
+const CACHE_MAX = 300;
+const lastGood = new Map();   // 地址 → { data, etag, text }
+
+export function peek(path) {
+  return lastGood.get(path)?.data;
+}
+
+export function clearCache() {
+  lastGood.clear();
+  shared.clear();
+}
+
+function remember(path, data, etag) {
+  const old = lastGood.get(path);
+  let text = "";
+  try { text = JSON.stringify(data); } catch { /* 不可序列化：不比对 */ }
+  if (old && text && old.text === text) {
+    if (etag) old.etag = etag;
+    return old.data;
+  }
+  lastGood.delete(path);
+  lastGood.set(path, { data, etag, text });
+  if (lastGood.size > CACHE_MAX) lastGood.delete(lastGood.keys().next().value);
+  return data;
+}
+
 const shareMs = (path) => (PROJECT_DATA.test(path) ? PROJECT_SHARE_MS : GET_SHARE_MS);
 const live = (path) => {
   const e = shared.get(path);
@@ -82,7 +111,7 @@ function follow(e, signal) {
   });
 }
 
-function request(path, options = {}) {
+export function request(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   if (method !== "GET" || Object.keys(options).some((k) => k !== "signal")) return send(path, options);
   let e = live(path);
@@ -144,6 +173,8 @@ async function send(path, options = {}) {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const prev = method === "GET" ? lastGood.get(path) : null;
+  if (prev?.etag) headers["If-None-Match"] = prev.etag;
   const outer = options.signal || scopeSignal;
   const ctl = new AbortController();
   let timedOut = false;
@@ -165,6 +196,7 @@ async function send(path, options = {}) {
     outer?.removeEventListener("abort", relay);
   }
   netState(res.status < 502 || res.status > 504);   // 网关 502～504：后端重启中，同样算连接中断
+  if (res.status === 304 && prev) return prev.data;   // A250：ETag 未变，用上次那份
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
@@ -172,7 +204,7 @@ async function send(path, options = {}) {
     }
     throw new ApiError(res.status, data?.detail ?? data);
   }
-  return data;
+  return method === "GET" ? remember(path, data, res.headers?.get?.("ETag") || "") : data;
 }
 
 // 上传文件并回报进度（五期 A23）：fetch 拿不到上传进度，改用 XMLHttpRequest；
