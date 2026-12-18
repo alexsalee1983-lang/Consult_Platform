@@ -6,8 +6,8 @@ import { access, canSee } from "./visibility.js";
 const see = (key) => (u) => canSee(u, key);
 
 export const KB_OPS_TABS = [
+  { to: "/kb/batches", label: "入库批次", show: see("kbBatches") },   // 采集批次也在这里；#1586 总成 v3.5 6.0：默认页签
   { to: "/kb/sources", label: "来源与采集", show: see("kbSources") },
-  { to: "/kb/batches", label: "入库批次", show: see("kbBatches") },   // 采集批次也在这里
   { to: "/kb/poison", label: "投毒处置", show: (u) => access(u, "kbPoison") === "edit" },
   { to: "/kb/poison", label: "报告疑似投毒", show: (u) => access(u, "kbPoison") === "report" },
   { to: "/kb/ops/metrics", label: "运营指标", show: see("kbMetrics") },   // 护栏抽检不通过率在这里
@@ -39,7 +39,9 @@ export const SYSTEM_PAGES = [
   { to: "/admin/users", label: "平台管理", show: see("platform") },
 ];
 
-export const systemPagesFor = (user) => tabsFor(SYSTEM_PAGES, user);
+// #1586：知识运营进第一个看得到的页签（知识管理员 = 入库批次；看不到批次的知识专家 = 来源与采集）
+export const kbOpsHome = (user) => tabsFor(KB_OPS_TABS, user)[0]?.to || "/kb/sources";
+export const systemPagesFor = (user) => tabsFor(SYSTEM_PAGES, user).map((p) => (p.label === "知识运营" ? { ...p, to: kbOpsHome(user) } : p));
 
 // 旧地址 /system 跳到该角色系统块的第一页；没有系统页的回首页
 export const systemHome = (user) => systemPagesFor(user)[0]?.to || "/";

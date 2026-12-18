@@ -231,6 +231,10 @@ def write_section(db: Session, user: User, project: Project, d: Deliverable, seq
     sources = parse_sources(db, project, body)
     # 五期 B30：逐段来源（与上一版逐字相同的段落沿用来源；inserted 是写稿助手插入的内容，只比对不存）
     sources["blocks"] = provenance.build(db, body, agent_code=agent_code, previous=current, inserted=inserted)
+    from . import kb_writable                      # 六期 #1586（总成 6.8 A3）：记写正文时本章的知识状态，变可写后提示重写（延迟导入免循环）
+    kb_now = kb_writable.chapter_status(db, project, d.code, seq)
+    if kb_now:
+        sources["kb_status"] = kb_now
     if structured is not None:                     # 四期 A34：结构化真源随本版本存（见 app/project/structured.py）
         sources = {**sources, "structured": structured}
     gone = evidence_svc.withdrawn_codes(db, project)
