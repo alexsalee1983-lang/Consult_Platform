@@ -86,7 +86,7 @@ def test_research_interview_complements_and_cross_checks_materials():
     assert "| 与资料 / 问卷关系（对内） |" in outline and "只填两种：**互补**" in outline and "**印证**" in outline
     assert "与资料 / 问卷关系" in outline[outline.index("客户版提纲"):]   # 客户版去掉该内部列
     assert "控制项分配表" in outline and "主责角色" in outline and "印证来源" in outline
-    points = _section(text, "## 模式 D：速记整理为要点（标准保护）")   # #1576 S1：纪要改要点，印证状态改证据状态
+    points = _section(text, "## 模式 F：速记整理为要点")   # #1576 S1：纪要改要点，印证状态改证据状态
     assert all(k in points for k in ("**有说法**", "**有证据**", "**证实**", "**矛盾**"))
     assert "- [ ] 每个问题都标了与资料 / 问卷的关系" in text
 
@@ -97,7 +97,7 @@ def test_research_interview_questionnaire_and_interview_complement_and_cross_che
     principles = _section(text, "# 原则")
     assert "问卷已答清" in principles and "互相校验" in principles
     assert "主责角色" in principles and "印证来源" in principles
-    d = _section(text, "## 模式 D：")
+    d = _section(text, "## 模式 F：")
     assert "问卷" in d and "待核" in d and "kind=判断" in d
     items = re.findall(r"^(\d)\. \*\*", d, re.M)
     assert items == sorted(items), items                                  # 要点输出编号有序
@@ -116,3 +116,46 @@ def test_roadmap_granularity_week_month_quarter(name, head):
     assert re.search(r"近 3 个月.{0,20}按周", body)
     assert re.search(r"3～12 个月.{0,10}按月", body)
     assert re.search(r"超过 12 个月.{0,10}按季度", body)
+
+
+def test_research_interview_follows_v31_survey_segment():
+    """六期 #1484（审视建议 3，负责人 12-15“同意所有。”）：调研包程序组装，Agent 只做 5 件事；调研助手不是 Agent。"""
+    text = (ROLES / "research-interview.md").read_text(encoding="utf-8")
+    assert "调研包由程序从产品基线组装" in text
+    assert "调研助手是现场离线页，不是 Agent，不调模型" in text
+    for head, keys in [
+        ("## 模式 A：部门分工矩阵建议", ("主责", "印证", "建议")),
+        ("## 模式 B：题目裁剪改写", ("封闭题", "开放题", "观察清单", "不超过 25 题")),
+        ("## 模式 C：访谈提纲", ("必问", "追问", "证据核对", "场末确认")),
+        ("## 模式 D：追问建议问法", ("与资料不一致", "建议问法", "程序")),
+        ("## 模式 E：统一导入归类", ("import.match", "问卷回填", "访谈", "观察", "低把握", "咨询协调")),
+        ("## 模式 F：速记整理为要点与事实整理", ("事实清单", "证实", "矛盾", "待核")),
+        ("## 模式 G：实时挂点", ("notes.anchor", "把握度")),
+    ]:
+        sec = _section(text, head)
+        missing = [k for k in keys if k not in sec]
+        assert not missing, (head, missing)
+    d = _section(text, "## 模式 D：追问建议问法")
+    assert all(k in d for k in ("自评低", "高分无证据", "部门间矛盾", "不清楚"))   # 其余四类写明由程序判
+    e = _section(text, "## 模式 E：统一导入归类")
+    assert "#1492" in e                                                      # 与 import.match 实现单互引
+
+
+def test_research_interview_has_no_banned_glossary_words():
+    """#1484：按 docs/术语表.md 全仓禁用旧词扫描调研访谈 md。"""
+    from tests.test_glossary import load_glossary
+
+    text = (ROLES / "research-interview.md").read_text(encoding="utf-8")
+    hits = [w for row in load_glossary() if row["scope"] == "全仓" for w in row["banned"] if w in text]
+    assert not hits, hits
+
+
+@pytest.mark.parametrize("cid, keys", [
+    ("SOC-G06", ("与资料不一致", "建议问法")),
+    ("SOC-G07", ("主责", "印证")),
+])
+def test_research_interview_survey_eval_cases(cid, keys):
+    """#1484：评测补追问“与资料不一致”与矩阵建议各一条。"""
+    case = _case("soc.yaml", cid)
+    assert case["agent"] == "research-interview" and case["kind"] == "golden"
+    assert all(any(re.search(p, k) for p in case["points"]) for k in keys)

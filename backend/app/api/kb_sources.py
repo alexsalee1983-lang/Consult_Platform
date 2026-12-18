@@ -6,7 +6,7 @@ PATCH /api/kb/sources/{code}             修改字段
 POST  /api/kb/sources/{code}/status      状态流转 {to, reason}；转正式只限知识管理员、不能是登记人
 GET   /api/kb/sources/{code}/events      状态变更记录
 GET   /api/kb/sources/confirm-queue      知识审批队列“来源确认”类（B25②，按主机分组）
-POST  /api/kb/sources/confirm-queue/decide  批量确认 / 不做 {gap_ids, decision, source?}；只限知识管理员
+POST  /api/kb/sources/confirm-queue/decide  批量确认 / 不做 / 转法务 {gap_ids, decision, source?}；只限知识管理员
 GET   /api/kb/sources/manual-queue       需人工下载的缺口（四期 B25）
 GET   /api/kb/sources/returns            最近采集回传批次（#978：批次哈希前缀、条数、核对结果）
 POST  /api/kb/sources/manual-queue/{gap_id}/upload  上传原件 multipart {file, title, url?}，后台核对后走自动核验发布

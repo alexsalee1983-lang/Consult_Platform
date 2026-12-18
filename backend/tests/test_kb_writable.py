@@ -157,3 +157,24 @@ def test_project_line_cell_pure():
     r["cells"]["OPS"]["chapters"]["blocked"] = 0
     assert kb_writable.focus_cell(r, "SOC") == "SOC:NET"                  # 没有不能写的章时取勉强可写最多的格
     assert kb_writable.focus_cell({"cells": {}}, "SOC") == "" and kb_writable.focus_cell(None, "SOC") == ""
+
+
+def test_kb_updated_after_chapter_turns_writable(monkeypatch):
+    """总成 6.8 A3：章节写正文时记下当时的知识状态；格子由“不能写 / 勉强”变“可写”后，工作台该章出“知识有更新”。"""
+    state = {"now": _result()}
+    monkeypatch.setattr(kb_writable, "_run", lambda db, p, eng=None: ("SOC", state["now"]))
+    code = _new_project()
+    member = create_user(("consultant",), {code: "member"})
+    with logged_in_client(app, member) as c:
+        c.put(f"{_base(code)}/outline", json={"titles": ["现状", "差距", "建议"]})
+        for i in (1, 2, 3):
+            assert c.put(f"{_base(code)}/sections/{i}", json={"body": f"第 {i} 章。[推断]"}).status_code == 201
+        secs = {s["seq"]: s for s in c.get(f"{_base(code)}/kb-writable").json()["sections"]}
+        assert not any(secs[i]["kb_updated"] for i in (1, 2, 3))      # 状态没变：不出
+        state["now"] = {**_result(), "chapter_list": [
+            {"chapter": f"SOC.D4.ch{i}", "title": "", "status": "writable", "slots": []} for i in (1, 2, 3)]}
+        secs = {s["seq"]: s for s in c.get(f"{_base(code)}/kb-writable").json()["sections"]}
+        assert [secs[i]["kb_updated"] for i in (1, 2, 3)] == [True, True, False]   # 原本可写的第 3 章不出
+        assert c.put(f"{_base(code)}/sections/1", json={"body": "第 1 章，按新知识重写。[推断]"}).status_code == 201
+        secs = {s["seq"]: s for s in c.get(f"{_base(code)}/kb-writable").json()["sections"]}
+        assert [secs[i]["kb_updated"] for i in (1, 2)] == [False, True]             # 重写过即消失

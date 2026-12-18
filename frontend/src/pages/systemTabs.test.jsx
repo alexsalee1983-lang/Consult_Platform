@@ -37,7 +37,7 @@ const labels = (tabs, r) => tabsFor(tabs, { roles: r }).map((t) => t.label);
 const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|运行与审计/;
 
 test("知识运营四页签：知识管理员看全四个，专家只有来源与采集、报告疑似投毒", () => {
-  expect(labels(KB_OPS_TABS, ["knowledge_admin"])).toEqual(["来源与采集", "入库批次", "投毒处置", "运营指标"]);
+  expect(labels(KB_OPS_TABS, ["knowledge_admin"])).toEqual(["入库批次", "来源与采集", "投毒处置", "运营指标"]);
   expect(labels(KB_OPS_TABS, ["knowledge_expert"])).toEqual(["来源与采集", "报告疑似投毒"]);
   expect(labels(KB_OPS_TABS, ["consultant"])).toEqual([]);
 });
@@ -64,7 +64,7 @@ test("系统块按角色直达，不再有运行与审计中转", () => {
   expect(sys(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）"]);   // A166；#1152 D38 删除记录改为审计日志页签
   expect(sys(["sys_admin"])).toEqual(["平台管理"]);
   expect(sys(["consultant"])).toEqual([]);
-  expect(systemHome({ roles: ["knowledge_admin"] })).toBe("/kb/sources");
+  expect(systemHome({ roles: ["knowledge_admin"] })).toBe("/kb/batches");
   expect(systemHome({ roles: ["sys_admin"] })).toBe("/admin/users");
   expect(systemHome({ roles: ["security_auditor"] })).toBe("/audit");
   expect(systemHome({ roles: ["consultant"] })).toBe("/");
@@ -73,7 +73,7 @@ test("系统块按角色直达，不再有运行与审计中转", () => {
 function Where() { return <div data-testid="at">{useLocation().pathname}</div>; }
 
 test("旧地址 /system 跳到该角色系统块第一页", async () => {
-  for (const [r, to] of [[["sys_admin"], "/admin/users"], [["knowledge_admin"], "/kb/sources"], [["consultant", "project_lead"], "/indicators"]]) {
+  for (const [r, to] of [[["sys_admin"], "/admin/users"], [["knowledge_admin"], "/kb/batches"], [["consultant", "project_lead"], "/indicators"]]) {
     roles = r;
     const c = await render(<Routes><Route path="/system" element={<SystemHub />} /><Route path="*" element={<Where />} /></Routes>, "/system");
     expect(c.querySelector("[data-testid=at]").textContent).toBe(to);
@@ -84,7 +84,7 @@ test("旧地址 /system 跳到该角色系统块第一页", async () => {
 test("页签条：当前页高亮，只有一个页签时不出页签条", async () => {
   let c = await render(<SysTabs tabs={KB_OPS_TABS} label="知识运营"><p>批次页</p></SysTabs>, "/kb/batches");
   const tabs = [...c.querySelectorAll('nav[aria-label="知识运营页签"] a')];
-  expect(tabs.map((a) => a.getAttribute("href"))).toEqual(["/kb/sources", "/kb/batches", "/kb/poison", "/kb/ops/metrics"]);
+  expect(tabs.map((a) => a.getAttribute("href"))).toEqual(["/kb/batches", "/kb/sources", "/kb/poison", "/kb/ops/metrics"]);
   expect(c.querySelector("a.on").textContent).toBe("入库批次");
   expect(c.textContent).toContain("批次页");
   act(() => root.unmount()); el.remove();
@@ -125,12 +125,22 @@ test("工作项1188 D27：运营指标补齐依据层可用率、需求已定义
   expect(q).toContain("专家一致率—");
   expect(q).toContain("口径待定");
   expect(c.querySelectorAll('[aria-label="质量指标"] svg.spark').length).toBe(2);
-  const r = c.querySelector('[aria-label="到期续期"]').textContent;
+  const r = c.querySelector('[aria-label="到期复核"]').textContent;
   expect(r).toContain("21/23");
   expect(r).toContain("到期 23 条");
   expect(r).toContain("出复核卡 2");
   expect(r).toContain("待处理 1 条");
   expect(BANNED.test(c.textContent)).toBe(false);
+});
+
+test("总成 6.7 走查 T4：运营指标标题改“到期：自动续期 N · 待复核 N”，取代“到期续期”", async () => {
+  stats = { published: 1, by_source: {}, renew: { days: 30, handled: 23, renewed: 21, flagged: 2, by_rule: 15, by_agent: 6, pending: 1 } };
+  overview = {};
+  const c = await render(<KbOpsMetrics />);
+  const sec = c.querySelector('[aria-label="到期复核"]');
+  expect(sec.querySelector("h2").textContent).toBe("到期：自动续期 21 · 待复核 2");
+  expect(sec.textContent).not.toContain("到期续期");
+  expect(sec.textContent).toContain("待复核");
 });
 
 test("D27 走势：快照各产品均值，缺数的产品不计", async () => {

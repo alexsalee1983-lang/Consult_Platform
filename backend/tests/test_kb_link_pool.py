@@ -385,3 +385,20 @@ def test_pool_summary_card_opens_low_confidence_card():
     assert link_pool.LOW_LINK == "/kb/card/low"
     import inspect
     assert "link=link_pool.LOW_LINK" in inspect.getsource(mt)
+
+
+def test_listing_card_carries_current_checkpoints_and_next_code_for_diff_view():
+    """总成 6.0 第 5 条：本体变更提议用差异视图（左现行检查点、右加上新检查点）——卡带现行检查点与新检查点编号。"""
+    from app.kb import controls
+
+    x = _codes()[-5]
+    with SessionLocal() as db:
+        controls.import_files(db)
+    for _ in range(3):
+        _flagged([(x, "中")])
+    with SessionLocal() as db:
+        card = next(c for c in link_pool.listing(db)["cards"] if c["control"] == x)
+        cps = card["checkpoints"]
+        assert all(set(p) == {"code", "objective"} for p in cps)
+        assert card["next_checkpoint"].startswith(f"{x}.p")
+        assert card["next_checkpoint"] not in {p["code"] for p in cps}

@@ -14,7 +14,7 @@ def _section(head: str) -> str:
 
 
 def test_s1_mode_d_points_not_minutes() -> None:
-    d = _section("## 模式 D：速记整理为要点（标准保护）")
+    d = _section("## 模式 F：速记整理为要点")
     assert all(k in d for k in ("现状事实", "证据线索", "疑似差距", "待追问·转其他部门", "敏感措辞"))
     assert "证实 / 推翻 / 部分 / 需补证" in d and "≤80 字" in d and "来源速记编号" in d
     assert "不再输出纪要正文" in d and "**客户诉求和痛点**" not in d
@@ -22,24 +22,24 @@ def test_s1_mode_d_points_not_minutes() -> None:
 
 
 def test_s2_cross_session_merge() -> None:
-    d = _section("## 模式 D：")
+    d = _section("## 模式 F：")
     assert "跨场次合并" in d and "证据状态取高" in d and "互相链接" in d and "不替客户选边" in d
 
 
 def test_s3_live_anchor() -> None:
-    f = _section("## 模式 F：实时挂点")
+    f = _section("## 模式 G：实时挂点")
     assert "notes.anchor" in f and "把握度" in f and "只出建议" in f
     assert "严格保护项目" in f and "离线" in f and "不调用" in f
 
 
 def test_s4_evidence_numbering_and_collect() -> None:
-    d = _section("## 模式 D：")
+    d = _section("## 模式 F：")
     assert "I-场次序号-要点序号" in d and "I-访谈序号" not in BODY
     assert "需补证" in d and "回收台账" in d and "**待补证据**" not in d
 
 
 def test_s5_sensitive_wording_to_stance() -> None:
-    d = _section("## 模式 D：")
+    d = _section("## 模式 F：")
     assert "项目口径" in d and "不进要点" in d and "敏感表态" not in BODY
 
 
@@ -56,5 +56,5 @@ def test_s7_checklist_on_points() -> None:
 
 
 def test_s8_strict_tier_no_shorthand_text() -> None:
-    d2 = _section("## 模式 D2：")
+    d2 = _section("## 模式 H：")
     assert "不收速记文字" in d2 and "题卡四键" in d2 and "去标识摘要卡回流" in d2

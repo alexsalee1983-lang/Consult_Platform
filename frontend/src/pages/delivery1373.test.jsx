@@ -39,19 +39,21 @@ const MANAGE = (path) => render(<Routes>{["docs", "plan"].map((s) => (
   <Route key={s} path={`/project/:code/${s}`} element={<DeliveryManagePage code="BANK-A" />} />))}</Routes>, path);
 const SETTINGS = (q) => render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, `/project/BANK-A/settings${q}`);
 
-const SCHED = { weeks: ["2027-01-04", "2027-01-11"], hours_limit: 4, note: "", rows: [],
-  depts: [{ dept: "科技部", contact: "赵工（虚拟）", cells: [{ hours: 2, what: "资料补交 2 份" }, { hours: 6, what: "预读 + 关口签字" }] },
-    { dept: "合规部", contact: "", cells: [{ hours: 0, what: "" }, { hours: 2, what: "预读" }] }],
-  suggestion: { text: "科技部第 7 周 6 小时，超过约定每周 4 小时。Agent 建议：资料补交提前到第 6 周。" },
-  prereads: [{ meeting: "中期汇报", date: "2027-01-14", rows: [
-    { dept: "科技部", read: "报告第 3、4 章（18 页）", decide: "确认出境数据口径", attend: "赵工必到" },
-    { dept: "合规部", read: "报告附录 B（4 页）", decide: "", attend: "可选" }] }] };
+// issue 1465：按后端真实字段（app/project/client_side.view）；编辑细节见 components/clientSide1465.test.jsx
+const SCHED = { limit: 4, depts: { weeks: ["2027-01-04", "2027-01-11"], this_week: "2027-01-04", rows: [
+  { dept: "科技部", over: true, cells: [{ hours: 2, over: false, items: [{ id: 1, label: "资料补交 2 份" }] },
+    { hours: 6, over: true, items: [{ id: 2, label: "预读" }, { id: 3, label: "关口签字" }] }] },
+  { dept: "合规部", over: false, cells: [{ hours: 0, over: false, items: [] }, { hours: 2, over: false, items: [{ id: 4, label: "预读" }] }] }] },
+  suggestions: [{ task_id: 1, to_week: "2027-01-04", text: "科技部第 7 周 6 小时，超过约定每周 4 小时。Agent 建议：资料补交提前到第 6 周。" }],
+  prereads: [{ meeting: "中期汇报", date: "2027-01-14", next: true, rows: [
+    { id: 1, dept: "科技部", material: "报告第 3、4 章（18 页）", minutes: 30, decision: "确认出境数据口径", attendees: "赵工必到", draft: false },
+    { id: 2, dept: "合规部", material: "报告附录 B（4 页）", minutes: 10, decision: "", attendees: "可选", draft: false }] }] };
 
 test("issue 1373 客户侧安排：部门 × 周小时热力，超约定每周 4 小时红框；按建议调整；会前预读说明", async () => {
   base();
   let applied = 0;
   stub.clientSchedule = async () => SCHED;
-  stub.applyClientSuggestion = async () => { applied += 1; return {}; };
+  stub.adoptClientSuggestion = async () => { applied += 1; return {}; };
   const c = await MANAGE("/project/BANK-A/plan?pn=cust");
   const cs = c.querySelector('[aria-label="客户侧安排"]');
   expect(cs.textContent).toContain("单位：小时");
@@ -59,28 +61,30 @@ test("issue 1373 客户侧安排：部门 × 周小时热力，超约定每周 4
   const t = cs.querySelector('table[aria-label="客户侧热力"]');
   expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["部门", "01-04 周", "01-11 周"]);
   const cells = [...t.querySelectorAll(".heat")];
-  expect(cells.map((x) => x.textContent)).toEqual(["2 · 资料补交 2 份", "6 · 预读 + 关口签字", "2 · 预读"]);
+  expect(cells.map((x) => x.textContent)).toEqual(["2 · 资料补交 2 份", "6 · 预读、关口签字", "2 · 预读"]);
   expect(cells.map((x) => x.classList.contains("over"))).toEqual([false, true, false]);
   expect(cells[1].className).toContain("h4");
   expect(t.querySelectorAll("tbody tr")[1].textContent).toContain("—");
+  expect(cs.querySelector('[aria-label="每周小时上限"]')).not.toBeNull();   // 项目经理（manage）有编辑入口
   await act(async () => [...cs.querySelectorAll("button")].find((b) => b.textContent === "按建议调整").click());
   await tick();
   expect(applied).toBe(1);
   expect(c.textContent).toContain("已按建议调整");
   const pre = c.querySelector('[aria-label="会前预读说明"]');
   expect(pre.textContent).toContain("中期汇报 01-14");
-  expect([...pre.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["部门", "要读什么", "会上要做的决定", "谁必须到"]);
+  expect([...pre.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["部门", "要读什么", "约几分钟", "会上要做的决定", "谁必须到", "操作"]);
   expect(pre.textContent).toContain("—（知悉）");
   expect(pre.textContent).toContain("平台不代发邮件");
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("issue 1373 客户侧安排：没有调整建议时不出“按建议调整”", async () => {
-  base();
-  stub.clientSchedule = async () => ({ ...SCHED, suggestion: null, prereads: [] });
+test("issue 1373 客户侧安排：没有调整建议时不出“按建议调整”；只读成员没有编辑入口", async () => {
+  base({ ...PROJECT, allowed_actions: [] });
+  stub.clientSchedule = async () => ({ ...SCHED, suggestions: [], prereads: [] });
   const c = await MANAGE("/project/BANK-A/plan?pn=cust");
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "按建议调整")).toBe(false);
   expect(c.querySelector('[aria-label="会前预读说明"]')).toBeNull();
+  expect(c.querySelector('[aria-label="每周小时上限"]')).toBeNull();
 });
 
 test("issue 1373 定制：数据档位条在页首，申请切换走变更（须客户书面同意）", async () => {

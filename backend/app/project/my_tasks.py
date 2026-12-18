@@ -453,6 +453,7 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
              batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
     if kind in CONTENT_KINDS and (dual := _dual_conflict(v)):     # 六期 G3：两家模型结论冲突 → 裁决卡，不并进批次卡
         t.ktype, t.act, t.batch = "裁决冲突", "去裁决", ""
+        t.link = f"/kb/card/arbitrate?ref={v.id}"                 # 总成 6.0 第 5 条：裁决视图，两家意见并排选一个 + 理由
         t.situation = f"两家模型审核结论冲突（{dual}），请裁决"
     return t
 
@@ -1091,9 +1092,9 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
         late_by.setdefault((p.id, r["meeting"]), []).append(r)
     for (pid, mid), rs in late_by.items():
         code = codes[pid]
-        kind = rs[0]["meeting_kind"]                          # A188（N-01）：落到这场会的“回收”页签；现场访谈回收是独立页 n2-back
-        page = "n2-back" if kind == "onsite" else meetings.page(kind)
-        tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/{page}?tab=back",
+        kind = rs[0]["meeting_kind"]                          # A188（N-01）：落到这场会的“回收”页签；现场回收在 n2-run?tab=collect
+        page, tab = ("n2-run", "collect") if kind == "onsite" else (meetings.page(kind), "back")   # issue 1595：回收并入现场调研
+        tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/{page}?tab={tab}",
                           title=f"会后回流 {len(rs)} 项逾期：" + "、".join(r["name"] for r in rs)[:60],
                           due=date.fromisoformat(rs[0]["due"]), urgent=True, late=True, impact=1.0,
                           situation="会后固定回流材料过了截止未回流",
