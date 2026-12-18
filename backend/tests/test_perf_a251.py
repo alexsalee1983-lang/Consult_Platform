@@ -115,10 +115,14 @@ def test_supply_skips_items_without_controls():
     from app.models import KbItem
 
     with SessionLocal() as db:
-        for i, ctl in enumerate(([], [], ["GB-T-22239.8.1.1"])):
-            db.add(KbItem(doc_id=f"L2-OPS-SOC-TPL-S{i:05d}", layer="L2", domain="OPS", product="SOC", doc_type="TPL",
-                          stage="S3", classification="internal", owner="perf", control_ids=ctl))
+        items = [KbItem(doc_id=f"L2-OPS-SOC-TPL-S{i:05d}", layer="L2", domain="OPS", product="SOC", doc_type="TPL",
+                        stage="S3", classification="internal", owner="perf", control_ids=ctl)
+                 for i, ctl in enumerate(([], [], ["GB-T-22239.8.1.1"]))]
+        db.add_all(items)
         db.commit()
+        empty_ids = {items[0].id, items[1].id}
+        with_ctl_id = items[2].id
+        db.expunge_all()
         loaded: list[int] = []
 
         def on_load(target, _ctx):
@@ -129,4 +133,6 @@ def test_supply_skips_items_without_controls():
             reconcile.supply_rows(db, date.today(), reconcile.load_rules())
         finally:
             event.remove(KbItem, "load", on_load)
-        assert len(loaded) == 1
+        # 全量测试库里别的用例留下的条目也会被读到，只核本用例造的三条
+        assert not empty_ids & set(loaded), loaded
+        assert with_ctl_id in loaded
