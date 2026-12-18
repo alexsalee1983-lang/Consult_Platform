@@ -67,6 +67,27 @@ export default function Disposal({ code, isManager }) {
           </tbody>
         </table>
       </div>
+      {(inv.statutory || []).length > 0 && (
+        <div className="col g4" aria-label="法定须保留底稿">
+          <span className="cap">法定须保留的底稿（{inv.statutory.length} 份，按清单单列，不随删除）</span>
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label="法定须保留底稿表">
+              <thead><tr><th>交付件</th><th>法规依据</th><th>标注人</th><th>处置方式</th></tr></thead>
+              <tbody>
+                {inv.statutory.map((d) => (
+                  <tr key={d.code}><td>{d.title}</td><td>{d.basis || "—"}</td><td>{d.by || "—"}</td><td><span className="u-chip c-a">{d.method}</span></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {inv.who && (
+        <ul className="lst sub" aria-label="谁能点">
+          <li>{inv.who.confirm}</li>
+          <li>{inv.who.final}</li>
+        </ul>
+      )}
       <div className="row g8">
         <span className={`u-chip ${chip[1]}`}>{chip[0]}</span>
         <span className="sub">删除需项目经理确认，完成后生成确认书交客户签收。</span>

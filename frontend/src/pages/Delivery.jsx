@@ -16,6 +16,7 @@ import RelLink from "../components/RelLink.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
 import Handover from "../components/Handover.jsx";
 import KeyPersons from "../components/KeyPersons.jsx";
+import TeamTimeline from "../components/TeamTimeline.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import { PackSamples } from "../components/TemplatePacks.jsx";
 import PmLine from "../components/PmLine.jsx";
@@ -343,6 +344,7 @@ export function DeliverySettingsPage({ code }) {
           {tab === "team" && (
             <>
               <div className="sub">团队成员在这里增减与转交，这里是项目主数据唯一维护处；驾驶舱只读并链到这里。有未完成任务的人先转交再移除。</div>
+              <TeamTimeline code={p.code} />
               <Members code={p.code} />
               <Handover code={p.code} />
               <KeyPersons code={p.code} />
