@@ -14,6 +14,7 @@ import RelLink from "./RelLink.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import Workbench from "./Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
+import { useFinal } from "../bench/useFinal.js";
 import PlanRoadmap from "./PlanRoadmap.jsx";
 import PolicyPack from "./PolicyPack.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
@@ -78,6 +79,7 @@ export default function SlidesPage({ code, seg }) {
   const c = SLIDES[seg];
   const navigate = useNavigate();
   const [msg, setMsg] = useState("");
+  const fin = useFinal(code, c?.from || "");   // issue 1606：定稿按审阅分级
   const [busy, setBusy] = useState(false);
   const [ver, setVer] = useState("mgmt");
   const [members, setMembers] = useState([]);
@@ -161,7 +163,8 @@ export default function SlidesPage({ code, seg }) {
       {msg && <div className="sub" role="status">{msg}</div>}
       <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render)} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
-        onExport={busy ? undefined : exportPpt} onFinal={() => navigate(deliv(code, c.from))}
+        level={fin.level} pending={fin.pending} projectCode={code}
+        onExport={busy ? undefined : exportPpt} onFinal={() => run(async () => { await fin.finalize(); navigate(deliv(code, c.from)); })}
         basisExtra={c.bench === "mid" ? <MidBasis code={code} /> : null} />
     </section>
   );
