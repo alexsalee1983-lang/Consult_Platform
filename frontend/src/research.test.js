@@ -1,8 +1,8 @@
 // 六期 v3.5 5.15（issue 1587）：现场调研三条界面的纯函数——标签、场次分段、矩阵五态、折叠、筛选、覆盖率关口
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CELL_LOOK, NOTE_TAGS, bestState, collapseInterview, coverageGate, domainOf, filterRows, hotkeyTag, pointSessionHref,
-  segmentsOf } from "./research.js";
+import { CELL_LOOK, KIND_BADGE, NOTE_TAGS, ONSITE_TABS, bestState, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
+  hotkeyTag, LEGACY_SEGS, legacyOnsite, pointSessionHref, segmentsOf } from "./research.js";
 
 test("访谈 5 标签按 1～5 键，与客户会标签不同（AC-p59-onsite-07、自检 10）", () => {
   assert.deepEqual(NOTE_TAGS.map((t) => t.name), ["现状事实", "证据线索", "疑似差距", "待追问·转其他部门", "敏感措辞"]);
@@ -67,4 +67,54 @@ test("80% 关口：已证实比例与未取证行都满足才算满足（AC-p59-
 
 test("要点回跳来源场次", () => {
   assert.equal(pointSessionHref("BANK-A", 7), "/project/BANK-A/n2-run?tab=sess&s=7");
+});
+
+// ---- issue 1595（A238）：现场调研页骨架与路由（总成 5.13.3、5.15；演示 v10 p59-onsite） ----
+test("现场调研三个页签 总览 · 场次 · 回收，默认场次", () => {
+  assert.deepEqual(ONSITE_TABS.map((t) => t[1]), ["总览", "场次", "回收"]);
+  assert.deepEqual(ONSITE_TABS.map((t) => t[0]), ["ov", "sess", "collect"]);
+});
+
+test("场次类型标识三种：访谈 / 观察 / 技术验证，各有色片", () => {
+  assert.deepEqual(Object.keys(KIND_BADGE), ["interview", "observe", "tech"]);
+  assert.deepEqual(Object.values(KIND_BADGE).map((b) => b.name), ["访谈", "观察", "技术验证"]);
+  assert.ok(Object.values(KIND_BADGE).every((b) => /^c-[a-z]$/.test(b.tone)));
+});
+
+const SS = [
+  { id: 1, seq: 1, day: "2026-12-15", dept: "信息科技部", kind: "interview" },
+  { id: 2, seq: 2, day: "2026-12-15", dept: "风险管理部", kind: "observe" },
+  { id: 3, seq: 3, day: "2026-12-16", dept: "信息科技部", kind: "tech" },
+  { id: 4, seq: 4, day: null, dept: "", kind: "interview" },
+];
+
+test("场次按日期分组：日期升序，未定日期排最后", () => {
+  const g = groupSessions(SS, "date");
+  assert.deepEqual(g.map((x) => x.label), ["12-15", "12-16", "未定日期"]);
+  assert.deepEqual(g[0].items.map((s) => s.id), [1, 2]);
+});
+
+test("场次按部门分组：首次出现顺序，未定部门排最后；类型筛选只留该类型", () => {
+  const g = groupSessions(SS, "dept");
+  assert.deepEqual(g.map((x) => x.label), ["信息科技部", "风险管理部", "未定部门"]);
+  assert.deepEqual(g[0].items.map((s) => s.id), [1, 3]);
+  assert.deepEqual(groupSessions(SS, "date", "tech").flatMap((x) => x.items.map((s) => s.id)), [3]);
+});
+
+test("旧路由并入现场调研：回收 → 回收页签，验证 → 场次（技术验证），旧现场页签 → 场次", () => {
+  assert.equal(legacyOnsite("BANK-A", "n2-back", ""), "/project/BANK-A/n2-run?tab=collect");
+  assert.equal(legacyOnsite("BANK-A", "n2-back", "?tab=follow"), "/project/BANK-A/n2-run?tab=collect");
+  assert.equal(legacyOnsite("BANK-A", "n2-verify", ""), "/project/BANK-A/n2-run?tab=sess&kind=tech");
+  assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=daily"), "/project/BANK-A/n2-run?tab=sess");
+  assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=survey"), "/project/BANK-A/n2-run?tab=sess&view=fill");
+  assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=ov"), null);
+  assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=sess&s=3"), null);
+});
+
+test("A237（总成 5.13）：演示旧锚点 p59-schedule / collect / tech / assistant 兼容跳转一个版本", () => {
+  assert.equal(legacyOnsite("BANK-A", "p59-schedule", ""), "/project/BANK-A/n2-prep?tab=cal");
+  assert.equal(legacyOnsite("BANK-A", "p59-collect", ""), "/project/BANK-A/n2-run?tab=collect");
+  assert.equal(legacyOnsite("BANK-A", "p59-tech", ""), "/project/BANK-A/n2-run?tab=sess&kind=tech");
+  assert.equal(legacyOnsite("BANK-A", "p59-assistant", ""), "/project/BANK-A/n2-run?tab=sess&view=fill");
+  assert.deepEqual([...LEGACY_SEGS].sort(), ["n2-back", "n2-verify", "p59-assistant", "p59-collect", "p59-schedule", "p59-tech"]);
 });

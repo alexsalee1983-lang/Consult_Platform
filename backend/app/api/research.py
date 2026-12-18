@@ -7,6 +7,8 @@ POST /api/projects/{code}/research/sessions/{mid}/start|end|cancel   开始 / �
 POST /api/projects/{code}/research/sessions/{mid}/notes              速记（5 个访谈专用标签）
 POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改挂点（checkpoint_by=user，rev 乐观锁）
 POST /api/projects/{code}/research/sessions/{mid}/marks              题卡四键 / 观察项四态
+GET  /api/projects/{code}/research/sessions/{mid}/brief              会前 ① 本部门问卷汇总切片：自评雷达对比、矛盾、不清楚、有证据缺资料、陪填题数（六期 A239）
+GET  /api/projects/{code}/research/sessions/{mid}/ledger             回收台账按本场部门过滤（资料 + 自评包，六期 A239）
 GET  /api/projects/{code}/research/sessions/{mid}/wrap               收尾一屏三块（不写）
 POST /api/projects/{code}/research/sessions/{mid}/wrap               完成收尾（一个事务；要点整理入后台任务）
 GET  /api/projects/{code}/research/points?session=&status=          收工确认视图（按检查点分组）
@@ -35,6 +37,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
+from ..project import dept_slice
 from ..project import research as svc
 
 router = APIRouter(prefix="/api/projects", tags=["research"], dependencies=[Depends(require_business)])
@@ -142,6 +145,16 @@ def create(code: str, body: SessionIn, user: User = Depends(current_user), db: S
 def session(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
     return svc.session_out(db, p, svc.get_session(db, p, mid), detail=True)
+
+
+@router.get(P + "/sessions/{mid}/brief")
+def session_brief(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    return dept_slice.brief(db, project_for_member(db, code, user), mid)
+
+
+@router.get(P + "/sessions/{mid}/ledger")
+def session_ledger(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    return dept_slice.ledger(db, project_for_member(db, code, user), mid)
 
 
 @router.post(P + "/sessions/{mid}/notes", status_code=201)

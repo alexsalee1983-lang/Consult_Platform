@@ -6,12 +6,12 @@
 const STD = [
   ["n0", "立项", [["p0-facts", "全景"], ["p0-contract", "合同"], ["p0-team", "团队"], ["p0-kb", "预检"]]],
   ["n1", "启动会", [["n1-mat", "材料"], ["n1-meet", "会议"]]],
-  ["n2", "调研", [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]],   // A237（总成 5.13，演示 v10）：调研段只留两项；回收、技术验证是 现场调研 的页签
+  ["n2", "现场访谈", [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]],   // 总成 5.13.1（issue 1595）：回收、技术验证并入现场调研
   ["n3", "中期汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n3-slides", "材料"], ["n3-meet", "会议"]]],
   ["n4", "方案评审", [["n4-plan", "方案与制度"], ["n4-slides", "材料"], ["n4-meet", "会议"]]],
   ["n5", "结项汇报", [["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
 ];
-const DEEP = [...STD];
+const DEEP = STD.map((n) => [...n]);   // 技术验证是现场调研的场次类型（5.13.3），左栏不再单列
 DEEP.splice(4, 0, ["n3m", "月度例会", [["mm", "例会"]]]);
 export const NODES = { standard: STD, deep: DEEP };   // 后端档位键 standard / deep（#1128）
 // 立项可选的咨询档位与对照条（#1128，总成 5.7 第 6 条：只说本档位做什么、不做什么；文案与 backend/app/project/depth.py 一致）
@@ -91,27 +91,10 @@ export function worst(lights) {
   return ls.reduce((w, l) => (ORD[l] > ORD[w] ? l : w), "ok");
 }
 
-// A237（总成 5.13，演示 v10 P59ALIAS）：调研段收成两项后，旧地址兼容跳转一个版本——[目标段, 页签]。
-// 技术验证只深度交付有：标准档落到 现场调研 时该页签不显示，回到默认页签
-export const STEP_ALIAS = {
-  "n2-back": ["n2-run", "collect"], "n2-verify": ["n2-run", "tech"],
-  "p59-schedule": ["n2-prep", "cal"], "p59-collect": ["n2-run", "collect"], "p59-tech": ["n2-run", "tech"], "p59-assistant": ["n2-run", "survey"],
-};
-// 旧地址 → 新的相对段（含查询，其余参数保留；旧回收页的页签改记到 sub）；不是旧地址返回空
-export function aliasTo(seg, search = "") {
-  const a = STEP_ALIAS[seg];
-  if (!a) return "";
-  const q = new URLSearchParams(search);
-  const old = q.get("tab");
-  q.set("tab", a[1]);
-  if (old && a[1] === "collect") q.set("sub", old);
-  return `${a[0]}?${q}`;
-}
-
 // 当前路径落在哪个节点（展开它）；交付件工作台算在“项目管理 › 交付件”
 export function locate(pathname, depth) {
   const seg = pathname.split("/")[3] || "";
-  const s = seg === "deliverables" ? "docs" : STEP_ALIAS[seg]?.[0] || seg;
+  const s = seg === "deliverables" ? "docs" : seg;
   const node = nodesOf(depth).find(([, , kids]) => kids.some(([k]) => k === s));
   return { seg: s, node: node?.[0] || "" };
 }

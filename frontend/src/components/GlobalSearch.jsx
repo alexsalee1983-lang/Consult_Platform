@@ -9,7 +9,6 @@ import { hasBusinessRole, useAuth } from "../auth.jsx";
 import { modulePages } from "../nav.js";
 import { delivTo } from "../cockpit/navTree.js";
 
-const EV_TAB = { document: "docs", interview: "obs", observation: "obs" };
 const pj = (code) => `/project/${encodeURIComponent(code)}`;
 
 // 后端结果 → 列表项（交付件进交付件页，证据进回收页对应页签，条目进知识全景的条目详情）
@@ -17,7 +16,7 @@ export function remoteHits(r) {
   if (!r) return [];
   return [
     ...r.deliverables.map((d) => ({ to: delivTo(d.project, d.code), label: `${d.project} · ${d.title}`, kind: "交付件" })),
-    ...r.evidences.map((e) => ({ to: `${pj(e.project)}/n2-run?tab=collect&sub=${EV_TAB[e.kind] || "docs"}`, label: `${e.project} · ${e.code} ${e.title}`, kind: "证据" })),
+    ...r.evidences.map((e) => ({ to: `${pj(e.project)}/n2-run?tab=collect`, label: `${e.project} · ${e.code} ${e.title}`, kind: "证据" })),
     ...r.kb_items.map((k) => ({ to: `/kb/panorama?item=${encodeURIComponent(k.doc_id)}`, label: `${k.doc_id} ${k.title}`, kind: "条目" })),
   ];
 }

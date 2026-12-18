@@ -74,8 +74,7 @@ test("#锚点：目标区块晚渲染也能滚到；无 hash 不滚；hash 解�
   expect(anchorId("#%E5%AE%A2%E6%88%B7")).toBe("客户");
 });
 
-test("面包屑：深度档专有段（月度例会）显示节点名，不回落成驾驶舱；A237 技术验证是现场调研页签", () => {
-  expect(crumbs("/project/BANK-A/n2-run").at(-1)).toEqual({ label: "调研 › 现场调研", to: "/project/BANK-A/n2-run" });
+test("面包屑：深度档专有段（月度例会）显示节点名，不回落成驾驶舱（验证 issue 1595 并入现场调研场次类型）", () => {
   expect(crumbs("/project/BANK-A/mm").at(-1)).toEqual({ label: "月度例会 › 例会", to: "/project/BANK-A/mm" });
 });
 

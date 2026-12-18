@@ -42,6 +42,7 @@ import { delivTo } from "../cockpit/navTree.js";
 import { useDoneBack } from "../components/FromBack.jsx";
 import { fromOf } from "../fromBack.js";
 import { fmtTime } from "../localDate.js";
+import StatutoryHold from "../components/StatutoryHold.jsx";   // issue 1465
 
 // 总成 6.8 A3：“知识有更新 · 重写本章”给写稿助手的要求
 const KB_REWRITE_PROMPT = "本章用到的知识已补齐为可写，请按更新后的知识重写本章，保留来源标注，不臆造事实。";
@@ -740,6 +741,7 @@ export default function Deliverable({ code, dcode }) {
               {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
               {(dcode === "D5" || dcode === "D7") && <PlanRoadmap code={code} tick={`${so.status}-${d.revision}`} />}
               <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
+              <StatutoryHold code={code} dcode={dcode} d={d} isManager={isManager} onChanged={load} />
               {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
             </div>
           </details>

@@ -2,7 +2,7 @@
 // 差距判定的唯一输入：问卷、访谈、观察、资料 → 事实。左栏按控制域分大纲，中间事实表（F 编号、来源引用、置信、改 / 确认 / 标缺证），
 // 右栏审阅 / 依据 / 版本三页签。待你确认清零后提交“确认并开始判定”进 报告 › 判定例外（程序自动初判）；缺证不挡提交，报告写缺证说明。
 // #1186 补齐 54-v4：工作台外壳（版本、导入离线修改、导入客户批注、导出——D3 客户确认版 Excel），条件清单，
-// 改事实回写（被报告引用的章标“需更新”，差距判定现算），标缺证进 现场调研 › 回收，v1 已确认 / 新证据到后 v1.1 重新定稿。
+// 改事实回写（被报告引用的章标“需更新”，差距判定现算），标缺证进 现场访谈 › 回收，v1 已确认 / 新证据到后 v1.1 重新定稿。
 // 专家判断台在 报告 › 判定例外，方案取舍在 方案与制度 › 目标方案。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -163,7 +163,7 @@ export function FactsPage({ code }) {
         {(f.fact_status === "pending" || f.fact_status === "evidence") &&
           <button type="button" className="u-btn sm" disabled={busy || !who} onClick={() => run(() => api.confirmSurveyFact(p.code, f.id, who))}>确认</button>}
         {f.fact_status === "pending" &&
-          <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(p.code, f.id), () => `${fno(f)} 已标缺证，进 现场调研 › 回收`)}>标缺证</button>}
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(p.code, f.id), () => `${fno(f)} 已标缺证，进 现场访谈 › 回收`)}>标缺证</button>}
         {locked.has(f.qid) ? <span className="u-chip c-n">客户已确认 · 只读</span>
           : f.options?.length > 0 && <button type="button" className="u-btn sm" disabled={busy} onClick={() => setEdit({ id: f.id, value: f.value })}>改</button>}
       </span>
@@ -346,8 +346,7 @@ export function FactsPage({ code }) {
       </div>
       <div className="row mt8">
         <RelLink to={`${b}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
-        <RelLink to={`${b}/n2-run?tab=collect&sub=docs`}>现场调研 › 回收（缺证来源）</RelLink>
-        <RelLink to={`${b}/n2-run?tab=collect&sub=follow`}>现场调研 › 回收 › 访谈后待确认</RelLink>
+        <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（缺证来源、访谈后待确认）</RelLink>
       </div>
     </>
   );

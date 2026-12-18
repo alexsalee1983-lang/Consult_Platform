@@ -28,7 +28,7 @@ from . import customizations, depth, freeze, meeting_returns, meetings, my_tasks
 STD: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("n0", "立项", [("p0-contract", "合同"), ("p0-team", "团队"), ("p0-kb", "预检")]),
     ("n1", "启动会", [("n1-mat", "材料"), ("n1-meet", "会议")]),
-    ("n2", "调研", [("n2-prep", "调研准备"), ("n2-run", "现场调研")]),   # A237（总成 5.13）：回收、技术验证是现场调研的页签
+    ("n2", "现场访谈", [("n2-prep", "调研准备"), ("n2-run", "现场调研")]),   # A237（总成 5.13）：回收、技术验证是现场调研的页签
     ("n3", "中期汇报", [("n3-facts", "事实"), ("n3-report", "报告"), ("n3-slides", "材料"), ("n3-meet", "会议")]),
     ("n4", "方案评审", [("n4-plan", "方案与制度"), ("n4-slides", "材料"), ("n4-meet", "会议")]),
     ("n5", "结项汇报", [("n5-slides", "材料"), ("n5-meet", "会议"), ("n5-close", "收尾")]),

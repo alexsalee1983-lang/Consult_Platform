@@ -76,7 +76,7 @@ test("访谈准备（issue 1528 第 7 条，v7 调研准备）：工作台外壳
   stub.interviewExport = vi.fn(async () => ({ name: "BANK-A-访谈计划与提纲.docx" }));
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
   expect(c.querySelector("h1").textContent).toContain("访谈准备");
-  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["信息源地图", "问卷", "访谈提纲", "观察清单", "发放"]);
+  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["信息源地图", "问卷", "访谈提纲", "观察清单", "日程", "发放"]);
   expect(tab(c, "问卷").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="本次离线包"]')).toBeNull();
   await click(tab(c, "发放"));
@@ -171,10 +171,10 @@ test("提纲与日程页签各只显示访谈计划的一面，不再套一层�
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=outline");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeTruthy();
   expect(c.textContent).not.toContain("自动排");
-  await click(tab(c, "信息源地图"));
+  await click(tab(c, "日程"));
   expect(c.textContent).toContain("自动排");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeNull();
-  expect(tabs(c)).toHaveLength(5);
+  expect(tabs(c)).toHaveLength(6);
 });
 
 test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上次导出版本、现场模式三选、禁拍照", async () => {
@@ -210,4 +210,83 @@ test("导出离线包：下载访谈计划与提纲（含各场现场要看）�
   await click([...c.querySelectorAll("button")].find((b) => b.textContent === "导出离线包"));
   expect(stub.interviewExport).toHaveBeenCalledWith("BANK-A");
   expect(c.textContent).toContain("已导出 BANK-A-访谈计划与提纲.docx");
+});
+
+// A242（总成 v3.5 5.13.2，v10 p59-survey-prep cal / dist）
+const SAVED = { rev: 4, status: "sent", status_name: "已发客户确认", sent_at: "2026-12-07T02:00:00", confirmed_at: null, review: null,
+  sessions: [
+    { name: "王一", role: "科技部负责人", date: "2026-12-14", start: "09:30", end: "10:30" },
+    { name: "李二", role: "科技部运维岗", date: "2026-12-14", start: "14:00", end: "15:00" },
+    { name: "赵三", role: "风险部负责人", date: "2026-12-15", start: "09:30", end: "10:30" },
+  ] };
+const PACKS = [
+  { code: "SE-1", pack: "P1", version: 1, respondent_role: "科技部", questions: 20, due_date: "2026-12-11", status: "imported", sent_at: "2026-12-04T01:00:00" },
+  { code: "SE-2", pack: "P1", version: 2, respondent_role: "风险部", questions: 18, due_date: "2026-12-19", status: "sent", sent_at: "2026-12-12T01:00:00" },
+  { code: "SE-0", pack: "P1", version: 1, respondent_role: "风险部", questions: 18, due_date: "2026-12-11", status: "superseded", sent_at: null },
+];
+const DEPTS = { departments: [
+  { name: "科技部", contact: "接口人甲", active: true, note: "" },
+  { name: "风险部", contact: "接口人乙", active: true, note: "" },
+  { name: "法律合规部", contact: "", active: true, note: "" },
+  { name: "旧部门", contact: "", active: false, note: "停用" },
+] };
+
+test("A242 日程页签：原日程页搬入，?tab=cal 直达；日程版本读保存记录；延期分段内 / 出段 / 超合同", async () => {
+  base();
+  stub.interviewSaved = async () => SAVED;
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
+  expect(tab(c, "日程").getAttribute("aria-selected")).toBe("true");
+  const v = c.querySelector('[aria-label="日程版本"]').textContent;
+  expect(v).toContain("日程 v4");
+  expect(v).toContain("已发客户确认");
+  expect(c.textContent).toContain("自动排");
+  const d = c.querySelector('[aria-label="延期怎么办"]');
+  for (const t of ["段内", "出段", "超合同"]) expect(d.textContent).toContain(t);
+  expect([...d.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/project/BANK-A/plan", "/project/BANK-A/change"]));
+});
+
+test("A242 老链接 ?tab=sched 与 v10 锚点 ?tab=dist 分别直达日程、发放", async () => {
+  base();
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=sched");
+  expect(tab(c, "日程").getAttribute("aria-selected")).toBe("true");
+});
+
+test("A242 日程页签：还没保存过日程时版本写“未保存”，信息源地图页签不再带日程", async () => {
+  base();
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
+  expect(c.querySelector('[aria-label="日程版本"]').textContent).toContain("未保存");
+  await click(tab(c, "信息源地图"));
+  expect(c.textContent).not.toContain("自动排");
+});
+
+test("A242 发放页签：三渠道计数、发放表按部门（接口人读全景）、部门卡，流水线终点链到回收", async () => {
+  base();
+  stub.interviewSaved = async () => SAVED;
+  stub.selfevalPacks = async () => PACKS;
+  stub.sourceMap = async () => DEPTS;
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  expect(tab(c, "发放").getAttribute("aria-selected")).toBe("true");
+  const pipe = c.querySelector('[aria-label="发放流水线"]');
+  expect(pipe.textContent).toContain("来源");
+  expect(pipe.textContent).toContain("邮件发问卷 2 份");
+  expect(pipe.textContent).toContain("已回 1");
+  expect(pipe.textContent).toContain("现场访谈 3 场");
+  expect(pipe.textContent).toContain("现场观察 2 项");
+  expect(pipe.querySelector('a[href="/project/BANK-A/n2-run?tab=collect"]').textContent).toContain("去回收");
+  const rows = [...c.querySelectorAll('[aria-label="发放表"] tbody tr')].map((r) => r.textContent);
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toContain("科技部");
+  expect(rows[0]).toContain("接口人甲");
+  expect(rows[0]).toContain("问卷 v1 · 20 题");
+  expect(rows[0]).toContain("12-11");
+  expect(rows[0]).toContain("已导入");
+  expect(rows[0]).toContain("访谈 2 场");
+  expect(rows[1]).toContain("问卷 v2 · 18 题");
+  expect(rows[1]).toContain("已发出");
+  expect(rows[2]).toContain("法律合规部");
+  expect(rows[2]).toContain("未登记");
+  expect(rows[2]).toContain("未生成");
+  const cards = [...c.querySelectorAll('[aria-label^="部门卡 "]')];
+  expect(cards.map((x) => x.getAttribute("aria-label"))).toEqual(["部门卡 科技部", "部门卡 风险部", "部门卡 法律合规部"]);
+  expect(c.querySelector('[aria-label="本次离线包"]')).toBeTruthy();
 });

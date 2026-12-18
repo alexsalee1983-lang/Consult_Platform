@@ -59,7 +59,7 @@ def why_blocked(db: Session, user: User, project: Project, dcode: str = "") -> d
     other = []
     refusal = intake.data_refusal(db, project)
     if refusal:
-        other.append(_item("导入客户资料", f"{base}/n2-run?tab=collect&sub=docs", [("data_refusal", refusal)]))
+        other.append(_item("导入客户资料", f"{base}/n2-run?tab=collect", [("data_refusal", refusal)]))
     missing = intake.gate1_missing(db, project)
     if missing:
         other.append(_item("关口 1（启动）推进", base,
@@ -165,7 +165,7 @@ def gaps(db: Session, project: Project, chapter: str = "", dcode: str = "") -> d
                               "question": f"在“{ch['title']}”这一章，关于“{title}”：你做过的同类项目通常怎么做？"
                                           "踩过什么坑、客户常提什么异议、你会怎么应答？（不要说客户名称和机密信息）"})
     return {"project": project.code, "product": product, "tier": project.tier,
-            "client": {"who": WHO["client"], "items": client, "link": f"{base}/n2-run?tab=collect&sub=docs"},
+            "client": {"who": WHO["client"], "items": client, "link": f"{base}/n2-run?tab=collect"},
             "consultant": {"who": WHO["consultant"], "items": consultant},
             "agent": {"who": WHO["agent"], "count": auto,
                       "note": f"另有 {auto} 项法规标准缺口由 Agent 自动采集中，不需要你做" if auto else ""},

@@ -145,7 +145,7 @@ def test_a237_survey_segment_two_items():
     """A237（总成 5.13）：调研段只留 调研准备、现场调研，与前端 navTree 一致；旧回收、验证地址的卡算到现场调研。"""
     for d in ("standard", "deep"):
         n2 = next(n for n in node_states.NODES[d] if n[0] == "n2")
-        assert n2[1:] == ("调研", [("n2-prep", "调研准备"), ("n2-run", "现场调研")])
+        assert n2[1:] == ("现场访谈", [("n2-prep", "调研准备"), ("n2-run", "现场调研")])
     f = node_states.seg_of_link
     assert f("/project/BANK-A/n2-back?tab=docs", "BANK-A") == "n2-run"
     assert f("/project/BANK-A/n2-verify", "BANK-A") == "n2-run"

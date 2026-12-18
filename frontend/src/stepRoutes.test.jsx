@@ -9,7 +9,7 @@ const page = (name) => ({ code, seg }) => <p data-page={name}>{name}:{code}{seg 
 vi.mock("./pages/FactsPage.jsx", () => ({ FactsPage: page("FactsPage") }));
 vi.mock("./pages/PrepPage.jsx", () => ({ PrepPage: page("PrepPage") }));
 vi.mock("./pages/ProjectPages.jsx", async (orig) => ({ ...(await orig()), MeetingPage: page("MeetingPage"), StepPending: page("StepPending") }));
-const { StepRoute } = await import("./App.jsx");
+const { StepRoute, STEP_SEGS } = await import("./App.jsx");
 const { mount, unmount } = await import("./testUtils.jsx");
 afterEach(unmount);
 
@@ -38,7 +38,7 @@ test("没有页面的工序子项显示待上线", async () => {
   expect(await landing("zz-none")).toBe("StepPending:BANK-A");
 });
 
-// A237（总成 5.13）：调研段收成两项，旧地址兼容跳转一个版本，查询参数保留
+// A237（总成 5.13）：调研段收成两项，旧地址与演示旧锚点兼容跳转一个版本（且要在左栏路由表里，否则落 404）
 function Where() {
   const l = useLocation();
   return <p data-page="where">{l.pathname}{l.search}</p>;
@@ -52,11 +52,16 @@ async function jump(old) {
 }
 
 test("A237：旧回收、验证地址与演示旧锚点跳到 调研准备 / 现场调研 的页签", async () => {
-  expect(await jump("n2-back?tab=follow")).toBe("/project/BANK-A/n2-run?tab=collect&sub=follow");
+  for (const seg of ["n2-back", "n2-verify", "p59-schedule", "p59-collect", "p59-tech", "p59-assistant"]) expect(STEP_SEGS).toContain(seg);
+  expect(await jump("n2-back?tab=follow")).toBe("/project/BANK-A/n2-run?tab=collect");
   unmount();
-  expect(await jump("n2-verify")).toBe("/project/BANK-A/n2-run?tab=tech");
+  expect(await jump("n2-verify")).toBe("/project/BANK-A/n2-run?tab=sess&kind=tech");
   unmount();
   expect(await jump("p59-schedule")).toBe("/project/BANK-A/n2-prep?tab=cal");
   unmount();
-  expect(await jump("p59-assistant")).toBe("/project/BANK-A/n2-run?tab=survey");
+  expect(await jump("p59-collect")).toBe("/project/BANK-A/n2-run?tab=collect");
+  unmount();
+  expect(await jump("p59-tech")).toBe("/project/BANK-A/n2-run?tab=sess&kind=tech");
+  unmount();
+  expect(await jump("p59-assistant")).toBe("/project/BANK-A/n2-run?tab=sess&view=fill");
 });

@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { aliasTo, CLOSE_STEPS, delivStep, delivTo, DM_TABS, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, STEP_ALIAS, worst } from "./navTree.js";
+import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, worst } from "./navTree.js";
 
 const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
 
-test("工序树：标准档 6 节点 18 子项（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会与验证", () => {
+test("工序树：标准档 6 节点 18 子项（issue 1595：调研段只剩 调研准备 / 现场调研）（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会（技术验证改为现场调研的场次类型）", () => {
   const std = NODES.standard;
-  assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "调研", "中期汇报", "方案评审", "结项汇报"]);
+  assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = std.flatMap((n) => n[2]);
   assert.equal(kids.length, 18);
+  assert.deepEqual(std[2][2], [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]);
   assert.deepEqual(std[0][2].map((k) => k[1]), ["全景", "合同", "团队", "预检"]);   // 工序 v2 6.1：立项 · 项目全景
   assert.ok(kids.every(([, name]) => [...name].length <= 5));
   assert.equal(kids.find(([k]) => k === "n4-plan")[1], "方案与制度");
   assert.equal(new Set(kids.map((k) => k[0])).size, kids.length);
   assert.deepEqual(Object.keys(NODES), ["standard", "deep"]);   // A193：轻量档不做（#1228 Q2），lite / std 键已删
   assert.ok(NODES.deep.some((n) => n[1] === "月度例会"));
-  for (const d of ["standard", "deep"]) assert.deepEqual(nodesOf(d)[2][2], [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]);   // A237（总成 5.13）：调研段只留两项，深度也不另列验证
+  assert.deepEqual(NODES.deep[2][2].map((k) => k[1]), ["调研准备", "现场调研"]);
   assert.equal(nodesOf(undefined), NODES.standard);
   assert.equal(nodesOf("lite"), NODES.standard);
   assert.deepEqual(MANAGE.map((m) => m[1]), ["交付管理", "交付设置"]);   // 示意 54 v4：项目管理只两项
@@ -90,20 +91,4 @@ test("工作项 1236：独立交付件页下线，交付件工作台在所属工
   assert.equal(delivTo("BANK-A", "D2"), "/project/BANK-A/n2-prep?d=D2");
   assert.equal(delivTo("BANK-A", "D4"), "/project/BANK-A/n3-report?tab=wb");
   assert.equal(delivTo("GRID B", "X9"), "/project/GRID%20B/docs?d=X9");
-});
-
-test("A237（总成 5.13）：调研段旧地址兼容跳转一个版本——回收、验证与演示旧锚点落到 调研准备 / 现场调研 的页签", () => {
-  assert.deepEqual(Object.keys(STEP_ALIAS).sort(), ["n2-back", "n2-verify", "p59-assistant", "p59-collect", "p59-schedule", "p59-tech"]);
-  assert.equal(aliasTo("n2-back"), "n2-run?tab=collect");
-  assert.equal(aliasTo("n2-back", "?tab=follow"), "n2-run?tab=collect&sub=follow");   // 旧回收页签改记到 sub
-  assert.equal(aliasTo("n2-verify", "d=D3"), "n2-run?d=D3&tab=tech");
-  assert.equal(aliasTo("p59-schedule"), "n2-prep?tab=cal");
-  assert.equal(aliasTo("p59-collect"), "n2-run?tab=collect");
-  assert.equal(aliasTo("p59-tech"), "n2-run?tab=tech");
-  assert.equal(aliasTo("p59-assistant"), "n2-run?tab=survey");
-  assert.equal(aliasTo("n2-run"), "");
-  assert.deepEqual(locate("/project/BANK-A/n2-back"), { seg: "n2-run", node: "n2" });
-  const all = Object.values(NODES).flatMap((ns) => ns.flatMap((n) => n[2].map((k) => k[0])));
-  for (const k of Object.keys(STEP_ALIAS)) assert.ok(!all.includes(k), `${k} 不再出现在左栏`);
-  assert.equal(stepName("n2-run"), "调研 › 现场调研");
 });

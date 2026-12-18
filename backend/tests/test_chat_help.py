@@ -108,6 +108,6 @@ def test_open_deletion_links_to_projects_deletions_tab(monkeypatch):
         item = next(x for x in out["other"] if x["reasons"][0]["kind"] == "deletion_open")
         assert item["link"] == "/projects?tab=deletions"
         refusal = next(x for x in out["other"] if x["reasons"][0]["kind"] == "data_refusal")
-        assert refusal["link"] == f"/project/{code}/n2-run?tab=collect&sub=docs"
+        assert refusal["link"] == f"/project/{code}/n2-run?tab=collect"
     finally:
         c.close()
