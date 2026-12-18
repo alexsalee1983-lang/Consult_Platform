@@ -292,6 +292,10 @@ MATRIX = [
     # 答案池（四期 E3①）：成员看池子和抽检队列 200；不存在的事实 404；GRID-B 非成员 404
     (("GET", "/api/projects/BANK-A/survey/pool", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/spot-checks", None), (200, 404, 403, 403, 403)),
+    # 现场调研场次会前切片与台账切片（六期 A239）：成员查不存在的场次 404；GRID-B 非成员 404
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/brief", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/ledger", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/research/sessions/1/brief", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),   # 五期 A60
     (("POST", "/api/projects/BANK-A/survey/facts/999999/revise", {"value": "A", "confirmed_role": "负责人"}),
@@ -621,6 +625,9 @@ MATRIX = [
     # 关口 0（#1502）：成员可看，放行只给项目经理（非经理成员 403 在 test_gate0 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gate0", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gate0/release", None), (404, 404, 403, 403, 403)),
+    # 本体版本锁定（#1584）：成员可看，升级 / 保持只给项目经理（非经理成员 403 在 test_ontology_lock 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/ontology-lock", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/ontology-lock/decide", {"choice": "keep"}), (404, 404, 403, 403, 403)),
     # 统一三关口与合同映射（#1503）：成员可看，放行与改映射只给项目经理（非经理成员 403 在 test_gates 里测），非成员 404
     (("GET", "/api/projects/BANK-A/gates", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/gates", None), (404, 404, 403, 403, 403)),

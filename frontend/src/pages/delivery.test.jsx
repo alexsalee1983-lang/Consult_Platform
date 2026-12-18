@@ -385,7 +385,7 @@ test("issue 1229 交付件 › 资料台账：只查不干活，清单项 / 提�
   expect(t.textContent).toContain("逾期 · 约定 2027-01-05");
   expect(c.querySelector('table[aria-label="交付件总表"]')).toBeNull();
   const hrefs = [...c.querySelectorAll('[aria-label="相关"] a')].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/project/BANK-A/n2-back", "/project/BANK-A/p0-contract", "/project/BANK-A/n1-meet",
+  expect(hrefs).toEqual(["/project/BANK-A/n2-run?tab=collect", "/project/BANK-A/p0-contract", "/project/BANK-A/n1-meet",
     "/project/BANK-A/settings?tab=team", "/project/BANK-A/settings?tab=custom"]);
 });
 
