@@ -72,3 +72,35 @@ test("已签件没有依据变化：不出勘误卡", async () => {
   const c = await render(<ErrataCard code="BANK-A" dcode="D4" sections={SECS.slice(0, 1)} revision={1} onPick={() => {}} />);
   expect(c.querySelector('[aria-label="勘误卡"]')).toBeNull();
 });
+
+// ---- #1586（总成 6.7 项目侧）：在办章节勘误卡 ----
+const { BasisErrataCard, affectedParagraphs, chapterBasis, withKeepNote, rewritePrompt } = await import("./BasisChanged.jsx");
+const ROW = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已被替代", new: "某办法（2031 修订）" };
+const BODY = "现状说明。\n\n按要求应集中分析 [L3-X-001]。\n\n整改建议另述。";
+
+test("受影响段落只取提到该依据的段，保留并注明加在段末", () => {
+  expect(chapterBasis(SECS, 3).map((u) => u.doc_id)).toEqual(["L4-BASIS-1", "L4-BASIS-2"]);
+  expect(chapterBasis(SECS, 4)).toEqual([]);
+  const ps = affectedParagraphs(BODY, ROW);
+  expect(ps.map((p) => p.text)).toEqual(["按要求应集中分析 [L3-X-001]。"]);
+  expect(BODY.slice(ps[0].from, ps[0].to)).toBe(ps[0].text);
+  const kept = withKeepNote(BODY, ps[0], ROW);
+  expect(kept).toContain("[L3-X-001]。（注：所引依据 L4-REG-009 已被替代 → 某办法（2031 修订），经核对本段表述仍适用。）\n\n整改建议另述。");
+  expect(rewritePrompt(ROW)).toContain("请按新版改写本段");
+});
+
+test("勘误卡显示旧条款 → 新条款与受影响段落，按钮带回段落", async () => {
+  const onRewrite = vi.fn(), onKeep = vi.fn();
+  const c = await render(<BasisErrataCard rows={[ROW, { doc_id: "L4-B", ref: "L4-B", change: "basis", old: "某标准 2019", new: "" }]}
+    body={BODY} onRewrite={onRewrite} onKeep={onKeep} onClose={() => {}} />);
+  expect(c.textContent).toContain("L4-REG-009 已被替代");
+  expect(c.textContent).toContain("某办法（2031 修订）");
+  expect(c.textContent).toContain("受影响段落：按要求应集中分析");
+  expect(c.textContent).toContain("正文未直接写该依据，影响本章整体");
+  await act(async () => btn(c, "按新版重写本段").click());
+  expect(onRewrite.mock.calls[0][0].text).toBe("按要求应集中分析 [L3-X-001]。");
+  await act(async () => btn(c, "按新版重写本章").click());
+  expect(onRewrite.mock.calls[1][0]).toBe(null);
+  await act(async () => btn(c, "保留并注明").click());
+  expect(onKeep.mock.calls[0][1]).toBe(ROW);
+});

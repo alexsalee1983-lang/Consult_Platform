@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { statusLabel, CATEGORIES, STEPS, ACTIONS, ROOT_CAUSES, LEVELS, validateEvent, eventPayload, nextStep, dueText,
-  rollbackVersions, versionLabel } from "./qualityIncidents.js";
+  rollbackVersions, versionLabel, impactHref } from "./qualityIncidents.js";
 
 test("清单与后端一致", () => {
   assert.deepEqual(Object.keys(CATEGORIES), ["fabricated_citation", "repealed_basis", "fact_mismatch",
@@ -74,4 +74,10 @@ test("可回滚版本排除在用版本（有指针时在用的是指针版本�
     "o1 · v0.3 · 2026-11-20");
   assert.equal(versionLabel({ version: "c1", md_version: "", captured_at: "2026-11-24T01:00:00" }, h),
     "c1 · 2026-11-24 · 仓库当前");
+});
+
+test("引用已废止依据的影响面去向勘误卡（errata=1），其他类别原样", () => {
+  assert.equal(impactHref("repealed_basis", "/project/BANK-A/n3-report?tab=wb"), "/project/BANK-A/n3-report?tab=wb&errata=1");
+  assert.equal(impactHref("repealed_basis", "/project/BANK-A/docs"), "/project/BANK-A/docs?errata=1");
+  assert.equal(impactHref("fact_mismatch", "/project/BANK-A/docs?d=D3"), "/project/BANK-A/docs?d=D3");
 });

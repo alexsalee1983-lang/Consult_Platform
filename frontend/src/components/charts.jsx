@@ -36,16 +36,22 @@ export function SvgLabel({ x, y, fs, maxW, max = 2, bound, textAnchor = "start",
 }
 
 // 六期 A143：看板用的两种小图（折线、环形），纯 SVG，颜色只用 theme.css 令牌。
-export function Spark({ values = [], w = 300, h = 60, area = true, label }) {
+// 总成 2.5 图表尺寸三档（负责人 12-17 上调）：概览小卡图 128px、主图 240～280px、详情图 300～400px；
+// 主图 / 详情图在 CSS（.ch-main / .ch-detail）里随卡宽在区间内伸缩，这里给 SVG 固定尺寸时的取值。
+export const CHART_H = { card: 128, main: 260, detail: 340 };
+
+// tier="card"：小卡档，高 128px、横向铺满（迷你累积线）
+export function Spark({ values = [], w = 300, h = 60, area = true, label, tier }) {
   const pts = sparkPoints(values, w, h);
   if (!pts) return <div className="sub spark-na">窗内暂无分段数据</div>;
   const xs = pts.split(" ");
   const first = xs[0].split(",")[0];
   const last = xs[xs.length - 1].split(",")[0];
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label} className="spark">
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label} className="spark"
+      {...(tier ? { height: CHART_H[tier], preserveAspectRatio: "none" } : {})}>
       {area && xs.length > 1 && <polygon points={`${first},${h} ${pts} ${last},${h}`} fill="var(--cyan-d)" />}
-      <polyline points={pts} fill="none" stroke="var(--cyan)" strokeWidth="2" strokeLinejoin="round" />
+      <polyline points={pts} fill="none" stroke="var(--cyan)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

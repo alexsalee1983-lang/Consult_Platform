@@ -9,6 +9,7 @@ import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components
 import PoolEntry from "../components/PoolEntry.jsx";
 import { bjDay } from "../localDate.js";
 import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS } from "../kbGapCopy.js";
+import KbPending from "../components/KbPending.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -76,7 +77,7 @@ function Flow({ f }) {
     <section className="pnl pad" aria-label="缺口流向">
       <b>缺口去哪了</b> <span className="sub">— 多数自动补，琥珀色才要人</span>
       <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
-        className="svg-fluid">
+        className="ch-main">
         <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
         <path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" strokeOpacity=".35" strokeWidth="20" fill="none" />
         <path d="M420,60 L480,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="16" fill="none" />
@@ -123,7 +124,7 @@ function Trend({ trend }) {
     <section className="pnl pad" aria-label="可写率趋势">
       <b>可写率</b> <span className="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 {g.target}%{trend?.eta ? `，预计 ${trend.eta} 达标` : ""}</span>
       {g.last ? (
-        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="svg-fluid">
+        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="ch-main">
           <line x1="20" y1={g.targetY} x2="430" y2={g.targetY} stroke="var(--tx3)" strokeDasharray="3 4" />
           <text x="330" y={g.targetY - 6} fill="var(--tx3)" fontSize="12">验收线 {g.target}%</text>
           <polyline points={g.solid} fill="none" stroke="var(--cyan)" strokeWidth="2.5" />
@@ -167,6 +168,7 @@ function GapAct({ r, onDone, span = 8 }) {
         <span className="sub">来源 <span className="mono">{r.key}</span>：确认后进入采集；不采纳即关闭这条缺口。</span>
         <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "approve"))}>确认来源</button>
         <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "reject"))}>不采纳</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "legal"))}>转法务</button>
       </div>
     ) : <span className="sub">等知识管理员确认来源。</span>;
   } else if (r.fix === "手动下载") {
@@ -435,13 +437,16 @@ export default function KbGaps() {
     return <NoPermission title="缺口与补齐只给业务负责人、知识管理员、知识专家">项目侧要你做的事会经“我的任务”送达。</NoPermission>;
   }
   const cell = params.get("cell");
-  const rows = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
-  const title = cell ? `${cell.replace(":", " × ")} 未关闭、卡在人身上的 ${rows.length} 个`
+  const focus = Number(params.get("gap")) || 0;   // 总成 6.8 A1：准备度卡“去补齐”带 ?gap=编号 只看那一条
+  const all = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
+  const rows = focus ? all.filter((r) => r.id === focus) : all;
+  const title = focus ? `缺口 #${focus}` : cell ? `${cell.replace(":", " × ")} 未关闭、卡在人身上的 ${rows.length} 个`
     : kind === "rev" ? `知识审批 ${rows.length} 个` : `${mine ? "与我相关、" : ""}卡在人身上的 ${rows.length} 个`;
 
   return (
     <>
       <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
+      <KbPending page="gaps" />
       <GapIntro />
       {!d ? <Loading error={error} /> : (
         <>
@@ -476,7 +481,9 @@ export default function KbGaps() {
                 </>
               )}
               {cell && <><span className="u-chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="u-btn sm" onClick={() => update("cell", "")}>清除</button></>}
+              {focus > 0 && <><span className="u-chip c-a">只看缺口 #{focus}</span><button type="button" className="u-btn sm" onClick={() => update("gap", "")}>清除</button></>}
             </div>
+            {focus > 0 && d && !rows.length && <div className="sub mt6">缺口 #{focus} 不在卡在人身上的清单里：正由 Agent 自动补，或已补齐。</div>}
             {GAP_KIND_TEXT[kind] && <div className="sub mt6">{GAP_KIND_TEXT[kind]}</div>}
             {kind === "archive" ? (
               knowledge ? <ArchiveView admin={isKnowledgeAdmin(user)} /> : <div className="sub">归档候选由知识管理员、知识专家处理。</div>
