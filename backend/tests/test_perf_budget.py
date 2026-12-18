@@ -13,6 +13,7 @@
 另加 test_page_main_p95：页面主接口各跑 20 次取 P95，超过 100ms 即失败；当前已知超标的按实测上限登记在 P95_KNOWN_OVER，
 #1652 已清空，只许收紧。
 """
+import gc
 import os
 import time
 from datetime import timedelta
@@ -120,6 +121,11 @@ def clients():
         db.add_all(Message(conversation_id=c.id, role="assistant", content="答" * 600, kb_refs=refs) for _ in range(N_MESSAGES))
         db.commit()
     out = {"lead": logged_in_client(app, lead), "cons": logged_in_client(app, cons)}
+    # #1652：按生产口径测。生产进程在 lifespan 启动后冻结 GC（app/main.py），此后堆里只有长寿对象；
+    # 本模块是先起应用再造上千条种子，造数据留下的测试对象不在生产进程里，不冻结的话第 2 代回收反复扫它们，
+    # P95 被尖刺拉高（CI 实测 kb/panorama 最快 43ms、P95 104ms）。造完数据后冻结一次，退出时 lifespan 会解冻。
+    gc.collect()
+    gc.freeze()
     yield out
     for c in out.values():
         c.__exit__(None, None, None)
