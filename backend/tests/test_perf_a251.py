@@ -53,7 +53,7 @@ def test_product_of_one_query_per_session(count_sql):
 def test_d1_sections_loaded_once(count_sql, path):
     """主计划读 D1 正文：各项目交付件的章节一次取齐，不逐项目懒加载（50 项目种子下组合视图 53 条 → 1 条）。"""
     tag = "PF" if "portfolio" in path else "PH"
-    lead = create_user({PROJECT_LEAD}, username=f"a251-{tag}")
+    lead = create_user({PROJECT_LEAD}, username=f"a251-{tag.lower()}")  # 小写：PG 排序规则与 Python 对大小写排序不同，会打乱 lookup 排序断言
     with SessionLocal() as db:
         manager = db.scalar(select(User).where(User.username == lead[0]))
         for i in range(3):
