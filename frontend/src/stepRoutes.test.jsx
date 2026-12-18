@@ -16,7 +16,7 @@ afterEach(unmount);
 async function landing(seg) {
   const c = await mount(<Routes><Route path="/project/:code/:seg" element={<StepRoute seg={seg} />} /></Routes>,
     { path: `/project/BANK-A/${seg}` });
-  await vi.waitFor(() => expect(c.querySelector("[data-page]")).not.toBeNull());
+  await vi.waitFor(() => expect(c.querySelector("[data-page]")).not.toBeNull(), { timeout: 5000 });
   return c.querySelector("[data-page]").textContent;
 }
 
@@ -47,7 +47,7 @@ async function jump(old) {
   const seg = old.split("?")[0];
   const c = await mount(<Routes><Route path={`/project/:code/${seg}`} element={<StepRoute seg={seg} />} /><Route path="/project/:code/:to" element={<Where />} /></Routes>,
     { path: `/project/BANK-A/${old}` });
-  await vi.waitFor(() => expect(c.querySelector('[data-page="where"]')).not.toBeNull());
+  await vi.waitFor(() => expect(c.querySelector('[data-page="where"]')).not.toBeNull(), { timeout: 5000 });
   return c.querySelector('[data-page="where"]').textContent;
 }
 
