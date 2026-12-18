@@ -203,7 +203,7 @@ chain:
   - {id: d5-ch3-obj, chapter: DSM.D5.ch3, type: OBJ, query: 没有重要数据 重要数据认定 异议应答, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.03, layer: 实践, scope: {industries: [通用]}}
   - {id: d5-ch4-method, chapter: DSM.D5.ch4, type: MTD, query: 分级保护要求 矩阵 级别 安全措施, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.03, layer: 方法, scope: {industries: [通用]}}
   - {id: d5-ch5-method, chapter: DSM.D5.ch5, type: MTD, query: 数据处理活动 安全措施 访问控制 脱敏 加密 销毁, need: 2, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 方法, scope: {industries: [通用]}}
-  - {id: d5-ch5-rar, chapter: DSM.D5.ch5, type: RAR, query: 数据安全 参考架构 技术体系, need: 1, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch5-rar, chapter: DSM.D5.ch5, type: RAR, query: 数据安全 参考架构 技术体系, need: 1, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 行业参考, scope: {industries: [通用]}}
   - {id: d5-ch5-xfr, chapter: DSM.D5.ch5, type: MTD, query: 数据出境 自评估 准备清单 路径初判, need: 1, required: false, expert_review: pending, checkpoint: DSM.XFR.02, layer: 方法, scope: {industries: [通用]}}
 - key: roadmap
   number: 7

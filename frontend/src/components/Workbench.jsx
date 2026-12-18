@@ -2,10 +2,11 @@
 // 工作台公共外壳：页签按依赖顺序、一页签一份文件；三栏 目录 / 编辑区 / 审阅·依据·版本；编辑区四形态（文档、幻灯结构化、表格、日历）。
 // 页头四按钮：只看待我处理（地址 ?mine=1，与 NodeHeader 同一开关）、导出编辑、导入刷新（统一导入页上线前置灰）、定稿（定稿链从团队表取）。
 // 上游段落带来源色带，点开“这段来自”可回跳；改它时问是否同时写回项目全景。“需更新”琥珀小点：看变了什么、让 Agent 重写或忽略。
+// 定稿按审阅分级（issue 1606，总成 v3.5 2.10、2.11 第 7 条）：level 签 / 审 / 看 / 免，免级不渲染定稿按钮；onFinal(chain, level)。
 // 纯外壳：数据与动作都由各工作台传入（onExport / onImport / onFinal / onReopen / onRewrite / onIgnore / onEdit），外壳不直接调接口。
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { FORMS, mineOnly, paginate, REOPEN, reopenChoices, signChain, tabMarks } from "../bench/workbench.js";
+import { finalCheck, FORMS, mineOnly, paginate, REOPEN, reopenChoices, signChain, tabMarks, TIERS } from "../bench/workbench.js";
 import RelLink from "./RelLink.jsx";
 
 function Modal({ title, children, onClose, actions = [] }) {
@@ -158,7 +159,7 @@ export function ReviewPane({ tab, chain, hints, onBatchPass }) {
 
 export default function Workbench({
   title, tabs = [], state = "drafting", reopen = "version", baseline = false, guide = null,
-  members = [], depth = "standard", drafter = "", changeTo = "", at = "",
+  members = [], depth = "standard", drafter = "", changeTo = "", at = "", level = "sign", pending = 0, projectCode = "",
   onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass,
 }) {
   const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
@@ -185,6 +186,8 @@ export default function Workbench({
     onEdit: (it, text) => (it.src ? setDlg({ kind: "writeback", it, text }) : onEdit?.(tab, it, text, false)),
   };
   const choices = reopenChoices(reopen, { baseline });
+  const tier = TIERS[level] || TIERS.sign;
+  const fin = finalCheck(level, { chain, pending, code: projectCode, typed: dlg?.typed || "", seen: !!dlg?.seen });
   const [reason, setReason] = [dlg?.reason || "", (r) => setDlg({ ...dlg, reason: r })];
 
   return (
@@ -197,7 +200,9 @@ export default function Workbench({
           <button type="button" className="u-btn sm" disabled={!onImport} title={onImport ? undefined : "统一导入页上线后可用"} onClick={() => onImport?.(tab)}>导入刷新</button>
           {done
             ? <button type="button" className="u-btn sm" onClick={() => setDlg({ kind: "reopen" })}>重开</button>
-            : <button type="button" className="u-btn sm pri" disabled={state === "blocked" || !onFinal} onClick={() => setDlg({ kind: "final" })}>定稿</button>}
+            : level === "exempt"
+              ? <span className="u-chip" title={tier.rule}>免级 · 程序产出</span>
+              : <button type="button" className="u-btn sm pri" disabled={state === "blocked" || !onFinal} onClick={() => setDlg({ kind: "final", typed: "", seen: false })}>定稿</button>}
         </span>
       </div>
       {guide && (
@@ -257,11 +262,25 @@ export default function Workbench({
       )}
       {dlg?.kind === "final" && (
         <Modal title={`定稿 · ${title || tab.name}`} onClose={close} actions={[
-          { text: "确认定稿", pri: true, disabled: !chain.ok, run: () => { onFinal?.(chain); close(); } },
+          { text: "确认定稿", pri: true, disabled: !fin.ok, run: () => { onFinal?.(chain, level); close(); } },
         ]}>
-          <p>定稿后只读，进入评审签署链：</p>
-          <ol className="lst">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
-          {!chain.ok && <p className="err" role="note">团队表缺少复核人或签署人，先到团队表指定。</p>}
+          <div className="row wrap" data-level={level}>
+            <span className={`u-chip ${tier.chip}`}>{tier.name}级</span> <span className="sub">{tier.rule}</span>
+          </div>
+          {level === "sign" && <>
+            <p>定稿后只读，进入定稿链：</p>
+            <ol className="lst">{chain.steps.map((s) => <li key={s.role} className={s.missing ? "err" : undefined}>{s.role} · {s.who}{s.concurrent ? "（项目经理兼任）" : ""}</li>)}</ol>
+            {projectCode && (
+              <label className="col"><span className="sub">二次确认</span>
+                <input className="inp" aria-label="二次确认" placeholder={`输入项目代号 ${projectCode} 确认`} value={dlg.typed} onChange={(e) => setDlg({ ...dlg, typed: e.target.value })} />
+              </label>
+            )}
+          </>}
+          {level === "review" && <p>{pending > 0 ? `还有 ${pending} 段待审核` : "各段已审核通过，确认后即定稿。"}</p>}
+          {level === "glance" && (
+            <label className="row"><input type="checkbox" aria-label="已阅" checked={dlg.seen} onChange={(e) => setDlg({ ...dlg, seen: e.target.checked })} />已阅，直接定稿（不需签字）</label>
+          )}
+          {!fin.ok && <p className="err" role="note">{fin.why}</p>}
           <p className="sub">改过来自上游的段落：定稿前会逐条问你是否写回项目全景。</p>
         </Modal>
       )}

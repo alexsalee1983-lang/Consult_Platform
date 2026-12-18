@@ -1,12 +1,12 @@
 """知识全景（六期 A141，docs/知识中心整体架构.md 第三屏“知识全景”，示意 design/screens/53）。
 
-回答“库里有什么”：12 统一控制域 × 4 知识层（外部公共 / 公司方法 / 公司实践 / 行业参考）条数、每域控制项·检查点数、
+回答“库里有什么”：12 统一控制域 × 知识层（依据 / 方法 / 实践 / 样例 + 行业参考）条数、每域控制项·检查点数、
 近 30 天新增、标准映射覆盖、类型构成、90 天累计；下钻 控制域 → 控制项 → 检查点与条目（到标题为止，不出正文）。
 只表数量不表好坏（能不能写看健康总览 B70）；不做基线对照，“对照某日”按条目入库时间回看（之后下线的不回补）。
 
 - 条目：已发布、未下线的现行版本；条目挂哪个域按 control_ids（检查点编号取前三段）→ 统一本体主域（ontology.py），
   一个条目挂多个控制项时每个域只算一次；没挂或挂了本体里没有的编号算“未挂载”。
-- 知识层：行业参考 = knowledge_kind industry（B68）；公司做法、黄金样例归公司实践；其余按 meta.KNOWLEDGE_LAYERS。
+- 知识层：依据、方法、实践、样例四层 + 行业参考（O7，meta.layer_of 唯一口径）。
 - 映射覆盖：视图内控制项中，在 mappings_v0.yaml 里对应到该组框架任一条款的比例（条款全集不在库内，按控制项口径算）。
 - 只读文件和已有表，不建表、不调模型；资质边界：映射只用于差距分析定位依据，不代表测评或认证的判定。
 """
@@ -23,9 +23,8 @@ from sqlalchemy.orm import Session
 
 from . import meta, ontology, precedence, slot_spec
 
-LAYERS = ("外部公共", "公司方法", "公司实践", "行业参考")
-_DOC_LAYER = {t: name for key, name in (("依据", "外部公共"), ("方法", "公司方法"), ("实践", "公司实践"))
-              for t in meta.KNOWLEDGE_LAYERS[key]}
+LAYERS = tuple(meta.KNOWLEDGE_LAYERS)
+layer_of = meta.layer_of
 FW_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("MLPS", "等保 2.0", ("MLPS", "MLPS_ICS", "MLPS_CLOUD")),
     ("REG", "行业监管", ("BNK_ITRM", "BNK_BCM", "BNK_OUTS", "PBOC_IR", "PWR_SCADA", "PWR_NSM")),
@@ -53,14 +52,6 @@ class Row:
     review_date: date | None
     restricted: bool
     visible_roles: tuple[str, ...]
-
-
-def layer_of(doc_type: str, kind: str) -> str:
-    if kind == "industry":
-        return "行业参考"
-    if kind in ("practice", "golden"):
-        return "公司实践"
-    return _DOC_LAYER.get(doc_type, "公司方法")
 
 
 def mappings_doc() -> Mapping[str, Any]:

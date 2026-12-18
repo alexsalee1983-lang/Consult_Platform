@@ -332,6 +332,9 @@ MATRIX = [
     (("PATCH", "/api/projects/BANK-A/survey/prep/items/999999", {"checked": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/prep/items/999999/delete", {"reason": "不适用"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/prep/items/999999/restore", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/prep/map", None), (200, 404, 403, 403, 403)),          # 六期 E5
+    (("GET", "/api/projects/GRID-B/survey/prep/map", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/prep/map/na", {"control": "X", "reason": "r"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/prep/items", {"kind": "question", "qid": "SOC-NONE-001"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/prep", None), (404, 404, 403, 403, 403)),
@@ -406,6 +409,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/option", {"key": "A", "cost": "低"}), (404, 404, 403, 403, 403)),   # A244
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/recommend", {"key": "A", "reason": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/decider", {"decider": "exec"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
     (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
@@ -478,6 +484,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D7/review/bulk-pass", None), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/review/bulk-pass", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/review/pass", {"seq": 1}), (404, 404, 403, 403, 403)),
+    # 六期 #1606 定稿按审阅分级：D7 签级没正文，进定稿链被门禁拦 409；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D7/finalize", None), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/finalize", None), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),

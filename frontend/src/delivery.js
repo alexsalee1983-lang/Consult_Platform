@@ -37,7 +37,7 @@ export function payNodes(text = "") {
 }
 
 // 商务与付款按关口分组（issue 1503，工序 v2 5.7）：付款节点由合同映射挂到三关口（+ 可选关口），没映射上的单列
-export const GATE_TONE = { passed: "ok", ready: "info", open: "muted" };
+export const GATE_TONE = { passed: "ok", ready: "info", open: "muted", stale: "warn" };
 export function payByGate(v) {
   if (!Array.isArray(v?.gates)) return null;
   return {

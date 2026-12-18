@@ -6,6 +6,7 @@ import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
+import { ImportButton } from "../components/ImportPanel.jsx";   // 六期 A210 统一导入
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
@@ -537,11 +538,9 @@ export default function Deliverable({ code, dcode }) {
   const [contractFile, setContractFile] = useState(null);
   const [form, setForm] = useState(null);        // A14②：D1、D2 表单定义，没有表单为 null
   const [formOpen, setFormOpen] = useState(false);
-  const [wr, setWr] = useState(null);            // A32①：Word 回传结果
   const [rl, loadRl] = useReviewList(code, dcode);   // A35 审阅清单
   const [tab, setTab] = useState(0);                 // A55 预览页签（按产品配置组件）
   const [intentTick, setIntentTick] = useState(0);  // A35 保存后识别改动意图
-  const wrInput = useRef(null);
   const [kbw, setKbw] = useState(null);             // B48① 目录每章知识小点（A90 kb-writable）
   const rev = d?.revision;
   useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, rev]);
@@ -597,26 +596,6 @@ export default function Deliverable({ code, dcode }) {
     }
   }
 
-  // 四期 A32①：改完传回 Word（只收本平台导出的，按导出编号核对）；改过的章新建版本、标人工定稿
-  async function returnWord(file) {
-    if (!file) return;
-    setExporting(true);
-    setNotice("");
-    setWr(null);
-    try {
-      const r = await api.wordReturn(code, dcode, file);
-      setWr(r);
-      setNotice(`已传回（导出编号 ${r.export_id}）：${r.changed.length} 章有改动，已各建新版本并标人工定稿`
-        + (r.review_note ? `；${r.review_note}` : ""));
-      await load();
-    } catch (e) {
-      setNotice(`传回失败：${e.message}`);
-    } finally {
-      setExporting(false);
-      if (wrInput.current) wrInput.current.value = "";
-    }
-  }
-
   if (!p || !d || !so) return <Loading error={error} />;
   const strict = p.tier === "strict";
   const signed = d.status === "signed";
@@ -645,13 +624,7 @@ export default function Deliverable({ code, dcode }) {
         <button className="u-btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
         {exportOpen && <ExportDialog title={d.title} hasPpt={hasPpt} busy={exporting} precheck={precheck} onClose={() => setExportOpen(false)}
           onExport={(fmt, edition) => exportFile(fmt === "pptx" ? api.exportPpt : api.exportWord, edition)} />}
-        {editable && !strict && d.sections.length > 0 && (
-          <>
-            <button className="u-btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>改完传回</button>
-            <input ref={wrInput} type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              aria-label="回传 Word 文件" onChange={(e) => returnWord(e.target.files?.[0])} />
-          </>
-        )}
+        {editable && !strict && d.sections.length > 0 && <ImportButton code={code} onChanged={load} disabled={exporting} />}
       </PageHeader>
       {membersBad && <LoadFail what="项目成员（影响签署、退回等按钮）" onRetry={loadMembers} />}
       {notice && <div className={/^(导出|传回)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
@@ -665,19 +638,6 @@ export default function Deliverable({ code, dcode }) {
           </div>
         );
       })()}
-      {wr && (
-        <section className="pnl pad" aria-label="Word 回传修订痕迹">
-          <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="u-btn sm" onClick={() => setWr(null)}>收起</button></div>
-          {wr.missing.length > 0 && <div className="sub">Word 里没找到第 {wr.missing.join("、")} 章，未改动。</div>}
-          <KeptRefs kept={wr.kept_refs} />
-          {wr.changed.map((x) => (
-            <div key={x.seq} className="col g6">
-              <div className="mono sub">第 {x.seq} 章 {x.title}：v{x.from_version} → v{x.version}</div>
-              <Diff lines={x.diff} />
-            </div>
-          ))}
-        </section>
-      )}
       {error && <div className="err">{error.message}</div>}
       {strict && (
         <div className="note-vio" role="note" aria-label="严格保护">

@@ -86,7 +86,7 @@ test("页头四按钮：只看待我处理写地址、导出编辑、导入刷�
   const dlg = el.querySelector("dialog[aria-label='定稿 · 启动材料']");
   expect(dlg.textContent).toContain("签署 · 项目经理甲（项目经理兼任）");
   await click(btn("确认定稿", dlg));
-  expect(onFinal).toHaveBeenCalledWith(expect.objectContaining({ ok: true }));
+  expect(onFinal).toHaveBeenCalledWith(expect.objectContaining({ ok: true }), "sign");
 });
 
 test("导入刷新接上统一导入页后可点", async () => {
