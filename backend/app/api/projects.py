@@ -37,7 +37,7 @@ from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
-from ..project import health5, member_events, practice, retention
+from ..project import health5, member_events, practice, retention, stages
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
 from ..project import rework, tradeoffs
@@ -99,6 +99,7 @@ def projects_health(db: Session = Depends(get_db), user: User = Depends(current_
     各表按 bulk.scope 一次取，免逐卡请求和 N+1。"""
     rows = db.scalars(_my_projects(user).where(practice.real(), Project.deleted_at.is_(None))
                       .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
+    stages.prefetch_plan_sections(db, rows)          # A251：主计划只读 D1 正文，只取 D1 章节
     configs.prefetch(db, [p.id for p in rows])
     with bulk.scope(db, [p.id for p in rows]):
         return {p.code: health5.card(db, p) for p in rows}

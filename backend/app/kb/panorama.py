@@ -73,14 +73,20 @@ def mounted(r: Row, onto: ontology.Ontology) -> tuple[str, ...]:
 def load_rows(db: Session) -> list[Row]:
     from ..models import KbItem, KbVersion
 
-    q = (select(KbItem, KbVersion).join(KbVersion, KbItem.current_version_id == KbVersion.id)
+    # #1652：每请求一次，只取列表要的列（不读正文、不逐条懒加载条目），一条 SQL 取齐
+    q = (select(KbItem.doc_id, KbVersion.title, KbItem.doc_type, KbItem.knowledge_kind, KbItem.control_ids,
+                KbItem.industries, KbItem.jurisdiction, KbItem.created_at, KbVersion.ref_document, KbVersion.ref_code,
+                KbVersion.source_type, KbItem.layer, KbVersion.version, KbVersion.review_date, KbItem.classification,
+                KbItem.visible_roles)
+         .join(KbVersion, KbItem.current_version_id == KbVersion.id)
          .where(KbItem.retired.is_(False), KbVersion.status == "published"))
     out = []
-    for i, v in db.execute(q).tuples():
-        out.append(Row(i.doc_id, v.title, i.doc_type, i.knowledge_kind or "", tuple(map(str, i.control_ids or ())),
-                       tuple(map(str, i.industries or ())), i.jurisdiction or "CN", i.created_at.date(),
-                       precedence.tier(v), v.version, v.review_date, i.classification == "restricted",
-                       tuple(i.visible_roles or ())))
+    for (doc_id, title, doc_type, kind, controls, industries, juris, created, ref_doc, ref_code, src, layer, version,
+         review, cls, roles) in db.execute(q).tuples():
+        level = precedence.tier_of(ref_document=ref_doc, ref_code=ref_code, source_type=src, layer=layer)
+        out.append(Row(doc_id, title, doc_type, kind or "", tuple(map(str, controls or ())),
+                       tuple(map(str, industries or ())), juris or "CN", created.date(), level, version, review,
+                       cls == "restricted", tuple(roles or ())))
     return out
 
 
@@ -140,8 +146,9 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
     counted: list[Row] = []
     unmounted = 0
     for r in rows:
-        mine = [c for c in mounted(r, onto) if c in ctl]
-        if not mounted(r, onto):
+        m = mounted(r, onto)
+        mine = [c for c in m if c in ctl]
+        if not m:
             unmounted += 1
         if in_view is not None and not mine:
             continue
@@ -158,9 +165,10 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
     levels = Counter(r.level for r in counted)
     types = Counter(INDUSTRY_TYPE if r.kind == "industry" else meta.DOC_TYPES.get(r.doc_type, r.doc_type) for r in counted)
     coverage = []
+    fw = {cid: _fw_clauses(mdoc, cid) for cid in ctl}   # #1652：每控制项算一次，不按框架组重复算
     for key, label, _ in FW_GROUPS:
-        hit = [cid for cid in ctl if _fw_clauses(mdoc, cid).get(key)]
-        clauses = {c for cid in hit for c in _fw_clauses(mdoc, cid)[key]}
+        hit = [cid for cid in ctl if fw[cid].get(key)]
+        clauses = {c for cid in hit for c in fw[cid][key]}
         coverage.append({"key": key, "label": label, "rate": _pct(len(hit), len(ctl)), "controls": len(hit),
                          "clauses": len(clauses)})
     days = sorted({ref - timedelta(days=n) for n in range(GROWTH_DAYS, -1, -STEP_DAYS)} | {ref})

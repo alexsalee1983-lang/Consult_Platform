@@ -28,7 +28,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import String, cast, select
 from sqlalchemy.orm import Session
 
 from app.core.yamlx import yaml_load
@@ -147,9 +147,22 @@ def load_rules(base: Path | None = None) -> Rules:
     from ..products.config import catalog_dir
     from ..services import rule_set
 
-    raw = yaml_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    global _rules_memo
+    path = (base or catalog_dir()) / RULES_FILE
+    st = path.stat()
+    # #1652：同一文件、同一组覆盖值时复用解析结果（列表与指标接口一次请求要读好几遍）
+    key = (str(path), st.st_mtime_ns, st.st_size, repr(sorted(rule_set._state.items())), rule_set._bumps)
+    memo = _rules_memo
+    if memo is not None and memo[0] == key:
+        return memo[1]
+    raw = yaml_load(path.read_text(encoding="utf-8")) or {}
     raw = rule_set.overlay(raw)                    # 六期 C2：页面改过、负责人批准过的规则值与 r#
-    return parse_rules(raw)
+    rules = parse_rules(raw)
+    _rules_memo = (key, rules)
+    return rules
+
+
+_rules_memo: tuple[tuple, Rules] | None = None
 
 
 def default_combo(rules: Rules) -> tuple[str, str, str]:
@@ -301,8 +314,12 @@ def demands(base: Path | None = None) -> dict[str, Demand]:
     """产品配置里的槽位按章节归组（章节键取槽位 chapter，没写取“产品.步骤”）；只看 ready 产品。"""
     from ..products import config
 
-    out: dict[str, Demand] = {}
+    global _demands_memo
     cat = config.catalog() if base is None else config.load(base)   # #902：默认目录走按文件指纹缓存的 catalog()
+    memo = _demands_memo
+    if base is None and memo is not None and memo[0] is cat:   # #1652：配置没变（同一个 catalog 对象）直接复用，调用方只读
+        return memo[1]
+    out: dict[str, Demand] = {}
     for prod in cat.products.values():
         if prod.status != "ready":
             continue
@@ -314,7 +331,12 @@ def demands(base: Path | None = None) -> dict[str, Demand]:
                 d.titles.setdefault(ch, step.name)
                 if "checkpoint" in s and "layer" in s:
                     d.chapters.setdefault(ch, []).append(dict(s))
+    if base is None:
+        _demands_memo = (cat, out)
     return out
+
+
+_demands_memo: tuple[Any, dict[str, Demand]] | None = None
 
 
 def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction: str, clauses: ClauseFn,
@@ -369,7 +391,10 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
 def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
     from ..models import KbChunk, KbItem, KbVersion
 
-    items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None))) if i.control_ids]
+    # #1652：空列表（入库默认值 "[]"）在库里先滤掉，不整行读出再丢（组合视图每请求一次，知识条目多数没挂控制项）；
+    # 其他写法的空列表仍由下面的 if 兜底
+    items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None),
+                                                        cast(KbItem.control_ids, String) != "[]")) if i.control_ids]
     vids = [i.current_version_id for i in items if i.current_version_id]
     # #1172：还没有现行版本的条目取候选影子期版本，只单列计数（state=candidate），不算可用
     shadow = {v.item_id: v for v in db.scalars(select(KbVersion).where(

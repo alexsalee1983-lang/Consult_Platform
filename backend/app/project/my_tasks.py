@@ -39,7 +39,7 @@
 """
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 import json
 from contextlib import contextmanager
@@ -838,6 +838,16 @@ def _card_key(t: Task) -> object:
 def card_count(tasks: list[Task]) -> int:
     """#1275：按卡数计（徽标、总数、分组计数），同一批次拆出的各份只算一张。"""
     return len({_card_key(t) for t in tasks})
+
+
+def _tally(tasks: list[Task]) -> defaultdict[object, set[object]]:
+    """各维度（全部、类别、分层、事情类型、知识/项目）的卡身份集合，一遍扫完；len() 即 card_count 同口径。"""
+    out: defaultdict[object, set[object]] = defaultdict(set)
+    for t in tasks:
+        k = _card_key(t)
+        for dim in ("all", ("kind", t.kind), ("layer", t.layer), ("group", t.group), ("domain", t.domain)):
+            out[dim].add(k)
+    return out
 
 
 GROUP_KINDS = {"kb_content": "待内容审核", "kb_compliance": "待合规审核", "sample": "待抽检", "recheck": "待复审"}
@@ -1795,17 +1805,17 @@ def summary(db: Session, user: User) -> dict:
         items = split_long(stored(db, user))           # 六期 A195：只查待办表，过期的来源当场只重算本类
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
-    counts = {k: card_count([t for t in ranked if t.kind == k]) for k in KINDS}   # #1275：一律按卡数
+    counts = _tally(ranked)                            # #1275：一律按卡数；#1652 一遍数齐各维度
     from .panorama import auto_done
 
     live = _memberships(db, user)
-    return {"pending": card_count(ranked), "minutes": sum(t.minutes for t in ranked),
+    return {"pending": len(counts["all"]), "minutes": sum(t.minutes for t in ranked),
             "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
-            "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": counts[k]} for k, n in KINDS.items()},
+            "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": len(counts["kind", k])} for k, n in KINDS.items()},
             "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
-            "layers": {k: {"name": n, "count": card_count([t for t in ranked if t.layer == k])} for k, n in LAYERS.items()},
-            "groups": {k: {"name": n, "count": card_count([t for t in ranked if t.group == k])} for k, n in GROUPS.items()},
-            "domains": {d: card_count([t for t in ranked if t.domain == d]) for d in ("project", "knowledge")},
+            "layers": {k: {"name": n, "count": len(counts["layer", k])} for k, n in LAYERS.items()},
+            "groups": {k: {"name": n, "count": len(counts["group", k])} for k, n in GROUPS.items()},
+            "domains": {d: len(counts["domain", d]) for d in ("project", "knowledge")},
             "week": None if week_cap is None else {
                 "cap_minutes": week_cap, "planned_minutes": sum(t.minutes for t in ranked if t.know_type)}}
 
@@ -1868,10 +1878,27 @@ def _dump(t: Task) -> dict:
 
 
 def _load(d: dict) -> Task:
+    """d 可能来自 _decode 的共用缓存：卡内字段、明细逐条复制，读出的 Task 随便改。"""
     d = dict(d)
     d["due"] = date.fromisoformat(d["due"]) if d.get("due") else None
     d["refs"], d["projects"] = tuple(d.get("refs") or ()), tuple(d.get("projects") or ())
+    d["fields"] = [dict(x) for x in d.get("fields") or ()]
+    d["items"] = [dict(x) for x in d.get("items") or ()]
     return Task(**d)
+
+
+_DECODED: dict[str, list[dict]] = {}
+DECODED_MAX = 512                                      # 约等于同时在线的人 × 来源数；满了整个清掉重来
+
+
+def _decode(payload: str) -> list[dict]:
+    """待办表 payload 按内容复用解析结果（#1652：负责人每请求要解析几百条，内容没变就不重解析）。返回值只读。"""
+    got = _DECODED.get(payload)
+    if got is None:
+        if len(_DECODED) >= DECODED_MAX:
+            _DECODED.clear()
+        got = _DECODED[payload] = json.loads(payload)
+    return got
 
 
 def _recompute(db: Session, user: User, names: set[str], have: dict, current: dict[str, int], st: str) -> dict[str, list[Task]]:
@@ -1917,7 +1944,7 @@ def stored(db: Session, user: User) -> list[Task]:
     by = _recompute(db, user, names, have, current, st) if names else {}
     for n, row in have.items():
         if n not in by:
-            by[n] = [_load(d) for d in json.loads(row.payload)]
+            by[n] = [_load(d) for d in _decode(row.payload)]
     lite = Ctx(db=db, user=user, routed=True, me=user.username, roles=set(roles_of(db, user.id)))
     for s in SOURCES:
         if s.live:
