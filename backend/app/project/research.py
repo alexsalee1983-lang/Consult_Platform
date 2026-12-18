@@ -1089,6 +1089,22 @@ def daily_summary(db: Session, project: Project, day: date) -> dict[str, Any]:
             "text": text}
 
 
+def weekly_summary(db: Session, project: Project, day: date) -> dict[str, Any]:
+    """issue 1530 调研周报的“本周进展”：本周一到 day 的每日进度摘要逐日相加（取证矩阵取最后一天），不重新起草。"""
+    start = day - timedelta(days=day.weekday())
+    days = [daily_summary(db, project, start + timedelta(days=i)) for i in range(day.weekday() + 1)]
+    last = days[-1]
+    tot = {k: sum(d[k] for d in days) for k in ("sessions", "new_asks", "new_receivables")}
+    pts = {k: sum(d["points"][k] for d in days) for k in ("confirmed", "edited", "deleted")}
+    text = (f"本周进展（{start.isoformat()}～{(start + timedelta(days=6)).isoformat()}）：场次 {tot['sessions']} 场；"
+            f"要点 认 {pts['confirmed']} / 改 {pts['edited']} / 删 {pts['deleted']}；新追问 {tot['new_asks']}；"
+            f"新应收 {tot['new_receivables']}；取证矩阵 已证实 {last['verified']}/{last['total']}、"
+            f"矛盾 {last['conflicts']} 行、未取证 {last['untouched']} 行。")
+    return {"week_start": start.isoformat(), "week_end": (start + timedelta(days=6)).isoformat(), "days": days, **tot,
+            "points": pts, "verified": last["verified"], "total": last["total"], "conflicts": last["conflicts"],
+            "untouched": last["untouched"], "text": text}
+
+
 def delete_for_project(db: Session, project_id: int) -> int:
     n = 0
     for t in (ResearchCell, ResearchAsk, ResearchPoint):
