@@ -8,6 +8,7 @@ import Icon from "../components/Icon.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
+import TodaySessions from "../components/TodaySessions.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
   toggleFilter, confirmByProject, dayLabel, greeting, isoDay, layerCount, loadTally, nextMeetings, saveTally, weekKey, weekTally } from "../tasks/view.js";
@@ -661,6 +662,7 @@ export default function MyTasks() {
             : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}
+      <TodaySessions project={project || ""} />
       <section className="pnl todo" aria-label="待办">
         <div className="hd"><h2>待办</h2>
           <div className="u-seg" role="group" aria-label="项目 / 知识">

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
-import { api, setCsrfToken, setUnauthorizedHandler } from "./api.js";
+import { api, clearCache, setCsrfToken, setUnauthorizedHandler } from "./api.js";
 import ReloginDialog from "./components/ReloginDialog.jsx";
 import { clearAllLocalDrafts, clearDirty } from "./resilience.js";
 import { canSee } from "./visibility.js";
@@ -24,6 +24,7 @@ export function AuthProvider({ children }) {
 
   const signedOut = useCallback(() => {
     setCsrfToken("");
+    clearCache();   // A250：上次响应缓存只给本人用，退出即清
     setState({ status: "anon", user: null });
   }, []);
 
