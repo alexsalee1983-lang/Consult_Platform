@@ -179,9 +179,9 @@ describe("2.11-6 标准深度无技术验证 / 月度例会", () => {
     expect(segs(nodesOf(d))).not.toContain("mm");
     expect(segs(nodesOf(d))).not.toContain("n2-verify");
   });
-  test("深度交付才有", () => {
-    // issue 1595：技术验证（n2-verify）已并入现场调研场次，左栏不再单列；深度交付只多月度例会
+  test("深度交付才有月度例会（验证已并入现场调研，issue 1595）", () => {
     expect(segs(nodesOf("deep"))).toContain("mm");
+    expect(segs(nodesOf("deep"))).not.toContain("n2-verify");
   });
 });
 

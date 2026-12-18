@@ -11,7 +11,7 @@ import { EmptyState } from "./kit.jsx";
 const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
 
 // view="schedule" | "outline"：六期 #1179 访谈准备页按页签只显示一面，不再套一层页签
-export default function InterviewPlan({ code, view }) {
+export default function InterviewPlan({ code, view, onSaved }) {
   const [own, setTab] = useState("schedule");
   const tab = view || own;
   const [inputs, setInputs] = useState(null);
@@ -28,10 +28,11 @@ export default function InterviewPlan({ code, view }) {
 
   const adopt = useCallback((s) => {
     setSaved(s);
+    onSaved?.(s);   // A242：日程页签的版本行读保存记录
     setWork(s?.sessions || []);
     if (s?.status === "confirmed") api.interviewPlanEntries(code).then((r) => setEntries(r?.entries || [])).catch(() => setEntries(null));
     else setEntries(null);
-  }, [code]);
+  }, [code, onSaved]);
 
   useEffect(() => {
     api.interviewInputs(code).then((r) => {
