@@ -801,6 +801,7 @@ export const api = {
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   notifications: () => request("/api/notifications"),            // 六期 A198 通知中心：推送给本人的卡与未读数
   readNotifications: (keys) => request("/api/notifications/read", { method: "POST", body: JSON.stringify(keys ? { keys } : {}) }),
+  todaySessions: () => request("/api/research/today"),   // 六期 E7：今日场次（驾驶舱、我的任务进调研助手）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里
     request(`/api/my-tasks/locate?kind=${encodeURIComponent(kind)}&ref_id=${refId}`),

@@ -232,3 +232,4 @@ app.include_router(client_perf_api.router)
 app.include_router(notifications_api.router)
 app.include_router(voice_api.router)
 app.include_router(research_api.router)
+app.include_router(research_api.today_router)   # E7 今日场次
