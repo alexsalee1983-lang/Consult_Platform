@@ -35,12 +35,21 @@ export function handCards(pre) {
     if (c.status === "writable" || !HEAT[c.status]) continue;
     const gaps = (pre.gaps || []).filter((g) => (g.chapters || []).includes(c.chapter) && g.state !== "closed");
     const name = chapterName(c.chapter, pre.product);
-    if (!gaps.length) { out.push({ key: c.chapter, name, what: "补一句经验或指定参考", by: pre.need_by || "" }); continue; }
+    if (!gaps.length) { out.push({ key: c.chapter, name, what: "补一句经验或指定参考", by: pre.need_by || "", gapId: null }); continue; }
     const g = gaps.find((x) => !x.pushed) || gaps.find((x) => HAND[x.route]);
     if (!g) continue;
-    out.push({ key: c.chapter, name, what: g.pushed ? HAND[g.route] : "生成补齐计划", by: g.need_by || pre.need_by || "" });
+    out.push({ key: c.chapter, name, what: g.pushed ? HAND[g.route] : "生成补齐计划", by: g.need_by || pre.need_by || "", gapId: g.id ?? null });
   }
   return out.sort((a, b) => (a.by || "9").localeCompare(b.by || "9"));
+}
+
+// 总成 6.8 A1：“去补齐”按角色分流——知识专家、知识管理员去缺口与补齐那一条；项目成员去投料箱，按缺口预填挂载位置（复用“补这个”）
+export function fillLink(card, user) {
+  const roles = user?.roles || [];
+  if (roles.includes("knowledge_expert") || roles.includes("knowledge_admin")) {
+    return card.gapId ? `/kb/gaps?gap=${card.gapId}&scope=all` : "/kb/gaps";
+  }
+  return card.gapId ? `/kb/intake?gap=${card.gapId}` : `/kb/intake?topic=${encodeURIComponent(card.name)}`;
 }
 
 // 补齐期限时间轴：各缺口的补齐期限 + 起草日（需要日期）；按日期排序去重
