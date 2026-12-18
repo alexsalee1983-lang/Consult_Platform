@@ -102,6 +102,24 @@ def ref_marks(db: Session, refs: set[str], today: date | None = None) -> dict[st
     return out
 
 
+def chapter_status(db: Session, p: Project, dcode: str, seq: int) -> str:
+    """本章此刻的知识状态（writable / weak / blocked）；需求未定义返回空串。写正文时记进版本来源（总成 6.8 A3）。"""
+    product, result = _run(db, p)
+    st = chapter_states(result, product, dcode).get(chapter_key(product, dcode, seq))
+    return st["status"] if st else ""
+
+
+def _written_status(d: Deliverable) -> dict[int, str]:
+    """各章当前版本写正文时记下的知识状态（老版本没记为空串）。"""
+    from . import deliverables
+
+    out: dict[int, str] = {}
+    for s in d.sections:
+        v = deliverables.get_version(s)
+        out[s.seq] = str((v.sources or {}).get("kb_status", "")) if v is not None else ""
+    return out
+
+
 def _cited(d: Deliverable, versions: dict | None) -> dict[int, set[str]]:
     from . import deliverables
 
@@ -123,13 +141,16 @@ def deliverable_view(db: Session, p: Project, d: Deliverable) -> dict[str, Any]:
     states = chapter_states(result, product, d.code)
     cited = _cited(d, None)
     marks = ref_marks(db, set().union(*cited.values()) if cited else set())
+    was = _written_status(d)
     sections = []
     for s in d.sections:
         st = states.get(chapter_key(product, d.code, s.seq))
         weak = [{"ref": x, "why": marks[x]} for x in sorted(cited.get(s.seq, set())) if x in marks]
         sections.append({"seq": s.seq, "status": st["status"] if st else "grey",
                          "label": st["label"] if st else STATUS_LABEL["grey"],
-                         "slots": st["slots"] if st else [], "weak_refs": weak})
+                         "slots": st["slots"] if st else [], "weak_refs": weak,
+                         # 总成 6.8 A3：写正文时不能写 / 勉强，现在可写 → 工作台“知识有更新 · 重写本章”；重写即消失
+                         "kb_updated": bool(st) and st["status"] == "writable" and was.get(s.seq) in ("weak", "blocked")})
     return {"product": product, "sections": sections}
 
 
