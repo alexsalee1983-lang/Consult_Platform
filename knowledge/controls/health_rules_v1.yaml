@@ -38,11 +38,13 @@ reconcile:
   contexts:
   - {industry: 银行, jurisdiction: CN}
   - {industry: 电力, jurisdiction: CN}
-  # 可信（负责人 12-05 第 3 条）：依据须原文核对过（平台核验发布，或等级达下列）；方法双模型审过并入等级；实践 AI 基线只算勉强
+  # 可信（负责人 12-05 第 3 条；O7 起按四层 + 行业参考）：依据须原文核对过（平台核验发布，或等级达下列）；方法双模型审过并入等级；实践 AI 基线只算勉强
   trusted_grades:
     依据: [usable, recommended]
     方法: [usable, recommended]
     实践: [usable, recommended]
+    样例: [usable, recommended]
+    行业参考: [usable, recommended]
   basis_banner_rate: 95          # 依据层可用率低于此值出横幅
   fabricated_days: 90            # 编造条款号横幅看近多少天的签署交付件
   conflict_tag: 冲突未决          # 条目 tags 含此标签（B69 选优未决）算不可信
@@ -54,7 +56,7 @@ reconcile:
   urgency:
     # 受益章节严重度：必填槽位（依据层同必填）4（r4，B75）、可选 1；默认组合以外的 行业 × 地域 乘兜底 0.5（长期缺口也能排上）
     severity: {required: 4, optional: 1, fallback: 0.5}
-    hours: {依据: 0.25, 方法: 0.5, 实践: 1}   # 预估工时（小时）：依据自动采集、方法 Agent 起草 + 认可、实践专家补
+    hours: {依据: 0.25, 方法: 0.5, 实践: 1, 样例: 1, 行业参考: 0.5}   # 预估工时（小时）：依据自动采集、方法 Agent 起草 + 认可、实践与样例专家补、行业参考公开资料摘录
   # B72 需求发现：顾问检索零命中按摘要哈希 × 产品聚类，近 window_days 天同类 >= zero_hit_min 次出“新增槽位提议”卡
   discovery:
     window_days: 90

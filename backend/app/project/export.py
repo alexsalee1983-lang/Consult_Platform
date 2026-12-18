@@ -541,6 +541,7 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=versions, size=len(data),
                  file_sha=hashlib.sha256(data).hexdigest()[:16], template=template_kind, draft=draft,
+                 template_version=doc_templates.template_version(template_kind),  # A213 只记版本号
                  footnotes=notes.count, export_id=export_id, edition=edition)
     db.commit()
     suffix = ("-内部版" if internal else "") + ("-草稿" if draft else "")

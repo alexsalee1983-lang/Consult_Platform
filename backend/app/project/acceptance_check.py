@@ -6,8 +6,8 @@
    （复用 A79 勾选接口 closeout/acceptance，审计只记条目哈希）；验收标准条目照 A79 须项目经理逐条确认。
    缺什么逐条列在 missing，不判“合格”，不出具或暗示测评 / 认证结论。
 2. 验收单 Word export_docx()：对照表 + 双方签字栏，只读库内数据、不调模型；审计 acceptance.export 只记条数、缺证据数与哈希。
-3. 结项关口 gate()：验收单签字凭证（A42 sign-proofs kind=acceptance，文件不保存、只记状态与哈希）登记后 1 / 2；
-   数据处置确认书（A120，kind=disposal）留口子，登记后 2 / 2。消费方 A99 结项关口。
+3. 关口：统一三关口（#1503，app/project/gates.py）。对照表只带关口 ③“验收单签回”的简况；
+   原“结项关口两项”（验收单 + 处置确认书 n / 2）作废，处置确认书只是归档条件（disposal.py）。
 """
 from __future__ import annotations
 
@@ -20,9 +20,8 @@ from docx.shared import Pt
 from sqlalchemy.orm import Session
 
 from ..models import Deliverable, Project
-from . import client_ack, client_docs, closeout
+from . import client_ack, closeout, gates
 
-GATE_KINDS = ("acceptance", "disposal")          # 结项关口两份：验收单（A119）、数据处置确认书（A120）
 _DCODE = re.compile(r"\bD(\d{1,2})\b")
 
 
@@ -56,13 +55,6 @@ def task_keys(db: Session, p: Project) -> set[str]:
     return {closeout._accept_key(t) for t in _split(_card_value(db, p, "deliverables")) if not _refs(t, dels)}
 
 
-def gate(db: Session, p: Project) -> dict:
-    kinds = {x.kind for x in client_docs.list_proofs(db, p)}
-    got = {k: k in kinds for k in GATE_KINDS}
-    return {"done": sum(got.values()), "total": len(GATE_KINDS),
-            "acceptance_signed": got["acceptance"], "disposal_signed": got["disposal"]}
-
-
 def table(db: Session, p: Project) -> dict:
     dels = sorted(p.deliverables, key=lambda d: d.id)
     ticks = closeout.acceptance_ticks(db, p)
@@ -88,15 +80,17 @@ def table(db: Session, p: Project) -> dict:
     rows = [row(t, False) for t in _split(_card_value(db, p, "deliverables"))]
     crit = [row(t, True) for t in _split(_card_value(db, p, "acceptance"))]
     return {"deliverables": rows, "criteria": crit, "missing": sum(len(x["missing"]) for x in rows + crit),
-            "gate": gate(db, p), "proof_kind": "acceptance"}
+            "gate": gates.brief(db, p, "3"), "proof_kind": "acceptance"}
 
 
-def export_docx(p: Project, t: dict) -> bytes:
+def export_docx(p: Project, t: dict, db: Session | None = None, actor: str = "") -> bytes:
+    """A214：标题、声明与签字栏取模板库“验收单”生效版（无则内置版，文本未改）；对照表按合同要点卡生成。"""
+    from . import template_kinds
+    r = template_kinds.render(db, "acceptance", {"客户名": p.code}, p.code if actor else "", actor)
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
-    doc.add_heading(f"{p.code} 项目验收单", level=1)
-    doc.add_paragraph("按合同约定的交付件与验收标准逐条列出平台留存的证据；“缺”栏列出尚缺的证据，请双方核对后签字。"
-                      "本单只记录交付与验收事实，不构成任何测评或认证意见。")
+    doc.add_heading(r["title"], level=1)
+    doc.add_paragraph(r["intro"])
     for title, rows in (("一、合同交付件", t["deliverables"]), ("二、验收标准", t["criteria"])):
         doc.add_heading(title, level=2)
         if not rows:
@@ -106,15 +100,15 @@ def export_docx(p: Project, t: dict) -> bytes:
         tbl.style = "Table Grid"
         for cell, h in zip(tbl.rows[0].cells, ("序号", "合同条目", "平台证据", "缺"), strict=True):
             cell.text = h
-        for i, r in enumerate(rows, 1):
+        for i, row in enumerate(rows, 1):
             cells = tbl.add_row().cells
             cells[0].text = str(i)
-            cells[1].text = r["text"]
-            cells[2].text = "；".join(r["evidence"]) or "—"
-            cells[3].text = "；".join(r["missing"]) or "无"
-    doc.add_heading("三、签字", level=2)
-    doc.add_paragraph("甲方（客户）代表：____________　日期：____________")
-    doc.add_paragraph("乙方（咨询方）项目经理：____________　日期：____________")
+            cells[1].text = row["text"]
+            cells[2].text = "；".join(row["evidence"]) or "—"
+            cells[3].text = "；".join(row["missing"]) or "无"
+    doc.add_heading(r["sign_head"], level=2)
+    doc.add_paragraph(r["sign_a"])
+    doc.add_paragraph(r["sign_b"])
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

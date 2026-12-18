@@ -125,6 +125,30 @@ export function homePath(user) {
   return "/my-tasks";
 }
 
+// 登录前想去的页面，新登录的账号有权限才回去，否则去首页（同一浏览器换了不同角色的账号时）
+function allowedFor(path, user) {
+  if (path.startsWith("/audit")) return isAuditor(user);
+  if (path.startsWith("/admin")) return isSysAdmin(user);
+  if (/^\/(projects|project\/|chat\/|kb\/)/.test(path)) return hasBusinessRole(user);
+  return true;
+}
+
+// 左栏一级入口：只是它们说明用户是“正常登录”，进首页；具体对象页（带 id、query、子路径）才是“链接”，回原页面
+export const FIRST_LEVEL_PATHS = new Set([
+  "/", "/login", "/my-tasks", "/projects", "/kb", "/kb/intake", "/kb/health", "/kb/panorama", "/kb/gaps",
+  "/indicators", "/quality-incidents",
+]);
+
+// 登录成功后去哪：正常登录 → 首页；链接且有权限 → 原页面；无权限或非站内路径 → 首页
+export function loginLanding(from, user) {
+  const home = homePath(user);
+  if (typeof from !== "string" || !from.startsWith("/") || from.startsWith("//") || from.includes("\\")) return home;
+  const deep = /[?#]/.test(from);   // 带 query 或 hash：具体对象页，不算一级入口
+  const path = from.split(/[?#]/)[0].replace(/(.)\/+$/, "$1");
+  if (!deep && FIRST_LEVEL_PATHS.has(path)) return home;
+  return allowedFor(path, user) ? from : home;
+}
+
 export function HomeRedirect() {
   const { user } = useAuth();
   return <Navigate to={homePath(user)} replace />;

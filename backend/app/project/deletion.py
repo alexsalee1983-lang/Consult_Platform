@@ -391,9 +391,10 @@ def purge(db: Session, p: Project) -> dict:
     from . import multifile
     counts["deliverable_files"] = multifile.delete_for_project(db, pid)   # 五期 A61 文件清单，引用定制项，先删
     counts["project_terms"] = consistency.delete_for_project(db, pid)   # 五期 A62 术语表与关键数字表
-    from . import meetings, requirements
+    from . import meetings, requirements, research
     from . import interview_plan
     counts["interview_schedules"] = interview_plan.delete_for_project(db, pid)   # 六期 A106 访谈日程
+    counts["research"] = research.delete_for_project(db, pid)   # 六期 v3.5 5.15 要点、追问、取证格子
     counts["meetings"] = meetings.delete_for_project(db, pid)   # 六期 A103 会议回流（确认项、刷新事件）
     from . import onsite_daily
     counts["project_notices"] = onsite_daily.delete_for_project(db, pid)   # issue 1345 日报推送记录
@@ -409,6 +410,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
     from . import profile
     counts["profile_values"] = profile.delete_for_project(db, pid)      # 五期 A56 项目画像
+    from . import facts
+    counts["project_facts"] = facts.delete_for_project(db, pid)   # 六期 工序 v2 项目全景与修订表
     from . import depth
     counts["kb_tradeoff_notes"] = depth.delete_for_project(db, pid)    # #1128 知识取舍卡的项目经理意见
     counts["confirmations"] = drop(Confirmation, Confirmation.project_id == pid)
@@ -431,6 +434,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["summary_cards"] = drop(SummaryCard, SummaryCard.project_id == pid)
     counts["consents"] = drop(ProjectConsent, ProjectConsent.project_id == pid)
     counts["documents"] = drop(ProjectDocument, ProjectDocument.project_id == pid)
+    from . import member_events
+    counts["member_events"] = member_events.delete_for_project(db, pid)   # 六期 A225 成员事件
     counts["members"] = drop(ProjectMember, ProjectMember.project_id == pid)
     return counts
 

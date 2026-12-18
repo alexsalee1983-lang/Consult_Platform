@@ -17,6 +17,7 @@ import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, sh
 // 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
 // K3（#1228，54-v4 kpano）：“看缺口”放进每一格；“未挂 N”可点，到缺口与补齐的待挂载池；右栏补“引用 · 复用”表。
 const REF = "行业参考";
+const COLS = ["依据", "方法", "实践", "样例", REF];   // O7：四层 + 行业参考（后端 meta.KNOWLEDGE_LAYERS）
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项", 3: "条目" };
 // #1432（A190 N-06）：域、控制项、条目都是真链接（可新开、可复制地址）；条目进 ?item= 详情
 // A187：下钻链接保留地址里的视图、筛选与对照日期，只替换 domain/control/item
@@ -147,13 +148,13 @@ function DomainView({ d, dkey, onControl }) {
       <div className="cap">{d.controls.length} · {d.checkpoints} 控制项 · 检查点 · {d.items} 条目 · 用到的产品 {d.products.join(" · ") || "—"}</div>
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>编号</th><th>控制项</th><th>产品</th><th>等保 · ISO · CSF</th><th>外部</th><th>方法</th><th>实践</th><th>参考</th><th>近 90 天引用</th></tr></thead>
+        <thead><tr><th>编号</th><th>控制项</th><th>产品</th><th>等保 · ISO · CSF</th><th>依据</th><th>方法</th><th>实践</th><th>样例</th><th>参考</th><th>近 90 天引用</th></tr></thead>
         <tbody>
           {d.controls.map((c) => (
             <tr key={c.id} onClick={() => onControl(c.id)} tabIndex={0} onKeyDown={onEnter(() => onControl(c.id))} className="rowsel">
               <td className="mono">{c.id}</td><td><Link to={href({ domain: dkey, control: c.id })} onClick={stop}>{c.name}</Link></td><td>{c.products.join(" ")}</td>
               <td className="mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0] || "—").join(" · ")}</td>
-              <td>{c.cells["外部公共"]}</td><td>{c.cells["公司方法"]}</td><td>{c.cells["公司实践"]}</td><td>{c.cells[REF]}</td>
+              {COLS.map((l) => <td key={l}>{c.cells[l] ?? 0}</td>)}
               <td className="mono">{c.citations}</td>
             </tr>
           ))}

@@ -86,8 +86,8 @@ def test_research_interview_complements_and_cross_checks_materials():
     assert "| 与资料 / 问卷关系（对内） |" in outline and "只填两种：**互补**" in outline and "**印证**" in outline
     assert "与资料 / 问卷关系" in outline[outline.index("客户版提纲"):]   # 客户版去掉该内部列
     assert "控制项分配表" in outline and "主责角色" in outline and "印证来源" in outline
-    minutes = _section(text, "## 模式 F：事实整理（标准保护）")
-    assert all(k in minutes for k in ("已印证", "仅访谈", "与资料不一致"))
+    points = _section(text, "## 模式 F：速记整理为要点")   # #1576 S1：纪要改要点，印证状态改证据状态
+    assert all(k in points for k in ("**有说法**", "**有证据**", "**证实**", "**矛盾**"))
     assert "- [ ] 每个问题都标了与资料 / 问卷的关系" in text
 
 
@@ -100,7 +100,7 @@ def test_research_interview_questionnaire_and_interview_complement_and_cross_che
     d = _section(text, "## 模式 F：")
     assert "问卷" in d and "待核" in d and "kind=判断" in d
     items = re.findall(r"^(\d)\. \*\*", d, re.M)
-    assert items == sorted(items), items                                  # 纪要输出编号有序
+    assert items == sorted(items), items                                  # 要点输出编号有序
 
 
 @pytest.mark.parametrize("name, head", [
@@ -129,7 +129,8 @@ def test_research_interview_follows_v31_survey_segment():
         ("## 模式 C：访谈提纲", ("必问", "追问", "证据核对", "场末确认")),
         ("## 模式 D：追问建议问法", ("与资料不一致", "建议问法", "程序")),
         ("## 模式 E：统一导入归类", ("import.match", "问卷回填", "访谈", "观察", "低把握", "咨询协调")),
-        ("## 模式 F：事实整理", ("事实清单", "已印证", "与资料不一致")),
+        ("## 模式 F：速记整理为要点与事实整理", ("事实清单", "证实", "矛盾", "待核")),
+        ("## 模式 G：实时挂点", ("notes.anchor", "把握度")),
     ]:
         sec = _section(text, head)
         missing = [k for k in keys if k not in sec]

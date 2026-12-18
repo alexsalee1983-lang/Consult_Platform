@@ -115,6 +115,7 @@ from .kb import (  # noqa: F401
     kb_acquire_dispatch,
     kb_acquire_import,
     kb_gap_manual,
+    kb_watch_feed,
     kb_source_publish,
     kb_draft,
 )
@@ -301,6 +302,11 @@ def main(argv: list[str] | None = None) -> int:
                      help="原因类别")
     kgm.add_argument("--ref", default="", help="事件编号（如 BACKLOG-12），只许编号字符")
     kgm.set_defaults(func=kb_gap_manual)
+    kwf = sub.add_parser("kb-watch-feed", help="变化监测记录（资料仓 sources/变化监测记录.csv）的有变化、取不到进缺口池")
+    kwf.add_argument("csv", help="变化监测记录.csv 路径")
+    kwf.add_argument("--days", type=int, default=7, help="只看近几天的记录（默认 7）")
+    kwf.add_argument("--today", default="", help="基准日期 YYYY-MM-DD（默认今天）")
+    kwf.set_defaults(func=kb_watch_feed)
     ksr = sub.add_parser("kb-source-registry", help="导出来源登记表里试用、正式的来源（CSV，供采集机按表抓取）")
     ksr.add_argument("--json", action="store_true", help="输出 JSON")
     ksr.set_defaults(func=kb_source_registry)

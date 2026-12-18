@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql import false as sql_false
 
 from ..core.db import Base, utcnow
 
@@ -20,6 +21,20 @@ class Meeting(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     confirmed_by: Mapped[str] = mapped_column(String(64), default="")
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 六期 A222（迁移 0111）：回流一键提交（单事务分发），提交后只能追加更正
+    reflowed_by: Mapped[str] = mapped_column(String(64), server_default="")
+    reflowed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 六期 v3.5 5.15（#1585，迁移 0112）：现场调研场次执行态（kind interview / observe / tech；计划时间读访谈日程）。
+    # 规则只在 app/project/research.py。
+    dept: Mapped[str] = mapped_column(String(64), server_default="")
+    role_layer: Mapped[str] = mapped_column(String(32), server_default="")
+    seq: Mapped[int] = mapped_column(Integer, server_default="0")             # 场次序号（要点编号 I-场次-序号）
+    lead: Mapped[str] = mapped_column(String(64), server_default="")          # 本场主问
+    scribe: Mapped[str] = mapped_column(String(64), server_default="")        # 记录人
+    day: Mapped[date | None] = mapped_column(Date, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    wrapped_by: Mapped[str] = mapped_column(String(64), server_default="")
+    wrapped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MeetingItem(Base):
@@ -40,6 +55,26 @@ class MeetingItem(Base):
     draft: Mapped[bool] = mapped_column(Boolean, default=False)
     decided_by: Mapped[str] = mapped_column(String(64), default="")
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 六期 A222（迁移 0111）：速记标签（逗号分隔，可多选，与 A～G 正交）、去向与目标、记为变更、行动项负责人 / 截止 / 完成。
+    # 规则只在 app/project/meeting_reflow.py；严格保护项目条目只收占位符写法。
+    tag: Mapped[str] = mapped_column(String(64), server_default="")
+    dest: Mapped[str] = mapped_column(String(16), server_default="")
+    dest_ref: Mapped[str] = mapped_column(String(60), server_default="")
+    as_change: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())
+    owner: Mapped[str] = mapped_column(String(64), server_default="")
+    due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 六期 v3.5 5.15（#1585，迁移 0112）：现场调研场次条目 kind note 速记 / card 题卡 / obs 观察项；
+    # checkpoint_by agent / user / default；rev 乐观锁；committed_at 收尾锁定（之后只能追加更正）。
+    kind: Mapped[str] = mapped_column(String(8), server_default="")
+    checkpoint: Mapped[str] = mapped_column(String(64), server_default="")
+    checkpoint_by: Mapped[str] = mapped_column(String(8), server_default="")
+    lead_name: Mapped[str] = mapped_column(String(120), server_default="")    # 证据线索：只记文件名
+    to_dept: Mapped[str] = mapped_column(String(64), server_default="")
+    seq: Mapped[int] = mapped_column(Integer, server_default="0")
+    rev: Mapped[int] = mapped_column(Integer, server_default="0")
+    recorded_by: Mapped[str] = mapped_column(String(64), server_default="")
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MeetingEvent(Base):

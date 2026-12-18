@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.permissions import BUSINESS_ROLES, roles_of
 from ..models import Deliverable, Project, ProjectConfig, ProjectMember, User
-from ..products import config, readiness
+from ..products import config, packs, readiness
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")
 TIERS = {"standard": "标准保护", "strict": "严格保护"}
@@ -113,12 +113,13 @@ def info(db: Session, project: Project) -> dict[str, Any]:
         snap = snapshot(db, project)
     except config.CatalogError:
         return {"product": "", "product_name": "", "modules": [], "product_version": "", "expert_pending": [],
-                "depth": "standard"}
+                "depth": "standard", "template_pack": None}
     return {"product": snap["product"], "product_name": snap["product_name"],
             "modules": [{"code": m["code"], "name": m["name"]} for m in snap["modules"]],
             "product_version": snap["product_version"],
             "expert_pending": list(snap.get("expert_pending", [])),     # 公开方法版待专家复核的产品、模块代号
-            "depth": snap.get("depth") if snap.get("depth") in DEPTHS else "standard"}   # 六期 #1128 咨询档位
+            "depth": snap.get("depth") if snap.get("depth") in DEPTHS else "standard",   # 六期 #1128 咨询档位
+            "template_pack": snap.get("template_pack")}   # 六期 A218：立项时套用的产品模板包 {product, version}
 
 
 def options() -> list[dict[str, Any]]:
@@ -135,10 +136,31 @@ def options() -> list[dict[str, Any]]:
         mods = [cat.modules[c] for c in p.modules if ready and c in cat.modules and cat.modules[c].status == "ready"]
         out.append({"code": p.code, "name": p.name, "version": p.version, "ready": ready,
                     "expert_review": p.expert_review,
+                    "template_pack": packs.default_for(p.code) if ready else None,   # 六期 A218：新立项默认套用版
                     "deliverables": [{"code": d.code, "title": d.title} for d in p.deliverables],
                     "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods],
-                    "readiness": readiness.summary(readiness.check(p, problems=cat.problems))})
+                    "readiness": readiness.summary(readiness.check(p, problems=cat.problems)),
+                    **_fieldlist(p)})
     return out
+
+
+BASELINE_FLOW = "知识管理员审 → 业务负责人批"
+
+
+def _fieldlist(p: config.Product) -> dict[str, Any]:
+    """A234（#1534）：全景字段清单（产品 × 9 维度）与产品基线（问卷、资料清单、观察清单，版本随产品配置）。"""
+    from . import facts
+
+    m = facts.matrix(p.code)
+    inputs = (p.raw or {}).get("inputs") or {}
+    mats = [x for x in inputs.get("materials") or [] if isinstance(x, dict)]
+    q = inputs.get("questionnaire") or {}
+    base = [{"kind": "问卷", "items": q.get("max_questions") if isinstance(q, dict) else None},
+            {"kind": "资料清单", "items": len(mats) if mats else None,
+             "required": sum(1 for x in mats if x.get("required"))},
+            {"kind": "观察清单", "items": None}]      # 现场要看项随题库生成，无单独条数
+    return {"facts": m, "facts_total": sum(d["count"] for d in m),
+            "baselines": [{**b, "version": p.version, "flow": BASELINE_FLOW} for b in base]}
 
 
 def create(db: Session, *, actor: str, code: str, tier: str, manager: User | None, product: str,
@@ -168,7 +190,8 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
         snap = config.compose_codes(product.strip().upper(), [m.strip().upper() for m in modules], industry)
     except config.CatalogError as e:
         raise CreateError(422, f"不能按这个产品立项：{e}") from e
-    snap = {**snap, "depth": depth}
+    snap = {**snap, "depth": depth,
+            "template_pack": packs.default_for(snap["product"])}   # 六期 A218：只记版本号，不存副本
     from ..services import rule_set
 
     p = Project(code=code, service=(service.strip() or snap["product_name"])[:64], industry=industry.strip()[:32],

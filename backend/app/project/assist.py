@@ -1,6 +1,8 @@
 """写稿助手 v1（三期 A15）：交付件编辑页侧栏的问 / 改，规则只在这里。
 
 - 经报告与客户沟通 Agent（report-writer，已有读项目区、知识检索授权，不新增工具授权），模型只经 agents/call.py 的 stream；
+  六期 #1488（审视建议 6）：按交付件复用 route.pick()，D5/D6 方案与制度类走方案与制度设计（总成 v3.2 第 2.9 节；D7 路线图走报告与客户沟通）（已有同样授权，另有依据查询、
+  映射与制度母版），其余维持报告与客户沟通；目标 Agent 未就绪时退回报告与客户沟通；
 - 自动上下文：交付件编号与标题、章节标题、编辑中的正文（前端传，未保存的也算；不传取当前版本）、选中的文字；
   提问前按问题检索知识库（knowledge.retrieve，经工具层），命中条目附进系统提示；
 - 快慢分档：fast → light 档，deep → reasoning 档，是顾问的显式选择，优先于 md 的 model_tier；
@@ -24,12 +26,13 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from ..agents import knowledge, runtime
+from ..agents import knowledge, route, runtime
 from ..models import Deliverable, DeliverableSection, Project, User
 from . import deliverables as svc
 from . import customizations, quality
 
 AGENT = "report-writer"
+POLICY_AGENT = "solution-policy-designer"
 SPEED_LEVEL = {"fast": "light", "deep": "reasoning"}
 MODE_NAME = {"ask": "问", "edit": "改", "options": "几种改法", "cite": "一键补来源", "check": "一键口径检查", "summary": "一键管理层摘要"}
 WORKFLOWS = ("cite", "check", "summary")
@@ -97,6 +100,7 @@ class Prepared:
     refs: list[dict]
     version: str
     findings: dict
+    agent: str = AGENT
 
 
 def parse_options(text: str) -> list[str]:
@@ -140,11 +144,22 @@ def build_message(d: Deliverable, s: DeliverableSection, mode: str, prompt: str,
     return "\n".join(lines)
 
 
+POLICY_DELIVERABLES = {"D5", "D6"}  # 总成 v3.2 第 2.9 节；D4、D7、D8 归报告与客户沟通
+
+
+def agent_for(db: Session, dcode: str) -> str:
+    """写稿助手用哪个 Agent：D5/D6 且 route.pick 选中方案与制度设计（就绪）就用它，其余报告与客户沟通。"""
+    if dcode in POLICY_DELIVERABLES and route.pick(db, dcode) == POLICY_AGENT:
+        return POLICY_AGENT
+    return AGENT
+
+
 def prepare(db: Session, user: User, project: Project, d: Deliverable, s: DeliverableSection, *, mode: str,
             prompt: str, context: str | None, selection: str, speed: str) -> Prepared:
     """组装系统提示和提问。Agent 不可用抛 runtime.AgentNotReady，读项目区失败抛 tools.ToolError。"""
-    doc = runtime.ready_doc(db, AGENT)
-    card = runtime.project_card(db, user, AGENT, project.code)
+    agent = agent_for(db, d.code)
+    doc = runtime.ready_doc(db, agent)
+    card = runtime.project_card(db, user, agent, project.code)
     if context is None:
         v = svc.get_version(s)
         context = v.body if v else ""
@@ -154,9 +169,9 @@ def prepare(db: Session, user: User, project: Project, d: Deliverable, s: Delive
         query = " ".join(unsourced_sentences(text))[:500] or s.title
     elif mode in WORKFLOWS:
         query = (prompt.strip() or f"{d.title} {s.title}")[:500]
-    kb_block, refs = knowledge.retrieve(db, user, AGENT, project, query)
+    kb_block, refs = knowledge.retrieve(db, user, agent, project, query)
     system = runtime.system_prompt(doc, card, kb_block)
     custom = customizations.prompt_block(db, project, d.code, s.seq)          # 四期 A30：本章适用的定制项
     message = build_message(d, s, mode, prompt, context, selection) + (f"\n\n{custom}" if custom else "")
     return Prepared(system=system, message=message,
-                    level=SPEED_LEVEL[speed], refs=refs, version=doc.version, findings=findings(mode, text))
+                    level=SPEED_LEVEL[speed], refs=refs, version=doc.version, findings=findings(mode, text), agent=agent)

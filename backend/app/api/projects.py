@@ -37,10 +37,10 @@ from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
-from ..project import health5, practice, retention
+from ..project import health5, member_events, practice, retention
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
-from ..project import rework
+from ..project import rework, tradeoffs
 from ..schemas import PHASES, ConfirmationOut, ProjectDetail, ProjectOut, ResolveIn
 
 router = APIRouter(prefix="/api", tags=["projects"], dependencies=[Depends(require_business)])
@@ -360,8 +360,9 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
         raise HTTPException(404, "待确认事项不存在")
     try:
         cust_svc.check_can_resolve(db, user, c)   # 四期 A30：结构类定制项审批卡只给项目经理
+        tradeoffs.check_can_resolve(db, user, c)  # 六期 A244：须客户高层定的取舍卡只项目经理记选定
         c = conf_svc.resolve(db, user, c, body.choice, body.resolution)
-    except (conf_svc.ConfirmationError, cust_svc.CustomizationError) as e:
+    except (conf_svc.ConfirmationError, cust_svc.CustomizationError, tradeoffs.TradeoffError) as e:
         raise HTTPException(e.status, e.detail) from e
     _after_resolve(db, user, c)
     return _conf_out(c)
@@ -377,12 +378,14 @@ def _after_resolve(db: Session, user: User, c: Confirmation) -> None:
     ask_now.on_card(db, user, c)               # 六期 B49：没按推荐选、我来定、方案取舍，落补经验卡进“我的任务”（不阻塞）
     freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     rework.on_card_resolved(db, user, c)       # 五期 A80：事实更正卡选 A，平台改 D3 结构化真源
+    tradeoffs.on_card_resolved(db, user, c)    # 六期 A244：取舍卡选定联动；取舍重写卡逐段采用 / 保留
 
 
 def _can_resolve(db: Session, user: User, c: Confirmation) -> bool:
     try:
         cust_svc.check_can_resolve(db, user, c)
-    except cust_svc.CustomizationError:
+        tradeoffs.check_can_resolve(db, user, c)
+    except (cust_svc.CustomizationError, tradeoffs.TradeoffError):
         return False
     return True
 
@@ -496,6 +499,16 @@ def list_members(code: str, db: Session = Depends(get_db), user: User = Depends(
     return _members(db, project_for_member(db, code, user))
 
 
+@router.get("/projects/{code}/members/{username}/work")
+def member_work(code: str, username: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A225：每人作业汇总（主问场次、起草章节、审阅签署）与成员事件；成员可看，非成员 404。"""
+    p = project_for_member(db, code, user)
+    got = member_events.work(db, p, username)
+    if got is None:
+        raise HTTPException(404, "该用户不在本项目")
+    return got
+
+
 @router.put("/projects/{code}/members/{username}", response_model=list[MemberOut])
 def put_member(code: str, username: str, body: MemberIn, db: Session = Depends(get_db),
                user: User = Depends(current_user)):
@@ -510,11 +523,18 @@ def put_member(code: str, username: str, body: MemberIn, db: Session = Depends(g
     if m is not None and m.project_role == PROJECT_MANAGER and body.project_role != PROJECT_MANAGER \
             and _managers(db, p) == 1:
         raise HTTPException(422, "项目至少要保留一名项目经理")
+    old_role = m.project_role if m is not None else ""
     if m is None:
         db.add(ProjectMember(project_id=p.id, user_id=target.id, project_role=body.project_role,
                              added_by=user.username))
-    else:
+        member_events.record(db, p, username, member_events.JOIN, user.username, to_role=body.project_role)
+    elif old_role != body.project_role:
         m.project_role = body.project_role
+        member_events.record(db, p, username, member_events.ROLE, user.username, from_role=old_role,
+                             to_role=body.project_role)
+    db.flush()
+    if old_role == PROJECT_MANAGER and body.project_role != PROJECT_MANAGER:   # A225：签署人换人，待签件重新确认
+        member_events.on_signer_left(db, user.username, p, username)
     db.commit()
     audit.record(db, actor=user.username, action="project.member", result="allowed", project_code=p.code,
                  target=username, project_role=body.project_role)
@@ -531,7 +551,12 @@ def delete_member(code: str, username: str, db: Session = Depends(get_db), user:
         raise HTTPException(404, "该用户不是本项目成员")
     if m.project_role == PROJECT_MANAGER and _managers(db, p) == 1:
         raise HTTPException(422, "项目至少要保留一名项目经理")
+    was_manager = m.project_role == PROJECT_MANAGER
     db.delete(m)
+    member_events.record(db, p, username, member_events.LEAVE, user.username, from_role=m.project_role)
+    db.flush()
+    if was_manager:                                   # A225：签署人换人，待签件重新确认
+        member_events.on_signer_left(db, user.username, p, username)
     db.commit()
     audit.record(db, actor=user.username, action="project.member_remove", result="allowed", project_code=p.code,
                  target=username)

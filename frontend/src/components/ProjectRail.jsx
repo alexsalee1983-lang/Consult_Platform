@@ -1,9 +1,11 @@
 // 项目左栏（六期 A127，示意 47 v1.2“导航三层”第 2 层；X15 修订按示意 49 减挤；负责人 12-08 按示意 54 v4 刷新）：档位一行、驾驶舱、
 // 按会议节点的工序树（立项 … 结项，节点后带会议日期，只展开一个节点（issue 1223），彩灯带形状 = 状态，状态说明在悬停提示；不显示节点编号），
-// “项目管理”两项：交付管理（交付件 / 计划与人日 / 变更 / 异常处理四页签）、交付设置。
+// “项目管理”两项：交付管理（交付件 / 计划 / 变更 / 异常处理四页签）、交付设置。
 // 项目卡、灯例去掉；顶部固定“← 我的项目”，项目切换在页头面包屑 ⇅（六期 A139）。
 // 取代四期 A37 / 五期 A51 的“输入 → 需求 → 分析 → 输出”交付链与 D1～D8 列表（交付件进“项目管理 › 交付件”）。
-// 顾问对话只在每页右侧一个入口（五期 A63）。灯由 navTree.stepLights 用已有数据算；驾驶舱里办完待办后重新取数。
+// 顾问对话只在每页右侧一个入口（五期 A63）。驾驶舱里办完待办后重新取数。
+// issue 1498（工序 v2 4.2）：灯改 5 态（等前置 / Agent 起草中 / 待人处理 / 待客户 / 已定稿，node-states，与页头状态行同源）+ 需更新琥珀小点；
+// 段名右侧是该段“待我处理”数（只取我的任务，A188 单一来源，同驾驶舱数字）；点段名只展开 / 收拢，不记忆。node-states 没取到时退回旧灯。
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
@@ -11,6 +13,8 @@ import { LIGHTS, locate, MANAGE, manageOf, nodesOf, stepLights, worst } from "..
 import { useCockpit } from "../cockpit/useCockpit.js";
 import { currentNode, mmdd, nodeDates, railTier } from "../cockpit/home.js";
 import { projectTally } from "../tasks/view.js";
+import { mineBySeg, nodeState } from "../cockpit/nodeState.js";
+import { NodeLamp } from "./NodeHeader.jsx";
 import { RAIL_ICONS } from "../nav.js";
 import Icon from "./Icon.jsx";
 
@@ -40,6 +44,14 @@ export default function ProjectRail({ code }) {
     return () => { live = false; };
   }, [code]);
   const dates = nodeDates(plan, depth);
+  const [ns, setNs] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.nodeStates(code).then((d) => live && setNs(d)).catch(() => live && setNs(null));   // 可忽略：没取到时退回旧灯，各页页头另显示“没取到，重试”
+    return () => { live = false; };
+  }, [code, pathname, tasks]);
+  const st = Object.fromEntries((ns?.nodes || []).flatMap((n) => n.steps.map((x) => [x.seg, x])));
+  const mine = mineBySeg(tasks, code);
 
   const base = `/project/${encodeURIComponent(code)}`;
   const lights = stepLights(p, pano, items, depth);
@@ -58,15 +70,21 @@ export default function ProjectRail({ code }) {
       <div className="tree" aria-label="工序">
         {nodesOf(depth).map(([id, name, kids]) => {
           const on = open === id;
+          const nm = kids.reduce((a, [s]) => a + (mine[s] || 0), 0);   // 该段待我处理数
           return (
             <div key={id} className="tnode" data-node={id}>
               <button type="button" className={`nd${on ? " open" : ""}`} aria-expanded={on} onClick={() => toggle(id)} style={{ "--i": i++ }}>
-                <span className="car" aria-hidden="true">▸</span><Lamp l={worst(kids.map(([s]) => lights[s]))} /><span className="lbl">{name}</span>{dates[id] && <span className="w mono">{mmdd(dates[id])}</span>}
+                <span className="car" aria-hidden="true">▸</span>
+                {ns ? <NodeLamp state={nodeState(kids.map(([s]) => st[s]).filter(Boolean))} stale={kids.some(([s]) => st[s]?.stale?.length)} /> : <Lamp l={worst(kids.map(([s]) => lights[s]))} />}
+                <span className="lbl">{name}</span>
+                {dates[id] && <span className="w mono">{mmdd(dates[id])}</span>}
+                {nm > 0 && <span className="n" title={`待我处理 ${nm} 项`}>{nm}</span>}
               </button>
               <div className="kids" hidden={!on}>
                 {kids.map(([seg, label]) => (
-                  <NavLink key={seg} to={`${base}/${seg}`} className={() => (here.seg === seg ? "on" : undefined)} data-light={lights[seg]}>
-                    <Lamp l={lights[seg]} /><span className="lbl">{label}</span>
+                  <NavLink key={seg} to={`${base}/${seg}`} className={() => (here.seg === seg ? "on" : undefined)} data-light={st[seg]?.state || lights[seg]}>
+                    {st[seg] ? <NodeLamp state={st[seg].state} stale={st[seg].stale?.length > 0} /> : <Lamp l={lights[seg]} />}<span className="lbl">{label}</span>
+                    {mine[seg] > 0 && <span className="n">{mine[seg]}</span>}
                   </NavLink>
                 ))}
               </div>
@@ -83,6 +101,12 @@ export default function ProjectRail({ code }) {
             {seg === "docs" && chg > 0 && <span className="n" title={`变更待判定 ${chg} 条`}>{chg}</span>}
           </NavLink>
         ))}
+        {/* 六期 A220（issue 1516）：严格保护项目多一项“严格保护”，集中显示五步进度（总成 5.11） */}
+        {p?.tier === "strict" && (
+          <NavLink to={`${base}/strict`} className={() => (here.seg === "strict" ? "on" : undefined)} style={{ "--i": i++ }}>
+            <Icon name={RAIL_ICONS.strict} /><span className="lbl">严格保护</span>
+          </NavLink>
+        )}
       </div>
     </nav>
   );

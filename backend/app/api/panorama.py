@@ -12,7 +12,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..products import config
-from ..project import panorama
+from ..project import node_states, panorama
 
 router = APIRouter(prefix="/api", tags=["panorama"], dependencies=[Depends(require_business)])
 
@@ -26,3 +26,10 @@ def get_panorama(code: str, runs: bool = Query(False), db: Session = Depends(get
         return panorama.build(db, p, user, runs=runs)
     except config.CatalogError as e:
         raise HTTPException(409, "项目配置有问题，暂时生成不了全景，请联系管理员") from e
+
+
+@router.get("/projects/{code}/node-states")
+def get_node_states(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict[str, Any]:
+    """六期 issue 1498：各工序子项的 5 态（等前置 / Agent 起草中 / 待人处理 / 待客户 / 已定稿）、需更新、截止日、
+    还缺什么、待我处理数（与 /api/my-tasks 同口径）。读时推导，不落库；非项目成员 404。"""
+    return node_states.build(db, project_for_member(db, code, user), user)

@@ -9,6 +9,13 @@
 - #1152 D35（54-v4 sens54）：默认保留期（retention.default_months，文件里没有时取 retention.DEFAULT_MONTHS）在
   “交付规则”页签提议，同一套审批卡；缩短是敏感项（卡上标“含敏感项”）。批准后只对新立项生效：立项时把当时的值
   记到 projects.retention_months，登记验收不填月数且合同要点卡没约定时取它；已立项的不受影响。
+- #1525 A226（总成 v3.2 7.1“交付规则”、v7 rules-deliv）：任务超时（提醒 / 升级）、回收催办间隔、每日现场场次上限、
+  材料截止天数、延期预警两条阈值登记为交付规则项，同一套审批卡；文件里没有时取 DELIVERY_DEFAULTS（与改前写死的值一致）。
+  读取处一律经 delivery_value()（worker 与接口进程都按 runtime_config.sync 追到的覆盖值）。默认签署链、公司级角色模板
+  是流程结构不是数值，交付规则页签只读展示，项目内在 交付设置 › 团队与转交 维护。
+- #1523 A224 审阅分级默认表（总成 v3.2 7.1、附录 B #10）：交付规则页签按交付件类型（review_tier.D1～D8）
+  定签 / 审 / 看 / 免，同一套审批卡；文件里没有 = 按产品配置的 review_profile。降级是敏感项。读取见
+  review_tier_default()，交付件当前级别见 app/project/review_tier.py。
 """
 from __future__ import annotations
 
@@ -44,10 +51,34 @@ KEYS: dict[str, tuple[str, type, float, float]] = {
     "reconcile.calibration.min_samples": ("同章最少样本数", int, 1, 1000),
     "reconcile.calibration.diverge_rate": ("背离占比高于此出校准卡", float, 0, 1),
     "retention.default_months": ("默认保留期（验收后月数）", int, 0, 24),
+    "delivery.task_timeout.remind_workdays": ("任务超时 · 提醒（工作日）", int, 1, 20),
+    "delivery.task_timeout.escalate_days": ("任务超时 · 升级（天）", int, 1, 60),
+    "delivery.chase_interval_days": ("回收催办 · 催收函发出后几天内不再自动拟（天）", int, 1, 30),
+    "delivery.onsite_daily_max": ("每日现场场次上限（场）", int, 1, 12),
+    "delivery.material_lead_workdays": ("材料截止 · 会议日前几个工作日", int, 0, 20),
+    "delivery.delay_warn.deviation_pct": ("延期预警 · 计划偏差超过（%）", int, 1, 100),
+    "delivery.delay_warn.meeting_shift_days": ("延期预警 · 任一会议推后超过（天）", int, 1, 60),
 }
 RETENTION_KEY = "retention.default_months"
-DELIVERY_KEYS = {RETENTION_KEY}            # 交付规则页签的项；其余是知识规则
+TASK_REMIND_KEY, TASK_ESCALATE_KEY = "delivery.task_timeout.remind_workdays", "delivery.task_timeout.escalate_days"
+CHASE_INTERVAL_KEY, ONSITE_DAILY_MAX_KEY = "delivery.chase_interval_days", "delivery.onsite_daily_max"
+MATERIAL_LEAD_KEY = "delivery.material_lead_workdays"
+DELAY_PCT_KEY, DELAY_SHIFT_KEY = "delivery.delay_warn.deviation_pct", "delivery.delay_warn.meeting_shift_days"
+# 文件里没有时的缺省：与改前写死的值一致（loops.REMIND_WORKDAYS / ESCALATE_DAYS、materials.CHASE_INTERVAL_DAYS）；
+# 场次上限、延期预警取总成 v3.2 第四节、5.7 与 v7 rules-deliv 的值；材料截止天数总成未给数，取 3 个工作日
+DELIVERY_DEFAULTS: dict[str, int] = {
+    TASK_REMIND_KEY: 3, TASK_ESCALATE_KEY: 7, CHASE_INTERVAL_KEY: 3, ONSITE_DAILY_MAX_KEY: 4,
+    MATERIAL_LEAD_KEY: 3, DELAY_PCT_KEY: 20, DELAY_SHIFT_KEY: 3,
+}
+DELIVERY_KEYS = {RETENTION_KEY, *DELIVERY_DEFAULTS}   # 交付规则页签的项；其余是知识规则
 SHORTEN_SENSITIVE = {RETENTION_KEY}        # 改小即为敏感项（对客户的承诺）
+
+# #1523 A224：审阅分级默认表（键 → 交付件类型名；界面不显示内部编号）。值为级名，None = 按产品配置
+TIER_KEYS: dict[str, str] = {f"review_tier.{c}": n for c, n in (
+    ("D1", "启动包"), ("D2", "调研包"), ("D3", "事实清单"), ("D4", "现状评估报告"), ("D5", "设计方案"),
+    ("D6", "制度文件包"), ("D7", "实施路线图"), ("D8", "高层汇报"))}
+TIER_ORDER = ("exempt", "glance", "review", "sign")        # 免 < 看 < 审 < 签
+TIER_NAMES = {"sign": "签", "review": "审", "glance": "看", "exempt": "免"}
 
 # X21（54-v4）：可写率默认组合（产品 × 行业 × 地域），业务负责人设定、写理由、直接生效并升 r#；空 = 全部 / 近期涉及
 DEFAULT_KEYS: dict[str, str] = {"writable_default.product": "产品", "writable_default.industry": "行业",
@@ -92,32 +123,66 @@ def _file_raw() -> dict[str, Any]:
     raw = yaml_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
     if _get(raw, RETENTION_KEY) is None:
         _set(raw, RETENTION_KEY, DEFAULT_MONTHS)
+    for k, v in DELIVERY_DEFAULTS.items():
+        if _get(raw, k) is None:
+            _set(raw, k, v)
     return raw
 
 
 def _sensitive(key: str, value: Any, old: Any) -> bool:
     """改小即敏感（保留期缩短）；值 None = 恢复文件值，按文件值比。"""
+    if key in TIER_KEYS:                      # 审阅分级降级即敏感（按产品配置 = 不比）
+        new = _get(_file_raw(), key) if value is None else value
+        return new in TIER_ORDER and old in TIER_ORDER and TIER_ORDER.index(new) < TIER_ORDER.index(old)
     if key not in SHORTEN_SENSITIVE:
         return False
     new = _get(_file_raw(), key) if value is None else value
     return isinstance(new, int | float) and isinstance(old, int | float) and new < old
 
 
-def default_retention_months(db: Session | None = None) -> int:
-    """当前生效的默认保留期（月）；立项时记到项目上。"""
+def delivery_value(key: str, db: Session | None = None) -> int:
+    """当前生效的交付规则值（批准前旧值继续生效）；db 给了先追到库里最新的已生效改动。"""
     if db is not None:
         from . import runtime_config
 
         runtime_config.sync(db)
-    from ..project.retention import DEFAULT_MONTHS
+    v = _state.get(key)
+    if v is None:
+        try:
+            v = _get(_file_raw(), key)
+        except FileNotFoundError:           # 产品目录没有规则文件（如测试用的临时目录）：按缺省，不让业务失败
+            v = None
+    if v is None:
+        from ..project.retention import DEFAULT_MONTHS
 
-    v = _state.get(RETENTION_KEY)
-    if v is not None:
-        return int(v)
-    try:
-        return int(_get(_file_raw(), RETENTION_KEY) or DEFAULT_MONTHS)
-    except FileNotFoundError:               # 产品目录没有规则文件（如测试用的临时目录）：立项不应因此失败
-        return DEFAULT_MONTHS
+        v = DEFAULT_MONTHS if key == RETENTION_KEY else DELIVERY_DEFAULTS[key]
+    return int(v)
+
+
+def default_retention_months(db: Session | None = None) -> int:
+    """当前生效的默认保留期（月）；立项时记到项目上。"""
+    return delivery_value(RETENTION_KEY, db)
+
+
+def task_timeouts(db: Session | None = None) -> tuple[int, int]:
+    """任务超时：（几个工作日未处理提醒，几天未处理升级）。确认卡、知识待办、缺口派单共用。"""
+    return delivery_value(TASK_REMIND_KEY, db), delivery_value(TASK_ESCALATE_KEY, db)
+
+
+def review_tier_default(code: str, db: Session | None = None) -> str | None:
+    """审阅分级默认表里某类交付件的级名（#1523）；没设 = None（按产品配置）。"""
+    if db is not None:
+        from . import runtime_config
+
+        runtime_config.sync(db)
+    key = f"review_tier.{code}"
+    v = _state.get(key)
+    if v is None:
+        try:
+            v = _get(_file_raw(), key)
+        except FileNotFoundError:
+            v = None
+    return v if v in TIER_ORDER else None
 
 
 def overlay(raw: Mapping[str, Any], state: Mapping[str, Any] | None = None, bumps: int | None = None) -> dict:
@@ -185,10 +250,16 @@ def reset_process_state() -> None:
 def _label(key: str) -> str:
     if key in KEYS:
         return KEYS[key][0]
+    if key in TIER_KEYS:
+        return f"审阅分级 · {TIER_KEYS[key]}"
     return f"可写率默认组合 · {DEFAULT_KEYS[key]}" if key in DEFAULT_KEYS else key
 
 
 def _validate(path: str, value: Any) -> Any:
+    if path in TIER_KEYS:
+        if value is not None and value not in TIER_ORDER:
+            raise RuleError(422, f"“{_label(path)}”须为 签 / 审 / 看 / 免 之一（sign / review / glance / exempt）")
+        return value
     if path not in KEYS:
         raise RuleError(422, f"{path} 不是可在页面修改的规则项")
     if value is None:
@@ -204,6 +275,10 @@ def _validate(path: str, value: Any) -> Any:
 
 def _check_parses(raw: Mapping[str, Any]) -> None:
     from ..kb.reconcile import parse_rules
+
+    remind, escalate = _get(raw, TASK_REMIND_KEY), _get(raw, TASK_ESCALATE_KEY)
+    if isinstance(remind, int) and isinstance(escalate, int) and escalate <= remind:
+        raise RuleError(422, "改后规则不成立：任务超时的升级天数须大于提醒工作日数")
 
     try:
         parse_rules(raw)
@@ -314,6 +389,9 @@ def view(db: Session) -> dict:
               "group": "delivery" if k in DELIVERY_KEYS else "kb",
               "since": f"r{base + since[k]}" if k in since and k in state else ""}
              for k, (name, *_rest) in KEYS.items()]
+    items += [{"key": k, "label": _label(k), "value": _get(cur, k), "default": _get(raw, k), "group": "delivery",
+               "options": [{"value": t, "label": TIER_NAMES[t]} for t in reversed(TIER_ORDER)],
+               "since": f"r{base + since[k]}" if k in since and k in state else ""} for k in TIER_KEYS]
     applied = _rule_versions(db)
     ruleset = {v.id: f"r{base + i}" for i, v in enumerate(applied, start=1)}
     recent = _rule_versions(db, status=None)[-50:]

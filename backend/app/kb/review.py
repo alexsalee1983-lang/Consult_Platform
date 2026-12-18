@@ -511,14 +511,17 @@ def remind(db: Session, now: datetime | None = None) -> dict[int, int]:
     有升级记一条审计（只记版本号与条数）。可重复执行，同一级只记一次。"""
     from ..project.my_tasks import remind_stage
 
+    from ..services.rule_set import task_timeouts
+
     now = now or utcnow()
+    timeouts = task_timeouts(db)                     # #1525：任务超时读交付规则
     db.query(KbVersion).filter(KbVersion.status != "in_review", KbVersion.remind_stage > 0) \
         .update({KbVersion.remind_stage: 0}, synchronize_session=False)
     raised: dict[int, int] = {}
     for v in db.scalars(select(KbVersion).where(
             KbVersion.status == "in_review", KbVersion.submitted_at.is_not(None),
-            or_(KbVersion.remind_stage > 0, KbVersion.submitted_at <= now - timedelta(days=3)))):
-        stage = remind_stage(v.submitted_at, now)
+            or_(KbVersion.remind_stage > 0, KbVersion.submitted_at <= now - timedelta(days=timeouts[0])))):
+        stage = remind_stage(v.submitted_at, now, timeouts)
         if stage > v.remind_stage:
             raised[v.id] = stage
         v.remind_stage = stage

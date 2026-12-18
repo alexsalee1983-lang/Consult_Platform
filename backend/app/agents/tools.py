@@ -6,6 +6,7 @@ Agent 读写数据只能经 invoke()。每次调用依次检查（任一不满�
 3. 硬规则（与授权表无关，改表也绕不过）：
    - 知识侧 Agent 不能用任何项目区工具（“知识侧 Agent 读不到项目区”）；
    - 交付侧 Agent 不能写知识区和待入库区（“交付侧 Agent 写不了知识区”）；
+   - 交付侧 Agent 不能写配置区（模板 / 产品基线升版候选，#1485）；配置区工具只写候选，生效须业务负责人审批；
 4. 涉及项目的工具，发起对话的用户必须是该项目成员（非成员与项目不存在一样）。
 
 审计只记 Agent、工具、项目、结果和参数长度，不记参数和结果内容。
@@ -21,6 +22,10 @@ app/agents/chat_help.py）；help.guide（平台帮助）：检索使用者指�
 help.gaps（查缺口：客户提供 / 顾问或专家补 / Agent 自动补的输入清单与经验访谈题，六期 A87）；
 kb.stage_write（写待入库区，六期 G3 #1239）：收一份条目文件（--- 元数据头 + 正文，与 kb-import 同格式），只建草稿（暂存区），
 不提交、不发布，之后照常走提交与审核；只收公开资料，调用人须是知识专家或知识管理员；交付侧 Agent 由硬规则拦下。
+project.facts（读项目全景）、reflow.suggest（会议条目建议去向）、import.match（导入编号丢失时归类，按件型分 Agent）：
+只读 / 只出建议，写全景、提交回流、导入写回都由平台规则经事务写入（六期 A206 #1492，app/agents/suggest_tools.py）。
+baseline.propose（写升版候选，六期 #1485，配置区 config）：模板 / 产品基线升版候选中“依据变了”“复盘沉淀”两类由知识建设与萃取起草，
+只出一张待业务负责人审批的候选卡（app/services/owner_gate.py，前缀 tpl:），不生效、不读项目区；“项目里改过”由程序汇集，不经本工具。
 kb.search / basis.lookup 只查知识区已发布内容，受限条目按调用人的可见范围过滤（app/kb/search.py）。
 """
 from __future__ import annotations
@@ -87,6 +92,8 @@ def violates_hard_rule(agent_side: str, tool_zone: str, tool_access: str) -> str
         return "知识侧 Agent 不能访问项目区"
     if agent_side == DELIVERY and tool_access == "write" and tool_zone in {"knowledge", "staging"}:
         return "交付侧 Agent 不能写知识区"
+    if agent_side == DELIVERY and tool_access == "write" and tool_zone == "config":
+        return "交付侧 Agent 不能写配置区"
     return None
 
 
@@ -310,6 +317,70 @@ def _stage_write(ctx: ToolContext, args: dict) -> dict:
             "status": "draft" if staged else "", "message": r.message}
 
 
+def _suggest(fn: Callable[[ToolContext, dict], dict]) -> Callable[[ToolContext, dict], dict]:
+    def run(ctx: ToolContext, args: dict) -> dict:
+        from .suggest_tools import SuggestError
+        try:
+            return fn(ctx, args)
+        except SuggestError as e:
+            raise (ToolDenied if e.status == 403 else ToolNotFound if e.status == 404 else ToolError)(
+                e.detail, status=e.status) from e
+    return run
+
+
+@_suggest
+def _facts(ctx: ToolContext, args: dict) -> dict:
+    from .suggest_tools import facts
+    return facts(ctx.db, ctx.project, str(args.get("dimension") or "")[:16])
+
+
+@_suggest
+def _reflow(ctx: ToolContext, args: dict) -> dict:
+    from .suggest_tools import reflow
+    mid = args.get("meeting")
+    return reflow(ctx.db, ctx.project, None if mid in (None, "") else _int_arg(args, "meeting", 0))
+
+
+@_suggest
+def _import_match(ctx: ToolContext, args: dict) -> dict:
+    from .suggest_tools import import_match
+    return import_match(ctx.db, ctx.user, ctx.project, ctx.agent.code, args)
+
+
+PROPOSE_TRIGGERS = ("依据变了", "复盘沉淀")   # “项目里改过”由程序汇集并先过去标识，不由 Agent 起草（#1485）
+PROPOSE_KINDS = ("题库", "提纲题", "资料清单", "观察项", "报告段落")
+
+
+def _baseline_propose(ctx: ToolContext, args: dict) -> dict:
+    """写升版候选（#1485）：只出待审批候选卡，不改模板、不改产品基线；同一目标同一草稿不重复出卡。"""
+    import hashlib
+
+    from ..kb.review import is_knowledge_user
+    from ..services import owner_gate
+
+    if not is_knowledge_user(ctx.db, ctx.user):
+        raise ToolError("升版候选须由知识专家或知识管理员发起", status=403)
+    target, trigger, kind = (str(args.get(k) or "").strip() for k in ("target", "trigger", "kind"))
+    draft = args.get("draft")
+    if not target or len(target) > 80:
+        raise ToolError("target 必填（模板或产品基线编号，80 字以内）", status=422)
+    if trigger not in PROPOSE_TRIGGERS:
+        raise ToolError(f"trigger 只能是 {'、'.join(PROPOSE_TRIGGERS)}；项目里改过的候选由平台程序汇集", status=422)
+    if kind not in PROPOSE_KINDS:
+        raise ToolError(f"kind 只能是 {'、'.join(PROPOSE_KINDS)}", status=422)
+    if not isinstance(draft, str) or not draft.strip() or len(draft) > 20_000:
+        raise ToolError("draft 必填（候选正文，2 万字以内）", status=422)
+    hit = check(draft)
+    if hit.blocked:
+        raise ToolError({"summary": "候选正文含机密级内容，已拒收：" + hit.labels(), "blocked": True}, status=422)
+    basis = [str(x)[:40] for x in (args.get("basis") or []) if isinstance(x, str | int)][:50]
+    sig = hashlib.sha256("|".join((target, trigger, kind, draft)).encode()).hexdigest()[:16]
+    v, created = owner_gate.propose_template(ctx.db, ctx.user.username, sig, {
+        "target": target, "trigger": trigger, "kind": kind, "draft": draft, "basis": basis,
+        "agent": ctx.agent.code})
+    return {"proposed": created, "candidate_id": v.id, "status": v.status, "effective": False}
+
+
 IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
     "project.read": _project_read,
     "project.evidence": _project_evidence,
@@ -326,9 +397,13 @@ IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
     "help.guide": _guide,
     "help.gaps": _gaps,
     "kb.stage_write": _stage_write,
+    "project.facts": _facts,
+    "reflow.suggest": _reflow,
+    "import.match": _import_match,
+    "baseline.propose": _baseline_propose,
 }
 NEEDS_PROJECT = frozenset({"project.read", "project.evidence", "doc.generate", "confirm.create", "agent.handoff",
-                           "help.why_blocked", "help.gaps"})
+                           "help.why_blocked", "help.gaps", "project.facts", "reflow.suggest", "import.match"})
 PROJECT_PREFS = frozenset({"kb.search", "basis.lookup"})   # 在项目里调用时按项目配置快照取默认产品等（B2）
 
 

@@ -8,15 +8,17 @@
 // 导出离线包 = 访谈计划与提纲 Word（日程 + 各场提纲，含“现场要看”），导出即外发登记。
 // 原“输入”页的合同层在 立项 › 合同，资料层在 现场访谈 › 回收 › 资料（#1147），老页删除留给 #924。
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
+import EvidenceMap from "../components/EvidenceMap.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import { useProject } from "./ProjectPages.jsx";
-import { Tabs, useTab } from "./StepPages2.jsx";
+import Workbench from "../components/Workbench.jsx";
+import { BENCHES, benchTabs } from "../bench/benches.js";
 import { delivTo } from "../cockpit/navTree.js";
 import { fmtTime } from "../localDate.js";
 
@@ -291,7 +293,7 @@ function ObsChecklist({ code }) {
   );
 }
 
-// 六期 issue 1336（示意 54 v4 f-m2-pack）：离线包（issue 1360 起由页头“导出离线包”展开）——带走哪些、上次导出哪版、现场模式、禁拍照。
+// 六期 issue 1336（示意 54 v4 f-m2-pack）：离线包（issue 1528 起是工作台“发放”页签）——带走哪些、上次导出哪版、现场模式、禁拍照。
 // 内容与数量取自访谈提纲（各场）与观察清单；上次导出取外发登记（client-files，kind=interview）；不加接口。
 const MODES = [
   ["online", "在线", "现场能连公司网络时直接用平台"],
@@ -375,36 +377,55 @@ function OfflinePack({ code, strict }) {
   );
 }
 
-// 现场访谈 › 准备：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是页头导出动作（issue 1360，54 v4 act）
+// 现场访谈 › 准备。issue 1528 第 7 条：换工作台外壳，页签按 v7 调研准备（信息源地图 / 问卷 / 访谈提纲 / 观察清单 / 发放）；
+// issue 1514：首页签为信息源地图（满宽矩阵，总成 v3.5 5.12.2），访谈日程暂在其下，日程页签另由 A242 搬；
+// 旧四页签与页头离线包搬入：日程 = 信息源地图页签，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
+// 老链接 ?tab=survey / outline / obsl / sched / pack 仍直达对应页签；不带 ?tab 停在问卷（访谈前先对齐问卷）。
+const OLD_TAB = { survey: "survey", outline: "outline", obsl: "observe", observe: "observe", sched: "matrix", matrix: "matrix", pack: "send", send: "send" };
+
 export function PrepPage({ code }) {
   const { p, error, load } = useProject(code);
-  const [tab, setTab] = useTab(["survey", "outline", "obsl", "sched"]);
   const [params] = useSearchParams();
-  const [pack, setPack] = useState(params.get("tab") === "pack");   // 老链接 ?tab=pack 直接展开离线包
+  const navigate = useNavigate();
+  const [members, setMembers] = useState([]);
+  const [msg, setMsg] = useState({});
+  useEffect(() => {
+    Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
+  }, [code]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const strict = p.tier === "strict";
   const b = base(p.code);
+  const exportPack = () => api.interviewExport(p.code)
+    .then((r) => setMsg({ ok: `已导出 ${r?.name || "访谈计划与提纲"}（日程 + 各场提纲，含现场要看），外发已自动登记` }))
+    .catch((e) => setMsg({ err: e.message || "导出失败" }));
+  const render = (k) => {
+    if (k === "matrix") return (
+      <>
+        <EvidenceMap code={p.code} base={b} />
+        <h2 className="h2 mt12">访谈日程</h2>
+        <InterviewPlan code={p.code} view="schedule" />
+        <div className="row mt8">
+          <RelLink to={`${b}/plan`}>交付管理 › 计划（拉长访谈周期、影响客户会议）</RelLink>
+          <RelLink to={`${b}/change`}>交付管理 › 变更（超出合同工期）</RelLink>
+        </div>
+      </>
+    );
+    if (k === "survey") return <SurveyAlign code={p.code} strict={strict} />;
+    if (k === "outline") return <InterviewPlan code={p.code} view="outline" />;
+    if (k === "observe") return <ObsChecklist code={p.code} />;
+    if (k === "send") return <OfflinePack code={p.code} strict={strict} />;
+    return null;
+  };
   return (
     <>
       <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`访谈准备 · ${p.service}`}
-        desc="这次现场怎么问、怎么看：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是导出动作">
-        <button type="button" className={pack ? "u-btn" : "u-btn pri"} onClick={() => setPack(!pack)}>{pack ? "收起离线包" : "导出离线包"}</button>
-      </PageHeader>
-      {pack && <div className="mb8"><OfflinePack code={p.code} strict={strict} /></div>}
-      <Tabs label="访谈准备页签" tab={tab} onTab={setTab}
-        tabs={[["survey", "问卷对齐"], ["outline", "提纲"], ["obsl", "观察清单"], ["sched", "日程"]]} />
-      {tab === "survey" && <SurveyAlign code={p.code} strict={strict} />}
-      {tab === "outline" && <InterviewPlan code={p.code} view="outline" />}
-      {tab === "obsl" && <ObsChecklist code={p.code} />}
-      {tab === "sched" && (
-        <>
-          <InterviewPlan code={p.code} view="schedule" />
-          <div className="row mt8">
-            <RelLink to={`${b}/plan`}>交付管理 › 计划（拉长访谈周期、影响客户会议）</RelLink>
-            <RelLink to={`${b}/change`}>交付管理 › 变更（超出合同工期）</RelLink>
-          </div>
-        </>
-      )}
+        desc="这次现场怎么问、怎么看：部门分工 → 问卷对齐 → 提纲 → 观察清单 → 发放（离线包）" />
+      {msg.ok && <div className="sub ok-msg mb8" role="status">{msg.ok}</div>}
+      {msg.err && <div className="err sub mb8" role="alert">{msg.err}</div>}
+      <Workbench title={BENCHES.survey.title} tabs={benchTabs("survey", render)} at={OLD_TAB[params.get("tab")] || "survey"}
+        reopen="version" members={members} drafter="Agent" changeTo={`${b}/change`}
+        guide={{ text: "先在问卷页审阅问卷全景、勾“本场先确认”、标访谈要追问，审阅完成才开始访谈；观察只记文字不拍照；现场不能连网时在发放页导出离线包。" }}
+        onExport={strict ? undefined : exportPack} onFinal={() => navigate(delivTo(p.code, "D2"))} />
       <div className="row mt8">
         <RelLink to={`${b}/n2-run`}>现场访谈 › 现场</RelLink>
         <RelLink to={`${b}/n2-back`}>现场访谈 › 回收（资料、纪要与观察）</RelLink>

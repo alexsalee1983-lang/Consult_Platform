@@ -4,7 +4,7 @@
 
 // 节点：[id, 名称, 子项[[路由段, 名称]]]。按档位两套（标准 / 深度，#1228 Q2 轻量不做），后端没有档位字段时用标准。
 const STD = [
-  ["n0", "立项", [["p0-contract", "合同"], ["p0-team", "团队"], ["p0-kb", "预检"]]],
+  ["n0", "立项", [["p0-facts", "全景"], ["p0-contract", "合同"], ["p0-team", "团队"], ["p0-kb", "预检"]]],
   ["n1", "启动会", [["n1-mat", "材料"], ["n1-meet", "会议"]]],
   ["n2", "现场访谈", [["n2-prep", "准备"], ["n2-run", "现场"], ["n2-back", "回收"]]],
   ["n3", "中期汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n3-slides", "材料"], ["n3-meet", "会议"]]],
@@ -23,7 +23,7 @@ export const nodesOf = (depth) => NODES[depth] || STD;
 
 // 项目管理组（示意 54 v4）：左栏只两项——“交付管理”（一页四页签）+“交付设置”（另一页）
 export const MANAGE = [["docs", "交付管理"], ["settings", "交付设置"]];
-export const DM_TABS = [["docs", "交付件"], ["plan", "计划与人日"], ["change", "变更"], ["exc", "异常处理"]];
+export const DM_TABS = [["docs", "交付件"], ["plan", "计划"], ["change", "变更"], ["exc", "异常处理"]];
 // 当前路由段归项目管理的哪一项（左栏高亮）；不属于项目管理为空
 export const manageOf = (seg) => (DM_TABS.some(([s]) => s === seg) ? "docs" : seg === "settings" ? "settings" : "");
 // 结项汇报 › 收尾：一个对象四步，处置最后做（去标识候选要先从资料里取）
@@ -107,5 +107,5 @@ export function stepName(seg, depth, sep = " › ") {
   }
   const t = DM_TABS.find(([s]) => s === seg);
   if (t) return `交付管理${sep}${t[1]}`;
-  return seg === "settings" ? "交付设置" : "";
+  return seg === "settings" ? "交付设置" : seg === "strict" ? "严格保护" : "";   // strict：六期 A220（只严格保护项目有）
 }

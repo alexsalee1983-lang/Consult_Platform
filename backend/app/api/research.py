@@ -1,0 +1,225 @@
+"""六期 v3.5 5.15（#1585）：现场调研三条后端。要求业务角色；只有项目成员能看，非成员和别的项目的场次一律 404。
+
+GET  /api/projects/{code}/research/sessions                          场次列表（状态、角标 要点待确认 N / 应收 N）
+POST /api/projects/{code}/research/sessions                          建场次（kind interview / observe / tech）
+GET  /api/projects/{code}/research/sessions/{mid}                    场次详情（条目、本场先确认、访谈标签集）
+POST /api/projects/{code}/research/sessions/{mid}/start|end|cancel   开始 / 会上结束（待收尾）/ 取消
+POST /api/projects/{code}/research/sessions/{mid}/notes              速记（5 个访谈专用标签）
+POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改挂点（checkpoint_by=user，rev 乐观锁）
+POST /api/projects/{code}/research/sessions/{mid}/marks              题卡四键 / 观察项四态
+GET  /api/projects/{code}/research/sessions/{mid}/wrap               收尾一屏三块（不写）
+POST /api/projects/{code}/research/sessions/{mid}/wrap               完成收尾（一个事务；要点整理入后台任务）
+GET  /api/projects/{code}/research/points?session=&status=          收工确认视图（按检查点分组）
+POST /api/projects/{code}/research/points/{pid}                      认 / 改 / 删 / 拆开 / 保留矛盾 / 以某方为准
+POST /api/projects/{code}/research/points/confirm-all                全部认（只含高把握）
+GET  /api/projects/{code}/research/matrix                            取证矩阵（五态格子、行状态、覆盖率与阈值）
+GET  /api/projects/{code}/research/matrix/cell?checkpoint=&source=   格子抽屉（全部来源编号）
+POST /api/projects/{code}/research/matrix/cell                       人改格子 / 恢复；整行放弃 / 转后补（写理由）
+POST /api/projects/{code}/research/coverage-threshold                项目经理调取证覆盖率阈值（50%～100%）
+GET  /api/projects/{code}/research/asks?status=                      追问清单（target_session 为空 = 书面追问表）
+GET  /api/projects/{code}/research/daily?day=                        今日进度摘要（程序出，不调模型）
+规则见 app/project/research.py。
+"""
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from ..core.auth import current_user
+from ..core.db import get_db
+from ..core.permissions import project_for_member, require_business
+from ..models import User
+from ..project import research as svc
+
+router = APIRouter(prefix="/api/projects", tags=["research"], dependencies=[Depends(require_business)])
+P = "/{code}/research"
+
+
+class SessionIn(BaseModel):
+    kind: str = Field(max_length=16)
+    dept: str = Field(default="", max_length=64)
+    role_layer: str = Field(default="", max_length=32)
+    day: date | None = None
+    lead: str = Field(default="", max_length=64)
+    scribe: str = Field(default="", max_length=64)
+
+
+class NoteIn(BaseModel):
+    tag: str = Field(max_length=16)
+    text: str = Field(default="", max_length=svc.MAX_TEXT)
+    checkpoint: str = Field(default="", max_length=64)
+    card_id: int | None = None
+    lead_name: str = Field(default="", max_length=120)
+    to_dept: str = Field(default="", max_length=64)
+
+
+class AnchorIn(BaseModel):
+    checkpoint: str = Field(max_length=64)
+    rev: int | None = None
+
+
+class MarkIn(BaseModel):
+    kind: Literal["card", "obs"]
+    checkpoint: str = Field(max_length=64)
+    result: str = Field(default="", max_length=16)
+    label: str = Field(default="", max_length=64)
+
+
+class ReceivableIn(BaseModel):
+    name: str = Field(max_length=200)
+    due_on: date | None = None
+
+
+class UnaskedIn(BaseModel):
+    item_id: int
+    drop: bool = False
+
+
+class WrapIn(BaseModel):
+    receivables: list[ReceivableIn] | None = Field(default=None, max_length=100)
+    unasked: list[UnaskedIn] = Field(default_factory=list, max_length=100)
+
+
+class PointIn(BaseModel):
+    action: str = Field(max_length=16)
+    statement: str = Field(default="", max_length=svc.MAX_STATEMENT * 2)
+    rev: int | None = None
+    prefer: int | None = None
+    reason: str = Field(default="", max_length=200)
+
+
+class AllIn(BaseModel):
+    session: int | None = None
+
+
+class CellIn(BaseModel):
+    checkpoint: str = Field(max_length=64)
+    source: str = Field(max_length=80)
+    state: str | None = Field(default=None, max_length=12)
+    note: str = Field(default="", max_length=200)
+
+
+class ThresholdIn(BaseModel):
+    value: float
+
+
+@router.get(P + "/sessions")
+def sessions(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"sessions": svc.list_sessions(db, p), "status_names": svc.STATUS, "kinds": svc.SESSION_KINDS}
+
+
+@router.post(P + "/sessions", status_code=201)
+def create(code: str, body: SessionIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    m = svc.create_session(db, user, p, body.kind, body.dept, body.role_layer, body.day, body.lead, body.scribe)
+    return svc.session_out(db, p, m, detail=True)
+
+
+@router.get(P + "/sessions/{mid}")
+def session(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.session_out(db, p, svc.get_session(db, p, mid), detail=True)
+
+
+@router.post(P + "/sessions/{mid}/notes", status_code=201)
+def note(code: str, mid: int, body: NoteIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    i = svc.add_note(db, user, p, svc.get_session(db, p, mid), body.tag, body.text, body.checkpoint, body.card_id,
+                     body.lead_name, body.to_dept)
+    return svc.item_out(i)
+
+
+@router.post(P + "/sessions/{mid}/items/{iid}/checkpoint")
+def anchor(code: str, mid: int, iid: int, body: AnchorIn, user: User = Depends(current_user),
+           db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.item_out(svc.set_checkpoint(db, user, p, svc.get_session(db, p, mid), iid, body.checkpoint, body.rev))
+
+
+@router.post(P + "/sessions/{mid}/marks")
+def marks(code: str, mid: int, body: MarkIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.item_out(svc.mark(db, user, p, svc.get_session(db, p, mid), body.kind, body.checkpoint, body.result, body.label))
+
+
+@router.get(P + "/sessions/{mid}/wrap")
+def wrap_view(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.wrap_preview(db, p, svc.get_session(db, p, mid))
+
+
+@router.post(P + "/sessions/{mid}/wrap")
+def wrap(code: str, mid: int, body: WrapIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    recv = [r.model_dump() for r in body.receivables] if body.receivables is not None else None
+    return svc.wrap_commit(db, user, p, svc.get_session(db, p, mid), recv, [u.model_dump() for u in body.unasked])
+
+
+@router.get(P + "/points")
+def points(code: str, session: int | None = None, status: str = Query(default="", max_length=12),
+           user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.list_points(db, p, session, status)
+
+
+@router.post(P + "/points/confirm-all")
+def confirm_all(code: str, body: AllIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"confirmed": svc.confirm_all(db, user, p, body.session)}
+
+
+@router.post(P + "/points/{pid}")
+def point(code: str, pid: int, body: PointIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.point_out(svc.act_point(db, user, p, pid, body.action, body.statement, body.rev, body.prefer, body.reason))
+
+
+@router.get(P + "/matrix")
+def matrix(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.matrix(db, p)
+
+
+@router.get(P + "/matrix/cell")
+def cell(code: str, checkpoint: str = Query(max_length=64), source: str = Query(max_length=80),
+         user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.cell_sources(db, p, checkpoint, source)
+
+
+@router.post(P + "/matrix/cell")
+def set_cell(code: str, body: CellIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.set_cell(db, user, p, body.checkpoint, body.source, body.state, body.note)
+
+
+@router.post(P + "/coverage-threshold")
+def threshold(code: str, body: ThresholdIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"threshold": svc.set_coverage_min(db, user, p, body.value)}
+
+
+@router.get(P + "/asks")
+def asks(code: str, status: str = Query(default="open", max_length=12), user: User = Depends(current_user),
+         db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"asks": svc.list_asks(db, p, status)}
+
+
+@router.get(P + "/daily")
+def daily(code: str, day: date | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.daily_summary(db, p, day or svc.bj_today())
+
+
+# 放在最后：/{step} 不能挡住 notes、marks、wrap 等固定路径
+@router.post(P + "/sessions/{mid}/{step}")
+def step(code: str, mid: int, step: Literal["start", "end", "cancel"], user: User = Depends(current_user),
+         db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    m = svc.get_session(db, p, mid)
+    {"start": svc.start, "end": svc.end, "cancel": svc.cancel}[step](db, user, p, m)
+    return svc.session_out(db, p, m, detail=True)
