@@ -8,6 +8,7 @@ from sqlalchemy import delete
 
 from app.core.db import SessionLocal
 from app.kb import health_snapshot as hs
+from app.kb import meta
 from app.kb import reconcile as rc
 from app.main import app
 from app.models.kb import KbHealthSnapshot
@@ -228,7 +229,7 @@ def test_required_gap_outranks_optional_b75(rules):
 
 def test_urgency_rules_validated():
     raw = {"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-                         "trusted_grades": {"依据": [], "方法": [], "实践": []}}}
+                         "trusted_grades": {k: [] for k in meta.KNOWLEDGE_LAYERS}}}
     r = rc.parse_rules(raw)
     assert r.severity == {"required": 2, "optional": 1, "fallback": 0.5} and r.hours["依据"] == 0.25
     assert r.default_combo == ("SOC", "银行", "CN")
@@ -426,7 +427,7 @@ def test_page_contract_real_slots(product: str, industry: str):
         cell = admin.get(f"/api/kb/health/cell?{q}&domain={dom}").json()
         assert cell["state"] in ("writable", "weak", "blocked") and cell["scope"] == f"{industry} · 中国大陆"
         assert set(cell["reasons"]) <= {"missing", "stale", "untrusted", "upcoming"}
-        assert cell["slots"] and all(s["layer"] in ("basis", "method", "practice") and s["state"] in ("ok", "weak", "missing")
+        assert cell["slots"] and all(s["layer"] in meta.LAYER_KEYS.values() and s["state"] in ("ok", "weak", "missing")
                                      for s in cell["slots"])
         assert set(cell["fill"]) <= {"collect", "intake", "expert"}
         if cell["basis"]:
@@ -452,7 +453,7 @@ def test_k3_rule_constants_in_yaml(rules):
     """K3（#1228，口径 K051～K054）：每卡估时 15 分钟、行业参考摘录上限 200 字、营销占比 40%、低置信标签阈值 0.8 在规则文件里。"""
     assert (rules.card_minutes, rules.excerpt_max, rules.marketing_max, rules.label_confidence_min) == (15, 200, 40, 0.8)
     base = {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-            "trusted_grades": {"依据": [], "方法": [], "实践": []}}
+            "trusted_grades": {k: [] for k in meta.KNOWLEDGE_LAYERS}}
     assert rc.parse_rules({"reconcile": base}).card_minutes == 15                       # 不写取缺省
     with pytest.raises(ValueError, match="card_minutes.*industry_ref.*label_confidence_min"):
         rc.parse_rules({"reconcile": {**base, "card_minutes": 0, "industry_ref": {"excerpt_max": -1},

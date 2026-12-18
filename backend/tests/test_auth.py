@@ -25,6 +25,7 @@ PROTECTED = [
     ("GET", "/api/practice"),                                     # 六期 #1251 练习项目
     ("POST", "/api/practice/reset"),
     ("POST", "/api/client-errors"),                               # 六期 A184 前端错误上报
+    ("POST", "/api/client-perf"),                                 # 六期 A251 前端交互耗时上报
     ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
     ("POST", "/api/projects/BANK-A/intake/basis"),
     ("PUT", "/api/projects/BANK-A/intake/card"),
@@ -278,6 +279,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
     ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/option"),   # 六期 A244 决策卡
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/recommend"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/decider"),
     ("GET", "/api/projects/BANK-A/post-interview"),   # 六期 A110 访谈后补充
     ("POST", "/api/projects/BANK-A/post-interview/p:1"),
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
@@ -299,6 +303,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/review-tier"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/review/bulk-pass"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/review/pass"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/finalize"),        # 六期 #1606 定稿按审阅分级
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
@@ -336,6 +341,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/reflow"),
     ("POST", "/api/projects/BANK-A/meetings/1/reflow/commit"),
     ("GET", "/api/projects/BANK-A/research/sessions"),
+    ("GET", "/api/projects/BANK-A/research/tech/1"),
+    ("POST", "/api/projects/BANK-A/research/tech/1"),
+    ("POST", "/api/projects/BANK-A/research/tech/1/1/correct"),
+    ("GET", "/api/research/today"),
     ("POST", "/api/projects/BANK-A/research/sessions"),
     ("GET", "/api/projects/BANK-A/research/sessions/1"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/start"),
@@ -382,6 +391,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/plan/review-return/items/1"),
     ("GET", "/api/projects/BANK-A/plan/review-return/preview"),
     ("POST", "/api/projects/BANK-A/plan/review-return/confirm"),
+    ("GET", "/api/projects/BANK-A/plan/timeline/table"),         # 六期 A245 路线图表格编辑 + 程序排程
+    ("POST", "/api/projects/BANK-A/plan/timeline/table"),
+    ("POST", "/api/projects/BANK-A/plan/timeline/schedule"),
+    ("POST", "/api/projects/BANK-A/plan/timeline/restore"),
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),

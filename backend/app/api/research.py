@@ -20,6 +20,10 @@ GET  /api/projects/{code}/research/asks?status=                      追问清�
 GET  /api/projects/{code}/research/daily?day=                        今日进度摘要（程序出，不调模型）
 GET  /api/projects/{code}/research/sessions/{mid}/cofill             陪填层（题目、已答、未答数；A240，5.13.4）
 POST /api/projects/{code}/research/sessions/{mid}/cofill             陪填提交（进问卷汇总、“有证据”加应收、重算追问）
+GET  /api/projects/{code}/research/tech/{mid}               技术验证记录表（E7，只深度交付；非技术验证场次 404）
+POST /api/projects/{code}/research/tech/{mid}               记验证项（过 guard；遇 IP、口令只记“已查看，未记录”）
+POST /api/projects/{code}/research/tech/{mid}/{iid}/correct 追加更正（原始记录只读，不走评审签字）
+GET  /api/research/today                                             今日场次（我所在项目；驾驶舱与我的任务进调研助手）
 规则见 app/project/research.py。
 """
 from datetime import date
@@ -104,6 +108,22 @@ class CellIn(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
+class TechIn(BaseModel):
+    checkpoint: str = Field(max_length=64)
+    item: str = Field(max_length=64)
+    method: str = Field(default="", max_length=32)
+    record: str = Field(default="", max_length=500)
+    status: str = Field(max_length=12)
+    unrecorded: bool = False
+
+
+class TechFixIn(BaseModel):
+    record: str = Field(default="", max_length=500)
+    status: str = Field(default="", max_length=12)
+    unrecorded: bool = False
+    reason: str = Field(max_length=64)
+
+
 class ThresholdIn(BaseModel):
     value: float
 
@@ -111,7 +131,7 @@ class ThresholdIn(BaseModel):
 @router.get(P + "/sessions")
 def sessions(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
-    return {"sessions": svc.list_sessions(db, p), "status_names": svc.STATUS, "kinds": svc.SESSION_KINDS}
+    return {"sessions": svc.list_sessions(db, p), "status_names": svc.STATUS, "kinds": svc.session_kinds(db, p)}
 
 
 @router.post(P + "/sessions", status_code=201)
@@ -248,3 +268,35 @@ def step(code: str, mid: int, step: Literal["start", "end", "cancel"], user: Use
     m = svc.get_session(db, p, mid)
     {"start": svc.start, "end": svc.end, "cancel": svc.cancel}[step](db, user, p, m)
     return svc.session_out(db, p, m, detail=True)
+
+
+@router.get(P + "/tech/{mid}")
+def tech_table(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.tech_table(db, p, svc.get_session(db, p, mid))
+
+
+@router.post(P + "/tech/{mid}", status_code=201)
+def tech_record(code: str, mid: int, body: TechIn, user: User = Depends(current_user),
+                db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    i = svc.tech_record(db, user, p, svc.get_session(db, p, mid), body.checkpoint, body.item, body.method, body.record,
+                        body.status, body.unrecorded)
+    return svc.item_out(i)
+
+
+@router.post(P + "/tech/{mid}/{iid}/correct", status_code=201)
+def tech_correct(code: str, mid: int, iid: int, body: TechFixIn, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    i = svc.tech_correct(db, user, p, svc.get_session(db, p, mid), iid, body.record, body.status, body.unrecorded,
+                         body.reason)
+    return svc.item_out(i)
+
+
+today_router = APIRouter(prefix="/api/research", tags=["research"], dependencies=[Depends(require_business)])
+
+
+@today_router.get("/today")
+def today(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    return {"day": svc.bj_today().isoformat(), "items": svc.today_sessions(db, user)}

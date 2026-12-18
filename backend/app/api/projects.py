@@ -40,7 +40,7 @@ from ..project import customizations as cust_svc
 from ..project import health5, member_events, practice, retention
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
-from ..project import rework
+from ..project import rework, tradeoffs
 from ..schemas import PHASES, ConfirmationOut, ProjectDetail, ProjectOut, ResolveIn
 
 router = APIRouter(prefix="/api", tags=["projects"], dependencies=[Depends(require_business)])
@@ -360,8 +360,9 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
         raise HTTPException(404, "待确认事项不存在")
     try:
         cust_svc.check_can_resolve(db, user, c)   # 四期 A30：结构类定制项审批卡只给项目经理
+        tradeoffs.check_can_resolve(db, user, c)  # 六期 A244：须客户高层定的取舍卡只项目经理记选定
         c = conf_svc.resolve(db, user, c, body.choice, body.resolution)
-    except (conf_svc.ConfirmationError, cust_svc.CustomizationError) as e:
+    except (conf_svc.ConfirmationError, cust_svc.CustomizationError, tradeoffs.TradeoffError) as e:
         raise HTTPException(e.status, e.detail) from e
     _after_resolve(db, user, c)
     return _conf_out(c)
@@ -377,12 +378,14 @@ def _after_resolve(db: Session, user: User, c: Confirmation) -> None:
     ask_now.on_card(db, user, c)               # 六期 B49：没按推荐选、我来定、方案取舍，落补经验卡进“我的任务”（不阻塞）
     freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     rework.on_card_resolved(db, user, c)       # 五期 A80：事实更正卡选 A，平台改 D3 结构化真源
+    tradeoffs.on_card_resolved(db, user, c)    # 六期 A244：取舍卡选定联动；取舍重写卡逐段采用 / 保留
 
 
 def _can_resolve(db: Session, user: User, c: Confirmation) -> bool:
     try:
         cust_svc.check_can_resolve(db, user, c)
-    except cust_svc.CustomizationError:
+        tradeoffs.check_can_resolve(db, user, c)
+    except (cust_svc.CustomizationError, tradeoffs.TradeoffError):
         return False
     return True
 

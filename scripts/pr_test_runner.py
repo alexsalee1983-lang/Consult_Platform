@@ -56,6 +56,8 @@
                     整组停掉、释放环境、PR 评论并通知“环境问题未测”（#1294：gh 挂起 3 天占住槽位）
     RUNNER_USAGE_CSV 每单记账文件，默认 $RUNNER_HOME/usage.csv；字段：时间,PR,环境,结论,是否起会话,调用次数,输入token,输出token,耗时秒。
                     汇总：python3 pr_test_runner.py --usage-summary [YYYY-MM-DD]（按天聚合，不写日期给全部天），供每日静默汇总
+                    基线：python3 pr_test_runner.py --usage-baseline [天数，默认 7]（近 N 天合计、0 token 直跑占比、
+                    每会话单均与单单峰值、额度用完单数，对照当前上限；测试助手导出作调上限的基线，A254）
     RUNNER_STEP_TIMEOUT test-plan 每条命令最长秒数，默认 900
     RUNNER_FLAKY_RETRY 失败自动重跑次数，默认 1（偶发判定）；0 关闭
     NOTIFY_CMD      发群通知的命令，消息作为最后一个参数追加；须“直接发群消息”而不是回复某条消息
@@ -987,6 +989,49 @@ def usage_summary(path: Path | None = None, day: str = "") -> str:
     return "\n".join(lines)
 
 
+def usage_baseline(path: Path | None = None, days: int = 7, today: str = "") -> str:
+    """近 days 天账单基线（总成附录 A、A254）：单数、0 token 直跑占比、起会话与额度用完单数、合计调用与 token、
+    每个起会话单的平均调用与 token、单单峰值、缓存命中率。today 默认今天（YYYY-MM-DD），供测试固定。"""
+    import csv
+    import datetime as dt
+    path = path or USAGE_CSV
+    if not path.exists():
+        return "无记账数据"
+    end = dt.date.fromisoformat(today) if today else dt.date.today()
+    start = end - dt.timedelta(days=max(days, 1) - 1)
+    a = {"n": 0, "sess": 0, "capped": 0, "calls": 0, "in": 0, "out": 0, "hit": 0, "miss": 0}
+    peak = (0, 0, "")
+    with path.open(encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            try:
+                d = dt.date.fromisoformat((r.get("时间") or "")[:10])
+            except ValueError:
+                continue
+            if not start <= d <= end:
+                continue
+            calls, tin, tout = (int(r.get(k) or 0) for k in ("调用次数", "输入token", "输出token"))
+            a["n"] += 1
+            a["sess"] += r.get("是否起会话") == "是"
+            a["capped"] += r.get("结论") == "调用额度用完"
+            a["calls"] += calls
+            a["in"] += tin
+            a["out"] += tout
+            a["hit"] += int(r.get("缓存命中token") or 0)
+            a["miss"] += int(r.get("缓存未命中token") or 0)
+            if tin + tout > peak[1] or (tin + tout == peak[1] and calls > peak[0]):
+                peak = (calls, tin + tout, r.get("PR") or "?")
+    span = f"近 {days} 天（{start}～{end}）"
+    if not a["n"]:
+        return f"无记账数据：{span}"
+    zero = a["n"] - a["sess"]
+    sess = a["sess"] or 1
+    return (f"{span}：{a['n']} 单，0 token 直跑 {zero} 单（{zero * 100 // a['n']}%），起会话 {a['sess']} 单，"
+            f"调用额度用完 {a['capped']} 单；合计调用 {a['calls']} 次，输入 {a['in']} / 输出 {a['out']} token；"
+            f"每会话单均 调用 {a['calls'] // sess} 次、token {(a['in'] + a['out']) // sess}；"
+            f"单单峰值 调用 {peak[0]} 次、token {peak[1]}（PR #{peak[2]}）；{_hit_rate(a)}；"
+            f"当前上限 调用 {MAX_CALLS} 次 / token {TOKEN_BUDGET}")
+
+
 _RUN: dict = {}  # 本单 run_one 的记账暂存：verdict、session、calls、tin、tout
 
 
@@ -1093,6 +1138,9 @@ def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
 def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] == "--usage-summary":
         print(usage_summary(day=sys.argv[2] if len(sys.argv) > 2 else ""))
+        return 0
+    if len(sys.argv) >= 2 and sys.argv[1] == "--usage-baseline":
+        print(usage_baseline(days=int(sys.argv[2]) if len(sys.argv) > 2 else 7))
         return 0
     if len(sys.argv) == 6 and sys.argv[1] == "--run-one":
         return run_one(sys.argv[2], int(sys.argv[3]), sys.argv[4], Path(sys.argv[5]))

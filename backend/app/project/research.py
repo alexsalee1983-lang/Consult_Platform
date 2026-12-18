@@ -21,6 +21,10 @@
 7. 缺口生成追问（refresh_gap_asks，矩阵变化时调用）：有说法无证据 → 要证据；矛盾 → 双方部门本场先确认；已证实的关闭矩阵追问。
    只改未开始的场次；没有后续场次的进书面追问表。
 8. 今日进度摘要（daily_summary）：程序出，不调模型、不审、不外发。
+9. 技术验证记录表（E7，issue 1530，只深度交付）：验证项 × 对应控制项（检查点）× 方式 × 记录 × 状态（观察四态）；记 meeting_items kind=obs
+   （label 验证项、source 方式、value 记录），记录前过 guard，遇 IP、口令只勾“已查看，未记录”。收尾后原始记录只读，
+   只能追加更正（kind=fix，dest_ref 指原条目），表上状态取最近一次更正；不走评审签字。
+10. 今日场次（today_sessions）：当前用户所在项目里北京时间今天的场次，链接进现场调研对应场次与模式（驾驶舱、我的任务共用）。
 权限：项目成员（非成员 404，接口层）；收尾只能本场主问；收工确认本场主问、记录人、项目经理；改阈值只能项目经理。
 审计只记场次编号、条数、标签计数、要点编号、长度，不记速记、要点原文（红线 4）。
 严格保护项目：不收速记文字（只记标签与检查点）、证据线索文件名，要点由去标识摘要卡回流（红线 5）。
@@ -231,6 +235,14 @@ def session_out(db: Session, project: Project, m: Meeting, detail: bool = False)
     return out
 
 
+def session_kinds(db: Session, project: Project) -> dict[str, str]:
+    """场次类型；技术验证只深度交付（E7）。"""
+    from . import depth
+
+    deep = depth.get(db, project) == "deep"
+    return {k: v for k, v in SESSION_KINDS.items() if deep or k != "tech"}
+
+
 def list_sessions(db: Session, project: Project) -> list[dict[str, Any]]:
     return [session_out(db, project, m) for m in _sessions(db, project)]
 
@@ -332,6 +344,128 @@ def mark(db: Session, user: User, project: Project, m: Meeting, kind: str, check
     if result:
         refresh_gap_asks(db, user, project)
     return i
+
+
+# ---- 技术验证记录表（E7，issue 1530）----
+
+UNRECORDED = "已查看，未记录"
+
+
+def _tech_session(db: Session, project: Project, m: Meeting) -> None:
+    from . import depth
+
+    if m.kind != "tech" or depth.get(db, project) != "deep":
+        raise ResearchError(404, "不是技术验证场次")      # 标准深度项目不出现技术验证（总成 2.11 断言 6）
+
+
+def _tech_status(status: str) -> str:
+    status = {v: k for k, v in OBS_RESULTS.items()}.get(status, status)
+    if status not in OBS_RESULTS:
+        raise ResearchError(422, "状态只能是" + "、".join(OBS_RESULTS.values()))
+    return status
+
+
+def _tech_text(record: str, unrecorded: bool) -> str:
+    if unrecorded:
+        return UNRECORDED
+    record = record.strip()[:MAX_TEXT]
+    _guard(record, "验证记录")
+    return record
+
+
+def tech_record(db: Session, user: User, project: Project, m: Meeting, checkpoint: str, item: str, method: str = "",
+                record: str = "", status: str = "", unrecorded: bool = False) -> MeetingItem:
+    """会上逐项记；同一验证项（检查点 + 验证项）再记即改。收尾后只读（409），改走 tech_correct。"""
+    if m.kind != "tech":
+        raise ResearchError(422, "只有技术验证场次记验证项")
+    _tech_session(db, project, m)
+    _live(m)
+    cp, item, method = checkpoint.strip()[:64], item.strip()[:64], method.strip()[:32]
+    if not cp or not item:
+        raise ResearchError(422, "验证项要写名称并挂对应控制项")
+    _guard(item + " " + method + " " + cp, "验证项或方式")
+    st, text = _tech_status(status), _tech_text(record, unrecorded)
+    i = next((x for x in _items(db, m, "obs") if x.checkpoint == cp and x.label == item), None)
+    if i is None:
+        seq = _next_seq(db, m)
+        i = MeetingItem(meeting_id=m.id, category=CATEGORY, key=f"t{seq}", label=item, kind="obs", checkpoint=cp,
+                        checkpoint_by="user", seq=seq, rev=0, recorded_by=user.username)
+        db.add(i)
+    elif i.committed_at is not None:
+        raise ResearchError(409, "场次已收尾，原始记录只读，只能追加更正")
+    i.source, i.value, i.result, i.rev = method, text, st, (i.rev or 0) + 1
+    db.commit()
+    audit.record(db, actor=user.username, action="research.tech_record", result="ok", project_code=project.code,
+                 session=m.id, item=i.id, status=st, length=len(text))
+    refresh_gap_asks(db, user, project)
+    return i
+
+
+def tech_correct(db: Session, user: User, project: Project, m: Meeting, iid: int, record: str = "", status: str = "",
+                 unrecorded: bool = False, reason: str = "") -> MeetingItem:
+    """原始记录只读可更正：追加一条更正（kind=fix），不改原条目。"""
+    _tech_session(db, project, m)
+    orig = _item(db, m, iid)
+    if orig.kind != "obs":
+        raise ResearchError(404, "验证项不存在")
+    reason = reason.strip()[:64]
+    if not reason:
+        raise ResearchError(422, "更正要写理由")
+    _guard(reason, "更正理由")
+    st, text = _tech_status(status or orig.result), _tech_text(record, unrecorded)
+    now = utcnow()
+    seq = _next_seq(db, m)
+    fx = MeetingItem(meeting_id=m.id, category=CATEGORY, key=f"x{seq}", label=reason, kind="fix",
+                     checkpoint=orig.checkpoint, checkpoint_by="user", seq=seq, rev=0, recorded_by=user.username,
+                     dest_ref=str(orig.id), value=text, result=st, committed_at=now)
+    db.add(fx)
+    db.commit()
+    audit.record(db, actor=user.username, action="research.tech_correct", result="ok", project_code=project.code,
+                 session=m.id, item=orig.id, status=st, length=len(text))
+    refresh_gap_asks(db, user, project)
+    return fx
+
+
+def _fixes(db: Session, m: Meeting) -> dict[int, list[MeetingItem]]:
+    out: dict[int, list[MeetingItem]] = {}
+    for f in _items(db, m, "fix"):
+        if f.dest_ref.isdigit():
+            out.setdefault(int(f.dest_ref), []).append(f)
+    return out
+
+
+def tech_table(db: Session, project: Project, m: Meeting) -> dict[str, Any]:
+    _tech_session(db, project, m)
+    fixes = _fixes(db, m)
+    rows = []
+    for i in _items(db, m, "obs"):
+        fx = fixes.get(i.id, [])
+        st = fx[-1].result if fx else i.result
+        rows.append({"id": i.id, "item": i.label, "checkpoint": i.checkpoint, "method": i.source, "record": i.value,
+                     "raw_status": i.result, "status": st, "status_name": OBS_RESULTS.get(st, ""),
+                     "recorded_by": i.recorded_by, "locked": i.committed_at is not None,
+                     "corrections": [{"id": f.id, "record": f.value, "status": f.result,
+                                      "status_name": OBS_RESULTS.get(f.result, ""), "reason": f.label,
+                                      "by": f.recorded_by, "at": f.committed_at.isoformat() if f.committed_at else None}
+                                     for f in fx]})
+    return {"session": m.id, "rows": rows, "status_names": OBS_RESULTS, "unrecorded": UNRECORDED}
+
+
+# ---- 今日场次（E7）----
+
+def today_sessions(db: Session, user: User, day: date | None = None) -> list[dict[str, Any]]:
+    """当前用户所在项目里今天的场次（不含已取消），链接进现场调研的该场次与模式。"""
+    from ..models import ProjectMember
+
+    day = day or bj_today()
+    rows = db.execute(select(Meeting, Project).join(Project, Project.id == Meeting.project_id)
+                      .join(ProjectMember, ProjectMember.project_id == Project.id)
+                      .where(ProjectMember.user_id == user.id, Meeting.kind.in_(SESSION_KINDS), Meeting.day == day,
+                             Meeting.status != "cancelled").order_by(Project.code, Meeting.seq))
+    return [{"project": p.code, "id": m.id, "seq": m.seq, "mode": m.kind, "mode_name": SESSION_KINDS[m.kind],
+             "dept": m.dept, "role_layer": m.role_layer, "status": m.status, "status_name": STATUS.get(m.status, ""),
+             "lead": m.lead, "mine": user.username in (m.lead, m.scribe),
+             "href": f"/project/{p.code}/n2-run?tab=sess&session={m.id}&mode={m.kind}"} for m, p in rows]
 
 
 # ---- 收尾 ----
@@ -675,10 +809,12 @@ def _raw(db: Session, project: Project, confirmed_only: bool) -> tuple[dict[tupl
     for m in sessions.values():
         if m.status == "cancelled":
             continue
+        fixes = _fixes(db, m) if m.kind == "tech" else {}
         for i in _items(db, m):
-            if i.kind == "obs" and i.result:
+            res = fixes[i.id][-1].result if i.id in fixes else i.result      # 技术验证取最近一次更正
+            if i.kind == "obs" and res:
                 col = "tech" if m.kind == "tech" else "observe"
-                put(i.checkpoint, col, "none" if i.result == "not_seen" else "evidenced")
+                put(i.checkpoint, col, "none" if res == "not_seen" else "evidenced")
             elif i.kind == "card" and i.result and m.kind == "interview":
                 col = f"interview:{m.dept}"
                 put(i.checkpoint, col, "conflict" if i.result == "refuted" else "said")

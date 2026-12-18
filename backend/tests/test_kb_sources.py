@@ -473,3 +473,60 @@ def test_std_no_leaves_english_lists_alone():
     assert sources._std_no("3. 5 demo items are required") == "3. 5 demo items are required"
     assert sources._std_no("８．１．５．２　审计管理") == "8.1.5.2 审计管理"
     assert sources._std_no("８．１") == "8.1"
+
+
+SSO_EN = """Demo Cyber Act 2030
+Short title
+1.  This Act is the Demo Cyber Act 2030.
+Interpretation
+2.—(1)  In this Act, demo system means a computer under the control of BANK-A.
+(2)  This section explains the demo system further.
+Informal Consolidation – version in force from 1/1/2031
+Demo Cyber Act 2030
+2031 Ed.
+3
+PDF created date on: 01 Jan 2031
+Singapore Statutes Online
+© Demo Government 2031
+Appointment of Commissioner
+3.—(1)  The Minister must appoint a Commissioner of Demo Cybersecurity.
+(2)  The Commissioner is responsible for the administration of this Act.
+Informal Consolidation – version in force from 1/1/2031
+Demo Cyber Act 2030
+2031 Ed.
+4
+Duties of Commissioner
+4.  The Commissioner must oversee demo systems
+of the
+Agency
+and the
+Demo Board.
+Powers of Commissioner
+5.  The Commissioner may issue codes of practice.
+Informal Consolidation – version in force from 1/1/2031
+Demo Cyber Act 2030
+2031 Ed.
+5
+"""
+
+
+def test_article_split_sso_heading_before_number():
+    """#1617：新加坡 SSO 版式标题在条号前一行（“Appointment of Commissioner”换行后才是“3.—(1)”），标题归下一条，不落进上一条块尾。"""
+    ps = _art(SSO_EN)
+    assert [p.clause for p in ps] == ["Section 1", "Section 2", "Section 3", "Section 4", "Section 5"]
+    assert [p.heading for p in ps] == ["Short title", "Interpretation", "Appointment of Commissioner",
+                                       "Duties of Commissioner", "Powers of Commissioner"]
+    assert all("Commissioner" not in p.text for p in ps[:2])
+    assert ps[2].text.startswith("(1)  The Minister must appoint")
+    assert "Agency" in ps[3].text                                   # 正文里折行的短行不当标题
+
+
+def test_article_split_sso_footer_dropped():
+    """#1617：SSO 页脚（Informal Consolidation、版次、页码、打印日期、网站名、版权、页眉法规名）不夹进条文。"""
+    ps = _art(SSO_EN)
+    for p in ps:
+        for junk in ("Informal Consolidation", "2031 Ed.", "PDF created", "Singapore Statutes Online", "©",
+                     "Demo Cyber Act 2030 2031"):
+            assert junk not in p.text, (p.clause, junk)
+    assert ps[1].text.endswith("explains the demo system further.")
+    assert ps[0].text == "This Act is the Demo Cyber Act 2030."     # 正文里提到法规名照留
