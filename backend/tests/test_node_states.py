@@ -149,3 +149,13 @@ def test_a237_survey_segment_two_items():
     f = node_states.seg_of_link
     assert f("/project/BANK-A/n2-back?tab=docs", "BANK-A") == "n2-run"
     assert f("/project/BANK-A/n2-verify", "BANK-A") == "n2-run"
+
+
+def test_a237_client_survey_chase_counts_on_run(monkeypatch):
+    """A237：资料清单类催收件（无交付件、非会后回流、非授权台账）算到现场调研，不再算到已撤的回收。"""
+    monkeypatch.setattr(node_states.meeting_returns, "pending", lambda db, p: [])
+    monkeypatch.setattr(node_states.pm_line, "chase", lambda db, p: {"items": [
+        {"source": "资料清单", "what": "网络架构说明"},
+        {"source": "关口 1", "what": "授权"},
+    ]})
+    assert node_states._client(None, None) == {"n2-run": 1, "n1-meet": 1}  # type: ignore[arg-type]
