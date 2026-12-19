@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
@@ -83,19 +83,21 @@ def _summary(db: Session, p: Project) -> dict:
 def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user)):
     if PROJECT_LEAD not in roles_of(db, user.id):
         raise HTTPException(403, "项目总览只给业务负责人")
-    projects = db.scalars(select(Project).where(practice.real())   # 六期 #1251：练习项目不计入组合
-                          .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
+    projects = list(db.scalars(select(Project).where(practice.real()).order_by(Project.code)))   # 六期 #1251：练习项目不计入组合
+    stages.prefetch_deliverables(db, projects)          # #1719：交付件一次取齐，不用 selectinload
     stages.prefetch_plan_sections(db, projects)          # A251：主计划只读 D1 正文，只取 D1 章节
-    members = db.execute(select(ProjectMember.project_id, ProjectMember.user_id, ProjectMember.project_role, User.display_name,
-                                User.username).join(User, User.id == ProjectMember.user_id)).all()
+    ids = [p.id for p in projects]
+    members = bulk.group(db.execute(select(ProjectMember.project_id, ProjectMember.user_id, ProjectMember.project_role,
+                                           User.display_name, User.username).join(User, User.id == ProjectMember.user_id)
+                                    .where(ProjectMember.project_id.in_(ids))).all(), lambda r: r.project_id)
     latest: dict[int, str] = {}
     for pid, st in db.execute(select(ProjectDeletion.project_id, ProjectDeletion.status).order_by(ProjectDeletion.id)):
         latest[pid] = st
-    configs.prefetch(db, [p.id for p in projects])     # 六期 #1115：快照行一次取齐
+    configs.prefetch(db, ids)     # 六期 #1115：快照行一次取齐
     with bulk.scope(db, [p.id for p in projects if p.deleted_at is None]):   # 单 1250：健康卡各表一次取齐
         out = []
         for p in projects:
-            mine = [m for m in members if m.project_id == p.id]
+            mine = members.get(p.id, [])   # #1719：按项目分组，免逐项目扫全部成员行
             info = configs.info(db, p)
             out.append(PortfolioItem(
                 code=p.code, product_name=info.get("product_name") or p.service, industry=p.industry, tier=p.tier,
