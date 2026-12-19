@@ -5,7 +5,7 @@ position（部门内排序）、dept（所属部门，按部门分页签）、hu
 status 新增 drafting / draft（Agent 起草中 / 草稿待确认），channel 新增 evidence（改成访谈“要证据”）。
 新表 survey_q_issues：按部门的问卷发放记录（版本、全量 / 增量、题号清单、文件哈希），不存文件正文与答案。
 规则只在 app/project/survey_qedit.py。
-迁移号 0113（统筹 12-17 改号，0112 归 #1636 现场调研）：接 0112_onsite_research（#1636）。
+迁移号 0113（统筹 12-17 改号，0112 归 #1636 现场调研）：接 0114_review_slides（#1603 已先合 main，0114←0112；后合并方改链）。
 
 Revision ID: 0113_survey_q_edit
 Revises: 0114_review_slides
