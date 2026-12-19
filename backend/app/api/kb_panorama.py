@@ -7,7 +7,7 @@
 - GET /api/kb/panorama/find?q=：按控制项、条目编号、标准条款号反查。
 - GET /api/kb/panorama/items/{doc_id}/relations：条目关系（O9，实施 / 佐证 / 细化 / 取代）；产品视图选能力视角时总览带 capabilities（O8）。
 - POST /api/kb/panorama/items/{doc_id}/relations {relation, to}：建立本条目 → to 的关系（#1695，只限知识管理员，同下线条目）；
-  “取代”时 to 降为已被替代，在途交付件经 kb_impact 出“依据已换版 · 看勘误”，已签件走 A134 勘误卡（controls.relate_items）。
+  “取代”时 to 降为已被替代（本条还没发布则等发布后生效，#1717），在途交付件经 kb_impact 出“依据已换版 · 看勘误”，已签件走 A134 勘误卡（controls.relate_items）。
 引用数只有计数、不含项目；受限条目对顾问不列标题（同 review.can_view）。
 """
 from datetime import date
