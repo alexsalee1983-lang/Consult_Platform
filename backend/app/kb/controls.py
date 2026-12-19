@@ -260,17 +260,45 @@ def affected_items(db: Session, control_codes: list[str]) -> list[dict[str, Any]
 SUPERSEDE = "取代"
 
 
-def relate_items(db: Session, from_doc: str, relation: str, to_doc: str, *, actor: str) -> dict[str, Any]:
-    """#1671（总成 6.7 触发“条目关系变更”）：写 from 条目 → to 条目的关系，按（from, 关系, to）幂等。
-    关系为“取代”且新建时：to 条目沿用正文发布新版本、现行状态改“已被替代”（替代文件记 from 编号），
-    对账按 VOID 判“过时”；引用它的下游走 B59 降级链（后台任务，含当天快照重算）；返回 affected_items 的受影响条目
-    与槽位、要重算的格子（产品 × 域）。审计只记编号与关系类型。会提交。"""
-    from ..core import audit
+def _supersede(db: Session, src: Any, dst: Any, actor: str) -> str | None:
+    """src 取代 dst：dst 现行版本还没作废时沿用正文发布新版本、现行状态改“已被替代”，下游走 B59 降级链。返回 dst 编号。"""
     from ..core.db import utcnow
-    from ..models import KbItem, KbItemRelation, KbVersion
+    from ..models import KbVersion
     from . import basis_downgrade
     from .basis_change import publish_status
     from .reconcile import VOID
+
+    if dst.current_version_id is None:
+        return None
+    cur = db.get(KbVersion, dst.current_version_id)
+    if cur is None or cur.ref_status in VOID:
+        return None
+    publish_status(db, actor, dst, status="superseded", replaced_by=src.doc_id, effective=None,
+                   note=f"条目关系变更：被 {src.doc_id} 取代，现行状态改为已被替代")
+    basis_downgrade.enqueue(db, [{"doc_id": dst.doc_id, "status": "superseded", "replaced_by": src.doc_id}],
+                            utcnow().date(), actor=actor)
+    return dst.doc_id
+
+
+def _live(db: Session, item: Any) -> bool:
+    """条目有已发布且未作废的现行版本（“取代”只在取代方发布后生效，#1717）。"""
+    from ..models import KbVersion
+    from .reconcile import VOID
+
+    cur = db.get(KbVersion, item.current_version_id) if item.current_version_id else None
+    return cur is not None and cur.status == "published" and cur.ref_status not in VOID
+
+
+def relate_items(db: Session, from_doc: str, relation: str, to_doc: str, *, actor: str,
+                 defer: bool = False) -> dict[str, Any]:
+    """#1671（总成 6.7 触发“条目关系变更”）：写 from 条目 → to 条目的关系，按（from, 关系, to）幂等。
+    关系为“取代”且新建时：to 条目沿用正文发布新版本、现行状态改“已被替代”（替代文件记 from 编号），
+    对账按 VOID 判“过时”；引用它的下游走 B59 降级链（后台任务，含当天快照重算）；返回 affected_items 的受影响条目
+    与槽位、要重算的格子（产品 × 域）。#1717：from 条目还没发布（或 defer=True，如导入的新版本还是草稿）时只记关系，
+    返回 pending=True，等 from 发布时由 apply_pending_supersede 生效；审核退回、删除草稿都不动 to。
+    审计只记编号与关系类型。会提交。"""
+    from ..core import audit
+    from ..models import KbItem, KbItemRelation
 
     if relation not in ITEM_RELATIONS:
         raise ControlDataError(f"条目关系须为 {'/'.join(ITEM_RELATIONS)}")
@@ -286,20 +314,34 @@ def relate_items(db: Session, from_doc: str, relation: str, to_doc: str, *, acto
     if created:
         db.add(KbItemRelation(from_item_id=src.id, relation=relation, to_item_id=dst.id, source="manual"))
         db.commit()
-    superseded = None
-    if relation == SUPERSEDE and dst.current_version_id is not None:
-        cur = db.get(KbVersion, dst.current_version_id)
-        if cur is not None and cur.ref_status not in VOID:
-            publish_status(db, actor, dst, status="superseded", replaced_by=src.doc_id, effective=None,
-                           note=f"条目关系变更：被 {src.doc_id} 取代，现行状态改为已被替代")
-            basis_downgrade.enqueue(db, [{"doc_id": dst.doc_id, "status": "superseded", "replaced_by": src.doc_id}],
-                                    utcnow().date(), actor=actor)
-            superseded = dst.doc_id
+    superseded, pending = None, False
+    if relation == SUPERSEDE:
+        if defer or not _live(db, src):
+            pending = True
+        else:
+            superseded = _supersede(db, src, dst, actor)
     codes = sorted({".".join(str(c).split(".")[:3]) for c in dst.control_ids or []})
     items = affected_items(db, codes) if superseded else []
     cells = [{"product": dst.product, "domain": dst.domain}] if superseded else []
     audit.record(db, actor=actor, action="kb.item_relation", result="allowed", relation=relation,
-                 to=dst.doc_id, created=created, superseded=superseded is not None, affected=len(items),
-                 **{"from": src.doc_id})
+                 to=dst.doc_id, created=created, superseded=superseded is not None, pending=pending,
+                 affected=len(items), **{"from": src.doc_id})
     return {"from": src.doc_id, "relation": relation, "to": dst.doc_id, "created": created,
-            "superseded": superseded, "items": items, "cells": cells}
+            "superseded": superseded, "pending": pending, "items": items, "cells": cells}
+
+
+def apply_pending_supersede(db: Session, src: Any, *, actor: str) -> list[str]:
+    """#1717：src 条目发布（审核通过）后，让它待生效的“取代”关系生效——对方还没作废的降为已被替代。
+    返回本次降级的条目编号。src 自身已作废（被取代 / 废止）时不生效。审计只记编号。"""
+    from ..core import audit
+    from ..models import KbItem, KbItemRelation
+
+    if not _live(db, src):
+        return []
+    dsts = db.scalars(select(KbItem).join(KbItemRelation, KbItemRelation.to_item_id == KbItem.id).where(
+        KbItemRelation.from_item_id == src.id, KbItemRelation.relation == SUPERSEDE)).all()
+    done = [d for d in (_supersede(db, src, x, actor) for x in dsts) if d]
+    for d in done:
+        audit.record(db, actor=actor, action="kb.item_relation", result="allowed", relation=SUPERSEDE, to=d,
+                     created=False, superseded=True, pending=False, affected=0, **{"from": src.doc_id})
+    return done
