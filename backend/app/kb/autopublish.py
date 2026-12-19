@@ -112,12 +112,15 @@ def stop_rule(checked: int, failed: int, fail_max: float) -> bool:
 
 def sample_stats(db: Session, kind: str = PLATFORM) -> dict:
     """某类自动发布（platform 平台核验 / agent 知识审核 Agent）最近 RECENT_SAMPLES 次抽检的结果和是否暂停。"""
+    voided = ~(select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.reviewer == PLATFORM,
+                                         KbReview.review_role == PLATFORM, KbReview.comment == SUPERSEDE_REASON)
+               .exists() & (KbVersion.status == "rejected"))     # #1615：作废的旧版不占抽检窗口
     rows = db.scalars(select(KbVersion.sample_state)
-                      .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")))
+                      .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")), voided)
                       .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES)).all()
     failed = sum(1 for s in rows if s == "failed")
     pending = db.scalar(select(KbVersion.id).where(KbVersion.auto_review == kind,
-                                                   KbVersion.sample_state == "pending").limit(1)) is not None
+                                                   KbVersion.sample_state == "pending", voided).limit(1)) is not None
     limit = get_settings().kb_sample_fail_max
     over = stop_rule(len(rows), failed, limit)
     return {"checked": len(rows), "failed": failed, "fail_max": limit, "suspended": over,

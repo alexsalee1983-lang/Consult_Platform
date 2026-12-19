@@ -299,3 +299,21 @@ def test_supersede_pending_cli(tmp_path, capsys):
     assert "已作废 3" in out and "合计：已作废 3" in out
     with SessionLocal() as db:
         assert sorted(v.status for v in _versions(db, titles["a.txt"])) == ["published"] * 3 + ["rejected"] * 3
+
+
+def test_supersede_drops_out_of_sample_window(tmp_path):
+    """#1615：作废的在审旧版即使 sample_state=failed 也不再占最近抽检窗口，不再让自动发布一直暂停。"""
+    op, _ = _users()
+    law = LAW.replace("运营者应当建立管理制度", "检查机构应当定期复核记录")
+    manifest, src, titles = _batch(tmp_path, [("a.txt", law, {"url": ""})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+        old = _versions(db, titles["a.txt"])
+        for v in old:
+            v.auto_review, v.sample_state = autopublish.PLATFORM, "failed"
+        db.commit()
+        before = autopublish.sample_stats(db)
+        _remanifest(manifest, titles, "https://www.example.gov.cn/3")
+        assert autopublish.supersede_pending(db, db.merge(op), manifest, src, apply=True)[0].superseded == len(old)
+        after = autopublish.sample_stats(db)
+        assert before["failed"] - after["failed"] == len(old) and before["checked"] - after["checked"] == len(old)
