@@ -15,7 +15,7 @@ export function UndoBar() {
       const c = ref.current;
       ref.current = null;
       stop();
-      if (c?.commit) Promise.resolve().then(c.commit).catch(() => {});
+      if (c?.commit) Promise.resolve().then(c.commit).catch(() => {});   // 可忽略：提交失败由各页自己的 commit 报错
     };
     const onOffer = (e) => {
       settle();
