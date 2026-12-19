@@ -78,6 +78,9 @@ def test_disable_off_when_days_zero(monkeypatch):
 
 def test_daily_selfcheck_metric(monkeypatch):
     monkeypatch.setattr(ops, "disable_inactive", lambda db: [])      # 不动其他用例的账号
+    with SessionLocal() as db:                                       # 其他用例（如 test_push）留下的自检任务先跑完，
+        while jobs.run_once(db, "w-test", kinds=["system.selfcheck"]):  # 否则 _daily 视为已有排队不再排（CI 分片顺序）
+            pass
     worker._daily()
     worker._daily()                                                  # 已有排队中的不重复排
     with SessionLocal() as db:
