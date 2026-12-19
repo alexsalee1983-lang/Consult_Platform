@@ -369,7 +369,7 @@ def _drop_parts(lines: list[str]) -> list[str]:
 
 # #1617：新加坡 SSO 等在线法规库 PDF 的页眉页脚（版本说明、版次、页码、打印日期、网站名、版权）
 _SSO_FOOTER = re.compile(r"Informal Consolidation|Singapore Statutes Online|^\s*PDF created date|^\s*Printed on\b"
-                         r"|^\s*(?:©|\(c\)\s|Copyright\b)|^\s*\[?\d{4}\s+Ed\.\]?\s*$|^\s*\d{1,4}\s*$", re.I)
+                         r"|^\s*Current version as at\b|^\s*(?:©|\(c\)\s|Copyright\b)|^\s*\[?\d{4}\s+Ed\.\]?\s*$|^\s*\d{1,4}\s*$", re.I)
 
 
 def _drop_running(lines: list[str]) -> list[str]:
@@ -387,6 +387,28 @@ def _lead_title(ln: str) -> bool:
     s = ln.strip()
     return (3 <= len(s) <= 100 and len(s.split()) <= 12 and s[0].isalpha() and s[0].isupper()
             and not s.endswith((".", ";", ",", ":")) and not _FOREIGN.match(s))
+
+
+_STOPS = (".", ";", ",", ":")
+
+
+def _pop_title(buf: list[str], own: int) -> str:
+    """#1617/#1694：上一条块尾的短标题属于下一条，长标题可能折成两行（第二行小写开头），从 buf 取走。
+    标题之前一行须已断句，正文折行的短行（“Agency”）不当标题；条号行本身的正文（前 own 行）不算。"""
+    for k in (1, 2):
+        if len(buf) - k < own:
+            break
+        tail = [ln.strip() for ln in buf[len(buf) - k:]]
+        head = " ".join(tail)
+        if k == 1 and not _lead_title(head):
+            continue
+        if k == 2 and not (_lead_title(tail[0]) and tail[1][:1].islower() and not tail[1].endswith(_STOPS)
+                           and len(head) <= 240 and len(head.split()) <= 30):
+            continue
+        if len(buf) == k or buf[-k - 1].rstrip().endswith((".", ";", ":", "]", ")", "—")):
+            del buf[-k:]
+            return head
+    return ""
 
 
 def _foreign_id(m: re.Match[str]) -> tuple[int, str]:
@@ -444,10 +466,7 @@ def split_articles(lines: list[str]) -> list[Piece]:
             m = _FOREIGN.match(ln)
             if m and _follows(_foreign_id(m), cur):
                 if cur[0]:     # #1617：上一条块尾的短标题属于本条（条号行本身的正文不算）
-                    # 前一行须已断句，正文折行的短行（“Agency”）不当标题
-                    ok = len(buf) > own and _lead_title(buf[-1]) and (
-                        len(buf) == 1 or buf[-2].rstrip().endswith((".", ";", ":", "]", ")", "—")))
-                    nxt_title = buf.pop().strip() if ok else ""
+                    nxt_title = _pop_title(buf, own)
                 flush()
                 title, nxt_title = nxt_title, ""
                 cur = _foreign_id(m)
@@ -512,6 +531,32 @@ def _std_no(ln: str) -> str:
     return re.sub(r"\s+", "", m.group(1)) + (" " + rest if rest else "")
 
 
+REF_HEADS = ("References", "Bibliography")
+_REF_NO = re.compile(r"^\s*(?:\[(\d{1,4})\]|(\d{1,4})\.\s)")
+_PAGE_ONLY = re.compile(r"^\s*\d{1,4}\s*$")
+
+
+def _ref_entries(buf: list[str]) -> list[str]:
+    """#1694：参考文献段按编号条目（[n] 或 n.）整条切开，编号须逐条递增（折行里的“14. …”不算新条）；
+    页码行、段内重复 3 次以上的页眉页脚行去掉。每条拼成一行返回。"""
+    count: dict[str, int] = {}
+    for ln in buf:
+        count[ln.strip()] = count.get(ln.strip(), 0) + 1
+    out: list[list[str]] = []
+    last = 0
+    for ln in buf:
+        if _PAGE_ONLY.match(ln) or count[ln.strip()] >= 3:
+            continue
+        m = _REF_NO.match(ln)
+        n = int(m.group(1) or m.group(2)) if m else -1
+        if n == last + 1 or not out:     # 编号前的说明文字单独一条
+            out.append([ln])
+            last = max(n, 0)
+        else:
+            out[-1].append(ln)
+    return [_join(x) for x in out]
+
+
 def split_sections(lines: list[str], with_text: bool) -> list[Piece]:
     """按控制号或编号标题切。同一编号只取第一次出现（目录页、页眉重复的跳过）。
     #1120：标准条款号先规整（_std_no）；只有编号的行与下一行标题合成一行再判。"""
@@ -520,7 +565,8 @@ def split_sections(lines: list[str], with_text: bool) -> list[Piece]:
     buf: list[str] = []
     cur: Piece | None = None
     def close(c: Piece) -> None:
-        c.text = _join(buf) if with_text else ""
+        # #1694：参考文献一条一行，分段时整条切，不跨条、不截断首尾
+        c.text = ("\n".join(_ref_entries(buf)) if c.clause in REF_HEADS else _join(buf)) if with_text else ""
         # 框架编号（CSF 子类等）的条文常常整句都在标题行里：正文为空时以标题行为正文，不丢条目
         if with_text and not c.text and _FRAMEWORK_ID.match(f"{c.clause}: {c.heading}"):
             c.text = c.heading
@@ -532,6 +578,8 @@ def split_sections(lines: list[str], with_text: bool) -> list[Piece]:
             skip = False
             continue
         h = _heading(ln) or _heading(_std_no(ln))
+        if h and cur is not None and cur.clause in REF_HEADS and not _BACK_MATTER.match(ln):
+            h = None         # 参考文献段内“14. Smith …”不另起章节，只有附录或另一参考文献段能结束它
         if h is None and _BARE_NO.match(no := _std_no(ln)) and i + 1 < len(lines):
             h = _heading(f"{no} {lines[i + 1].strip()}")
             skip = h is not None and h[0] not in seen
@@ -580,6 +628,21 @@ def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
     return parse_entry(format_entry(e))        # 走一遍条目文件格式，保证 kb-import 能原样读回
 
 
+def split_refs(text: str, size: int = MAX_CLAUSE_CHARS) -> list[str]:
+    """参考文献（一条一行）整条凑段，每段不超过 size；单条超长时才在句末切。"""
+    parts: list[str] = []
+    cur = ""
+    for ref in text.split("\n"):
+        if cur and len(cur) + 1 + len(ref) > size:
+            parts.append(cur)
+            cur = ""
+        if len(ref) > size:
+            parts += split_long(ref, size)
+        else:
+            cur = f"{cur}\n{ref}" if cur else ref
+    return [*parts, cur] if cur else parts
+
+
 def split_long(text: str, size: int = MAX_CLAUSE_CHARS) -> list[str]:
     """超过 size 的正文在句末处切成几段，每段不超过 size；没有句末可切时硬切。"""
     parts: list[str] = []
@@ -595,7 +658,7 @@ def _split_piece(p: Piece) -> list[Piece]:
     """第一部分沿用原 key（引用校验照旧能找到），其后为 <条号>-p2、-p3，标题加“（续 n）”。"""
     return [Piece(clause=p.clause, key_part=p.key_part if i == 1 else f"{p.key_part}-p{i}",
                   heading=p.heading if i == 1 else f"{p.heading}（续 {i}）", text=t, context=p.context)
-            for i, t in enumerate(split_long(p.text) or [p.text], 1)]
+            for i, t in enumerate((split_refs if p.clause in REF_HEADS else split_long)(p.text) or [p.text], 1)]
 
 
 def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], str]:

@@ -115,3 +115,24 @@ test("旧入口已移除：页头、回收页、PPT 改稿都只用统一导入�
   expect(src("./MaterialImport.jsx")).not.toMatch(/拖入回收资料|选择回收资料/);
   expect(src("./ComponentEdit.jsx")).not.toMatch(/PptReturn|传回改好的 PPT/);
 });
+
+test("issue 1687：项目全景导出件逐项列改动，只读与冲突带说明，写回后报项数", async () => {
+  stub.importFile = async () => ({
+    batch: "pf1", filename: "BANK-A-项目全景.xlsx", format: "xlsx", type: "panorama", type_name: "项目全景", target: "项目全景",
+    status: "matched", note: "已按隐藏编号对上", items: [
+      { id: "risks.assumptions", where: "风险假设 › 假设", old: "旧", new: "新", source: "项目全景导出", status: "matched", hint: "" },
+      { id: "scope.scope", where: "范围 › 范围", old: "A", new: "B", source: "项目全景导出", status: "readonly", hint: "合同要点只读：走变更登记册" },
+    ] });
+  let sent;
+  stub.importApply = async (...a) => { sent = a; return { target: "项目全景", changed: ["risks.assumptions"], skipped: [], review: null, review_note: "" }; };
+  const c = await render(<ImportPanel code="BANK-A" />);
+  await drop(c, [new File(["x"], "BANK-A-项目全景.xlsx")]);
+  const diff = c.querySelector('[aria-label="导入变更集"]');
+  expect(diff.textContent).toContain("只读（走变更）");
+  expect(diff.textContent).toContain("走变更登记册");
+  const row = c.querySelector('[aria-label="变更 风险假设 › 假设"]');
+  await click([...row.querySelectorAll("button")].find((b) => b.textContent === "接受"));
+  await click(btn(c, "写回已接受的 1 处"));
+  expect(sent[3]).toEqual(["risks.assumptions"]);
+  expect(c.textContent).toContain("已写回：项目全景 1 项");
+});

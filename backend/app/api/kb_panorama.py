@@ -6,18 +6,21 @@
 - GET /api/kb/panorama/controls/{id}：检查点与条目（编号、标题、层、来源级别、版本、复审日、引用数；不含正文）；
 - GET /api/kb/panorama/find?q=：按控制项、条目编号、标准条款号反查。
 - GET /api/kb/panorama/items/{doc_id}/relations：条目关系（O9，实施 / 佐证 / 细化 / 取代）；产品视图选能力视角时总览带 capabilities（O8）。
+- POST /api/kb/panorama/items/{doc_id}/relations {relation, to}：建立本条目 → to 的关系（#1695，只限知识管理员，同下线条目）；
+  “取代”时 to 降为已被替代，在途交付件经 kb_impact 出“依据已换版 · 看勘误”，已签件走 A134 勘误卡（controls.relate_items）。
 引用数只有计数、不含项目；受限条目对顾问不列标题（同 review.can_view）。
 """
 from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_business, roles_of
-from ..kb import cite_archive, feedback, ontology, reconcile
+from ..kb import cite_archive, controls, feedback, ontology, reconcile
 from ..kb import refs as kb_refs
 from ..kb import panorama as pn
 from ..kb import review as rv
@@ -106,3 +109,24 @@ def get_relations(doc_id: str, db: Session = Depends(get_db), user: User = Depen
     if item is None or not rv.can_view(db, user, item):
         raise HTTPException(404, "没有这个条目")
     return pn.relations(db, item, can_view=lambda i: rv.can_view(db, user, i))
+
+
+class RelationIn(BaseModel):
+    relation: str = Field(min_length=1, max_length=8)
+    to: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/items/{doc_id}/relations")
+def post_relation(doc_id: str, body: RelationIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict[str, Any]:
+    """#1695（总成 6.7 触发“条目关系变更”）：知识管理员在条目详情建立关系（编号或别名均可，按现行编号落库）；幂等。"""
+    if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+        raise HTTPException(403, "只有知识管理员能建立条目关系")
+    refs = kb_refs.resolve(db, [doc_id, body.to])
+    src, dst = refs.get(doc_id), refs.get(body.to)
+    if src is None or dst is None:
+        raise HTTPException(404, "没有这个条目")
+    try:
+        return controls.relate_items(db, src.doc_id, body.relation, dst.doc_id, actor=user.username)
+    except controls.ControlDataError as e:
+        raise HTTPException(422, str(e)) from e

@@ -5,7 +5,7 @@
 # 构建机连不上外网时：MINIO_SRC_URL 指向公司内部镜像，GOPROXY 指向公司内部 Go 代理。
 # MinIO 以 AGPL-3.0 发布，这里只在内部原样使用、不修改源码。
 
-ARG GO_IMAGE=golang:1.26.11-bookworm
+ARG GO_IMAGE=golang:1.26.12-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-20261027-slim
 
 FROM ${GO_IMAGE} AS builder
@@ -27,7 +27,7 @@ RUN set -eux; \
 ARG GO_DEP_FIXES="github.com/apache/thrift@v0.24.0 github.com/buger/jsonparser@v1.1.2 github.com/go-jose/go-jose/v4@v4.1.6 \
 github.com/go-openapi/swag@v0.27.1 github.com/go-openapi/swag/yamlutils@v0.27.1 \
 github.com/klauspost/compress@v1.18.7 github.com/prometheus/prometheus@v0.311.3 github.com/rabbitmq/amqp091-go@v1.13.0 \
-go.opentelemetry.io/otel/sdk@v1.44.0 golang.org/x/crypto@v0.58.0 golang.org/x/text@v0.43.0 golang.org/x/net@v0.62.0 google.golang.org/grpc@v1.83.2"
+go.opentelemetry.io/otel/sdk@v1.44.0 golang.org/x/crypto@v0.60.0 golang.org/x/text@v0.44.0 golang.org/x/net@v0.64.0 google.golang.org/grpc@v1.83.2"
 RUN --mount=type=cache,target=/root/go/pkg/mod set -eux; \
     export GOPROXY="$GOPROXY" GOTOOLCHAIN=local CGO_ENABLED=0; \
     go get $GO_DEP_FIXES; \

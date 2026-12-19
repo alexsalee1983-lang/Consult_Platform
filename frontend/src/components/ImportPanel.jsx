@@ -102,8 +102,9 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
               {res.target && <span className="sub">归属 {res.target}</span>}
             </div>
             {res.note && <div className="sub">{res.note}</div>}
-            {res.type === "edit" && (ok ? (
-              <div className="sub mt6" role="status">已写回：{ok.changed.length ? ok.changed.map((c) => `第 ${c.seq} 章 v${c.version}`).join("、") : "正文没有变化"}
+            {["edit", "panorama"].includes(res.type) && (ok ? (
+              <div className="sub mt6" role="status">已写回：{res.type === "panorama" ? `项目全景 ${ok.changed.length} 项${ok.skipped?.length ? `，未写回 ${ok.skipped.length} 项` : ""}`
+                : ok.changed.length ? ok.changed.map((c) => `第 ${c.seq} 章 v${c.version}`).join("、") : "正文没有变化"}
                 {ok.review_note && `；${ok.review_note}`}</div>
             ) : res.items.length ? (
               <>

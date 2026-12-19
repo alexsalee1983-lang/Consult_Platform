@@ -530,3 +530,62 @@ def test_article_split_sso_footer_dropped():
             assert junk not in p.text, (p.clause, junk)
     assert ps[1].text.endswith("explains the demo system further.")
     assert ps[0].text == "This Act is the Demo Cyber Act 2030."     # 正文里提到法规名照留
+
+
+SSO_LONG_TITLE = """Short title
+1.  This Act is the Demo Cyber Act 2030.
+Duty to report demo incidents
+1A.—(1)  The owner of a demo system must report each incident to the Commissioner.
+(2)  The report must be made within 2 hours.
+Current version as at 01 Jan 2031
+Power to obtain information to ascertain if criteria for entity of special
+demo cybersecurity interest fulfilled
+1B.—(1)  The Commissioner may require BANK-A to provide information.
+"""
+
+
+def test_article_split_sso_wrapped_title_not_in_previous_clause():
+    """#1694（15513）：折成两行的长标题与“Current version as at”页眉不串进上一条块尾。"""
+    ps = _art(SSO_LONG_TITLE)
+    by = {p.clause: p for p in ps}
+    assert by["Article 1A"].text.endswith("within 2 hours.")
+    assert by["Article 1B"].heading == ("Power to obtain information to ascertain if criteria for entity of special "
+                                         "demo cybersecurity interest fulfilled")
+    assert all("Current version" not in p.text for p in ps)
+
+
+def _refs_guide() -> str:
+    """虚拟 NIST 式参考文献段：条目折行、DOI 跨行、页眉页码夹在中间、编号“n.”像章节标题（#1694）。"""
+    refs = []
+    for i in range(1, 121):
+        refs.append(f"[{i}] Demo Author {i} and Demo Coauthor. Demo paper title number {i} on virtual model attacks.\n"
+                    f"In Proceedings of the Demo Conference, pages {i}-{i + 9}, 2030.\n"
+                    + ("14. Demo Numbered Reference Looks Like A Heading\n" if i == 14 else "")
+                    + f"https://doi.org/10.0000/demo.{i}")
+        if i % 25 == 0:
+            refs.append(f"NIST DEMO 100-2\nJanuary 2031\n{40 + i // 25}")
+    return ("1. Introduction\nThis demo guide is virtual.\n"
+            "References\n" + "\n".join(refs) + "\n"
+            "Appendix A. Glossary\nDemo term: a virtual term.\n")
+
+
+def test_section_references_split_by_entry():
+    d = sources.Doc(file="g.txt", title="Demo Guide", code="SP 800-DEMO", mode="section")
+    entries, rejected, _ = sources.split_doc(d, _refs_guide().encode())
+    assert not rejected
+    refs = [e for e in entries if "References" in e.content.title]
+    assert len(refs) >= 2                                   # 超长参考文献段分成几条
+    assert refs[0].key == sources.src_key("Demo Guide", "references")
+    import re as _re
+    seen: list[int] = []
+    for e in refs:
+        text = e.content.body.split("\n\n", 1)[1]
+        assert text.startswith("[")                         # 每条从编号条目开头，不残留上条 DOI
+        assert _re.search(r"https://doi\.org/10\.0000/demo\.\d+$", text)   # 结尾不截断
+        assert "NIST DEMO 100-2" not in text and "January 2031" not in text   # 页眉不夹进来
+        assert not _re.search(r"\n4\d\n|\s4\d\s*\n", text)
+        seen += [int(n) for n in _re.findall(r"^\[(\d+)\]", text, _re.M)]
+    assert seen == list(range(1, 121))                      # 不丢、不重、不跨条
+    assert "Demo Numbered Reference" in "".join(e.content.body for e in refs)   # 参考文献段内“14.”不另起章节
+    assert all("References" in e.content.title or "Demo Numbered" not in e.content.body for e in entries)
+    assert any("Appendix A" in e.content.title and "virtual term" in e.content.body for e in entries)
