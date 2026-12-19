@@ -15,7 +15,7 @@ test("平台不外发：材料、日程、催收只说导出或登记", () => {
   assert.doesNotMatch(src("components/InterviewPlan.jsx"), /访谈日程（发客户）|"已发客户接口人确认/);
   assert.doesNotMatch(src("components/MaterialImport.jsx"), /审过，发接口人|发送失败/);
   assert.match(src("components/MaterialImport.jsx"), /审过，登记已发接口人/);
-  assert.match(src("pages/StepPages2.jsx"), /催收在本页“导入回收”栏起草，审过后登记已发/);
+  assert.match(src("components/CollectSummary.jsx"), /催收在本页“导入回收”栏起草，审过后登记已发/);
 });
 
 test("启动会材料与离线确认表文案按 54-v4", () => {

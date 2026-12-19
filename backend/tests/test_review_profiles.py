@@ -9,7 +9,7 @@ from app.models import AuditLog
 from app.products import config
 from app.project import configs, quality, review_issues
 
-from .test_quality import _draft, _review, model, team  # noqa: F401
+from .test_quality import _draft, _review, _work, model, team  # noqa: F401
 from .test_review_issues import HEAD, ROW_A, ROW_B
 
 ROW_QUAL = "| 3 | 第 1 章 | 范围与资质边界 | 重要 | 出现测评结论用语 | 改为差距分析 |\n"
@@ -62,6 +62,8 @@ def test_light_profile_review_end_to_end(team, model, monkeypatch):  # noqa: F81
     monkeypatch.setattr(quality.configs, "snapshot", light_d4)
     model.reply = HEAD.format(b=0, m=1) + ROW_B          # #1489：light 即审级；四项以外的重要降为建议，不升级
     _draft(member, code)
+    _work()                                              # 同片前面用例残留的评审任务先收掉，只数本项目这一次
+    model.requests.clear()
     rv = _review(member, code)
     sev = {i["problem"]: i["severity"] for i in rv["issues"] if i["by"] == "agent"}
     assert sev == {"建议缺少验收标准": "建议"} and len(model.requests) == 1

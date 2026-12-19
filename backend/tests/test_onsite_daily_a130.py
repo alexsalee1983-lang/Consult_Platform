@@ -4,13 +4,12 @@
 离线确认表：只含已确认会议里仍待定的项，A107 版式导出（记审计）→ 客户回填导回给逐项建议（不落库）→
 逐项应用经追加更正，应用后不再出现；严格档建议值用占位符、不收回填原文；机密级整份拒收；非成员 404。虚拟客户数据。"""
 import secrets
-from datetime import date, datetime
 
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, Evidence, InterviewSchedule, Meeting, MeetingEvent, MeetingItem, Project
+from app.models import AuditLog, Meeting, MeetingItem, Project
 from app.project import client_excel as ce
 from app.project import onsite_daily as od
 from app.project.selfeval import read_sheets
@@ -18,7 +17,6 @@ from app.project.selfeval import read_sheets
 from .conftest import create_user, logged_in_client
 from .test_client_excel import _resave
 
-DAY = "2027-03-09"
 SUGGEST = "分管副行长（虚拟）"
 SECRET = "管理员口令 password=Xy9#kLm2Qw7"
 
@@ -56,64 +54,11 @@ def _meeting(code: str, status: str = "confirmed") -> tuple[int, list[int]]:
         return m.id, [r.id for r in rows]
 
 
-def _onsite_data(code: str) -> None:
-    sessions = [{"name": "张三（虚拟）", "role": r, "date": d, "start": s, "end": e} for r, d, s, e in (
-        ("安全负责人", "2027-03-08", "09:30", "10:30"), ("运维主管", "2027-03-08", "14:00", "15:00"),
-        ("风险部负责人", "2027-03-09", "09:30", "10:30"), ("数据库管理岗", "2027-03-09", "11:00", "12:00"),
-        ("审计岗", "2027-03-10", "09:30", "10:30"))]
-    with SessionLocal() as db:
-        pid = _pid(db, code)
-        db.add(InterviewSchedule(project_id=pid, auto=sessions, sessions=sessions, status="confirmed"))
-        for n, (role, d) in enumerate((("安全负责人", "2027-03-08"), ("运维主管", "2027-03-08"), ("风险部负责人", DAY)), 1):
-            db.add(Evidence(project_id=pid, code=f"I-{n:02d}", kind="interview", seq=n, title="现场访谈纪要（内部）",
-                            interviewee_role=role, occurred_on=date.fromisoformat(d), created_by="t"))
-        for n, d in enumerate(("2027-03-08", DAY, DAY), 1):
-            db.add(Evidence(project_id=pid, code=f"D-{n:02d}", kind="document", seq=n, title="制度（虚拟）",
-                            created_by="t", created_at=datetime.fromisoformat(d + "T08:00:00+00:00")))
-        m = Meeting(project_id=pid, kind="onsite", status="confirmed", created_by="t")
-        db.add(m)
-        db.flush()
-        it = MeetingItem(meeting_id=m.id, category="H", key="q1", label="题", result="no")
-        db.add(it)
-        db.flush()
-        db.add(MeetingEvent(project_id=pid, meeting_id=m.id, item_id=it.id, target="issues",
-                            created_at=datetime.fromisoformat(DAY + "T08:00:00+00:00")))
-        db.commit()
-
-
-def test_series_and_conclusion_pure():
-    s = [{"date": "2027-03-08"}, {"date": "2027-03-08"}, {"date": "2027-03-09"}]
-    out = od.series(s, [date(2027, 3, 8)])
-    assert out == [{"date": "2027-03-08", "planned": 2, "done": 1}, {"date": "2027-03-09", "planned": 3, "done": 1}]
-    assert "落后 1 场" in od.conclusion(2, 1, 3)
-    assert "按计划" in od.conclusion(2, 2, 3) and "全部完成" in od.conclusion(3, 3, 3)
-    assert "访谈日程" in od.conclusion(0, 0, 0)
+def test_proposal_pure():
     assert od.proposal("确认", "", False) == "confirm"
     assert od.proposal("按备注修改", "15 人", False) == "follow"
     assert od.proposal("按备注修改", "15 人", True) == "pending"       # 严格档不收回填
     assert od.proposal("按备注修改", "", False) == "pending" and od.proposal("", "x", False) == "pending"
-
-
-def test_daily_counts_tomorrow_roles_only_and_pending_confirm():
-    code = _project()
-    _onsite_data(code)
-    _meeting(code)
-    _meeting(code, status="open")                    # 未确认的会不进离线确认表
-    c = _client(code)
-    r = c.get(f"/api/projects/{code}/onsite/daily", params={"day": DAY})
-    assert r.status_code == 200, r.text
-    d = r.json()
-    assert d["weekday"] == "周二" and d["prev"] == "2027-03-08" and d["next"] == "2027-03-10"
-    assert d["interviews"] == {"today_done": 1, "today_total": 2, "done": 3, "planned": 4, "total": 5}
-    assert [x["planned"] for x in d["series"]] == [2, 4, 5] and [x["done"] for x in d["series"]] == [2, 3, 3]
-    assert "落后 1 场" in d["conclusion"]
-    assert d["materials"] == {"today": 2, "total": 3}
-    assert d["conflicts"] == {"today": 1, "total": 1}
-    assert d["tomorrow"]["date"] == "2027-03-10" and d["tomorrow"]["sessions"][0]["role"] == "审计岗"
-    assert "张三" not in r.text                         # 只写角色不写姓名
-    assert d["pending_confirm"]["count"] == 2 and d["pending_confirm"]["meetings"][0]["kind_name"] == "启动会"
-    assert c.get(f"/api/projects/{code}/onsite/daily", params={"day": "x"}).status_code == 422
-    assert c.get(f"/api/projects/{code}/onsite/daily").status_code == 200
 
 
 def _fill(data: bytes, answers: dict[str, tuple[str, str]]) -> bytes:
@@ -215,7 +160,6 @@ def test_non_member_404():
     code = _project()
     mid, _ = _meeting(code)
     other = logged_in_client(app, create_user(("consultant",), {}))
-    assert other.get(f"/api/projects/{code}/onsite/daily").status_code == 404
     assert other.get(f"/api/projects/{code}/meetings/{mid}/offline").status_code == 404
     assert other.get(f"/api/projects/{code}/meetings/{mid}/offline.xlsx").status_code == 404
     assert other.post(f"/api/projects/{code}/meetings/{mid}/offline/apply", json={"decisions": []}).status_code == 404

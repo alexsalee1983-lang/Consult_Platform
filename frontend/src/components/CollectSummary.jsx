@@ -2,10 +2,12 @@
 // hero = 四类回收进度环 + 累积到货曲线（左）+ 投放区（右，调用方传入，复用统一导入面板）；下方页签满宽：台账 / 问卷汇总 / 访谈汇总 / 观察汇总 / 追问清单；
 // 底部“回收完成”关口逐条列满足与否和差什么。数据只取 GET /collect/summary、/collect/digests（唯一数据源，2.12）；
 // 三类汇总程序拼装、审阅分级“免”、只读，异常（矛盾、未答）才标出来。图形用 SVG 属性，颜色只用 theme.css 令牌。
+// #1647：顶部累积到货曲线 = 资料台账的 计划 / 实际 / 逾期（summary.arrival，按部门筛只换数据）；台账 只看逾期 / 待我确认 / 全部、
+// 按来源 / 按部门 分组（数据取 GET /materials，与资料环同一口径）；关口每条未满足给“去处理 →”（去处 = 后端 go）。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { LoadFail, Loading } from "./common.jsx";
-import { EmptyState, StatusChip } from "./kit.jsx";
+import { EmptyState, RelLink, StatusChip } from "./kit.jsx";
 
 export const COLLECT_SUBS = [["ledger", "台账"], ["survey", "问卷汇总"], ["interview", "访谈汇总"], ["observe", "观察汇总"], ["asks", "追问清单"]];
 const MAX_SCORE = 5;   // 问卷自评满分 5（与后端 collect_summary.score 一致）
@@ -41,30 +43,45 @@ export function Ring({ ring }) {
   );
 }
 
-// 累积到货曲线：按日累计四类到货合计；末点即四环已到之和（与台账同一口径）
-export function curvePoints(curve, w = 440, h = 160, pad = 12) {
-  const n = curve.length;
-  const max = Math.max(1, ...curve.map((p) => p.total));
-  return curve.map((p, i) => ({
-    x: n === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / (n - 1),
-    y: h - pad - (p.total / max) * (h - 2 * pad), day: p.day, total: p.total,
-  }));
+// 累积到货曲线（#1647）：计划（约定日期累计，虚线）/ 实际（到货日累计，实线）/ 逾期（红点），横轴从最早日期到今天或最晚约定
+const DAY_MS = 86400000;
+export function arrivalLines(series, today, w = 460, h = 180, pad = 30) {
+  const days = [...series.plan, ...series.actual].map((p) => p.day).concat(today ? [today] : []).sort();
+  if (!series.total || !days.length) return null;
+  const t0 = Date.parse(days[0]), span = Math.max(1, (Date.parse(days[days.length - 1]) - t0) / DAY_MS);
+  const X = (d) => pad + ((Date.parse(d) - t0) / DAY_MS / span) * (w - 2 * pad);
+  const Y = (n) => h - pad - (n / series.total) * (h - 2 * pad);
+  const line = (pts) => (pts.length ? [`${X(pts[0].day).toFixed(1)},${Y(0).toFixed(1)}`, ...pts.map((p) => `${X(p.day).toFixed(1)},${Y(p.n).toFixed(1)}`)].join(" ") : "");
+  const last = series.actual.length ? series.actual[series.actual.length - 1] : null;
+  return { plan: line(series.plan), actual: line(series.actual), todayX: today ? X(today) : null, first: days[0], end: days[days.length - 1],
+    lastPt: last ? { x: X(last.day), y: Y(last.n) } : null, top: Y(series.total), base: Y(0) };
 }
 
-export function Curve({ curve }) {
-  if (!curve.length) return <div className="sub" aria-label="累积到货曲线">还没有到货。</div>;
-  const pts = curvePoints(curve);
-  const last = curve[curve.length - 1];
+export function ArrivalCurve({ arrival }) {
+  const [dept, setDept] = useState("");
+  const s = (dept && arrival.by_dept[dept]) || arrival.all;
+  const L = arrivalLines(s, arrival.today);
   return (
     <div aria-label="累积到货曲线">
-      <div className="sb"><span className="cap">累积到货曲线</span><span className="sub">截至 {last.day.slice(5)} 累计 <b className="mono">{last.total}</b></span></div>
-      <svg viewBox="0 0 440 160" width="100%" height="160" role="img" aria-label="按日累计到货">
-        <line x1="12" y1="148" x2="428" y2="148" stroke="var(--ln)" />
-        <polyline fill="none" stroke="var(--cyan)" strokeWidth="2" points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")} />
-        {pts.map((p) => <circle key={p.day} cx={p.x} cy={p.y} r="3" fill="var(--cyan)"><title>{`${p.day} 累计 ${p.total}`}</title></circle>)}
-        <text x="12" y="158" fontSize="10" fill="var(--tx3)">{curve[0].day.slice(5)}</text>
-        <text x="428" y="158" fontSize="10" textAnchor="end" fill="var(--tx3)">{last.day.slice(5)}</text>
-      </svg>
+      <div className="sb mb6"><span className="row g8"><span className="cap">累积到货曲线</span>
+        <select aria-label="按部门筛" value={dept} onChange={(e) => setDept(e.target.value)}>
+          <option value="">全部部门</option>{arrival.depts.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select></span>
+        <span className="sub">已到 <b className="mono">{s.got}</b> / 应收 <b className="mono">{s.total}</b>{s.overdue > 0 && <> · 逾期 <b className="mono">{s.overdue}</b></>}</span></div>
+      {!L ? <div className="sub">{s.total ? "还没有约定日期和到货。" : "资料台账还没有应收项。"}</div> : (
+        <svg viewBox="0 0 460 180" width="100%" height="180" role="img" aria-label="计划、实际与逾期">
+          <line x1="30" y1={L.base} x2="430" y2={L.base} stroke="var(--ln)" />
+          <line x1="30" y1={L.top} x2="430" y2={L.top} stroke="var(--ln)" strokeDasharray="2 3" />
+          <text x="26" y={L.top + 4} fontSize="10" textAnchor="end" fill="var(--tx3)">{s.total}</text>
+          {L.plan && <polyline aria-label="计划" fill="none" stroke="var(--tx3)" strokeWidth="1.5" strokeDasharray="4 4" points={L.plan} />}
+          {L.actual && <polyline aria-label="实际" fill="none" stroke="var(--tx)" strokeWidth="2" points={L.actual} />}
+          {L.todayX != null && <line x1={L.todayX} y1="16" x2={L.todayX} y2={L.base} stroke="var(--cyan)" strokeDasharray="2 3" />}
+          {L.lastPt && Array.from({ length: s.overdue }, (_, i) => (
+            <circle key={i} aria-label="逾期" cx={L.lastPt.x - i * 8} cy={Math.min(L.base - 4, L.lastPt.y + 10)} r="4" fill="var(--crim)" />))}
+          <text x="30" y="176" fontSize="10" fill="var(--tx3)">{L.first.slice(5)}</text>
+          <text x="430" y="176" fontSize="10" textAnchor="end" fill="var(--tx3)">{L.end.slice(5)}</text>
+        </svg>)}
+      <div className="row g14 sub"><span>┄ 计划</span><span>━ 实际</span><span className="c-r">● 逾期</span></div>
     </div>
   );
 }
@@ -74,14 +91,14 @@ export function CollectHero({ sum, drop }) {
     <section className="pnl pad mb8 grid2" aria-label="回收进度">
       <div>
         <div className="row g14 wrap mb8" aria-label="回收进度环">{sum.rings.map((r) => <Ring key={r.key} ring={r} />)}</div>
-        <Curve curve={sum.curve} />
+        {sum.arrival && <ArrivalCurve arrival={sum.arrival} />}
       </div>
       <div aria-label="投放区">{drop}</div>
     </section>
   );
 }
 
-export function CollectGate({ gate }) {
+export function CollectGate({ gate, base }) {
   return (
     <section className="pnl pad mt8" aria-label="回收完成关口">
       <div className="sb mb8"><b>调研 → 分析：{gate.name}</b>
@@ -90,10 +107,70 @@ export function CollectGate({ gate }) {
         {gate.conditions.map((c) => (
           <li key={c.key} className="sb" aria-label={`关口条件 ${c.label}`}>
             <span>{c.label}{!c.ok && c.missing.length > 0 && <span className="sub"> · {c.missing.join("；")}</span>}</span>
-            {c.ok ? <StatusChip tone="ok">满足</StatusChip> : <StatusChip tone="warn">未满足</StatusChip>}
+            <span className="row g8">
+              {c.ok ? <StatusChip tone="ok">满足</StatusChip> : <StatusChip tone="warn">未满足</StatusChip>}
+              {!c.ok && c.go && base && <RelLink to={`${base}/${c.go}`}>去处理</RelLink>}
+            </span>
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// 回收台账（#1647，演示 v10 p59Ledger）：只看逾期 / 待我确认（默认）· 逾期 · 待我确认 · 全部；按来源 / 按部门 分组。
+// 待我确认 = 已收未传（客户已交、等顾问上传对位）；来源 = 资料清单 或 场次收尾的应收（R-场次-序号）
+export const LEDGER_FILTERS = [["focus", "只看逾期 / 待我确认"], ["over", "逾期"], ["mine", "待我确认"], ["all", "全部"]];
+const MINE = (x) => x.status === "offline";
+const PICK = { focus: (x) => x.overdue || MINE(x), over: (x) => x.overdue, mine: MINE, all: () => true };
+export function ledgerView(items, f = "focus", g = "src") {
+  const counts = Object.fromEntries(LEDGER_FILTERS.map(([k]) => [k, items.filter(PICK[k]).length]));
+  const key = (x) => (g === "dept" ? x.provider || "未指定部门" : x.source ? `场次 ${x.source}` : "资料清单");
+  const groups = new Map();
+  for (const x of items.filter(PICK[f] || PICK.focus)) groups.set(key(x), [...(groups.get(key(x)) || []), x]);
+  return { counts, groups: [...groups.entries()] };
+}
+
+function ledgerChip(x) {
+  if (x.overdue) return <StatusChip tone="danger">逾期</StatusChip>;
+  if (MINE(x)) return <StatusChip tone="warn">待我确认</StatusChip>;
+  if (x.status === "stored") return <StatusChip tone="ok">已收</StatusChip>;
+  if (x.status === "blocked") return <StatusChip tone="danger">{x.status_name}</StatusChip>;
+  if (x.status === "substitute") return <StatusChip>{x.status_name}</StatusChip>;
+  return <StatusChip tone="info">待客户</StatusChip>;
+}
+
+export function Ledger({ code }) {
+  const [v, bad, load] = useLoad(() => api.materials(code), [code]);
+  const [f, setF] = useState("focus");
+  const [g, setG] = useState("src");
+  if (bad) return <LoadFail what="回收台账" onRetry={load} />;
+  if (!v) return <Loading inline />;
+  const { counts, groups } = ledgerView(v.items || [], f, g);
+  return (
+    <section className="pnl pad mb8" aria-label="回收台账">
+      <div className="sb mb8 wrap"><b>台账</b>
+        <span className="row g8 wrap">
+          <span className="u-seg" role="tablist" aria-label="台账筛选">{LEDGER_FILTERS.map(([k, n]) => (
+            <button key={k} type="button" role="tab" aria-selected={f === k} className={f === k ? "on" : ""} onClick={() => setF(k)}>{n}<em>{counts[k]}</em></button>))}</span>
+          <span className="u-seg" role="tablist" aria-label="台账分组">{[["src", "按来源"], ["dept", "按部门"]].map(([k, n]) => (
+            <button key={k} type="button" role="tab" aria-selected={g === k} className={g === k ? "on" : ""} onClick={() => setG(k)}>{n}</button>))}</span>
+        </span></div>
+      {groups.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="回收台账清单">
+            <thead><tr><th align="left">编号</th><th align="left">名称</th><th align="left">{g === "dept" ? "来源" : "提供部门"}</th><th align="left">约定</th><th align="left">状态</th></tr></thead>
+            <tbody>{groups.map(([name, rows]) => [
+              <tr key={`g-${name}`} className="grp"><td colSpan={5}><b>{name}</b> <span className="sub mono">{rows.length}</span></td></tr>,
+              ...rows.map((x) => (
+                <tr key={x.code}><td className="mono">{x.code}</td><td>{x.name}</td>
+                  <td>{g === "dept" ? (x.source ? `场次 ${x.source}` : "资料清单") : x.provider || "—"}</td>
+                  <td className="mono">{x.due_on ? x.due_on.slice(5) : "—"}</td><td>{ledgerChip(x)}</td></tr>))])}
+            </tbody>
+          </table>
+        </div>
+      ) : <EmptyState title={f === "all" ? "台账还没有应收项" : "没有逾期或待我确认的项"}>{f === "all" ? "资料清单、问卷勾“有证据”和场次收尾的应收会自动进台账。" : "切到“全部”看全部应收。"}</EmptyState>}
+      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在本页“导入回收”栏起草，审过后登记已发。</div>
     </section>
   );
 }
