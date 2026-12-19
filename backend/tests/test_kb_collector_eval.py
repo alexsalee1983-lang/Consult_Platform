@@ -67,3 +67,14 @@ def test_md_states_source_status_and_lookalike_rules():
     body = doc.body
     for must in ("停用", "仿冒域名"):
         assert must in body, must
+
+
+def test_eval_set_covers_affected_published_entries():
+    """#1698（总成 6.7）：依据修订 / 废止时输出“受影响已发布条目”，修订、废止、无受影响、多层、红线反例各有题。"""
+    cases = evalset.validate(evalset.load(EVAL))
+    affected = [c for c in cases if "受影响已发布条目" in c["prompt"] + "".join(c.get("points", []) + c.get("must", []))]
+    assert len(affected) >= 10, len(affected)
+    text = "\n".join(c["prompt"] for c in affected)
+    for w in ("修订", "废止", "未被废止的不要列", "未提及替代或废止", "依据层", "方法层", "实践层",
+              "example-mirror", "视为通过等级保护测评"):
+        assert w in text, w
