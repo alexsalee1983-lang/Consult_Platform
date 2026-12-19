@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -86,8 +86,13 @@ def whitelisted(db: Session, url: str) -> bool:
 
 def sample_stats(db: Session) -> dict:
     ids = select(KbReview.version_id).where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE)
+    # #1685：与 autopublish.sample_stats 同口径，supersede_pending 作废的旧版不占窗口
+    superseded = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.reviewer == autopublish.PLATFORM,
+                                            KbReview.review_role == autopublish.PLATFORM, KbReview.decision == "reject",
+                                            KbReview.comment == autopublish.SUPERSEDE_REASON).exists())
     rows = db.scalars(select(KbVersion.sample_state).where(KbVersion.id.in_(ids),
-                                                          KbVersion.sample_state.in_(("passed", "failed")))
+                                                          KbVersion.sample_state.in_(("passed", "failed")),
+                                                          or_(KbVersion.status != "rejected", ~superseded))
                       .order_by(KbVersion.id.desc()).limit(autopublish.RECENT_SAMPLES)).all()
     failed = sum(1 for s in rows if s == "failed")
     limit = get_settings().kb_sample_fail_max
