@@ -28,6 +28,22 @@ def test_gc_frozen_while_running_and_released_on_shutdown():
     assert gc.get_freeze_count() == 0
 
 
+def test_gc_gen0_threshold_raised_while_running_and_restored_on_shutdown():
+    """#1719：运行中第 0 代阈值调大（请求内的临时对象多半由引用计数当场释放，不再被反复晋升到第 2 代，
+    组合视图 P95 尖刺来自第 2 代回收，每次 70～80ms）；退出时恢复原阈值。"""
+    from app import main
+
+    saved = gc.get_threshold()
+    gc.set_threshold(700, *saved[1:])  # 同进程别的测试可能留下未退出的 lifespan，先定一个已知起点
+    try:
+        old = gc.get_threshold()
+        with TestClient(app):
+            assert gc.get_threshold()[0] == main.GC_GEN0_THRESHOLD > old[0]
+        assert gc.get_threshold() == old
+    finally:
+        gc.set_threshold(*saved)
+
+
 def test_demands_reused_while_catalog_unchanged():
     assert reconcile.demands() is reconcile.demands()
 

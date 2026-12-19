@@ -349,8 +349,18 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
     chapters: dict[str, dict[str, Any]] = {}
     by_domain: dict[str, list[dict[str, Any]]] = {}
     ch_by_domain: dict[str, dict[str, int]] = {}         # 域 → 章节状态计数（章节只看落在该域的槽位）
+    # #1719：适用本行业 × 地域的供给按类型先分好，槽位只在本层类型里找（judge_slot 照旧再滤一遍，结果与逐槽扫全表相同）
+    by_type: dict[str, list[Supply]] = {}
+    for x in supply:
+        if x.applies(industry, jurisdiction):
+            by_type.setdefault(x.doc_type, []).append(x)
+
+    def pool(slot: Mapping[str, Any]) -> list[Supply]:
+        types = (slot["type"],) if slot.get("type") else meta.KNOWLEDGE_LAYERS[slot["layer"]]
+        return [x for t in dict.fromkeys(types) for x in by_type.get(t, ())]
+
     for ch in sorted(demand.all_chapters):
-        rows = [judge_slot(s, supply, industry, jurisdiction, clauses, frameworks, rules)
+        rows = [judge_slot(s, pool(s), industry, jurisdiction, clauses, frameworks, rules)
                 for s in demand.chapters.get(ch, []) if _applies(s, industry, jurisdiction)]
         rows = [slot_findable.mark(r) if slot_key(demand.product, r["slot"]) in notfound else r for r in rows]
         mine: dict[str, list[dict[str, Any]]] = {}
