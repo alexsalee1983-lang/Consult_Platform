@@ -985,3 +985,8 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .ch-pair > * { min-width: 0; }
 .ch-pair.c-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 @media (max-width: 900px) { .ch-pair, .ch-pair.c-3-2 { grid-template-columns: minmax(0, 1fr); } }
+/* 六期 F.6（issue 1732）：通知提示条（勿扰时不弹）与账户区勿扰时段 */
+.ntf-t { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; white-space: nowrap; padding: 6px var(--sp-2); border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); font: inherit; font-size: var(--fs-5); cursor: pointer; box-shadow: 0 8px 20px var(--shadow); }
+.ntf-t:hover { background: var(--s3); }
+.acct-quiet { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) 10px; align-items: center; padding: var(--sp-1) 10px 6px; }
+.acct-quiet input[type="time"] { font: inherit; padding: 2px var(--sp-1); border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); }
