@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import RelLink from "./RelLink.jsx";
 import { api } from "../api.js";
+import { offerUndo } from "../undo.js";
 
 // 六期 A167：客户关键人（54-v4 设置 › 团队与转交；驾驶舱只读并链到这里）。
 // 项目经理：可新增，联系方式、角色可改（改后“已留痕 v+1”）；已在签回文件的人不能删、不能改名，只能标离任 / 换人；
@@ -26,6 +27,7 @@ export default function KeyPersons({ code }) {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState([]);   // issue 1731：点了删除、10 秒撤销期内先藏起来，到期才真删
   const load = useCallback(() => api.keyPersons(code).then(setD).catch((e) => setError(e.message)), [code]);
   useEffect(() => { load(); }, [load]);
 
@@ -42,6 +44,15 @@ export default function KeyPersons({ code }) {
     } finally {
       setBusy(false);
     }
+  }
+  // 单条删除（总成 v3.5 附录 F.4）：先藏起这一行，底部撤销条 10 秒到期才真删；撤销 = 不删
+  function remove(k) {
+    setGone((g) => [...g, k.id]);
+    offerUndo({
+      text: `已删除关键人 ${k.name}`,
+      undo: () => setGone((g) => g.filter((x) => x !== k.id)),
+      commit: async () => { await run(() => api.deleteKeyPerson(code, k.id), () => "已删除"); setGone((g) => g.filter((x) => x !== k.id)); },
+    });
   }
   const val = (k, f) => draft[k.id]?.[f] ?? k[f];
   const set = (k, f, v) => setDraft((x) => ({ ...x, [k.id]: { ...x[k.id], [f]: v } }));
@@ -66,7 +77,7 @@ export default function KeyPersons({ code }) {
           <table className="tbl">
             <thead><tr><th>角色</th><th>姓名</th><th>联系方式</th>{EXTRA.map(([f, l]) => <th key={f}>{l}</th>)}<th>状态</th><th>能怎么改</th></tr></thead>
             <tbody>
-              {d.persons.map((k) => {
+              {d.persons.filter((k) => !gone.includes(k.id)).map((k) => {
                 const edit = pm && k.can_edit;
                 return (
                   <tr key={k.id}>
@@ -96,7 +107,7 @@ export default function KeyPersons({ code }) {
                           )}
                           {k.can_delete && (
                             <button type="button" className="u-btn sm" disabled={busy}
-                              onClick={() => run(() => api.deleteKeyPerson(code, k.id), () => "已删除")}>删除</button>
+                              onClick={() => remove(k)}>删除</button>
                           )}
                           {k.can_leave && k.signed && (
                             <button type="button" className="u-btn sm" disabled={busy} onClick={() => setSwap({ id: k.id, name: "" })}>

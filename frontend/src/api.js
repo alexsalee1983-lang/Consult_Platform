@@ -1,5 +1,7 @@
 // 登录后服务端用 HttpOnly Cookie 维持会话；修改类请求另带 CSRF 令牌（登录和 /api/auth/me 返回）。
 // 令牌只放在内存里，刷新页面后由 /api/auth/me 重新取回。
+import { CONFLICT_EVENT, conflictOf } from "./undo.js";
+
 let csrfToken = "";
 // 401 处理（六期 A184）：返回 Promise<boolean>，true = 弹层重新登录成功，调用方重放原请求一次；页面不卸载
 let onUnauthorized = async () => false;
@@ -202,6 +204,8 @@ async function send(path, options = {}) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
       return send(path, { ...options, replayed: true });
     }
+    const cf = conflictOf(method, headers, res.status, data?.detail ?? data);   // issue 1731：保存冲突出冲突条，不覆盖对方
+    if (cf) globalThis.window?.dispatchEvent?.(new CustomEvent(CONFLICT_EVENT, { detail: cf }));
     throw new ApiError(res.status, data?.detail ?? data);
   }
   return method === "GET" ? remember(path, data, res.headers?.get?.("ETag") || "") : data;
