@@ -27,10 +27,11 @@ def people():
 
 
 def _publish(people, title: str, *, slot: str = "") -> str:
+    # 标题、正文只用 ASCII：发布的条目留在共享库里，中文单字（如“甲”）会被 test_kb_search 的独特词 OR 检索命中
     with SessionLocal() as db:
         u = {k: db.merge(v) for k, v in people.items()}
         m = ItemMeta(layer="L3", domain="OPS", product="SOC", doc_type="MTD", stage="通用", capabilities=["管理"])
-        c = VersionContent(title=title, body=f"## {title}\n\n示范条目正文。", source_type="public",
+        c = VersionContent(title=title, body=f"## {title}\n\nsample body.", source_type="public",
                            source_detail="公开资料：示范")
         v = rv.new_item(db, u["author"], m, c)
         rv.submit(db, u["author"], v)
@@ -48,8 +49,8 @@ def _current(db, doc_id: str) -> KbVersion:
 
 
 def test_supersede_marks_old_item_and_returns_affected(people) -> None:
-    new = _publish(people, f"示范新做法{TAG}", slot="s.new")
-    old = _publish(people, f"示范旧做法{TAG}", slot="s.old")
+    new = _publish(people, f"S1671-NEW-{TAG}", slot="s.new")
+    old = _publish(people, f"S1671-OLD-{TAG}", slot="s.old")
     with SessionLocal() as db:
         out = controls.relate_items(db, new, "取代", old, actor="ke1")
         assert out["created"] is True and out["superseded"] == old
@@ -79,8 +80,8 @@ def test_supersede_marks_old_item_and_returns_affected(people) -> None:
 
 
 def test_other_relation_does_not_supersede(people) -> None:
-    a = _publish(people, f"示范实施{TAG}")
-    b = _publish(people, f"示范被实施{TAG}")
+    a = _publish(people, f"S1671-IMPL-{TAG}")
+    b = _publish(people, f"S1671-IMPLD-{TAG}")
     with SessionLocal() as db:
         out = controls.relate_items(db, a, "实施", b, actor="ke1")
         assert out["created"] is True and out["superseded"] is None and out["items"] == []
@@ -88,7 +89,7 @@ def test_other_relation_does_not_supersede(people) -> None:
 
 
 def test_bad_relation_rejected(people) -> None:
-    a = _publish(people, f"示范甲{TAG}")
+    a = _publish(people, f"S1671-A-{TAG}")
     with SessionLocal() as db:
         with pytest.raises(controls.ControlDataError):
             controls.relate_items(db, a, "等价", a, actor="ke1")
