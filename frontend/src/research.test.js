@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CELL_LOOK, KIND_BADGE, NOTE_TAGS, ONSITE_TABS, bestState, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
-  hotkeyTag, legacyOnsite, pointSessionHref, segmentsOf } from "./research.js";
+  hotkeyTag, LEGACY_SEGS, legacyOnsite, pointSessionHref, segmentsOf } from "./research.js";
 
 test("访谈 5 标签按 1～5 键，与客户会标签不同（AC-p59-onsite-07、自检 10）", () => {
   assert.deepEqual(NOTE_TAGS.map((t) => t.name), ["现状事实", "证据线索", "疑似差距", "待追问·转其他部门", "敏感措辞"]);
@@ -109,4 +109,12 @@ test("旧路由并入现场调研：回收 → 回收页签，验证 → 场次�
   assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=survey"), "/project/BANK-A/n2-run?tab=sess&view=fill");
   assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=ov"), null);
   assert.equal(legacyOnsite("BANK-A", "n2-run", "?tab=sess&s=3"), null);
+});
+
+test("A237（总成 5.13）：演示旧锚点 p59-schedule / collect / tech / assistant 兼容跳转一个版本", () => {
+  assert.equal(legacyOnsite("BANK-A", "p59-schedule", ""), "/project/BANK-A/n2-prep?tab=cal");
+  assert.equal(legacyOnsite("BANK-A", "p59-collect", ""), "/project/BANK-A/n2-run?tab=collect");
+  assert.equal(legacyOnsite("BANK-A", "p59-tech", ""), "/project/BANK-A/n2-run?tab=sess&kind=tech");
+  assert.equal(legacyOnsite("BANK-A", "p59-assistant", ""), "/project/BANK-A/n2-run?tab=sess&view=fill");
+  assert.deepEqual([...LEGACY_SEGS].sort(), ["n2-back", "n2-verify", "p59-assistant", "p59-collect", "p59-schedule", "p59-tech"]);
 });

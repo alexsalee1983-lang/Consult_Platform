@@ -94,4 +94,4 @@ export function groupSessions(sessions, by = "date", kind = "") {
 }
 
 // 旧路由映射单放 onsiteLegacy.js（App 主包只引它，守构建体积 G12）
-export { legacyOnsite } from "./onsiteLegacy.js";
+export { LEGACY_SEGS, legacyOnsite } from "./onsiteLegacy.js";
