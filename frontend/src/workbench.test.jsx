@@ -96,6 +96,14 @@ test("导入刷新接上统一导入页后可点", async () => {
   expect(onImport).toHaveBeenCalled();
 });
 
+// issue 1532（v10 全量点击走查）：工作台没单独接导入时，“导入刷新”打开页头“导入”同一个抽屉（演示 v10“导入 · 同一个抽屉”），不再常灰
+test("导入刷新没单独接时打开统一导入抽屉", async () => {
+  await render(<Workbench tabs={[doc()]} projectCode="BANK-A" />);
+  expect(btn("导入刷新").disabled).toBe(false);
+  await click(btn("导入刷新"));
+  expect(el.querySelector("[aria-label='导入面板']")).not.toBeNull();
+});
+
 test("来源色带：点开“这段来自”可回跳上游；改到它时问是否写回项目全景", async () => {
   const onEdit = vi.fn();
   await render(<Workbench tabs={[doc()]} onEdit={onEdit} />);
