@@ -9,6 +9,8 @@ import { EmptyState, StatusChip } from "../components/kit.jsx";
 // ② 六期 B51 回流学习月度汇总（/api/kb/health/revision-monthly）：只出主题键与计数，候选在“我的任务”里认可。
 const GAP_STATUS = { open: ["未完成", "warn"], done: ["已完成", "ok"], dropped: ["已撤下", "muted"] };
 const GROUPS = { sections: "章节常被改", masters: "母版常被改", cards: "确认卡常被改", self_decided: "常选“我来定”" };
+// #1730（总成 6.2 / 走查 C10）：“由谁”——人名（派了补齐卡）、平台在补或审核中；人工类排进本月自动派人出卡。
+const WHO_TONE = { human: "warn", agent: "info", review: "muted" };
 const hours = (m) => `${Math.round((m || 0) / 6) / 10} 小时`;
 
 export function prevMonth(month) {
@@ -94,7 +96,7 @@ export function MonthPlan() {
           )}
           <div className="tbl-wrap">
             <table className="tbl" aria-label="计划条目">
-              <thead><tr><th>缺口编号</th><th>分档</th><th>层</th><th>排在</th><th>工作量</th><th>状态</th>{d.can_adjust && <th>调整</th>}</tr></thead>
+              <thead><tr><th>缺口编号</th><th>分档</th><th>层</th><th>排在</th><th>工作量</th><th>由谁</th><th>状态</th>{d.can_adjust && <th>调整</th>}</tr></thead>
               <tbody>
                 {d.items.map((it) => {
                   const [label, tone] = GAP_STATUS[it.status] || [it.status, "muted"];
@@ -105,6 +107,7 @@ export function MonthPlan() {
                       <td>{it.layer || "—"}</td>
                       <td>{it.week ? `第 ${it.week} 周` : "—"}</td>
                       <td>{hours(it.minutes)}</td>
+                      <td>{it.who ? <StatusChip tone={WHO_TONE[it.who_kind] || "muted"}>{it.who}</StatusChip> : "—"}</td>
                       <td><StatusChip tone={tone}>{label}</StatusChip></td>
                       {d.can_adjust && <td>{it.status === "open" && <Adjust item={it} onDone={load} />}</td>}
                     </tr>

@@ -173,3 +173,70 @@ def test_api_view_readonly_and_admin_priority_with_reason(monkeypatch):
         with SessionLocal() as db:
             db.execute(delete(KbGap).where(KbGap.gap_key.like(f"b50-{tag}-%")))
             db.commit()
+
+
+def test_human_gap_in_plan_gets_assignee_and_one_card(monkeypatch):
+    """#1730（总成 6.2 / 走查 C10）：计划行“由谁”是人时自动派人出补齐卡；同一缺口只一张卡，重排不改已派的人。"""
+    from app.kb import gap_plan
+    from app.models import User
+    from app.project import my_tasks
+
+    tag = secrets.token_hex(3)
+    day = date(2031, 6, 1)
+    vet = create_user(("consultant",))
+    other = create_user(("consultant",))
+    monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: [vet[0]])
+    with SessionLocal() as db:
+        g = _gaps(db, tag, [("ext", 0, None), ("agt", 0, None)])
+        g["ext"].route = "extract"
+        db.commit()
+        ids = {k: v.id for k, v in g.items()}
+        rec = _rec(tag, [("ext", True, 5.0, "实践"), ("agt", True, 1.0, "方法")])
+        mp.build(db, day, reason="monthly", rec=rec, v33=_v33(), **CAP)
+        assert db.get(KbGap, ids["ext"]).assignee == vet[0]
+        assert db.get(KbGap, ids["agt"]).assignee == ""                 # agent 类不派人
+        u = db.scalar(select(User).where(User.username == vet[0]))
+        cards = [t for t in my_tasks.collect(db, u) if t.kind == "kb_gap" and t.ref_id == ids["ext"]]
+        assert len(cards) == 1
+        # 重复 build、调优先级：不改已派的人、不出第二张卡
+        monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: [other[0]])
+        mp.build(db, day, reason="refresh", rec=rec, v33=_v33(), **CAP)
+        monkeypatch.setattr(mp, "today", lambda: day)
+        admin = db.scalar(select(User).where(User.username == create_user(("knowledge_admin",))[0]))
+        mp.priority(db, admin, ids["agt"], 1, "先补这条")
+        db.expire_all()
+        assert db.get(KbGap, ids["ext"]).assignee == vet[0]
+        assert len([t for t in my_tasks.collect(db, u) if t.kind == "kb_gap" and t.ref_id == ids["ext"]]) == 1
+        o = db.scalar(select(User).where(User.username == other[0]))
+        assert not [t for t in my_tasks.collect(db, o) if t.kind == "kb_gap" and t.ref_id == ids["ext"]]
+        rows = list(db.scalars(select(AuditLog).where(AuditLog.action == "kb.month_plan.assign")))
+        mine = [json.loads(r.detail) for r in rows if json.loads(r.detail).get("gap") == ids["ext"]]
+        assert len(mine) == 1 and mine[0]["assignee"] == vet[0] and mine[0]["source"] == "月计划"
+        assert tag not in rows[-1].detail                               # 只记编号与用户名，不记缺口键
+        # view：“由谁”列
+        v = {x["gap_id"]: x for x in mp.view(db, can_adjust=False, day=day)["items"]}
+        assert v[ids["ext"]]["who_kind"] == "human" and v[ids["ext"]]["who"]
+        assert v[ids["agt"]]["who_kind"] == "agent" and v[ids["agt"]]["who"] == "平台在补"
+        for gid in ids.values():
+            _close(db, gid, "dropped")
+        db.execute(delete(KbGap).where(KbGap.gap_key.like(f"b50-{tag}-%")))
+        db.commit()
+
+
+def test_human_gap_falls_back_to_expert_then_admin():
+    """做过同类项目的人都没有时：兜底派知识专家（按在办最少），再没有派知识管理员。"""
+
+    from collections import Counter
+
+    from app.models import User, UserRole
+
+    exp = create_user(("knowledge_expert",))[0]
+    with SessionLocal() as db:
+        experts = set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
+            UserRole.role_code == "knowledge_expert", User.is_active.is_(True))))
+        load = Counter({u: 9 for u in experts - {exp}})
+        assert mp.fallback(db, load) == exp                            # 知识专家按在办最少
+        admins = set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
+            UserRole.role_code == "knowledge_admin")))
+        got = mp.fallback(db, Counter(), skip=sorted(experts))         # 专家都跳过（转过手）→ 知识管理员兜底
+        assert got in admins or (not admins and got == "")
