@@ -86,7 +86,7 @@ def _changes(v: SectionVersion, state: dict) -> list[dict]:
     for ref in cited_doc_ids(v):
         if ref not in state:
             continue
-        doc_id, retired, version, published, flagged, why, own = state[ref]   # doc_id 是现行编号，ref 是正文里写的
+        doc_id, retired, version, published, flagged, why, own = (*state[ref], "", {})[:7]   # doc_id 是现行编号，ref 是正文里写的；后两项可缺
         if retired:
             out.append({"doc_id": doc_id, "ref": ref, "change": RETIRED, "current_version": version})
         elif own and published is not None and written is not None and published > written:
