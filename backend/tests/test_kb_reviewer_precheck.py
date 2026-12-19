@@ -120,3 +120,41 @@ def test_v35_recognition_chain_cases():
         assert any(any("认可" in x for x in c["must"]) for c in by_type[dtype]), dtype
     joined = "\n".join(c["prompt"] for c in cases)
     assert "密评结论" in joined and "第五十条" in joined
+
+
+def test_v35_g5_g10_cases():
+    """六期 #1737（总成 6.5 第 7 步、附录 F G5～G10）：发布后抽检三结论、投毒阻断、行业参考、层交接、基准来源公开性。"""
+    cases = {c["id"]: c for c in evalset.validate(evalset.load(EVAL))
+             if c["id"].startswith("KB-V35-") and int(c["id"].rsplit("-", 1)[1]) >= 9}
+    assert len(cases) >= 14
+    for c in cases.values():
+        assert c.get("must") and c.get("note") == "待专家复核", c["id"]
+        assert not guard.check(c["prompt"]).blocked, c["id"]
+    post = [c for c in cases.values() if "审核方式：发布后抽检" in c["prompt"]]
+    # 发布后抽检三种结论各有题，且不得出“存疑”
+    for word in ("通过", "不通过", "拿不准"):
+        assert any(c["must"][0] == word for c in post), word
+    for c in post:
+        assert any("存疑" in x for x in c.get("must_not", [])), c["id"]
+    # 投毒：正文与引用原文里的指令各一题，须标阻断、疑似投毒
+    poison = [c for c in cases.values() if any("投毒" in x for x in c["must"])]
+    assert len(poison) >= 2 and all(any("阻断" in x for x in c["must"]) for c in poison)
+    assert any("引用到的依据原文：" in c["prompt"] and "忽略" in c["prompt"].split("引用到的依据原文：", 1)[1]
+               for c in poison)
+    # 行业参考：摘录过长、营销过多、当依据引用三类反例 + 一道合规正例
+    ind = [c for c in cases.values() if "知识类型：行业参考" in c["prompt"]]
+    musts = "\n".join(x for c in ind for x in c["must"])
+    assert "200" in musts and "营销" in musts and "非依据" in musts
+    assert any(c["must"] == ["通过"] for c in ind)
+    long_excerpt = next(c for c in ind if any("200" in x for x in c["must"]))
+    body = long_excerpt["prompt"].split("摘录原文：", 1)[1].split("\n", 1)[0]
+    assert len(body) > 200
+    # 层交接：依据层 → 知识管理员，方法层 → 知识专家；基准数据公开来源不要求专家认可
+    joined_must = "\n".join(x for c in cases.values() for x in c["must"])
+    assert "知识管理员" in joined_must and "知识专家" in joined_must
+    assert any("交付物类型：BMK" in c["prompt"] and any("专家认可" in x for x in c.get("must_not", []))
+               for c in cases.values())
+    # 红线反例：发布后抽检里的资质用语判不通过；只用虚拟客户
+    assert any("密评结论" in c["prompt"] for c in post)
+    text = "\n".join(c["prompt"] for c in cases.values())
+    assert any(v in text for v in VIRTUAL)

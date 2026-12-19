@@ -95,3 +95,20 @@ export function groupSessions(sessions, by = "date", kind = "") {
 
 // 旧路由映射单放 onsiteLegacy.js（App 主包只引它，守构建体积 G12）
 export { LEGACY_SEGS, legacyOnsite } from "./onsiteLegacy.js";
+
+// issue 1741：空态“看示例（BANK-A）”用的只读示例取证矩阵（附录 F.2）。纯前端静态虚拟数据，不调后端、不进任何真实计数。
+const sc = (source, state) => ({ source, state, state_name: "", pending: false, manual: false });
+const srow = (checkpoint, state, state_name, s) => ({ checkpoint, state, state_name, open_asks: 0, waived: false,
+  cells: ["survey", "interview:信息科技部", "observe", "docs"].map((k, i) => sc(k, s[i])) });
+export const SAMPLE_MATRIX = {
+  columns: [{ key: "survey", name: "问卷" }, { key: "interview:信息科技部", name: "访谈 · 信息科技部", group: "interview" },
+    { key: "observe", name: "观察" }, { key: "docs", name: "资料" }],
+  rows: [
+    srow("ORG.01", "verified", "已证实", ["said", "said", "none", "verified"]),
+    srow("ORG.02", "said", "已答未证", ["said", "none", "none", "none"]),
+    srow("RSK.01", "conflict", "有冲突", ["said", "conflict", "none", "none"]),
+    srow("OPS.01", "todo", "未取证", ["none", "none", "none", "none"]),
+  ],
+  counts: { none: 10, said: 4, evidenced: 0, verified: 1, conflict: 1 },
+  coverage: { total: 4, verified: 1, ratio: 0.25, threshold: 0.8, untouched: ["OPS.01"], waived: [] },
+};

@@ -9,6 +9,7 @@
 
 `extract.yaml`：知识侧 kb-builder 模式 I（提炼与挂载，三期 C12）的平台回归最小样例；正式内容题放资料仓 Consult_Knowledge。
 `kbx.yaml`：知识建设与萃取（kb-builder 0.6，三期 C6④ 知识建设与经验萃取合并）的回归基线，合并前后各跑一次比 md 版本。
+`basis-stale.yaml`：依据梳理（compliance-basis）引用已换版、已废止依据须标出并改引新版，公司实践与行业参考不能作依据，固定句“本回答为依据梳理，不作测评判定”（六期 #1738，总成 6.7、附录 F G19）。
 
 运行（测试机）：
 
