@@ -306,3 +306,25 @@ test("issue 1595：陪填问卷在场次页签里打开（view=fill），调研�
   await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&view=fill");
   expect(el.querySelector('[aria-label="陪填问卷"]')).toBeTruthy();
 });
+
+// ---- issue 1741：附录 F.2 空态“看示例（BANK-A）”，AC-p59-onsite-ov-07 ----
+test("AC-p59-onsite-ov-07：新项目无记录 → 总览空态引导 + 看示例（BANK-A），示例只读带水印、不进计数", async () => {
+  mx = { ...mx, rows: [], counts: { none: 0, said: 0, evidenced: 0, verified: 0, conflict: 0 } };
+  await render(<ResearchOverview code="GRID-B" />, "/project/GRID-B/n2-run?tab=ov");
+  const empty = el.querySelector(".empty");
+  expect(empty.textContent).toContain("还没有检查点进入取证矩阵");
+  expect(empty.querySelector('a[href="/project/GRID-B/n2-prep"]')).toBeTruthy();
+  const summary = () => el.querySelector('[aria-label="今日进度摘要"]').textContent;
+  const before = [summary(), JSON.stringify(calls)];
+  await act(async () => { btn("看示例（BANK-A）").click(); });
+  const box = el.querySelector('[aria-label="只读示例"]');
+  expect(box.querySelector(".sample-mark").textContent).toBe("示例");
+  expect(el.querySelector("dialog").getAttribute("aria-label")).toContain("BANK-A");
+  expect(box.textContent).toContain("OPS.01");
+  await act(async () => { box.querySelector("td button").click(); });   // 只读：点格子不开抽屉
+  expect(el.querySelectorAll("dialog").length).toBe(1);
+  await act(async () => { el.querySelector('button[aria-label="关闭"]').click(); });
+  expect(el.querySelector('[aria-label="只读示例"]')).toBeNull();
+  expect([summary(), JSON.stringify(calls)]).toEqual(before);
+  expect(el.querySelector('[aria-label="五态计数条"]')).toBeNull();   // 示例的计数不留在真实页面上
+});
