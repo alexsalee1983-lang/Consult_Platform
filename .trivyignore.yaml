@@ -147,7 +147,36 @@ vulnerabilities:
   - id: CVE-2026-97054
     paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
     statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用，上游发版后升级
-    expired_at: 2026-12-19
+    expired_at: 2027-01-15
+  # #1558：Go 标准库 net/http、mime 等一批漏洞（CVE-2026-97044/97047/97048/97049/97050/97053，修复版 Go 1.26.12 / 1.27.5，
+  # golang.org/x/net 0.64.0，2026-12 中旬新披露）。MinIO 自己编译，已换 Go 1.26.12、x/net 0.64.0 修掉，不在此列；
+  # Grafana 的 zipkin 插件已在 deploy/grafana/Dockerfile 删除。剩下 gosu（不起 HTTP 服务、不解析 MIME，只在启动时切换用户）
+  # 和监控组件官方镜像（Prometheus、Grafana 上游尚未用修复版 Go 重编译）：两者只在 docker 内部网络（Prometheus 不映射端口，
+  # Grafana 只绑定 127.0.0.1、经 SSH 隧道访问、须管理员登录），最坏影响是监控暂时不可用，不涉及业务数据。上游发版后升级镜像并删除此条。
+  - id: CVE-2026-97044
+    paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
+    statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用；等上游用修复版 Go 重编译后升级
+    expired_at: 2027-01-15
+  - id: CVE-2026-97047
+    paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
+    statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用；等上游用修复版 Go 重编译后升级
+    expired_at: 2027-01-15
+  - id: CVE-2026-97048
+    paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
+    statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用；等上游用修复版 Go 重编译后升级
+    expired_at: 2027-01-15
+  - id: CVE-2026-97049
+    paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
+    statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用；等上游用修复版 Go 重编译后升级
+    expired_at: 2027-01-15
+  - id: CVE-2026-97050
+    paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
+    statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用；等上游用修复版 Go 重编译后升级
+    expired_at: 2027-01-15
+  - id: CVE-2026-97053
+    paths: ["usr/local/bin/gosu", "usr/bin/prometheus", "usr/bin/promtool", "usr/share/grafana/bin/grafana", "usr/share/grafana/data/plugins-bundled/**"]
+    statement: gosu 不起 HTTP 服务；监控组件只在内网或本机回环，影响限于监控不可用；等上游用修复版 Go 重编译后升级
+    expired_at: 2027-01-15
   # CVE-2026-137181（Grafana 内嵌的 github.com/openfga/openfga v1.18.3，修复版 1.23.0）：Grafana 13.3.2 已是最新版，上游尚未升级。
   # 内嵌 OpenFGA 只在 zanzana 特性开关打开时用于 Grafana 自身授权，平台不打开该开关；Grafana 只绑定 127.0.0.1、经 SSH 隧道访问、须管理员登录，
   # 最坏影响是监控暂时不可用，不涉及业务数据。上游发版后升级镜像并删除此条。
