@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { CoFillEntry } from "./CoFill.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
 import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
@@ -268,13 +269,14 @@ export function DayConfirm({ code, session, onChange }) {
 }
 
 // ---------- 场次：会前 / 会上（会上末尾“收尾”） ----------
-function Pre({ s }) {
+function Pre({ code, s, onSubmitted }) {
   return (
     <section aria-label="会前">
       <h3 className="h3">本场先确认 · {s.first_confirm.length} 题（由取证矩阵缺口自动生成）</h3>
       {s.first_confirm.length
         ? <ul className="lst">{s.first_confirm.map((a) => <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.checkpoint}{a.text ? ` · ${a.text}` : ""}</li>)}</ul>
         : <div className="sub">本场没有遗留追问。</div>}
+      {s.kind === "interview" && s.status === "planned" && <CoFillEntry code={code} session={s} onSubmitted={onSubmitted} />}
       <div className="sub mt8">问卷汇总切片、本场提纲与打印 / 离线包在 调研准备；离线记录一律从 回收 页签导入。</div>
     </section>
   );
@@ -404,7 +406,7 @@ function SessionView({ code, sid, checkpoints, onChange }) {
           {segs.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? "on" : ""} onClick={() => setSeg(k)}>{n}</button>)}
         </span>
       </div>
-      {cur === "pre" && <Pre s={s} />}
+      {cur === "pre" && <Pre code={code} s={s} onSubmitted={reload} />}
       {cur === "in" && (
         <>
           <div className="row mt8">
@@ -412,6 +414,7 @@ function SessionView({ code, sid, checkpoints, onChange }) {
             {s.status === "live" && <button type="button" className="u-btn sm" onClick={() => step("end")}>会上结束</button>}
             {live && <button type="button" className="u-btn sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)} title="Ctrl+Enter">收尾</button>}
           </div>
+          {s.kind === "interview" && s.status === "live" && <CoFillEntry code={code} session={s} live onSubmitted={reload} />}
           {s.kind === "interview" && live && <NoteBox code={code} s={s} checkpoints={checkpoints} onAdded={load} />}
           {!live && s.status !== "planned" && <div className="sub mt8">场次已收尾，速记已锁定，只能追加更正。</div>}
           {cards.length > 0 && (
