@@ -88,6 +88,8 @@ def _warm_caches() -> None:
         logging.getLogger(__name__).warning("配置预热失败：%s", type(e).__name__)
 
 
+GC_GEN0_THRESHOLD = 20_000   # #1719：见 lifespan 里的说明
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     jobs.validate_handlers()   # 处理器签名不一致直接拒绝启动（四期 G7）
@@ -110,7 +112,12 @@ async def lifespan(app: FastAPI):
     # #1652：启动对象（模块、配置缓存）移进永久代，第 2 代回收不再每次扫全堆（实测页面主接口 P95 尖刺 170～270ms 全是它）
     gc.collect()
     gc.freeze()
+    # #1719：第 0 代阈值 700 → 2 万。请求内的临时对象（ORM 行、字典）多半由引用计数当场释放，阈值小时请求进行中反复触发
+    # 第 0/1 代回收，把仍在用的临时对象晋升到第 2 代，几个请求就触发一次全量回收（组合视图实测每次 70～80ms，正是 P95 尖刺）
+    threshold = gc.get_threshold()
+    gc.set_threshold(GC_GEN0_THRESHOLD, *threshold[1:])
     yield
+    gc.set_threshold(*threshold)
     gc.unfreeze()
     if follower:
         follower.cancel()
