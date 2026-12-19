@@ -12,11 +12,15 @@
   不存缺口键和任何原文；不新建表、不加迁移。
 - 给 B73：outcome() 只给完成情况数值（目标、完成、取消、未完成、下月、分档、按周累积、修订次数与快照编号），衡量逻辑不在这里。
 个人事项照旧走“我的任务”（gap_plan 派的萃取题、征集卡与认可卡），这里不另建入口。只读库内计数、不调模型。
+- 由谁（#1730，总成 6.2 / 走查 C10）：每行给 who / who_kind（human 人 / agent 平台在补 / review 审核中，口径同 gap_board.owner）；
+  排进本月的萃取题、征集卡还没派人的，按 gap_plan 派人规则（做过同类项目的人 → 知识专家 → 知识管理员兜底）写 assignee，
+  “我的任务”经 _src_kb_gap 出卡；已派的不改，同一缺口只一张卡；审计只记缺口编号、被派人与来源。
 """
 from __future__ import annotations
 
 import calendar
 import hashlib
+from collections import Counter
 import json
 from datetime import date, timedelta
 from typing import Any
@@ -27,11 +31,11 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
-from ..core.permissions import KNOWLEDGE_EXPERT
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT
 from ..models import Job, KbGap, User, UserRole
 from ..models.kb import KbHealthSnapshot
 from ..services import jobs
-from . import gap_pool, health_snapshot
+from . import gap_board, gap_plan, gap_pool, health_snapshot
 from ..core.errors import ServiceError
 
 KEY = "__b50__"
@@ -162,6 +166,41 @@ def _entry(g: KbGap, rec: dict[str, Any] | None, month_end: date) -> dict[str, A
             "layer": layer}
 
 
+def fallback(db: Session, load: Counter, skip: list[str] | None = None) -> str:
+    """没有做过同类项目的人可派时：知识专家按在办最少，再没有派知识管理员；都没有返回空。"""
+    for role in (KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN):
+        names = sorted(set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
+            UserRole.role_code == role, User.is_active.is_(True)))) - set(skip or ()))
+        if names:
+            return min(names, key=lambda u: (load[u], u))
+    return ""
+
+
+def _staff(db: Session, items: list[dict[str, Any]], recd: dict[str, dict[str, Any]], actor: str) -> int:
+    """排进本月、要人补（萃取题 / 征集卡）且还没派人的缺口派人；已派的不动。返回派出张数。"""
+    ids = [e["gap"] for e in items if not e.get("carried")]
+    gaps = [g for g in db.scalars(select(KbGap).where(KbGap.id.in_(ids), KbGap.status == "open",
+                                                      KbGap.route.in_(gap_plan.ASSIGNED), KbGap.assignee == ""))
+            ] if ids else []
+    if not gaps:
+        return 0
+    now = utcnow()
+    gap_plan._assign(db, gaps, {g.gap_key: set((recd.get(g.gap_key) or {}).get("products") or ())
+                                or gap_plan._key_products(g.gap_key) for g in gaps}, now)
+    db.flush()
+    load = Counter(db.scalars(select(KbGap.assignee).where(KbGap.status == "open", KbGap.assignee != "")))
+    for g in gaps:
+        if not g.assignee and (who := fallback(db, load, g.passed or [])):
+            g.assignee, g.routed_at, g.remind_stage = who, now, 0
+            load[who] += 1
+    db.commit()
+    done = [g for g in gaps if g.assignee]
+    for g in done:
+        audit.record(db, actor=actor, action="kb.month_plan.assign", result="allowed", gap=g.id, assignee=g.assignee,
+                     source="月计划")
+    return len(done)
+
+
 def _save(db: Session, snap: KbHealthSnapshot, plan: dict[str, Any]) -> None:
     snap.cells = {**(snap.cells or {}), KEY: plan}
     db.commit()
@@ -197,8 +236,10 @@ def build(db: Session, day: date, *, reason: str = "monthly", rec: list[dict[str
             "fingerprint": fingerprint(db, experts, week_minutes), "pins": pins, "items": kept + planned, "next": nxt,
             "history": history}
     _save(db, snap, plan)
+    staffed = _staff(db, planned, recd, actor)
     audit.record(db, actor=actor, action="kb.month_plan", result="allowed", month=month, revision=revision,
-                 reason=reason, snapshot_id=snap.id, planned=len(planned), carried=len(kept), next=len(nxt))
+                 reason=reason, snapshot_id=snap.id, planned=len(planned), carried=len(kept), next=len(nxt),
+                 assigned=staffed)
     return plan
 
 
@@ -223,6 +264,7 @@ def priority(db: Session, user: User, gap_id: int, pos: int, reason: str, day: d
             "history": [*old.get("history", []), {"revision": revision, "snapshot_id": snap.id,
                                                   "on": day.isoformat(), "reason": "priority"}]}
     _save(db, snap, plan)
+    _staff(db, planned, {}, user.username)
     audit.record(db, actor=user.username, action="kb.month_plan.priority", result="allowed", month=plan["month"],
                  gap=gap_id, rank=pos, revision=revision, reason_len=len(reason))
     return {"revision": revision, "rank": pos}
@@ -274,12 +316,27 @@ def view(db: Session, *, can_adjust: bool, day: date | None = None) -> dict[str,
     plan = cur[1]
     out, gaps = _numbers(db, plan, day)
     pins = plan.get("pins", {})
+    names = dict(db.execute(select(User.username, User.display_name).where(
+        User.username.in_({g.assignee for g in gaps.values() if g.assignee}))).all()) if gaps else {}
+
+    def who(g: KbGap | None) -> tuple[str, str]:
+        if g is None or g.status != "open":
+            return "", ""
+        kind = "human" if g.route in gap_plan.ASSIGNED else gap_board.owner(g)
+        if kind == "review":
+            return "审核中", kind
+        if kind == "agent":
+            return "平台在补", kind
+        if g.assignee:
+            return names.get(g.assignee) or g.assignee, kind
+        return (gap_board.WHO.get(g.plan, "知识管理员") if g.plan in gap_board.HUMAN_PLANS else "待派人"), kind
 
     def row(e: dict[str, Any]) -> dict[str, Any]:
         g = gaps.get(e["gap"])
         return {"gap_id": e["gap"], "key": g.gap_key if g else "", "tier": TIERS[e["tier"]], "layer": e.get("layer", ""),
                 "week": e.get("week"), "minutes": e["minutes"], "need_by": e.get("need_by"), "status": _status(g),
-                "assigned": bool(g and g.assignee), "pinned": str(e["gap"]) in pins}
+                "assigned": bool(g and g.assignee), "pinned": str(e["gap"]) in pins,
+                **dict(zip(("who", "who_kind"), who(g), strict=True))}
 
     return {**out, "can_adjust": can_adjust, "items": [row(e) for e in plan["items"]],
             "next": [row(e) for e in plan.get("next", [])[:NEXT_SHOWN]]}
