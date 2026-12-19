@@ -67,3 +67,20 @@ def test_d2_pack_non_member_404():
     other, oc, _ = _project()
     assert oc.get(f"/api/projects/{code}/survey/d2/pack").status_code == 404
     assert TAG
+
+
+def test_results_import_survives_ask_refresh_failure(monkeypatch):
+    """issue 1680①：导入已提交后追问刷新失败只记日志，导入照常返回 201。"""
+    from app.project import collect_summary
+
+    def boom(*_a, **_k):
+        raise RuntimeError("虚拟失败")
+
+    monkeypatch.setattr(collect_summary, "refresh_survey_asks", boom)
+    code, c, me = _project()
+    _sign_d1(code, me)
+    _publish(code)
+    pack = c.get(f"/api/projects/{code}/survey/d2/pack").json()
+    r = c.post(f"/api/projects/{code}/survey/packs/{pack['code']}/results", json={
+        "pack_hash": pack["pack_hash"], "responses": [{"respondent_role": "运营值班", "answers": [{"qid": QS[0], "value": "B"}]}]})
+    assert r.status_code == 201, r.text

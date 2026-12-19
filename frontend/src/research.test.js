@@ -70,8 +70,8 @@ test("要点回跳来源场次", () => {
 });
 
 // ---- issue 1595（A238）：现场调研页骨架与路由（总成 5.13.3、5.15；演示 v10 p59-onsite） ----
-test("现场调研三个页签 总览 · 场次 · 回收，默认场次", () => {
-  assert.deepEqual(ONSITE_TABS.map((t) => t[1]), ["总览", "场次", "回收"]);
+test("现场调研三个页签 总览 · 场次 · 回收与汇总（issue 1505），默认场次", () => {
+  assert.deepEqual(ONSITE_TABS.map((t) => t[1]), ["总览", "场次", "回收与汇总"]);
   assert.deepEqual(ONSITE_TABS.map((t) => t[0]), ["ov", "sess", "collect"]);
 });
 

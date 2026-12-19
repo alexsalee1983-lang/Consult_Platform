@@ -149,12 +149,13 @@ def summary(db: Session, project: Project, today: date | None = None) -> dict[st
     it, ig = _session_events(db, project, ("interview",))
     ot, og = _session_events(db, project, ("observe", "tech"))
     conds = gate(db, project, smiss)
+    asks = research.list_asks(db, project, "")
     return {"rings": [_ring("materials", mt, mg), _ring("survey", st, sg), _ring("interview", it, ig),
                       _ring("observe", ot, og)],
             "curve": _curve({"materials": mg, "survey": sg, "interview": ig, "observe": og}, today),
             "gate": {"name": "回收完成", "ok": all(c["ok"] for c in conds), "conditions": conds},
-            "asks": research.list_asks(db, project, "open"),
-            "asks_closed": len(research.list_asks(db, project, "closed")) + len(research.list_asks(db, project, "dropped"))}
+            "asks": [a for a in asks if a["status"] == "open"],
+            "asks_closed": sum(a["status"] in ("closed", "dropped") for a in asks)}
 
 
 # ---- 问卷规则追问 ----
@@ -204,16 +205,24 @@ def triggers(db: Session, project: Project) -> dict[str, dict[str, Any]]:
     return out
 
 
+AUTO_CLOSED = "规则不再触发"          # 程序闭合的标记；再次触发时只重开带这个标记的（总成 5.12.11，issue 1680）
+
+
 def refresh_survey_asks(db: Session, user: User | None, project: Project) -> dict[str, int]:
+    """可重复执行：新触发的建追问；不再触发的未闭合追问由程序闭合（reason 记 AUTO_CLOSED）；程序闭合过的再次触发时重开。
+    人标“放弃 / 转后补”的、导入或访谈闭合的不重开。"""
     want = triggers(db, project)
     existing = {a.origin_ref: a for a in db.scalars(select(ResearchAsk).where(
         ResearchAsk.project_id == project.id, ResearchAsk.origin == "survey"))}
     actor = user.username if user is not None else "platform"
-    made = closed = 0
+    made = closed = reopened = 0
     for ref, a in existing.items():
         if ref not in want and a.status == "open":
-            a.status, a.closed_at = "closed", utcnow()
+            a.status, a.closed_at, a.reason = "closed", utcnow(), AUTO_CLOSED
             closed += 1
+        elif ref in want and a.status == "closed" and a.reason == AUTO_CLOSED:
+            a.status, a.closed_at, a.reason = "open", None, ""
+            reopened += 1
     for ref in sorted(set(want) - set(existing)):
         t = want[ref]
         kind, text = RULES[t["rule"]]
@@ -221,10 +230,10 @@ def refresh_survey_asks(db: Session, user: User | None, project: Project) -> dic
                           dept=t["dept"], text=f"{RULE_NAMES[t['rule']]}（{t['qid']}）：{text}", actor=actor)
         made += 1
     db.commit()
-    if made or closed:
+    if made or closed or reopened:
         audit.record(db, actor=actor, action="research.survey_asks", result="ok", project_code=project.code,
-                     made=made, closed=closed)
-    return {"made": made, "closed": closed}
+                     made=made, closed=closed, reopened=reopened)
+    return {"made": made, "closed": closed, "reopened": reopened}
 
 
 # ---- 三类汇总（只读） ----
