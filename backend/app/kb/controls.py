@@ -271,7 +271,8 @@ def relate_items(db: Session, from_doc: str, relation: str, to_doc: str, *, acto
             basis_downgrade.enqueue(db, [{"doc_id": dst.doc_id, "status": "superseded", "replaced_by": src.doc_id}],
                                     utcnow().date(), actor=actor)
             superseded = dst.doc_id
-    items = affected_items(db, sorted({".".join(str(c).split(".")[:3]) for c in dst.control_ids or []}))         if superseded else []
+    codes = sorted({".".join(str(c).split(".")[:3]) for c in dst.control_ids or []})
+    items = affected_items(db, codes) if superseded else []
     cells = [{"product": dst.product, "domain": dst.domain}] if superseded else []
     audit.record(db, actor=actor, action="kb.item_relation", result="allowed", relation=relation,
                  to=dst.doc_id, created=created, superseded=superseded is not None, affected=len(items),
