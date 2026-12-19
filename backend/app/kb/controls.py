@@ -214,7 +214,8 @@ def supersede_framework(db: Session, code: str, version: str, *, new_version: st
     ctl_codes = sorted({c for c, _ in rows})
     db.flush()
     items = affected_items(db, ctl_codes)
-    marked = _mark_basis_changed(db, [i["doc_id"] for i in items], f"{code} {version}", f"{code} {new_version}")         if old.basis else []
+    marked = (_mark_basis_changed(db, [i["doc_id"] for i in items], f"{code} {version}", f"{code} {new_version}")
+              if old.basis else [])
     return {"framework": f"{code} {version}", "superseded_by": f"{code} {new_version}",
             "mappings": [{"control": c, "clause": m.clause, "relation": m.relation, "status": m.status,
                           "verified_on": m.verified_on.isoformat() if m.verified_on else None} for c, m in rows],
