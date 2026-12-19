@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { offerUndo } from "../undo.js";
 import { LoadFail, Loading } from "./common.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { StatusChip } from "./kit.jsx";
@@ -157,7 +158,10 @@ function PendingRow({ code, ev, name, items, run }) {
       <td><button type="button" className="u-btn sm" disabled={!item}
         onClick={() => run(() => api.markMaterial(code, item, { status: "stored", note: "", evidence_code: ev }))}>确认归入</button>
         <button type="button" className="u-btn sm" title="不属于资料清单（如会议签到表），不删、可撤销"
-          onClick={() => run(() => api.excludeMaterial(code, ev))}>不入库</button></td>
+          onClick={() => run(async () => {
+          await api.excludeMaterial(code, ev);
+          offerUndo({ text: `${ev} 已标为不入库`, undo: () => run(() => api.includeMaterial(code, ev)) });   // issue 1731：状态改动 10 秒可撤销
+        })}>不入库</button></td>
     </tr>
   );
 }
