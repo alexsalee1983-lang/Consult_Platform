@@ -18,7 +18,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal, utcnow
@@ -176,6 +176,10 @@ def model_on(monkeypatch):
              "kind": "closed", "stem": "是否有书面的安全管理制度", "respondent_roles": ["安全负责人"], "channel": "self",
              "options": [{"key": "A", "level": 1, "text": "没有"}, {"key": "B", "level": 3, "text": "有并执行"}]}
             for c in CASES])
+        # #1709 分片：别的用例留下的排队任务（别的项目）不在本用例里跑，免得多出模型调用
+        db.execute(delete(Job).where(Job.status == jobs.QUEUED,
+                                     Job.kind.in_([runs.JOB_KIND, quality.JOB_KIND, multifile.JOB_DRAFT])))
+        db.commit()
     holder: dict = {}
 
     def install(snap: dict) -> _Model:

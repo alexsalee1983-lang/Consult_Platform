@@ -4,7 +4,10 @@
 # 挂载：一个能力项挂多个中枢控制项（rel 沿用 controls.RELATIONS：等价 / 子集 / 超集 / 交集，为“能力项相对控制项”的关系）；
 #   strength 待 SOC-CMM 许可法务答复后补（D5），在此之前留空，聚合按等权计。
 # 用途：SOC、IRE 产品视图选能力视角（view.view_kind: 能力）时，热力与可写率按这里的能力项展开；底数仍按中枢控制项只算一次。
-# 资质边界：能力项只用于差距分析与成熟度初判的组织方式，不代表任何测评或认证判定。
+# rel 现全为“交集”（保守默认）：细化为 等价 / 子集 / 超集 的建议见 capability_v0_review.md，待知识专家定；strength 一律留空（D5）。
+# 资质边界：能力项只是差距分析、整改建议的组织方式（成熟度按评分标准 1～5 级），不代表任何测评或认证判定。
+# 自查（#1699，12-19）：名称与口径为公司自写、无 SOC-CMM 原文；ref 统一“域 序号”（英文域名 + 空格 + 序号），公司自设项留空；
+#   每项至少挂一个中枢控制项，SOC、IRE 控制项全覆盖；逐项核对清单见 capability_v0_review.md；评测题 knowledge/eval/capability_view.yaml。
 version: v0
 view_kind: 能力
 status: draft

@@ -84,10 +84,13 @@ DAY = date(2032, 3, 1)
 
 @pytest.fixture
 def _clean():
+    def wipe() -> None:
+        with SessionLocal() as db:
+            db.execute(delete(KbHealthSnapshot).where(KbHealthSnapshot.snap_date >= date(2032, 1, 1)))
+            db.commit()
+    wipe()   # #1709 分片：别的用例（如 test_kb_basis_downgrade）留下的 2032 年快照先清掉
     yield
-    with SessionLocal() as db:
-        db.execute(delete(KbHealthSnapshot).where(KbHealthSnapshot.snap_date >= date(2032, 1, 1)))
-        db.commit()
+    wipe()
 
 
 def test_fulltext_top_items_and_latest_snapshot(_clean):

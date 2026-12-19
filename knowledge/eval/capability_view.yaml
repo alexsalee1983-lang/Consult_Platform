@@ -1,0 +1,57 @@
+# 能力视角评测题 v0（六期 6.9，#1699；总成 v3.5 6.9 第 2、3 条，D5）
+# 平台回归题（程序判定，不调模型）：能力视角下检索与热力展开应落到哪些中枢控制项。
+# 只用虚拟客户（BANK-A、GRID-B、MFG-C）；能力项公司自写、只引 SOC-CMM 编号，题里不收 SOC-CMM 原文。
+# 题型：
+#   expand  按能力项检索 → 应展开到的中枢控制项（exact，全集相等）
+#   locate  按中枢控制项检索 → 应落到的能力项（exact）
+#   heat    视图选中的控制项 → 能力视角热力格子（能力项 → 该格计入的控制项数，格子集合全等）
+# strength 待 SOC-CMM 许可法务答复后补（D5），在此之前热力等权，题里只核对落点不核对权重。
+# 由 backend/tests/test_capability_eval.py 逐题跑；改 knowledge/controls/capability_v0.yaml 的挂载须同步改题。
+- id: CAP-S01
+  product: SOC
+  kind: expand
+  scenario: BANK-A 的 SOC 项目选能力视角，顾问检索“威胁狩猎与失陷排查”能力项，看要核哪些控制项。
+  capability: CAP.SVC.05
+  expect: [SOC.PRC.06, IRE.DET.03]
+- id: CAP-S02
+  product: SOC
+  kind: heat
+  scenario: BANK-A 差距分析确认夜间无人值守、告警无分级、没有度量指标，视图只选了对应三项，看能力视角热力展开。
+  controls: [SOC.ORG.03, SOC.PRC.01, SOC.MET.01]
+  expect: {CAP.PPL.01: 1, CAP.SVC.01: 1, CAP.BUS.02: 1}
+- id: CAP-S03
+  product: SOC
+  kind: heat
+  scenario: GRID-B 的电力 SOC 项目关注生产控制区分区监测、工控协议监测、数据源覆盖和厂站值守协同，看能力视角热力展开。
+  controls: [SOC.PWR.01, SOC.PWR.02, SOC.TEC.01, SOC.PWR.05]
+  expect: {CAP.TEC.01: 3, CAP.PPL.01: 1}
+- id: CAP-S04
+  product: SOC
+  kind: locate
+  scenario: BANK-A 资产与漏洞关联不上，顾问在能力视角下检索 SOC.TEC.04，应只落到一个能力项。
+  control: SOC.TEC.04
+  expect: [CAP.SVC.06]
+- id: CAP-I01
+  product: IRE
+  kind: heat
+  scenario: MFG-C 勒索事件复盘，视图选了时间线还原、遏制与取证、恢复流程与备份、内部上报四项，看能力视角热力展开。
+  controls: [IRE.INC.01, IRE.RSP.02, IRE.REC.01, IRE.RPT.01]
+  expect: {CAP.SVC.03: 2, CAP.IRE.01: 1, CAP.SVC.02: 1}
+- id: CAP-I02
+  product: IRE
+  kind: locate
+  scenario: MFG-C 事件中发现日志缺失，顾问在能力视角下检索 IRE.DET.02 日志与监测覆盖，应落到日志管理能力项。
+  control: IRE.DET.02
+  expect: [CAP.SVC.07]
+- id: CAP-I03
+  product: IRE
+  kind: heat
+  scenario: BANK-A 网银事件复盘，视图选银行专属四项（重要业务影响、客户资金处置、第三方协同、灾备切换），看能力视角热力展开。
+  controls: [IRE.BNK.01, IRE.BNK.02, IRE.BNK.04, IRE.BNK.05]
+  expect: {CAP.SVC.03: 1, CAP.SVC.02: 2, CAP.IRE.01: 1}
+- id: CAP-I04
+  product: IRE
+  kind: expand
+  scenario: GRID-B 事件后防护加固，顾问检索公司自设能力项“防护加固与恢复”（SOC-CMM 无对应，ref 留空），看要核哪些控制项。
+  capability: CAP.IRE.01
+  expect: [IRE.PRO.01, IRE.PRO.03, IRE.PRO.04, IRE.PWR.05, IRE.REC.01, IRE.REC.02, IRE.REC.03, IRE.BNK.05]
