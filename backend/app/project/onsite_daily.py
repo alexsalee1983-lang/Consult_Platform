@@ -1,11 +1,7 @@
-"""六期 A130：驻场日报与会后离线确认表（示意 54 v4 `m2-daily`、`m1-offline`；总成 v2 第 215、221 条）。无新表、无迁移。
+"""六期 A130：会后离线确认表（示意 54 v4 `m1-offline`；总成 v2 第 221 条）。无新表、无迁移。
 
-驻场日报（daily）：程序按天汇总，不调模型、不落库，驻场期间替代周报，项目组内部看。
-- 访谈场次：A106 已保存日程（interview_schedules.sessions）为计划；已访谈 = 访谈纪要 I-xx（A109 结束本场写入，
-  occurred_on 为访谈日）。今日 x / y、累计 x / y，另给按日累计线（计划累计 vs 已访累计）和一句结论。
-- 新增资料：资料类证据 D-xx 当天新建份数与累计份数；新增冲突：A109 现场冲突进问题清单的刷新事件（issues）当天与累计。
-- 还缺资料：A108 资料台账未提供 / 被拦截的项（提供方、约定日期、是否逾期）。明天：日程里下一个访谈日的各场，只写角色不写姓名。
-- 待确认项：已确认的会议里仍“待定”、还没经离线确认表处理的项数。
+驻场日报（daily、issue 1345 发项目组）#1647 下线：界面 #1595 已去掉，还缺的资料改看回收台账（GET /materials），
+到货进度看 GET /collect/summary 的 arrival；project_notices 旧推送记录只在删项目时清理（delete_for_project）。
 
 会后离线确认表（offline_*）：只含已确认会议里会上标“待定”的项（会前打“会后确认”的项在会上也落为待定）。
 - 导出：复用 A107 交给客户的 Excel 版式（client_excel.build，kind=confirm，包号 MT-<会议号>），每项一行、下拉
@@ -15,33 +11,23 @@
 - 应用：已确认的会议只读（A167），每项经 meetings.correct() 追加一条更正（挂在该项上，过机密级检测）；
   追加过更正的待定项即视为已处理，不再进离线确认表。
 审计只记会议号、条数、计数和哈希，不记建议值、回填和备注原文。
-
-issue 1345“发项目组”（54 v4 f-m2-daily）：推给本项目其他成员的“我的任务”（daily_report 卡，站内，不外发），
-project_notices 只记日期、发送人、收件人和已看过的人，日报内容照旧按天现算；收件人打开当天日报即收卡。
-同一天再发覆盖收件人并重新提醒。审计只记日期和人数。
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..services import guard
-from ..core.db import utcnow
-from ..models import Evidence, Meeting, MeetingEvent, MeetingItem, Project, ProjectMember, ProjectNotice, User
-from . import client_excel, materials, template_kinds
-from . import interview_plan as iplan
+from ..models import Meeting, MeetingItem, Project, ProjectNotice, User
+from . import client_excel, template_kinds
 from . import meetings as mt
 from ..core.errors import ServiceError
 
-WEEKDAYS = "一二三四五六日"
 CHOICES = {"confirm": "确认", "follow": "按备注修改", "pending": "仍待定"}
 CHOICE_OF = {v: k for k, v in CHOICES.items()}
 STRICT_HINT = "建议：【严格保护占位符，现场对照工作文件】"
-MISSING = ("missing", "blocked")
-MAX_MISSING = 10
 MAX_DECISIONS = 200
 
 
@@ -55,37 +41,7 @@ def _day(v: date | datetime | None) -> date | None:
     return v.date() if isinstance(v, datetime) else v
 
 
-# ---------- 驻场日报 ----------
-
-def _sessions(db: Session, project: Project) -> list[dict]:
-    row = iplan.get_saved(db, project)
-    return sorted(row.sessions or [], key=lambda s: (s.get("date", ""), s.get("start", ""))) if row else []
-
-
-def _interviews(db: Session, project: Project) -> list[Evidence]:
-    return list(db.scalars(select(Evidence).where(Evidence.project_id == project.id, Evidence.kind == "interview",
-                                                  Evidence.deleted_at.is_(None))))
-
-
-def series(sessions: list[dict], done_days: list[date]) -> list[dict]:
-    """按日累计线：每个计划访谈日的计划累计场次与已访累计场次（纯函数）。"""
-    out = []
-    for d in sorted({s["date"] for s in sessions}):
-        day = date.fromisoformat(d)
-        out.append({"date": d, "planned": sum(1 for s in sessions if s["date"] <= d),
-                    "done": sum(1 for x in done_days if x <= day)})
-    return out
-
-
-def conclusion(planned: int, done: int, total: int) -> str:
-    if not total:
-        return "还没有保存访谈日程，先在“访谈准备 › 日程”排好"
-    if done >= total:
-        return f"{total} 场访谈已全部完成"
-    if done < planned:
-        return f"累计 {done} / {total} 场，比计划落后 {planned - done} 场，明天补访或改期"
-    return f"累计 {done} / {total} 场，按计划推进"
-
+# ---------- 待定项 ----------
 
 def pending_items(db: Session, project: Project) -> list[tuple[Meeting, MeetingItem]]:
     """已确认会议里仍待定、还没追加过更正的项（离线确认表的条目来源）。"""
@@ -98,95 +54,10 @@ def pending_items(db: Session, project: Project) -> list[tuple[Meeting, MeetingI
     return out
 
 
-NOTICE_KIND = "daily"
-
-
-def _notice(db: Session, project: Project, day: date) -> ProjectNotice | None:
-    return db.scalar(select(ProjectNotice).where(ProjectNotice.project_id == project.id,
-                                                 ProjectNotice.kind == NOTICE_KIND, ProjectNotice.ref == day.isoformat()))
-
-
-def push(db: Session, user: User, project: Project, day: date) -> dict:
-    """发项目组：收件人 = 本项目其他成员；同一天再发覆盖并重新提醒。"""
-    names = sorted(set(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id).where(
-        ProjectMember.project_id == project.id, User.is_active.is_(True)))) - {user.username})
-    row = _notice(db, project, day)
-    if row is None:
-        row = ProjectNotice(project_id=project.id, kind=NOTICE_KIND, ref=day.isoformat(), sent_by=user.username)
-        db.add(row)
-    row.sent_by, row.sent_at, row.recipients, row.read_by = user.username, utcnow(), names, []
-    db.commit()
-    audit.record(db, actor=user.username, action="project.onsite_daily_push", result="allowed",
-                 project_code=project.code, day=day.isoformat(), recipients=len(names))
-    return {"date": day.isoformat(), "recipients": len(names)}
-
-
-def mark_read(db: Session, user: User, project: Project, day: date) -> dict | None:
-    """当天日报的推送情况；收件人看过即记已读（收“我的任务”卡）。没推过返回 None。"""
-    row = _notice(db, project, day)
-    if row is None:
-        return None
-    if user.username in (row.recipients or []) and user.username not in (row.read_by or []):
-        row.read_by = [*(row.read_by or []), user.username]
-        db.commit()
-    return {"sent_by": row.sent_by, "sent_at": row.sent_at.isoformat() if row.sent_at else None,
-            "recipients": len(row.recipients or [])}
-
-
-def unread_for(db: Session, username: str, project_ids: set[int]) -> list[ProjectNotice]:
-    """给“我的任务”：本人是收件人、还没看过的日报推送。"""
-    if not project_ids:
-        return []
-    rows = db.scalars(select(ProjectNotice).where(ProjectNotice.project_id.in_(project_ids),
-                                                  ProjectNotice.kind == NOTICE_KIND))
-    return [r for r in rows if username in (r.recipients or []) and username not in (r.read_by or [])]
-
-
 def delete_for_project(db: Session, project_id: int) -> int:
     from sqlalchemy import delete
 
     return db.execute(delete(ProjectNotice).where(ProjectNotice.project_id == project_id)).rowcount or 0
-
-
-def daily(db: Session, project: Project, day: date) -> dict:
-    sessions = _sessions(db, project)
-    iv = _interviews(db, project)
-    done_days = [d for d in (_day(e.occurred_on) for e in iv) if d is not None]
-    today_s = [s for s in sessions if s.get("date") == day.isoformat()]
-    roles_today = {e.interviewee_role for e in iv if _day(e.occurred_on) == day}
-    planned = sum(1 for s in sessions if s.get("date", "") <= day.isoformat())
-    done = sum(1 for d in done_days if d <= day)
-    nxt = next((s["date"] for s in sessions if s.get("date", "") > day.isoformat()), "")
-
-    docs = [e for e in db.scalars(select(Evidence).where(Evidence.project_id == project.id, Evidence.kind == "document",
-                                                          Evidence.deleted_at.is_(None), Evidence.excluded_at.is_(None)))]
-    issues = list(db.scalars(select(MeetingEvent).join(Meeting, Meeting.id == MeetingEvent.meeting_id).where(
-        MeetingEvent.project_id == project.id, MeetingEvent.target == "issues", Meeting.kind == "onsite")))
-    led = materials.ledger(db, project, day)
-    miss = [r for r in led["items"] if r["status"] in MISSING]
-    pend = pending_items(db, project)
-    by_meeting: dict[int, dict] = {}
-    for m, _ in pend:
-        by_meeting.setdefault(m.id, {"meeting_id": m.id, "kind": m.kind, "kind_name": mt.KINDS.get(m.kind, m.kind),
-                                     "count": 0})["count"] += 1
-    return {
-        "date": day.isoformat(), "weekday": f"周{WEEKDAYS[day.weekday()]}",
-        "prev": (day - timedelta(days=1)).isoformat(), "next": (day + timedelta(days=1)).isoformat(),
-        "interviews": {"today_done": sum(1 for s in today_s if s.get("role") in roles_today), "today_total": len(today_s),
-                       "done": done, "planned": planned, "total": len(sessions)},
-        "series": series(sessions, done_days),
-        "conclusion": conclusion(planned, done, len(sessions)),
-        "materials": {"today": sum(1 for e in docs if _day(e.created_at) == day),
-                      "total": sum(1 for e in docs if (_day(e.created_at) or day) <= day)},
-        "conflicts": {"today": sum(1 for x in issues if _day(x.created_at) == day),
-                      "total": sum(1 for x in issues if (_day(x.created_at) or day) <= day)},
-        "missing": {"count": len(miss), "overdue": sum(1 for r in miss if r["overdue"]),
-                    "items": [{"name": r["name"], "provider": r["provider"], "due_on": r["due_on"],
-                               "overdue": r["overdue"], "status_name": r["status_name"]} for r in miss[:MAX_MISSING]]},
-        "tomorrow": {"date": nxt, "sessions": [{"start": s.get("start", ""), "end": s.get("end", ""), "role": s.get("role", "")}
-                                               for s in sessions if nxt and s.get("date") == nxt]},
-        "pending_confirm": {"count": len(pend), "meetings": list(by_meeting.values())},
-    }
 
 
 # ---------- 会后离线确认表 ----------

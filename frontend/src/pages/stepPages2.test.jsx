@@ -21,7 +21,8 @@ vi.mock("../components/OnsiteResearch.jsx", () => ({
   SessionsTab: ({ code }) => <div aria-label="场次页签">{code}</div>,
   ResearchOverview: () => <div aria-label="取证矩阵主图" />,
 }));
-const { ReportPage, OnsiteRunPage, parseSample, backSegments } = await import("./StepPages2.jsx");
+const { ReportPage, OnsiteRunPage, parseSample } = await import("./StepPages2.jsx");
+const { arrivalLines, ledgerView } = await import("../components/CollectSummary.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -42,7 +43,12 @@ const EVS = [
   { code: "E-03", kind: "observation", title: "抽样 · 生产取数审批 · SMP-01～08", status: "ready", created_at: "2026-12-22T00:00:00" },
   { code: "E-04", kind: "observation", title: "机房巡查", status: "ready", created_at: "2026-12-22T00:00:00" },
 ];
-const DAILY = { missing: { items: [{ name: "第三方共享协议清单", provider: "风险部", due_on: "2027-01-05", overdue: true }] } };
+const LEDGER = [
+  { code: "M-01", name: "第三方共享协议清单", provider: "风险部", status: "missing", status_name: "未提供", due_on: "2027-01-05", overdue: true },
+  { code: "M-02", name: "数据分类分级清单", provider: "信息科技部", status: "offline", status_name: "已收未传", due_on: "2027-01-08", overdue: false },
+  { code: "M-03", name: "数据安全管理制度", provider: "信息科技部", status: "stored", status_name: "已入库", due_on: "", overdue: false },
+  { code: "R-3-1", name: "访谈补证：审批记录", provider: "", status: "missing", status_name: "未提供", due_on: "", overdue: false, source: "S-3" },
+];
 
 
 test("报告：工作台嵌差距分析报告；判定例外、专家审阅页签；专家意见只列专家来源", async () => {
@@ -75,8 +81,22 @@ test("报告：本项目没有差距分析报告时给空态，不出页签", as
 });
 
 
-test("单 1232 回收分段：已回收 / 未到期 / 逾期", () => {
-  expect(backSegments(3, [{ overdue: true }, { overdue: false }]).map((x) => x.value)).toEqual([3, 1, 1]);
+test("issue 1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来源 / 按部门", () => {
+  const v = ledgerView(LEDGER);
+  expect(v.counts).toEqual({ focus: 2, over: 1, mine: 1, all: 4 });
+  expect(v.groups.map(([g, rs]) => [g, rs.map((x) => x.code)])).toEqual([["资料清单", ["M-01", "M-02"]]]);
+  expect(ledgerView(LEDGER, "all", "src").groups.map(([g]) => g)).toEqual(["资料清单", "场次 S-3"]);
+  expect(ledgerView(LEDGER, "all", "dept").groups.map(([g, rs]) => [g, rs.length])).toEqual([["风险部", 1], ["信息科技部", 2], ["未指定部门", 1]]);
+  expect(ledgerView(LEDGER, "over").groups[0][1].map((x) => x.code)).toEqual(["M-01"]);
+});
+
+test("issue 1647 到货曲线：计划 / 实际 从 0 起累计，末点到应收总数顶线；没有应收返回 null", () => {
+  const s = { total: 4, got: 2, overdue: 1, plan: [{ day: "2026-12-10", n: 2 }, { day: "2026-12-20", n: 4 }], actual: [{ day: "2026-12-12", n: 2 }] };
+  const L = arrivalLines(s, "2026-12-20", 100, 50, 0);
+  expect(L.plan).toBe("0.0,50.0 0.0,25.0 100.0,0.0");
+  expect(L.actual).toBe("20.0,50.0 20.0,25.0");
+  expect(L.todayX).toBe(100);
+  expect(arrivalLines({ ...s, total: 0 }, "2026-12-20")).toBeNull();
 });
 
 // ---- issue 1595（A238）：现场调研 一页三页签 总览 · 场次 · 回收（总成 5.13.3、5.15；演示 v10 p59-onsite） ----
@@ -124,13 +144,17 @@ const SUM = {
     { key: "interview", name: "访谈记录", total: 5, done: 2, ratio: 0.4 }, { key: "observe", name: "观察记录", total: 2, done: 1, ratio: 0.5 }],
   curve: [{ day: "2026-12-15", materials: 3, survey: 1, interview: 0, observe: 0, total: 4 },
     { day: "2026-12-17", materials: 6, survey: 4, interview: 2, observe: 1, total: 13 }],
+  arrival: { today: "2026-12-19", depts: ["信息科技部", "风险部"],
+    all: { total: 10, got: 6, overdue: 2, plan: [{ day: "2026-12-10", n: 5 }, { day: "2026-12-18", n: 10 }], actual: [{ day: "2026-12-12", n: 3 }, { day: "2026-12-17", n: 6 }] },
+    by_dept: { 信息科技部: { total: 6, got: 5, overdue: 0, plan: [{ day: "2026-12-10", n: 6 }], actual: [{ day: "2026-12-17", n: 5 }] },
+      风险部: { total: 4, got: 1, overdue: 2, plan: [{ day: "2026-12-18", n: 4 }], actual: [{ day: "2026-12-12", n: 1 }] } } },
   gate: { name: "回收完成", ok: false, conditions: [
-    { key: "materials", label: "资料收齐（剩余项标替代 / 不适用）", ok: false, missing: ["必需资料还有 4 项未回收"] },
-    { key: "survey", label: "问卷全部回收或已陪填", ok: true, missing: [] },
-    { key: "sessions", label: "场次记录全部同步（已收尾、要点无待确认）", ok: false, missing: ["还有 3 场未同步"] },
-    { key: "asks", label: "追问清单无未闭合（可标放弃 / 转后补）", ok: false, missing: ["还有 2 条追问未闭合"] },
-    { key: "conflicts", label: "无未处置的“有冲突”检查点", ok: true, missing: [] },
-    { key: "coverage", label: "取证覆盖率达标", ok: true, missing: [] }] },
+    { key: "materials", go: "n2-run?tab=collect&v=ledger", label: "资料收齐（剩余项标替代 / 不适用）", ok: false, missing: ["必需资料还有 4 项未回收"] },
+    { key: "survey", go: "n2-prep?tab=survey", label: "问卷全部回收或已陪填", ok: true, missing: [] },
+    { key: "sessions", go: "n2-run?tab=sess", label: "场次记录全部同步（已收尾、要点无待确认）", ok: false, missing: ["还有 3 场未同步"] },
+    { key: "asks", go: "n2-run?tab=collect&v=asks", label: "追问清单无未闭合（可标放弃 / 转后补）", ok: false, missing: ["还有 2 条追问未闭合"] },
+    { key: "conflicts", go: "n2-run?tab=ov", label: "无未处置的“有冲突”检查点", ok: true, missing: [] },
+    { key: "coverage", go: "n2-run?tab=ov", label: "取证覆盖率达标", ok: true, missing: [] }] },
   asks: [{ id: 1 }, { id: 2 }], asks_closed: 5,
 };
 const DIG = {
@@ -143,9 +167,8 @@ const DIG = {
 const stubCollect = () => {
   stub.project = async () => PROJECT;
   stub.evidences = async () => EVS;
-  stub.onsiteDaily = async () => DAILY;
   stub.postInterview = async () => ({ open: 0, kinds: [], questions: [], history: [] });
-  stub.materials = async () => ({ items: [], counts: {}, required_open: 0, unlinked: [], overdue: 0, chases: [], refusal: "" });
+  stub.materials = async () => ({ items: LEDGER, counts: {}, required_open: 0, unlinked: [], overdue: 1, chases: [], refusal: "" });
   stub.collect = { summary: async () => SUM, digests: async () => DIG };
 };
 const subTab = (c, t) => [...c.querySelectorAll('[aria-label="回收与汇总页签"] [role="tab"]')].find((b) => b.textContent.startsWith(t));
@@ -155,9 +178,16 @@ test("issue 1505：hero 四环数与接口一致，到货曲线末点 = 四环�
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
   const rings = c.querySelector('[aria-label="回收进度环"]');
   for (const r of SUM.rings) expect(rings.querySelector(`[aria-label="${r.name}回收"]`).textContent).toContain(`${r.done}/${r.total}`);
-  const curve = c.querySelector('[aria-label="累积到货曲线"]');
-  expect(curve.querySelectorAll("circle").length).toBe(2);
-  expect(curve.textContent).toContain(`累计 ${SUM.rings.reduce((n, r) => n + r.done, 0)}`);
+  const curve = c.querySelector('[aria-label="累积到货曲线"]');   // #1647 计划 / 实际 / 逾期，按部门筛
+  expect(curve.querySelector('[aria-label="计划"]')).toBeTruthy();
+  expect(curve.querySelector('[aria-label="实际"]')).toBeTruthy();
+  expect(curve.querySelectorAll('[aria-label="逾期"]').length).toBe(2);
+  expect(curve.textContent).toContain("已到 6 / 应收 10");
+  const sel = curve.querySelector('select[aria-label="按部门筛"]');
+  expect([...sel.options].map((o) => o.textContent)).toEqual(["全部部门", "信息科技部", "风险部"]);
+  await act(async () => { sel.value = "信息科技部"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(curve.textContent).toContain("已到 5 / 应收 6");
+  expect(curve.querySelectorAll('[aria-label="逾期"]').length).toBe(0);
   const drop = c.querySelector('[aria-label="投放区"]');
   expect(drop.querySelector('[aria-label="资料回流"]')).toBeTruthy();
   await click([...drop.querySelectorAll("button")].find((b) => b.textContent.startsWith("导入文件夹")));
@@ -170,12 +200,21 @@ test("issue 1505：页签 台账 / 问卷汇总 / 访谈汇总 / 观察汇总 / 
   const subs = [...c.querySelectorAll('[aria-label="回收与汇总页签"] [role="tab"]')].map((b) => b.textContent);
   expect(subs).toEqual(["台账", "问卷汇总", "访谈汇总", "观察汇总", "追问清单2"]);
   expect(subTab(c, "台账").getAttribute("aria-selected")).toBe("true");
-  expect(c.querySelector('[aria-label="还缺的资料"]').textContent).toContain("第三方共享协议清单");
+  const led = c.querySelector('[aria-label="回收台账"]');   // #1647 默认只看逾期 / 待我确认
+  expect(led.textContent).toContain("第三方共享协议清单");
+  expect(led.textContent).toContain("数据分类分级清单");
+  expect(led.textContent).not.toContain("访谈补证");
+  const ledTab = (t) => [...led.querySelectorAll('[role="tab"]')].find((b) => b.textContent.startsWith(t));
+  await click(ledTab("全部"));
+  expect(led.textContent).toContain("访谈补证");
+  expect(led.textContent).toContain("场次 S-3");
+  await click(ledTab("按部门"));
+  expect([...led.querySelectorAll("tr.grp")].map((r) => r.querySelector("b").textContent)).toEqual(["风险部", "信息科技部", "未指定部门"]);
   expect(c.querySelector('[aria-label="客户资料"]').textContent).toContain("数据安全管理制度");
   expect(c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent).toContain("机房巡查");
   expect(c.querySelector('[aria-label="追问清单"]')).toBeNull();
   await click(subTab(c, "问卷汇总"));
-  expect(c.querySelector('[aria-label="还缺的资料"]')).toBeNull();
+  expect(c.querySelector('[aria-label="回收台账"]')).toBeNull();
   expect(c.querySelector('[aria-label="问卷汇总雷达"]').querySelectorAll("line").length).toBe(3);
   expect(c.querySelector('[aria-label="矛盾项"]').textContent).toContain("Q-03");
   expect(c.querySelector('[aria-label="未答项"]').textContent).toContain("科技部");
@@ -203,6 +242,9 @@ test("issue 1505：回收完成关口逐条展示满足与否和差什么", asyn
     expect(items[i].textContent).toContain(cond.label);
     expect(items[i].querySelector(".u-chip").textContent).toBe(cond.ok ? "满足" : "未满足");
     for (const m of cond.missing) expect(items[i].textContent).toContain(m);
+    const go = items[i].querySelector("a");   // #1647 未满足才有“→ 去处理”（RelLink 胶囊），去处由后端 go 给
+    if (cond.ok) expect(go).toBeNull();
+    else expect([go.textContent, go.getAttribute("href")]).toEqual(["→ 去处理", `/project/BANK-A/${cond.go}`]);
   }
 });
 

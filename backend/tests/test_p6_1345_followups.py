@@ -1,5 +1,5 @@
 """issue 1345（#1336 后续，示意 54 v4）：
-① 驻场日报“发项目组”：推到其他项目成员的“我的任务”（站内，不外发），看过即收卡；审计只记日期与人数。
+① 驻场日报“发项目组”已于 #1647 下线（测试移除）。
 ② 合同页（f-p-contract）：合同 / 应答书（建议书）/ 售前纪要逐项比对出“不一致，需要你定”，三选项逐项定；
    项目经理“核对完成并锁定”后范围基线锁定；“交客户在启动会上确认”的项进启动会“请您确认”A 类。
 ③ 资料回流：已入库但不属于资料清单的资料标“不入库”，可撤销，不走删除流程；审计不记原文。虚拟客户数据。"""
@@ -20,9 +20,6 @@ from .conftest import create_user, logged_in_client
 from .test_form_import import fake_store  # noqa: F401  fixture
 from .test_intake import _run_job, _upload
 
-DAY = "2027-03-09"
-
-
 def _project() -> str:
     code = f"BANK-A-{secrets.token_hex(3).upper()}"
     with SessionLocal() as db:
@@ -34,42 +31,6 @@ def _project() -> str:
 def _audits(code: str, action: str) -> list[AuditLog]:
     with SessionLocal() as db:
         return list(db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == action)))
-
-
-def _daily_cards(c, code: str) -> list[dict]:
-    r = c.get("/api/my-tasks")
-    assert r.status_code == 200, r.text
-    return [t for t in r.json()["tasks"] if t["kind"] == "daily_report" and t["project_code"] == code]
-
-
-# ---------- ① 驻场日报发项目组 ----------
-
-def test_daily_push_reaches_other_members_until_read():
-    code = _project()
-    pm = logged_in_client(app, create_user(("consultant",), {code: "manager"}))
-    mate = logged_in_client(app, create_user(("consultant",), {code: "member"}))
-    outsider = logged_in_client(app, create_user(("consultant",)))
-    assert outsider.post(f"/api/projects/{code}/onsite/daily/push", json={"day": DAY}).status_code == 404
-    assert pm.post(f"/api/projects/{code}/onsite/daily/push", json={"day": "03-09"}).status_code == 422
-
-    r = pm.post(f"/api/projects/{code}/onsite/daily/push", json={"day": DAY})
-    assert r.status_code == 200, r.text
-    assert r.json()["recipients"] == 1 and r.json()["date"] == DAY
-    assert _daily_cards(pm, code) == []                                   # 发的人自己不收
-    cards = _daily_cards(mate, code)
-    assert len(cards) == 1 and "03-09" in cards[0]["title"] and f"day={DAY}" in cards[0]["link"]
-
-    d = mate.get(f"/api/projects/{code}/onsite/daily", params={"day": DAY}).json()
-    assert d["pushed"]["sent_by"] and d["pushed"]["recipients"] == 1
-    assert _daily_cards(mate, code) == []                                 # 看过即收卡
-    assert pm.get(f"/api/projects/{code}/onsite/daily", params={"day": "2027-03-10"}).json()["pushed"] is None
-
-    pm.post(f"/api/projects/{code}/onsite/daily/push", json={"day": DAY})   # 再发一次重新提醒
-    assert len(_daily_cards(mate, code)) == 1
-    logs = _audits(code, "project.onsite_daily_push")
-    assert len(logs) == 2 and all(x.result == "allowed" for x in logs)
-    for c in (pm, mate, outsider):
-        c.close()
 
 
 # ---------- ② 合同页：不一致需要你定、核对完成并锁定 ----------
