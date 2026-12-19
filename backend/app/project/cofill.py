@@ -51,7 +51,7 @@ def _done(db: Session, project: Project, m: Meeting) -> dict[str, str]:
     out: dict[str, str] = {}
     if m.dept:
         for a in db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id,
-                                                       SurveyAnswer.respondent_role.like(f"{m.dept}%"),
+                                                       SurveyAnswer.respondent_role.startswith(f"{m.dept}·", autoescape=True),
                                                        SurveyAnswer.fact_status != "superseded")):
             out[a.qid] = a.value
     mids = _dept_meetings(db, project, m.dept) if m.dept else [m.id]
