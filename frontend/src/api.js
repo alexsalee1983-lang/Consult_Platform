@@ -429,6 +429,11 @@ export const api = {
     asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
     daily: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/daily`),
   },
+  // 六期 工序 v2 E4（issue 1505）：现场调研 › 回收与汇总——四环、到货曲线、回收完成关口、三类汇总（后端 /collect，PR 1643）
+  collect: {
+    summary: (code) => request(`/api/projects/${encodeURIComponent(code)}/collect/summary`),
+    digests: (code) => request(`/api/projects/${encodeURIComponent(code)}/collect/digests`),
+  },
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // #1146：中期汇报回流（A113，发现逐条 接受 / 补证 / 改措辞）、方案评审回流（A117，评审意见逐条处理）各走自己的接口
@@ -879,6 +884,7 @@ export const api = {
   kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
   kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
   kbPanoramaFind: (q) => request(`/api/kb/panorama/find?${new URLSearchParams({ q })}`),
+  kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
   kbBatches: () => request("/api/kb/batches"),
@@ -1206,6 +1212,14 @@ export const api = {
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
   exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
+  // 六期 A246 评审 PPT 工作台（总成 5.14.2）：幻灯、改字、批注、需更新处理
+  reviewDeck: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck`),
+  reviewSlideEdit: (code, key, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}`,
+    { method: "PUT", body: JSON.stringify(body) }),
+  reviewSlideComment: (code, key, text) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}/comments`,
+    { method: "POST", body: JSON.stringify({ text }) }),
+  reviewSlideStale: (code, key, action) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}/stale`,
+    { method: "POST", body: JSON.stringify({ action }) }),
   // 六期 A245：路线图表格编辑 + 甘特预览 + 程序排程、恢复 Agent 起草版
   roadmapTable: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/table`),
   roadmapSave: (code, body) =>
@@ -1277,6 +1291,10 @@ export const api = {
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
   verifyAudit: (expectHead) =>
     request(`/api/audit/verify${expectHead ? `?expect_head=${encodeURIComponent(expectHead)}` : ""}`),
+  // 六期 A240（5.13.4）全屏陪填：程序，不调模型
+  cofill: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`),
+  submitCofill: (code, mid, answers) =>
+    request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`, { method: "POST", body: JSON.stringify({ answers }) }),
 };
 
 export const TIER = {

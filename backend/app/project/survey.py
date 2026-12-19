@@ -22,6 +22,7 @@
 """
 import hashlib
 import json
+import logging
 import random
 import re
 from collections.abc import Callable
@@ -49,6 +50,7 @@ from ..services import guard
 from . import cards
 from ..core.errors import ServiceError
 
+logger = logging.getLogger(__name__)
 QID_RE = re.compile(r"[A-Z]{2,8}-[A-Z]{2,8}-\d{3}")
 UNCLEAR = "X"                     # E1 题库约定：选项 X = 不清楚，平台加进调研包、只计数不成事实
 UNCLEAR_OPTION = {"key": UNCLEAR, "label": "不清楚"}
@@ -412,6 +414,12 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
     from . import agenda  # 议程依赖本模块，延迟导入
 
     plan = agenda.route(db, user, project)
+    from . import collect_summary  # 六期 E4：问卷回流后按规则生成追问
+    try:                                   # 导入已提交；追问刷新失败不影响导入结果，只记异常类型（不记原文）
+        collect_summary.refresh_survey_asks(db, user, project)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        logger.warning("survey ask refresh failed project=%s err=%s", project.code, type(e).__name__)
     return {**out, "requests": plan["counts"]["requests"], "to_manual": plan["counts"]["manual"]}
 
 

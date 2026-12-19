@@ -36,6 +36,7 @@ vi.mock("../api.js", async (orig) => ({
       stage: "通用", control_ids: ["SOC.MET.05"], retired: false, current: { id: 41, version: 3, review_date: "2027-06-01" } }),
     kbVersion: async () => ({ id: 41, title: "虚拟告警分级锚定", summary: "告警按影响分四级。", body: "## 分级 虚拟正文。", ref_document: "虚拟标准" }),
     kbHealthOverview: async (q) => { healthQ.push(q); return { cells: [{ product: "SOC", domains: { MON: { writable: 4, weak: 2, blocked: 1, undefined: 3 } } }] }; },
+    kbItemRelations: async () => ({ doc_id: "KB-000001", relations: [], hidden: 0 }),
     kbPanoramaFind: async () => ({ hits: [{ kind: "clause", control: "SOC.MET.05", name: "告警分级与研判", domain: "MON", label: "GB/T 22239 8.1.5.4" }] }),
   },
 }));

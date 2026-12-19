@@ -287,3 +287,51 @@ def find(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], q: s
             if clause and (clause == q or clause in tokens):
                 add("clause", str(cid), f"{(fws.get(m.get('fw')) or {}).get('name', m.get('fw'))} {clause}")
     return hits
+
+
+def capabilities(rows: list[Row], onto: ontology.Ontology, in_view: set[str], *, as_of: date | None = None) -> list[dict[str, Any]]:
+    """O8（总成 v3.5 6.9 第 3 条）：产品视图选能力视角时，知识全景按能力项展开——
+    能力项挂的控制项（限本视图）上的条目按层计数；同一条目挂多个控制项只计一次，视角只是换分组。"""
+    rows = [r for r in rows if as_of is None or r.created <= as_of]
+    out: list[dict[str, Any]] = []
+    for node in onto.capabilities.values():
+        ctl = {m.control for m in node.mounts} & in_view
+        if not ctl:
+            continue
+        mine = [r for r in rows if set(mounted(r, onto)) & ctl]
+        layers = Counter(layer_of(r.doc_type, r.kind) for r in mine)
+        out.append({"key": node.id, "name": node.name, "ref": node.ref, "controls": sorted(ctl),
+                    "cells": {ly: layers[ly] for ly in LAYERS}, "items": len(mine)})
+    return out
+
+
+REL_REVERSE = {"实施": "被实施", "佐证": "被佐证", "细化": "被细化", "取代": "被取代"}
+
+
+def relations(db: Session, me: Any, *, can_view: Any) -> dict[str, Any]:
+    """O9（总成 v3.5 6.9 第 4 条，kb_item_relations）：一个条目的关系——指出去的（实施 / 佐证 / 细化 / 取代）与指进来的；
+    对方条目按 can_view(item) 过滤，看不到的只计数不列；只给编号、标题、关系，不含正文。me 由调用方查好并核过可见。"""
+    from ..models import KbItem, KbItemRelation, KbVersion
+
+    rels = db.scalars(select(KbItemRelation).where((KbItemRelation.from_item_id == me.id) | (KbItemRelation.to_item_id == me.id))
+                      .order_by(KbItemRelation.id)).all()
+    ids = {x for r in rels for x in (r.from_item_id, r.to_item_id) if x and x != me.id}
+    items = {i.id: i for i in db.scalars(select(KbItem).where(KbItem.id.in_(ids)))} if ids else {}
+    vids = [i.current_version_id for i in items.values() if i.current_version_id]
+    titles = {v.id: v.title for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids)))} if vids else {}
+    out: list[dict[str, Any]] = []
+    hidden = 0
+    for r in rels:
+        outgoing = r.from_item_id == me.id
+        oid = r.to_item_id if outgoing else r.from_item_id
+        other = items.get(oid) if oid else None
+        if other is not None and not can_view(other):
+            hidden += 1
+            continue
+        out.append({"relation": r.relation if outgoing else REL_REVERSE.get(r.relation, r.relation),
+                    "direction": "out" if outgoing else "in", "source": r.source,
+                    "doc_id": other.doc_id if other else None,
+                    "title": titles.get(other.current_version_id, "") if other else "",
+                    "retired": bool(other.retired) if other else False,
+                    "ref": r.to_ref if outgoing and other is None else ""})
+    return {"doc_id": me.doc_id, "relations": out, "hidden": hidden}
