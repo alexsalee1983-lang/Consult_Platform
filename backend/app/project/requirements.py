@@ -199,9 +199,69 @@ def _apply(db: Session, user: User, project: Project, o: ChangeOrder) -> None:
         project.total_weeks = (project.total_weeks or 0) + o.weeks
 
 
-def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: str, comment: str = "") -> ChangeOrder:
+SIGNED_KEY = "change_signed"   # issue 1688：签回日期与签署人（客户角色键）记在项目配置快照，不加迁移
+
+
+def signed_map(db: Session, project: Project) -> dict[str, dict]:
+    from . import client_ack, depth
+    v = depth._snap(db, project).get(SIGNED_KEY)
+    v = v if isinstance(v, dict) else {}
+    return {k: {**x, "signer_name": client_ack.ROLES.get(x.get("signer", ""), "")} for k, x in v.items()
+            if isinstance(x, dict)}
+
+
+def signers() -> list[dict[str, str]]:
+    from . import client_ack
+    return [{"key": k, "name": n} for k, n in client_ack.ROLES.items()]
+
+
+def _signed_check(signed_on: date | None, signer: str) -> None:
+    from . import client_ack
+    if signed_on is not None and signed_on > date.today():
+        raise RequirementError(422, "签回日期不能晚于今天")
+    if signer and signer not in client_ack.ROLES:
+        raise RequirementError(422, "签署人只能选客户角色：" + "、".join(client_ack.ROLES.values()))
+
+
+def _save_signed(db: Session, project: Project, o: ChangeOrder, signed_on: date | None, signer: str) -> None:
+    from . import depth
+    cur = depth._snap(db, project).get(SIGNED_KEY)
+    cur = dict(cur) if isinstance(cur, dict) else {}
+    cur[str(o.id)] = {"on": (signed_on or date.today()).isoformat(), "signer": signer}
+    depth._save(db, depth._row(db, project), SIGNED_KEY, cur)
+
+
+def update_impact(db: Session, user: User, project: Project, o: ChangeOrder, duration_days: int | None,
+                  deliverables_add: list[str] | None, deliverables_remove: list[str] | None) -> ChangeOrder:
+    """issue 1688（v10 第 3338 行“补影响说明”）：未关的变更（待判定 / 待客户签认）由项目成员事后补填工期与交付件增减。
+    A227 去人日：人员影响不再记人日。生效后的改动走新登记。"""
+    action = "change_order.impact"
+    if o.status not in OPEN:
+        raise RequirementError(409, f"这条变更{STATUS_NAMES[o.status]}，影响不能再改；有新影响请另记为变更")
+    try:
+        days, dd = change_ledger.normalize(duration_days, deliverables_add, deliverables_remove)
+    except change_ledger.ImpactError as e:
+        raise RequirementError(422, str(e)) from e
+    if guard.check(change_ledger.text_of(dd)).blocked:
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                     change_order=o.id, reason="guard")
+        db.commit()
+        raise RequirementError(422, "内容命中机密级检测，没有保存")
+    o.duration_days, o.deliverables_delta = days, (dd if dd["add"] or dd["remove"] else None)
+    if days and days > 0:
+        o.weeks = min(-(-days // 7), MAX_WEEKS)
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 change_order=o.id, duration_days=days, add=len(dd["add"]), remove=len(dd["remove"]))
+    db.commit()
+    db.refresh(o)
+    return o
+
+
+def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: str, comment: str = "",
+           signed_on: date | None = None, signer: str = "") -> ChangeOrder:
     action = "change_order.decide"
     comment = (comment or "").strip()
+    signer = (signer or "").strip()
     if decision not in DECISIONS:
         raise RequirementError(422, "处理方式只能是范围内澄清、范围内调整、正式变更、确认、补充协议已签或不通过")
     if len(comment) > MAX_COMMENT:
@@ -213,6 +273,7 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
         raise RequirementError(403, why)
     if o.status not in DECIDE_STATES[decision]:
         raise RequirementError(409, f"这张变更单{STATUS_NAMES[o.status]}，不能这样处理")
+    _signed_check(signed_on, signer)
     if decision == "adjust" and o.commercial:
         raise RequirementError(409, "超出合同的变更只能判为正式变更，由客户签认变更单")
     if comment and guard.check(comment).blocked:
@@ -231,6 +292,8 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
     else:                                            # adjust / agreement_signed
         o.verdict = o.verdict or ("formal" if decision == "agreement_signed" else "adjust")
         _apply(db, user, project, o)
+        if decision == "agreement_signed":
+            _save_signed(db, project, o, signed_on, signer)
     o.comment = comment or o.comment
     o.decided_by, o.decided_at = user.username, utcnow()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,

@@ -20,6 +20,13 @@ async function render() {
   await tick();
   return el;
 }
+async function setVal(node, v) {
+  const proto = node.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(node, v);
+    node.dispatchEvent(new Event(node.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  });
+}
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const SUMMARY = { counts: { draft: 1 }, contract_duration: 116, duration_effective: 2, duration_pending: 10, baseline: 1,
   conclusion: "已生效变更累计工期 +2 天", series: [{ reg_code: "BG-01", date: "2027-01-05", duration_days: 2, cum: 2 }] };
@@ -32,7 +39,7 @@ const ITEMS = [
     status: "agreement", status_name: "待补充协议", verdict: "formal", verdict_name: "正式变更", allowed_actions: ["agreement_signed", "reject"] },
 ];
 const stubAll = (items = ITEMS) => {
-  stub.changeOrders = async () => ({ items, summary: SUMMARY });
+  stub.changeOrders = async () => ({ items, summary: SUMMARY, signers: [{ key: "sponsor", name: "项目发起人" }, { key: "security_head", name: "安全负责人" }] });
   stub.decideChangeOrder = async (...a) => { calls.push(["decide", ...a]); return {}; };
   stub.clientFiles = async () => ({ exports: [] });
 };
@@ -81,10 +88,36 @@ test("没有判定权的成员只看到“待项目经理判定”和原因；�
   const c = await render();
   expect(btn(c, "去判定")).toBeUndefined();
   expect(c.textContent).toContain("待项目经理判定 · 只有项目经理能判定");
-  await act(async () => btn(c, "客户已签回").click());
+  await act(async () => btn(c, "登记签回").click());
+  const dlg = c.querySelector('dialog[aria-label="登记签回 · BG-03"]');
+  expect(dlg).toBeTruthy();
+  await setVal(dlg.querySelector('input[aria-label="签回日期"]'), "2026-12-01");
+  await setVal(dlg.querySelector('select[aria-label="签署人（客户）"]'), "security_head");
+  await act(async () => btn(dlg, "确认签回").click());
   await tick();
-  expect(calls).toEqual([["decide", "BANK-A", 3, "agreement_signed"]]);
+  expect(calls).toEqual([["decide", "BANK-A", 3, "agreement_signed", "", { signed_on: "2026-12-01", signer: "security_head" }]]);
   expect(c.textContent).toContain("变更单（BG-03）");
+});
+
+test("issue 1688：已签回的显示签回日期与签署人；未关的变更可补影响说明", async () => {
+  stubAll([{ ...ITEMS[0], status: "effective", verdict: "formal", verdict_name: "正式变更",
+    signed: { on: "2026-12-01", signer: "security_head", signer_name: "安全负责人" } }, ITEMS[1]]);
+  stub.updateChangeImpact = async (...a) => { calls.push(["impact", ...a]); return {}; };
+  const c = await render();
+  const rows = [...c.querySelectorAll('table[aria-label="变更登记表"] tbody tr')];
+  expect(rows[0].textContent).toContain("2026-12-01 签回 · 安全负责人");
+  expect(btn(rows[0], "补影响说明")).toBeUndefined();          // 已生效的不再改影响
+  await act(async () => btn(rows[1], "补影响说明").click());
+  const dlg = c.querySelector('dialog[aria-label="补影响说明 · BG-02"]');
+  expect(dlg.querySelector('input[aria-label="工期影响"]').value).toBe("10");
+  expect(dlg.querySelector('input[aria-label="新增交付件"]').value).toBe("考核办法");
+  await setVal(dlg.querySelector('input[aria-label="工期影响"]'), "14");
+  await setVal(dlg.querySelector('input[aria-label="去掉的交付件"]'), "D2、D3");
+  await act(async () => btn(dlg, "保存影响说明").click());
+  await tick();
+  expect(calls).toEqual([["impact", "BANK-A", 2, { duration_days: 14, deliverables_add: ["考核办法"], deliverables_remove: ["D2", "D3"] }]]);
+  expect(c.querySelector("dialog")).toBeNull();
+  expect(c.textContent).toContain("BG-02 影响说明已保存");
 });
 
 test("累计工期对照合同工期：图 + 一句结论；没有合同工期时只给结论", async () => {

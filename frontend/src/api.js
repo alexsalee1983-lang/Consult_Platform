@@ -379,6 +379,12 @@ export const api = {
   // 六期 A228（issue 1527）：会上记为变更 / 打标签（A222 meeting_items.tag、as_change）；回流预览与一键提交（单事务分发）
   meetingItemTag: (code, mid, iid, body) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}/tag`,
     { method: "POST", body: JSON.stringify(body) }),
+  // issue 1688：会前分工与议题（kind kickoff / midterm / review / closing / monthly）
+  meetingPrep: (code, kind) => request(`/api/projects/${encodeURIComponent(code)}/meeting-prep/${kind}`),
+  saveMeetingRoles: (code, kind, roles) => request(`/api/projects/${encodeURIComponent(code)}/meeting-prep/${kind}/roles`,
+    { method: "POST", body: JSON.stringify(roles) }),
+  saveMeetingAgenda: (code, kind, items) => request(`/api/projects/${encodeURIComponent(code)}/meeting-prep/${kind}/agenda`,
+    { method: "POST", body: JSON.stringify({ items }) }),
   meetingReflow: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow`),
   meetingReflowCommit: (code, mid, rows) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow/commit`,
     { method: "POST", body: JSON.stringify({ rows }) }),
@@ -462,8 +468,11 @@ export const api = {
   kickoffPackFile: (code, item) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/${encodeURIComponent(item)}`),
   // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
   changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
-  decideChangeOrder: (code, id, decision, comment = "") =>
-    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  decideChangeOrder: (code, id, decision, comment = "", extra = {}) =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment, ...extra }) }),
+  // issue 1688：未关的变更补影响说明（工期天数、交付件增减）
+  updateChangeImpact: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/impact`, { method: "POST", body: JSON.stringify(body) }),
   // 六期 A125 变更登记册：任意页“记为变更”（kind scope/extra/deliverable/days/time/staff）；正式变更出变更单 Word
   registerChange: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/change-orders`, { method: "POST", body: JSON.stringify(body) }),
@@ -915,6 +924,12 @@ export const api = {
   kbLinkPoolItem: (versionId, controlIds) => request(`/api/kb/health/link-pool/items/${versionId}`, { method: "POST", body: JSON.stringify({ control_ids: controlIds }) }),
   // 六期 A138：缺口与补齐页（顶部四数、流向、卡在人身上清单、可写率趋势）
   kbGapBoard: (q = {}) => request(`/api/kb/gaps/board?${new URLSearchParams(q)}`),
+  // 六期 #1689：需求定义、批量转派 / 退回（只限知识管理员）；回滚批次与撤销
+  kbGapDefine: (id, ask, scoring) => request(`/api/kb/gaps/${encodeURIComponent(id)}/define`, { method: "POST", body: JSON.stringify({ ask, scoring }) }),
+  kbGapAssignees: () => request("/api/kb/gaps/assignees"),
+  kbGapBatch: (ids, action, extra = {}) => request("/api/kb/gaps/batch", { method: "POST", body: JSON.stringify({ ids, action, ...extra }) }),
+  kbBatchRollback: (jobId, reason) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback`, { method: "POST", body: JSON.stringify({ reason }) }),
+  kbBatchRollbackUndo: (jobId) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback/undo`, { method: "POST", body: "{}" }),
   kbGapPass: (id) => request(`/api/kb/gaps/${encodeURIComponent(id)}/pass`, { method: "POST", body: "{}" }),   // #1150 D25
   kbArchiveCandidates: () => request("/api/kb/archive/candidates"),                                         // #1150 D24
   kbArchive: (docIds) => request("/api/kb/archive", { method: "POST", body: JSON.stringify({ doc_ids: docIds }) }),

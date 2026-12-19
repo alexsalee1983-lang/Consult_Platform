@@ -8,7 +8,7 @@ import Drawer from "./Drawer.jsx";
 
 export const CHANGE_KINDS = [["scope", "范围"], ["time", "时间"], ["deliverable", "交付件"],
   ["extra", "客户额外需求"], ["staff", "人员"]];
-const list = (t) => t.split(/[、，,；;\n]+/).map((x) => x.trim()).filter(Boolean);
+export const list = (t) => t.split(/[、，,；;\n]+/).map((x) => x.trim()).filter(Boolean);
 
 export function ChangeForm({ code, origin, onDone, onCancel }) {
   const [kind, setKind] = useState("scope");

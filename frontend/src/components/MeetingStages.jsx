@@ -2,7 +2,9 @@
 // 二次汇报“第 2 次”与修订对照，严格保护页头提示条。依据：总成 v3.2 5.6、工序 v2 4.4 与八节、v7 p59-*-mtg、p59-monthly。
 // 只放人要做的事：去向由程序规则给出、Agent 只给建议，每条可改，一次提交、一个事务（A222 接口；未上线时本页按规则预览）。
 // 平台不发邮件：通知文本只复制。记录台只在我方笔记本显示，不投屏。
-import { useEffect, useMemo, useState } from "react";
+// issue 1688（v10 第 3339、3340 行）：会前分工（主讲 / 记录台 / 计时与异议登记，选本项目成员）与月度例会议题
+// （按台账拼草稿，勾选确认、上下排序后保存）落库；接口读不到时按模板只读显示。
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import { countDest, DEST, DISP, dispOf, noticeText, reflowRows, TAGS, tagsOf } from "../meetingStages.js";
@@ -52,12 +54,97 @@ export function StrictBar() {
   );
 }
 
+export const PREP_KIND = { 启动会: "kickoff", 中期汇报会: "midterm", 方案评审会: "review", 结项汇报会: "closing", 月度例会: "monthly" };
+const ROLE_KEYS = [["lead", "主讲"], ["scribe", "记录台"], ["timer", "计时与异议登记"]];
+
+export function moveItem(rows, i, d) {
+  const j = i + d;
+  if (j < 0 || j >= rows.length) return rows;
+  const out = [...rows];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+// 分工：三项各选一位本项目成员，保存后写进会前清单
+function RolesPanel({ code, kind, prep, onSaved }) {
+  const [roles, setRoles] = useState(prep.roles);
+  const [msg, setMsg] = useState("");
+  const save = async () => {
+    setMsg("");
+    try { onSaved(await api.saveMeetingRoles(code, kind, roles)); setMsg("分工已定，写入会前清单"); }
+    catch (e) { setMsg(e.message || "保存失败"); }
+  };
+  return (
+    <div aria-label="分工">
+      {ROLE_KEYS.map(([k, n]) => (
+        <label key={k} className="row g8 mt6">
+          <span className="sub w-s">{n}</span>
+          <select className="inp f1" value={roles[k] || ""} aria-label={`分工：${n}`} onChange={(e) => setRoles({ ...roles, [k]: e.target.value })}>
+            <option value="">（未定）</option>
+            {prep.members.map((x) => <option key={x.username} value={x.username}>{x.name}</option>)}
+          </select>
+        </label>
+      ))}
+      <div className="row g8 mt6">
+        <button type="button" className="u-btn sm pri" onClick={save}>确定分工</button>
+        {msg && <span className="sub" role="status">{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
+// 月度例会议题：草稿从台账与风险拼；勾选确认、上下排序，保存后以保存的为准
+function AgendaEditor({ code, kind, prep, onSaved }) {
+  const [rows, setRows] = useState(() => prep.agenda.map((a, i) => ({ ...a, id: i, on: true })));
+  const [msg, setMsg] = useState("");
+  const flip = (id) => setRows((cur) => cur.map((r) => (r.id === id ? { ...r, on: !r.on } : r)));
+  const save = async () => {
+    setMsg("");
+    try {
+      onSaved(await api.saveMeetingAgenda(code, kind, rows.filter((r) => r.on).map(({ text, source }) => ({ text, source }))));
+      setMsg("议题已确认并保存");
+    } catch (e) { setMsg(e.message || "保存失败"); }
+  };
+  return (
+    <div aria-label="议题确认">
+      <div className="sub mt6">{prep.agenda_saved ? `已确认 · ${prep.by}` : "草稿：按台账与风险拼出，勾选要上会的、排好顺序后保存"}</div>
+      <div className="tbl-wrap">
+        <table className="tbl mt6">
+          <thead><tr><th>序</th><th>议题</th><th>来源</th><th>排序</th></tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={r.id}>
+              <td><label className="row g6"><input type="checkbox" checked={r.on} aria-label={`上会：${r.text}`} onChange={() => flip(r.id)} />{i + 1}</label></td>
+              <td>{r.text}</td><td><span className="u-chip c-n">{r.source}</span></td>
+              <td><span className="row g6">
+                <button type="button" className="u-btn sm" aria-label={`上移：${r.text}`} disabled={!i} onClick={() => setRows((cur) => moveItem(cur, i, -1))}>↑</button>
+                <button type="button" className="u-btn sm" aria-label={`下移：${r.text}`} disabled={i === rows.length - 1} onClick={() => setRows((cur) => moveItem(cur, i, 1))}>↓</button>
+              </span></td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <div className="row g8 mt6">
+        <button type="button" className="u-btn sm pri" disabled={!rows.some((r) => r.on)} onClick={save}>确认议题</button>
+        {msg && <span className="sub" role="status">{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
 // 会前：议程（由模板 / 本场待确认事项生成）、参会与分工、预读件勾选、复制通知文本、预判问答只读
 export function MeetingPrep({ code, title, m, light, date, onStart, children }) {
-  const agenda = agendaOf(title, m);
+  const kind = PREP_KIND[title];
+  const [prep, setPrep] = useState(null);
+  const loadPrep = useCallback(() => {
+    if (!kind) return undefined;
+    let live = true;
+    Promise.resolve().then(() => api.meetingPrep(code, kind))   // 接口读不到时按模板只读显示
+      .then((r) => { if (live && r) setPrep(r); }).catch(() => {}); // 可忽略：读不到时按模板只读显示
+    return () => { live = false; };
+  }, [code, kind]);
+  useEffect(loadPrep, [loadPrep]);
+  const agenda = light && prep?.agenda?.length ? prep.agenda.map((a) => a.text) : agendaOf(title, m);
   const pre = PRE[title] || [];
   const [picked, setPicked] = useState(() => new Set(pre));
-  const [roles, setRoles] = useState({ 主持: "", 主讲: "", 记录: "" });
   const [msg, setMsg] = useState("");
   const text = noticeText({ code, title, when: date, agenda: agenda.map((a) => a.replace(/（.*$/, "")), pre: pre.filter((p) => picked.has(p)) });
   const copy = async () => {
@@ -75,18 +162,14 @@ export function MeetingPrep({ code, title, m, light, date, onStart, children }) 
       <div className="row g12 wrap ai-s mt8">
         <div className="pnl pad f1" aria-label={light ? "议题" : "议程"}>
           <div className="sb"><b>{light ? "议题" : "议程"}</b><span className="sub">{light ? "来自我的任务、回收台账与风险" : "由会议模板与本场待确认事项生成"}</span></div>
-          <ol className="mt6 lh19">{agenda.map((a) => <li key={a}>{a}</li>)}</ol>
+          {light && prep ? <AgendaEditor key={prep.at || "draft"} code={code} kind={kind} prep={prep} onSaved={setPrep} />
+            : <ol className="mt6 lh19">{agenda.map((a) => <li key={a}>{a}</li>)}</ol>}
         </div>
         {!light && (
           <div className="pnl pad f1" aria-label="参会与分工">
             <div className="sb"><b>参会与分工</b><span className="sub">{date || "会期待定"}</span></div>
-            {Object.keys(roles).map((k) => (
-              <label key={k} className="row g8 mt6">
-                <span className="sub w-s">{k === "记录" ? "记录（记录台）" : k}</span>
-                <input className="inp f1" value={roles[k]} aria-label={`分工：${k}`} placeholder="我方人员"
-                  onChange={(e) => setRoles({ ...roles, [k]: e.target.value })} />
-              </label>
-            ))}
+            {prep ? <RolesPanel code={code} kind={kind} prep={prep} onSaved={setPrep} />
+              : <div className="sub mt6">分工读取中；读不到时稍后刷新再定。</div>}
             {pre.length > 0 && <div className="sub mt8">预读件</div>}
             {pre.map((p) => (
               <label key={p} className="row g6"><input type="checkbox" checked={picked.has(p)} onChange={() => flip(p)} />{p}</label>
