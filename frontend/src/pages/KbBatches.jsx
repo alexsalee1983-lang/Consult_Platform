@@ -100,6 +100,44 @@ function StartForm({ sources, onStarted }) {
   );
 }
 
+// 六期 #1689（演示 v10 KC.rollback）：页面导入的批次可整批撤回（本批新建条目归档、重算可写率），不用审批，可撤销
+function Rollback({ b, onDone, setMsg }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go(fn, text) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg({ ok: true, text });
+      setOpen(false);
+      onDone();
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (b.rolled_back) {
+    return <><span className="u-chip c-n">已回滚</span>{" "}
+      <button className="u-btn sm" type="button" disabled={busy}
+        onClick={() => go(() => api.kbBatchRollbackUndo(b.job_id), `已撤销回滚：批次 ${b.job_id} 恢复发布`)}>撤销回滚</button></>;
+  }
+  if (!b.rollback) return null;
+  if (!open) return <button className="u-btn sm" type="button" onClick={() => setOpen(true)}>回滚</button>;
+  return (
+    <span className="row g6 wrap" aria-label={`回滚批次 ${b.job_id}`}>
+      <span className="sub">整批撤回并重算可写率；不用审批，可撤销。</span>
+      <input className="inp sm" aria-label="回滚理由" maxLength={200} placeholder="例：评测发现依据层引用错位" value={reason}
+        onChange={(e) => setReason(e.target.value)} />
+      <button className="u-btn sm danger" type="button" disabled={busy || !reason.trim()}
+        onClick={() => go(() => api.kbBatchRollback(b.job_id, reason.trim()), `已回滚批次 ${b.job_id}：可写率已重算；行内可撤销`)}>回滚</button>
+      <button className="u-btn sm ghost" type="button" onClick={() => setOpen(false)}>取消</button>
+    </span>
+  );
+}
+
 export default function KbBatches() {
   const [list, setList] = useState(null);
   const [sources, setSources] = useState({ dirs: [], questions: [] });
@@ -162,7 +200,8 @@ export default function KbBatches() {
                       <td className="mono sub">{when(b.created_at)}</td>
                       <td className="mono sub">{when(b.finished_at)}</td>
                       <td>{b.status === "failed" && b.source === "page" && b.path && b.kind === "import"
-                        && <button className="u-btn sm" type="button" onClick={() => rerun(b)}>重跑</button>}</td>
+                        && <button className="u-btn sm" type="button" onClick={() => rerun(b)}>重跑</button>}
+                        <Rollback b={b} onDone={load} setMsg={setRerunMsg} /></td>
                     </tr>
                   );
                 })}

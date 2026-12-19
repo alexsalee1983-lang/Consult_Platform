@@ -115,8 +115,9 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
     manual = [r for r in rows if r.plan in HELD and r.plan != LEGAL]
     legal = sum(1 for r in rows if r.plan == LEGAL)
     # 没有评测集的格（B53，gap_loop.EVALSET）靠内容线补评测集；方法、实践槽位缺口（slot:，六期 B70）由 B45 分流给
-    # Agent 起草、专家补，都不排进采集计划
-    rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith(("evalset:", "slot:"))]
+    # Agent 起草、专家补，都不排进采集计划；知识管理员定义过需求的（#1689，kinds 有 define）转 Agent 起草，也不排
+    rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith(("evalset:", "slot:"))
+            and "define" not in (r.kinds or {})]
     gaps = {r.gap_key: acq.Gap(key=r.gap_key, kinds=dict(r.kinds or {}), events=signal_events(r),
                                impact=r.impact, due=r.due, authority=r.authority) for r in rows}
     plan = acq.plan_week([g for k, g in gaps.items() if k not in promoted], today, thresholds=thresholds or {},
