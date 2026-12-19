@@ -90,3 +90,13 @@ def test_non_member_404(proj):  # noqa: F811
     s = _session(lead, code, start=False)
     with logged_in_client(app, create_user(("consultant",), {})) as other:
         assert other.get(f"{_base(code)}/sessions/{s['id']}/cofill").status_code == 404
+
+
+def test_done_dept_exact_match(proj):  # noqa: F811
+    code, lead, *_ = proj
+    qids = _pack(code, 1)
+    s = _session(lead, code, dept="信息", start=False)
+    assert lead.post(f"{_base(code)}/sessions/{s['id']}/cofill", json={"answers": [{"qid": qids[0], "value": "C"}]}).status_code == 200
+    for dept in ("信息安全部", "信%"):
+        s2 = _session(lead, code, dept=dept, start=False)
+        assert lead.get(f"{_base(code)}/sessions/{s2['id']}/cofill").json()["unanswered"] == 1
