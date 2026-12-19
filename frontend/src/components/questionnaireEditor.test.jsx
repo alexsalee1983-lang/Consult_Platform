@@ -20,7 +20,7 @@ async function render() {
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
-const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent === t || b.getAttribute("aria-label") === t);
+const btn = (c, t) => [...c.querySelectorAll("button, [role=button]")].find((b) => b.textContent === t || b.getAttribute("aria-label") === t);
 const click = async (b) => { await act(async () => { b.click(); }); await tick(); };
 const type = async (input, v) => {
   await act(async () => {

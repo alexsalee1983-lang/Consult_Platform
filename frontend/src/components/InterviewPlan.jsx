@@ -3,6 +3,7 @@ import ClientFileBench from "./ClientFileBench.jsx";
 import { api } from "../api.js";
 import { byDay, moveTo, patchAt, same, scheduleBody, sorted } from "../survey/interview.js";
 import { EmptyState } from "./kit.jsx";
+import { scheduleConflicts } from "../closeoutTeam.js";
 
 // 六期 A106：输入页“访谈”页签。受访名单、现场窗口、不可用时段取自已确认的启动会回流（A103），
 // 平台自动排日程，顾问拖动或改时间后保存（与自动排的差异计数记 B73 候选），一键发客户接口人确认，
@@ -11,7 +12,7 @@ import { EmptyState } from "./kit.jsx";
 const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
 
 // view="schedule" | "outline"：六期 #1179 访谈准备页按页签只显示一面，不再套一层页签
-export default function InterviewPlan({ code, view }) {
+export default function InterviewPlan({ code, view, onSaved }) {
   const [own, setTab] = useState("schedule");
   const tab = view || own;
   const [inputs, setInputs] = useState(null);
@@ -25,13 +26,15 @@ export default function InterviewPlan({ code, view }) {
   const [drag, setDrag] = useState(null);
   const [msg, setMsg] = useState({});
   const [busy, setBusy] = useState(false);
+  const [cap, setCap] = useState(null);         // issue 1531：客户排期上限（每部门每周小时）+ 每日现场场次上限
 
   const adopt = useCallback((s) => {
     setSaved(s);
+    onSaved?.(s);   // A242：日程页签的版本行读保存记录
     setWork(s?.sessions || []);
     if (s?.status === "confirmed") api.interviewPlanEntries(code).then((r) => setEntries(r?.entries || [])).catch(() => setEntries(null));
     else setEntries(null);
-  }, [code]);
+  }, [code, onSaved]);
 
   useEffect(() => {
     api.interviewInputs(code).then((r) => {
@@ -40,6 +43,7 @@ export default function InterviewPlan({ code, view }) {
       api.interviewOutline(code, (r?.people || []).map((p) => p.role)).then(setOutline).catch(() => setOutline(null));
     }).catch((e) => setMsg({ err: e.message }));
     api.interviewSaved(code).then(adopt).catch(() => adopt(null));
+    api.clientSchedule(code).then(setCap).catch(() => setCap(null));
   }, [code, adopt]);
 
   async function run(fn) {
@@ -79,6 +83,7 @@ export default function InterviewPlan({ code, view }) {
   });
 
   const dirty = work.length > 0 && !same(work, saved?.sessions);
+  const conflicts = scheduleConflicts(work, cap);
   const people = inputs?.people || [];
   const st = saved?.status;
 
@@ -139,6 +144,13 @@ export default function InterviewPlan({ code, view }) {
               ))}
             </div>
           ))}
+          {work.length > 0 && cap && (
+            <div className={conflicts.length ? "note-amber" : "sub"} role="status" aria-label="日程冲突检查">
+              {conflicts.length
+                ? <>日程冲突 {conflicts.length} 处（含客户排期上限）：<ul className="lst">{conflicts.map((c) => <li key={c.key}>{c.text}</li>)}</ul></>
+                : `日程冲突检查通过：每天不超过 ${cap.daily_max} 场，各部门每周不超过 ${cap.limit} 小时`}
+            </div>
+          )}
           {saved?.review?.counts?.sessions > 0 && (
             <div className="pnl pad g4" aria-label="提纲覆盖检查">
               <span className="sub">提纲覆盖检查：{saved.review.counts.auto_passed} 场覆盖够，自动通过{saved.review.counts.to_review ? `；${saved.review.counts.to_review} 场覆盖不足，请看下面` : ""}</span>

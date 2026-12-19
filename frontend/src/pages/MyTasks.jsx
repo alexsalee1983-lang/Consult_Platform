@@ -8,6 +8,7 @@ import Icon from "../components/Icon.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
+import TodaySessions from "../components/TodaySessions.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
   toggleFilter, confirmByProject, dayLabel, greeting, isoDay, layerCount, loadTally, nextMeetings, saveTally, weekKey, weekTally } from "../tasks/view.js";
@@ -224,6 +225,7 @@ function SpotDrawer({ t, onClose, onDone }) {
 }
 
 // #1249：入库流水线例外清单（唯一的人工入口：核验失败、Agent 拿不准、整批 / 单条撤回、整批拒收）并入我的任务；
+// #1586 总成 6.7：依据层到期异常也列在这里（行带 tab，直达卡内抽检页签了结）。
 // 只列类别、条目编号和批次号，条目链到知识审核处理。
 function IngestDrawer({ t, onClose }) {
   const [rows, setRows] = useState(null);
@@ -232,7 +234,7 @@ function IngestDrawer({ t, onClose }) {
   return (
     <Drawer title="入库例外" onClose={onClose} more={{ to: t.link, label: "到知识审核处理" }}>
       <div>{t.title}</div>
-      <div className="sub">入库流水线自动处理不了的事项：核验失败、Agent 拿不准、整批或单条撤回的条目到知识审核处理；整批拒收的批次请核对采集机回传。</div>
+      <div className="sub">入库流水线自动处理不了的事项：核验失败、Agent 拿不准、整批或单条撤回、依据到期异常的条目到知识审核处理；整批拒收的批次请核对采集机回传。</div>
       {rows === null && !err && <Loading inline />}
       {rows && (
         <div className="mt8"><div className="tbl-wrap">
@@ -243,7 +245,7 @@ function IngestDrawer({ t, onClose }) {
                 <tr key={`${r.kind}-${r.version_id || r.batch}-${i}`}>
                   <td><span className="u-chip c-n">{r.label}</span></td>
                   <td>{r.version_id
-                    ? <Link to={fromTasks(`/kb/card/version?version=${r.version_id}`)} className="mono">{r.doc_id} v{r.version}</Link>
+                    ? <Link to={fromTasks(`/kb/card/version?${r.tab ? `tab=${r.tab}&` : ""}version=${r.version_id}`)} className="mono">{r.doc_id} v{r.version}</Link>
                     : <span className="sub">—</span>}</td>
                   <td className="mono sub">{r.batch || "—"}</td>
                 </tr>
@@ -661,6 +663,7 @@ export default function MyTasks() {
             : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}
+      <TodaySessions project={project || ""} />
       <section className="pnl todo" aria-label="待办">
         <div className="hd"><h2>待办</h2>
           <div className="u-seg" role="group" aria-label="项目 / 知识">

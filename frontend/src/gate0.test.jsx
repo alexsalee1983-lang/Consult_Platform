@@ -15,7 +15,7 @@ vi.mock("./api.js", async (orig) => ({
 const { default: GateChecklist } = await import("./components/GateChecklist.jsx");
 const { default: KbReadiness } = await import("./components/KbReadiness.jsx");
 const { ProjectFactsPage } = await import("./pages/ProjectFactsPage.jsx");
-const { HEAT, gateReady, handCards, heatRows, fillTimeline } = await import("./gate0.js");
+const { HEAT, gateReady, handCards, heatRows, fillTimeline, fillLink } = await import("./gate0.js");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -93,6 +93,25 @@ test("热力格三色一色一义；行名不上内部编号；只列需要顾�
   for (const x of cells) expect(x.getAttribute("fill")).toBe(HEAT[x.dataset.status][0]);
   expect(c.textContent).not.toMatch(/D\d/);
   expect(c.querySelector('[aria-label="需要你动手的补齐"]').textContent).not.toContain("差距分析报告 · 第 1 章");   // 自动采集的不列
+});
+
+// ---- 总成 6.8 A1：准备度卡“去补齐”按角色分流 ----
+test("去补齐：项目成员去投料箱预填挂载位置，知识专家/知识管理员去缺口与补齐那一条", async () => {
+  const consultant = { roles: ["consultant"] };
+  const expert = { roles: ["knowledge_expert"] };
+  const admin = { roles: ["knowledge_admin"] };
+  expect(fillLink({ gapId: 7, name: "目标方案 · 第 1 章" }, consultant)).toBe("/kb/intake?gap=7");
+  expect(fillLink({ gapId: null, name: "目标方案 · 第 1 章" }, consultant)).toBe(`/kb/intake?topic=${encodeURIComponent("目标方案 · 第 1 章")}`);
+  expect(fillLink({ gapId: 7, name: "x" }, expert)).toBe("/kb/gaps?gap=7&scope=all");
+  expect(fillLink({ gapId: 7, name: "x" }, admin)).toBe("/kb/gaps?gap=7&scope=all");
+  expect(fillLink({ gapId: null, name: "x" }, expert)).toBe("/kb/gaps");
+  expect(fillLink({ gapId: 7, name: "x" }, { roles: ["consultant", "knowledge_expert"] })).toBe("/kb/gaps?gap=7&scope=all");
+  const pre = { ...PRE, gaps: PRE.gaps.map((g, i) => ({ ...g, id: 11 + i })) };
+  expect(handCards(pre).map((x) => x.gapId)).toEqual([12, null]);
+  const c = await mount(<KbReadiness code="BANK-A" pre={pre} user={consultant} />);
+  const a = c.querySelector('[data-key="SOC.D4.ch2"] a');
+  expect(a.textContent).toBe("→ 去补齐");
+  expect(a.getAttribute("href")).toBe("/kb/intake?gap=12");
 });
 
 // ---- 全景页：缺口三去向切换后环与清单同步 ----

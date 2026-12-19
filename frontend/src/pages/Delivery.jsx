@@ -16,6 +16,7 @@ import RelLink from "../components/RelLink.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
 import Handover from "../components/Handover.jsx";
 import KeyPersons from "../components/KeyPersons.jsx";
+import TeamTimeline from "../components/TeamTimeline.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import { PackSamples } from "../components/TemplatePacks.jsx";
 import PmLine from "../components/PmLine.jsx";
@@ -143,7 +144,7 @@ export function DeliveryManagePage({ code }) {
               <AdjustPlan code={code} edit={can(p, "manage")} onSaved={() => setPlanKey((n) => n + 1)} />
               <Tabs label="计划页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
               {pn === "gantt" && <><PmLine key={planKey} code={code} part="plan" /><ClientMeetings key={`m${planKey}`} code={code} /></>}
-              {pn === "cust" && <ClientSide code={code} />}
+              {pn === "cust" && <ClientSide code={code} edit={can(p, "manage")} />}
             </>
           )}
           {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
@@ -181,6 +182,9 @@ function CustomDiff({ p }) {
   if (!items) return <Loading />;
   const rows = custDiff(items), pending = custPending(items), edit = can(p, "manage");
   const restore = (x) => api.withdrawCustomization(code, x.id).then(() => { setMsg(`已恢复默认：${x.kind_name}（留痕）`); load(); }, (e) => setMsg(e?.message || "恢复默认失败"));
+  // issue 1530：合同要求交周报的，在这里开“调研周报”交付件（默认关）；开了就出现在上表，恢复默认即关
+  const weeklyOn = items.some((x) => x.action === "open" && x.status === "active");
+  const openWeekly = () => api.openResearchWeekly(code).then(() => { setMsg("已开调研周报（留痕），交付件总表里可见"); load(); }, (e) => setMsg(e?.message || "没有开成"));
   return (
     <>
       <section className="pnl pad" aria-label="与默认不同的项">
@@ -203,6 +207,11 @@ function CustomDiff({ p }) {
         ) : <div className="sub">本项目全部沿用产品默认。</div>}
         {msg && <div className="sub" role="status">{msg}</div>}
       </section>
+      {edit && !weeklyOn && (
+        <div className="pnl pad row g8 wrap" aria-label="调研周报">
+          <b>调研周报</b><span className="sub">默认关；合同要求交周报的在这里开，开启后进交付件总表，本周进展由每日进度摘要汇总</span>
+          <span className="f1" /><button type="button" className="u-btn sm" onClick={openWeekly}>开调研周报</button>
+        </div>)}
       {pending > 0 && <div className="sub">另有 {pending} 项待确认，<RelLink to={`${base(code)}/change`}>去 交付管理 › 变更 确认</RelLink></div>}
       <div className="pnl pad sub">范围、交付件清单不在这里改：<RelLink to={`${base(code)}/change`}>记为变更</RelLink></div>
       <details aria-label="继承自"><summary>继承自（只读）</summary>
@@ -335,6 +344,7 @@ export function DeliverySettingsPage({ code }) {
           {tab === "team" && (
             <>
               <div className="sub">团队成员在这里增减与转交，这里是项目主数据唯一维护处；驾驶舱只读并链到这里。有未完成任务的人先转交再移除。</div>
+              <TeamTimeline code={p.code} />
               <Members code={p.code} />
               <Handover code={p.code} />
               <KeyPersons code={p.code} />

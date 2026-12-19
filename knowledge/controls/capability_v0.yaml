@@ -1,0 +1,150 @@
+# 能力视角目录 v0（六期 O6，#1584；总成 v3.5 6.9 第 2 条，D5）
+# 能力项名称与归并口径由公司自写，只引用 SOC-CMM 能力项编号（ref，“域 序号”），不收 SOC-CMM 原文；
+# ref 编号待知识专家对照 SOC-CMM 原表核对（ref_checked: false）；ref 留空的为公司自设能力项（SOC-CMM 无对应）。
+# 挂载：一个能力项挂多个中枢控制项（rel 沿用 controls.RELATIONS：等价 / 子集 / 超集 / 交集，为“能力项相对控制项”的关系）；
+#   strength 待 SOC-CMM 许可法务答复后补（D5），在此之前留空，聚合按等权计。
+# 用途：SOC、IRE 产品视图选能力视角（view.view_kind: 能力）时，热力与可写率按这里的能力项展开；底数仍按中枢控制项只算一次。
+# 资质边界：能力项只用于差距分析与成熟度初判的组织方式，不代表任何测评或认证判定。
+version: v0
+view_kind: 能力
+status: draft
+expert_review: pending
+license: pending
+ref_checked: false
+nodes:
+- id: CAP.BUS.01
+  name: 运营定位与运营制度
+  ref: Business 3
+  mounts:
+  - {control: SOC.ORG.05, rel: 交集}
+- id: CAP.BUS.02
+  name: 治理、指标与管理汇报
+  ref: Business 4
+  mounts:
+  - {control: SOC.MET.01, rel: 交集}
+  - {control: SOC.MET.02, rel: 交集}
+  - {control: SOC.MET.05, rel: 交集}
+  - {control: SOC.BNK.05, rel: 交集}
+- id: CAP.PPL.01
+  name: 人员编制、值守与协同
+  ref: People 2
+  mounts:
+  - {control: SOC.ORG.01, rel: 交集}
+  - {control: SOC.ORG.03, rel: 交集}
+  - {control: SOC.ORG.04, rel: 交集}
+  - {control: SOC.BNK.04, rel: 交集}
+  - {control: SOC.PWR.05, rel: 交集}
+- id: CAP.PPL.02
+  name: 培训、演练与知识沉淀
+  ref: People 5
+  mounts:
+  - {control: SOC.ORG.02, rel: 交集}
+  - {control: SOC.PRC.08, rel: 交集}
+  - {control: IRE.GOV.02, rel: 交集}
+- id: CAP.PRC.01
+  name: 运营管理与持续改进
+  ref: Process 1
+  mounts:
+  - {control: SOC.MET.03, rel: 交集}
+  - {control: SOC.PRC.05, rel: 交集}
+  - {control: IRE.GOV.01, rel: 交集}
+  - {control: IRE.GOV.04, rel: 交集}
+- id: CAP.PRC.02
+  name: 用例管理与检测有效性
+  ref: Process 4
+  mounts:
+  - {control: SOC.PRC.04, rel: 交集}
+  - {control: SOC.TEC.02, rel: 交集}
+  - {control: SOC.MET.04, rel: 交集}
+- id: CAP.TEC.01
+  name: 监测平台与数据源覆盖
+  ref: Technology 1
+  mounts:
+  - {control: SOC.TEC.01, rel: 交集}
+  - {control: SOC.TEC.06, rel: 交集}
+  - {control: SOC.TEC.07, rel: 交集}
+  - {control: SOC.TEC.08, rel: 交集}
+  - {control: SOC.TEC.09, rel: 交集}
+  - {control: SOC.BNK.01, rel: 交集}
+  - {control: SOC.BNK.02, rel: 交集}
+  - {control: SOC.PWR.01, rel: 交集}
+  - {control: SOC.PWR.02, rel: 交集}
+- id: CAP.TEC.02
+  name: 自动化与编排
+  ref: Technology 4
+  mounts:
+  - {control: SOC.TEC.03, rel: 交集}
+- id: CAP.SVC.01
+  name: 安全监测与告警研判
+  ref: Services 1
+  mounts:
+  - {control: SOC.PRC.01, rel: 交集}
+  - {control: IRE.DET.01, rel: 交集}
+- id: CAP.SVC.02
+  name: 事件管理与通报
+  ref: Services 2
+  mounts:
+  - {control: SOC.PRC.02, rel: 交集}
+  - {control: SOC.BNK.03, rel: 交集}
+  - {control: SOC.PWR.03, rel: 交集}
+  - {control: SOC.PWR.04, rel: 交集}
+  - {control: IRE.RSP.01, rel: 交集}
+  - {control: IRE.RSP.03, rel: 交集}
+  - {control: IRE.RSP.05, rel: 交集}
+  - {control: IRE.BNK.02, rel: 交集}
+  - {control: IRE.BNK.04, rel: 交集}
+  - {control: IRE.PWR.01, rel: 交集}
+  - {control: IRE.RPT.01, rel: 交集}
+  - {control: IRE.RPT.02, rel: 交集}
+  - {control: IRE.RPT.03, rel: 交集}
+  - {control: IRE.BNK.03, rel: 交集}
+  - {control: IRE.PWR.03, rel: 交集}
+  - {control: IRE.GOV.03, rel: 交集}
+- id: CAP.SVC.03
+  name: 事件分析、取证与影响评估
+  ref: Services 3
+  mounts:
+  - {control: IRE.INC.01, rel: 交集}
+  - {control: IRE.INC.02, rel: 交集}
+  - {control: IRE.INC.03, rel: 交集}
+  - {control: IRE.BNK.01, rel: 交集}
+  - {control: IRE.PWR.04, rel: 交集}
+  - {control: IRE.RSP.02, rel: 交集}
+  - {control: IRE.RSP.04, rel: 交集}
+  - {control: IRE.PWR.02, rel: 交集}
+- id: CAP.SVC.04
+  name: 威胁情报运用
+  ref: Services 4
+  mounts:
+  - {control: SOC.PRC.03, rel: 交集}
+- id: CAP.SVC.05
+  name: 威胁狩猎与失陷排查
+  ref: Services 5
+  mounts:
+  - {control: SOC.PRC.06, rel: 交集}
+  - {control: IRE.DET.03, rel: 交集}
+- id: CAP.SVC.06
+  name: 漏洞与暴露管理联动
+  ref: Services 6
+  mounts:
+  - {control: SOC.PRC.07, rel: 交集}
+  - {control: SOC.TEC.04, rel: 交集}
+  - {control: IRE.PRO.02, rel: 交集}
+- id: CAP.SVC.07
+  name: 日志管理与留存
+  ref: Services 7
+  mounts:
+  - {control: SOC.TEC.05, rel: 交集}
+  - {control: IRE.DET.02, rel: 交集}
+- id: CAP.IRE.01
+  name: 防护加固与恢复
+  ref: ""
+  mounts:
+  - {control: IRE.PRO.01, rel: 交集}
+  - {control: IRE.PRO.03, rel: 交集}
+  - {control: IRE.PRO.04, rel: 交集}
+  - {control: IRE.PWR.05, rel: 交集}
+  - {control: IRE.REC.01, rel: 交集}
+  - {control: IRE.REC.02, rel: 交集}
+  - {control: IRE.REC.03, rel: 交集}
+  - {control: IRE.BNK.05, rel: 交集}

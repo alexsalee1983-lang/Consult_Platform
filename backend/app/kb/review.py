@@ -461,8 +461,22 @@ def rebase_review_dates(db: Session) -> list[int]:
 
 # ---- 审核辅助：版本差异、相似条目 ----
 
+EXPIRY_REASON = "到期复核："           # 同 auto_renew.REASON（auto_renew 依赖本模块，这里不反向导入）
+
+
+def expiry_diff(v: KbVersion) -> bool:
+    """到期异常复核卡（总成 6.0 第 5 条、6.7）：现行版本待复查且原因是到期复核，差异视图左上次复审时的版本、右现行版本。"""
+    return (v.recheck_state in ("pending", "failed") and (v.recheck_reason or "").startswith(EXPIRY_REASON)
+            and v.item.current_version_id == v.id)
+
+
 def diff_with_current(db: Session, v: KbVersion, max_lines: int = 200) -> list[str]:
     cur = db.get(KbVersion, v.item.current_version_id) if v.item.current_version_id else None
+    if cur is not None and cur.id == v.id and expiry_diff(v):
+        # auto_renew 到期不改正文：左取上一个版本（上次复审时的版本），右为现行版本
+        cur = db.scalar(select(KbVersion).where(KbVersion.item_id == v.item_id, KbVersion.version < v.version,
+                                                KbVersion.status.in_(("published", "superseded")))
+                        .order_by(KbVersion.version.desc()).limit(1))
     if cur is None or cur.id == v.id:
         return []
     lines = difflib.unified_diff(cur.body.splitlines(), v.body.splitlines(), f"v{cur.version}", f"v{v.version}",

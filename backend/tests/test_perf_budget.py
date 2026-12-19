@@ -8,7 +8,12 @@
 当前 main 上已知超标的接口（我的任务、本周客户会、组合视图等）先按实测上限加余量登记（注释里写目标值），
 #1403、A182 合并后按实测收紧到目标值；预算只许收紧，放宽要在 PR 里说明理由。
 耗时取 3 次里最快的一次（去掉首次缓存预热和 runner 抖动），预热请求不计。
+
+六期 A251（#1608，总成 2.7 第 6 条）：种子扩到约 50 个项目（每项目 64 检查点要点、7 份部门问卷、22 场次、86 条应收），
+另加 test_page_main_p95：页面主接口各跑 20 次取 P95，超过 100ms 即失败；当前已知超标的按实测上限登记在 P95_KNOWN_OVER，
+#1652 已清空，只许收紧。
 """
+import gc
 import os
 import time
 from datetime import timedelta
@@ -21,14 +26,19 @@ from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import Confirmation, KbItem, KbVersion, Project, ProjectMember, User
 from app.models.conversation import Conversation, Message
+from app.models.interview import InterviewSchedule
+from app.models.research import ResearchAsk, ResearchPoint
+from app.models.survey import SurveyPack
 from app.project import configs
 
 from .conftest import create_user, logged_in_client
 
 pytestmark = pytest.mark.skipif(not os.environ.get("PERF_BUDGET"), reason="性能预算只在 PERF_BUDGET=1 时跑（CI perf-budget job）")
 
-# 试用机量级（12-13 走查实测）：34 个项目、250 张确认卡、知识条目 300（九成已发布）、一个对话 777 条消息
-N_PROJECTS, N_CONFIRMATIONS, N_KB, N_MESSAGES = 34, 250, 300, 777
+# 试用机量级（12-13 走查实测）：250 张确认卡、知识条目 300（九成已发布）、一个对话 777 条消息；
+# 项目数按总成 2.7 第 6 条取约 50 个（A251），每项目调研数据量见 _seed_research
+N_PROJECTS, N_CONFIRMATIONS, N_KB, N_MESSAGES = 50, 250, 300, 777
+N_POINTS, N_PACKS, N_SESSIONS, N_ASKS = 64, 7, 22, 86
 CODE = "PERF-P00"
 
 # (接口, 账号, 耗时 ms, 字节 KB, SQL 条数)。账号：lead = 业务负责人 + 知识管理员 + 知识专家（看到的最多），cons = 顾问
@@ -43,7 +53,8 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/my-tasks/meetings", "lead", 1500, 5, 300),   # 实测约 0.6s / 241 条
     ("/api/projects", "lead", 800, 40, 80),
     (f"/api/projects/{CODE}/health", "lead", 300, 2, 40),   # 目标 ≤60ms / ≤15 条
-    ("/api/portfolio", "lead", 2000, 35, 80),             # 目标 ≤400ms / ≤30KB / ≤60 条；实测约 0.9s / 27KB / 62 条
+    # A251：项目 34→50 后组合视图按项目线性变大（本机 SQLite 39KB / 78 条），字节预算 35→50KB
+    ("/api/portfolio", "lead", 400, 50, 30),              # #1652：D1 章节一次取齐后 26 条（原 78 条）
     (f"/api/projects/{CODE}", "lead", *DEFAULT),
     (f"/api/projects/{CODE}/panorama", "lead", 300, 15, 25),
     (f"/api/projects/{CODE}/pm", "lead", 300, 15, 25),
@@ -52,8 +63,18 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/kb/panorama", "lead", 2500, 10, 10),            # 目标 ≤200ms（R4.1 目录缓存后收紧）；实测约 1.4s
     ("/api/kb/health/overview", "lead", 300, 15, 15),
     ("/api/kb/gaps/board", "lead", 500, 15, 15),           # 目标 ≤300ms
-    ("/api/indicators?days=30", "lead", 500, 10, 110),     # 目标 ≤40 条；实测 87 条
+    ("/api/indicators?days=30", "lead", 500, 10, 60),      # 目标 ≤40 条；#1652 产品代号一次取齐后 52 条（原 102 条）
 ]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _prod_ttl():
+    """#1652：按生产口径测。conftest 为单测关掉了配置目录指纹限频（STAMP_TTL=0，每次 glob+stat），这里恢复生产值。"""
+    from app.products import config as product_config
+
+    old, product_config.STAMP_TTL = product_config.STAMP_TTL, 3.0
+    yield
+    product_config.STAMP_TTL = old
 
 
 @pytest.fixture(scope="module")
@@ -69,6 +90,9 @@ def clients():
             db.add(ProjectMember(project_id=p.id, user_id=consultant.id, project_role="member", added_by="perf"))
         db.commit()
         pids = list(db.scalars(select(Project.id).where(Project.code.like("PERF-P%"))))
+        for pid in pids:
+            _seed_research(db, pid)
+        db.commit()
         db.add_all(Confirmation(project_id=pids[i % len(pids)], kind="范围确认", title=f"确认{i}", agent="perf", status="open")
                    for i in range(N_CONFIRMATIONS))
         db.commit()
@@ -97,9 +121,30 @@ def clients():
         db.add_all(Message(conversation_id=c.id, role="assistant", content="答" * 600, kb_refs=refs) for _ in range(N_MESSAGES))
         db.commit()
     out = {"lead": logged_in_client(app, lead), "cons": logged_in_client(app, cons)}
+    # #1652：按生产口径测。生产进程在 lifespan 启动后冻结 GC（app/main.py），此后堆里只有长寿对象；
+    # 本模块是先起应用再造上千条种子，造数据留下的测试对象不在生产进程里，不冻结的话第 2 代回收反复扫它们，
+    # P95 被尖刺拉高（CI 实测 kb/panorama 最快 43ms、P95 104ms）。造完数据后冻结一次，退出时 lifespan 会解冻。
+    gc.collect()
+    gc.freeze()
     yield out
     for c in out.values():
         c.__exit__(None, None, None)
+
+
+def _seed_research(db, pid: int) -> None:
+    """每项目 64 检查点要点、7 份部门问卷、22 场次、86 条应收（虚拟数据，不含任何客户信息）。"""
+    db.add_all(ResearchPoint(project_id=pid, code=f"I-{i // 8:02d}-{i % 8:02d}", statement=f"制度已发布第{i}条",
+                             checkpoint=f"CP-{i:03d}", dept=f"部门{i % 7}", evidence_state=("said", "evidenced", "verified")[i % 3],
+                             status="confirmed" if i % 2 else "draft") for i in range(N_POINTS))
+    db.add_all(SurveyPack(project_id=pid, code=f"P-{i + 1:02d}", pack_hash=f"{i:064x}", tier="standard",
+                          qids=[f"SOC-PERF-{q:03d}" for q in range(1, 31)], created_by="perf") for i in range(N_PACKS))
+    sessions = [{"id": i + 1, "title": f"场次{i + 1}", "dept": f"部门{i % 7}", "role": f"岗位{i % 7}",
+                 "day": i // 6 + 1, "slot": i % 6}
+                for i in range(N_SESSIONS)]
+    db.add(InterviewSchedule(project_id=pid, auto=sessions, sessions=sessions, status="confirmed"))
+    db.add_all(ResearchAsk(project_id=pid, code=f"Z-{i + 1:02d}", checkpoint=f"CP-{i % N_POINTS:03d}", dept=f"部门{i % 7}",
+                           kind="evidence", text=f"请提供第{i}项材料", origin="matrix",
+                           status="closed" if i % 3 == 0 else "open") for i in range(N_ASKS))
 
 
 REPORT: list[str] = []
@@ -131,3 +176,47 @@ def test_first_screen_budget(clients, count_sql, path, who, ms, kb, sql):
         + [f"SQL {n} 条 > {sql} 条"] * (n > sql)
     REPORT.append(f"| `{path}` | {who} | {took:.0f}（{ms}） | {size / 1024:.1f}（{kb}） | {n}（{sql}） | {'超出' if over else '通过'} |")
     assert not over, f"{path}（{who}）超出性能预算：{'；'.join(over)}"
+
+
+# 六期 A251（#1608，总成 2.7 第 6 条）：页面主接口服务端 P95 ≤100ms。跑 20 次取 P95（第 19 快的一次），预热不计。
+P95_MS, P95_RUNS = 100, 20
+R = f"/api/projects/{CODE}/research"
+PAGE_MAIN: list[tuple[str, str]] = [
+    ("/api/auth/me", "lead"),
+    ("/api/my-tasks", "cons"),
+    ("/api/my-tasks", "lead"),
+    ("/api/projects", "lead"),
+    ("/api/portfolio", "lead"),
+    (f"/api/projects/{CODE}", "lead"),
+    (f"/api/projects/{CODE}/panorama", "lead"),
+    (f"/api/projects/{CODE}/health", "lead"),
+    (f"/api/projects/{CODE}/pm", "lead"),
+    (f"{R}/sessions", "lead"),
+    (f"{R}/points", "lead"),
+    (f"{R}/matrix", "lead"),
+    (f"{R}/asks", "lead"),
+    (f"{R}/daily", "lead"),
+    (f"/api/projects/{CODE}/survey/packs", "lead"),
+    ("/api/kb/panorama", "lead"),
+    ("/api/kb/health/overview", "lead"),
+    ("/api/indicators?days=30", "lead"),
+]
+# 已知超标登记（只许收紧）。#1652 清空：GC 冻结（第 2 代回收尖刺 170～270ms）、组合视图 D1 章节一次取齐（78 → 26 条 SQL）、
+# 对账需求与规则按配置指纹复用后，五个接口都回到 100ms 以内；以后新增超标须在 PR 里说明理由
+P95_KNOWN_OVER: dict[tuple[str, str], int] = {}
+
+
+@pytest.mark.parametrize(("path", "who"), PAGE_MAIN, ids=[f"{w}:{p}" for p, w in PAGE_MAIN])
+def test_page_main_p95(clients, path, who):
+    c = clients[who]
+    assert c.get(path).status_code == 200   # 预热
+    times = []
+    for _ in range(P95_RUNS):
+        t = time.perf_counter()
+        r = c.get(path)
+        times.append((time.perf_counter() - t) * 1000)
+        assert r.status_code == 200, r.text[:200]
+    p95 = sorted(times)[int(P95_RUNS * 0.95) - 1]
+    limit = P95_KNOWN_OVER.get((path, who), P95_MS)
+    REPORT.append(f"| `{path}` P95 | {who} | {p95:.0f}（{limit}，目标 {P95_MS}） | - | - | {'超出' if p95 > limit else '通过'} |")
+    assert p95 <= limit, f"{path}（{who}）页面主接口 P95 {p95:.0f}ms > {limit}ms（总成 2.7：目标 ≤{P95_MS}ms）"

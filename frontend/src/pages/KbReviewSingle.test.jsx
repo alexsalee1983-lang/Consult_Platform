@@ -84,3 +84,15 @@ test("不带 version 仍是知识管理员看例外的列表页", async () => {
   await flush();
   expect(c.querySelector("[role=tablist]")).not.toBeNull();
 });
+
+// #1586 总成 6.7：到期异常复核卡——差异视图左上次复审时的版本、右现行版本 + 本周期信号
+test("到期异常复核卡用差异视图：左上次复审时的版本，右现行版本 + 本周期信号", async () => {
+  stub.kbVersion = async () => ({ ...V, status: "published", version: 2, recheck_state: "pending", expiry_diff: true,
+    recheck_reason: "到期复核：签字改动 2 处（删引用 1、改写 1），顾问反馈“过时 / 不对” 0 条；需人工复核",
+    diff: ["--- v1", "+++ v2", "@@ -1,2 +1,2 @@", " 第一行", "-第二行", "+第二行改过"] });
+  const c = await render("/kb/review?version=7&tab=recheck");
+  await flush();
+  const labels = [...c.querySelectorAll("[aria-label]")].map((x) => x.getAttribute("aria-label"));
+  expect(labels).toEqual(expect.arrayContaining(["上次复审时的版本", "现行版本 + 本周期信号"]));
+  expect(c.textContent).toContain("到期复核：签字改动 2 处");
+});

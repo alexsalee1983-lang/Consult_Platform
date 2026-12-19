@@ -9,7 +9,7 @@ import KbPoison from "./KbPoison.jsx";
 import { onEnter, PageHeader } from "../components/kit.jsx";
 import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
-  dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
+  dueText, eventPayload, impactHref, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
 } from "../qualityIncidents.js";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { delivTo } from "../cockpit/navTree.js";
@@ -229,8 +229,8 @@ function Detail({ id, onChanged }) {
         <div className="sub">影响面</div>
         {d.impact?.length ? d.impact.map((x) => (
           <Link key={`${x.project}/${x.deliverable}`} className="mono mr-3"
-            to={delivTo(x.project, x.deliverable)}>
-            {x.project} · {delivName(x.deliverable)}
+            to={impactHref(d.category, delivTo(x.project, x.deliverable))}>
+            {x.project} · {delivName(x.deliverable)}{d.category === "repealed_basis" && " · 看勘误卡"}
           </Link>
         )) : <span className="sub">没有查到受影响的交付件</span>}
       </div>

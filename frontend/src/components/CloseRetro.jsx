@@ -1,11 +1,12 @@
 // 六期 #1230（54-v4 收尾 › 复盘与沉淀）；issue 1334 按底稿 f-retro 改：① 计划 vs 实际（数字卡）+ ③ 客户回访逐项评分，
-// 不再画人日累积线和 5 维雷达（底稿没有）。回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），
+// issue 1531（A231，v7 p59-wrapup）起图另放 RetroCharts：计划与实际对比线、改动率趋势、回访雷达（4 个评分项）。回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），
 // 交付总监电话回访后登记，只记评分与固定要点，不记客户原文。
 // issue 1339：补 ② 三问 + 团队补充、⑤ 后续机会；④ 沉淀候选（原 Retro.jsx）并入本页，布局按底稿 ① / ②③⑤ 两栏 / ④。
 import { useState } from "react";
 import { api } from "../api.js";
 import { EmptyState } from "./kit.jsx";
 import RetroCandidates from "./RetroCandidates.jsx";
+import RetroCharts from "./RetroCharts.jsx";
 import { Opportunities, RetroAnswers } from "./RetroAnswers.jsx";
 
 const pct = (r) => `${Math.round(r * 100)}%`;
@@ -137,6 +138,7 @@ export default function CloseRetro({ code, summary, revisit, retro, isManager, o
   return (
     <>
       <PlanActual s={summary} />
+      <RetroCharts summary={summary} revisit={revisit} />
       <div className="ck2 mt8">
         <RetroAnswers code={code} onLoaded={(a) => setHasAnswers(a.started)} />
         <div className="col g6 mw0">

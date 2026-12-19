@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import utcnow
 from ..models import ClientPreread, ClientProfile, ClientSideTask, InterviewSchedule, Project, User
+from ..services import rule_set
 from .plan_mandays import PlanError, _guard, _need_manager, monday
 
 KINDS = {"material": "资料补交", "confirm": "待确认", "sign": "关口签字", "review": "会后确认", "logistics": "会务",
@@ -161,7 +162,7 @@ def view(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
                           "items": [{"id": x["id"], "label": x["label"], "hours": x["hours"], "kind": x["kind"],
                                      "movable": x["movable"]} for x in xs]})
         rows.append({"dept": dept, "cells": cells, "over": any(c["over"] for c in cells)})
-    return {"limit": limit, "kinds": KINDS, "note_hours": NOTE,
+    return {"limit": limit, "daily_max": int(rule_set.delivery_value(rule_set.ONSITE_DAILY_MAX_KEY, db)), "kinds": KINDS, "note_hours": NOTE,
             "depts": {"weeks": [w.isoformat() for w in weeks], "this_week": monday(today).isoformat(), "rows": rows},
             "suggestions": _suggest(items, limit, today), "prereads": _prereads(db, p, meetings, grid, today)}
 

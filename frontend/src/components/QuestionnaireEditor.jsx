@@ -171,7 +171,7 @@ export default function QuestionnaireEditor({ code }) {
         {cur.rows.map((r, i) => (
           <li key={r.id} className={`qe-row${drag === i ? " drag" : ""}`} draggable={!r.draft}
             onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i)}>
-            <button type="button" className="qe-hd" title="拖动排序（Alt+↑/↓）" aria-label={`排序 ${r.code}`} onKeyDown={onKey(i)}>⋮⋮</button>
+            <span role="button" tabIndex={0} className="qe-hd" title="拖动排序（Alt+↑/↓）" aria-label={`排序 ${r.code}`} onKeyDown={onKey(i)}>⋮⋮</span>
             <div className="qe-body">
               {edit === r.id ? <RowEdit row={r} onSave={(b) => save(r, b)} onCancel={() => setEdit(null)} /> : (
                 <button type="button" className="tbl-btn" disabled={r.draft} onClick={() => setEdit(r.id)}>

@@ -202,6 +202,19 @@ def approval_tasks() -> list[dict[str, Any]]:
             and (not _needs_expert(v) or v.get("expert_by"))]
 
 
+def layout_tasks() -> list[dict[str, Any]]:
+    """#1586 总成 6.10、附录 A12：知识管理员已审、含版式变更或为签级模板、还没有专家认可的版本，给知识专家出“版式认可”卡，
+    直达卡内差异视图。作者（上传人、审核人）不能自审，由调用方滤掉本人。只给版本号，不带修订说明。"""
+    if not storage.enabled():
+        return []
+    return [{"kind": "template_layout", "ref_id": v["id"],
+             "title": f"公司模板 {_out(v)['kind_name'] if _kind(v) != 'word' else ''}{v['label']} 版式变更待认可",
+             "link": f"/kb/card/layout?ref={v['id']}", "uploaded_at": v.get("uploaded_at"),
+             "authors": {v["uploaded_by"], v.get("reviewed_by") or ""} - {""}}
+            for v in _index() if v["status"] == PENDING and _stage(v) == REVIEWED and _needs_expert(v)
+            and not v.get("expert_by")]
+
+
 def _find(items: list[dict[str, Any]], vid: int) -> dict[str, Any]:
     v = next((x for x in items if x["id"] == vid), None)
     if v is None:
@@ -402,6 +415,10 @@ def expert_ack(db: Session, user: User, vid: int) -> dict[str, Any]:
         raise TemplateError(409, "该版本已处理")
     if not _needs_expert(v):
         raise TemplateError(409, "这一版没有版式变更，不需要专家认可")
+    if _stage(v) != REVIEWED:      # 总成 6.10：前一环（知识管理员审）已过才认可
+        raise TemplateError(409, "知识管理员审过后才能认可版式")
+    if user.username in {v["uploaded_by"], v.get("reviewed_by")}:
+        raise TemplateError(403, "作者不能自审，请由另一位知识专家认可")
     v.update(expert_by=user.username, expert_at=utcnow().isoformat())
     _save_index(items)
     audit.record(db, actor=user.username, action=action, result="allowed", version=vid)

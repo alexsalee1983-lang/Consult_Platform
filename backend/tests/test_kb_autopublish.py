@@ -245,6 +245,33 @@ def test_supersede_pending(tmp_path):
         assert [o.skip_published for o in twice] == [3, 2, 3] and twice[1].skip_human == 1
 
 
+def test_supersede_pending_existing_platform_review(tmp_path):
+    """#1615：在审旧版已有平台核验意见（platform/platform）时作废不撞唯一约束，改写该意见为作废。"""
+    from app.models import KbReview
+
+    op, _ = _users()
+    law = LAW.replace("运营者应当建立管理制度", "监管机构应当发布实施细则")
+    manifest, src, titles = _batch(tmp_path, [("a.txt", law, {"url": ""})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+        old = _versions(db, titles["a.txt"])
+        for v in old:
+            if db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == autopublish.PLATFORM,
+                                                KbReview.review_role == autopublish.PLATFORM)) is None:
+                db.add(KbReview(version_id=v.id, reviewer=autopublish.PLATFORM, review_role=autopublish.PLATFORM,
+                                decision="approve", comment="平台核验"))
+        db.commit()
+        _remanifest(manifest, titles, "https://www.example.gov.cn/2")
+        done = autopublish.supersede_pending(db, db.merge(op), manifest, src, apply=True)
+        assert done[0].superseded == 3
+        for v in _versions(db, titles["a.txt"]):
+            assert v.status == "rejected"
+            rows = list(db.scalars(select(KbReview).where(KbReview.version_id == v.id,
+                                                          KbReview.reviewer == autopublish.PLATFORM,
+                                                          KbReview.review_role == autopublish.PLATFORM)))
+            assert len(rows) == 1 and rows[0].decision == "reject" and rows[0].comment == autopublish.SUPERSEDE_REASON
+
+
 def test_supersede_pending_cli(tmp_path, capsys):
     """四期 A46：命令行默认 dry-run 不改库；--yes 作废后接着按新清单重跑；缺文件、切不出条文的按来源列出原因。"""
     from app import cli

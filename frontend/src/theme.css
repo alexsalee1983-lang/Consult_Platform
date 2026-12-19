@@ -424,6 +424,13 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .nh2 { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); margin: 0 0 10px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s1); font-size: var(--fs-5); }
 .nh2 .nhs { font-weight: var(--fw-b); }
 .nh2.st-blocked .nhs { color: var(--tx3); } .nh2.st-drafting .nhs, .nh2.st-client .nhs { color: var(--cyan); } .nh2.st-review .nhs { color: var(--amber); } .nh2.st-done .nhs { color: var(--ok); }
+/* 六期 A247（总成 2.10 第二层）：待你处理（N）——琥珀左边框卡片；无事可做时一行下一步 */
+.ptodo { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.ptodo .pth { font-size: var(--fs-5); color: var(--tx2); font-weight: var(--fw-m); }
+.ptc { display: flex; align-items: center; gap: 10px; padding: var(--sp-2) var(--sp-3); background: var(--s1); border: 1px solid var(--ln); border-left: 3px solid var(--amber); border-radius: var(--r-1); font-size: var(--fs-5); }
+.ptc .ptt { flex: 1; color: var(--tx); }
+.ptc .pdue { color: var(--tx3); white-space: nowrap; } .ptc .pdue.late { color: var(--crim); }
+.ptodo.empty { display: block; padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--ln2); border-radius: var(--r-1); color: var(--tx3); font-size: var(--fs-5); }
 .nh2 .due { margin-left: auto; color: var(--tx3); font-size: var(--fs-6); }
 .nh2 .need { display: inline-flex; gap: var(--sp-1); flex-wrap: wrap; }
 .nh2 .stale { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--amber); }
@@ -655,8 +662,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 
 /* 六期 A138 缺口与补齐页 */
 .svg-fluid { width: 100%; height: auto; margin-top: var(--sp-2); }
-.gap-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--sp-3); margin: var(--sp-3) 0; }
-@media (max-width: 760px) { .gap-split { grid-template-columns: minmax(0, 1fr); } }
+/* 总成 2.5 图表三档（12-17 上调）：主图 240～280px、详情图 300～400px，随卡宽伸缩；小卡 128px 在 charts.jsx CHART_H */
+.ch-main { display: block; width: 100%; height: clamp(240px, 24vw, 280px); margin-top: var(--sp-2); }
+.ch-detail { display: block; width: 100%; height: clamp(300px, 32vw, 400px); margin-top: var(--sp-2); }
 .my8 { margin: var(--sp-2) 0; }
 .ml10 { margin-left: 10px; }
 .break-all { word-break: break-all; }
@@ -944,3 +952,18 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .mx-way { display: block; color: var(--tx); letter-spacing: .1em; }
 .mx-warn { color: var(--crim); }
 .mx-why { width: 100%; min-height: 48px; margin: var(--sp-1) 0; background: var(--s2); color: var(--tx); border: 1px solid var(--ln2); border-radius: var(--r-1); font: inherit; font-size: var(--fs-5); }
+/* A242 调研准备 › 发放：流水线折行（窄屏三渠道整块换行）、部门卡 */
+.dist-pipe { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-2); }
+.dist-ch { display: flex; flex-direction: column; gap: var(--sp-1); flex: 2 1 260px; min-width: 0; }
+.dist-st { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; padding: var(--sp-2) var(--sp-3); background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-1); }
+.dist-st.end { border-color: var(--ok); }
+.dist-ar { align-self: center; color: var(--tx2); }
+.dist-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-2); }
+/* 六期 A250 长列表虚拟化（speed.js useVirtual）：容器限高自身滚动，上下占位行撑出滚动高度 */
+[data-vbox] { max-height: var(--vbox); overflow-y: auto; }
+.vpad { height: var(--vpad); padding: 0; border: 0; }
+/* 六期 A252/A253（总成 2.5 图表三档 · 主图行）：主图 + 信息卡（或两张主图）同排，拉伸等高、顶部对齐；主图高见上方 .ch-main（240～280px 随卡宽），信息卡不定高。窄屏上下排 */
+.ch-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: stretch; margin: var(--sp-3) 0; }
+.ch-pair > * { min-width: 0; }
+.ch-pair.c-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+@media (max-width: 900px) { .ch-pair, .ch-pair.c-3-2 { grid-template-columns: minmax(0, 1fr); } }

@@ -8,6 +8,10 @@ import { Chip, EMPTY_META, fmtDate, MetaForm, useKbMeta, VERSION_STATUS } from "
 import ManualDownload from "../components/ManualDownload.jsx";
 import SourceConfirm from "../components/SourceConfirm.jsx";
 import KbFlags from "../components/KbFlags.jsx";
+import DiffView from "../components/KbDiffView.jsx";
+
+// 总成 6.0 第 5 条、6.7：到期异常复核卡的差异视图——左上次复审时的版本，右现行版本 + 本周期信号
+const EXPIRY_LABELS = { oldLabel: "上次复审时的版本", newLabel: "现行版本 + 本周期信号" };
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import { useDoneBack } from "../components/FromBack.jsx";
@@ -20,10 +24,10 @@ const TABS = [
 const ROLE_LABEL = { content: "内容", compliance: "合规", platform: "平台核验", sample: "抽检", agent: "知识审核 Agent", sample_agent: "Agent 抽检" };
 const DECISION = { approve: ["c-g", "采纳"], reject: ["c-r", "退回"], flag: ["c-a", "存疑"] };
 const AUTO_LABEL = { platform: "平台核验发布", agent: "Agent 审核后发布" };
-const CHECK_LABEL = { faithful: "忠于原文", no_addition: "不添加要求", citation_fit: "引用对得上", boundary: "资质边界",
+export const CHECK_LABEL = { faithful: "忠于原文", no_addition: "不添加要求", citation_fit: "引用对得上", boundary: "资质边界",
   confidential: "无客户与机密信息", no_conflict: "不重复、不冲突", applicability: "适用条件清楚" };
 
-function Findings({ f }) {
+export function Findings({ f }) {
   const failed = Object.entries(f.checks || {}).filter(([, c]) => !c.pass);
   if (!failed.length && !(f.issues || []).length) return null;
   return (
@@ -66,24 +70,6 @@ export function SampleActions({ v, onDone }) {
       </div>
       {error && <div className="err" role="alert">{error}</div>}
     </div>
-  );
-}
-
-function Diff({ lines }) {
-  const body = lines.filter((l) => !l.startsWith("---") && !l.startsWith("+++"));
-  const plus = body.filter((l) => l.startsWith("+")).length;
-  const minus = body.filter((l) => l.startsWith("-")).length;
-  return (
-    <section className="diff" aria-label="版本差异">
-      <div className="sb diff-h"><span className="cap">与现行版本的差异</span><span className="sub">+{plus} −{minus}</span></div>
-      <div className="mono diff-b">
-        {body.map((l, i) => (
-          <div key={i} className={l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : "ctx"}>
-            {l.startsWith("@@") ? "· · ·" : l}
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -390,7 +376,8 @@ export default function KbReview() {
       <div className="pad g14">
         {v.summary && <p className="vh-p">{v.summary}</p>}
         {v.change_note && <div className="sub">修订说明：{v.change_note}</div>}
-        {v.diff.length > 0 && <Diff lines={v.diff} />}
+        {v.diff.length > 0 && <DiffView lines={v.diff} {...(v.expiry_diff ? EXPIRY_LABELS : {})} />}
+        {v.expiry_diff && v.diff.length === 0 && <div className="sub">上次复审以来正文未改，按上方本周期信号复核</div>}
         <details open={v.diff.length === 0}>
           <summary className="cap ptr">正文</summary>
           <div className="preview pre">{v.body}</div>

@@ -13,6 +13,7 @@ export function sectionMark(view, seq) {
     chip,
     title: chip ? (s.status === "blocked" ? "必填或依据槽位缺，质量评审会出阻断，补齐知识或由项目经理写理由驳回" : "有槽位只达勉强，评审只提示不阻断") + (slots.length ? `：${slots.join("；")}` : "") : "",
     weakRefs: s.weak_refs || [],
+    updated: Boolean(s.kb_updated),   // 总成 6.8 A3：写正文时不能写 / 勉强，现在可写 →“知识有更新 · 重写本章”
   };
 }
 

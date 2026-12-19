@@ -1,0 +1,523 @@
+// 六期 v3.5 5.15（issue 1587）：现场调研三条界面——场次两段 + 收尾、取证矩阵、今日收工确认、今日进度摘要。
+// 依据：总成 v3.5 5.15.1～5.15.6、附录 F.2～F.4 与 F.10（AC-p59-onsite-*），演示 v10 p59-onsite。
+// 数据只取后端 /research/*（#1585）；挂点、要点整理由后端经网关排队，本页不调模型。审计、权限、收尾只给主问都由后端判。
+// 严格保护项目后端不收速记文字：输入框只记标签与检查点。
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { api } from "../api.js";
+import { LoadFail, Loading } from "./common.jsx";
+import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
+import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
+import { CARD_KEYS, CELL_LOOK, KIND_BADGE, NOTE_TAGS, ROW_TONE, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
+  hotkeyTag, pointSessionHref, segmentsOf } from "../research.js";
+
+const base = (code) => `/project/${encodeURIComponent(code)}`;
+const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+
+function useLoad(fn, deps) {
+  const [d, setD] = useState(null), [err, setErr] = useState("");
+  const load = useCallback(() => {
+    setErr("");
+    return Promise.resolve().then(fn).then(setD).catch((e) => setErr(e?.message || "加载失败"));
+  }, deps);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
+  return [d, err, load];
+}
+
+// ---------- 格子图形：五态加形状（--ln2 空格、--cyan 空心圈 / 实心圈、--ok 勾、--crim 叉），待确认加虚线框 ----------
+export function CellGlyph({ state, pending, manual, size = 16 }) {
+  const lk = CELL_LOOK[state] || CELL_LOOK.none, c = size / 2;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={lk.name + (pending ? "（含待确认）" : "") + (manual ? "（人改）" : "")}
+      data-state={state}>
+      {pending && <rect x="0.5" y="0.5" width={size - 1} height={size - 1} fill="none" stroke="var(--tx3)" strokeDasharray="2 2" />}
+      {manual && <rect x="0.5" y="0.5" width={size - 1} height={size - 1} fill="none" stroke="var(--amber)" />}
+      {lk.shape === "empty" && <rect x="3" y="3" width={size - 6} height={size - 6} fill="none" stroke={lk.color} />}
+      {lk.shape === "ring" && <circle cx={c} cy={c} r={c - 4} fill="none" stroke={lk.color} strokeWidth="1.6" />}
+      {lk.shape === "disc" && <circle cx={c} cy={c} r={c - 4} fill={lk.color} />}
+      {lk.shape === "check" && <path d={`M4 ${c} L${c - 1} ${size - 4} L${size - 3} 4`} fill="none" stroke={lk.color} strokeWidth="2" />}
+      {lk.shape === "cross" && <path d={`M4 4 L${size - 4} ${size - 4} M${size - 4} 4 L4 ${size - 4}`} stroke={lk.color} strokeWidth="2" />}
+    </svg>
+  );
+}
+
+// ---------- 总览主图：取证矩阵 ----------
+function CountsBar({ counts, filter, onFilter }) {
+  const keys = Object.keys(CELL_LOOK), total = keys.reduce((s, k) => s + (counts[k] || 0), 0) || 1;
+  let x = 0;
+  return (
+    <div className="row mt8" aria-label="五态计数条">
+      <svg width="240" height="10" viewBox="0 0 240 10" aria-hidden="true">
+        {keys.map((k) => { const w = (counts[k] || 0) / total * 240, r = <rect key={k} x={x} y="0" width={w} height="10" fill={CELL_LOOK[k].color} />; x += w; return r; })}
+      </svg>
+      {keys.map((k) => (
+        <button key={k} type="button" className={"u-btn sm" + (filter === k ? " pri" : "")} aria-pressed={filter === k}
+          onClick={() => onFilter(filter === k ? "" : k)}>
+          <CellGlyph state={k} size={12} /> {CELL_LOOK[k].name} {counts[k] || 0}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function CoverageBar({ cov, onUnmet }) {
+  const g = coverageGate(cov);
+  if (!g) return null;
+  return (
+    <div className="row mt8" aria-label="覆盖率条">
+      <span className="sub">已证实 {cov.verified} / {cov.total} 行 · {g.pct}%</span>
+      <svg width="240" height="12" viewBox="0 0 240 12" role="img" aria-label={`覆盖率 ${g.pct}%，关口 ${g.line}%`}>
+        <rect x="0" y="3" width="240" height="6" fill="var(--s3)" />
+        <rect x="0" y="3" width={Math.min(100, g.pct) * 2.4} height="6" fill={g.met ? "var(--ok)" : "var(--amber)"} />
+        <line x1={g.line * 2.4} x2={g.line * 2.4} y1="0" y2="12" stroke="var(--tx)" strokeWidth="1.5" />
+      </svg>
+      <span className="sub">关口 {g.line}%{g.untouched ? ` · 未取证 ${g.untouched} 行` : ""}</span>
+      {g.met ? <StatusChip tone="ok">取证覆盖率已满足</StatusChip>
+        : <><StatusChip tone="warn">取证覆盖率未满足</StatusChip><button type="button" className="u-btn sm" onClick={onUnmet}>去处理 →</button></>}
+    </div>
+  );
+}
+
+function CellDrawer({ code, cell, asks, onClose, onChange }) {
+  const [d, err, load] = useLoad(() => api.research.cell(code, cell.checkpoint, cell.source), [code, cell.checkpoint, cell.source]);
+  const [msg, setMsg] = useState("");
+  const mine = (asks || []).filter((a) => a.checkpoint === cell.checkpoint);
+  const set = async (state) => {
+    setMsg("");
+    try { await api.research.setCell(code, { checkpoint: cell.checkpoint, source: cell.source, state }); await load(); onChange(); }
+    catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
+  };
+  return (
+    <Drawer title={`取证矩阵 · ${cell.checkpoint} × ${cell.name}`} onClose={onClose}>
+      <div className="row"><CellGlyph state={cell.state} pending={cell.pending} manual={cell.manual} /> {CELL_LOOK[cell.state]?.name}</div>
+      {err && <LoadFail what="格子来源" onRetry={load} />}
+      {!d && !err && <Loading inline />}
+      {d && (d.refs.length
+        ? <ul className="lst" aria-label="全部来源">{d.refs.map((r) => <li key={r.ref}><span className="mono">{r.ref}</span> {r.kind}{r.result ? ` · ${r.result}` : ""}{r.status ? ` · ${r.status}` : ""}</li>)}</ul>
+        : <div className="sub">该来源对这个检查点还没有任何记录。</div>)}
+      {(cell.state === "none" || cell.state === "conflict") && (
+        <section aria-label="生成的追问">
+          <h3 className="h3">追问（程序按缺口自动生成，派到下一场）</h3>
+          {mine.length
+            ? <ul className="lst">{mine.map((a) => <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.dept || "—"} · {a.written ? "书面追问表" : "下一场会前"}</li>)}</ul>
+            : <div className="sub">矩阵变化时程序重算；还没生成的会在下一次重算时派到该部门下一场，没有后续场次进书面追问表。</div>}
+        </section>
+      )}
+      <section aria-label="改格子状态">
+        <h3 className="h3">改状态（人改高亮，可恢复）</h3>
+        <div className="row">
+          {Object.keys(CELL_LOOK).map((k) => <button key={k} type="button" className="u-btn sm" onClick={() => set(k)}>{CELL_LOOK[k].name}</button>)}
+          {d?.manual && <button type="button" className="u-btn sm" onClick={() => set(null)}>恢复程序判定</button>}
+        </div>
+        {msg && <div className="sub" role="alert">{msg}</div>}
+      </section>
+    </Drawer>
+  );
+}
+
+export function EvidenceMatrix({ code }) {
+  const [d, err, load] = useLoad(() => api.research.matrix(code), [code]);
+  const [asks, , loadAsks] = useLoad(() => api.research.asks(code).then((r) => r.asks), [code]);
+  const [filter, setFilter] = useState(""), [open, setOpen] = useState(false), [fold, setFold] = useState({}), [cell, setCell] = useState(null);
+  if (err) return <LoadFail what="取证矩阵" onRetry={load} />;
+  if (!d) return <Loading what="取证矩阵" />;
+  if (!d.rows.length) return <EmptyState title="还没有检查点进入取证矩阵">先在 调研准备 定好调研范围，开第一场访谈或收回问卷后这里按检查点 × 来源出格子。</EmptyState>;
+  const v = collapseInterview(d.columns, d.rows, open);
+  const rows = filterRows(v.rows, filter);
+  const groups = [];
+  for (const r of rows) {
+    const g = domainOf(r.checkpoint), last = groups[groups.length - 1];
+    if (last?.g === g) last.rows.push(r); else groups.push({ g, rows: [r] });
+  }
+  const name = (key) => d.columns.find((c) => c.key === key)?.name || v.columns.find((c) => c.key === key)?.name || key;
+  return (
+    <section className="pnl pad" aria-label="取证矩阵">
+      <div className="row"><h2 className="h2">取证矩阵</h2><span className="sub">{d.rows.length} 个检查点 × 来源 · 点格子看来源，未取证 / 矛盾的追问自动派到下一场</span></div>
+      <CountsBar counts={d.counts} filter={filter} onFilter={setFilter} />
+      <CoverageBar cov={d.coverage} onUnmet={() => setFilter("unmet")} />
+      {filter && <div className="row mt8"><span className="sub">{filter === "unmet" ? "只看未达行" : `只看含“${CELL_LOOK[filter].name}”的行`} · {rows.length} 行</span>
+        <button type="button" className="u-btn sm" onClick={() => setFilter("")}>清除筛选</button></div>}
+      {!rows.length ? <div className="sub mt8">没有符合条件的检查点 · 清除筛选</div> : (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>检查点</th>{v.columns.map((c) => (
+              <th key={c.key}>{c.group === "interview" && (v.folded || open) && d.columns.filter((x) => x.group === "interview").length > 5
+                ? <button type="button" className="btn-plain" onClick={() => setOpen(!open)} title={v.folded ? "展开各部门" : "折叠为一列"}>{c.name}{v.folded ? " ▸" : ""}</button>
+                : c.name}</th>))}<th>行状态</th></tr></thead>
+            <tbody>
+              {groups.map(({ g, rows: rs }) => [
+                <tr key={`g-${g}`}><td colSpan={v.columns.length + 2}>
+                  <button type="button" className="btn-plain" aria-expanded={!fold[g]} onClick={() => setFold({ ...fold, [g]: !fold[g] })}>{fold[g] ? "▸" : "▾"} {g}</button>
+                  <span className="sub"> {rs.length} 个检查点</span></td></tr>,
+                ...(fold[g] ? [] : rs.map((r) => (
+                  <tr key={r.checkpoint}>
+                    <td className="mono">{r.checkpoint}{r.open_asks ? <span className="sub"> · 待追问 {r.open_asks}</span> : null}{r.waived ? <span className="sub"> · 已放弃 / 转后补</span> : null}</td>
+                    {r.cells.map((c) => (
+                      <td key={c.source}>
+                        {c.folded
+                          ? <button type="button" className="btn-plain" title="展开访谈各部门" onClick={() => setOpen(true)}><CellGlyph state={c.state} pending={c.pending} /></button>
+                          : <button type="button" className="btn-plain" title={`${r.checkpoint} × ${name(c.source)}：${CELL_LOOK[c.state]?.name}`}
+                            onClick={() => setCell({ ...c, checkpoint: r.checkpoint, name: name(c.source) })}>
+                            <CellGlyph state={c.state} pending={c.pending} manual={c.manual} /></button>}
+                      </td>))}
+                    <td><StatusChip tone={ROW_TONE[r.state]}>{r.state_name}</StatusChip></td>
+                  </tr>))),
+              ])}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="row mt8 sub" aria-label="图例">{Object.keys(CELL_LOOK).map((k) => <span key={k} className="row"><CellGlyph state={k} size={12} />{CELL_LOOK[k].name}</span>)}<span>虚线框 = 含待确认要点（关口只算已确认）</span></div>
+      {cell && <CellDrawer code={code} cell={cell} asks={asks} onClose={() => setCell(null)} onChange={() => { load(); loadAsks(); }} />}
+    </section>
+  );
+}
+
+// ---------- 总览右侧：今日进度摘要（程序出，不调模型、不审、不外发） ----------
+export function DailySummaryCard({ code }) {
+  const [d, err, load] = useLoad(() => api.research.daily(code), [code]);
+  const [copied, setCopied] = useState(false);
+  if (err) return <LoadFail what="今日进度摘要" onRetry={load} />;
+  if (!d) return <Loading what="今日进度摘要" />;
+  const copy = async () => { try { await navigator.clipboard.writeText(d.text); setCopied(true); } catch { setCopied(false); } };
+  return (
+    <section className="pnl pad" aria-label="今日进度摘要">
+      <div className="row"><h2 className="h2">今日进度摘要</h2><span className="sub">{d.day}</span></div>
+      <ul className="lst">
+        <li>场次 {d.sessions} 场</li>
+        <li>要点 认 {d.points.confirmed} / 改 {d.points.edited} / 删 {d.points.deleted}</li>
+        <li>已证实 {d.verified} / {d.total} 行 · 矛盾 {d.conflicts} 行 · 未取证 {d.untouched} 行</li>
+        <li>新追问 {d.new_asks} · 新应收 {d.new_receivables}</li>
+        <li>下一调研日 {d.next_day || "无"}{d.next_day ? ` · ${d.next_sessions} 场` : ""}</li>
+      </ul>
+      <div className="row"><button type="button" className="u-btn sm" onClick={copy}>复制</button>{copied && <span className="sub" role="status">已复制</span>}</div>
+    </section>
+  );
+}
+
+// ---------- 今日收工确认：按检查点分组，认 / 改 / 删，全部认（只含高把握），矛盾并排 ----------
+export function DayConfirm({ code, session, onChange }) {
+  const [d, err, load] = useLoad(() => api.research.points(code, session, "draft"), [code, session]);
+  const [edit, setEdit] = useState(null), [text, setText] = useState(""), [reason, setReason] = useState(""), [msg, setMsg] = useState("");
+  const run = useCallback(async (fn) => {
+    setMsg("");
+    try { await fn(); await load(); onChange?.(); } catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
+  }, [load, onChange]);
+  const all = useCallback(() => run(() => api.research.confirmAll(code, session)), [run, code, session]);
+  useEffect(() => {
+    const k = (e) => { if (e.shiftKey && (e.key === "Y" || e.key === "y") && !typing(e.target)) { e.preventDefault(); all(); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [all]);
+  if (err) return <LoadFail what="收工确认" onRetry={load} />;
+  if (!d) return <Loading what="收工确认" />;
+  const byId = new Map(d.groups.flatMap((g) => g.points).map((p) => [p.id, p]));
+  const act = (p, body) => run(() => api.research.point(code, p.id, { rev: p.rev, ...body }));
+  return (
+    <section className="pnl pad" aria-label="今日收工确认">
+      <div className="row">
+        <h2 className="h2">今日要点待确认 {d.pending}</h2>
+        {d.pending > 0 && <button type="button" className="u-btn pri sm" onClick={all} title="Shift+Y">全部认（只含高把握）</button>}
+      </div>
+      {msg && <div className="sub" role="alert">{msg}</div>}
+      {!d.pending ? <EmptyState title="没有待确认的要点">收尾后程序把速记整理成要点，整理完会出现在这里。</EmptyState> : d.groups.map((g) => (
+        <div key={g.checkpoint} className="mt8" role="group" aria-label={`检查点 ${g.checkpoint}`}>
+          <div className="mono sub">{g.checkpoint || "未挂点"}</div>
+          <ul className="lst">
+            {g.points.map((p) => {
+              const other = p.evidence_state === "conflict" ? (p.conflict_with || []).map((id) => byId.get(id)).filter(Boolean) : [];
+              return (
+                <li key={p.id} data-point={p.code}>
+                  <div className="row">
+                    <span className="mono">{p.code}</span>
+                    <StatusChip tone={p.evidence_state === "conflict" ? "danger" : p.evidence_state === "said" ? "info" : "ok"}>{p.evidence_state_name}</StatusChip>
+                    {edit === p.id
+                      ? <input aria-label="改要点" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} />
+                      : <span>{p.statement}</span>}
+                    <span className="sub">{p.dept}{p.role_layer ? ` · ${p.role_layer}` : ""}{p.agent_made ? " · Agent 整理" : ""}</span>
+                  </div>
+                  <div className="row sub">
+                    来源场次 {(p.sessions || []).map((sid) => <RelLink key={sid} to={pointSessionHref(code, sid)}>场次 {sid}</RelLink>)}
+                    {p.merged_from > 1 && <>合并自 {p.merged_from} 条 <button type="button" className="u-btn sm" onClick={() => act(p, { action: "split" })}>拆开</button></>}
+                  </div>
+                  {other.length > 0 ? (
+                    <div className="row" aria-label="矛盾并排">
+                      {other.map((o) => <span key={o.id} className="sub">对方 <span className="mono">{o.code}</span> {o.dept}：{o.statement}</span>)}
+                      <button type="button" className="u-btn sm" onClick={() => act(p, { action: "keep" })}>保留矛盾（进追问）</button>
+                      <input aria-label="以某方为准的理由" maxLength={200} placeholder="理由（一句）" value={reason} onChange={(e) => setReason(e.target.value)} />
+                      <button type="button" className="u-btn sm" disabled={!reason.trim()} onClick={() => act(p, { action: "prefer", prefer: p.id, reason })}>以本条为准</button>
+                    </div>
+                  ) : (
+                    <div className="row">
+                      {edit === p.id
+                        ? <><button type="button" className="u-btn pri sm" disabled={!text.trim()} onClick={() => { setEdit(null); act(p, { action: "edit", statement: text }); }}>改并认</button>
+                          <button type="button" className="u-btn sm" onClick={() => setEdit(null)}>取消</button></>
+                        : <><button type="button" className="u-btn pri sm" onClick={() => act(p, { action: "confirm" })}>认</button>
+                          <button type="button" className="u-btn sm" onClick={() => { setEdit(p.id); setText(p.statement); }}>改</button>
+                          <button type="button" className="u-btn sm" onClick={() => act(p, { action: "delete" })}>删</button></>}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ---------- 场次：会前 / 会上（会上末尾“收尾”） ----------
+function Pre({ s }) {
+  return (
+    <section aria-label="会前">
+      <h3 className="h3">本场先确认 · {s.first_confirm.length} 题（由取证矩阵缺口自动生成）</h3>
+      {s.first_confirm.length
+        ? <ul className="lst">{s.first_confirm.map((a) => <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.checkpoint}{a.text ? ` · ${a.text}` : ""}</li>)}</ul>
+        : <div className="sub">本场没有遗留追问。</div>}
+      <div className="sub mt8">问卷汇总切片、本场提纲与打印 / 离线包在 调研准备；离线记录一律从 回收 页签导入。</div>
+    </section>
+  );
+}
+
+function NoteBox({ code, s, checkpoints, onAdded }) {
+  const [tag, setTag] = useState("fact"), [text, setText] = useState(""), [msg, setMsg] = useState("");
+  const box = useRef(null);
+  useEffect(() => {
+    const k = (e) => {
+      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = hotkeyTag(e.key);
+      if (t) { e.preventDefault(); setTag(t); box.current?.focus(); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+  const card = s.items.find((i) => i.kind === "card" && !i.key);
+  const save = async () => {
+    const v = text.trim();
+    if (!v) return;
+    setMsg("");
+    const body = { tag, text: tag === "lead" ? "" : v, card_id: card?.id ?? null, ...(tag === "lead" ? { lead_name: v } : {}) };
+    try { await api.research.note(code, s.id, body); setText(""); onAdded(); } catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
+  };
+  return (
+    <section aria-label="速记">
+      <div className="row" role="radiogroup" aria-label="速记标签">
+        {NOTE_TAGS.map((t, i) => (
+          <button key={t.key} type="button" role="radio" aria-checked={tag === t.key} className={"u-btn sm" + (tag === t.key ? " pri" : "")}
+            onClick={() => setTag(t.key)}>{i + 1} {t.name}</button>))}
+      </div>
+      <div className="row mt8">
+        <input ref={box} aria-label="速记" maxLength={tag === "lead" ? 120 : 500} value={text}
+          placeholder={tag === "lead" ? "只记文件名，不记内容" : "写一句，Enter 保存；Agent 自动挂检查点"}
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(); } }} />
+        <button type="button" className="u-btn sm" onClick={save}>记</button>
+        {checkpoints.length > 0 && <span className="sub">当前题卡 {card?.checkpoint || "—"}</span>}
+      </div>
+      {msg && <div className="sub" role="alert">{msg}</div>}
+    </section>
+  );
+}
+
+function AnchorChip({ code, s, item, checkpoints, onChange, locked }) {
+  const [open, setOpen] = useState(false);
+  const label = item.checkpoint ? item.checkpoint : "未挂点";
+  const tone = !item.checkpoint || item.checkpoint_by === "default" ? "muted" : item.checkpoint_by === "user" ? "ok" : "info";
+  const by = item.checkpoint_by === "default" ? "默认" : item.checkpoint_by === "user" ? "人改" : item.checkpoint ? "Agent" : "";
+  if (open) {
+    return (
+      <select aria-label="改挂检查点" autoFocus value={item.checkpoint} onBlur={() => setOpen(false)}
+        onChange={async (e) => { setOpen(false); try { await api.research.anchor(code, s.id, item.id, e.target.value, item.rev); onChange(); } catch { onChange(); } }}>
+        <option value="">（未挂点）</option>
+        {checkpoints.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+    );
+  }
+  return (
+    <button type="button" className="btn-plain" disabled={locked} title={locked ? "已收尾" : "Agent 挂的检查点，点击改"} onClick={() => setOpen(true)}>
+      <StatusChip tone={tone}>{label}{by ? ` · ${by}` : ""}</StatusChip>
+    </button>
+  );
+}
+
+function Wrap({ code, s, onDone }) {
+  const [w, err, load] = useLoad(() => api.research.wrapView(code, s.id), [code, s.id]);
+  const [recv, setRecv] = useState(null), [drop, setDrop] = useState({}), [msg, setMsg] = useState("");
+  useEffect(() => { if (w) setRecv(w.receivables.map((r) => ({ ...r }))); }, [w]);
+  if (err) return <LoadFail what="收尾" onRetry={load} />;
+  if (!w || !recv) return <Loading what="收尾" />;
+  const done = async () => {
+    if (!(await askConfirm({ title: "完成收尾？", risk: "应收进回收台账、没问完的转追问、速记锁定（之后只能追加更正）；完成后不能撤销。", okText: "完成收尾" }))) return;
+    setMsg("");
+    try {
+      await api.research.wrap(code, s.id, {
+        receivables: recv.map((r) => ({ name: r.name, due_on: r.due_on || null })),
+        unasked: w.unasked.map((u) => ({ item_id: u.item_id, drop: !!drop[u.item_id] })) });
+      onDone();
+    } catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
+  };
+  return (
+    <section className="pnl pad mt8" aria-label="收尾">
+      <h3 className="h3">收尾 · 一屏三块</h3>
+      <h4>① 应收 · {recv.length} 份</h4>
+      {recv.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl"><thead><tr><th>资料</th><th>检查点</th><th>截止</th></tr></thead>
+            <tbody>{recv.map((r, i) => (
+              <tr key={r.source}><td>{r.name}</td><td className="mono">{r.checkpoint || "—"}</td>
+                <td><input type="date" aria-label={`${r.name} 截止`} value={r.due_on || ""}
+                  onChange={(e) => setRecv(recv.map((x, j) => (j === i ? { ...x, due_on: e.target.value } : x)))} /></td></tr>))}
+            </tbody></table>
+        </div>) : <div className="sub">本场没有证据线索和需补证的题卡。</div>}
+      <h4>② 没问完 · {w.unasked.length} 题 → {w.next_session ? `本部门下一场（场次 ${w.next_session}）会前` : "书面追问表"}</h4>
+      {w.unasked.length ? <ul className="lst">{w.unasked.map((u) => (
+        <li key={u.item_id}><label className="row"><input type="checkbox" checked={!drop[u.item_id]} onChange={(e) => setDrop({ ...drop, [u.item_id]: !e.target.checked })} />
+          {u.label || u.checkpoint}</label>{drop[u.item_id] && <span className="sub">不再问</span>}</li>))}</ul>
+        : <div className="sub">提纲都问到了。</div>}
+      <h4>③ 要点</h4>
+      <div className="sub">{w.points_hint}</div>
+      {msg && <div className="sub" role="alert">{msg}</div>}
+      <div className="row mt8"><button type="button" className="u-btn pri" onClick={done}>完成收尾</button></div>
+    </section>
+  );
+}
+
+function SessionView({ code, sid, checkpoints, onChange }) {
+  const [s, err, load] = useLoad(() => api.research.session(code, sid), [code, sid]);
+  const [seg, setSeg] = useState("");
+  const [wrap, setWrap] = useState(false);
+  if (err) return <LoadFail what="场次" onRetry={load} />;
+  if (!s) return <Loading what="场次" />;
+  const segs = segmentsOf(s.kind);
+  const cur = segs.some(([k]) => k === seg) ? seg : (s.status === "planned" ? segs[0][0] : segs[segs.length - 1][0]);
+  const reload = () => { load(); onChange(); };
+  const step = async (k) => { try { await api.research.step(code, s.id, k); reload(); } catch { reload(); } };
+  const live = s.status === "live" || s.status === "wrap_pending";
+  const notes = s.items.filter((i) => i.kind === "note"), cards = s.items.filter((i) => i.kind === "card");
+  return (
+    <section className="pnl pad" aria-label={`场次 ${s.seq}`}>
+      <div className="row">
+        <h2 className="h2">场次 {s.seq} · {s.kind_name} · {s.dept || "—"}</h2>
+        <StatusChip tone={s.status === "confirmed" ? "ok" : s.status === "points_pending" || s.status === "wrap_pending" ? "warn" : "muted"}>{s.status_name}</StatusChip>
+        <span className="sub">{s.day || ""}{s.lead ? ` · 主问 ${s.lead}` : ""}{s.scribe ? ` · 记录 ${s.scribe}` : ""}</span>
+        <span className="u-seg" role="tablist" aria-label="场次分段">
+          {segs.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? "on" : ""} onClick={() => setSeg(k)}>{n}</button>)}
+        </span>
+      </div>
+      {cur === "pre" && <Pre s={s} />}
+      {cur === "in" && (
+        <>
+          <div className="row mt8">
+            {s.status === "planned" && <button type="button" className="u-btn pri sm" onClick={() => step("start")}>开始本场</button>}
+            {s.status === "live" && <button type="button" className="u-btn sm" onClick={() => step("end")}>会上结束</button>}
+            {live && <button type="button" className="u-btn sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)} title="Ctrl+Enter">收尾</button>}
+          </div>
+          {s.kind === "interview" && live && <NoteBox code={code} s={s} checkpoints={checkpoints} onAdded={load} />}
+          {!live && s.status !== "planned" && <div className="sub mt8">场次已收尾，速记已锁定，只能追加更正。</div>}
+          {cards.length > 0 && (
+            <section aria-label="题卡" className="mt8">
+              <ul className="lst">{cards.map((c) => (
+                <li key={c.id} className="row"><span>{c.label || c.checkpoint}</span>
+                  {CARD_KEYS.map(([k, n]) => <button key={k} type="button" className={"u-btn sm" + (c.key === k ? " pri" : "")} disabled={!live} aria-pressed={c.key === k}
+                    onClick={async () => { try { await api.research.mark(code, s.id, { kind: "card", checkpoint: c.checkpoint, result: k, label: c.label }); } finally { load(); } }}>{n}</button>)}
+                </li>))}</ul>
+            </section>)}
+          {notes.length > 0 && (
+            <ul className="lst mt8" aria-label="速记列表">{notes.map((n) => (
+              <li key={n.id} className="row" data-note={n.seq}>
+                <StatusChip tone="info">{n.name}</StatusChip>
+                <span>{n.key === "lead" ? n.lead_name : n.text}{n.to_dept ? ` → ${n.to_dept}` : ""}</span>
+                <AnchorChip code={code} s={s} item={n} checkpoints={checkpoints} locked={n.locked} onChange={load} />
+              </li>))}</ul>)}
+          {s.kind === "interview" && !notes.length && live && <div className="sub mt8">还没有速记。写一句，按 1～5 归类；Agent 自动挂检查点，点检查点可改。</div>}
+          {live && wrap && <Wrap code={code} s={s} onDone={() => { setWrap(false); reload(); }} />}
+        </>
+      )}
+      <WrapHotkey on={live} onWrap={() => setWrap(true)} />
+    </section>
+  );
+}
+
+function WrapHotkey({ on, onWrap }) {
+  useEffect(() => {
+    if (!on) return undefined;
+    const k = (e) => { if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); onWrap(); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [on, onWrap]);
+  return null;
+}
+
+// 场次页签（5.13.3）：左场次列表按日期 / 部门分组，每行类型标识、部门、角色层、状态与两个角标；右选中场次两段。
+// ?kind=tech 来自旧“验证”路由，只看技术验证；?view=fill 陪填问卷，?view=points 收工确认
+export function SessionsTab({ code, tier }) {
+  const [params, setParams] = useSearchParams();
+  const [d, err, load] = useLoad(() => api.research.sessions(code), [code]);
+  const [mx] = useLoad(() => api.research.matrix(code).then((m) => m.rows.map((r) => r.checkpoint)).catch(() => []), [code]);
+  const [by, setBy] = useState("date");
+  const sid = Number(params.get("s")) || null;
+  const view = params.get("view");
+  const kind = KIND_BADGE[params.get("kind")] ? params.get("kind") : "";
+  const go = (patch) => setParams((cur) => { const n = new URLSearchParams(cur); for (const [k, v] of Object.entries(patch)) { if (v == null) n.delete(k); else n.set(k, String(v)); } return n; });
+  if (err) return <LoadFail what="场次" onRetry={load} />;
+  if (!d) return <Loading what="场次" />;
+  if (view === "fill") return <Survey code={code} tier={tier} />;
+  if (!d.sessions.length) return <EmptyState title="还没有场次">在 调研准备 › 日程 排访谈、观察或技术验证后，场次出现在这里作为记录入口。</EmptyState>;
+  const pick = d.sessions.find((x) => x.id === sid) || null;
+  const groups = groupSessions(d.sessions, by, kind);
+  return (
+    <div className="row" aria-label="场次页签">
+      <div className="pnl pad">
+        <div className="row g14 mb8">
+          <b>场次</b>
+          <span className="u-seg" role="group" aria-label="场次分组">
+            {[["date", "按日期"], ["dept", "按部门"]].map(([k, n]) => (
+              <button key={k} type="button" className={by === k ? "on" : ""} aria-pressed={by === k} onClick={() => setBy(k)}>{n}</button>))}
+          </span>
+        </div>
+        {kind && <div className="sub mb8">只看{KIND_BADGE[kind].name} · <button type="button" className="btn-plain" onClick={() => go({ kind: null })}>看全部</button></div>}
+        <div aria-label="场次卡">
+          {groups.map((g) => (
+            <div key={g.key} role="group" aria-label={g.label}>
+              <div className="cap mt6">{g.label}</div>
+              <ul className="lst">
+                {g.items.map((s) => (
+                  <li key={s.id} aria-current={pick?.id === s.id ? "true" : undefined}>
+                    <span className={`u-chip ${KIND_BADGE[s.kind]?.tone || ""}`}>{KIND_BADGE[s.kind]?.name || s.kind_name}</span>{" "}
+                    <button type="button" className="btn-plain" onClick={() => go({ s: s.id, view: null })}>
+                      场次 {s.seq} · {by === "dept" ? s.day || "未定日期" : s.dept || "—"}{s.role_layer ? ` · ${s.role_layer}` : ""}
+                    </button>
+                    <StatusChip tone={s.status === "confirmed" ? "ok" : s.status === "cancelled" ? "muted" : "warn"}>{s.status_name}</StatusChip>
+                    {s.points_pending > 0 && <button type="button" className="u-btn sm" onClick={() => go({ s: s.id, view: "points" })}><span className="dot a" /> 要点待确认 {s.points_pending}</button>}
+                    {s.receivables > 0 && <RelLink to={`${base(code)}/n2-run?tab=collect&src=${s.id}`}><span className="dot c" /> 应收 {s.receivables}</RelLink>}
+                  </li>))}
+              </ul>
+            </div>))}
+        </div>
+        <div className="sub mt8"><button type="button" className="btn-plain" onClick={() => go({ view: "fill" })}>陪填问卷（客户没自评时，全屏逐题）</button></div>
+      </div>
+      <div className="f1">
+        {view === "points" ? <DayConfirm code={code} session={sid} onChange={load} />
+          : pick ? <SessionView key={pick.id} code={code} sid={pick.id} checkpoints={mx || []} onChange={load} />
+            : <div className="pnl pad sub">选一场开始记录；“要点待确认 N”进收工确认，“应收 N”进回收台账。</div>}
+      </div>
+    </div>
+  );
+}
+
+// 总览顶部：待你处理（收工确认）+ 主图取证矩阵 + 右侧今日进度摘要
+export function ResearchOverview({ code }) {
+  const [d] = useLoad(() => api.research.points(code, null, "draft").catch(() => null), [code]);
+  return (
+    <>
+      {d?.pending > 0 && (
+        <div className="pnl pad" role="note" aria-label="待你处理">
+          今日要点待确认 {d.pending} · <RelLink to={`${base(code)}/n2-run?tab=sess&view=points`}>收工确认 →</RelLink>
+        </div>)}
+      <div className="row mt8">
+        <div className="f1"><EvidenceMatrix code={code} /></div>
+        <DailySummaryCard code={code} />
+      </div>
+    </>
+  );
+}

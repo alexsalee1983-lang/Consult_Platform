@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
-from ..core.permissions import KNOWLEDGE_EXPERT, roles_of
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
 from ..models import KbItem, KbReview, KbVersion, User
 from . import candidate, importer, parse, sources
 from . import review as rv
@@ -327,9 +327,13 @@ def supersede_pending(db: Session, user: User, manifest: Path, src_dir: Path, ap
                 out.other += 1
             else:
                 out.superseded += 1
-                if apply:
-                    db.add(KbReview(version_id=latest.id, reviewer=PLATFORM, review_role=PLATFORM,
-                                    decision="reject", comment=SUPERSEDE_REASON))
+                if apply:   # 已有平台核验意见就改写为作废（#1615：同一版本同一审核人同一角色唯一）
+                    r = db.scalar(select(KbReview).where(KbReview.version_id == latest.id, KbReview.reviewer == PLATFORM,
+                                                         KbReview.review_role == PLATFORM))
+                    if r is None:
+                        r = KbReview(version_id=latest.id, reviewer=PLATFORM, review_role=PLATFORM)
+                        db.add(r)
+                    r.decision, r.comment = "reject", SUPERSEDE_REASON
                     latest.status = "rejected"
         if apply:
             db.commit()
@@ -360,7 +364,11 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
 
     if decision not in SAMPLE_DECISIONS:
         raise rv.ReviewError(422, "decision 只能是 pass / fail")
-    if KNOWLEDGE_EXPERT not in roles_of(db, user.id):
+    roles = roles_of(db, user.id)
+    from . import auto_renew                     # #1586 总成 6.7：依据层到期异常由知识管理员在例外清单里了结
+    admin_ok = (KNOWLEDGE_ADMIN in roles and auto_renew.basis_expiry(v) and v.recheck_state == "pending"
+                and v.sample_state not in ("pending", "failed"))
+    if KNOWLEDGE_EXPERT not in roles and not admin_ok:
         deny(403, "role_mismatch", "抽检须由知识专家进行")
     from . import compliance_auto               # 四期 B43：合规关自动通过、被抽中的人审版本也在这里抽检
 
