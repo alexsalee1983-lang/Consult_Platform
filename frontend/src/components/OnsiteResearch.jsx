@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { useAuth } from "../auth.jsx";
+import { setOnDuty } from "../quiet.js";
 import { CoFillEntry } from "./CoFill.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
@@ -388,6 +390,10 @@ function SessionView({ code, sid, checkpoints, onChange }) {
   const [s, err, load] = useLoad(() => api.research.session(code, sid), [code, sid]);
   const [seg, setSeg] = useState("");
   const [wrap, setWrap] = useState(false);
+  const user = useAuth()?.user;
+  // 总成附录 F.6（issue 1732）：本人是进行中场次的主问或记录人时通知自动勿扰
+  const duty = !!s && (s.status === "live" || s.status === "wrap_pending") && !!user?.username && [s.lead, s.scribe].includes(user.username);
+  useEffect(() => { if (s) setOnDuty(`${code}:${s.id}`, duty); }, [code, s, duty]);
   if (err) return <LoadFail what="场次" onRetry={load} />;
   if (!s) return <Loading what="场次" />;
   const segs = segmentsOf(s.kind);

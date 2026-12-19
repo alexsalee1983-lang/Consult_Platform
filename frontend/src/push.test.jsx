@@ -87,7 +87,7 @@ test("nextChange：等到相关变化即返回，无关变化不算", async () =
 const user = { username: "u1", roles: ["consultant"] };
 const notes = { unread: 1, items: [
   { key: "confirmation:1", kind: "confirmation", title: "确认 D4 范围", link: "/project/BANK-A", project_code: "BANK-A", layer: "today", read: false },
-  { key: "confirmation:2", kind: "confirmation", title: "签署 D2", link: "/project/BANK-A", project_code: "BANK-A", layer: "today", read: true },
+  { key: "confirmation:2", kind: "confirmation", title: "签署 D2", link: "/project/BANK-A/sign", project_code: "BANK-A", layer: "today", read: true },
 ] };
 
 async function render() {
