@@ -985,3 +985,7 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .ch-pair > * { min-width: 0; }
 .ch-pair.c-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 @media (max-width: 900px) { .ch-pair, .ch-pair.c-3-2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* issue 1731（总成 v3.5 附录 F.4）：底部 10 秒撤销条、保存冲突条 */
+.undo-bar { position: fixed; left: 50%; bottom: var(--sp-5); transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border: 1px solid var(--ln2); border-radius: var(--r-pill); background: var(--s2); color: var(--tx); box-shadow: var(--sh-2); }
+.conflict-bar { margin-bottom: var(--sp-2); border: 1px solid var(--amber-l); background: var(--amber-d); }

@@ -113,3 +113,23 @@ test("issue 1353：成员只读时两列显示文字，空的显示 —", async 
   const tds = [...row(c, "【姓名3】").querySelectorAll("td")].map((td) => td.textContent);
   expect(tds.slice(3, 5)).toEqual(["支持", "—"]);
 });
+
+test("issue 1731 单条删除：先藏起这一行、出 10 秒撤销条；撤销即不删，到期才真删", async () => {
+  const { UndoBar } = await import("./EditBars.jsx");
+  stub.keyPersons = async () => DATA(true);
+  stub.deleteKeyPerson = vi.fn(async () => ({}));
+  const c = await render(<><KeyPersons code="BANK-A" /><UndoBar /></>);
+  vi.useFakeTimers();
+  try {
+    await act(async () => { btn(row(c, "【姓名3】"), "删除").click(); });
+    expect(row(c, "【姓名3】")).toBeUndefined();
+    expect(c.querySelector(".undo-bar").textContent).toContain("已删除关键人 【姓名3】");
+    await act(async () => { btn(c.querySelector(".undo-bar"), "撤销").click(); });
+    expect(row(c, "【姓名3】")).toBeTruthy();
+    await act(async () => { vi.advanceTimersByTime(11000); await Promise.resolve(); });
+    expect(stub.deleteKeyPerson).not.toHaveBeenCalled();
+    await act(async () => { btn(row(c, "【姓名3】"), "删除").click(); });
+    await act(async () => { vi.advanceTimersByTime(10000); await Promise.resolve(); await Promise.resolve(); });
+    expect(stub.deleteKeyPerson).toHaveBeenCalledWith("BANK-A", 3);
+  } finally { vi.useRealTimers(); }
+});
