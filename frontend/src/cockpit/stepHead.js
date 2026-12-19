@@ -6,7 +6,7 @@ import { STEP_DELIV } from "./navTree.js";
 const SIGN = {
   "p0-facts": "{pm} · 关口 0 放行", "p0-contract": "客户 · 确认单签回即锁定", "p0-team": "—（内部）", "p0-kb": "—（内部）",
   "n1-mat": "{pm}签署 · 客户会上确认", "n1-meet": "客户 · 授权书与确认单签回（关口①）",
-  "n2-prep": "客户 · 日程确认", "n2-run": "受访人确认", "n2-verify": "客户 · 抽样范围同意", "n2-back": "客户 · 按基线提供",
+  "n2-prep": "客户 · 日程确认", "n2-run": "受访人确认",
   "n3-facts": "客户 · 中期会上按域确认", "n3-report": "{pm}签署 · 客户确认", "n3-slides": "{pm}签署", "n3-meet": "客户 · 会上确认",
   "n4-plan": "{pm}签署 · 客户评审", "n4-slides": "{pm}签署", "n4-meet": "客户 · 取舍点决定",
   "n5-slides": "{pm}签署", "n5-meet": "客户 · 验收单签回（关口③）", "n5-close": "业务负责人终确认 · 客户签收删除确认书", mm: "客户 · 纪要确认",

@@ -22,7 +22,7 @@ async function render() {
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; localStorage.clear(); });
 
 const NAMES = ["看主页", "改访谈提纲", "导入现场观察表", "定案访谈后待确认", "合并客户批注", "处理一次关口迟签", "导出看自动检查", "写复盘"];
-const PAGES = ["", "n2-prep", "n2-run", "n2-back", "n3-report", "exc", "n3-report", "n5-close"];
+const PAGES = ["", "n2-prep", "n2-run", "n2-run?tab=collect", "n3-report", "exc", "n3-report", "n5-close"];
 const STATE = (code) => ({ code, label: "练习项目 · BANK-A（虚拟客户副本）", preset: "中期汇报前",
   steps: NAMES.map((name, i) => ({ n: i + 1, name, page: PAGES[i] })) });
 

@@ -272,7 +272,7 @@ test("A242 发放页签：三渠道计数、发放表按部门（接口人读全
   expect(pipe.textContent).toContain("已回 1");
   expect(pipe.textContent).toContain("现场访谈 3 场");
   expect(pipe.textContent).toContain("现场观察 2 项");
-  expect(pipe.querySelector('a[href="/project/BANK-A/n2-back"]').textContent).toContain("去回收");
+  expect(pipe.querySelector('a[href="/project/BANK-A/n2-run?tab=collect"]').textContent).toContain("去回收");
   const rows = [...c.querySelectorAll('[aria-label="发放表"] tbody tr')].map((r) => r.textContent);
   expect(rows).toHaveLength(3);
   expect(rows[0]).toContain("科技部");
