@@ -1,6 +1,7 @@
 // 六期 A139 底部账户区（总成 2.1 第 5 条，示意 52）：头像、姓名、角色，点开菜单（个人设置、规则与阈值、保留期，按角色）+ 退出登录。
 // 账户区菜单与头像菜单同一实现：别处要头像菜单直接用本组件。菜单在按钮上方弹出；点外面、按 Esc、换页都收起。
 // 六期 G12（BS28）：菜单末尾显示版本（前端构建号，与后端不同时并列后端提交号）；前后端不一致时账户按钮上出“请刷新”。
+// 总成附录 F.6（issue 1732）：菜单里“通知勿扰”可改个人时段与周末，先存浏览器本地。
 // 六期 A136（总成 2.3，54-v4 acc54）：菜单头部头像、姓名、角色；末尾“帮助与快捷键”（点开就地列出）与“退出登录”。系统状态一行在 Sidebar。
 const KEYS = [["Esc", "收起抽屉、菜单与弹窗"], ["Ctrl/⌘ + Enter", "写稿助手里发送"], ["右上角“顾问对话”", "打开顾问对话抽屉，可展开全屏"], ["面包屑 ⇅", "切换项目"]];
 import { useEffect, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { ACCOUNT_ICON, accountItems } from "../nav.js";
+import { DEFAULT_QUIET, loadQuiet, saveQuiet } from "../quiet.js";
 import { FRONTEND_SHA, shortSha, versionMismatch } from "../version.js";
 import Icon from "./Icon.jsx";
 import { StatusChip } from "./kit.jsx";
@@ -16,13 +18,16 @@ export default function AccountMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [help, setHelp] = useState(false);
+  const [quietOpen, setQuietOpen] = useState(false);
+  const [quiet, setQuiet] = useState(loadQuiet);
+  const putQuiet = (q) => { setQuiet(q); saveQuiet(q); };
   const [ver, setVer] = useState(null);   // 六期 G12 版本自证：后端 /api/version
   const box = useRef(null);
   useEffect(() => { api.version().then(setVer).catch(() => setVer(null)); }, []);
   const stale = versionMismatch(FRONTEND_SHA, ver?.sha);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => { if (!open) setHelp(false); }, [open]);
+  useEffect(() => { if (!open) { setHelp(false); setQuietOpen(false); } }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
@@ -44,6 +49,18 @@ export default function AccountMenu() {
               <span>{it.label}</span>{it.desc && <span className="sub">{it.desc}</span>}
             </Link>
           ))}
+          <button type="button" role="menuitem" className="acct-help" aria-expanded={quietOpen} onClick={() => setQuietOpen((v) => !v)}>
+            <span>通知勿扰</span><span className="sub">{quiet.from === quiet.to ? "不设时段" : `${quiet.from}～${quiet.to}`}{quiet.weekend ? "，周末" : ""}（北京时间）</span>
+          </button>
+          {quietOpen && (
+            <div className="acct-quiet sub" aria-label="勿扰时段">
+              <label htmlFor="q-from">开始</label><input id="q-from" type="time" value={quiet.from} onChange={(e) => e.target.value && putQuiet({ ...quiet, from: e.target.value })} />
+              <label htmlFor="q-to">结束</label><input id="q-to" type="time" value={quiet.to} onChange={(e) => e.target.value && putQuiet({ ...quiet, to: e.target.value })} />
+              <label htmlFor="q-wk">周末</label><span><input id="q-wk" type="checkbox" checked={quiet.weekend} onChange={(e) => putQuiet({ ...quiet, weekend: e.target.checked })} /> 全天勿扰</span>
+              <span>勿扰只不弹提示条，计数照常；主问、记录人进行中场次自动勿扰。</span>
+              <button type="button" className="u-btn sm" onClick={() => putQuiet({ ...DEFAULT_QUIET })}>恢复默认</button>
+            </div>
+          )}
           <button type="button" role="menuitem" className="acct-help" aria-expanded={help} onClick={() => setHelp((v) => !v)}>帮助与快捷键</button>
           {help && (
             <dl className="acct-keys sub" aria-label="快捷键">
