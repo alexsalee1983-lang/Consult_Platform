@@ -11,6 +11,10 @@
 - 实时检查：没有任何部门 = 缺口（gap）；不足两个部门或没有主责 = few_depts。标了不适用的行不查。
 - 标“不适用”：该控制项在用的题置 status=na（不再进问卷与导出，只认 active），写 survey_prep_changes
   （action=na，理由过机密级检测，candidate=none 不作题库候选）；恢复置回 active（action=na_undo）。
+- 人改格（issue 1687，演示 v10 p59MxMine / p59MxRestore / p59MxReset）：上面推算的格 = Agent 版本（agent_role）；
+  人可把某格改成主责 / 印证 / 无，留痕在 survey_prep_changes（item_id 取该控制项第一题，candidate=none）：
+  action=cell（reason = "部门\t角色"）、cell_undo（reason = 部门，逐格恢复）、cell_reset（整表恢复），按编号顺序重放得现在的格；
+  改回与 Agent 版本相同即视为恢复。实时检查按现在的格算；summary.edited = 我的改动格数。
 审计只记控制项编号、题数与理由长度，不记理由原文（红线 4）。
 """
 from __future__ import annotations
@@ -31,6 +35,8 @@ WAY_ORDER = ("问", "谈", "看", "料", "验")
 CHANNEL_WAY = {"self": "问", "onsite": "谈", "discussion": "谈", "prefill": "料"}
 DEAD_PACKS = ("superseded",)
 NA = "na"
+ROLES = ("lead", "witness", "")
+CELL_ACTS = ("cell", "cell_undo", "cell_reset")
 MAX_REASON = survey_prep.MAX_REASON
 
 
@@ -92,11 +98,18 @@ def view(db: Session, project: Project) -> dict[str, Any]:
         if a.fact_status != "superseded":
             add(ctl, _dept_of(a.respondent_role or "", names), CHANNEL_WAY.get(a.channel or "", "谈"))
     rows = []
+    mine = overrides(db, project)
+    edited = 0
     for ctl, r in order.items():
         weight = {n: sum(ways.get((ctl, n), {}).values()) for n in names}
         lead = max(names, key=lambda n: weight[n]) if any(weight.values()) else ""
-        cells = [{"dept": n, "role": "lead" if n == lead else ("witness" if weight[n] else ""),
-                  "ways": [w for w in WAY_ORDER if w in ways.get((ctl, n), {})]} for n in names]
+        cells = []
+        for n in names:
+            agent = "lead" if n == lead else ("witness" if weight[n] else "")
+            role = mine.get((ctl, n), agent)
+            cells.append({"dept": n, "role": role, "agent_role": agent, "edited": role != agent,
+                          "ways": [w for w in WAY_ORDER if w in ways.get((ctl, n), {})]})
+            edited += role != agent and not r["na"]
         got = sum(1 for x in cells if x["role"])
         check = "" if r["na"] else ("gap" if not got else ("few_depts" if got < 2 else ""))
         rows.append({**r, "cells": cells, "state": _state(by_ctl.get(ctl, [])), "check": check})
@@ -106,7 +119,28 @@ def view(db: Session, project: Project) -> dict[str, Any]:
             "states": [{"key": k, "name": n, "n": sum(1 for r in live if r["state"] == k)} for k, n in STATES],
             "summary": {"rows": len(rows), "gaps": sum(1 for r in live if r["check"] == "gap"),
                         "few_depts": sum(1 for r in live if r["check"] == "few_depts"),
-                        "na": len(rows) - len(live)}}
+                        "na": len(rows) - len(live), "edited": edited}}
+
+
+def overrides(db: Session, project: Project) -> dict[tuple[str, str], str]:
+    """按编号顺序重放人改格留痕，得（控制项, 部门）→ 人改的角色。"""
+    ctl_of = {it.id: it.control for it in _rows(db, project)}
+    out: dict[tuple[str, str], str] = {}
+    for ch in db.scalars(select(SurveyPrepChange).where(SurveyPrepChange.project_id == project.id,
+                                                        SurveyPrepChange.action.in_(CELL_ACTS))
+                         .order_by(SurveyPrepChange.id)):
+        if ch.action == "cell_reset":
+            out.clear()
+            continue
+        ctl = ctl_of.get(ch.item_id)
+        if ctl is None:
+            continue
+        dept, _, role = ch.reason.partition("\t")
+        if ch.action == "cell":
+            out[(ctl, dept)] = role
+        else:
+            out.pop((ctl, dept), None)
+    return out
 
 
 def _items_of(db: Session, project: Project, control: str) -> list[SurveyPrepItem]:
@@ -137,6 +171,55 @@ def mark_na(db: Session, user: User, project: Project, control: str, reason: str
         it.status, it.delete_reason, it.updated_by, it.updated_at = NA, reason, user.username, utcnow()
         _log(db, user, project, it, "na", reason)
     survey_prep._audit(db, user, project, "map_na", control=control, items=len(live), reason_length=len(reason))
+    db.commit()
+    return view(db, project)
+
+
+def _cell_of(db: Session, project: Project, control: str, dept: str) -> tuple[SurveyPrepItem, dict[str, Any]]:
+    its = _items_of(db, project, control)
+    if not any(it.status == "active" for it in its):
+        raise survey_prep.PrepError(409, "这一行标了不适用，先恢复适用再改格")
+    row = next(r for r in view(db, project)["rows"] if r["control"] == control)
+    cell = next((x for x in row["cells"] if x["dept"] == dept), None)
+    if cell is None:
+        raise survey_prep.PrepError(422, "矩阵里没有这个部门（部门在项目全景 › 组织架构增删）")
+    return its[0], cell
+
+
+def set_cell(db: Session, user: User, project: Project, control: str, dept: str, role: str) -> dict[str, Any]:
+    if role not in ROLES:
+        raise survey_prep.PrepError(422, "格子只能是主责、印证或无")
+    it, cell = _cell_of(db, project, control, dept)
+    if role == cell["role"]:
+        return view(db, project)
+    back = role == cell["agent_role"]
+    db.add(SurveyPrepChange(project_id=project.id, item_id=it.id, action="cell_undo" if back else "cell",
+                            reason=dept if back else f"{dept}\t{role}", candidate="none", actor=user.username,
+                            created_at=utcnow()))
+    survey_prep._audit(db, user, project, "map_cell", control=control, dept=dept, role=role or "none")
+    db.commit()
+    return view(db, project)
+
+
+def restore_cell(db: Session, user: User, project: Project, control: str, dept: str) -> dict[str, Any]:
+    it, cell = _cell_of(db, project, control, dept)
+    if not cell["edited"]:
+        raise survey_prep.PrepError(409, "这一格就是 Agent 版本，不用恢复")
+    db.add(SurveyPrepChange(project_id=project.id, item_id=it.id, action="cell_undo", reason=dept,
+                            candidate="none", actor=user.username, created_at=utcnow()))
+    survey_prep._audit(db, user, project, "map_cell_undo", control=control, dept=dept)
+    db.commit()
+    return view(db, project)
+
+
+def reset_cells(db: Session, user: User, project: Project) -> dict[str, Any]:
+    n = view(db, project)["summary"]["edited"]
+    its = _rows(db, project)
+    if not n or not its:
+        raise survey_prep.PrepError(409, "没有改过的格，矩阵就是 Agent 版本")
+    db.add(SurveyPrepChange(project_id=project.id, item_id=its[0].id, action="cell_reset", candidate="none",
+                            actor=user.username, created_at=utcnow()))
+    survey_prep._audit(db, user, project, "map_reset", cells=n)
     db.commit()
     return view(db, project)
 
