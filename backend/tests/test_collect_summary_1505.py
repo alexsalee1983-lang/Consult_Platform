@@ -192,3 +192,50 @@ def test_non_member_404(proj):
         assert out.post(_url(code, "asks/refresh")).status_code == 404
     finally:
         out.__exit__(None, None, None)
+
+
+def _set(code: str, qid: str, role: str, value: str) -> None:
+    with SessionLocal() as db:
+        a = db.scalar(select(SurveyAnswer).where(SurveyAnswer.project_id == _p(db, code).id, SurveyAnswer.qid == qid,
+                                                 SurveyAnswer.respondent_role == role))
+        a.value = value
+        db.commit()
+
+
+def _ask(code: str, ref: str) -> ResearchAsk:
+    with SessionLocal() as db:
+        return db.scalar(select(ResearchAsk).where(ResearchAsk.project_id == _p(db, code).id, ResearchAsk.origin_ref == ref))
+
+
+def test_rule_retrigger_reopens_only_program_closed(proj):
+    """issue 1680③（总成 5.12.11）：规则不再触发由程序闭合的追问，再次触发时重开；人标“放弃”的、
+    导入或访谈闭合的不重开。"""
+    code, c = proj
+    qids, cps, pid = _seed(code, n=3)
+    a, b = "信息科技部", "运营管理部"
+    for i in range(3):
+        _answer(code, pid, qids[i], cps[i], a, "1")
+        _answer(code, pid, qids[i], cps[i], b, "1")
+    assert c.post(_url(code, "asks/refresh")).json()["made"] >= 3
+    with SessionLocal() as db:
+        x = db.scalar(select(ResearchAsk).where(ResearchAsk.origin_ref == f"low:{qids[1]}"))
+        x.status, x.reason = "dropped", "转后补"
+        y = db.scalar(select(ResearchAsk).where(ResearchAsk.origin_ref == f"low:{qids[2]}"))
+        y.status, y.closed_at = "closed", utcnow()                     # 访谈中已问清
+        db.commit()
+    for i in range(3):
+        for r in (a, b):
+            _set(code, qids[i], r, "3")
+    assert c.post(_url(code, "asks/refresh")).json()["closed"] == 1
+    assert _ask(code, f"low:{qids[0]}").status == "closed"
+    for i in range(3):
+        for r in (a, b):
+            _set(code, qids[i], r, "1")
+    out = c.post(_url(code, "asks/refresh")).json()
+    assert out["reopened"] == 1 and out["made"] == 0
+    assert _ask(code, f"low:{qids[0]}").status == "open" and _ask(code, f"low:{qids[0]}").closed_at is None
+    assert _ask(code, f"low:{qids[1]}").status == "dropped"
+    assert _ask(code, f"low:{qids[2]}").status == "closed"
+    assert c.post(_url(code, "asks/refresh")).json() == {"made": 0, "closed": 0, "reopened": 0}
+    s = c.get(_url(code, "summary")).json()
+    assert {x["origin_ref"] for x in s["asks"]} >= {f"low:{qids[0]}"} and s["asks_closed"] == 2
