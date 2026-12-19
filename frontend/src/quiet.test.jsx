@@ -91,6 +91,14 @@ test("同项目同类、同去处合并为一条“新增 N 张”；每场、�
   expect(allRead[0]).toMatchObject({ read: true, keys: [] });
 });
 
+test("F.6 15 分钟窗口：同类同去处超过 15 分钟的卡不合并", () => {
+  const t = (key, ts) => ({ ...n(key, "confirmation", "/p/confirm"), ts });
+  const out = mergeNotes([t("a", 1000), t("b", 1000 + 14 * 60), t("c", 1000 + 16 * 60 + 600)]);
+  expect(out).toHaveLength(2);
+  expect(out[0]).toMatchObject({ count: 2, title: "新增 2 张：卡 a 等" });
+  expect(out[1]).toMatchObject({ count: 1, title: "卡 c" });
+});
+
 const user = { username: "u1", roles: ["consultant"] };
 async function render() {
   el = document.body.appendChild(document.createElement("div"));
