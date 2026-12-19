@@ -239,6 +239,9 @@ def test_lookup_returns_only_active_business_users():
         # 不带查询词：列出全部可加入项目的同事供勾选（负责人 2026-11-26），仍只含启用中的业务角色
         names = [u["username"] for u in c.get("/api/users/lookup").json()]
         assert "look_cons" in names and not {"look_admin", "look_aud", "look_none", "look_off"} & set(names)
-        assert names == sorted(names)
+        # 按库的排序规则断言（PG en_US 忽略标点，与 Python 码位排序不同）
+        with SessionLocal() as db:
+            db_order = db.scalars(select(User.username).where(User.username.in_(names)).order_by(User.username)).all()
+        assert names == list(db_order)
     finally:
         c.__exit__(None, None, None)
