@@ -190,28 +190,89 @@ function GapAct({ r, onDone, span = 8 }) {
   } else {
     body = <span className="sub">已派给 {r.who}，等对方回答；超时 7 天自动转给下一位。</span>;
   }
+  const canDefine = admin && r.fix !== "来源确认" && r.fix !== "手动下载";
   return (
     <tr aria-label={`处理 ${r.id}`}>
-      <td colSpan={span}>{body}{err && <div role="alert" className="err">{err}</div>}</td>
+      <td colSpan={span}>{body}{canDefine && <ReqDef r={r} busy={busy} run={run} />}{err && <div role="alert" className="err">{err}</div>}</td>
     </tr>
   );
 }
 
-// 六期 A200：知识管理员可勾选多条“来源确认”一次确认或不采纳（接口本来就收多条）
+// 六期 #1689（演示 v10 KC.reqdef）：知识管理员写清这一格要什么知识，定义后缺口转 Agent 起草
+function ReqDef({ r, busy, run }) {
+  const [ask, setAsk] = useState("");
+  const [scoring, setScoring] = useState("new");
+  return (
+    <div className="row g6 wrap mt6" aria-label={`需求定义 ${r.id}`}>
+      <span className="sub">需求定义：写这一格要什么知识，定义后 Agent 自动按需求采集与起草，缺口转“Agent 自动补”。</span>
+      <span className="sub">挂载检查点 {r.cell ? r.cell.replace(":", " × ") : "—"}{r.layer ? ` · ${r.layer}` : ""}</span>
+      <textarea className="inp" rows={3} maxLength={500} aria-label={`写法要求 ${r.id}`} value={ask} onChange={(e) => setAsk(e.target.value)}
+        placeholder="例：给出改造前准备的 5 个步骤，每步对应依据条款" />
+      <select className="inp sm" aria-label={`评分标准 ${r.id}`} value={scoring} onChange={(e) => setScoring(e.target.value)}>
+        <option value="new">1～5 级锚定 · 新建（首版进版本与审批）</option>
+        <option value="inherit">沿用上级节点</option>
+      </select>
+      <button type="button" className="u-btn sm pri" disabled={busy || !ask.trim()} onClick={() => run(() => api.kbGapDefine(r.id, ask.trim(), scoring))}>定义</button>
+    </div>
+  );
+}
+
+const ASSIGNED = new Set(["萃取题", "征集"]);
+
+// 六期 #1689（演示 v10 batch()）：所选萃取题 / 征集卡批量转派给一位知识专家或知识管理员、批量退回（退回要一句理由）
+function BatchPeople({ ids, busy, act }) {
+  const [mode, setMode] = useState("");
+  const [people, setPeople] = useState([]);
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
+  const openReassign = () => {
+    setMode("reassign");
+    api.kbGapAssignees().then((d) => { setPeople(d.people || []); setTo(d.people?.[0]?.username || ""); }).catch(() => setPeople([]));
+  };
+  if (!ids.length) return null;
+  if (!mode) return (
+    <>
+      <button type="button" className="u-btn sm" disabled={busy} onClick={openReassign}>批量转派（{ids.length}）</button>
+      <button type="button" className="u-btn sm" disabled={busy} onClick={() => setMode("return")}>批量退回（{ids.length}）</button>
+    </>
+  );
+  const ok = mode === "return" ? !!reason.trim() : !!to;
+  return (
+    <span className="row g6 wrap" aria-label={mode === "reassign" ? "批量转派" : "批量退回"}>
+      {mode === "reassign" && (
+        <select className="inp sm" aria-label="转给" value={to} onChange={(e) => setTo(e.target.value)}>
+          {people.map((p) => <option key={p.username} value={p.username}>{p.name} · {p.roles.join("、")}</option>)}
+        </select>
+      )}
+      <input className="inp sm" aria-label="一句理由" maxLength={200} placeholder={mode === "return" ? "一句理由（必填）" : "一句理由"}
+        value={reason} onChange={(e) => setReason(e.target.value)} />
+      <button type="button" className="u-btn sm pri" disabled={busy || !ok}
+        onClick={() => act(mode, { ...(mode === "reassign" ? { to } : {}), reason: reason.trim() }).then(() => setMode(""))}>
+        {mode === "reassign" ? "转派" : "退回"}
+      </button>
+      <button type="button" className="u-btn sm ghost" onClick={() => setMode("")}>取消</button>
+    </span>
+  );
+}
+
+// 六期 A200：知识管理员可勾选多条“来源确认”一次确认或不采纳（接口本来就收多条）；#1689 萃取题、征集卡可批量转派 / 退回
 function GapRows({ rows, onDone, admin }) {
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const sel = useSelection(admin ? rows.filter((r) => r.fix === "来源确认").map((r) => r.id) : []);
+  const pickable = (r) => r.fix === "来源确认" || ASSIGNED.has(r.fix);
+  const sel = useSelection(admin ? rows.filter(pickable).map((r) => r.id) : []);
   if (!rows.length) return <EmptyState title="当前筛选下没有卡在人身上的缺口">换个筛选条件再看。</EmptyState>;
   const batch = admin && sel.total > 0;
-  const decide = async (decision) => {
-    const ids = [...sel.picked];
+  const fixOf = Object.fromEntries(rows.map((r) => [r.id, r.fix]));
+  const confirmIds = [...sel.picked].filter((id) => fixOf[id] === "来源确认");
+  const peopleIds = [...sel.picked].filter((id) => ASSIGNED.has(fixOf[id]));
+  const submit = async (fn, text) => {
     setBusy(true);
     setMsg("");
     try {
-      await api.kbConfirmDecide(ids, decision);
-      setMsg(`已${decision === "approve" ? "确认来源" : "不采纳"} ${ids.length} 条`);
+      await fn();
+      setMsg(text);
       sel.clear();
       onDone();
     } catch (e) {
@@ -220,22 +281,29 @@ function GapRows({ rows, onDone, admin }) {
       setBusy(false);
     }
   };
+  const decide = (decision) => submit(() => api.kbConfirmDecide(confirmIds, decision),
+    `已${decision === "approve" ? "确认来源" : "不采纳"} ${confirmIds.length} 条`);
+  const act = (action, extra) => submit(() => api.kbGapBatch(peopleIds, action, extra),
+    `已批量${action === "reassign" ? "转派" : "退回"} ${peopleIds.length} 条`);
   return (
     <>
     {batch && (
       <BatchBar sel={sel} msg={msg}>
-        <button type="button" className="u-btn sm" disabled={busy} onClick={() => decide("approve")}>批量确认来源</button>
-        <button type="button" className="u-btn sm" disabled={busy} onClick={() => decide("reject")}>批量不采纳</button>
+        {confirmIds.length > 0 && <>
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => decide("approve")}>批量确认来源</button>
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => decide("reject")}>批量不采纳</button>
+        </>}
+        <BatchPeople ids={peopleIds} busy={busy} act={act} />
       </BatchBar>
     )}
     <div className="tbl-wrap">
       <table className="tbl" aria-label="卡在人身上">
-        <thead><tr>{batch && <th className="pick"><PickAll sel={sel} label="全选来源确认" /></th>}<th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
+        <thead><tr>{batch && <th className="pick"><PickAll sel={sel} label="全选可批量处理的" /></th>}<th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
             <Fragment key={r.id}>
               <tr>
-                {batch && <td className="pick">{r.fix === "来源确认" && <PickOne sel={sel} k={r.id} label={`选择缺口 ${r.id}`} />}</td>}
+                {batch && <td className="pick">{pickable(r) && <PickOne sel={sel} k={r.id} label={`选择缺口 ${r.id}`} />}</td>}
                 <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
                 <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
                 <td><span className="u-chip c-a">{r.fix}</span></td>

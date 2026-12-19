@@ -5,6 +5,9 @@ GET  /api/kb/gaps/board          六期 A138 缺口与补齐页（app/kb/gap_boa
 POST /api/kb/gaps/{gap_id}/pass   我不熟，转给下一位做过同类项目的人（不是派给本人的 404）
 GET  /api/kb/gaps/purchase       #1234 K2：待决定采购的付费标准缺口（app/kb/gap_purchase.py），只给业务负责人
 POST /api/kb/gaps/{gap_id}/purchase  同意采购（转需人工下载）/ 暂不采购（关缺口），只给业务负责人
+POST /api/kb/gaps/{gap_id}/define  六期 #1689 需求定义：{ask, scoring: new | inherit}，缺口转 Agent 起草（app/kb/gap_ops.py）
+GET  /api/kb/gaps/assignees      批量转派可选的人（在用的知识专家、知识管理员）
+POST /api/kb/gaps/batch          批量转派 / 批量退回：{ids, action: reassign | return, to, reason}；以上三个只给知识管理员
 回答走投料箱（/kb/intake），槽位补齐后缺口自动关闭，卡片随之消失。
 """
 from __future__ import annotations
@@ -16,7 +19,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import gap_board, gap_plan, gap_purchase, link_pool
+from ..kb import gap_board, gap_ops, gap_plan, gap_purchase, link_pool
 from ..models import User
 
 router = APIRouter(prefix="/api/kb/gaps", tags=["kb"], dependencies=[Depends(require_business)])
@@ -54,3 +57,30 @@ def purchase(gap_id: int, body: PurchaseIn, db: Session = Depends(get_db), user:
         return gap_purchase.decide(db, user, gap_id, body.choice)
     except gap_purchase.PurchaseError as e:
         raise HTTPException(e.status, e.detail) from e
+
+
+class DefineIn(BaseModel):
+    ask: str = Field(max_length=500)                    # 写法要求
+    scoring: str = Field("new", max_length=8)          # new 新建 1～5 级锚定 / inherit 沿用上级节点
+
+
+class BatchIn(BaseModel):
+    ids: list[int] = Field(max_length=gap_ops.BATCH_LIMIT)
+    action: str = Field(max_length=8)                   # reassign 转派 / return 退回
+    to: str = Field("", max_length=64)
+    reason: str = Field("", max_length=200)
+
+
+@router.post("/{gap_id}/define", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def define(gap_id: int, body: DefineIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gap_ops.define(db, user, gap_id, body.ask, body.scoring)
+
+
+@router.get("/assignees", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def assignees(db: Session = Depends(get_db)) -> dict:
+    return {"people": gap_ops.assignees(db)}
+
+
+@router.post("/batch", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def batch(body: BatchIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gap_ops.batch(db, user, body.ids, body.action, to=body.to, reason=body.reason)

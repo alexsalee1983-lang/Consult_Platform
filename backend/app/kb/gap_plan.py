@@ -115,6 +115,8 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
         item = items.get(g.gap_key)
         kind = gap_route.kind_of(item.doc_type if item else "", item.layer if item else "", g.need)
         r = "project" if g.plan == gap_pool.UNAVAILABLE else _KIND_ROUTE[kind]
+        if "define" in (g.kinds or {}):                # #1689：知识管理员定义过需求，固定转 Agent 起草（gap_ops.define）
+            r = "draft"
         d = dem.get(g.gap_key)
         g.need_by, g.demand = (d["need_by"], len(d["projects"])) if d else (None, 0)
         if g.due and (g.need_by is None or g.due < g.need_by):   # 六期 A101：项目预检倒排的期限（due）不被冲掉

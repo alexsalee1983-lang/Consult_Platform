@@ -220,25 +220,87 @@ test("工作项1150 D24：归档候选类别（任务卡入口 ?kind=archive）�
   expect([...c2.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).not.toContain("归档候选");
 });
 
-test("A200（issue 1444）：知识管理员勾选“来源确认”批量确认，一次调用带全部编号；其他补法不可勾；可存视图", async () => {
+test("A200（issue 1444）：知识管理员勾选“来源确认”批量确认，一次调用只带来源确认的编号；手动下载不可勾；可存视图", async () => {
   roles = ["knowledge_admin"];
   const decide = vi.fn(() => Promise.resolve({}));
-  const rows = [...ROWS, { ...ROWS[1], id: 3, key: "GB/T 0001" }];
+  const rows = [...ROWS, { ...ROWS[1], id: 3, key: "GB/T 0001" }, { ...ROWS[1], id: 4, fix: "手动下载" }];
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows })), kbConfirmDecide: decide });
   const c = await render(<KbGaps />);
   expect(c.querySelector('[aria-label="保存视图"]')).not.toBeNull();
   expect(c.querySelector('[aria-label="列表密度"]')).not.toBeNull();
-  expect(c.querySelector('[aria-label="选择缺口 1"]')).toBeNull();   // 萃取题不可勾
-  await act(async () => { c.querySelector('[aria-label="全选来源确认"]').click(); });
-  expect(c.querySelector('[aria-label="批量操作"]').textContent).toContain("已选 2 项");
+  expect(c.querySelector('[aria-label="选择缺口 4"]')).toBeNull();   // 手动下载不可勾
+  await act(async () => { c.querySelector('[aria-label="全选可批量处理的"]').click(); });
+  expect(c.querySelector('[aria-label="批量操作"]').textContent).toContain("已选 3 项");   // 萃取题 1 + 来源确认 2
   const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "批量确认来源");
   await act(async () => { btn.click(); });
   expect(decide).toHaveBeenCalledWith([2, 3], "approve");
 });
 
+const click = async (c, text) => {
+  const b = [...c.querySelectorAll("button")].find((x) => x.textContent === text);
+  expect(b, text).toBeTruthy();
+  await act(async () => { b.click(); });
+};
+const type = async (node, v) => {
+  const proto = node.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(node, v);
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+test("#1689 批量转派：萃取题勾选后选人转派，一次调用带编号和转给谁", async () => {
+  roles = ["knowledge_admin"];
+  const batch = vi.fn(() => Promise.resolve({ done: [1], skipped: [] }));
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapBatch: batch,
+    kbGapAssignees: vi.fn(() => Promise.resolve({ people: [{ username: "zj1", name: "陈岩", roles: ["知识专家"] }] })) });
+  const c = await render(<KbGaps />);
+  await act(async () => { c.querySelector('[aria-label="选择缺口 1"]').click(); });
+  expect(c.querySelector('[aria-label="批量操作"]').textContent).not.toContain("批量确认来源");   // 没选来源确认
+  await click(c, "批量转派（1）");
+  expect(c.querySelector('[aria-label="转给"]').textContent).toContain("陈岩 · 知识专家");
+  await click(c, "转派");
+  expect(batch).toHaveBeenCalledWith([1], "reassign", { to: "zj1", reason: "" });
+});
+
+test("#1689 批量退回：要写一句理由才能退回", async () => {
+  roles = ["knowledge_admin"];
+  const batch = vi.fn(() => Promise.resolve({ done: [1], skipped: [] }));
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapBatch: batch });
+  const c = await render(<KbGaps />);
+  await act(async () => { c.querySelector('[aria-label="选择缺口 1"]').click(); });
+  await click(c, "批量退回（1）");
+  const ok = [...c.querySelectorAll("button")].find((x) => x.textContent === "退回");
+  expect(ok.disabled).toBe(true);
+  await type(c.querySelector('[aria-label="一句理由"]'), "问法不对，先补需求定义");
+  await click(c, "退回");
+  expect(batch).toHaveBeenCalledWith([1], "return", { reason: "问法不对，先补需求定义" });
+});
+
+test("#1689 需求定义：知识管理员在萃取题行写写法要求、选评分标准后定义；来源确认行没有", async () => {
+  roles = ["knowledge_admin"];
+  const define = vi.fn(() => Promise.resolve({ id: 1, route: "draft", fix: "Agent 起草" }));
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapDefine: define });
+  const c = await render(<KbGaps />);
+  const go = [...c.querySelectorAll('[aria-label="卡在人身上"] button')].filter((b) => b.textContent === "去处理");
+  await act(async () => { go[1].click(); });                    // 第二行是来源确认
+  expect(c.querySelector('[aria-label="需求定义 2"]')).toBeNull();
+  await act(async () => { go[0].click(); });
+  const box = c.querySelector('[aria-label="需求定义 1"]');
+  expect(box.textContent).toContain("SOC × IRM");
+  await type(box.querySelector("textarea"), "给出改造前准备的 5 个步骤");
+  await act(async () => {
+    const s = box.querySelector("select");
+    s.value = "inherit";
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click(box, "定义");
+  expect(define).toHaveBeenCalledWith(1, "给出改造前准备的 5 个步骤", "inherit");
+});
+
 test("A200：业务负责人看不到批量勾选列", async () => {
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
   const c = await render(<KbGaps />);
-  expect(c.querySelector('[aria-label="全选来源确认"]')).toBeNull();
+  expect(c.querySelector('[aria-label="全选可批量处理的"]')).toBeNull();
   expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("格子");
 });
