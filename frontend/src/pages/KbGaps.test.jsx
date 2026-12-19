@@ -249,7 +249,7 @@ const type = async (node, v) => {
   });
 };
 
-test("#1689 批量转派：萃取题勾选后选人转派，一次调用带编号和转给谁", async () => {
+test("issue 1689 批量转派：萃取题勾选后选人转派，一次调用带编号和转给谁", async () => {
   roles = ["knowledge_admin"];
   const batch = vi.fn(() => Promise.resolve({ done: [1], skipped: [] }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapBatch: batch,
@@ -263,7 +263,7 @@ test("#1689 批量转派：萃取题勾选后选人转派，一次调用带编�
   expect(batch).toHaveBeenCalledWith([1], "reassign", { to: "zj1", reason: "" });
 });
 
-test("#1689 批量退回：要写一句理由才能退回", async () => {
+test("issue 1689 批量退回：要写一句理由才能退回", async () => {
   roles = ["knowledge_admin"];
   const batch = vi.fn(() => Promise.resolve({ done: [1], skipped: [] }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapBatch: batch });
@@ -277,7 +277,7 @@ test("#1689 批量退回：要写一句理由才能退回", async () => {
   expect(batch).toHaveBeenCalledWith([1], "return", { reason: "问法不对，先补需求定义" });
 });
 
-test("#1689 需求定义：知识管理员在萃取题行写写法要求、选评分标准后定义；来源确认行没有", async () => {
+test("issue 1689 需求定义：知识管理员在萃取题行写写法要求、选评分标准后定义；来源确认行没有", async () => {
   roles = ["knowledge_admin"];
   const define = vi.fn(() => Promise.resolve({ id: 1, route: "draft", fix: "Agent 起草" }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapDefine: define });
