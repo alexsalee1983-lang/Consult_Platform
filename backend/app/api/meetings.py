@@ -19,8 +19,7 @@ GET  /api/projects/{code}/meetings/{mid}/offline                会后离线确�
 GET  /api/projects/{code}/meetings/{mid}/offline.xlsx           导出离线确认表 Excel（A107 客户 Excel 版式，导出记审计）
 POST /api/projects/{code}/meetings/{mid}/offline/import         导入客户回填（multipart：file），只返回逐项建议，不落库
 POST /api/projects/{code}/meetings/{mid}/offline/apply          逐项应用：按建议确认 / 按回填 / 仍待定（经追加更正）
-GET  /api/projects/{code}/onsite/daily?day=                     驻场日报（场次累计、新增资料与冲突、还缺资料、明天、待确认项）
-规则见 app/project/meetings.py；离线确认表与驻场日报见 app/project/onsite_daily.py。
+规则见 app/project/meetings.py；离线确认表见 app/project/onsite_daily.py（驻场日报 #1647 下线，还缺的资料看回收台账 GET /materials）。
 """
 from datetime import date
 from typing import NoReturn
@@ -250,7 +249,7 @@ def reflow_commit(code: str, mid: int, body: CommitIn | None = None, db: Session
     return reflow_svc.commit(db, user, p, m, [r.model_dump() for r in body.rows] if body is not None else None)
 
 
-# ---------- 六期 A130：会后离线确认表、驻场日报（规则见 app/project/onsite_daily.py）----------
+# ---------- 六期 A130：会后离线确认表（规则见 app/project/onsite_daily.py）----------
 
 def _offline_raise(e: daily_svc.OfflineError) -> NoReturn:
     raise HTTPException(e.status, e.detail) from e
@@ -298,29 +297,3 @@ def offline_apply(code: str, mid: int, body: ApplyIn, db: Session = Depends(get_
         return daily_svc.offline_apply(db, user, p, m, [d.model_dump() for d in body.decisions])
     except daily_svc.OfflineError as e:
         _offline_raise(e)
-
-
-@router.get("/{code}/onsite/daily")
-def onsite_daily(code: str, day: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    try:
-        d = date.fromisoformat(day) if day else date.today()
-    except ValueError as e:
-        raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from e
-    return {**daily_svc.daily(db, p, d), "pushed": daily_svc.mark_read(db, user, p, d)}
-
-
-class PushIn(BaseModel):
-    day: str = ""
-
-
-@router.post("/{code}/onsite/daily/push")
-def onsite_daily_push(code: str, body: PushIn, db: Session = Depends(get_db),
-                      user: User = Depends(current_user)) -> dict:
-    """issue 1345：驻场日报发项目组（站内“我的任务”，不外发）。"""
-    p = project_for_member(db, code, user)
-    try:
-        d = date.fromisoformat(body.day) if body.day else date.today()
-    except ValueError as e:
-        raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from e
-    return daily_svc.push(db, user, p, d)

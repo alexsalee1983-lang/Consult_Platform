@@ -1,6 +1,6 @@
 // 六期 #1147 第二批：现场调研（issue 1595 起 回收、验证并入 n2-run 页签），中期汇报 › 报告（总成 5.3、5.13.3）。
 // 只复用已有接口与组件，不加接口、不加迁移：
-// 回收与汇总（issue 1505）= hero 四环 + 到货曲线 + 投放区｜页签 台账 / 三类汇总 / 追问清单｜回收完成关口；台账（还缺的资料取 GET /onsite/daily 的 missing；严格保护为摘要卡）｜纪要与观察；
+// 回收与汇总（issue 1505）= hero 四环 + 到货曲线 + 投放区｜页签 台账 / 三类汇总 / 追问清单｜回收完成关口；台账（GET /materials，只看逾期 / 待我确认、按来源 / 按部门，#1647；严格保护为摘要卡）｜纪要与观察；
 // 技术验证抽样 = 按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单（深度交付在回收页签列结果表）；
 // 报告 = 差距分析报告一个交付件三侧面：工作台（交付件页）｜判定例外（差距判定清单，从 事实 搬来）｜专家审阅（评审意见里专家来源的）。
 import { useCallback, useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
-import { COLLECT_SUBS, CollectDigest, CollectGate, CollectHero, SubTabs, useCollectSummary } from "../components/CollectSummary.jsx";   // issue 1505 E4 回收与汇总
+import { COLLECT_SUBS, CollectDigest, CollectGate, CollectHero, Ledger, SubTabs, useCollectSummary } from "../components/CollectSummary.jsx";   // issue 1505 E4 回收与汇总
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
@@ -55,75 +55,6 @@ function useEvidences(code) {
   }, [code]);
   useEffect(load, [load]);
   return { evs, bad, load };
-}
-
-// 回收 › 资料：还缺的资料（资料清单基线里未提供的，逾期标红）+ 已回收的客户资料
-// 六期 #1232：资料回收分段进度条（54 v4 BACKBAR）：已回收 / 未到期 / 逾期，纯 SVG，颜色一色一义
-export function backSegments(received, items) {
-  const late = items.filter((m) => m.overdue).length;
-  return [
-    { key: "ok", label: "已回收", value: received, color: "var(--ok)" },
-    { key: "wait", label: "未到期", value: items.length - late, color: "var(--cyan)" },
-    { key: "late", label: "逾期", value: late, color: "var(--crim)" },
-  ];
-}
-
-export function BackBar({ parts }) {
-  const total = parts.reduce((s, x) => s + x.value, 0);
-  let x = 0;
-  return (
-    <div className="pnl pad mb8" aria-label="资料回收进度">
-      <div className="sb"><b>资料回收</b><span className="sub mono">{parts[0].value} / {total}</span></div>
-      <svg viewBox="0 0 100 4" width="100%" height="8" preserveAspectRatio="none" role="img" aria-label="资料回收分段进度条" className="mt6">
-        <rect x="0" y="0" width="100" height="4" fill="var(--s3)" />
-        {total > 0 && parts.map((p) => {
-          const w = (p.value / total) * 100;
-          const el = <rect key={p.key} x={x} y="0" width={w} height="4" fill={p.color} />;
-          x += w;
-          return el;
-        })}
-      </svg>
-      <div className="row g14 mt6">
-        {parts.map((p) => <span key={p.key} className="sub">{p.label} <span className="mono">{p.value}</span></span>)}
-      </div>
-    </div>
-  );
-}
-
-function Missing({ code, received = 0 }) {
-  const [d, setD] = useState(null);
-  const [bad, setBad] = useState(false);
-  const load = useCallback(() => {
-    setBad(false);
-    api.onsiteDaily(code).then(setD).catch(() => setBad(true));
-  }, [code]);
-  useEffect(load, [load]);
-  if (bad) return <LoadFail what="还缺的资料" onRetry={load} />;
-  if (!d) return <Loading inline />;
-  const items = d.missing?.items || [];
-  const late = items.filter((m) => m.overdue).length;
-  return (
-    <>
-    <BackBar parts={backSegments(received, items)} />
-    <section className="pnl pad" aria-label="还缺的资料">
-      <div className="sb"><h2 className="h2">还缺的资料 {items.length}</h2>{late > 0 && <StatusChip tone="danger">逾期 {late}</StatusChip>}</div>
-      {items.length ? (
-        <div className="tbl-wrap">
-          <table className="tbl" aria-label="还缺的资料清单">
-            <thead><tr><th align="left">资料</th><th align="left">提供人</th><th align="left">约定</th></tr></thead>
-            <tbody>
-              {items.map((m) => (
-                <tr key={m.name}><td>{m.name}</td><td>{m.provider}</td>
-                  <td>{m.due_on ? m.due_on.slice(5) : "—"}{m.overdue && <> <StatusChip tone="danger">逾期</StatusChip></>}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <EmptyState title="资料都已回流">资料清单基线里没有未提供的项。</EmptyState>}
-      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在本页“导入回收”栏起草，审过后登记已发。</div>
-    </section>
-    </>
-  );
 }
 
 // 六期 #1232：抽样结果表（54 v4 n2-verify）——标题“抽样 · 控制点 · 样本编号 · 初判”拆列；
@@ -296,7 +227,7 @@ function CollectTab({ p, evs, onChange }) {
       <SubTabs sub={sub} onSub={setSub} counts={sum ? { asks: sum.asks.length } : {}} />
       {sub === "ledger" && (
         <>
-          <Missing code={p.code} received={evs ? docs.filter((e) => e.status !== "deleted").length : 0} />
+          <Ledger code={p.code} />
           <MissingFacts code={p.code} />
           <Evidence code={p.code} strict={false} only="document" items={evs && docs} onChange={onChange} />
           <Evidence code={p.code} strict={false} only="note" items={evs && notes} onChange={onChange} />
@@ -306,7 +237,7 @@ function CollectTab({ p, evs, onChange }) {
       )}
       {["survey", "interview", "observe"].includes(sub) && <CollectDigest code={p.code} kind={sub} />}
       {sub === "asks" && <AskList code={p.code} />}
-      {sum && <CollectGate gate={sum.gate} />}
+      {sum && <CollectGate gate={sum.gate} base={base(p.code)} />}
     </>
   );
 }

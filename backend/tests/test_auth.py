@@ -381,8 +381,6 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/apply"),
-    ("GET", "/api/projects/BANK-A/onsite/daily"),
-    ("POST", "/api/projects/BANK-A/onsite/daily/push"),        # issue 1345 日报发项目组、合同不一致与锁定、资料不入库
     ("PUT", "/api/projects/BANK-A/intake/decisions"),
     ("POST", "/api/projects/BANK-A/intake/lock"),
     ("POST", "/api/projects/BANK-A/materials/unlinked/D-01/exclude"),
