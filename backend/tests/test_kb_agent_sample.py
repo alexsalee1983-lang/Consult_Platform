@@ -179,3 +179,19 @@ def test_cli_kb_sample_agent(tmp_path, monkeypatch, capsys):
     with SessionLocal() as db:
         job = db.scalar(select(Job).where(Job.kind == agent_sample.JOB))
         assert set(json.loads(job.payload)["version_ids"]) >= {v.id for v in vs}
+
+
+def test_enqueue_splits_large_batch_under_payload_limit():
+    """#1694：全量待抽检（试用机 1299 条）超过任务载荷上限，按批排多个任务，不丢 id。"""
+    from app.services import jobs
+
+    ids = list(range(100000, 101299))
+    with SessionLocal() as db:
+        db.execute(delete(Job).where(Job.kind == agent_sample.JOB))
+        db.commit()
+        assert agent_sample.enqueue(db, "t", ids) is not None
+        got = [json.loads(j.payload)["version_ids"] for j in db.scalars(select(Job).where(Job.kind == agent_sample.JOB))]
+        db.execute(delete(Job).where(Job.kind == agent_sample.JOB))
+        db.commit()
+    assert len(got) >= 2 and sorted(i for b in got for i in b) == ids
+    assert all(len(json.dumps({"version_ids": b}).encode()) <= jobs.MAX_PAYLOAD for b in got)
