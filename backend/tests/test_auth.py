@@ -215,6 +215,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/prep/map"),          # 六期 E5 信息源地图
     ("POST", "/api/projects/BANK-A/survey/prep/map/na"),
     ("POST", "/api/projects/BANK-A/survey/prep/map/na/restore"),
+    ("POST", "/api/projects/BANK-A/survey/prep/map/cell"),             # issue 1687 人改格与恢复 Agent 版本
+    ("POST", "/api/projects/BANK-A/survey/prep/map/cell/restore"),
+    ("POST", "/api/projects/BANK-A/survey/prep/map/reset"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/statutory-hold"),   # 六期 #1237 G2 第 8 条
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
@@ -376,6 +379,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/matrix/cell"),
     ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
     ("GET", "/api/projects/BANK-A/research/asks"),
+    ("POST", "/api/projects/BANK-A/research/asks/1/transfer"),          # issue 1687 追问转交其他部门
     ("GET", "/api/projects/BANK-A/research/daily"),
     ("GET", "/api/projects/BANK-A/collect/summary"),
     ("GET", "/api/projects/BANK-A/collect/digests"),

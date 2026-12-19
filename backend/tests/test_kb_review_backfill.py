@@ -81,3 +81,25 @@ def test_backfill_enqueues_agent_once(lib, model, monkeypatch):
     with SessionLocal() as db:
         assert _agent_jobs(db, vid) == 1
         assert not db.get(KbVersion, vid).reviews                       # 命令里不调模型，不直接判合规
+
+
+def test_compliance_sample_stats_excludes_superseded(lib, model):
+    """#1685：合规自动关抽检窗口与平台核验同口径，作废旧版不占窗口，人工驳回照算。"""
+    from app.kb import autopublish
+
+    people, law = lib
+    with SessionLocal() as db:
+        vs = [_submitted(db, db.merge(people[0]), law, BODY + f"\n补充{i}") for i in range(2)]
+        for v in vs:
+            db.add(KbReview(version_id=v.id, reviewer=compliance_auto.REVIEWER, review_role=compliance_auto.ROLE,
+                            decision="approve", comment=""))
+            v.sample_state = "failed"
+        db.commit()
+        base = compliance_auto.sample_stats(db)["failed"]
+        assert base >= 2
+        v = vs[0]
+        v.status = "rejected"
+        db.add(KbReview(version_id=v.id, reviewer=autopublish.PLATFORM, review_role=autopublish.PLATFORM,
+                        decision="reject", comment=autopublish.SUPERSEDE_REASON))
+        db.commit()
+        assert compliance_auto.sample_stats(db)["failed"] == base - 1

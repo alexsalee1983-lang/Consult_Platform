@@ -106,7 +106,7 @@ def test_map_state_bar_and_checks_summary(proj):
     assert [s["key"] for s in m["states"]] == ["todo", "answered", "proven", "conflict", "followup"]
     assert {s["key"]: s["n"] for s in m["states"]} == {"todo": 1, "answered": 0, "proven": 1, "conflict": 1,
                                                        "followup": 0}
-    assert m["summary"] == {"rows": 3, "gaps": 1, "few_depts": 1, "na": 0}
+    assert m["summary"] == {"rows": 3, "gaps": 1, "few_depts": 1, "na": 0, "edited": 0}
 
 
 def test_mark_row_not_applicable_needs_reason_and_leaves_trace(proj):

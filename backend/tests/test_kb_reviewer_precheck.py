@@ -102,3 +102,21 @@ def test_c19_covers_all_soc_ire_knowledge_types():
     loose = [c for c in cases if "审核方式：专家输入" in c["prompt"] and any("存疑" in x for x in c.get("must_not", []))]
     strict = [c for c in cases if "审核方式：专家输入" in c["prompt"] and "存疑" in c.get("must", [])]
     assert len(loose) >= 3 and len(strict) >= 2
+
+
+def test_v35_recognition_chain_cases():
+    """六期 #1672（总成 6.0 第 3 条）：待认可公司做法、PIT/OBJ 不送认可、GLD/BMK 须认可、红线各有题。"""
+    cases = [c for c in evalset.validate(evalset.load(EVAL)) if c["id"].startswith("KB-V35-")]
+    assert len(cases) >= 8
+    by_type: dict[str, list[dict]] = {}
+    for c in cases:
+        assert c.get("must"), c["id"]
+        assert not guard.check(c["prompt"]).blocked, c["id"]
+        by_type.setdefault(c["prompt"].split("交付物类型：", 1)[1][:3], []).append(c)
+    assert any("待认可" in c["prompt"] for c in cases)
+    for dtype in ("PIT", "OBJ"):     # 不得要求专家认可
+        assert any(any("专家认可" in x for x in c.get("must_not", [])) for c in by_type[dtype]), dtype
+    for dtype in ("GLD", "BMK"):     # 须专家认可
+        assert any(any("认可" in x for x in c["must"]) for c in by_type[dtype]), dtype
+    joined = "\n".join(c["prompt"] for c in cases)
+    assert "密评结论" in joined and "第五十条" in joined

@@ -98,7 +98,7 @@ export function DistTab({ code, base, observe, children }) {
             <div className="dist-st"><b>现场观察 {observe == null ? "—" : observe} 项</b><span className="sub">观察表随离线包带走，只记文字</span></div>
           </div>
           <span className="dist-ar" aria-hidden="true">→</span>
-          <div className="dist-st end"><b>回收</b><span className="sub">统一导入 · 台账 · 追问 <RelLink to={`${base}/n2-back`}>去回收</RelLink></span></div>
+          <div className="dist-st end"><b>回收</b><span className="sub">统一导入 · 台账 · 追问 <RelLink to={`${base}/n2-run?tab=collect`}>去回收</RelLink></span></div>
         </div>
       </section>
       <div className="row g14 od-top">

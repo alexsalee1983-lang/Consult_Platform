@@ -427,6 +427,10 @@ export const api = {
     cell: (code, checkpoint, source) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell?checkpoint=${encodeURIComponent(checkpoint)}&source=${encodeURIComponent(source)}`),
     setCell: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell`, { method: "POST", body: JSON.stringify(body) }),
     asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
+    // issue 1687：已闭合追问（闭合 + 放弃）、转交其他部门
+    asksDone: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks?status=done`),
+    askTransfer: (code, id, dept, note) =>
+      request(`/api/projects/${encodeURIComponent(code)}/research/asks/${id}/transfer`, { method: "POST", body: JSON.stringify({ dept, note }) }),
     daily: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/daily`),
   },
   // 六期 工序 v2 E4（issue 1505）：现场调研 › 回收与汇总——四环、到货曲线、回收完成关口、三类汇总（后端 /collect，PR 1643）
@@ -620,6 +624,13 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na`, { method: "POST", body: JSON.stringify({ control, reason }) }),
   prepMapNaUndo: (code, control) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na/restore`, { method: "POST", body: JSON.stringify({ control }) }),
+  // issue 1687：人改主责 / 印证格、逐格恢复、一键恢复 Agent 版本
+  prepMapCell: (code, control, dept, role) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/cell`, { method: "POST", body: JSON.stringify({ control, dept, role }) }),
+  prepMapCellRestore: (code, control, dept) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/cell/restore`, { method: "POST", body: JSON.stringify({ control, dept }) }),
+  prepMapReset: (code) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/reset`, { method: "POST", body: "{}" }),
   // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
   interviewOutline: (code, extra = []) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),

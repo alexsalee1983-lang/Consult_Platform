@@ -3,7 +3,8 @@
 - import_files：把随镜像发布的 knowledge/controls/v0.yaml 与 mappings_v0.yaml 导入（#744，worker 每天、运维命令 kb-controls-import），幂等；
 - import_catalog：导入 knowledge/controls 的控制项清单（#237 格式）与映射（#245 格式），按（编号, 目录版本）幂等；
 - applies：适用性规则判定（行业、等保级别、辖区、部署形态；参照 800-53B 基线、OSCAL Profile）；
-- supersede_framework：标准换版，旧版标 superseded，返回受影响的映射与控制项（模板、在办项目的影响由 B15/A12 接上后补）。
+- supersede_framework：标准换版，旧版标 superseded，返回受影响的映射与控制项（模板、在办项目的影响由 B15/A12 接上后补）；
+- relate_items：写条目关系（#1671，总成 6.7）；“取代”时被取代条目发布为已被替代（可写率原因“过时”），返回受影响条目与槽位。
 
 关系类型与 C12 同一套取值（NIST IR 8477、SCF STRM）；只存条款号与简短理由，不存标准原文。
 控制项是差距分析的评估维度，不是测评或认证的判定项：理由里出现结论性用语直接拒收（资质边界）。
@@ -228,5 +229,53 @@ def affected_items(db: Session, control_codes: list[str]) -> list[dict[str, Any]
                          .order_by(KbItem.doc_id)):
         hit = sorted({c for c in (it.control_ids or []) if ".".join(str(c).split(".")[:3]) in wanted})
         if hit:
-            out.append({"doc_id": it.doc_id, "controls": hit})
+            out.append({"doc_id": it.doc_id, "controls": hit, "slot": it.slot or ""})
     return out
+
+
+SUPERSEDE = "取代"
+
+
+def relate_items(db: Session, from_doc: str, relation: str, to_doc: str, *, actor: str) -> dict[str, Any]:
+    """#1671（总成 6.7 触发“条目关系变更”）：写 from 条目 → to 条目的关系，按（from, 关系, to）幂等。
+    关系为“取代”且新建时：to 条目沿用正文发布新版本、现行状态改“已被替代”（替代文件记 from 编号），
+    对账按 VOID 判“过时”；引用它的下游走 B59 降级链（后台任务，含当天快照重算）；返回 affected_items 的受影响条目
+    与槽位、要重算的格子（产品 × 域）。审计只记编号与关系类型。会提交。"""
+    from ..core import audit
+    from ..core.db import utcnow
+    from ..models import KbItem, KbItemRelation, KbVersion
+    from . import basis_downgrade
+    from .basis_change import publish_status
+    from .reconcile import VOID
+
+    if relation not in ITEM_RELATIONS:
+        raise ControlDataError(f"条目关系须为 {'/'.join(ITEM_RELATIONS)}")
+    if from_doc == to_doc:
+        raise ControlDataError("条目不能与自己建关系")
+    src = db.scalar(select(KbItem).where(KbItem.doc_id == from_doc))
+    dst = db.scalar(select(KbItem).where(KbItem.doc_id == to_doc))
+    if src is None or dst is None:
+        raise ControlDataError("条目不存在")
+    key = (KbItemRelation.from_item_id == src.id, KbItemRelation.relation == relation,
+           KbItemRelation.to_item_id == dst.id)
+    created = db.scalar(select(KbItemRelation.id).where(*key)) is None
+    if created:
+        db.add(KbItemRelation(from_item_id=src.id, relation=relation, to_item_id=dst.id, source="manual"))
+        db.commit()
+    superseded = None
+    if relation == SUPERSEDE and dst.current_version_id is not None:
+        cur = db.get(KbVersion, dst.current_version_id)
+        if cur is not None and cur.ref_status not in VOID:
+            publish_status(db, actor, dst, status="superseded", replaced_by=src.doc_id, effective=None,
+                           note=f"条目关系变更：被 {src.doc_id} 取代，现行状态改为已被替代")
+            basis_downgrade.enqueue(db, [{"doc_id": dst.doc_id, "status": "superseded", "replaced_by": src.doc_id}],
+                                    utcnow().date(), actor=actor)
+            superseded = dst.doc_id
+    codes = sorted({".".join(str(c).split(".")[:3]) for c in dst.control_ids or []})
+    items = affected_items(db, codes) if superseded else []
+    cells = [{"product": dst.product, "domain": dst.domain}] if superseded else []
+    audit.record(db, actor=actor, action="kb.item_relation", result="allowed", relation=relation,
+                 to=dst.doc_id, created=created, superseded=superseded is not None, affected=len(items),
+                 **{"from": src.doc_id})
+    return {"from": src.doc_id, "relation": relation, "to": dst.doc_id, "created": created,
+            "superseded": superseded, "items": items, "cells": cells}

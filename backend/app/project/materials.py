@@ -343,13 +343,50 @@ def recipient(db: Session, project: Project) -> str:
     return DEFAULT_RECIPIENT
 
 
-def _template(rows: list[dict], to: str) -> str:
+LEAD_OVERDUE = "以下资料已过约定的提供日期，尚未收到，烦请协助尽快提供："
+LEAD_SOON = "以下资料约定明天提供，目前尚未收到，烦请按期提供："
+LEAD_TODAY = "以下资料今天已到约定的提供日期，尚未收到，烦请协助尽快提供："
+
+
+def _template(rows: list[dict], to: str, lead: str = LEAD_OVERDUE) -> str:
     lines = "\n".join(f"{n}. {x['name']}（原承诺 {x['due_on']}）"
                        + ("：上次提供的文件含机密级内容已退回，请去掉后重新提供" if x["status"] == "blocked" else "")
                        for n, x in enumerate(rows, 1))
-    return (f"{to}您好：\n以下资料已过约定的提供日期，尚未收到，烦请协助尽快提供：\n{lines}\n"
+    return (f"{to}您好：\n{lead}\n{lines}\n"
             "如暂时无法提供，请回复新的提供日期，或说明可用什么替代、哪些不适用。\n"
             "提醒：资料中请勿包含口令、密钥、IP 规划、个人信息。\n谢谢！\n咨询项目组")
+
+
+def reminders(db: Session, project: Project, today: date | None = None) -> dict[str, list[dict]]:
+    """issue 1681：给项目经理“我的任务”的催收提醒。soon = 约定日期为明天、today = 今天刚到期（逾期当天）；
+    只算仍未提供或被退回的项，已登记“已发”（待发）的催收函覆盖的项不再提醒。"""
+    today = today or date.today()
+    soon, due_today = today + timedelta(days=1), today.isoformat()
+    sent: dict[str, date] = {}
+    for ch in db.scalars(select(MaterialChase).where(MaterialChase.project_id == project.id,
+                                                     MaterialChase.status == "ready")):
+        at = (ch.sent_at or ch.created_at)
+        d = at.date() if at else today
+        for c in ch.items.split(","):
+            if c and d > sent.get(c, date.min):
+                sent[c] = d
+    out: dict[str, list[dict]] = {"soon": [], "today": []}
+    for x in ledger(db, project, today)["items"]:
+        if x["status"] not in CHASE_OPEN or not x["due_on"]:
+            continue
+        due = date.fromisoformat(x["due_on"])
+        if x["code"] in sent and sent[x["code"]] >= due - timedelta(days=1):    # 约定前一天起发过的算已催
+            continue
+        if x["due_on"] == due_today:
+            out["today"].append(x)
+        elif due == soon:
+            out["soon"].append(x)
+    return out
+
+
+def reminder_text(db: Session, project: Project, rows: list[dict], soon: bool) -> str:
+    """程序生成的催收文本（不调模型），与催收函模板回落同一模板。"""
+    return _template(rows, recipient(db, project), LEAD_SOON if soon else LEAD_TODAY)
 
 
 def start_chase(db: Session, actor: str, project: Project, today: date | None = None,

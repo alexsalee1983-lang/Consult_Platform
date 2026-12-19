@@ -50,6 +50,17 @@ class NaIn(BaseModel):
     reason: str = Field("", max_length=1000)
 
 
+class CellIn(BaseModel):
+    control: str = Field(..., min_length=1, max_length=64)
+    dept: str = Field(..., min_length=1, max_length=64)
+    role: str = Field("", max_length=12)
+
+
+class CellKeyIn(BaseModel):
+    control: str = Field(..., min_length=1, max_length=64)
+    dept: str = Field(..., min_length=1, max_length=64)
+
+
 def _call(fn, *args):
     try:
         return fn(*args)
@@ -124,3 +135,23 @@ def mark_na(code: str, body: NaIn, db: Session = Depends(get_db), user: User = D
 def undo_na(code: str, body: NaIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return _call(evidence_map.undo_na, db, user, p, body.control)
+
+
+@router.post("/{code}/survey/prep/map/cell")
+def set_cell(code: str, body: CellIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1687：人改主责 / 印证格（role 空 = 无）。"""
+    p = project_for_member(db, code, user)
+    return _call(evidence_map.set_cell, db, user, p, body.control, body.dept, body.role)
+
+
+@router.post("/{code}/survey/prep/map/cell/restore")
+def restore_cell(code: str, body: CellKeyIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _call(evidence_map.restore_cell, db, user, p, body.control, body.dept)
+
+
+@router.post("/{code}/survey/prep/map/reset")
+def reset_cells(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """一键恢复 Agent 版本：整表丢弃人改格。"""
+    p = project_for_member(db, code, user)
+    return _call(evidence_map.reset_cells, db, user, p)
