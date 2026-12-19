@@ -167,10 +167,10 @@ def _entry(g: KbGap, rec: dict[str, Any] | None, month_end: date) -> dict[str, A
 
 
 def fallback(db: Session, load: Counter, skip: list[str] | None = None) -> str:
-    """没有做过同类项目的人可派时：知识专家按在办最少，再没有派知识管理员；都没有返回空。"""
+    """没有做过同类项目的人可派时：知识专家按在办最少，再没有派知识管理员；在办已达上限（MAX_OPEN）的不派，都没有返回空。"""
     for role in (KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN):
-        names = sorted(set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
-            UserRole.role_code == role, User.is_active.is_(True)))) - set(skip or ()))
+        names = sorted(u for u in set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
+            UserRole.role_code == role, User.is_active.is_(True)))) - set(skip or ()) if load[u] < gap_plan.MAX_OPEN)
         if names:
             return min(names, key=lambda u: (load[u], u))
     return ""
@@ -264,7 +264,8 @@ def priority(db: Session, user: User, gap_id: int, pos: int, reason: str, day: d
             "history": [*old.get("history", []), {"revision": revision, "snapshot_id": snap.id,
                                                   "on": day.isoformat(), "reason": "priority"}]}
     _save(db, snap, plan)
-    _staff(db, planned, {}, user.username)
+    from . import reconcile
+    _staff(db, planned, {g["key"]: g for g in reconcile.gap_list(db)[0]}, user.username)   # 与 build 同口径
     audit.record(db, actor=user.username, action="kb.month_plan.priority", result="allowed", month=plan["month"],
                  gap=gap_id, rank=pos, revision=revision, reason_len=len(reason))
     return {"revision": revision, "rank": pos}

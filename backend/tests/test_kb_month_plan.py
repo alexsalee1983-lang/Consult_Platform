@@ -240,3 +240,49 @@ def test_human_gap_falls_back_to_expert_then_admin():
             UserRole.role_code == "knowledge_admin")))
         got = mp.fallback(db, Counter(), skip=sorted(experts))         # 专家都跳过（转过手）→ 知识管理员兜底
         assert got in admins or (not admins and got == "")
+
+
+def test_fallback_skips_people_at_max_open():
+    """#1740：兜底也遵守在办上限；全满则不派（缺口留空）。"""
+    from collections import Counter
+
+    from app.kb import gap_plan
+    from app.models import User, UserRole
+
+    with SessionLocal() as db:
+        names = set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
+            UserRole.role_code.in_(("knowledge_expert", "knowledge_admin")), User.is_active.is_(True))))
+        assert names or create_user(("knowledge_expert",))
+        names = set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id).where(
+            UserRole.role_code.in_(("knowledge_expert", "knowledge_admin")), User.is_active.is_(True))))
+        assert mp.fallback(db, Counter({u: gap_plan.MAX_OPEN for u in names})) == ""
+        one = sorted(names)[0]
+        full = Counter({u: gap_plan.MAX_OPEN for u in names - {one}})
+        assert mp.fallback(db, full) == one
+
+
+def test_priority_staffs_with_same_products_as_build(monkeypatch):
+    """#1740：priority 派人与 build 同口径（产品归属取对账缺口，不退回关键词归属）。"""
+    from app.kb import gap_plan, reconcile
+    from app.models import User
+
+    tag = secrets.token_hex(3)
+    day = date(2031, 7, 1)
+    seen: list[set] = []
+    monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: seen.append(set(products)) or [])
+    with SessionLocal() as db:
+        g = _gaps(db, tag, [("ext", 0, None)])
+        g["ext"].route = "extract"
+        db.commit()
+        gid = g["ext"].id
+        rec = _rec(tag, [("ext", True, 5.0, "实践")])
+        rec[0]["products"] = ["ZZ-PROD"]
+        monkeypatch.setattr(reconcile, "gap_list", lambda db: (rec, None))
+        mp.build(db, day, reason="monthly", rec=rec, v33=_v33(), **CAP)
+        monkeypatch.setattr(mp, "today", lambda: day)
+        admin = db.scalar(select(User).where(User.username == create_user(("knowledge_admin",))[0]))
+        mp.priority(db, admin, gid, 1, "调一下")
+        assert seen and all(s == {"ZZ-PROD"} for s in seen)
+        _close(db, gid, "dropped")
+        db.execute(delete(KbGap).where(KbGap.gap_key.like(f"b50-{tag}-%")))
+        db.commit()
