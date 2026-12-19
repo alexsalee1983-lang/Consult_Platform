@@ -1106,14 +1106,44 @@ def refresh_gap_asks(db: Session, user: User | None, project: Project) -> dict[s
 def ask_out(a: ResearchAsk) -> dict[str, Any]:
     return {"id": a.id, "code": a.code, "checkpoint": a.checkpoint, "dept": a.dept, "kind": a.kind,
             "kind_name": ASK_KINDS.get(a.kind, ""), "text": a.text, "origin": a.origin, "origin_ref": a.origin_ref,
-            "target_session": a.target_meeting_id, "written": a.target_meeting_id is None, "status": a.status}
+            "target_session": a.target_meeting_id, "written": a.target_meeting_id is None, "status": a.status,
+            "reason": a.reason, "closed_at": a.closed_at.isoformat() if a.closed_at else None}
 
 
 def list_asks(db: Session, project: Project, status: str = "open") -> list[dict[str, Any]]:
     q = select(ResearchAsk).where(ResearchAsk.project_id == project.id)
-    if status:
+    if status == "done":                      # 已闭合追问（issue 1687）：闭合 + 放弃
+        q = q.where(ResearchAsk.status.in_(("closed", "dropped")))
+    elif status:
         q = q.where(ResearchAsk.status == status)
     return [ask_out(a) for a in db.scalars(q.order_by(ResearchAsk.id))]
+
+
+def transfer_ask(db: Session, user: User, project: Project, aid: int, dept: str, note: str = "") -> dict[str, Any]:
+    """issue 1687：回收 › 追问清单“转交其他部门”——原条闭合（方式“转交 部门”），对新部门生成追问。
+    部门只认项目全景 › 干系人里在用的部门；审计只记编号与部门，不记原文（红线 4）。"""
+    from . import source_map
+
+    a = db.scalar(select(ResearchAsk).where(ResearchAsk.project_id == project.id, ResearchAsk.id == aid))
+    if a is None:
+        raise ResearchError(404, "没有这条追问")
+    if a.status != "open":
+        raise ResearchError(409, "这条追问已闭合，不能再转交")
+    dept, note = dept.strip()[:64], note.strip()
+    names = [d["name"] for d in source_map.departments(db, project) if d["active"]]
+    if dept not in names:
+        raise ResearchError(422, "只能转给项目全景 › 干系人里在用的部门")
+    if dept == a.dept:
+        raise ResearchError(422, "已经是这个部门的追问，换一个部门")
+    _guard(note, "补充说明")
+    text = a.text + (f"（转交说明：{note}）" if note else "")
+    new = _new_ask(db, project, kind=a.kind, origin="transfer", origin_ref=a.code, checkpoint=a.checkpoint, dept=dept,
+                   text=text, actor=user.username)
+    a.status, a.closed_at, a.reason = "closed", utcnow(), f"转交 {dept}"[:200]
+    db.commit()
+    audit.record(db, actor=user.username, action="research.ask_transfer", result="ok", project_code=project.code,
+                 ask=a.code, new_ask=new.code, dept=dept, note_length=len(note))
+    return ask_out(new)
 
 
 # ---- 今日进度摘要 ----

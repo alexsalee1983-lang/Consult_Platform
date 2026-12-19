@@ -2,6 +2,8 @@
 // 满宽：矩阵占满子版面，行高统一、列宽均分（超过 8 个部门横向滚动、冻结首列）；列头只放部门名（接口人在发放页签）。
 // 五态细条在矩阵上方，点某段即筛出对应行（写地址 ?st=）。行可标“不适用”须写理由并留痕；增删行只走全景 › 变更，
 // 部门只在项目全景 › 组织架构增删（“+ 部门”跳过去，办完回跳）。
+// issue 1687（演示 v10 p59MxMine / p59MxReset）：点格子轮换 主责 → 印证 → 无，人改的格存后端（Agent 版本另存，虚线框标出）；
+// “查看我的改动 · N 格”逐格恢复，“一键恢复 Agent 版本”整表丢弃人改格。
 // 六期 A250（总成 2.7）：有缓存先渲染、后台刷新；标不适用 / 恢复适用乐观更新，失败回滚；超过 100 行只渲染可见行。
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -14,6 +16,31 @@ export const STATE_COLOR = { todo: "var(--tx3)", answered: "var(--cyan)", proven
 const px = (n) => `${n}px`;
 const ROLE = { lead: "主责", witness: "印证" };
 const CHECK = { gap: "没有部门取证", few_depts: "不足两个部门" };
+const NEXT_ROLE = { "": "lead", lead: "witness", witness: "" };
+const roleName = (r) => ROLE[r] || "无";
+
+export function editedCells(d) {
+  return (d?.rows || []).filter((r) => !r.na).flatMap((r) => r.cells.filter((x) => x.edited).map((x) => ({ control: r.control, ...x })));
+}
+
+function MinePanel({ cells, busy, onRestore, onClose }) {
+  return (
+    <div className="pnl pad mt8 mb8" role="dialog" aria-label="我的改动">
+      <div className="row g8"><b>我的改动 · {cells.length} 格</b><span className="f1" /><button type="button" className="u-btn sm" onClick={onClose}>关闭</button></div>
+      {cells.length ? (
+        <div className="mt8"><div className="tbl-wrap">
+          <table className="tbl" aria-label="我的改动格">
+            <thead><tr><th align="left">控制项</th><th align="left">部门</th><th align="left">Agent 版本</th><th align="left">现在</th><th /></tr></thead>
+            <tbody>{cells.map((x) => (
+              <tr key={`${x.control}-${x.dept}`}><td className="mono">{x.control}</td><td>{x.dept}</td><td>{roleName(x.agent_role)}</td><td>{roleName(x.role)}</td>
+                <td><button type="button" className="u-btn sm" disabled={busy} onClick={() => onRestore(x.control, x.dept)}>恢复</button></td></tr>))}
+            </tbody>
+          </table>
+        </div></div>
+      ) : <div className="sub mt8">没有改过的格，矩阵就是 Agent 版本。</div>}
+    </div>
+  );
+}
 
 export function StateBar({ states, at, onPick }) {
   const tot = states.reduce((a, s) => a + s.n, 0);
@@ -72,14 +99,18 @@ function RowHead({ r, busy, onNa, onUndo }) {
 }
 
 // 渲染块拆分（A250）：一行一个记忆化块，乐观更新改一行时其余行不重渲染
-const MapRow = memo(function MapRow({ r, busy, onMark }) {
+const MapRow = memo(function MapRow({ r, busy, onMark, onCell }) {
   return (
     <tr className={r.na ? "na" : ""}>
       <RowHead r={r} busy={busy} onNa={(why) => onMark(r.control, true, why)} onUndo={() => onMark(r.control, false, "")} />
       {r.cells.map((x) => (
-        <td key={x.dept} className={`mx-c ${x.role || "none"}`}>
-          {x.role && <span className="mx-role">{ROLE[x.role]}</span>}
-          {x.ways.length > 0 && <span className="mx-way mono">{x.ways.join("")}</span>}
+        <td key={x.dept} className={`mx-c ${x.role || "none"}${x.edited ? " ed" : ""}`}
+          title={x.edited ? `人改过 · Agent 版本：${roleName(x.agent_role)}` : undefined}>
+          <button type="button" className="mx-cb" disabled={busy || r.na} aria-label={`${r.control} ${x.dept} ${roleName(x.role)}，点击改为${roleName(NEXT_ROLE[x.role || ""])}`}
+            onClick={() => onCell(r.control, x.dept, NEXT_ROLE[x.role || ""])}>
+            {x.role && <span className="mx-role">{ROLE[x.role]}</span>}
+            {x.ways.length > 0 && <span className="mx-way mono">{x.ways.join("")}</span>}
+          </button>
         </td>
       ))}
     </tr>
@@ -110,6 +141,14 @@ export default function EvidenceMap({ code, base }) {
       apply: (x) => ({ ...x, rows: x.rows.map((r) => (r.control === control ? { ...r, na, na_reason: why } : r)) }),
     }).then((r) => { if (!r.ok) setErr(r.message); }).finally(() => setBusy(false));
   }, [code]);
+  const [panel, setPanel] = useState("");
+  const call = useCallback((fn) => {
+    setBusy(true); setErr("");
+    Promise.resolve().then(fn).then((x) => { setD(x); return x; })
+      .catch((e) => setErr(e?.message || "没有保存，请重试")).finally(() => setBusy(false));
+  }, []);
+  const onCell = useCallback((control, dept, role) => call(() => api.prepMapCell(code, control, dept, role)), [call, code]);
+  const onRestore = (control, dept) => call(() => api.prepMapCellRestore(code, control, dept));
   const rows = !d ? [] : st ? d.rows.filter((r) => !r.na && r.state === st) : d.rows;
   const v = useVirtual(rows.length, { rowH: 72, height: 640 });
   if (bad && !d) return <LoadFail onRetry={load} />;
@@ -121,9 +160,24 @@ export default function EvidenceMap({ code, base }) {
       <div className="row g10 mt8 mb8">
         <span className="cap">信息源地图 · 控制项 × 部门</span>
         <span className="mx-sp" />
+        <button type="button" className="u-btn sm" aria-expanded={panel === "mine"} onClick={() => setPanel(panel === "mine" ? "" : "mine")}>
+          查看我的改动 <em>{editedCells(d).length}</em></button>
+        <button type="button" className="u-btn sm" aria-expanded={panel === "reset"} onClick={() => setPanel(panel === "reset" ? "" : "reset")}>一键恢复 Agent 版本</button>
         <RelLink to={`${base}/p0-facts`}>+ 部门（项目全景 › 组织架构）</RelLink>
         <RelLink to={`${base}/change`}>增删控制项走变更</RelLink>
       </div>
+      {panel === "mine" && <MinePanel cells={editedCells(d)} busy={busy} onRestore={onRestore} onClose={() => setPanel("")} />}
+      {panel === "reset" && (
+        <div className="pnl pad mt8 mb8" role="dialog" aria-label="一键恢复 Agent 版本">
+          <b>一键恢复 Agent 版本</b>
+          <div className="note mt6">整表恢复为 Agent 定义；你改过的 {editedCells(d).length} 格丢弃。也可在“查看我的改动”里逐格恢复。</div>
+          <div className="row g6 mt8">
+            <button type="button" className="u-btn sm" onClick={() => setPanel("")}>取消</button>
+            <button type="button" className="u-btn sm danger" disabled={busy || !editedCells(d).length}
+              onClick={() => { setPanel(""); call(() => api.prepMapReset(code)); }}>整表恢复</button>
+          </div>
+        </div>
+      )}
       {err && <div className="err sub mb8" role="alert">{err}</div>}
       {bad && <div className="sub mb8" role="status">没加载出来 · 显示上次的数据 · <button type="button" className="u-btn sm" onClick={load}>重试</button></div>}
       {!d.departments.length ? (
@@ -137,14 +191,14 @@ export default function EvidenceMap({ code, base }) {
             <thead><tr><th scope="col">控制项</th>{d.departments.map((n) => <th key={n} scope="col">{n}</th>)}</tr></thead>
             <tbody>
               {v.padTop > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(v.padTop) }} />}
-              {rows.slice(v.start, v.end).map((r) => <MapRow key={r.control} r={r} busy={busy} onMark={mark} />)}
+              {rows.slice(v.start, v.end).map((r) => <MapRow key={r.control} r={r} busy={busy} onMark={mark} onCell={onCell} />)}
               {v.padBottom > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(v.padBottom) }} />}
             </tbody>
           </table>
         </div>
       )}
       <div className="note mt8" role="status">
-        实时检查：{s.rows} 个控制项{s.na ? ` · 不适用 ${s.na}` : ""}
+        实时检查：{s.rows} 个控制项{s.na ? ` · 不适用 ${s.na}` : ""}{s.edited ? ` · 人改 ${s.edited} 格` : ""}
         {s.gaps || s.few_depts
           ? <span className="mx-warn">{s.gaps ? ` · ${s.gaps} 项没有部门取证` : ""}{s.few_depts ? ` · ${s.few_depts} 项不足两个部门` : ""}</span>
           : " · 每项 ≥2 个部门、有主责"}

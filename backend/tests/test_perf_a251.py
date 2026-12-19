@@ -78,7 +78,7 @@ def test_prefetch_plan_sections_only_d1():
 
     from app.project import stages
 
-    lead = create_user({PROJECT_LEAD}, username="a251-d1only")
+    lead = create_user({PROJECT_LEAD}, username="a251_d1only")
     with SessionLocal() as db:
         manager = db.scalar(select(User).where(User.username == lead[0]))
         p = configs.create(db, actor=lead[0], code="SECT-D1ONLY", tier="standard", manager=manager,

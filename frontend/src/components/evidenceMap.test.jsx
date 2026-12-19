@@ -156,3 +156,49 @@ test("长矩阵虚拟化：300 个控制项只渲染可见窗口，上下用占�
   expect(real.length).toBeLessThan(60);
   expect(c.querySelector("tbody tr[aria-hidden]")).toBeTruthy();
 });
+
+// issue 1687：人改主责 / 印证格、“查看我的改动 · N 格”逐格恢复、一键恢复 Agent 版本（演示 v10 p59MxMine / p59MxReset）
+const withEdit = (m) => ({ ...m, summary: { ...m.summary, edited: 1 },
+  rows: m.rows.map((r) => (r.control !== "LOG-1" ? r : { ...r, cells: r.cells.map((x, i) => (i ? { ...x, agent_role: "", edited: false }
+    : { ...x, role: "lead", agent_role: "", edited: true })) })) });
+
+test("点格子轮换 无 → 主责 → 印证，存后端；人改格虚线标出并提示 Agent 版本", async () => {
+  stub.prepMap = async () => MAP;
+  stub.prepMapCell = async () => withEdit(MAP);
+  const c = await render();
+  const first = [...c.querySelectorAll("tbody tr")][0].querySelector("td button");
+  await click(first);
+  expect(calls.find((x) => x[0] === "prepMapCell")).toEqual(["prepMapCell", "BANK-A", "LOG-1", "信息科技部", "lead"]);
+  const td = [...c.querySelectorAll("tbody tr")][0].querySelector("td");
+  expect(td.className).toContain("ed");
+  expect(td.title).toBe("人改过 · Agent 版本：无");
+  const org = [...c.querySelectorAll("tbody tr")][1].querySelector("td button");
+  stub.prepMapCell = async () => MAP;
+  await click(org);
+  expect(calls.filter((x) => x[0] === "prepMapCell").pop()).toEqual(["prepMapCell", "BANK-A", "ORG-1", "信息科技部", "witness"]);
+});
+
+test("查看我的改动：列控制项、部门、Agent 版本、现在，逐格恢复；一键恢复先确认再整表恢复", async () => {
+  stub.prepMap = async () => withEdit(MAP);
+  stub.prepMapCellRestore = async () => MAP;
+  stub.prepMapReset = async () => MAP;
+  const c = await render();
+  expect(btn(c, "查看我的改动").textContent).toContain("1");
+  await click(btn(c, "查看我的改动"));
+  const dlg = c.querySelector('[aria-label="我的改动"]');
+  expect(dlg.textContent).toContain("我的改动 · 1 格");
+  expect([...dlg.querySelectorAll("tbody td")].slice(0, 4).map((t) => t.textContent)).toEqual(["LOG-1", "信息科技部", "无", "主责"]);
+  await click(btn(dlg, "恢复"));
+  expect(calls.find((x) => x[0] === "prepMapCellRestore")).toEqual(["prepMapCellRestore", "BANK-A", "LOG-1", "信息科技部"]);
+  expect(c.querySelector('[aria-label="我的改动"]').textContent).toContain("没有改过的格");
+  stub.prepMap = async () => withEdit(MAP);
+  act(() => root.unmount()); el.remove();
+  const c2 = await render();
+  await click(btn(c2, "一键恢复 Agent 版本"));
+  const box = c2.querySelector('[aria-label="一键恢复 Agent 版本"]');
+  expect(box.textContent).toContain("你改过的 1 格丢弃");
+  expect(calls.some((x) => x[0] === "prepMapReset")).toBe(false);
+  await click(btn(box, "整表恢复"));
+  expect(calls.some((x) => x[0] === "prepMapReset")).toBe(true);
+  expect(c2.querySelector("tbody td.ed")).toBeNull();
+});
