@@ -1,6 +1,6 @@
 // 六期 #1147 第二批：现场调研（issue 1595 起 回收、验证并入 n2-run 页签），中期汇报 › 报告（总成 5.3、5.13.3）。
 // 只复用已有接口与组件，不加接口、不加迁移：
-// 回收 = 导入拖放区｜追问清单｜台账（还缺的资料取 GET /onsite/daily 的 missing；严格保护为摘要卡）｜纪要与观察；
+// 回收与汇总（issue 1505）= hero 四环 + 到货曲线 + 投放区｜页签 台账 / 三类汇总 / 追问清单｜回收完成关口；台账（还缺的资料取 GET /onsite/daily 的 missing；严格保护为摘要卡）｜纪要与观察；
 // 技术验证抽样 = 按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单（深度交付在回收页签列结果表）；
 // 报告 = 差距分析报告一个交付件三侧面：工作台（交付件页）｜判定例外（差距判定清单，从 事实 搬来）｜专家审阅（评审意见里专家来源的）。
 import { useCallback, useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
+import { COLLECT_SUBS, CollectDigest, CollectGate, CollectHero, SubTabs, useCollectSummary } from "../components/CollectSummary.jsx";   // issue 1505 E4 回收与汇总
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
@@ -205,8 +206,14 @@ function AskList({ code }) {
   );
 }
 
-// 回收（5.13.3、5.15.2）：离线记录唯一导入处。叠放 导入拖放区 → 追问清单 → 台账 → 纪要与观察（深度交付加技术验证抽样）
+// 回收与汇总（5.13.3、5.15.2～5.15.4；issue 1505 E4）：离线记录唯一导入处。
+// hero 四环 + 到货曲线 + 投放区（资料回流 = 统一导入面板）；页签满宽 台账 / 问卷汇总 / 访谈汇总 / 观察汇总 / 追问清单；底部 回收完成 关口逐条
 function CollectTab({ p, evs, onChange }) {
+  const [params, setParams] = useSearchParams();
+  const v = params.get("v");
+  const sub = COLLECT_SUBS.some(([k]) => k === v) ? v : "ledger";
+  const setSub = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("v", k); return n; });
+  const [sum, sumBad, loadSum] = useCollectSummary(p.code);
   const live = (evs || []).filter((e) => e.status !== "deleted");
   const docs = (evs || []).filter((e) => e.kind === "document");
   const notes = (evs || []).filter((e) => e.kind === "interview" || (e.kind === "observation" && !e.title?.startsWith(SAMPLE_PREFIX)));
@@ -219,17 +226,25 @@ function CollectTab({ p, evs, onChange }) {
       </>
     );
   }
+  const changed = () => { onChange?.(); loadSum(); };
+  const drop = <MaterialImport code={p.code} onChange={changed} />;
   return (
     <>
-      <MaterialImport code={p.code} onChange={onChange} />
-      <AskList code={p.code} />
-      <div className="mt8"><b>台账</b></div>
-      <Missing code={p.code} received={evs ? docs.filter((e) => e.status !== "deleted").length : 0} />
-      <MissingFacts code={p.code} />
-      <Evidence code={p.code} strict={false} only="document" items={evs && docs} onChange={onChange} />
-      <Evidence code={p.code} strict={false} only="note" items={evs && notes} onChange={onChange} />
-      {p.depth === "deep" && evs && (
-        <SampleResults samples={samples} raw={live.filter((e) => e.kind === "document" && e.title?.startsWith(SAMPLE_PREFIX)).length} />)}
+      {sumBad ? <><LoadFail what="回收进度" onRetry={loadSum} />{drop}</> : !sum ? <Loading inline /> : <CollectHero sum={sum} drop={drop} />}
+      <SubTabs sub={sub} onSub={setSub} counts={sum ? { asks: sum.asks.length } : {}} />
+      {sub === "ledger" && (
+        <>
+          <Missing code={p.code} received={evs ? docs.filter((e) => e.status !== "deleted").length : 0} />
+          <MissingFacts code={p.code} />
+          <Evidence code={p.code} strict={false} only="document" items={evs && docs} onChange={onChange} />
+          <Evidence code={p.code} strict={false} only="note" items={evs && notes} onChange={onChange} />
+          {p.depth === "deep" && evs && (
+            <SampleResults samples={samples} raw={live.filter((e) => e.kind === "document" && e.title?.startsWith(SAMPLE_PREFIX)).length} />)}
+        </>
+      )}
+      {["survey", "interview", "observe"].includes(sub) && <CollectDigest code={p.code} kind={sub} />}
+      {sub === "asks" && <AskList code={p.code} />}
+      {sum && <CollectGate gate={sum.gate} />}
     </>
   );
 }

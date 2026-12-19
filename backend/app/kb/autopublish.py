@@ -112,8 +112,13 @@ def stop_rule(checked: int, failed: int, fail_max: float) -> bool:
 
 def sample_stats(db: Session, kind: str = PLATFORM) -> dict:
     """某类自动发布（platform 平台核验 / agent 知识审核 Agent）最近 RECENT_SAMPLES 次抽检的结果和是否暂停。"""
+    # #1675：supersede_pending 作废的旧版（内容已被新版取代）不再占窗口；人工驳回的失败样本照算，门禁不放松
+    superseded = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.reviewer == PLATFORM,
+                                            KbReview.review_role == PLATFORM, KbReview.decision == "reject",
+                                            KbReview.comment == SUPERSEDE_REASON).exists())
     rows = db.scalars(select(KbVersion.sample_state)
-                      .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")))
+                      .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")),
+                             or_(KbVersion.status != "rejected", ~superseded))
                       .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES)).all()
     failed = sum(1 for s in rows if s == "failed")
     pending = db.scalar(select(KbVersion.id).where(KbVersion.auto_review == kind,

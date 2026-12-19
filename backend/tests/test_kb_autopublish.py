@@ -299,3 +299,44 @@ def test_supersede_pending_cli(tmp_path, capsys):
     assert "已作废 3" in out and "合计：已作废 3" in out
     with SessionLocal() as db:
         assert sorted(v.status for v in _versions(db, titles["a.txt"])) == ["published"] * 3 + ["rejected"] * 3
+
+
+def test_sample_stats_excludes_superseded(tmp_path, monkeypatch):
+    """#1675：被作废（来源信息补全后重跑）的旧版不再占抽检窗口；人工驳回的失败样本照算，门禁不放松。"""
+    from app.models import KbReview
+
+    op, checker = _users()
+    monkeypatch.setattr(autopublish, "RECENT_SAMPLES", 3)
+    monkeypatch.setattr(get_settings(), "kb_sample_fail_max", 0.5)
+    law = LAW.replace("运营者应当建立管理制度", "检查机构应当保存抽检记录")
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    m1, s1, t1 = _batch(tmp_path / "a", [("ok.txt", law, {})])
+    m2, s2, t2 = _batch(tmp_path / "b", [("ok.txt", law, {})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), m1, s1)
+        autopublish.run(db, db.merge(op), m2, s2)
+        good, bad = _versions(db, t1["ok.txt"]), _versions(db, t2["ok.txt"])
+        assert len(good) == len(bad) == 3 and {v.auto_review for v in good + bad} == {"platform"}
+        for v in good:
+            v.sample_state = "passed"
+        for v in bad:
+            v.sample_state, v.status = "failed", "in_review"
+        db.commit()
+        s = autopublish.sample_stats(db)
+        assert (s["checked"], s["failed"], s["suspended"]) == (3, 3, True)
+        for v in bad:                                       # 与 supersede_pending 落库的状态一致
+            v.status = "rejected"
+            db.query(KbReview).filter(KbReview.version_id == v.id).delete()
+            db.add(KbReview(version_id=v.id, reviewer=autopublish.PLATFORM, review_role=autopublish.PLATFORM,
+                            decision="reject", comment=autopublish.SUPERSEDE_REASON))
+        db.commit()
+        s = autopublish.sample_stats(db)
+        assert (s["checked"], s["failed"], s["suspended"]) == (3, 0, False)
+        human = bad[-1]                                     # 人工驳回的失败样本不是作废，仍计入
+        db.query(KbReview).filter(KbReview.version_id == human.id).delete()
+        db.add(KbReview(version_id=human.id, reviewer=checker.username, review_role="content",
+                        decision="reject", comment="条文与原件不一致"))
+        db.commit()
+        s = autopublish.sample_stats(db)
+        assert (s["checked"], s["failed"]) == (3, 1)
