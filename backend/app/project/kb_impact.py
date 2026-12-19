@@ -40,9 +40,10 @@ def cited_doc_ids(v: SectionVersion | None) -> list[str]:
 
 
 def _kb_state(db: Session, doc_ids: set[str]
-              ) -> dict[str, tuple[str, bool, int | None, datetime | None, datetime | None, str]]:
-    """引用编号（现行编号或别名，B15）→ (现行编号, 已下线, 现行版本号, 现行版本发布时间, 依据已变降级时间, 降级原因)。
-    后两项（六期 B59；#1586 加原因）：现行版本因依据换版 / 废止标了待复查时为标记时间与原因，否则为空。"""
+              ) -> dict[str, tuple[str, bool, int | None, datetime | None, datetime | None, str, dict]]:
+    """引用编号（现行编号或别名，B15）→ (现行编号, 已下线, 现行版本号, 现行版本发布时间, 依据已变降级时间, 降级原因,
+    本条已换版的旧 → 新条款)。第 5、6 项（六期 B59；#1586 加原因）：现行版本因依据换版 / 废止标了待复查时为标记时间与原因，
+    否则为空；第 7 项（#1695）：现行版本本身已废止 / 已被替代（B5/B26 或条目关系“取代”发布）时的勘误卡条款，否则为空。"""
     if not doc_ids:
         return {}
     resolved = kb_refs.resolve(db, doc_ids)
@@ -50,13 +51,23 @@ def _kb_state(db: Session, doc_ids: set[str]
     from ..kb import basis_downgrade
 
     vers = {v.id: (v.version, v.published_at, *((v.recheck_at, v.recheck_reason or "") if basis_downgrade.flagged(v)
-                                                 else (None, "")))
+                                                 else (None, "")), _own_clause(v))
             for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids)))} if vids else {}
     out = {}
     for ref, r in resolved.items():
-        n, p, f, why = vers.get(r.current_version_id, (None, None, None, ""))
-        out[ref] = (r.doc_id, r.retired, n, _utc(p), _utc(f), why)
+        n, p, f, why, own = vers.get(r.current_version_id, (None, None, None, "", {}))
+        out[ref] = (r.doc_id, r.retired, n, _utc(p), _utc(f), why, own)
     return out
+
+
+def _clause(v: KbVersion, doc_id: str) -> dict:
+    """#1586 勘误卡：旧条款（文号或文件名 + 版本，都没有时用条目编号）→ 新条款（替代文件 / 无替代）。"""
+    return {"old": " ".join(x for x in ((v.ref_code or v.ref_document), v.ref_version) if x).strip() or doc_id,
+            "new": v.ref_replaced_by or ("无替代" if v.ref_status == "repealed" else "")}
+
+
+def _own_clause(v: KbVersion) -> dict:
+    return _clause(v, v.item.doc_id) if v.ref_status in BASIS_OFF else {}
 
 
 def _clause_from_reason(why: str) -> dict:
@@ -75,14 +86,18 @@ def _changes(v: SectionVersion, state: dict) -> list[dict]:
     for ref in cited_doc_ids(v):
         if ref not in state:
             continue
-        doc_id, retired, version, published, flagged, *why = state[ref]   # doc_id 是现行编号，ref 是正文里写的
+        doc_id, retired, version, published, flagged, why, own = (*state[ref], "", {})[:7]   # doc_id 是现行编号，ref 是正文里写的；后两项可缺
         if retired:
             out.append({"doc_id": doc_id, "ref": ref, "change": RETIRED, "current_version": version})
+        elif own and published is not None and written is not None and published > written:
+            # #1695（总成 6.7）：所引条目本身在本章写入后被取代 / 废止（B5/B26 或条目关系“取代”），走勘误而非普通更新
+            out.append({"doc_id": doc_id, "ref": ref, "change": BASIS, "current_version": version,
+                        "control_ids": [], "basis_changed": True, **own})
         elif published is not None and written is not None and published > written:
             out.append({"doc_id": doc_id, "ref": ref, "change": UPDATED, "current_version": version})
         elif flagged is not None and written is not None and flagged > written:   # 六期 B59：所引条目的依据已变
             out.append({"doc_id": doc_id, "ref": ref, "change": BASIS, "current_version": version,
-                        "control_ids": [], "basis_changed": True, **_clause_from_reason(why[0] if why else "")})
+                        "control_ids": [], "basis_changed": True, **_clause_from_reason(why)})
     return out
 
 
@@ -97,16 +112,13 @@ def _basis_changes(db: Session, controls: set[str]) -> list[tuple[str, set[str],
     if not controls:
         return []
     out = []
-    for doc_id, cids, num, status, published, doc, code, ver, repl in db.execute(
-            select(KbItem.doc_id, KbItem.control_ids, KbVersion.version, KbVersion.ref_status, KbVersion.published_at,
-                   KbVersion.ref_document, KbVersion.ref_code, KbVersion.ref_version, KbVersion.ref_replaced_by)
+    for doc_id, cids, v in db.execute(
+            select(KbItem.doc_id, KbItem.control_ids, KbVersion)
             .join(KbVersion, KbVersion.id == KbItem.current_version_id)
             .where(KbItem.layer == "L4", KbItem.retired.is_(False))).all():
         hit = set(cids or []) & controls
-        if hit and status in BASIS_OFF:          # #1586（总成 6.7）：带旧条款 → 新条款给勘误卡
-            clause = {"old": " ".join(x for x in ((code or doc), ver) if x).strip() or doc_id,
-                      "new": repl or ("无替代" if status == "repealed" else "")}
-            out.append((doc_id, hit, num, _utc(published), clause))
+        if hit and v.ref_status in BASIS_OFF:    # #1586（总成 6.7）：带旧条款 → 新条款给勘误卡
+            out.append((doc_id, hit, v.version, _utc(v.published_at), _clause(v, doc_id)))
     return out
 
 

@@ -119,3 +119,17 @@ test("页面源码无硬编码颜色", () => {
   const src = readFileSync(join(process.cwd(), "src", "pages", "ProjectFactsPage.jsx"), "utf8");
   expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
 });
+
+test("issue 1687：导出项目全景（xlsx 带隐藏编号），成功后提示到统一导入导回", async () => {
+  stub.project = async () => PROJECT;
+  stub.projectFacts = async () => facts();
+  let n = 0;
+  stub.factsXlsx = async (code) => { n += code === "BANK-A" ? 1 : 0; };
+  const c = await render();
+  const b = [...c.querySelectorAll("button")].find((x) => x.textContent === "导出项目全景");
+  expect(b.title).toContain("只读");
+  await act(async () => { b.click(); });
+  await flush();
+  expect(n).toBe(1);
+  expect(c.querySelector('[role="status"]').textContent).toContain("统一导入");
+});

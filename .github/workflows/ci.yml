@@ -19,38 +19,49 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  backend:
+  # 二期 #1709：PostgreSQL 一遍拆成 6 片并行（原单 job 约 1 小时 55 分钟）；按文件分片、估计耗时均衡（scripts/ci_test_shard.py，只用标准库）
+  backend-pg:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    name: backend-pg (片 ${{ matrix.shard }}/6)
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # 改动行覆盖率要和 origin/main 比
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       # 四期 A50：文字识别引擎（与 backend 镜像同一套命令；CI 只装中英文语言包），真识别用例 tests/test_kb_ocr.py
       - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
-      - run: ruff check app tests alembic alembic_kb
+      - name: 分片自检（每个测试文件恰好在一片里）
+        run: python ../scripts/ci_test_shard.py --check 6
+      # 静态检查与评测门只在片 0 跑一次
+      - if: matrix.shard == 0
+        run: ruff check app tests alembic alembic_kb
       # 三期 C8 评测门：评测集格式、红线（guard、网址、真实单位名）、资质用语；不连模型、不联网。
       # 模拟模型逐题跑通在 tests/test_eval_gate.py（随下面 pytest 跑）；真模型回归在测试机攒批跑（docs/测试交接规范.md 第 5 节）。
       - name: Agent 评测门（格式、红线、资质用语）
+        if: matrix.shard == 0
         run: python -m app.cli agent-eval-lint ../knowledge/eval/agents
       # 四期 F6：装配评测集 expect 的 key 必须在条目里（#463）
       - name: 装配评测集 key 核对
+        if: matrix.shard == 0
         run: python -m app.cli agent-eval-lint ../knowledge/eval/assembly_samples.yaml --entries ../knowledge/samples
-      # 接口测试跑在平台数据库镜像上（PostgreSQL 16 + pgvector + zhparser），与生产一致
+      # 接口测试跑在平台数据库镜像上（PostgreSQL 16 + pgvector + zhparser），与生产一致；每片独立的库
       - name: 构建并启动测试数据库
         working-directory: .
         run: |
+          db=consult_test_${{ matrix.shard }}
           docker build -t consult-platform-postgres:ci deploy/postgres
-          docker run -d --name testdb -e POSTGRES_DB=consult_test -e POSTGRES_USER=consult             -e POSTGRES_PASSWORD=consult -p 127.0.0.1:5432:5432 consult-platform-postgres:ci
-          for i in $(seq 1 30); do docker exec testdb pg_isready -U consult -d consult_test && break; sleep 2; done
-          docker exec testdb psql -U consult -d consult_test -qc "CREATE DATABASE consult_kb_test"   # 知识区分库（M5 ③）
+          docker run -d --name testdb -e POSTGRES_DB=$db -e POSTGRES_USER=consult             -e POSTGRES_PASSWORD=consult -p 127.0.0.1:5432:5432 consult-platform-postgres:ci
+          for i in $(seq 1 30); do docker exec testdb pg_isready -U consult -d $db && break; sleep 2; done
+          docker exec testdb psql -U consult -d $db -qc "CREATE DATABASE consult_kb_test_${{ matrix.shard }}"   # 知识区分库（M5 ③）
       # 对象存储测试跑在平台 MinIO 镜像上（源码自建，开启服务端加密）；密钥每次随机生成
       - name: 构建并启动测试对象存储
         working-directory: .
@@ -62,12 +73,108 @@ jobs:
           docker run -d --name tests3 -e MINIO_ROOT_USER=ci-storage -e MINIO_ROOT_PASSWORD="$sk"             -e MINIO_KMS_SECRET_KEY="$kms" -e MINIO_KMS_AUTO_ENCRYPTION=on -e MINIO_BROWSER=off -e MINIO_UPDATE=off             -p 127.0.0.1:9000:9000 consult-platform-minio:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/live && exit 0; sleep 2; done
           docker logs tests3; exit 1
-      - run: pytest -q --durations=40 --cov=app --cov-report=xml --cov-report=html
+      - run: |
+          pytest -q --durations=20 --cov=app --cov-report= --junitxml=junit-pg-${{ matrix.shard }}.xml $(python ../scripts/ci_test_shard.py ${{ matrix.shard }} 6)
         env:
-          TEST_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_test
-          TEST_KB_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_kb_test   # 知识区表在单独的库
+          TEST_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_test_${{ matrix.shard }}
+          TEST_KB_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_kb_test_${{ matrix.shard }}   # 知识区表在单独的库
           TEST_S3_ENDPOINT: 127.0.0.1:9000
           TEST_S3_ACCESS_KEY: ci-storage
+      - name: 上传本片覆盖率数据与用例结果
+        if: always()
+        run: if [ -f .coverage ]; then mv .coverage .coverage.pg${{ matrix.shard }}; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-pg-${{ matrix.shard }}
+          path: |
+            backend/.coverage.pg${{ matrix.shard }}
+            backend/junit-pg-${{ matrix.shard }}.xml
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # 六期：两遍 SQLite 从 backend 拆出来并行跑；#1709 每遍再拆 4 片
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        kb_split: ["0", "1"]   # 0 = 本地快速测试（SQLite）；1 = SQLite 分库（知识区表在第二个文件）
+        shard: [0, 1, 2, 3]
+    name: backend-sqlite (kb_split=${{ matrix.kb_split }}, 片 ${{ matrix.shard }}/4)
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
+      - name: SQLite 测试也要能通过
+        run: |
+          pytest -q -x --durations=20 --junitxml=junit-sqlite${{ matrix.kb_split }}-${{ matrix.shard }}.xml $(python ../scripts/ci_test_shard.py ${{ matrix.shard }} 4)
+        env:
+          TEST_KB_SPLIT: ${{ matrix.kb_split == '1' && '1' || '' }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-sqlite${{ matrix.kb_split }}-${{ matrix.shard }}
+          path: backend/junit-sqlite${{ matrix.kb_split }}-${{ matrix.shard }}.xml
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # 汇总（名字仍叫 backend，compose 依赖与合并条件不变）：各片都通过；合并覆盖率出全量报告、跑改动行覆盖率门；用例数写进摘要
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [backend-pg, backend-sqlite]
+    if: always()
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: 各片都要通过
+        working-directory: .
+        run: |
+          echo "backend-pg: ${{ needs.backend-pg.result }}，backend-sqlite: ${{ needs.backend-sqlite.result }}"
+          [ "${{ needs.backend-pg.result }}" = success ] && [ "${{ needs.backend-sqlite.result }}" = success ]
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 改动行覆盖率要和 origin/main 比
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install $(grep -E '^(pytest-cov|diff-cover)==' requirements-dev.txt | cut -d' ' -f1)
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: backend/shards
+          merge-multiple: true
+      - name: 用例数（各遍分片合计，写进 job 摘要）
+        run: |
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          tot = {}
+          for f in sorted(glob.glob("shards/junit-*.xml")):
+              run = f.split("junit-")[1].rsplit("-", 1)[0]
+              for s in ET.parse(f).getroot().iter("testsuite"):
+                  t = tot.setdefault(run, [0, 0, 0, 0])
+                  for k, a in enumerate(("tests", "failures", "errors", "skipped")):
+                      t[k] += int(s.get(a, 0))
+          print("| 遍 | 用例 | 失败 | 错误 | 跳过 | 通过 |\n|---|---|---|---|---|---|")
+          for run, (n, fa, er, sk) in sorted(tot.items()):
+              print(f"| {run} | {n} | {fa} | {er} | {sk} | {n - fa - er - sk} |")
+          PY
+      - name: 合并覆盖率
+        run: |
+          coverage combine shards/.coverage.pg*
+          coverage xml -o coverage.xml
+          coverage html -d htmlcov
+          coverage report | tail -1
       # 四期 质量：PR 改动的后端代码行（相对 origin/main）至少 80% 被测试执行到；全量报告作 artifact
       - name: 改动行覆盖率（diff-cover，低于 80% 即失败）
         if: github.event_name == 'pull_request'
@@ -81,30 +188,6 @@ jobs:
             backend/coverage.xml
             backend/htmlcov/
           if-no-files-found: ignore
-
-  # 六期：两遍 SQLite 从 backend 拆出来并行跑（原来串在 PG 后面，单 job 约 3～4 小时）
-  backend-sqlite:
-    runs-on: ubuntu-latest
-    timeout-minutes: 300
-    strategy:
-      fail-fast: false
-      matrix:
-        kb_split: ["0", "1"]   # 0 = 本地快速测试（SQLite）；1 = SQLite 分库（知识区表在第二个文件）
-    name: backend-sqlite (kb_split=${{ matrix.kb_split }})
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
-      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
-      - name: SQLite 测试也要能通过
-        run: pytest -q -x --durations=20
-        env:
-          TEST_KB_SPLIT: ${{ matrix.kb_split == '1' && '1' || '' }}
 
   frontend:
     runs-on: ubuntu-latest

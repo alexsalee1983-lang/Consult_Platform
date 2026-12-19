@@ -20,7 +20,7 @@ from app.core.permissions import CONSULTANT, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT
 from app.kb import basis_downgrade, gap_pool, gap_return, ingest_run
 from app.kb.acquisition import Signal
 from app.main import app
-from app.models import AuditLog, KbGap, KbSource
+from app.models import AuditLog, KbGap, KbSource, KbSourceEvent
 from app.services import storage
 
 from .conftest import create_user, logged_in_client
@@ -47,6 +47,8 @@ def clean():
     def wipe() -> None:
         with SessionLocal() as db:
             db.execute(delete(KbGap))
+            # #1709：SQLite 不执行外键级联，连带删来源事件，免得 id 复用后串到别的来源上
+            db.execute(delete(KbSourceEvent).where(KbSourceEvent.source_id.in_(select(KbSource.id).where(KbSource.url.like(f"{HOST}%")))))
             db.execute(delete(KbSource).where(KbSource.url.like(f"{HOST}%")))
             db.commit()
     wipe()

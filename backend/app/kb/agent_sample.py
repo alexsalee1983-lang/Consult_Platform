@@ -32,6 +32,7 @@ AGENT = "kb-reviewer"
 REVIEWER = f"agent:{AGENT}"
 ROLE = "sample_agent"
 JOB = "kb.sample_agent"
+ENQUEUE_BATCH = 300     # 每个任务的版本号个数：300 个 id 的载荷约 3KB，在 jobs.MAX_PAYLOAD（4KB）以内
 CALIB_WINDOW = 20
 CALIB_MIN = 5
 MAX_BODY = 6_000
@@ -101,7 +102,12 @@ def enqueue(db: Session, created_by: str, ids: list[int] | None = None) -> int |
     ids = ids if ids is not None else [v.id for v in due(db)]
     if not ids:
         return None
-    return jobs.enqueue(db, JOB, {"version_ids": ids}, created_by=created_by, max_attempts=2)
+    # #1694：全量待抽检超过任务载荷上限（jobs.MAX_PAYLOAD），按批排多个任务；返回第一个任务号
+    first = None
+    for i in range(0, len(ids), ENQUEUE_BATCH):
+        jid = jobs.enqueue(db, JOB, {"version_ids": ids[i:i + ENQUEUE_BATCH]}, created_by=created_by, max_attempts=2)
+        first = first or jid
+    return first
 
 
 def _neighbor(db: Session, v: KbVersion, step: int) -> str:

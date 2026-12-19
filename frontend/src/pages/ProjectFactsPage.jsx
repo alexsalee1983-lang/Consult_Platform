@@ -204,6 +204,12 @@ export function ProjectFactsPage({ code }) {
   const { p, error, load } = useProject(code);
   const [data, setData] = useState(null);
   const [gate, setGate] = useState(null);
+  const [exp, setExp] = useState({});
+  const exportAll = () => {
+    setExp({ busy: true });
+    api.factsXlsx(code).then(() => setExp({ ok: "已导出项目全景（xlsx，带隐藏编号）：离线核对后到 回收 › 统一导入 导回" }))
+      .catch((e) => setExp({ err: typeof e?.message === "string" ? e.message : "导出失败" }));
+  };
   const [pre, setPre] = useState(null);
   const [members, setMembers] = useState(null);
   const [bad, setBad] = useState(false);
@@ -243,6 +249,10 @@ export function ProjectFactsPage({ code }) {
                 {data.strict && "；严格保护项目不预填，只收去标识后的摘要"}
               </div>
               {dim && <button type="button" className="u-btn sm mt8" onClick={() => setDim("")}>看全部维度</button>}
+              <button type="button" className="u-btn sm mt8" disabled={exp.busy} title="合同要点基线几列只读：导回时不写回，改动走变更登记册"
+                onClick={exportAll}>导出项目全景</button>
+              {exp.ok && <div className="sub mt6" role="status">{exp.ok}</div>}
+              {exp.err && <div className="err mt6" role="alert">{exp.err}</div>}
               <div className="u-seg mt8" role="group" aria-label="视图">
                 <button type="button" className={view === "fields" ? "on" : ""} aria-pressed={view === "fields"} onClick={() => setView("fields")}>字段卡</button>
                 <button type="button" className={view === "sources" ? "on" : ""} aria-pressed={view === "sources"} onClick={() => setView("sources")}>信息源地图</button>

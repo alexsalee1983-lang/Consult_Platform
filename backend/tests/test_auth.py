@@ -188,6 +188,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/interview-plan/export"),
     ("GET", "/api/projects/BANK-A/survey/onsite?role=x"),               # 六期 A109
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
+    ("GET", "/api/projects/BANK-A/survey/onsite/observe-guide"),        # 六期 issue 1687 观察要点抽屉
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
     ("POST", "/api/projects/BANK-A/survey/onsite/finish"),
     ("POST", "/api/projects/BANK-A/survey/onsite/lock"),                # 六期 #1090 C11 访谈记录锁
@@ -454,6 +455,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/facts/export.xlsx"),                  # 六期 issue 1687 导出项目全景
     ("GET", "/api/projects/BANK-A/facts/risks.risks/impact"),        # 六期 A230 信息源地图（issue 1529）
     ("GET", "/api/projects/BANK-A/sources"),
     ("GET", "/api/projects/BANK-A/departments/impact?name=x"),
@@ -623,6 +625,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/controls/SOC.ORG.01"),
     ("GET", "/api/kb/panorama/find?q=SOC"),
     ("GET", "/api/kb/panorama/items/KB-NOPE/relations"),   # 六期 O9 条目关系
+    ("POST", "/api/kb/panorama/items/KB-NOPE/relations"),  # #1695 建立条目关系（知识管理员）
     ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),

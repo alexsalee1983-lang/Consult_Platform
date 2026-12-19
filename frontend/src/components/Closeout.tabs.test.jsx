@@ -1,6 +1,6 @@
 // 六期 #1230：收尾四页签（验收 → 复盘 → 归档 → 处置）对齐 54-v4；issue 1334 按底稿：页头一层标题、验收对照表、
 // 复盘 ① 计划 vs 实际 + ③ 回访逐项评分、处置清单表；归档包内容；
-// 处置取数失败提示；“演示：已就绪”开关（54-v4 自检 P02：验收→复盘→归档→处置可走通）。接口打桩，只用虚拟客户。
+// 处置取数失败提示；收尾四步只按真实状态推进（issue 1690 下线 54-v4 演示开关，v10 无此控件）。接口打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -15,7 +15,6 @@ vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ u
 const { default: Closeout, CLOSE_TABS, closeTab } = await import("./Closeout.jsx");
 const { planActual } = await import("./CloseRetro.jsx");
 const { disposalStatus } = await import("./Disposal.jsx");
-const { demoView } = await import("./ClosingDeletion.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -159,29 +158,27 @@ test("issue 1334 处置页签：处置清单表四列，确认清单须勾声明
   expect(stub.disposalConfirm).toHaveBeenCalledWith("BANK-A", "BANK-A");
 });
 
-test("issue 1230 演示：已就绪 开关可走通 验收→复盘→归档→处置（不调删除接口）", async () => {
+test("issue 1690 收尾无演示开关：四步只按真实状态推进", async () => {
   stub.startClosingDeletion = vi.fn();
   stub.closingDeletion = vi.fn(async () => ({ ready: false, blocked_reason: "验收未完成", request: null, chain: [],
     steps: [{ name: "验收", done: false }, { name: "复盘", done: false }, { name: "归档", done: false }] }));
   const c = await setup("accept");
+  expect(c.textContent).not.toContain("演示：");
+  expect(c.textContent).not.toContain("演示不做真实删除");
+  expect([...c.querySelectorAll('[aria-label="收尾顺序"] input[type="checkbox"]')]).toEqual([]);
+  expect([...c.querySelectorAll("button")].some((x) => /^完成(验收|复盘|归档)$/.test(x.textContent))).toBe(false);
+  expect(c.textContent).toContain("验收未完成");
   expect(btn(c, "发起资料删除").disabled).toBe(true);
-  const box = [...c.querySelectorAll("label")].find((l) => l.textContent.includes("演示：已就绪")).querySelector("input");
-  await act(async () => box.click());
-  for (let i = 0; i < 3; i++) await act(async () => btn(c, "完成").click());
-  expect(btn(c, "发起资料删除").disabled).toBe(false);
-  await act(async () => btn(c, "发起资料删除").click());
-  expect(c.textContent).toContain("演示不做真实删除");
   expect(stub.startClosingDeletion).not.toHaveBeenCalled();
 });
 
-test("issue 1334 纯函数：计划 vs 实际卡、处置状态、演示状态", () => {
+test("issue 1334 纯函数：计划 vs 实际卡、处置状态", () => {
   expect(planActual(null)).toEqual([]);
   const [md] = planActual({ mandays: { base: 96, changes: 6, weeks: 12, actual: [0, 50, 102] } });
   expect(md).toEqual({ cap: "人日", num: "102 / 96", sub: "超 6%：已生效变更 +6" });
   expect(disposalStatus(INV.items[2], INV)).toEqual(["保留", "c-n"]);
   expect(disposalStatus(INV.items[1], { ...INV, archived: true })[0]).toBe("已归档");
   expect(disposalStatus(INV.items[0], { ...INV, retention: {} })[0]).toBe("验收后起算");
-  expect(demoView(4).chips.map((x) => x.done)).toEqual([true, true, true, false]);
 });
 
 test("issue 1339 复盘页签：② 三问、⑤ 后续机会、④ 沉淀候选同页；整页模式不再渲染旧复盘，改链到收尾 · 复盘", async () => {

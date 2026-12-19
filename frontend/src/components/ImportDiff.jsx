@@ -1,8 +1,8 @@
 // 六期 A210（#1497）：统一导入的变更集——逐处列旧值、新值、来源编号、对位状态，顾问逐处接受或拒绝。
 import { StatusChip } from "./kit.jsx";
 
-export const STATUS_NAME = { matched: "已对位", conflict: "平台里也改过" };
-const STATUS_TONE = { matched: "ok", conflict: "warn" };
+export const STATUS_NAME = { matched: "已对位", conflict: "平台里也改过", readonly: "只读（走变更）" };
+const STATUS_TONE = { matched: "ok", conflict: "warn", readonly: "muted" };
 
 export default function ImportDiff({ items, pick, onPick, disabled }) {
   const all = (v) => onPick(Object.fromEntries(items.map((i) => [i.id, v])));
@@ -29,7 +29,7 @@ export default function ImportDiff({ items, pick, onPick, disabled }) {
                 aria-pressed={pick[i.id] === "reject"} onClick={() => onPick({ ...pick, [i.id]: "reject" })}>拒绝</button>
             </div>
             <div className="sub">{i.old ? <s>{i.old}</s> : "（原来没有）"} → {i.new || "（删去）"}</div>
-            {i.status === "conflict" && <div className="sub">导出后平台里已改过这一章，写回会被拦下，请先在平台里核对。</div>}
+            {i.status === "conflict" && !i.hint && <div className="sub">导出后平台里已改过这一章，写回会被拦下，请先在平台里核对。</div>}
             {i.hint && <div className="sub">{i.hint}</div>}
           </li>
         ))}
