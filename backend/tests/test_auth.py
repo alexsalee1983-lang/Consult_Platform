@@ -629,6 +629,8 @@ PROTECTED = [
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
+    ("POST", "/api/kb/batches/1/rollback"),        # 六期 #1689 回滚批次
+    ("POST", "/api/kb/batches/1/rollback/undo"),
     ("GET", "/api/kb/health/overview"),        # 六期 B70
     ("GET", "/api/kb/health/cell?product=SOC&domain=GOV"),
     ("GET", "/api/kb/health/discovery"),       # 六期 B72
@@ -636,6 +638,9 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
+    ("POST", "/api/kb/gaps/1/define"),         # 六期 #1689 需求定义
+    ("GET", "/api/kb/gaps/assignees"),         # 六期 #1689 批量转派可选的人
+    ("POST", "/api/kb/gaps/batch"),            # 六期 #1689 批量转派 / 退回
     ("GET", "/api/kb/gaps/purchase"),          # #1234 K2 决定采购
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911

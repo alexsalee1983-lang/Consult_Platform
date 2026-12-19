@@ -917,6 +917,12 @@ export const api = {
   kbLinkPoolItem: (versionId, controlIds) => request(`/api/kb/health/link-pool/items/${versionId}`, { method: "POST", body: JSON.stringify({ control_ids: controlIds }) }),
   // 六期 A138：缺口与补齐页（顶部四数、流向、卡在人身上清单、可写率趋势）
   kbGapBoard: (q = {}) => request(`/api/kb/gaps/board?${new URLSearchParams(q)}`),
+  // 六期 #1689：需求定义、批量转派 / 退回（只限知识管理员）；回滚批次与撤销
+  kbGapDefine: (id, ask, scoring) => request(`/api/kb/gaps/${encodeURIComponent(id)}/define`, { method: "POST", body: JSON.stringify({ ask, scoring }) }),
+  kbGapAssignees: () => request("/api/kb/gaps/assignees"),
+  kbGapBatch: (ids, action, extra = {}) => request("/api/kb/gaps/batch", { method: "POST", body: JSON.stringify({ ids, action, ...extra }) }),
+  kbBatchRollback: (jobId, reason) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback`, { method: "POST", body: JSON.stringify({ reason }) }),
+  kbBatchRollbackUndo: (jobId) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback/undo`, { method: "POST", body: "{}" }),
   kbGapPass: (id) => request(`/api/kb/gaps/${encodeURIComponent(id)}/pass`, { method: "POST", body: "{}" }),   // #1150 D25
   kbArchiveCandidates: () => request("/api/kb/archive/candidates"),                                         // #1150 D24
   kbArchive: (docIds) => request("/api/kb/archive", { method: "POST", body: JSON.stringify({ doc_ids: docIds }) }),
