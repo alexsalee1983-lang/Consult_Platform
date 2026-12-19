@@ -188,6 +188,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/interview-plan/export"),
     ("GET", "/api/projects/BANK-A/survey/onsite?role=x"),               # 六期 A109
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
+    ("GET", "/api/projects/BANK-A/survey/onsite/observe-guide"),        # 六期 issue 1687 观察要点抽屉
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
     ("POST", "/api/projects/BANK-A/survey/onsite/finish"),
     ("POST", "/api/projects/BANK-A/survey/onsite/lock"),                # 六期 #1090 C11 访谈记录锁
@@ -206,6 +207,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/prep/map"),          # 六期 E5 信息源地图
     ("POST", "/api/projects/BANK-A/survey/prep/map/na"),
     ("POST", "/api/projects/BANK-A/survey/prep/map/na/restore"),
+    ("POST", "/api/projects/BANK-A/survey/prep/map/cell"),             # issue 1687 人改格与恢复 Agent 版本
+    ("POST", "/api/projects/BANK-A/survey/prep/map/cell/restore"),
+    ("POST", "/api/projects/BANK-A/survey/prep/map/reset"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/statutory-hold"),   # 六期 #1237 G2 第 8 条
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
@@ -323,6 +327,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("POST", "/api/projects/BANK-A/change-orders/1/impact"),
     ("POST", "/api/projects/BANK-A/change-orders"),                 # 六期 A125 变更登记册：记为变更、变更单导出
     ("GET", "/api/projects/BANK-A/change-orders/1/export.docx"),
     ("GET", "/api/projects/BANK-A/changes/1/impact"),               # 六期 A227 变更条目对照合同基线
@@ -344,6 +349,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings/1/items/1/done"),
     ("GET", "/api/projects/BANK-A/meetings/1/reflow"),
     ("POST", "/api/projects/BANK-A/meetings/1/reflow/commit"),
+    ("GET", "/api/projects/BANK-A/meeting-prep/midterm"),
+    ("POST", "/api/projects/BANK-A/meeting-prep/midterm/roles"),
+    ("POST", "/api/projects/BANK-A/meeting-prep/monthly/agenda"),
     ("GET", "/api/projects/BANK-A/research/sessions"),
     ("GET", "/api/projects/BANK-A/research/tech/1"),
     ("POST", "/api/projects/BANK-A/research/tech/1"),
@@ -367,6 +375,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/matrix/cell"),
     ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
     ("GET", "/api/projects/BANK-A/research/asks"),
+    ("POST", "/api/projects/BANK-A/research/asks/1/transfer"),          # issue 1687 追问转交其他部门
     ("GET", "/api/projects/BANK-A/research/daily"),
     ("GET", "/api/projects/BANK-A/collect/summary"),
     ("GET", "/api/projects/BANK-A/collect/digests"),
@@ -448,6 +457,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/facts"),                     # 六期 工序 v2 项目全景
     ("PUT", "/api/projects/BANK-A/facts/risks.risks"),
     ("GET", "/api/projects/BANK-A/facts/risks.risks/revisions"),
+    ("GET", "/api/projects/BANK-A/facts/export.xlsx"),                  # 六期 issue 1687 导出项目全景
     ("GET", "/api/projects/BANK-A/facts/risks.risks/impact"),        # 六期 A230 信息源地图（issue 1529）
     ("GET", "/api/projects/BANK-A/sources"),
     ("GET", "/api/projects/BANK-A/departments/impact?name=x"),
@@ -617,6 +627,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/controls/SOC.ORG.01"),
     ("GET", "/api/kb/panorama/find?q=SOC"),
     ("GET", "/api/kb/panorama/items/KB-NOPE/relations"),   # 六期 O9 条目关系
+    ("POST", "/api/kb/panorama/items/KB-NOPE/relations"),  # #1695 建立条目关系（知识管理员）
     ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),
@@ -625,6 +636,8 @@ PROTECTED = [
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
+    ("POST", "/api/kb/batches/1/rollback"),        # 六期 #1689 回滚批次
+    ("POST", "/api/kb/batches/1/rollback/undo"),
     ("GET", "/api/kb/health/overview"),        # 六期 B70
     ("GET", "/api/kb/health/cell?product=SOC&domain=GOV"),
     ("GET", "/api/kb/health/discovery"),       # 六期 B72
@@ -632,6 +645,9 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
+    ("POST", "/api/kb/gaps/1/define"),         # 六期 #1689 需求定义
+    ("GET", "/api/kb/gaps/assignees"),         # 六期 #1689 批量转派可选的人
+    ("POST", "/api/kb/gaps/batch"),            # 六期 #1689 批量转派 / 退回
     ("GET", "/api/kb/gaps/purchase"),          # #1234 K2 决定采购
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911

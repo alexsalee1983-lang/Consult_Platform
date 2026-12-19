@@ -379,6 +379,12 @@ export const api = {
   // 六期 A228（issue 1527）：会上记为变更 / 打标签（A222 meeting_items.tag、as_change）；回流预览与一键提交（单事务分发）
   meetingItemTag: (code, mid, iid, body) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}/tag`,
     { method: "POST", body: JSON.stringify(body) }),
+  // issue 1688：会前分工与议题（kind kickoff / midterm / review / closing / monthly）
+  meetingPrep: (code, kind) => request(`/api/projects/${encodeURIComponent(code)}/meeting-prep/${kind}`),
+  saveMeetingRoles: (code, kind, roles) => request(`/api/projects/${encodeURIComponent(code)}/meeting-prep/${kind}/roles`,
+    { method: "POST", body: JSON.stringify(roles) }),
+  saveMeetingAgenda: (code, kind, items) => request(`/api/projects/${encodeURIComponent(code)}/meeting-prep/${kind}/agenda`,
+    { method: "POST", body: JSON.stringify({ items }) }),
   meetingReflow: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow`),
   meetingReflowCommit: (code, mid, rows) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/reflow/commit`,
     { method: "POST", body: JSON.stringify({ rows }) }),
@@ -392,6 +398,10 @@ export const api = {
   meetingOffline: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline`),
   // 六期 A107 交给客户的资料清单 / 问卷 Excel（#1204 接前端）
   clientMaterialsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/materials/client.xlsx`),
+  // 六期 issue 1687：导出项目全景（xlsx 带隐藏编号，经统一导入回来）；观察要点抽屉（按场次列完整要点与知识条目）
+  factsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/facts/export.xlsx`),
+  observeGuide: (code, role = "") =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/observe-guide${role ? `?role=${encodeURIComponent(role)}` : ""}`),
   clientQuestionnaireXlsx: (code, pack) => download(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/client.xlsx`),
   meetingOfflineExcel: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline.xlsx`),
   meetingOfflineImport: (code, mid, file) => {
@@ -427,6 +437,10 @@ export const api = {
     cell: (code, checkpoint, source) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell?checkpoint=${encodeURIComponent(checkpoint)}&source=${encodeURIComponent(source)}`),
     setCell: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell`, { method: "POST", body: JSON.stringify(body) }),
     asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
+    // issue 1687：已闭合追问（闭合 + 放弃）、转交其他部门
+    asksDone: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks?status=done`),
+    askTransfer: (code, id, dept, note) =>
+      request(`/api/projects/${encodeURIComponent(code)}/research/asks/${id}/transfer`, { method: "POST", body: JSON.stringify({ dept, note }) }),
     daily: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/daily`),
   },
   // 六期 工序 v2 E4（issue 1505）：现场调研 › 回收与汇总——四环、到货曲线、回收完成关口、三类汇总（后端 /collect，PR 1643）
@@ -460,8 +474,11 @@ export const api = {
   kickoffPackFile: (code, item) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/${encodeURIComponent(item)}`),
   // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
   changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
-  decideChangeOrder: (code, id, decision, comment = "") =>
-    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  decideChangeOrder: (code, id, decision, comment = "", extra = {}) =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment, ...extra }) }),
+  // issue 1688：未关的变更补影响说明（工期天数、交付件增减）
+  updateChangeImpact: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/impact`, { method: "POST", body: JSON.stringify(body) }),
   // 六期 A125 变更登记册：任意页“记为变更”（kind scope/extra/deliverable/days/time/staff）；正式变更出变更单 Word
   registerChange: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/change-orders`, { method: "POST", body: JSON.stringify(body) }),
@@ -610,6 +627,13 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na`, { method: "POST", body: JSON.stringify({ control, reason }) }),
   prepMapNaUndo: (code, control) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/na/restore`, { method: "POST", body: JSON.stringify({ control }) }),
+  // issue 1687：人改主责 / 印证格、逐格恢复、一键恢复 Agent 版本
+  prepMapCell: (code, control, dept, role) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/cell`, { method: "POST", body: JSON.stringify({ control, dept, role }) }),
+  prepMapCellRestore: (code, control, dept) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/cell/restore`, { method: "POST", body: JSON.stringify({ control, dept }) }),
+  prepMapReset: (code) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/prep/map/reset`, { method: "POST", body: "{}" }),
   // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
   interviewOutline: (code, extra = []) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),
@@ -906,6 +930,12 @@ export const api = {
   kbLinkPoolItem: (versionId, controlIds) => request(`/api/kb/health/link-pool/items/${versionId}`, { method: "POST", body: JSON.stringify({ control_ids: controlIds }) }),
   // 六期 A138：缺口与补齐页（顶部四数、流向、卡在人身上清单、可写率趋势）
   kbGapBoard: (q = {}) => request(`/api/kb/gaps/board?${new URLSearchParams(q)}`),
+  // 六期 #1689：需求定义、批量转派 / 退回（只限知识管理员）；回滚批次与撤销
+  kbGapDefine: (id, ask, scoring) => request(`/api/kb/gaps/${encodeURIComponent(id)}/define`, { method: "POST", body: JSON.stringify({ ask, scoring }) }),
+  kbGapAssignees: () => request("/api/kb/gaps/assignees"),
+  kbGapBatch: (ids, action, extra = {}) => request("/api/kb/gaps/batch", { method: "POST", body: JSON.stringify({ ids, action, ...extra }) }),
+  kbBatchRollback: (jobId, reason) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback`, { method: "POST", body: JSON.stringify({ reason }) }),
+  kbBatchRollbackUndo: (jobId) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback/undo`, { method: "POST", body: "{}" }),
   kbGapPass: (id) => request(`/api/kb/gaps/${encodeURIComponent(id)}/pass`, { method: "POST", body: "{}" }),   // #1150 D25
   kbArchiveCandidates: () => request("/api/kb/archive/candidates"),                                         // #1150 D24
   kbArchive: (docIds) => request("/api/kb/archive", { method: "POST", body: JSON.stringify({ doc_ids: docIds }) }),

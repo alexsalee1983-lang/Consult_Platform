@@ -729,6 +729,8 @@ MATRIX = [
     (("GET", "/api/kb/panorama/controls/SOC.ORG.01", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/panorama/find?q=SOC", None),      (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/panorama/items/KB-NOPE/relations", None), (404, 404, 403, 403, 403)),   # O9：不存在 404
+    (("POST", "/api/kb/panorama/items/KB-NOPE/relations", {"relation": "取代", "to": "KB-NOPE2"}),
+     (403, 403, 403, 403, 403)),   # #1695 建立条目关系：只限知识管理员（同下线条目）
     # 六期 #1432 全局搜索：业务角色可用，结果只含本人项目（不越权断言在 test_global_search）
     (("GET", "/api/search?q=BANK", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
@@ -740,6 +742,10 @@ MATRIX = [
     (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
     (("GET", "/api/kb/gaps/purchase", None),            (403, 403, 403, 403, 403)),   # #1234 K2 决定采购：只限咨询业务负责人
     (("POST", "/api/kb/gaps/999999/purchase", {"choice": "buy"}), (403, 403, 403, 403, 403)),
+    # 六期 #1689 需求定义、批量转派 / 退回：只限知识管理员
+    (("POST", "/api/kb/gaps/999999/define", {"ask": "x"}), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/gaps/assignees", None),           (403, 403, 403, 403, 403)),
+    (("POST", "/api/kb/gaps/batch", {"ids": [1], "action": "return", "reason": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/checks/SOC.X.p1", {"ok": True}), (403, 403, 403, 403, 403)),   # #1238：只限知识管理员
@@ -764,6 +770,8 @@ MATRIX = [
     (("GET", "/api/kb/batches", None),                  (403, 403, 403, 403, 403)),   # 知识批次（三期 B18），只限知识管理员
     (("GET", "/api/kb/batches/sources", None),          (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches", {"kind": "import", "path": "x"}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/kb/batches/1/rollback", {"reason": "x"}), (403, 403, 403, 403, 403)),   # #1689 回滚批次
+    (("POST", "/api/kb/batches/1/rollback/undo", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("GET", "/api/admin/alerts", None),                (403, 403, 200, 403, 403)),   # 六期 G12

@@ -5,6 +5,8 @@
   已有未完成的草稿或待审版本时跳过并提示。
 - 导入的都是草稿；--submit 时一并提交审核（仍要双人审核才发布）。
 - 正文经机密级检测（与页面上建条目一样），每条导入都写审计。
+- 条目文件带 relations（#1695）时，整批导完再逐条经 controls.relate_items 写关系（对方写 key 或编号，可指同批后面的文件）；
+  “取代”时对方降为已被替代并走 B59 降级、项目侧勘误链路。对方找不到的在该文件结果里注明，不影响条目本身导入。
 """
 from __future__ import annotations
 
@@ -105,6 +107,7 @@ def import_dir(db: Session, user: User, path: Path, submit: bool = False, ai_bas
                    if p.name != "README.md" and not p.name.endswith(".new.md")
                    and not any(part.startswith(("_", ".")) for part in p.relative_to(path).parts))
     results: list[ImportResult] = []
+    pending: list[tuple[ImportResult, list[tuple[str, str]]]] = []
     seen: dict[str, str] = {}
     key = poison.import_batch_key(str(path.resolve()))      # 四期 B42 第①层：同一次导入记同一批次，可一键清除
     for f in files:
@@ -120,4 +123,26 @@ def import_dir(db: Session, user: User, path: Path, submit: bool = False, ai_bas
             r = ImportResult(file="", action="error", message=str(ex))
         r.file = str(f.relative_to(path))
         results.append(r)
+        if r.action != "error" and e.relations:
+            pending.append((r, e.relations))
+    for r, rels in pending:
+        _relate(db, user, r, rels)
     return results
+
+
+def _relate(db: Session, user: User, r: ImportResult, rels: list[tuple[str, str]]) -> None:
+    from . import controls
+
+    notes = []
+    for rel, to in rels:
+        dst = db.scalar(select(KbItem.doc_id).where(KbItem.import_key == to)) or to
+        try:
+            out = controls.relate_items(db, r.doc_id, rel, dst, actor=user.username)
+        except controls.ControlDataError as ex:
+            db.rollback()
+            notes.append(f"关系 {rel} {to} 未写入：{ex}")
+            continue
+        if out["created"]:
+            notes.append(f"关系 {rel} {out['to']} 已写入" + ("，对方已降为已被替代" if out["superseded"] else ""))
+    if notes:
+        r.message = "；".join(x for x in (r.message, *notes) if x)

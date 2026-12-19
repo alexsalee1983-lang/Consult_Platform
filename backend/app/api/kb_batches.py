@@ -3,6 +3,8 @@
 GET  /api/kb/batches           最近的批次：页面发起的（jobs 表的状态 + 审计里的计数）和命令行跑的（审计 kb.batch）
 GET  /api/kb/batches/sources   资料目录（KB_BATCH_DIR）下可选的导入目录和评测题目文件
 POST /api/kb/batches           发起一个批次：{kind: import | eval, path: 相对路径, submit, compare}，只排后台任务，返回 202
+POST /api/kb/batches/{job_id}/rollback       六期 #1689 回滚批次：{reason}，本批新建条目整批归档并重算可写率
+POST /api/kb/batches/{job_id}/rollback/undo  撤销回滚
 """
 from datetime import datetime
 
@@ -31,6 +33,8 @@ class BatchOut(BaseModel):
     path: str
     counts: dict
     error: str
+    rollback: bool = False
+    rolled_back: bool = False
 
 
 class SourcesOut(BaseModel):
@@ -43,6 +47,10 @@ class StartIn(BaseModel):
     path: str = Field(max_length=200)
     submit: bool = False
     compare: bool = False
+
+
+class RollbackIn(BaseModel):
+    reason: str = Field(max_length=200)
 
 
 class StartOut(BaseModel):
@@ -75,3 +83,16 @@ def start_batch(body: StartIn, db: Session = Depends(get_db), user: User = Depen
     except batches.BatchError as e:
         raise HTTPException(e.status, e.detail) from e
     return StartOut(job_id=job_id)
+
+
+@router.post("/batches/{job_id}/rollback")
+def rollback_batch(job_id: int, body: RollbackIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    _require_admin(db, user)
+    return batches.rollback(db, user, job_id, body.reason)
+
+
+@router.post("/batches/{job_id}/rollback/undo")
+def undo_rollback(job_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    _require_admin(db, user)
+    return batches.undo_rollback(db, user, job_id)

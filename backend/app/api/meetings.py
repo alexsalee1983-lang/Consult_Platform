@@ -20,6 +20,9 @@ GET  /api/projects/{code}/meetings/{mid}/offline.xlsx           导出离线确�
 POST /api/projects/{code}/meetings/{mid}/offline/import         导入客户回填（multipart：file），只返回逐项建议，不落库
 POST /api/projects/{code}/meetings/{mid}/offline/apply          逐项应用：按建议确认 / 按回填 / 仍待定（经追加更正）
 GET  /api/projects/{code}/onsite/daily?day=                     驻场日报（场次累计、新增资料与冲突、还缺资料、明天、待确认项）
+GET  /api/projects/{code}/meeting-prep/{kind}                  issue 1688：会前分工与议题（kind 见 meeting_prep.KINDS；议题未保存时按台账拼草稿）
+POST /api/projects/{code}/meeting-prep/{kind}/roles            保存分工（主讲 / 记录台 / 计时与异议登记，只能选本项目成员）
+POST /api/projects/{code}/meeting-prep/{kind}/agenda           保存确认、排好序的议题（过机密级检测）
 规则见 app/project/meetings.py；离线确认表与驻场日报见 app/project/onsite_daily.py。
 """
 from datetime import date
@@ -40,6 +43,7 @@ from ..project import client_files
 from ..project.selfeval import XLSX_MAX
 from ..project import meeting_returns as returns_svc
 from ..project import meeting_reflow as reflow_svc
+from ..project import meeting_prep as prep_svc
 from ..project import meetings as svc
 from ..project import onsite_daily as daily_svc
 
@@ -324,3 +328,47 @@ def onsite_daily_push(code: str, body: PushIn, db: Session = Depends(get_db),
     except ValueError as e:
         raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from e
     return daily_svc.push(db, user, p, d)
+
+class PrepRolesIn(BaseModel):
+    lead: str = Field(default="", max_length=64)
+    scribe: str = Field(default="", max_length=64)
+    timer: str = Field(default="", max_length=64)
+
+
+class AgendaItemIn(BaseModel):
+    text: str = Field(default="", max_length=prep_svc.MAX_TEXT * 2)
+    source: str = Field(default="", max_length=prep_svc.MAX_SOURCE * 2)
+
+
+class PrepAgendaIn(BaseModel):
+    items: list[AgendaItemIn] = Field(default_factory=list, max_length=prep_svc.MAX_ITEMS * 2)
+
+
+@router.get("/{code}/meeting-prep/{kind}")
+def meeting_prep(code: str, kind: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1688：会前分工与议题（未保存时议题按台账拼草稿）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return prep_svc.get(db, p, kind)
+    except prep_svc.MeetingPrepError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.post("/{code}/meeting-prep/{kind}/roles")
+def meeting_prep_roles(code: str, kind: str, body: PrepRolesIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return prep_svc.save_roles(db, user, p, kind, body.model_dump())
+    except prep_svc.MeetingPrepError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.post("/{code}/meeting-prep/{kind}/agenda")
+def meeting_prep_agenda(code: str, kind: str, body: PrepAgendaIn, db: Session = Depends(get_db),
+                        user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return prep_svc.save_agenda(db, user, p, kind, [x.model_dump() for x in body.items])
+    except prep_svc.MeetingPrepError as e:
+        raise HTTPException(e.status, e.detail) from e

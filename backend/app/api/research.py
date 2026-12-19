@@ -127,6 +127,11 @@ class TechFixIn(BaseModel):
     reason: str = Field(max_length=64)
 
 
+class TransferIn(BaseModel):
+    dept: str = Field(min_length=1, max_length=64)
+    note: str = Field(default="", max_length=200)
+
+
 class ThresholdIn(BaseModel):
     value: float
 
@@ -243,6 +248,14 @@ def asks(code: str, status: str = Query(default="open", max_length=12), user: Us
          db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
     return {"asks": svc.list_asks(db, p, status)}
+
+
+@router.post(P + "/asks/{aid}/transfer")
+def ask_transfer(code: str, aid: int, body: TransferIn, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    """issue 1687：未闭合追问转交其他部门（原条闭合，对新部门生成追问）。"""
+    p = project_for_member(db, code, user)
+    return {"ask": svc.transfer_ask(db, user, p, aid, body.dept, body.note)}
 
 
 @router.get(P + "/daily")

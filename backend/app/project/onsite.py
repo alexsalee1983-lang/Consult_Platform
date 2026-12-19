@@ -190,6 +190,49 @@ def _suggest(qid: str, control: str, prompts: list[dict], related: list[dict]) -
     return out
 
 
+def _entries(db: Session, controls: set[str]) -> dict[str, list[dict]]:
+    """控制项 → 挂在其上的现行知识条目（编号与标题，不给正文）；control_ids 存控制项或检查点编号，取前三段比对。"""
+    from ..models import KbItem, KbVersion
+
+    out: dict[str, list[dict]] = {}
+    if not controls:
+        return out
+    rows = db.execute(select(KbItem.doc_id, KbItem.control_ids, KbVersion.title)
+                      .join(KbVersion, KbVersion.id == KbItem.current_version_id)
+                      .where(KbItem.retired.is_(False), KbItem.classification != "restricted")
+                      .order_by(KbItem.doc_id))
+    for doc, ids, title in rows:
+        for c in {".".join(str(x).split(".")[:3]) for x in ids or []} & controls:
+            out.setdefault(c, []).append({"doc_id": doc, "title": title})
+    return out
+
+
+def observe_guide(db: Session, project: Project, role: str = "") -> dict:
+    """观察要点抽屉（issue 1687 第 2 项，演示 v10 2793）：按场次（观察区域）列完整要点与知识条目。
+    要点口径同 view 的 observation_points（现场要看 + 关键控制项，按题去重），不加“现场查看：”前缀。"""
+    cards = iplan.outline(db, project, [role] if role else None)["cards"]
+    if role:
+        cards = [c for c in cards if c["role"] == role]
+    areas = []
+    for card in cards:
+        seen: set[str] = set()
+        pts = []
+        for i in card["observe"] + [q for q in card["main"] if q["key_control"]]:
+            if i["qid"] not in seen:
+                seen.add(i["qid"])
+                pts.append(i)
+        if pts:
+            areas.append({"area": card["role"], "points": pts})
+    controls = _controls(db, {i["qid"] for a in areas for i in a["points"]})
+    entries = _entries(db, {c for c in controls.values() if c})
+    for a in areas:
+        a["points"] = [{"qid": i["qid"], "text": i["text"], "key_control": bool(i.get("key_control")),
+                        "control": controls.get(i["qid"], ""), "entries": entries.get(controls.get(i["qid"], ""), [])}
+                       for i in a["points"]]
+        a["count"] = len(a["points"])
+    return {"areas": areas}
+
+
 def view(db: Session, project: Project, role: str) -> dict:
     card = _card(db, project, role)
     qids = {i["qid"] for k in ("main", "followup", "observe", "deep_dive") for i in card[k]}

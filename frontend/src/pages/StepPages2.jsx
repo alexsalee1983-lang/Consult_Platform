@@ -186,19 +186,81 @@ function OnsiteNumbers({ code }) {
   );
 }
 
+// 转交其他部门（issue 1687，演示 v10 P9H.xfer）：部门取信息源地图的列（= 全景 › 干系人在用部门），原条闭合、对新部门生成追问
+function AskTransfer({ code, ask, depts, onDone, onClose }) {
+  const opts = depts.filter((n) => n !== ask.dept);
+  const [dept, setDept] = useState(opts[0] || "");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = () => {
+    setBusy(true); setErr("");
+    api.research.askTransfer(code, ask.id, dept, note.trim()).then((r) => onDone(r.ask))
+      .catch((e) => setErr(e?.message || "没有转交，请重试")).finally(() => setBusy(false));
+  };
+  return (
+    <div className="pnl pad mt6" role="dialog" aria-label={`转交其他部门 · ${ask.code}`}>
+      <b>转交其他部门 · {ask.code}</b>
+      {opts.length ? (
+        <div className="row g8 wrap mt6">
+          <label className="sub">转给 <select value={dept} onChange={(e) => setDept(e.target.value)}>{opts.map((n) => <option key={n}>{n}</option>)}</select></label>
+          <label className="sub">补充说明 <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
+          <button type="button" className="u-btn sm" onClick={onClose}>取消</button>
+          <button type="button" className="u-btn sm pri" disabled={busy || !dept} onClick={go}>转交</button>
+        </div>) : <div className="sub mt6">没有别的在用部门；部门在 项目全景 › 干系人 增删。</div>}
+      {err && <div className="err sub" role="alert">{err}</div>}
+    </div>
+  );
+}
+
+// 已闭合追问（issue 1687，演示 v10 P9H.folclosed）：闭合与放弃的，列闭合日期与方式
+function ClosedAsks({ code, onClose }) {
+  const [d, setD] = useState(null);
+  const [bad, setBad] = useState(false);
+  const load = useCallback(() => { setBad(false); api.research.asksDone(code).then(setD).catch(() => setBad(true)); }, [code]);
+  useEffect(load, [load]);
+  const rows = d?.asks || [];
+  return (
+    <div className="pnl pad mt8" role="dialog" aria-label="已闭合追问">
+      <div className="row g8"><b>已闭合追问 · {d ? rows.length : "—"} 条</b><span className="f1" /><button type="button" className="u-btn sm" onClick={onClose}>关闭</button></div>
+      {bad ? <LoadFail what="已闭合追问" onRetry={load} /> : !d ? <Loading inline /> : rows.length ? (
+        <div className="mt8"><div className="tbl-wrap">
+          <table className="tbl" aria-label="已闭合追问表">
+            <thead><tr><th align="left">编号</th><th align="left">检查点</th><th align="left">部门</th><th align="left">闭合日期 · 方式</th></tr></thead>
+            <tbody>{rows.map((a) => (
+              <tr key={a.id}><td className="mono">{a.code}</td><td>{a.checkpoint || "—"}</td><td>{a.dept || "—"}</td>
+                <td>{a.closed_at ? a.closed_at.slice(5, 10) : "—"} · {a.status === "dropped" ? "放弃" : "闭合"}{a.reason ? `（${a.reason}）` : ""}</td></tr>))}
+            </tbody>
+          </table>
+        </div></div>) : <div className="sub mt8">还没有闭合的追问。</div>}
+    </div>
+  );
+}
+
 // 回收 › 追问清单（5.12.10、5.15.4）：未闭合的，派到下一场或书面追问表；访谈后待确认（PostInterview）并在这里
 function AskList({ code }) {
   const [d, setD] = useState(null);
   const [bad, setBad] = useState(false);
+  const [depts, setDepts] = useState([]);
+  const [xfer, setXfer] = useState(null);
+  const [closed, setClosed] = useState(false);
+  const [msg, setMsg] = useState("");
   const load = useCallback(() => { setBad(false); api.research.asks(code).then(setD).catch(() => setBad(true)); }, [code]);
   useEffect(load, [load]);
+  useEffect(() => { api.prepMap(code).then((m) => setDepts(m?.departments || [])).catch(() => {}); }, [code]);   // 可忽略：取不到时转交面板提示没有部门
   const asks = d?.asks || [];
+  const done = (n) => { setXfer(null); setMsg(`已转交 ${n.dept}，生成追问 ${n.code}`); load(); };
   return (
     <section className="pnl pad mt8" aria-label="追问清单">
-      <div className="mb8"><b>追问清单</b> <span className="sub">未闭合 {d ? asks.length : "—"}</span></div>
+      <div className="row g8 mb8"><b>追问清单</b> <span className="sub">未闭合 {d ? asks.length : "—"}</span><span className="f1" />
+        <button type="button" className="u-btn sm" aria-expanded={closed} onClick={() => setClosed(!closed)}>已闭合追问</button></div>
+      {msg && <div className="sub mb8" role="status">{msg}</div>}
+      {closed && <ClosedAsks code={code} onClose={() => setClosed(false)} />}
       {bad ? <LoadFail what="追问清单" onRetry={load} /> : !d ? <Loading inline /> : asks.length ? (
         <ul className="lst">{asks.map((a) => (
-          <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.checkpoint} · {a.dept || "—"} · {a.written ? "书面追问表" : "下一场会前"}{a.text ? ` · ${a.text}` : ""}</li>))}
+          <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.checkpoint} · {a.dept || "—"} · {a.written ? "书面追问表" : "下一场会前"}{a.text ? ` · ${a.text}` : ""}
+            {" "}<button type="button" className="u-btn sm" onClick={() => setXfer(xfer === a.id ? null : a.id)}>转交其他部门</button>
+            {xfer === a.id && <AskTransfer code={code} ask={a} depts={depts} onDone={done} onClose={() => setXfer(null)} />}</li>))}
         </ul>) : <div className="sub">没有未闭合的追问。</div>}
       <div className="sub mt8">访谈后待确认：只问访谈后才知道的（矛盾定案、口径敏感点、低置信确认、启动会待定项）。</div>
       <PostInterview code={code} />
