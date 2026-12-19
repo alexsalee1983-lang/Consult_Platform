@@ -1288,6 +1288,10 @@ export const api = {
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
   verifyAudit: (expectHead) =>
     request(`/api/audit/verify${expectHead ? `?expect_head=${encodeURIComponent(expectHead)}` : ""}`),
+  // 六期 A240（5.13.4）全屏陪填：程序，不调模型
+  cofill: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`),
+  submitCofill: (code, mid, answers) =>
+    request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`, { method: "POST", body: JSON.stringify({ answers }) }),
 };
 
 export const TIER = {
