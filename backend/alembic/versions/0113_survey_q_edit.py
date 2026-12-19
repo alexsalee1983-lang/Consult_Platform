@@ -8,7 +8,7 @@ status 新增 drafting / draft（Agent 起草中 / 草稿待确认），channel 
 迁移号 0113（统筹 12-17 改号，0112 归 #1636 现场调研）：接 0112_onsite_research（#1636）。
 
 Revision ID: 0113_survey_q_edit
-Revises: 0112_onsite_research
+Revises: 0114_review_slides
 Create Date: 2026-12-17
 """
 from collections.abc import Sequence
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0113_survey_q_edit"
-down_revision: str | None = "0112_onsite_research"
+down_revision: str | None = "0114_review_slides"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

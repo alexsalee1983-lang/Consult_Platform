@@ -412,6 +412,8 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
     from . import agenda  # 议程依赖本模块，延迟导入
 
     plan = agenda.route(db, user, project)
+    from . import collect_summary  # 六期 E4：问卷回流后按规则生成追问
+    collect_summary.refresh_survey_asks(db, user, project)
     return {**out, "requests": plan["counts"]["requests"], "to_manual": plan["counts"]["manual"]}
 
 
