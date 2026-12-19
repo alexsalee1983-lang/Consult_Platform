@@ -11,8 +11,9 @@ const PLAN = {
   planned_minutes: 180, capacity_minutes: 960, can_adjust: true, next_count: 1,
   weeks: [{ week: 1, end: "2026-12-07", planned: 2, done: 1 }, { week: 2, end: "2026-12-14", planned: 4, done: null }],
   items: [
-    { gap_id: 11, key: "SOC:GOV:依据", tier: "红格", layer: "依据", week: 1, minutes: 15, status: "done", pinned: false },
-    { gap_id: 12, key: "SOC:OPS:方法", tier: "橙格", layer: "方法", week: 2, minutes: 30, status: "open", pinned: true },
+    { gap_id: 11, key: "SOC:GOV:依据", tier: "红格", layer: "依据", week: 1, minutes: 15, status: "done", pinned: false, who: "", who_kind: "" },
+    { gap_id: 12, key: "SOC:OPS:方法", tier: "橙格", layer: "方法", week: 2, minutes: 30, status: "open", pinned: true, who: "陈岩", who_kind: "human" },
+    { gap_id: 14, key: "SOC:GOV:方法", tier: "橙格", layer: "方法", week: 2, minutes: 30, status: "open", pinned: false, who: "平台在补", who_kind: "agent" },
   ],
   next: [{ gap_id: 13, key: "SOC:IR:实践" }],
 };
@@ -72,8 +73,12 @@ test("月度计划：进度、按周累积、条目与上月完成；知识管�
   expect(s.textContent).toContain("SOC:OPS:方法");
   expect(s.textContent).toContain("已置顶");
   expect(s.textContent).toContain("下月候补 1 格：SOC:IR:实践");
+  const tbl = s.querySelector('[aria-label="计划条目"]');
+  expect(tbl.querySelector("thead").textContent).toContain("由谁");     // #1730：月度计划“由谁”列
+  expect(tbl.textContent).toContain("陈岩");
+  expect(tbl.textContent).toContain("平台在补");
   const btns = [...s.querySelectorAll("button")].filter((b) => b.textContent === "调优先级");
-  expect(btns).toHaveLength(1);                         // 只有未完成的条目能调
+  expect(btns).toHaveLength(2);                         // 只有未完成的条目能调
   await act(async () => btns[0].click());
   const ok = [...s.querySelectorAll("button")].find((b) => b.textContent === "确定");
   expect(ok.disabled).toBe(true);                       // 没写理由不能提交
