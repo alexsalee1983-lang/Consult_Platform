@@ -1,10 +1,12 @@
 // 六期 A198（issue 1442）：通知中心。顶栏一个铃 + 未读数（经单一推送通道实时更新，不轮询），
 // 点开列出推送给本人的待办卡（与左栏角标同口径：默认“今天必须”和超时，个人设置可改为每张卡都推），点卡进对应页面并记已读。
+// 总成附录 F.6（issue 1732）：未读数增加时弹提示条，勿扰时段只累计计数不弹；列表按同类合并显示（quiet.js）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
 import { hasBusinessRole, isSysAdmin, useAuth } from "../auth.jsx";
 import { localUnread, onChange, onUnread, TASKS } from "../push.js";
+import { isQuiet, mergeNotes } from "../quiet.js";
 import Icon from "./Icon.jsx";
 
 export default function NotifyCenter() {
@@ -14,10 +16,24 @@ export default function NotifyCenter() {
   const [open, setOpen] = useState(false);
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState(0);   // 本次新增条数；0 = 不弹
+  const [quiet, setQuiet] = useState(false);
   const box = useRef(null);
+  const last = useRef(null);
   const { pathname } = useLocation();
 
-  useEffect(() => (show ? onUnread(setN) : undefined), [show]);
+  useEffect(() => (show ? onUnread((v) => {
+    const q = isQuiet();
+    setQuiet(q);
+    if (last.current !== null && v > last.current && !q) setToast(v - last.current);
+    last.current = v;
+    setN(v);
+  }) : undefined), [show]);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(0), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
   useEffect(() => setOpen(false), [pathname]);
   const load = useCallback(() => api.notifications().then((x) => { setError(""); setD(x); localUnread(x.unread); })
     .catch((e) => setError(e.message || "通知没取到")), []);
@@ -32,7 +48,7 @@ export default function NotifyCenter() {
 
   if (!show) return null;
   const readAll = () => api.readNotifications().then((r) => { localUnread(r.unread); return load(); }).catch((e) => setError(e.message));
-  const readOne = (key) => { api.readNotifications([key]).then((r) => localUnread(r.unread)).catch(() => {}); };   // 可忽略：记已读失败不挡跳转，下次再标
+  const readOne = (keys) => { api.readNotifications(keys).then((r) => localUnread(r.unread)).catch(() => {}); };   // 可忽略：记已读失败不挡跳转，下次再标
   const label = n > 0 ? `通知，${n} 条未读` : "通知";
 
   return (
@@ -40,21 +56,24 @@ export default function NotifyCenter() {
       <button type="button" className="ntf-b" aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label}
         onClick={() => setOpen((v) => !v)}>
         <Icon name="bell" />
-        {n > 0 && <span key={n} className="n pop">{n > 99 ? "99+" : n}</span>}
+        {n > 0 && <span key={n} className={quiet ? "n" : "n pop"}>{n > 99 ? "99+" : n}</span>}
       </button>
+      {toast > 0 && !open && (
+        <button type="button" className="ntf-t" role="status" onClick={() => { setToast(0); setOpen(true); }}>有 {toast} 条新通知，点开看</button>
+      )}
       {open && (
         <div className="ntf-p" role="dialog" aria-label="通知中心">
           <div className="ntf-h">
-            <b>通知</b><span className="sub">{n > 0 ? `${n} 条未读` : "都已读"}</span>
+            <b>通知</b><span className="sub">{n > 0 ? `${n} 条未读` : "都已读"}{quiet ? " · 勿扰中" : ""}</span>
             <button type="button" className="u-btn sm ml-a" disabled={!n} onClick={readAll}>全部标为已读</button>
           </div>
           {error && <div className="err" role="alert">{error}</div>}
           {d && !d.items.length && <div className="empty">现在没有要你处理的通知</div>}
           {d?.items.length > 0 && (
             <ul className="ntf-l">
-              {d.items.map((x) => (
+              {mergeNotes(d.items).map((x) => (
                 <li key={x.key} className={x.read ? undefined : "un"}>
-                  <Link to={x.link} onClick={() => !x.read && readOne(x.key)}>
+                  <Link to={x.link} onClick={() => !x.read && readOne(x.keys)}>
                     {x.project_code && <span className="sub">{x.project_code} · </span>}{x.title}
                   </Link>
                 </li>
