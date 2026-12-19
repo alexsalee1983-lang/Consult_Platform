@@ -938,6 +938,7 @@ export const api = {
   kbBatchRollbackUndo: (jobId) => request(`/api/kb/batches/${encodeURIComponent(jobId)}/rollback/undo`, { method: "POST", body: "{}" }),
   kbGapPass: (id) => request(`/api/kb/gaps/${encodeURIComponent(id)}/pass`, { method: "POST", body: "{}" }),   // #1150 D25
   kbArchiveCandidates: () => request("/api/kb/archive/candidates"),                                         // #1150 D24
+  kbItemsBatch: (docIds, action, extra = {}) => request("/api/kb/items/batch", { method: "POST", body: JSON.stringify({ doc_ids: docIds, action, ...extra }) }),   // #1704
   kbArchive: (docIds) => request("/api/kb/archive", { method: "POST", body: JSON.stringify({ doc_ids: docIds }) }),
   // #857：槽位认可、12 统一域复核（知识专家）
   kbSignoff: () => request("/api/kb/signoff"),

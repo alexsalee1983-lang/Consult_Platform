@@ -122,7 +122,7 @@ NAMES: dict[str, str] = {
     "kb.gap.manual_upload": "手工资料上传", "kb.gap.recommend": "缺口推荐来源", "kb.gap.retry": "缺口重试",
     "kb.gap.return": "缺口退回", "kb.gap.return_upload": "回传批次上传", "kb.gap_return": "回传批次核对入库",
     "kb.gap.source_list": "缺口来源清单", "kb.gap.unavailable": "资料无法获取", "kb.gap.purchase": "决定采购",
-    "kb.gap.watch": "变化监测进缺口", "kb.gap_batch": "缺口批量转派或退回", "kb.gap_define": "缺口需求定义",
+    "kb.gap.watch": "变化监测进缺口", "kb.gap_batch": "缺口批量转派或退回", "kb.item_batch": "条目批量确认、退回、归档或转派", "kb.gap_define": "缺口需求定义",
     "kb.gap.week": "缺口周汇总", "kb.gap_manual": "手工补资料", "kb.gap_pass": "缺口放行", "kb.gap_plan": "缺口补齐计划",
     "kb.gap_week": "缺口周汇总", "kb.golden_decide": "黄金样例决定", "kb.golden_nominate": "推荐黄金样例",
     "kb.grade_scan": "分级扫描", "kb.intake": "投料", "kb.intake_draft": "投料起草", "kb.intake_fields": "补齐来源字段",

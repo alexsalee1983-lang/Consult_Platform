@@ -8,6 +8,7 @@ import { FORBIDDEN_WORDS } from "../kbPanorama.js";
 let roles = ["consultant"];
 const calls = [];
 const healthQ = [];
+const batchCalls = [];
 const LAYERS = ["依据", "方法", "实践", "样例", "行业参考"];
 const dom = (key, name, n) => ({ key, name, controls: 3, checkpoints: 9, in_view: null, new_30d: n,
   cells: { 依据: n * 4, 方法: n, 实践: 0, 样例: 0, 行业参考: 1 } });
@@ -36,6 +37,8 @@ vi.mock("../api.js", async (orig) => ({
       stage: "通用", control_ids: ["SOC.MET.05"], retired: false, current: { id: 41, version: 3, review_date: "2027-06-01" } }),
     kbVersion: async () => ({ id: 41, title: "虚拟告警分级锚定", summary: "告警按影响分四级。", body: "## 分级 虚拟正文。", ref_document: "虚拟标准" }),
     kbHealthOverview: async (q) => { healthQ.push(q); return { cells: [{ product: "SOC", domains: { MON: { writable: 4, weak: 2, blocked: 1, undefined: 3 } } }] }; },
+    kbItemsBatch: async (ids, action, extra) => { batchCalls.push({ ids, action, ...extra }); return { done: ids, skipped: [] }; },
+    kbGapAssignees: async () => ({ people: [{ username: "vx_exp", name: "虚拟专家", roles: ["知识专家"] }] }),
     kbItemRelations: async () => ({ doc_id: "KB-000001", relations: [], hidden: 0 }),
     kbPanoramaFind: async () => ({ hits: [{ kind: "clause", control: "SOC.MET.05", name: "告警分级与研判", domain: "MON", label: "GB/T 22239 8.1.5.4" }] }),
   },
@@ -173,4 +176,40 @@ test("issue 1586：域详情控制项状态环与各层条数取真数（健康�
   expect(bars.textContent).toContain("依据");
   expect(bars.textContent).toContain("3 条");
   expect(bars.textContent).toContain("实践");
+});
+
+// 六期 #1704（演示 v10 KC.list 批量条 batch()）：知识管理员在条目列表勾选后批量确认 / 退回 / 归档 / 转派；退回必填理由
+test("工作项 1704：知识管理员条目列表批量条——确认、退回（必填理由）、归档、转派；顾问看不到勾选框", async () => {
+  await render("/kb/panorama?domain=MON&control=SOC.MET.05");
+  expect(el.querySelector("input[aria-label='选择条目 KB-000001']")).toBeNull();
+  act(() => root.unmount()); el.remove();
+  roles = ["knowledge_admin"];
+  batchCalls.length = 0;
+  await render("/kb/panorama?domain=MON&control=SOC.MET.05");
+  await act(async () => { el.querySelector("input[aria-label='选择条目 KB-000001']").click(); });
+  const bar = el.querySelector("[aria-label='批量操作']");
+  expect(bar.textContent).toContain("已选 1 项");
+  for (const b of ["确认", "退回", "归档", "转派"]) expect([...bar.querySelectorAll("button")].some((x) => x.textContent === b)).toBe(true);
+  await clickText("[aria-label='批量操作'] button", "确认");
+  expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "confirm" });
+  expect(el.querySelector("[aria-label='批量操作'] [role='status']").textContent).toContain("已批量确认 1 条");
+  await act(async () => { el.querySelector("input[aria-label='选择条目 KB-000001']").click(); });
+  await clickText("[aria-label='批量操作'] button", "退回");
+  const go = [...el.querySelectorAll("[aria-label='批量退回'] button")].find((x) => x.textContent === "退回");
+  expect(go.disabled).toBe(true);                                   // 没写理由不能退回
+  const inp = el.querySelector("[aria-label='批量退回'] input[aria-label='一句理由']");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(inp, "依据条款对不上");
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { go.click(); });
+  expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "return", reason: "依据条款对不上" });
+  await act(async () => { el.querySelector("input[aria-label='选择条目 KB-000001']").click(); });
+  await clickText("[aria-label='批量操作'] button", "转派");
+  await act(async () => {});
+  await act(async () => { [...el.querySelectorAll("[aria-label='批量转派'] button")].find((x) => x.textContent === "转派").click(); });
+  expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "reassign", to: "vx_exp", reason: "" });
+  await act(async () => { el.querySelector("input[aria-label='选择条目 KB-000001']").click(); });
+  await clickText("[aria-label='批量操作'] button", "归档");
+  expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "archive" });
 });
