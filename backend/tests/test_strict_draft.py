@@ -124,6 +124,8 @@ def _work() -> None:
 
 def test_run_without_cards_asks_then_drafts_from_cards(strict, model):
     code, c = strict
+    _work()                                                                     # 先跑掉别的用例留下的排队任务
+    model.requests.clear()
     assert c.post(f"/api/projects/{code}/runs").status_code == 422             # 没有客户同意
     consent = _consent(c, code)
     rid = c.post(f"/api/projects/{code}/runs").json()["id"]

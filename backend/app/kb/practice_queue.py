@@ -59,7 +59,8 @@ def queue(db: Session) -> list[dict]:
                       "submitted_by": v.submitted_by, "submitted_at": v.submitted_at,
                       "agent_reviewed": any(r.review_role == "agent" for r in v.reviews),
                       "basis": basis, "confidence": confidence, "missing": missing})
-    cards.sort(key=lambda c: (c["slot_ready"] is None, c["slot_ready"] or 0, c["submitted_at"] or 0, c["version_id"]))
+    cards.sort(key=lambda c: (c["slot_ready"] is None, c["slot_ready"] or 0,
+                              c["submitted_at"] is None, c["submitted_at"] or 0, c["version_id"]))
     return cards
 
 
