@@ -26,6 +26,8 @@
     ref_replaces: ……                 # 可选：本文件替代的旧文件名称或文号（本文件施行时旧文件自动转已被替代）
     ref_amends: ……                   # 可选：本文件部分修订的文件名称或文号（施行时只提示复核，不改状态）
     model: deepseek-v4.1-flash       # Agent 起草时平台写入的起草模型（三期 G2③），知识审核据此换家族；专家修改不用动
+    relations:                       # 可选（#1695）：本条 → 对方的条目关系（实施 / 佐证 / 细化 / 取代），to 写对方 key 或编号
+      - {relation: 取代, to: soc-night-duty-old}   # 导入整批后经 controls.relate_items 写入；“取代”时对方降为已被替代
     ---
     ## 章节标题（依据类用条款号，如“第二十一条 网络安全等级保护”）
 
@@ -37,7 +39,7 @@ Agent 起草（app/kb/drafting.py）输出的也是这个格式，专家改好�
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 import yaml
@@ -67,6 +69,7 @@ class Entry:
     key: str
     meta: ItemMeta
     content: VersionContent
+    relations: list[tuple[str, str]] = field(default_factory=list)   # #1695：[(关系, 对方 key 或编号)]
 
     @property
     def title(self) -> str:
@@ -120,7 +123,23 @@ def parse_entry(text: str) -> Entry:
             mapping.parse_rows(body)          # 映射矩阵：正文表格格式见 app/kb/mapping.py（B3）
     except meta.MetaError as e:
         raise EntryError(str(e)) from e
-    return Entry(key=key, meta=item_meta, content=content)
+    return Entry(key=key, meta=item_meta, content=content, relations=_relations(head.get("relations")))
+
+
+def _relations(raw: object) -> list[tuple[str, str]]:
+    from .controls import ITEM_RELATIONS
+
+    if raw in (None, "", []):
+        return []
+    if not isinstance(raw, list):
+        raise EntryError("relations 须为列表：- {relation: 取代, to: 对方 key 或编号}")
+    out = []
+    for r in raw:
+        rel, to = (str(r.get("relation", "")).strip(), str(r.get("to", "")).strip()) if isinstance(r, dict) else ("", "")
+        if rel not in ITEM_RELATIONS or not to:
+            raise EntryError(f"relations 每项须写 relation（{'/'.join(ITEM_RELATIONS)}）和 to：{r!r}"[:200])
+        out.append((rel, to))
+    return list(dict.fromkeys(out))
 
 
 def format_entry(e: Entry) -> str:

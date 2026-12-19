@@ -191,7 +191,9 @@ def view_catalog(db: Session) -> list[dict[str, Any]]:
 
 def supersede_framework(db: Session, code: str, version: str, *, new_version: str, new_name: str) -> dict[str, Any]:
     """标准换版：登记新版、旧版标 superseded，返回挂在旧版上的映射（带核对日期）、控制项与受影响条目（O3）。
-    依据框架（basis）换版时，旧版上的映射降“待复核”。调用方负责 commit。"""
+    依据框架（basis）换版时，旧版上的映射降“待复核”；#1695（总成 6.7 触发“视角映射换版”）受影响条目现行版本标
+    “依据已变”待复查（同 B59 口径：对账按过时，在途未签章节出“依据已换版 · 看勘误”条，已签件走 A134 勘误卡），
+    已在复查队列里的不重复标，返回 marked。调用方负责 commit。"""
     old = db.scalar(select(KbFramework).where(KbFramework.code == code, KbFramework.version == version))
     if old is None or old.status != "current":
         raise ControlDataError(f"{code} {version} 不存在或已不是现行版本")
@@ -211,10 +213,32 @@ def supersede_framework(db: Session, code: str, version: str, *, new_version: st
             m.status = REVIEW_PENDING
     ctl_codes = sorted({c for c, _ in rows})
     db.flush()
+    items = affected_items(db, ctl_codes)
+    marked = (_mark_basis_changed(db, [i["doc_id"] for i in items], f"{code} {version}", f"{code} {new_version}")
+              if old.basis else [])
     return {"framework": f"{code} {version}", "superseded_by": f"{code} {new_version}",
             "mappings": [{"control": c, "clause": m.clause, "relation": m.relation, "status": m.status,
                           "verified_on": m.verified_on.isoformat() if m.verified_on else None} for c, m in rows],
-            "controls": ctl_codes, "items": affected_items(db, ctl_codes)}
+            "controls": ctl_codes, "items": items, "marked": marked}
+
+
+def _mark_basis_changed(db: Session, doc_ids: list[str], old: str, new: str) -> list[str]:
+    """受影响条目现行版本标待复查，原因按 basis_downgrade.REASON 格式（kb_impact 据此拆出旧条款 → 新条款）。"""
+    from ..core.db import utcnow
+    from ..models import KbItem, KbVersion
+    from .basis_downgrade import REASON
+    from .recheck import OPEN_STATES
+
+    note = f"{REASON}{old} 已被替代，新版 {new}，请按新版复审"[:200]
+    now, out = utcnow(), []
+    for it in db.scalars(select(KbItem).where(KbItem.doc_id.in_(doc_ids))) if doc_ids else []:
+        v = db.get(KbVersion, it.current_version_id) if it.current_version_id else None
+        if v is None or v.recheck_state in OPEN_STATES:
+            continue
+        v.recheck_state, v.recheck_at, v.recheck_reason = "pending", now, note
+        out.append(it.doc_id)
+    db.flush()
+    return sorted(out)
 
 
 def affected_items(db: Session, control_codes: list[str]) -> list[dict[str, Any]]:
