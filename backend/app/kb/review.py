@@ -383,6 +383,9 @@ def publish(db: Session, v: KbVersion) -> None:
     from .conflict_rules import mark_superseded    # 规则预判“以本条为准”的旧条目标待复查（2026-11-25）
 
     mark_superseded(db, v)
+    from .controls import apply_pending_supersede  # #1717：本条待生效的“取代”关系在发布后才让对方降为已被替代
+
+    apply_pending_supersede(db, item, actor="kb-review")
     if v.ref_status in ("repealed", "superseded"):   # 四期 F3②b：已签署交付件引用了已废止依据，程序自动登记质量事件
         from ..services import quality_incidents
 

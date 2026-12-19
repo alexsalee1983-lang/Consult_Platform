@@ -630,7 +630,8 @@ def spot_verdict(db: Session, user: User, project: Project, fact: SurveyAnswer, 
 
 
 def delete_for_project(db: Session, project_id: int) -> int:
-    from . import survey_prep
+    from . import survey_prep, survey_qedit
+    survey_qedit.delete_for_project(db, project_id)                                 # 六期 A241 问卷发放记录
     survey_prep.delete_for_project(db, project_id)                                  # 六期 A105 调研准备工作清单与改动候选
     n = db.execute(delete(SurveyAnswer).where(SurveyAnswer.project_id == project_id)).rowcount or 0
     db.execute(delete(SelfEvalPack).where(SelfEvalPack.project_id == project_id))   # 四期 E3② 客户自评包

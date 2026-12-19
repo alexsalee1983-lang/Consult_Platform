@@ -204,6 +204,15 @@ PROTECTED = [
     ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
+    ("GET", "/api/projects/BANK-A/survey/q"),                # 六期 A241
+    ("PATCH", "/api/projects/BANK-A/survey/q/items/1"),
+    ("POST", "/api/projects/BANK-A/survey/q/order"),
+    ("GET", "/api/projects/BANK-A/survey/q/bank"),
+    ("POST", "/api/projects/BANK-A/survey/q/items"),
+    ("POST", "/api/projects/BANK-A/survey/q/items/1/confirm"),
+    ("GET", "/api/projects/BANK-A/survey/q/items/1/impact"),
+    ("POST", "/api/projects/BANK-A/survey/q/items/1/remove"),
+    ("GET", "/api/projects/BANK-A/survey/q/issue.xlsx"),
     ("GET", "/api/projects/BANK-A/survey/prep/map"),          # 六期 E5 信息源地图
     ("POST", "/api/projects/BANK-A/survey/prep/map/na"),
     ("POST", "/api/projects/BANK-A/survey/prep/map/na/restore"),
