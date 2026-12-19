@@ -323,6 +323,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("POST", "/api/projects/BANK-A/change-orders/1/impact"),
     ("POST", "/api/projects/BANK-A/change-orders"),                 # 六期 A125 变更登记册：记为变更、变更单导出
     ("GET", "/api/projects/BANK-A/change-orders/1/export.docx"),
     ("GET", "/api/projects/BANK-A/changes/1/impact"),               # 六期 A227 变更条目对照合同基线
@@ -344,6 +345,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings/1/items/1/done"),
     ("GET", "/api/projects/BANK-A/meetings/1/reflow"),
     ("POST", "/api/projects/BANK-A/meetings/1/reflow/commit"),
+    ("GET", "/api/projects/BANK-A/meeting-prep/midterm"),
+    ("POST", "/api/projects/BANK-A/meeting-prep/midterm/roles"),
+    ("POST", "/api/projects/BANK-A/meeting-prep/monthly/agenda"),
     ("GET", "/api/projects/BANK-A/research/sessions"),
     ("GET", "/api/projects/BANK-A/research/tech/1"),
     ("POST", "/api/projects/BANK-A/research/tech/1"),

@@ -3,14 +3,17 @@
 // 待判定的点“去判定”在抽屉里三选一（范围内澄清 / 范围内调整 / 正式变更）；正式变更出变更单给客户签，签回后基线升版。
 // 页头一张图：合同工期对照“合同 + 已生效变更”的累计工期（天），待定的虚线外推，图旁一句结论（设计总成 v2 第 221 行“去文字墙”）。
 // 六期去人日：影响只记工期（天）与交付件增减；每条可点“对照合同基线”看起止日、交付件清单的合同值 / 当前 / 变更后。
+// issue 1688（v10 第 3336、3338 行）：未关的变更可“补影响说明”（事后补工期、交付件增减）；待签认的“登记签回”记签回日期与
+// 签署人（客户角色，不写姓名），签回后状态列显示“日期 签回 · 角色”。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { blockedReason, can } from "../allowed.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { delivName } from "../delivNames.js";
+import { bjToday } from "../localDate.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
-import ChangeDialog from "./ChangeForm.jsx";
+import ChangeDialog, { list } from "./ChangeForm.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 import Drawer from "./Drawer.jsx";
 
@@ -18,6 +21,7 @@ const VERDICTS = [["clarify", "范围内澄清", "只记录，不动计划"], ["
   ["formal", "正式变更", "客户书面确认 + 商务；签回后基线升版"]];
 const VERDICT_TONE = { clarify: "c-n", adjust: "c-c", formal: "c-a" };
 const JUDGE = ["clarify", "adjust", "formal"];
+const OPEN = ["draft", "agreement"];
 const fmt = (n) => `${n > 0 ? "+" : ""}${n}`;
 
 export function impactText(o) {
@@ -142,12 +146,87 @@ function Judge({ code, o, onClose, onDone }) {
   );
 }
 
+function AmendImpact({ code, o, onClose, onDone }) {
+  const im = o.impact || {};
+  const dl = im.deliverables || {};
+  const [dur, setDur] = useState(im.duration_days == null ? "" : String(im.duration_days));
+  const [add, setAdd] = useState((dl.add || []).join("、"));
+  const [remove, setRemove] = useState((dl.remove || []).join("、"));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.updateChangeImpact(code, o.id, { duration_days: dur === "" ? null : Math.round(Number(dur)),
+        deliverables_add: list(add), deliverables_remove: list(remove) });
+      onDone(`${o.reg_code} 影响说明已保存`);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Drawer title={`补影响说明 · ${o.reg_code}`} onClose={onClose}>
+      <div className="sub">{o.request} · 登记后补填影响；人员变化不记人日，写进变更说明。</div>
+      <div className="row wrap g6">
+        <label className="field">工期影响（天）<input type="number" step="1" aria-label="工期影响" value={dur} onChange={(e) => setDur(e.target.value)} /></label>
+        <label className="field">新增交付件<input aria-label="新增交付件" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="名称，多项用顿号隔开" /></label>
+        <label className="field">去掉的交付件<input aria-label="去掉的交付件" value={remove} onChange={(e) => setRemove(e.target.value)} placeholder="代号或名称" /></label>
+      </div>
+      {o.verdict === "formal" && <div className="sub">正式变更改了影响后，请在下方变更单工作台重新导出给客户签。</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
+      <div className="row g6">
+        <button className="u-btn pri" disabled={busy} onClick={save}>保存影响说明</button>
+        <button className="u-btn sm" onClick={onClose}>取消</button>
+      </div>
+    </Drawer>
+  );
+}
+
+function SignBack({ code, o, signers, onClose, onDone }) {
+  const [on, setOn] = useState(bjToday());
+  const [signer, setSigner] = useState(signers[0]?.key || "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.decideChangeOrder(code, o.id, "agreement_signed", "", { signed_on: on, signer });
+      onDone(`${o.reg_code} 已登记签回，变更生效、范围基线升版`);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Drawer title={`登记签回 · ${o.reg_code}`} onClose={onClose}>
+      <div className="sub">{o.request} · 客户签回变更单后登记；签署人只选角色，不写姓名。</div>
+      <div className="row wrap g6">
+        <label className="field">签回日期<input type="date" aria-label="签回日期" value={on} onChange={(e) => setOn(e.target.value)} /></label>
+        <label className="field">签署人（客户）
+          <select aria-label="签署人（客户）" value={signer} onChange={(e) => setSigner(e.target.value)}>
+            {signers.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+          </select></label>
+      </div>
+      {error && <div className="sub err" role="alert">{error}</div>}
+      <div className="row g6">
+        <button className="u-btn pri" disabled={busy || !on || !signer} onClick={save}>确认签回</button>
+        <button className="u-btn sm" onClick={onClose}>取消</button>
+      </div>
+    </Drawer>
+  );
+}
+
 export default function ChangeRegister({ code }) {
   const [d, setD] = useState(null);
   const [failed, setFailed] = useState(false);
   const [judge, setJudge] = useState(null);
   const [view, setView] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [amend, setAmend] = useState(null);
+  const [sign, setSign] = useState(null);
   const [msg, setMsg] = useState("");
   const load = useCallback(() => {
     setFailed(false);
@@ -158,10 +237,7 @@ export default function ChangeRegister({ code }) {
   if (!d) return <Loading />;
   const items = d.items || [];
   const s = d.summary || {};
-  const signed = async (o) => {
-    setMsg("");
-    try { await api.decideChangeOrder(code, o.id, "agreement_signed"); load(); notifyTodos(); } catch (e) { setMsg(e.message); }
-  };
+  const done = (m) => { setAmend(null); setSign(null); setMsg(m); load(); notifyTodos(); };
   const formal = items.filter((o) => o.verdict === "formal" && ["agreement", "effective"].includes(o.status));
   return (
     <section className="pnl pad mb12" aria-label="变更登记册">
@@ -182,7 +258,8 @@ export default function ChangeRegister({ code }) {
                 <tr key={o.id}>
                   <td>{o.reg_code}</td><td>{o.request}</td><td>{o.kind_name}</td><td>{o.origin || o.source}</td>
                   <td>{o.baseline_check || "—"}</td>
-                  <td><span className="row g6">{impactText(o)}<button className="u-btn sm" onClick={() => setView(o)}>对照合同基线</button></span></td>
+                  <td><span className="row g6">{impactText(o)}<button className="u-btn sm" onClick={() => setView(o)}>对照合同基线</button>
+                    {OPEN.includes(o.status) && <button className="u-btn sm" onClick={() => setAmend(o)}>补影响说明</button>}</span></td>
                   <td>{o.status === "draft"
                     ? <span className="row g6"><span className="u-chip c-a">待项目经理评估</span>
                       <span className="sub">建议：{o.commercial ? "正式变更" : "范围内调整"}</span>
@@ -190,7 +267,8 @@ export default function ChangeRegister({ code }) {
                         : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>}</span>
                     : <span className="row g6">{o.verdict && <span className={`u-chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>}
                       <span className={`u-chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
-                      {o.status === "agreement" && can(o, "agreement_signed") && <button className="u-btn sm" onClick={() => signed(o)}>客户已签回</button>}</span>}</td>
+                      {o.signed && <span className="sub">{o.signed.on} 签回{o.signed.signer_name && ` · ${o.signed.signer_name}`}</span>}
+                      {o.status === "agreement" && can(o, "agreement_signed") && <button className="u-btn sm" onClick={() => setSign(o)}>登记签回</button>}</span>}</td>
                 </tr>);
             })}</tbody>
           </table>
@@ -201,6 +279,8 @@ export default function ChangeRegister({ code }) {
           onExport={() => api.exportChangeOrder(code, o.id)} />))}
       {judge && <Judge code={code} o={judge} onClose={() => setJudge(null)} onDone={() => { setJudge(null); load(); notifyTodos(); }} />}
       {view && <Impact code={code} o={view} onClose={() => setView(null)} />}
+      {amend && <AmendImpact code={code} o={amend} onClose={() => setAmend(null)} onDone={done} />}
+      {sign && <SignBack code={code} o={sign} signers={d.signers || []} onClose={() => setSign(null)} onDone={done} />}
       {adding && <ChangeDialog code={code} origin="变更登记册" onClose={() => setAdding(false)} onDone={(m) => { setMsg(m); load(); }} />}
     </section>
   );
