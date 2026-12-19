@@ -131,6 +131,8 @@ def test_run_without_cards_asks_then_drafts_from_cards(strict, model):
     code, c = strict
     assert c.post(f"/api/projects/{code}/runs").status_code == 422             # 没有客户同意
     consent = _consent(c, code)
+    _work()                                 # 先跑完同片前面用例留下的交付链任务（CI 分片后同库）
+    model.requests.clear()
     rid = c.post(f"/api/projects/{code}/runs").json()["id"]
     _work()
     run = c.get(f"/api/projects/{code}/runs/{rid}").json()
