@@ -11,8 +11,9 @@
 
 六期 A251（#1608，总成 2.7 第 6 条）：种子扩到约 50 个项目（每项目 64 检查点要点、7 份部门问卷、22 场次、86 条应收），
 另加 test_page_main_p95：页面主接口各跑 20 次取 P95，超过 100ms 即失败；当前已知超标的按实测上限登记在 P95_KNOWN_OVER，
-聚合接口、写入时计数表落地后逐个删掉，只许收紧。
+#1652 已清空，只许收紧。
 """
+import gc
 import os
 import time
 from datetime import timedelta
@@ -53,7 +54,7 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/projects", "lead", 800, 40, 80),
     (f"/api/projects/{CODE}/health", "lead", 300, 2, 40),   # 目标 ≤60ms / ≤15 条
     # A251：项目 34→50 后组合视图按项目线性变大（本机 SQLite 39KB / 78 条），字节预算 35→50KB
-    ("/api/portfolio", "lead", 2000, 50, 80),             # 目标 ≤400ms / ≤30KB / ≤60 条；实测约 0.9s / 27KB / 62 条
+    ("/api/portfolio", "lead", 400, 50, 30),              # #1652：D1 章节一次取齐后 26 条（原 78 条）
     (f"/api/projects/{CODE}", "lead", *DEFAULT),
     (f"/api/projects/{CODE}/panorama", "lead", 300, 15, 25),
     (f"/api/projects/{CODE}/pm", "lead", 300, 15, 25),
@@ -62,8 +63,18 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/kb/panorama", "lead", 2500, 10, 10),            # 目标 ≤200ms（R4.1 目录缓存后收紧）；实测约 1.4s
     ("/api/kb/health/overview", "lead", 300, 15, 15),
     ("/api/kb/gaps/board", "lead", 500, 15, 15),           # 目标 ≤300ms
-    ("/api/indicators?days=30", "lead", 500, 10, 110),     # 目标 ≤40 条；实测 87 条
+    ("/api/indicators?days=30", "lead", 500, 10, 60),      # 目标 ≤40 条；#1652 产品代号一次取齐后 52 条（原 102 条）
 ]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _prod_ttl():
+    """#1652：按生产口径测。conftest 为单测关掉了配置目录指纹限频（STAMP_TTL=0，每次 glob+stat），这里恢复生产值。"""
+    from app.products import config as product_config
+
+    old, product_config.STAMP_TTL = product_config.STAMP_TTL, 3.0
+    yield
+    product_config.STAMP_TTL = old
 
 
 @pytest.fixture(scope="module")
@@ -110,6 +121,11 @@ def clients():
         db.add_all(Message(conversation_id=c.id, role="assistant", content="答" * 600, kb_refs=refs) for _ in range(N_MESSAGES))
         db.commit()
     out = {"lead": logged_in_client(app, lead), "cons": logged_in_client(app, cons)}
+    # #1652：按生产口径测。生产进程在 lifespan 启动后冻结 GC（app/main.py），此后堆里只有长寿对象；
+    # 本模块是先起应用再造上千条种子，造数据留下的测试对象不在生产进程里，不冻结的话第 2 代回收反复扫它们，
+    # P95 被尖刺拉高（CI 实测 kb/panorama 最快 43ms、P95 104ms）。造完数据后冻结一次，退出时 lifespan 会解冻。
+    gc.collect()
+    gc.freeze()
     yield out
     for c in out.values():
         c.__exit__(None, None, None)
@@ -185,15 +201,9 @@ PAGE_MAIN: list[tuple[str, str]] = [
     ("/api/kb/health/overview", "lead"),
     ("/api/indicators?days=30", "lead"),
 ]
-# 当前已知超标（目标都是 100ms）：按 CI PostgreSQL 实测上限加余量登记，聚合接口 / 写入时计数表落地后逐个删掉，只许收紧
-# （括号里是 50 项目种子本机 SQLite 实测 P95）
-P95_KNOWN_OVER: dict[tuple[str, str], int] = {
-    ("/api/projects", "lead"): 600,                  # 221ms：逐项目算健康灯，改写入时计数表后收紧
-    ("/api/portfolio", "lead"): 1500,                # 617ms：组合视图逐项目汇总
-    ("/api/kb/panorama", "lead"): 400,               # 107ms：目录缓存（R4.1）后收紧
-    ("/api/kb/health/overview", "lead"): 400,        # 137ms
-    ("/api/indicators?days=30", "lead"): 900,        # 333ms：100 余条 SQL 现算
-}
+# 已知超标登记（只许收紧）。#1652 清空：GC 冻结（第 2 代回收尖刺 170～270ms）、组合视图 D1 章节一次取齐（78 → 26 条 SQL）、
+# 对账需求与规则按配置指纹复用后，五个接口都回到 100ms 以内；以后新增超标须在 PR 里说明理由
+P95_KNOWN_OVER: dict[tuple[str, str], int] = {}
 
 
 @pytest.mark.parametrize(("path", "who"), PAGE_MAIN, ids=[f"{w}:{p}" for p, w in PAGE_MAIN])

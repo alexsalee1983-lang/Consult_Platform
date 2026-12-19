@@ -120,8 +120,7 @@ def _norm(s: str) -> str:
 
 def _items(db: Session, m: Meeting, kind: str | None = None) -> list[MeetingItem]:
     q = select(MeetingItem).where(MeetingItem.meeting_id == m.id, MeetingItem.kind != "")
-    if kind:
-        q = q.where(MeetingItem.kind == kind)
+    q = q.where(MeetingItem.kind == kind) if kind else q.where(MeetingItem.kind != "cofill")   # 陪填记录见 cofill.py
     return list(db.scalars(q.order_by(MeetingItem.seq, MeetingItem.id)))
 
 

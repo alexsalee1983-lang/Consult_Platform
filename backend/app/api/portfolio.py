@@ -19,7 +19,7 @@ from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
 from ..models import KbReview, Project, ProjectDeletion, ProjectMember, User
-from ..project import bulk, configs, depth, health5, practice, retention
+from ..project import bulk, configs, depth, health5, practice, retention, stages
 from ..schemas import PHASES
 
 router = APIRouter(prefix="/api", tags=["portfolio"], dependencies=[Depends(require_business)])
@@ -85,6 +85,7 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
         raise HTTPException(403, "项目总览只给业务负责人")
     projects = db.scalars(select(Project).where(practice.real())   # 六期 #1251：练习项目不计入组合
                           .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
+    stages.prefetch_plan_sections(db, projects)          # A251：主计划只读 D1 正文，只取 D1 章节
     members = db.execute(select(ProjectMember.project_id, ProjectMember.user_id, ProjectMember.project_role, User.display_name,
                                 User.username).join(User, User.id == ProjectMember.user_id)).all()
     latest: dict[int, str] = {}

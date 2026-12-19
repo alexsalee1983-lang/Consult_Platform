@@ -107,6 +107,68 @@ function Side({ data }) {
   );
 }
 
+// 六期 O8（总成 v3.5 6.9 第 3 条）：产品视图选能力视角时，同一批条目按能力项展开（条目挂多个控制项只计一次）；
+// 能力项名称公司自写、只引 SOC-CMM 编号，只表数量，不作任何测评或认证判定。
+function CapMatrix({ caps, layers, product }) {
+  const href = useHref();
+  const max = Math.max(1, ...caps.flatMap((c) => layers.filter((l) => l !== REF).map((l) => c.cells[l] || 0)));
+  return (
+    <section className="pnl pad" aria-label="能力视角">
+      <div className="cap">{product} 按能力视角展开 · 能力项 × 知识层 · 条数 — 同一批条目换分组，底数仍按控制项只算一次</div>
+      {caps.length ? (
+        <div className="tbl-wrap">
+        <table className="tbl" aria-label="能力视角矩阵">
+          <thead><tr><th>能力项</th>{layers.map((l) => <th key={l}>{l}</th>)}<th>挂的控制项</th></tr></thead>
+          <tbody>
+            {caps.map((c) => (
+              <tr key={c.key}>
+                <th className="hm-p">{c.name}<div className="sub mono">{c.key}{c.ref ? ` · ${c.ref}` : ""}</div></th>
+                {layers.map((l) => {
+                  const p = shade(c.cells[l] || 0, max) || 0;
+                  return <td key={l} className={l === REF ? "hm-c ind" : "hm-c"} style={{ "--p": p }}><b>{c.cells[l] || 0}</b></td>;
+                })}
+                <td className="sub">{c.controls.map((x) => <Link key={x} className="u-btn sm mono" to={href({ control: x })}>{x}</Link>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      ) : <EmptyState title="该产品的能力视角还没有挂到控制项">能力项挂载在本体能力视角目录里维护；先按统一控制域看。</EmptyState>}
+    </section>
+  );
+}
+
+// 六期 O9（总成 v3.5 6.9 第 4 条）：条目之间的关系（实施 / 佐证 / 细化 / 取代，含指进来的）；取不到时不挡详情
+function Relations({ doc }) {
+  const href = useHref();
+  const [r, setR] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    setR(null); setErr(null);
+    api.kbItemRelations(doc).then(setR).catch(setErr);
+  }, [doc]);
+  if (err) return <div className="sub" role="note">条目关系暂时取不到：{err.message || "请稍后刷新"}</div>;
+  if (!r) return <Loading inline />;
+  return (
+    <div aria-label="条目关系">
+      <div className="cap">条目关系</div>
+      {r.relations.length ? (
+        <ul className="lst">
+          {r.relations.map((x, i) => (
+            <li key={`${x.relation}-${x.doc_id || x.ref}-${i}`}>
+              <span className="u-chip">{x.relation}</span>{" "}
+              {x.doc_id ? <Link className="u-btn sm" to={href({ item: x.doc_id })}><span className="mono">{x.doc_id}</span> {x.title}</Link>
+                : <span className="sub">{x.ref}（库外文号）</span>}
+              {x.retired && <span className="sub"> · 已下线</span>}
+            </li>
+          ))}
+        </ul>
+      ) : <EmptyState title="还没有登记与其他条目的关系">知识专家登记实施、佐证、细化、取代后在这里列出；先回控制项看同组条目。</EmptyState>}
+      {r.hidden > 0 && <div className="sub">另有 {r.hidden} 条关系指向你无权查看的条目。</div>}
+    </div>
+  );
+}
+
 function Matrix({ data, onDomain }) {
   const href = useHref();
   const { user } = useAuth();
@@ -258,6 +320,7 @@ function ItemView({ doc }) {
         </>
       )}
       {!it.current && <EmptyState title="该条目还没有发布的版本">发布后这里显示正文；回控制项看同组条目。</EmptyState>}
+      <Relations doc={it.doc_id} />
     </section>
   );
 }
@@ -376,6 +439,7 @@ export default function KbPanorama() {
       <div className="grid-side g12">
         <div className="col g12">
           {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
+          {level === 0 && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
           {level === 1 && domain && <DomainCharts d={domain} dkey={dkey} layers={data.layers}
             hq={{ ...(view === "product" && product ? { product } : {}), ...(industry ? { industry } : {}), ...(region ? { region } : {}) }} />}
           {level === 1 && domain && <DomainView d={domain} dkey={dkey} onControl={(c) => go({ domain: dkey, control: c })} />}

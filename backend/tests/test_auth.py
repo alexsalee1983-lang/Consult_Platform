@@ -126,6 +126,7 @@ PROTECTED = [
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
     ("GET", "/api/projects/BANK-A/members/x/work"),
+    ("GET", "/api/projects/BANK-A/team"),                     # issue 1531 A231 团队成员时间线
     ("GET", "/api/projects/BANK-A/field-matrix"),
     ("PATCH", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/key-persons"),
@@ -356,6 +357,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/cofill"),
     ("GET", "/api/projects/BANK-A/research/points"),
     ("POST", "/api/projects/BANK-A/research/points/1"),
     ("POST", "/api/projects/BANK-A/research/points/confirm-all"),
@@ -606,6 +609,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/domains/GOV"),
     ("GET", "/api/kb/panorama/controls/SOC.ORG.01"),
     ("GET", "/api/kb/panorama/find?q=SOC"),
+    ("GET", "/api/kb/panorama/items/KB-NOPE/relations"),   # 六期 O9 条目关系
     ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),

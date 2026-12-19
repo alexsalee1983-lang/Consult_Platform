@@ -571,6 +571,7 @@ export const api = {
     { method: "POST", body: JSON.stringify(replacement ? { replacement } : {}) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
+  team: (code) => request(`/api/projects/${encodeURIComponent(code)}/team`),   // issue 1531：成员时间线与每人作业汇总
   putMember: (code, username, project_role) =>
     request(`/api/projects/${encodeURIComponent(code)}/members/${encodeURIComponent(username)}`,
       { method: "PUT", body: JSON.stringify({ project_role }) }),
@@ -878,6 +879,7 @@ export const api = {
   kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
   kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
   kbPanoramaFind: (q) => request(`/api/kb/panorama/find?${new URLSearchParams({ q })}`),
+  kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
   kbBatches: () => request("/api/kb/batches"),
@@ -1276,6 +1278,10 @@ export const api = {
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
   verifyAudit: (expectHead) =>
     request(`/api/audit/verify${expectHead ? `?expect_head=${encodeURIComponent(expectHead)}` : ""}`),
+  // 六期 A240（5.13.4）全屏陪填：程序，不调模型
+  cofill: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`),
+  submitCofill: (code, mid, answers) =>
+    request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`, { method: "POST", body: JSON.stringify({ answers }) }),
 };
 
 export const TIER = {

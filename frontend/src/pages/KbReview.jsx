@@ -9,6 +9,9 @@ import ManualDownload from "../components/ManualDownload.jsx";
 import SourceConfirm from "../components/SourceConfirm.jsx";
 import KbFlags from "../components/KbFlags.jsx";
 import DiffView from "../components/KbDiffView.jsx";
+
+// 总成 6.0 第 5 条、6.7：到期异常复核卡的差异视图——左上次复审时的版本，右现行版本 + 本周期信号
+const EXPIRY_LABELS = { oldLabel: "上次复审时的版本", newLabel: "现行版本 + 本周期信号" };
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import { useDoneBack } from "../components/FromBack.jsx";
@@ -373,7 +376,8 @@ export default function KbReview() {
       <div className="pad g14">
         {v.summary && <p className="vh-p">{v.summary}</p>}
         {v.change_note && <div className="sub">修订说明：{v.change_note}</div>}
-        {v.diff.length > 0 && <DiffView lines={v.diff} />}
+        {v.diff.length > 0 && <DiffView lines={v.diff} {...(v.expiry_diff ? EXPIRY_LABELS : {})} />}
+        {v.expiry_diff && v.diff.length === 0 && <div className="sub">上次复审以来正文未改，按上方本周期信号复核</div>}
         <details open={v.diff.length === 0}>
           <summary className="cap ptr">正文</summary>
           <div className="preview pre">{v.body}</div>
