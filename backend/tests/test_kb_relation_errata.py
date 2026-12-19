@@ -121,14 +121,14 @@ def test_kb_import_relations_field(people, tmp_path) -> None:
         user = db.merge(people["author"])
         results = {r.key: r for r in importer.import_dir(db, user, tmp_path)}
         a = results[key_a]
-        assert a.action == "created" and "KB-999999" in a.message and "已降为已被替代" in a.message
+        assert a.action == "created" and "KB-999999" in a.message and "本条发布后对方才降为已被替代" in a.message
         ids = {i.doc_id: i.id for i in db.scalars(select(KbItem).where(KbItem.doc_id.in_(
             (a.doc_id, results[key_b].doc_id, old))))}
         got = {(r.relation, r.to_item_id) for r in db.scalars(select(KbItemRelation).where(
             KbItemRelation.from_item_id == ids[a.doc_id]))}
         assert got == {("取代", ids[old]), ("实施", ids[results[key_b].doc_id])}
         cur = db.get(KbVersion, db.get(KbItem, ids[old]).current_version_id)
-        assert cur.ref_status == "superseded" and cur.ref_replaced_by == a.doc_id
+        assert cur.ref_status != "superseded"            # #1717：草稿导入只记关系，发布后才生效（见 test_kb_supersede_deferred）
 
 
 def test_bad_relations_field_rejected() -> None:

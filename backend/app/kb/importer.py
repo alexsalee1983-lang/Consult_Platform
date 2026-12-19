@@ -133,16 +133,19 @@ def import_dir(db: Session, user: User, path: Path, submit: bool = False, ai_bas
 def _relate(db: Session, user: User, r: ImportResult, rels: list[tuple[str, str]]) -> None:
     from . import controls
 
+    v = db.get(KbVersion, r.version_id) if r.version_id else None
+    live = v is not None and v.status == "published"     # #1717：导入的版本还是草稿 / 待审时“取代”等发布后再生效
     notes = []
     for rel, to in rels:
         dst = db.scalar(select(KbItem.doc_id).where(KbItem.import_key == to)) or to
         try:
-            out = controls.relate_items(db, r.doc_id, rel, dst, actor=user.username)
+            out = controls.relate_items(db, r.doc_id, rel, dst, actor=user.username, defer=not live)
         except controls.ControlDataError as ex:
             db.rollback()
             notes.append(f"关系 {rel} {to} 未写入：{ex}")
             continue
         if out["created"]:
-            notes.append(f"关系 {rel} {out['to']} 已写入" + ("，对方已降为已被替代" if out["superseded"] else ""))
+            notes.append(f"关系 {rel} {out['to']} 已写入" + ("，对方已降为已被替代" if out["superseded"] else "")
+                         + ("，本条发布后对方才降为已被替代" if out.get("pending") else ""))
     if notes:
         r.message = "；".join(x for x in (r.message, *notes) if x)

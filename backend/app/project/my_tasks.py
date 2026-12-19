@@ -124,8 +124,8 @@ KINDS: dict[str, str] = {
     "kb_purchase": "决定采购",                          # #1234 K2：付费标准采集机拿不到原件，给业务负责人（app/kb/gap_purchase.py）
     "client_request": "客户承诺待落实",                 # #1237 G2：客户书面要求 5 个工作日、安全事件 24 小时通知，给项目经理
     "client_overdue": "客户承诺超期",                   # #1237 G2：超过期限未落实，升级给业务负责人（app/project/client_requests.py）
-    "daily_report": "驻场日报",
-    "material_chase": "资料催收",                       # issue 1681（E4）：约定日期为明天、今天刚到期的资料，给项目经理（app/project/materials.py reminders）                         # issue 1345：日报“发项目组”，给其他项目成员，看过即收（app/project/onsite_daily.py）
+    "daily_report": "驻场日报",                       # issue 1345：日报“发项目组”，给其他项目成员，看过即收（app/project/onsite_daily.py）
+    "material_chase": "资料催收",                       # issue 1681（E4）：约定日期为明天、今天刚到期的资料，给项目经理（app/project/materials.py reminders）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "kb_content": "去审核", "kb_compliance": "去审核",

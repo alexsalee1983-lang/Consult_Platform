@@ -27,7 +27,7 @@
     ref_amends: ……                   # 可选：本文件部分修订的文件名称或文号（施行时只提示复核，不改状态）
     model: deepseek-v4.1-flash       # Agent 起草时平台写入的起草模型（三期 G2③），知识审核据此换家族；专家修改不用动
     relations:                       # 可选（#1695）：本条 → 对方的条目关系（实施 / 佐证 / 细化 / 取代），to 写对方 key 或编号
-      - {relation: 取代, to: soc-night-duty-old}   # 导入整批后经 controls.relate_items 写入；“取代”时对方降为已被替代
+      - {relation: 取代, to: soc-night-duty-old}   # 导入整批后经 controls.relate_items 写入；“取代”在本条发布后对方才降为已被替代
     ---
     ## 章节标题（依据类用条款号，如“第二十一条 网络安全等级保护”）
 

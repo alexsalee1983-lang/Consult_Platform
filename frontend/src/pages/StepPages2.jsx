@@ -213,7 +213,7 @@ function AskTransfer({ code, ask, depts, onDone, onClose }) {
   );
 }
 
-// 已闭合追问（issue 1687，演示 v10 P9H.folclosed）：闭合与放弃的，列闭合日期与方式
+// 已闭合追问（issue 1687，演示 v10 P9H.folclosed）：闭合与放弃的，列来源、闭合日期与方式
 function ClosedAsks({ code, onClose }) {
   const [d, setD] = useState(null);
   const [bad, setBad] = useState(false);
@@ -226,9 +226,9 @@ function ClosedAsks({ code, onClose }) {
       {bad ? <LoadFail what="已闭合追问" onRetry={load} /> : !d ? <Loading inline /> : rows.length ? (
         <div className="mt8"><div className="tbl-wrap">
           <table className="tbl" aria-label="已闭合追问表">
-            <thead><tr><th align="left">编号</th><th align="left">检查点</th><th align="left">部门</th><th align="left">闭合日期 · 方式</th></tr></thead>
+            <thead><tr><th align="left">编号</th><th align="left">检查点</th><th align="left">来源</th><th align="left">部门</th><th align="left">闭合日期 · 方式</th></tr></thead>
             <tbody>{rows.map((a) => (
-              <tr key={a.id}><td className="mono">{a.code}</td><td>{a.checkpoint || "—"}</td><td>{a.dept || "—"}</td>
+              <tr key={a.id}><td className="mono">{a.code}</td><td>{a.checkpoint || "—"}</td><td>{a.kind_name || "—"}</td><td>{a.dept || "—"}</td>
                 <td>{a.closed_at ? a.closed_at.slice(5, 10) : "—"} · {a.status === "dropped" ? "放弃" : "闭合"}{a.reason ? `（${a.reason}）` : ""}</td></tr>))}
             </tbody>
           </table>

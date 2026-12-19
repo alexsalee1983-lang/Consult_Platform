@@ -15,7 +15,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AgentRun, AuditLog, Confirmation, Deliverable, Project, QualityReview
+from app.models import AgentRun, AuditLog, Confirmation, Deliverable, Job, Project, QualityReview
 from app.project import cards, runs
 from app.services import gateway, jobs
 
@@ -35,6 +35,11 @@ DRAFT = "## 现状概述\n【客户】夜间无人值守 [S-01]。\n\n## 主要�
 
 @pytest.fixture()
 def strict():
+    with SessionLocal() as db:            # 同片其他用例留下的未跑交付链任务先收掉，免得 _work() 把别的项目的步骤也跑了（#1709 分片）
+        for j in db.scalars(select(Job).where(Job.kind == runs.JOB_KIND,
+                                              Job.status.in_((jobs.QUEUED, jobs.RUNNING)))):
+            j.status = "done"
+        db.commit()
     code = _new_project("strict")
     mgr = create_user(("consultant",), {code: "manager"})
     c = logged_in_client(app, mgr)
@@ -124,8 +129,12 @@ def _work() -> None:
 
 def test_run_without_cards_asks_then_drafts_from_cards(strict, model):
     code, c = strict
+    _work()                                                                     # 先跑掉别的用例留下的排队任务
+    model.requests.clear()
     assert c.post(f"/api/projects/{code}/runs").status_code == 422             # 没有客户同意
     consent = _consent(c, code)
+    _work()                                 # 先跑完同片前面用例留下的交付链任务（CI 分片后同库）
+    model.requests.clear()
     rid = c.post(f"/api/projects/{code}/runs").json()["id"]
     _work()
     run = c.get(f"/api/projects/{code}/runs/{rid}").json()

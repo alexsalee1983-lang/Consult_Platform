@@ -109,7 +109,7 @@ def pending(db: Session, project: Project, today: date | None = None) -> list[di
 
     today = today or date.today()
     got = bulk.rows(db, "meeting_returns_pending", project.id, lambda ids: bulk.group(_pending_bulk(
-        db, list(db.scalars(select(Project).where(Project.id.in_(ids)))), today), lambda x: x[0].id))
+        db, [p for i in ids if (p := db.get(Project, i)) is not None], today), lambda x: x[0].id))   # #1719：项目已在会话里，不再查
     return [r for _, r in (got if got is not None else _pending_bulk(db, [project], today))]
 
 

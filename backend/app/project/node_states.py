@@ -44,7 +44,7 @@ PM_SEGS = {"p0-contract", "p0-team", "p0-kb", "n1-meet", "n3-meet", "n4-meet", "
 STATES = ("blocked", "drafting", "review", "client", "done")
 
 
-# A237：调研段收成两项后旧地址兼容一个版本（前端 navTree.STEP_ALIAS 跳转），卡片计数算到现场调研
+# A237：调研段收成两项后旧地址兼容一个版本（前端 onsiteLegacy.LEGACY_SEGS 跳转），卡片计数算到现场调研
 OLD_SEGS = {"n2-back": "n2-run", "n2-verify": "n2-run"}
 
 
