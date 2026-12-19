@@ -124,7 +124,8 @@ KINDS: dict[str, str] = {
     "kb_purchase": "决定采购",                          # #1234 K2：付费标准采集机拿不到原件，给业务负责人（app/kb/gap_purchase.py）
     "client_request": "客户承诺待落实",                 # #1237 G2：客户书面要求 5 个工作日、安全事件 24 小时通知，给项目经理
     "client_overdue": "客户承诺超期",                   # #1237 G2：超过期限未落实，升级给业务负责人（app/project/client_requests.py）
-    "daily_report": "驻场日报",                         # issue 1345：日报“发项目组”，给其他项目成员，看过即收（app/project/onsite_daily.py）
+    "daily_report": "驻场日报",
+    "material_chase": "资料催收",                       # issue 1681（E4）：约定日期为明天、今天刚到期的资料，给项目经理（app/project/materials.py reminders）                         # issue 1345：日报“发项目组”，给其他项目成员，看过即收（app/project/onsite_daily.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "kb_content": "去审核", "kb_compliance": "去审核",
@@ -135,7 +136,7 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
-          "daily_report": "去看日报", "kb_purchase": "去决定"}
+          "daily_report": "去看日报", "kb_purchase": "去决定", "material_chase": "去催收"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
@@ -143,7 +144,7 @@ MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_r
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "template_layout": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
-           "daily_report": 3, "kb_purchase": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "daily_report": 3, "kb_purchase": 3, "material_chase": 2}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -167,7 +168,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "template_approval": "公司模板新版本待你审批，批准前旧版继续用",
              "template_layout": "公司模板新版本改了版式，认可后才交业务负责人批",
              "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）",
-             "kb_purchase": "付费标准，采集机拿不到原件"}
+             "kb_purchase": "付费标准，采集机拿不到原件",
+             "material_chase": "资料约定的提供日期快到或刚到，客户还没提供"}
 UNAVAILABLE: set[str] = set()                         # #1151 D30：公司做法确认、来源确认已出卡
 CONTENT_KINDS = ("kb_content", "practice", "benchmark")   # 内容审核卡：公司做法、基准数据单列类别，同一入口（专家工作台）
 KB_REVIEW_KINDS = (*CONTENT_KINDS, "kb_compliance")
@@ -193,7 +195,7 @@ GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sig
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
-            "daily_report": "material"}
+            "daily_report": "material", "material_chase": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
@@ -1121,6 +1123,33 @@ def _src_meeting_return(c: Ctx) -> list[Task]:
     return tasks
 
 
+def _src_material_chase(c: Ctx) -> list[Task]:
+    """issue 1681（E4）：资料台账约定日期为明天的、今天刚到期的，各出一张卡给项目经理，卡上带程序生成的催收文本；
+    已登记“已发”的不出卡，补齐后自动消失。"""
+    from . import materials
+
+    today = date.today()
+    tasks: list[Task] = []
+    for p in c.db.scalars(select(Project).where(Project.id.in_(c.managed)).order_by(Project.id)):
+        got = materials.reminders(c.db, p, today)
+        code = c.codes[p.id]
+        for key, soon in (("soon", True), ("today", False)):
+            rows = got[key]
+            if not rows:
+                continue
+            names = "、".join(x["name"] for x in rows)
+            due = today + timedelta(days=1) if soon else today
+            tasks.append(Task(kind="material_chase", ref_id=p.id * 2 + (0 if soon else 1), project_code=code,
+                              link=f"/project/{code}/n2-run?tab=collect",
+                              title=(f"资料 {len(rows)} 项明天到约定日期：" if soon else f"资料 {len(rows)} 项今天到期未提供：")
+                              + names[:60], due=due, urgent=not soon, late=not soon, impact=1.0,
+                              situation="约定明天提供，提前一天提醒客户" if soon else "约定今天提供，客户还没提供",
+                              impact_text="资料不齐，现场调研与分析关口不能收口",
+                              fields=[_field("due", "约定日期", due.isoformat()),
+                                      _field("text", "催收文本", materials.reminder_text(c.db, p, rows, soon))]))
+    return tasks
+
+
 def _src_meeting_reflow(c: Ctx) -> list[Task]:
     """六期 A222：会议行动项（负责人本人，可点回那一条，逾期冒泡）、会议待回流（项目经理）、需更新汇总（文件负责人）。"""
     from . import meeting_reflow as mr, meetings
@@ -1615,6 +1644,7 @@ SOURCES: tuple[Source, ...] = (
     Source("auth_signback", _src_auth_signback, {"auth_signback"}, lambda c: bool(c.managed)),
     Source("resign", _src_resign, {"resign"}, lambda c: bool(c.managed)),
     Source("meeting_return", _src_meeting_return, {"meeting_return"}, lambda c: bool(c.managed)),
+    Source("material_chase", _src_material_chase, {"material_chase"}, lambda c: bool(c.managed)),
     Source("meeting_reflow", _src_meeting_reflow, {"meeting_action", "meeting_reflow", "reflow_stale"},
            lambda c: bool(c.codes)),
     Source("retro_team", _src_retro_team, {"retro_team"}, lambda c: bool(c.codes)),
