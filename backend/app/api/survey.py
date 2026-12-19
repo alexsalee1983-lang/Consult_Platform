@@ -629,6 +629,14 @@ def onsite_view(code: str, role: str = Query(min_length=1, max_length=40), db: S
     return _onsite_call(lambda: onsite.view(db, p, role.strip()))
 
 
+@router.get("/{code}/survey/onsite/observe-guide")
+def onsite_observe_guide(code: str, role: str = Query("", max_length=40), db: Session = Depends(get_db),
+                         user: User = Depends(current_user)) -> dict:
+    """观察要点抽屉（issue 1687）：按场次列完整要点与知识条目。"""
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.observe_guide(db, p, role.strip()))
+
+
 @router.post("/{code}/survey/onsite/mask")
 def onsite_mask(code: str, body: OnsiteMaskIn, db: Session = Depends(get_db),
                 user: User = Depends(current_user)) -> dict:
