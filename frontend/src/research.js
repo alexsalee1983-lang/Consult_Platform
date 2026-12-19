@@ -71,7 +71,7 @@ export const pointSessionHref = (code, sid) => `/project/${encodeURIComponent(co
 
 // ---- issue 1595（A238）：现场调研页骨架与路由（总成 5.13.3、5.15；演示 v10 p59-onsite） ----
 // 页签次序按演示；默认页签是场次（useTab 取 keys[0]，调用方把 sess 放第一）
-export const ONSITE_TABS = [["ov", "总览"], ["sess", "场次"], ["collect", "回收"]];
+export const ONSITE_TABS = [["ov", "总览"], ["sess", "场次"], ["collect", "回收与汇总"]];
 
 // 场次类型标识（技术验证只深度交付才排得出来，后端日程决定，这里只管显示）
 export const KIND_BADGE = {
