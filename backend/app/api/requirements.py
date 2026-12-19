@@ -2,6 +2,7 @@
 
 GET  /api/projects/{code}/change-orders                 变更登记册：清单 + summary（四期 A40 回填与六期 A125“记为变更”）
 POST /api/projects/{code}/change-orders                 六期 A125：任意页“记为变更”登记（项目成员）
+POST /api/projects/{code}/change-orders/{oid}/impact    issue 1688：未关的变更补影响说明（工期、交付件增减）
 POST /api/projects/{code}/change-orders/{oid}/decide    项目经理处理：clarify / adjust / formal / confirm / agreement_signed /
                                                          reject（其他成员 403）
 GET  /api/projects/{code}/change-orders/{oid}/export.docx  六期 A125：正式变更的变更单 Word（交客户签认，导出记审计）
@@ -10,6 +11,7 @@ GET  /api/projects/{code}/decisions                     决定记录：签署、
 GET  /api/projects/{code}/revision-instructions         修订指令四路汇总：签署人退回、客户意见、上游变更、顾问对话
 规则见 app/project/requirements.py。
 """
+from datetime import date
 from typing import NoReturn
 from urllib.parse import quote
 
@@ -31,6 +33,14 @@ router = APIRouter(prefix="/api/projects", tags=["requirements"], dependencies=[
 class DecideIn(BaseModel):
     decision: str = Field(max_length=32)
     comment: str = Field(default="", max_length=svc.MAX_COMMENT * 2)
+    signed_on: date | None = None                                     # issue 1688：补签签回日期与签署人（客户角色键）
+    signer: str = Field(default="", max_length=32)
+
+
+class ImpactIn(BaseModel):
+    duration_days: int | None = None
+    deliverables_add: list[str] = Field(default_factory=list, max_length=40)
+    deliverables_remove: list[str] = Field(default_factory=list, max_length=40)
 
 
 class RegisterIn(BaseModel):
@@ -54,8 +64,26 @@ def change_orders(code: str, db: Session = Depends(get_db), user: User = Depends
     p = project_for_member(db, code, user)
     blocked = svc.decide_blocked(db, p, user)
     base = svc.baseline(db, p)
-    return {"items": [{**svc.change_order_out(o, base), **svc.change_order_actions(o, blocked)}
-                      for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p, mandays=False)}
+    signed = svc.signed_map(db, p)
+    return {"items": [{**svc.change_order_out(o, base), **svc.change_order_actions(o, blocked),
+                       "signed": signed.get(str(o.id))}
+                      for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p, mandays=False),
+            "signers": svc.signers()}
+
+
+@router.post("/{code}/change-orders/{oid}/impact")
+def update_impact(code: str, oid: int, body: ImpactIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    """issue 1688：已登记、未关的变更事后补影响说明（工期、交付件增减），项目成员可补。"""
+    p = project_for_member(db, code, user)
+    o = svc.get_change_order(db, p, oid)
+    if o is None:
+        raise HTTPException(404, "变更条目不存在")
+    try:
+        o = svc.update_impact(db, user, p, o, body.duration_days, body.deliverables_add, body.deliverables_remove)
+    except svc.RequirementError as e:
+        _raise(e)
+    return {**svc.change_order_out(o), **svc.change_order_actions(o, svc.decide_blocked(db, p, user))}
 
 
 @router.post("/{code}/change-orders")
@@ -106,7 +134,7 @@ def decide(code: str, oid: int, body: DecideIn, db: Session = Depends(get_db),
     if o is None:
         raise HTTPException(404, "变更单不存在")
     try:
-        o = svc.decide(db, user, p, o, body.decision, body.comment)
+        o = svc.decide(db, user, p, o, body.decision, body.comment, body.signed_on, body.signer)
         return {**svc.change_order_out(o), **svc.change_order_actions(o, svc.decide_blocked(db, p, user))}
     except svc.RequirementError as e:
         _raise(e)
