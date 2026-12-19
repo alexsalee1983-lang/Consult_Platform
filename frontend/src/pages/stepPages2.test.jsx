@@ -81,7 +81,7 @@ test("报告：本项目没有差距分析报告时给空态，不出页签", as
 });
 
 
-test("#1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来源 / 按部门", () => {
+test("issue 1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来源 / 按部门", () => {
   const v = ledgerView(LEDGER);
   expect(v.counts).toEqual({ focus: 2, over: 1, mine: 1, all: 4 });
   expect(v.groups.map(([g, rs]) => [g, rs.map((x) => x.code)])).toEqual([["资料清单", ["M-01", "M-02"]]]);
@@ -90,7 +90,7 @@ test("#1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来�
   expect(ledgerView(LEDGER, "over").groups[0][1].map((x) => x.code)).toEqual(["M-01"]);
 });
 
-test("#1647 到货曲线：计划 / 实际 从 0 起累计，末点到应收总数顶线；没有应收返回 null", () => {
+test("issue 1647 到货曲线：计划 / 实际 从 0 起累计，末点到应收总数顶线；没有应收返回 null", () => {
   const s = { total: 4, got: 2, overdue: 1, plan: [{ day: "2026-12-10", n: 2 }, { day: "2026-12-20", n: 4 }], actual: [{ day: "2026-12-12", n: 2 }] };
   const L = arrivalLines(s, "2026-12-20", 100, 50, 0);
   expect(L.plan).toBe("0.0,50.0 0.0,25.0 100.0,0.0");
