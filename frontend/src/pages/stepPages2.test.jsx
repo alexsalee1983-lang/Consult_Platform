@@ -236,7 +236,7 @@ test("单 1232 / issue 1595 技术验证抽样（深度交付，回收页签）�
 
 
 // issue 1687：追问清单“转交其他部门”（原条闭合、对新部门生成追问）与“已闭合追问”（演示 v10 P9H.xfer、P9H.folclosed）
-test("issue 1687：转交其他部门只列别的在用部门，转交后刷新清单并提示新追问；已闭合追问列闭合日期与方式", async () => {
+test("issue 1687：转交其他部门只列别的在用部门，转交后刷新清单并提示新追问；已闭合追问列来源、闭合日期与方式", async () => {
   stubCollect();
   const sent = [];
   let open = [{ id: 7, code: "Z-07", kind_name: "追问", checkpoint: "CP-1", dept: "信息科技部", written: true, text: "评估结果如何进预算" }];
@@ -244,7 +244,7 @@ test("issue 1687：转交其他部门只列别的在用部门，转交后刷新�
   stub.research = {
     asks: async () => ({ asks: open }),
     asksDone: async () => ({ asks: [
-      { id: 2, code: "Z-02", checkpoint: "CP-2", dept: "审计部", status: "closed", reason: "下一场已问到", closed_at: "2026-12-12T08:00:00" },
+      { id: 2, code: "Z-02", checkpoint: "CP-2", kind_name: "访谈会 · 需补证", dept: "审计部", status: "closed", reason: "下一场已问到", closed_at: "2026-12-12T08:00:00" },
       { id: 3, code: "Z-03", checkpoint: "CP-3", dept: "", status: "dropped", reason: "", closed_at: "2026-12-13T08:00:00" }] }),
     askTransfer: async (...a) => { sent.push(a); open = [{ ...open[0], id: 8, code: "Z-08", dept: a[2] }]; return { ask: { id: 8, code: "Z-08", dept: a[2] } }; },
   };
@@ -262,5 +262,5 @@ test("issue 1687：转交其他部门只列别的在用部门，转交后刷新�
   const done = box.querySelector('[aria-label="已闭合追问"]');
   expect(done.textContent).toContain("已闭合追问 · 2 条");
   const rows = [...done.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((t) => t.textContent));
-  expect(rows).toEqual([["Z-02", "CP-2", "审计部", "12-12 · 闭合（下一场已问到）"], ["Z-03", "CP-3", "—", "12-13 · 放弃"]]);
+  expect(rows).toEqual([["Z-02", "CP-2", "访谈会 · 需补证", "审计部", "12-12 · 闭合（下一场已问到）"], ["Z-03", "CP-3", "—", "—", "12-13 · 放弃"]]);
 });
