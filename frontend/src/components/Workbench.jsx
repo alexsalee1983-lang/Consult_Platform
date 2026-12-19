@@ -1,12 +1,14 @@
 // issue 1528（A229；总成 v3.2 5.4、5.11 第 4 条；工序 v2 4.3、第八节 Workbench / ReviewPane / Pager；v7 data-act mine / export / import / final / reopen / stale*）。
 // 工作台公共外壳：页签按依赖顺序、一页签一份文件；三栏 目录 / 编辑区 / 审阅·依据·版本；编辑区四形态（文档、幻灯结构化、表格、日历）。
-// 页头四按钮：只看待我处理（地址 ?mine=1，与 NodeHeader 同一开关）、导出编辑、导入刷新（统一导入页上线前置灰）、定稿（定稿链从团队表取）。
+// 页头四按钮：只看待我处理（地址 ?mine=1，与 NodeHeader 同一开关）、导出编辑、导入刷新（没单独接时打开页头“导入”同一个抽屉，issue 1532）、定稿（定稿链从团队表取）。
 // 上游段落带来源色带，点开“这段来自”可回跳；改它时问是否同时写回项目全景。“需更新”琥珀小点：看变了什么、让 Agent 重写或忽略。
 // 定稿按审阅分级（issue 1606，总成 v3.5 2.10、2.11 第 7 条）：level 签 / 审 / 看 / 免，免级不渲染定稿按钮；onFinal(chain, level)。
 // 纯外壳：数据与动作都由各工作台传入（onExport / onImport / onFinal / onReopen / onRewrite / onIgnore / onEdit），外壳不直接调接口。
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { finalCheck, FORMS, mineOnly, paginate, REOPEN, reopenChoices, signChain, tabMarks, TIERS } from "../bench/workbench.js";
+import ImportPanel from "./ImportPanel.jsx";
+import { Drawer } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
 
 function Modal({ title, children, onClose, actions = [] }) {
@@ -198,7 +200,7 @@ export default function Workbench({
         <span className="row wrap">
           <button type="button" className="u-btn sm" aria-pressed={mine} onClick={toggleMine}>只看待我处理</button>
           <button type="button" className="u-btn sm" disabled={!onExport} onClick={() => onExport?.(tab)}>导出编辑</button>
-          <button type="button" className="u-btn sm" disabled={!onImport} title={onImport ? undefined : "统一导入页上线后可用"} onClick={() => onImport?.(tab)}>导入刷新</button>
+          <button type="button" className="u-btn sm" disabled={!onImport && !projectCode} onClick={() => (onImport ? onImport(tab) : setDlg({ kind: "import" }))}>导入刷新</button>
           {done
             ? <button type="button" className="u-btn sm" onClick={() => setDlg({ kind: "reopen" })}>重开</button>
             : level === "exempt"
@@ -240,6 +242,7 @@ export default function Workbench({
         <ReviewPane tab={tab} chain={chain} hints={hints} onBatchPass={onBatchPass} basisExtra={basisExtra} />
       </div>
 
+      {dlg?.kind === "import" && <Drawer title="导入" onClose={close}><ImportPanel code={projectCode} /></Drawer>}
       {dlg?.kind === "src" && (
         <Modal title={`这段来自 ${dlg.it.src.label}`} onClose={close}>
           <p>{dlg.it.src.what || "上游内容带到本文件的段落。"}</p>
