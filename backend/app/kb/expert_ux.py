@@ -271,7 +271,9 @@ def _plan(db: Session, pending: list[KbVersion]) -> tuple[list[KbReviewAssignmen
     for vid, a in rows.items():                    # 档案撤了、不再是知识专家、专长对不上了：收回重派
         v = by_id[vid]
         p = profs.get(a.assignee)
-        if p is None or _score(p, v.item) == 0 or a.assignee in rv._authors(v):
+        if a.score == 0 and a.assignee not in rv._authors(v):   # #1704：知识管理员人工转派（score=0），不按专长收回
+            amap[vid] = a.assignee
+        elif p is None or _score(p, v.item) == 0 or a.assignee in rv._authors(v):
             drop.append(a)
         else:
             amap[vid] = a.assignee

@@ -5,7 +5,8 @@ import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
-import { useAuth } from "../auth.jsx";
+import { hasRole, useAuth } from "../auth.jsx";
+import { BatchBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
 import { domainChapters, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
@@ -269,18 +270,79 @@ function DomainView({ d, dkey, onControl }) {
   );
 }
 
+// 六期 #1704（演示 v10 KC.list 批量条 batch()）：知识管理员勾选条目批量确认 / 退回（必填一句理由）/ 归档 / 转派；
+// 后端逐条按单条规则办（确认 = 合规审核通过，归档只归 180 天零引用候选），办不了的列出原因
+const BATCH_OPS = { confirm: "确认", return: "退回", archive: "归档", reassign: "转派" };
+
+function ItemBatch({ sel }) {
+  const [mode, setMode] = useState("");
+  const [people, setPeople] = useState([]);
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const run = async (action, extra = {}) => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api.kbItemsBatch([...sel.picked], action, extra);
+      const skip = r.skipped || [];
+      setMsg(`已批量${BATCH_OPS[action]} ${r.done.length} 条` + (skip.length ? `，未办 ${skip.length} 条：${skip.slice(0, 3).map((x) => `${x.doc_id} ${x.reason}`).join("；")}` : ""));
+      sel.clear();
+      setMode("");
+      setReason("");
+    } catch (e) {
+      setMsg(e.message || "提交失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = (m) => {
+    setMode(m);
+    if (m === "reassign") api.kbGapAssignees().then((d) => { setPeople(d.people || []); setTo(d.people?.[0]?.username || ""); }).catch(() => setPeople([]));
+  };
+  return (
+    <BatchBar sel={sel} msg={msg}>
+      {!mode ? <>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run("confirm")}>确认</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => open("return")}>退回</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run("archive")}>归档</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => open("reassign")}>转派</button>
+      </> : (
+        <span className="row g6 wrap" aria-label={mode === "reassign" ? "批量转派" : "批量退回"}>
+          {mode === "reassign" && (
+            <select className="inp sm" aria-label="转给" value={to} onChange={(e) => setTo(e.target.value)}>
+              {people.map((p) => <option key={p.username} value={p.username}>{p.name} · {p.roles.join("、")}</option>)}
+            </select>
+          )}
+          <input className="inp sm" aria-label="一句理由" maxLength={200} placeholder={mode === "return" ? "一句理由（必填）" : "一句理由"}
+            value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="u-btn sm pri" disabled={busy || (mode === "return" ? !reason.trim() : !to)}
+            onClick={() => run(mode, { ...(mode === "reassign" ? { to } : {}), reason: reason.trim() })}>{BATCH_OPS[mode]}</button>
+          <button type="button" className="u-btn sm ghost" onClick={() => setMode("")}>取消</button>
+        </span>
+      )}
+    </BatchBar>
+  );
+}
+
 function ControlView({ c, dkey }) {
   const href = useHref();
+  const { user } = useAuth();
+  const admin = hasRole(user, "knowledge_admin");
+  const sel = useSelection(admin ? c.items.map((x) => x.doc_id) : []);
   return (
     <section className="pnl pad" aria-label="检查点与条目">
       <div className="cap">{c.id} {c.name} › 检查点 {c.checkpoints.length} · 条目 {c.total}（到条目标题为止，正文进条目详情）</div>
       <ul className="lst">{c.checkpoints.map((p) => <li key={p.id}><span className="mono">{p.id}</span> {p.objective}</li>)}</ul>
+      {admin && <ItemBatch sel={sel} />}
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>条目</th><th>标题</th><th>层</th><th>来源级别</th><th>版本</th><th>复审日</th><th>引用</th></tr></thead>
+        <thead><tr>{admin && <th className="pick"><PickAll sel={sel} label="全选条目" /></th>}<th>条目</th><th>标题</th><th>层</th><th>来源级别</th><th>版本</th><th>复审日</th><th>引用</th></tr></thead>
         <tbody>
           {c.items.map((x) => (
-            <tr key={x.doc_id}><td className="mono"><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.doc_id}</Link></td>
+            <tr key={x.doc_id}>{admin && <td className="pick"><PickOne sel={sel} k={x.doc_id} label={`选择条目 ${x.doc_id}`} /></td>}
+              <td className="mono"><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.doc_id}</Link></td>
               <td><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.title}</Link></td><td>{x.layer}</td><td>{x.level}</td><td>v{x.version}</td><td>{x.review_date || "—"}</td><td className="mono">{x.citations}</td></tr>
           ))}
         </tbody>

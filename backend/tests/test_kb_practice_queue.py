@@ -125,3 +125,14 @@ def test_only_knowledge_expert_can_decide():
             pq.decide(db, db.merge(admin), vid, "adopt")
         assert e.value.status == 403
         assert db.get(KbVersion, vid).status == "in_review"
+
+
+def test_queue_tolerates_missing_submitted_at():
+    """别的用例留下没有提交时间的待审版本时，排序不能因 None 与时间混比而报错（#1704 CI 红）。"""
+    author, _ = _user("knowledge_expert")
+    a, b = _candidate(author), _candidate(author)
+    with SessionLocal() as db:
+        db.get(KbVersion, a).submitted_at = None
+        db.commit()
+        ids = [x["version_id"] for x in pq.queue(db) if x["version_id"] in (a, b)]
+    assert ids == [b, a]
