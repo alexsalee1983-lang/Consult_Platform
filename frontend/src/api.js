@@ -1207,6 +1207,14 @@ export const api = {
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
   exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
+  // 六期 A246 评审 PPT 工作台（总成 5.14.2）：幻灯、改字、批注、需更新处理
+  reviewDeck: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck`),
+  reviewSlideEdit: (code, key, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}`,
+    { method: "PUT", body: JSON.stringify(body) }),
+  reviewSlideComment: (code, key, text) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}/comments`,
+    { method: "POST", body: JSON.stringify({ text }) }),
+  reviewSlideStale: (code, key, action) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-deck/slides/${encodeURIComponent(key)}/stale`,
+    { method: "POST", body: JSON.stringify({ action }) }),
   // 六期 A245：路线图表格编辑 + 甘特预览 + 程序排程、恢复 Agent 起草版
   roadmapTable: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/timeline/table`),
   roadmapSave: (code, body) =>
@@ -1278,6 +1286,10 @@ export const api = {
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
   verifyAudit: (expectHead) =>
     request(`/api/audit/verify${expectHead ? `?expect_head=${encodeURIComponent(expectHead)}` : ""}`),
+  // 六期 A240（5.13.4）全屏陪填：程序，不调模型
+  cofill: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`),
+  submitCofill: (code, mid, answers) =>
+    request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/cofill`, { method: "POST", body: JSON.stringify({ answers }) }),
 };
 
 export const TIER = {

@@ -402,6 +402,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["key_persons"] = key_persons.delete_for_project(db, pid)   # 六期 A167 客户关键人
     from . import materials
     counts["material_receipts"] = materials.delete_for_project(db, pid)   # 六期 A108 资料清单台账
+    from . import review_deck
+    counts["review_slides"] = review_deck.delete_for_project(db, pid)   # 六期 A246 评审 PPT 改字与批注
     from . import plan_mandays
     from . import retro
     counts["retro"] = retro.delete_for_project(db, pid)   # #1339 复盘三问、团队补充、后续机会（归档包随项目区前缀删）

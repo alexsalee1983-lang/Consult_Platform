@@ -59,6 +59,7 @@ from .api import notifications as notifications_api   # 六期 A198 通知中心
 from .api import voice as voice_api   # 六期 A223 项目口径
 from .api import mid_basis as mid_basis_api   # 六期 A243 中期材料右栏“依据”
 from .api import research as research_api   # 六期 v3.5 5.15 现场调研
+from .api import collect as collect_api   # 六期 E4 回收与汇总
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_settings
@@ -239,4 +240,5 @@ app.include_router(notifications_api.router)
 app.include_router(voice_api.router)
 app.include_router(mid_basis_api.router)
 app.include_router(research_api.router)
+app.include_router(collect_api.router)
 app.include_router(research_api.today_router)   # E7 今日场次

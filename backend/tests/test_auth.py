@@ -357,6 +357,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
+    ("POST", "/api/projects/BANK-A/research/sessions/1/cofill"),
     ("GET", "/api/projects/BANK-A/research/points"),
     ("POST", "/api/projects/BANK-A/research/points/1"),
     ("POST", "/api/projects/BANK-A/research/points/confirm-all"),
@@ -366,6 +368,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/coverage-threshold"),
     ("GET", "/api/projects/BANK-A/research/asks"),
     ("GET", "/api/projects/BANK-A/research/daily"),
+    ("GET", "/api/projects/BANK-A/collect/summary"),
+    ("GET", "/api/projects/BANK-A/collect/digests"),
+    ("POST", "/api/projects/BANK-A/collect/asks/refresh"),
     ("GET", "/api/projects/BANK-A/research/weekly"),              # issue 1530 调研周报（定制里开）
     ("POST", "/api/projects/BANK-A/customizations/research-weekly"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
@@ -389,6 +394,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/plan/sections/D5/1/writable"),
     ("GET", "/api/projects/BANK-A/plan/export.docx"),
     ("GET", "/api/projects/BANK-A/plan/review.pptx"),
+    ("GET", "/api/projects/BANK-A/plan/review-deck"),            # 六期 A246 评审 PPT 工作台
+    ("PUT", "/api/projects/BANK-A/plan/review-deck/slides/target"),
+    ("POST", "/api/projects/BANK-A/plan/review-deck/slides/target/comments"),
+    ("POST", "/api/projects/BANK-A/plan/review-deck/slides/target/stale"),
     ("GET", "/api/projects/BANK-A/plan/review-return"),         # 六期 A117 方案评审回流
     ("POST", "/api/projects/BANK-A/plan/review-return"),
     ("POST", "/api/projects/BANK-A/plan/review-return/opinions"),
