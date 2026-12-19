@@ -168,7 +168,7 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
-    "facts.save": "修改项目全景", "facts.department_retire": "停用部门", "project.gate0.release": "关口 0 放行", "project.ontology.decide": "本体升版选升级或保持", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
+    "facts.save": "修改项目全景", "facts.export": "导出项目全景", "facts.department_retire": "停用部门", "project.gate0.release": "关口 0 放行", "project.ontology.decide": "本体升版选升级或保持", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
     "project.statutory_hold": "法定底稿保留标注",
     "project.import": "统一导入",   # 六期 A210（#1497）
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",

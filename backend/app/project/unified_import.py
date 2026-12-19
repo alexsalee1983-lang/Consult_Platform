@@ -28,14 +28,14 @@ from ..core import audit
 from ..core.errors import ServiceError
 from ..models import AuditLog, Deliverable, Project, User
 from ..services import guard
-from . import client_excel, component_return, word_return
+from . import client_excel, component_return, facts_excel, word_return
 from . import deliverables as dsvc
 from .survey import SurveyError
 
 ACTION = "project.import"
 MAX_BYTES = component_return.MAX_BYTES          # 沿用现有回传上限（PPT 20MB，Word 在 word_return 里另卡 10MB）
 TYPES = {"questionnaire": "问卷回填", "interview": "访谈记录", "observation": "观察记录", "signback": "签回件",
-         "material": "资料", "edit": "材料编辑稿"}
+         "material": "资料", "edit": "材料编辑稿", "panorama": "项目全景"}
 EXCEL_TYPE = {"questionnaire": "questionnaire", "materials": "material", "confirm": "interview"}
 EXCEL_ROUTE = {"questionnaire": "到调研页“导入回填”逐题核对写回", "materials": "到资料回流页逐项登记",
                "confirm": "到会议页“导入回填表”逐项确认"}
@@ -175,7 +175,18 @@ def identify(db: Session, user: User, p: Project, filename: str, data: bytes) ->
         m = _excel_meta(obj)
         if m["kind"] in EXCEL_TYPE and m["project"] and m["project"] != p.code:   # 隐藏页项目标识（旧文件无此栏照旧对位）
             _refuse(db, user, p, "foreign", 422, FOREIGN, **meta)
-        if m["kind"] in EXCEL_TYPE:
+        if m["kind"] == facts_excel.KIND:          # issue 1687：项目全景导出件，逐项出变更（合同要点基线只读）
+            if m["project"] != p.code:
+                _refuse(db, user, p, "foreign", 422, FOREIGN, **meta)
+            try:
+                its = facts_excel.preview(db, p, data)
+            except client_excel.ClientExcelError as e:
+                _refuse(db, user, p, "guard", e.status, e.detail, **meta)
+                raise
+            out.update(type="panorama", type_name=TYPES["panorama"], target="项目全景", status="matched",
+                       template=m["items_hash"], items=its,
+                       note="已按隐藏编号对上（字段键@修订号）；只列改过的格，合同要点基线几列只读不写回")
+        elif m["kind"] in EXCEL_TYPE:
             t = EXCEL_TYPE[m["kind"]]
             out.update(type=t, type_name=TYPES[t], target=m["pack"], status="matched", template=m["items_hash"],
                        note=f"已按隐藏编号对上（不看行号，旧版条目也照样对上）；{EXCEL_ROUTE[m['kind']]}")
@@ -194,6 +205,17 @@ def apply(db: Session, user: User, p: Project, batch: str, data: bytes, accept: 
         raise UnifiedImportError(409, "文件与导入批次对不上，请重新导入")
     fmt = _fmt(data)
     _, obj = _text(fmt, data)
+    if fmt == "xlsx" and _excel_meta(obj)["kind"] == facts_excel.KIND:
+        if _excel_meta(obj)["project"] != p.code:
+            raise UnifiedImportError(422, FOREIGN)
+        if not set(accept) - set(reject):
+            raise UnifiedImportError(422, "没有接受任何一处，未写回")
+        res = facts_excel.apply(db, user, p, data, batch, accept, reject)
+        audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, stage="apply",
+                     format=fmt, target="panorama", accepted=len(set(accept) - set(reject)), changed=len(res["changed"]),
+                     size=len(data), file_sha=batch)
+        db.commit()
+        return res
     ids = (word_return.export_ids(obj) if fmt == "docx" else component_return._export_ids(obj)) \
         if fmt in ("docx", "pptx") else []
     found = _locate(db, p, ids, fmt) if ids else None

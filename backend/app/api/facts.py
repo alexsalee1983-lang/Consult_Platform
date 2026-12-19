@@ -2,6 +2,7 @@
 
 GET /api/projects/{code}/facts                         9 维度分组，含各维度已确认 / 待核 / 缺口数
 PUT /api/projects/{code}/facts/{key}                   改一项（If-Match: 当前修订号，冲突 409；过机密级检测）
+GET /api/projects/{code}/facts/export.xlsx            导出项目全景 xlsx（隐藏编号 字段键@修订号；issue 1687）
 GET /api/projects/{code}/facts/{key}/revisions         修订记录（新的在前）
 GET /api/projects/{code}/facts/{key}/impact            改前看影响：段落（保存后标需更新）+ 日程、问卷、提纲（只提示）（#1529）
 GET /api/projects/{code}/sources                       信息源地图：五条规则、13 类主数据、干系人部门（#1529）
@@ -16,7 +17,9 @@ POST /api/projects/{code}/ontology-lock/decide         本体升版选升级 / �
 PUT  /api/projects/{code}/gates/map                    手改一条合同映射（项目经理；带修订号，gate 为空恢复程序初值）
 规则见 app/project/facts.py。
 """
-from fastapi import APIRouter, Depends, Header, Query
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -42,6 +45,15 @@ class FactIn(BaseModel):
 @router.get("/{code}/facts")
 def get_facts(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return svc.view(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/facts/export.xlsx")
+def export_facts(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
+    """导出项目全景（issue 1687）：xlsx 带隐藏编号，离线核对后经 回收 › 统一导入 回来。"""
+    from ..project import facts_excel
+    name, data = facts_excel.export(db, user, project_for_member(db, code, user))
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"panorama.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.put("/{code}/facts/{key}")

@@ -14,7 +14,7 @@ import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import EvidenceMap from "../components/EvidenceMap.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import { CalTab, DistTab } from "../components/PrepCalDist.jsx";
-import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
+import { Drawer, EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import { useProject } from "./ProjectPages.jsx";
@@ -266,6 +266,46 @@ function SurveyAlign({ code, strict }) {
   );
 }
 
+// 六期 issue 1687（演示 v10 要点抽屉）：按场次（观察区域）看完整要点与知识条目；打印表只印要点前两行，会前准备看这里。
+export function ObsGuide({ code }) {
+  const guide = useLoad(useCallback(() => api.observeGuide(code), [code]));
+  const [open, setOpen] = useState(null);
+  if (guide.bad) return <LoadFail what="观察要点" onRetry={guide.load} />;
+  const areas = guide.d?.areas || [];
+  if (!areas.length) return null;
+  const a = areas.find((x) => x.area === open);
+  return (
+    <div className="mt12" aria-label="观察要点">
+      <div className="cap">要点抽屉：按场次看完整要点与知识条目</div>
+      <div className="row g8 wrap mt6">
+        {areas.map((x) => (
+          <button key={x.area} type="button" className="u-btn sm" onClick={() => setOpen(x.area)}>{x.area} · {x.count} 项</button>
+        ))}
+      </div>
+      {a && (
+        <Drawer title={`要点抽屉 · ${a.area}`} onClose={() => setOpen(null)}>
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label="完整要点">
+              <thead><tr><th align="left">项</th><th align="left">完整要点</th><th align="left">知识条目</th></tr></thead>
+              <tbody>
+                {a.points.map((q) => (
+                  <tr key={q.qid}>
+                    <td className="mono">{q.qid}</td>
+                    <td>{q.text}{q.key_control && <> <StatusChip tone="warn">关键控制项</StatusChip></>}</td>
+                    <td>{q.entries.length ? q.entries.map((e) => <div key={e.doc_id}><span className="mono">{e.doc_id}</span> {e.title}</div>)
+                      : <span className="sub">知识中心暂无挂在该控制项上的条目</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="sub mt8">打印表上只印两行；会前准备看这里。涉 IP、口令只勾“已查看，未记录”。</div>
+        </Drawer>
+      )}
+    </div>
+  );
+}
+
 function ObsChecklist({ code }) {
   const outline = useLoad(useCallback(() => api.interviewOutline(code), [code]));
   if (outline.bad) return <LoadFail what="观察清单" onRetry={outline.load} />;
@@ -291,6 +331,7 @@ function ObsChecklist({ code }) {
           </table>
         </div>
       ) : <EmptyState title="还没有观察项">调研包发布、提纲生成后，要现场核验的题自动列在这里。</EmptyState>}
+      <ObsGuide code={code} />
     </section>
   );
 }

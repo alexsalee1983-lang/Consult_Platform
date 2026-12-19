@@ -31,10 +31,11 @@ HEAD = ["编号", "序号", "题目", "选项 / 说明", "是否必填", "回答
 ID_COL, NO_COL, TEXT_COL, HINT_COL, REQ_COL, ANS_COL, NOTE_COL = range(7)
 FIRST_ROW = 3                                    # 第 1 行领域标题，第 2 行红线提示，第 3 行表头，第 4 行起条目
 RED_LINE = "请勿填写口令、密钥、IP 规划（地址与网络拓扑）、个人信息或业务数据样本；需要时注明“现场查看”。"
-KIND_TITLE = {"questionnaire": "调研问卷", "materials": "资料清单", "confirm": "离线确认表"}   # confirm：六期 A130 会后离线确认表
+KIND_TITLE = {"questionnaire": "调研问卷", "materials": "资料清单", "confirm": "离线确认表", "panorama": "项目全景"}   # confirm：六期 A130 会后离线确认表
 MATERIAL_CHOICES = ["已提供", "后补", "无此资料", "不便提供"]
 REQUIRED_FILL = "#FFF2CC"                        # 交给客户的 Excel 必填格黄底（Office 标准浅黄，不是平台界面配色）
 MAX_ITEMS = 2000
+MAX_VALUE = 2000                                 # 回答列读回上限（项目全景字段每项 ≤ 2000 字）
 
 
 class ClientExcelError(SurveyError):
@@ -49,6 +50,8 @@ class Item:
     choices: list[str] = field(default_factory=list)   # 下拉可选值（问卷为选项键 + X）
     hint: str = ""                                # 选项说明或提供方
     required: bool = True
+    value: str = ""                               # 预填回答（项目全景导出当前值，issue 1687）；空 = 留空待填
+    locked: bool = False                          # 只读行（合同要点基线）：回答格锁定，导回时不写回
 
 
 def _sheet_name(name: str, used: set[str]) -> str:
@@ -122,7 +125,10 @@ def build(kind: str, pack: str, project_label: str, items: list[Item], due: str 
             ws.write_string(r, TEXT_COL, it.text, wrap)
             ws.write_string(r, HINT_COL, it.hint, wrap)
             ws.write_string(r, REQ_COL, "是" if it.required else "否", wrap)
-            ws.write_blank(r, ANS_COL, None, fill if it.required else free)
+            if it.value:
+                ws.write_string(r, ANS_COL, it.value, wrap if it.locked else free)
+            else:
+                ws.write_blank(r, ANS_COL, None, fill if it.required else free)
             ws.write_blank(r, NOTE_COL, None, free)
             if it.choices:
                 ws.data_validation(r, ANS_COL, r, ANS_COL, {"validate": "list", "source": it.choices[:30],
@@ -181,14 +187,14 @@ def read_back(data: bytes, items: list[Item]) -> ReadBack:
             it = known.get(code)
             if it is None:
                 added.append({"sheet": name, "row": n, "code": code[:32], "text": text[:2000],
-                              "value": value[:200], "note": note[:2000]})
+                              "value": value[:MAX_VALUE], "note": note[:2000]})
                 continue
             if code in answers:
                 duplicate.append(code)
                 continue
             key = next((c for c in it.choices if value.upper() == c.upper()
                         or value.upper().startswith(f"{c.upper()}：")), "")
-            answers[code] = {"code": code, "value": value[:200], "key": key, "note": note[:2000],
+            answers[code] = {"code": code, "value": value[:MAX_VALUE], "key": key, "note": note[:2000],
                              "text_changed": bool(text) and text != it.text, "text": text[:2000] if text != it.text else ""}
     pool = [*(f"{a['value']}\n{a['note']}\n{a['text']}" for a in answers.values()),
             *(f"{a['text']}\n{a['value']}\n{a['note']}" for a in added)]

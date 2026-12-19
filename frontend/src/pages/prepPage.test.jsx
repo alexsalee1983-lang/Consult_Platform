@@ -290,3 +290,20 @@ test("A242 发放页签：三渠道计数、发放表按部门（接口人读全
   expect(cards.map((x) => x.getAttribute("aria-label"))).toEqual(["部门卡 科技部", "部门卡 风险部", "部门卡 法律合规部"]);
   expect(c.querySelector('[aria-label="本次离线包"]')).toBeTruthy();
 });
+
+test("issue 1687：观察要点抽屉按场次列完整要点与知识条目", async () => {
+  const { ObsGuide } = await import("./PrepPage.jsx");
+  stub.observeGuide = async () => ({ areas: [
+    { area: "柜面", count: 2, points: [
+      { qid: "S-20", text: "证件号显示位数；弹窗、打印预览是否同样遮蔽", control: "C-1", key_control: false,
+        entries: [{ doc_id: "KB-000101", title: "个人信息展示遮蔽实践" }] },
+      { qid: "S-21", text: "销毁登记是否与打印量对得上", control: "C-2", key_control: true, entries: [] }] }] });
+  const c = await render(<ObsGuide code="BANK-A" />, "/");
+  const b = [...c.querySelectorAll("button")].find((x) => x.textContent === "柜面 · 2 项");
+  await click(b);
+  const t = document.body.querySelector('[aria-label="完整要点"]');
+  expect(t.textContent).toContain("弹窗、打印预览是否同样遮蔽");
+  expect(t.textContent).toContain("KB-000101 个人信息展示遮蔽实践");
+  expect(t.textContent).toContain("关键控制项");
+  expect(t.textContent).toContain("暂无挂在该控制项上的条目");
+});
