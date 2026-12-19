@@ -33,10 +33,10 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import require_business
+from ..core.permissions import KNOWLEDGE_ADMIN, require_any, require_business
 from ..kb import ask as kb_ask
 from ..kb import autopublish, citations, labels
-from ..kb import cite_archive
+from ..kb import cite_archive, item_batch
 from ..kb import meta as kb_meta
 from ..kb import refs as kb_refs
 from ..kb import review as rv
@@ -439,6 +439,19 @@ def archive_confirm(body: ArchiveIn, db: Session = Depends(get_db), user: User =
         return cite_archive.confirm(db, user, body.doc_ids)
     except cite_archive.ArchiveError as e:
         raise _archive_err(e) from e
+
+
+class ItemBatchIn(BaseModel):
+    doc_ids: list[str] = Field(min_length=1, max_length=item_batch.LIMIT)
+    action: str = Field(max_length=16)
+    to: str = Field("", max_length=64)
+    reason: str = Field("", max_length=200)
+
+
+@router.post("/items/batch", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def items_batch(body: ItemBatchIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #1704：知识全景条目列表批量确认 / 退回 / 归档 / 转派，只给知识管理员；逐条按单条规则，办不了的进 skipped。"""
+    return item_batch.batch(db, user, body.doc_ids, body.action, to=body.to, reason=body.reason)
 
 
 @router.post("/archive/{doc_id}/restore")

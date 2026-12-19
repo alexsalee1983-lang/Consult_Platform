@@ -655,6 +655,7 @@ PROTECTED = [
     ("POST", "/api/kb/gaps/1/define"),         # 六期 #1689 需求定义
     ("GET", "/api/kb/gaps/assignees"),         # 六期 #1689 批量转派可选的人
     ("POST", "/api/kb/gaps/batch"),            # 六期 #1689 批量转派 / 退回
+    ("POST", "/api/kb/items/batch"),           # 六期 #1704 条目批量确认 / 退回 / 归档 / 转派
     ("GET", "/api/kb/gaps/purchase"),          # #1234 K2 决定采购
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911

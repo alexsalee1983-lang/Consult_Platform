@@ -752,6 +752,7 @@ MATRIX = [
     (("POST", "/api/kb/gaps/999999/define", {"ask": "x"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/gaps/assignees", None),           (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/gaps/batch", {"ids": [1], "action": "return", "reason": "x"}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/kb/items/batch", {"doc_ids": ["KB-000001"], "action": "return", "reason": "x"}), (403, 403, 403, 403, 403)),   # #1704 只限知识管理员
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/checks/SOC.X.p1", {"ok": True}), (403, 403, 403, 403, 403)),   # #1238：只限知识管理员
