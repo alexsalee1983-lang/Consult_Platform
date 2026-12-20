@@ -5,7 +5,7 @@
 // 版式锁定公司母版、审阅级“审”；改字记新版本，改过的页上游再变标“需更新”：用上游 / 忽略。
 import { useState } from "react";
 import { api } from "../api.js";
-import { Loading } from "./common.jsx";
+import { LoadFail, Loading } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
 
 function Canvas({ s, master }) {
@@ -50,10 +50,11 @@ function EditForm({ s, onSave, onCancel }) {
 }
 
 export default function ReviewDeck({ code, deck }) {
-  const { v, error, sel, setCur, msg, run } = deck;
+  const { v, error, load, sel, setCur, msg, run } = deck;
   const [edit, setEdit] = useState(false);
   const [note, setNote] = useState("");
-  if (!v) return <Loading error={error} />;
+  if (error && !v) return <LoadFail what="评审 PPT" onRetry={load} />;   // issue 1811：错误态给重试（F.9）
+  if (!v) return <Loading />;
   if (v.status === "wait") {
     return (
       <section className="pnl pad" aria-label="评审 PPT · 等前置">

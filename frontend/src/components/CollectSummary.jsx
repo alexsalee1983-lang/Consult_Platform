@@ -5,6 +5,7 @@
 // #1647：顶部累积到货曲线 = 资料台账的 计划 / 实际 / 逾期（summary.arrival，按部门筛只换数据）；台账 只看逾期 / 待我确认 / 全部、
 // 按来源 / 按部门 分组（数据取 GET /materials，与资料环同一口径）；关口每条未满足给“去处理 →”（去处 = 后端 go）。
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState, RelLink, StatusChip } from "./kit.jsx";
@@ -123,6 +124,8 @@ export function CollectGate({ gate, base }) {
 export const LEDGER_FILTERS = [["focus", "只看逾期 / 待我确认"], ["over", "逾期"], ["mine", "待我确认"], ["all", "全部"]];
 const MINE = (x) => x.status === "offline";
 const PICK = { focus: (x) => x.overdue || MINE(x), over: (x) => x.overdue, mine: MINE, all: () => true };
+// 场次编号（与后端台账 source、应收行号 R-场次-序号 同一口径，2.12 ③）：场次角标“应收 N”链到 ?tab=collect&src=该编号
+export const sessionSrc = (seq) => `S-${String(seq).padStart(2, "0")}`;
 export function ledgerView(items, f = "focus", g = "src") {
   const counts = Object.fromEntries(LEDGER_FILTERS.map(([k]) => [k, items.filter(PICK[k]).length]));
   const key = (x) => (g === "dept" ? x.provider || "未指定部门" : x.source ? `场次 ${x.source}` : "资料清单");
@@ -144,9 +147,12 @@ export function Ledger({ code }) {
   const [v, bad, load] = useLoad(() => api.materials(code), [code]);
   const [f, setF] = useState("focus");
   const [g, setG] = useState("src");
+  const [sp, setSp] = useSearchParams();
+  const src = sp.get("src");   // issue 1811：场次角标“应收 N”进来只看来源 = 本场（5.15.6）
+  const clearSrc = () => setSp((cur) => { const n = new URLSearchParams(cur); n.delete("src"); return n; });
   if (bad) return <LoadFail what="回收台账" onRetry={load} />;
   if (!v) return <Loading inline />;
-  const { counts, groups } = ledgerView(v.items || [], f, g);
+  const { counts, groups } = src ? ledgerView((v.items || []).filter((x) => x.source === src), "all", g) : ledgerView(v.items || [], f, g);
   return (
     <section className="pnl pad mb8" aria-label="回收台账">
       <div className="sb mb8 wrap"><b>台账</b>
@@ -156,6 +162,7 @@ export function Ledger({ code }) {
           <span className="u-seg" role="tablist" aria-label="台账分组">{[["src", "按来源"], ["dept", "按部门"]].map(([k, n]) => (
             <button key={k} type="button" role="tab" aria-selected={g === k} className={g === k ? "on" : ""} onClick={() => setG(k)}>{n}</button>))}</span>
         </span></div>
+      {src && <div className="row g8 mb8 sub" aria-label="只看本场应收">只看 场次 {src} 的应收<button type="button" className="u-btn sm" onClick={clearSrc}>清除</button></div>}
       {groups.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="回收台账清单">

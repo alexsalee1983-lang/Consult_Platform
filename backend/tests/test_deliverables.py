@@ -68,7 +68,7 @@ def test_outline_then_versions_are_append_only(proj):
 
     # 基于旧版本改：冲突；内容没变：不新建版本
     stale = c.put(f"{_base(code)}/sections/1", json={"body": "另一个人的改法", "base_version": 1})
-    assert stale.status_code == 409 and "v2" in stale.json()["detail"]
+    assert stale.status_code == 409 and stale.json()["detail"]["current_rev"] == 2   # #1780 差异带谁、何时、字段
     same = c.put(f"{_base(code)}/sections/1", json={"body": "SOC 现有 6 人，全部白班，夜间无人值守。[推断]"})
     assert same.status_code == 409
     assert c.put(f"{_base(code)}/sections/7", json={"body": "没有这一章"}).status_code == 404

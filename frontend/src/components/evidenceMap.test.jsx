@@ -202,3 +202,26 @@ test("查看我的改动：列控制项、部门、Agent 版本、现在，逐�
   expect(calls.some((x) => x[0] === "prepMapReset")).toBe(true);
   expect(c2.querySelector("tbody td.ed")).toBeNull();
 });
+
+// issue 1803：附录 F.2 空态“看示例（BANK-A）”，AC-p59-survey-prep-02 后半句
+test("AC-p59-survey-prep-02：没有部门 / 没有控制项的空态有“看示例（BANK-A）”，示例只读带水印、不调接口、关闭后计数不变", async () => {
+  for (const d of [{ departments: [], rows: [] }, { rows: [] }]) {
+    stub.prepMap = async () => ({ ...MAP, ...d, states: STATES({}), summary: { rows: 0, gaps: 0, few_depts: 0, na: 0 } });
+    const c = await render();
+    const empty = c.querySelector(".empty");
+    expect(empty.textContent).toContain("信息源地图定每个控制项找哪些部门");
+    const count = () => c.querySelector('[aria-label="取证计划五态"]').textContent + c.querySelector('[role="status"].note').textContent;
+    const before = [count(), JSON.stringify(calls)];
+    await click(btn(empty, "看示例（BANK-A）"));
+    const box = c.querySelector('[aria-label="只读示例"]');
+    expect(box.querySelector(".sample-mark").textContent).toBe("示例");
+    expect(c.querySelector("dialog").getAttribute("aria-label")).toContain("BANK-A");
+    expect(box.querySelector('table[aria-label="示例信息源地图"]').textContent).toContain("OPS.01");
+    expect(box.querySelector("button")).toBeNull();   // 只读：示例里没有可改的格子
+    await click(c.querySelector('button[aria-label="关闭"]'));
+    expect(c.querySelector('[aria-label="只读示例"]')).toBeNull();
+    expect([count(), JSON.stringify(calls)]).toEqual(before);
+    act(() => root.unmount()); el.remove(); calls.length = 0;
+  }
+  el = document.body.appendChild(document.createElement("div")); root = createRoot(el);   // 给 afterEach 一个可卸载的根
+});

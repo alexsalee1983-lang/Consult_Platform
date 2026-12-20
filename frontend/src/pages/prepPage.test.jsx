@@ -328,3 +328,71 @@ test("AC-p59-survey-prep-03（issue 1797）：项目还没取到时只出加载�
   expect(c.textContent).toContain("加载中");
   expect(tabs(c)).toHaveLength(0);
 });
+
+// issue 1802（总成 5.13.2 动作表 · 调研准备 › 发放；AC-p59-survey-prep-20、23、24、25）
+const DPACKS = [
+  { code: "SE-1", pack: "P1", version: 1, respondent_role: "科技部", questions: 20, due_date: "2026-12-28", status: "issued", sent_at: null },
+  { code: "SE-2", pack: "P1", version: 2, respondent_role: "风险部", questions: 18, due_date: "2026-12-29", status: "sent", sent_at: "2026-12-12T01:00:00" },
+];
+function distBase() {
+  base();
+  stub.selfevalPacks = async () => DPACKS;
+  stub.sourceMap = async () => DEPTS;
+  stub.members = async () => [{ username: "c1", project_role: "member" }];
+}
+const rowOf = (c, dept) => [...c.querySelectorAll('[aria-label="发放表"] tbody tr')].find((r) => r.textContent.startsWith(dept));
+const btnIn = (n, t) => [...n.querySelectorAll("button")].find((b) => b.textContent === t);
+
+test("AC-p59-survey-prep-20（issue 1802）：点渠道“邮件发问卷 N 份”发放表只留有问卷的行，再点恢复", async () => {
+  distBase();
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  const ch = c.querySelector('[aria-label="邮件发问卷渠道"]');
+  expect(ch.textContent).toContain("邮件发问卷 2 份");
+  await click(ch);
+  expect(ch.getAttribute("aria-pressed")).toBe("true");
+  expect(c.querySelectorAll('[aria-label="发放表"] tbody tr')).toHaveLength(2);
+  expect(tab(c, "发放").getAttribute("aria-selected")).toBe("true");
+  await click(ch);
+  expect(c.querySelectorAll('[aria-label="发放表"] tbody tr')).toHaveLength(3);
+});
+
+test("AC-p59-survey-prep-23、24（issue 1802）：导出 Excel 后才可复制通知文本，复制只进剪贴板不调接口", async () => {
+  distBase();
+  stub.selfevalDispatch = vi.fn(async () => ({ name: "BANK-A-SE-1-v1-客户自评.xlsx" }));
+  const write = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...globalThis.navigator, clipboard: { writeText: write } });
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  const r1 = rowOf(c, "科技部");
+  expect(btnIn(r1, "复制通知文本").disabled).toBe(true);           // 还没导出
+  expect(btnIn(rowOf(c, "法律合规部"), "导出 Excel").disabled).toBe(true);   // 没有问卷
+  DPACKS[0].status = "sent";
+  await click(btnIn(r1, "导出 Excel"));
+  DPACKS[0].status = "issued";
+  expect(stub.selfevalDispatch).toHaveBeenCalledWith("BANK-A", "SE-1");
+  expect(c.textContent).toContain("已导出 BANK-A-SE-1-v1-客户自评.xlsx");
+  const r2 = rowOf(c, "风险部");
+  await click(btnIn(r2, "复制通知文本"));
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0][0]).toContain("2026-12-29");
+  expect(write.mock.calls[0][0]).toContain("风险部");
+  expect(c.textContent).toContain("已复制风险部的通知文本");
+  vi.unstubAllGlobals();
+  vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
+});
+
+test("AC-p59-survey-prep-25（issue 1802）：一键发放只给项目经理，确认框列部门与截止，确认后调接口", async () => {
+  distBase();
+  let c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  expect(btn(c, "一键发放（全部部门）")).toBeUndefined();
+  act(() => root.unmount()); el.remove();
+  stub.members = async () => [{ username: "c1", project_role: "manager" }];
+  stub.selfevalDispatchAll = vi.fn(async () => ({ name: "BANK-A-问卷发放-2部门.zip" }));
+  c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  await click(btn(c, "一键发放（全部部门）"));
+  const dlg = document.body.querySelector('dialog[aria-label="一键发放 2 个部门的问卷？"]');
+  expect(dlg.textContent).toContain("科技部（截止 12-28）");
+  expect(dlg.textContent).toContain("风险部（截止 12-29）");
+  await click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "确认"));
+  expect(stub.selfevalDispatchAll).toHaveBeenCalledWith("BANK-A");
+  expect(c.textContent).toContain("已导出 BANK-A-问卷发放-2部门.zip");
+});
