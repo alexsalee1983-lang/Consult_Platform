@@ -214,7 +214,7 @@ NAMES: dict[str, str] = {
     "run.start": "开始运行", "run.step": "运行步骤",
     "storage.provision": "初始化存储",
     "survey.auto_confirm": "调研自动确认", "survey.bank_import": "导入题库", "survey.client_excel": "客户调研表",
-    "survey.confirm": "确认调研", "survey.interview_confirm": "确认访谈", "survey.interview_export": "导出访谈提纲",
+    "survey.confirm": "确认调研", "survey.interview_confirm": "确认访谈", "survey.interview_export": "导出访谈提纲", "survey.interview_download": "下载日程给客户确认",
     "survey.interview_save": "保存访谈", "survey.interview_schedule": "访谈排期", "survey.interview_send": "发出访谈通知",
     "survey.need_evidence": "需补证据", "survey.revise": "改事实", "survey.pack": "调研包", "survey.prefill_match": "预填匹配",
     "survey.prep": "调研准备", "survey.qedit": "问卷页内编辑", "survey.results": "调研结果", "survey.route": "调研分派",

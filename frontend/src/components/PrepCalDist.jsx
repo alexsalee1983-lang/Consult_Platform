@@ -17,9 +17,11 @@ import { askConfirm, EmptyState, RelLink, StatusChip } from "./kit.jsx";
 
 const tryLoad = (fn, set) => Promise.resolve().then(fn).then(set).catch(() => set(null));
 
-export function scheduleVersion(saved) {
+// issue 1825（5.13.2）：“vN · MM-DD 已导出 / vN 未导出”读外发登记（client_file.export，ref = 日程版本），不手写
+export function scheduleVersion(saved, exports = []) {
   if (!saved) return "日程 未保存";
-  const parts = [`日程 v${saved.rev || 0}`, saved.status_name || ""];
+  const exp = (exports || []).find((e) => e.kind === "schedule" && String(e.ref) === String(saved.rev || 0));
+  const parts = [`日程 v${saved.rev || 0}`, exp ? `${fmtTime(exp.at, { short: true })} 已导出` : "未导出", saved.status_name || ""];
   if (saved.confirmed_at) parts.push(`${fmtTime(saved.confirmed_at, { short: true })} 客户确认`);
   else if (saved.sent_at) parts.push(`${fmtTime(saved.sent_at, { short: true })} 发客户确认`);
   return parts.filter(Boolean).join(" · ");
@@ -27,13 +29,16 @@ export function scheduleVersion(saved) {
 
 export function CalTab({ code, base }) {
   const [saved, setSaved] = useState(null);
+  const [exports, setExports] = useState([]);
+  const loadExports = useCallback(() => tryLoad(() => api.clientFiles(code).then((r) => r?.exports || []), setExports), [code]);
+  useEffect(() => { loadExports(); }, [loadExports]);
   return (
     <>
       <div className="sb mb8" aria-label="日程版本">
-        <b>{scheduleVersion(saved)}</b>
-        <span className="sub">保存即版本 +1；已发客户确认后再改，回到草稿并需重新发确认。</span>
+        <b>{scheduleVersion(saved, exports)}</b>
+        <span className="sub">保存即版本 +1；下载日程即外发登记；已发客户确认后再改，回到草稿并需重新发确认。</span>
       </div>
-      <InterviewPlan code={code} view="schedule" onSaved={setSaved} />
+      <InterviewPlan code={code} view="schedule" onSaved={setSaved} onDownloaded={loadExports} />
       <section className="pnl pad mt8" aria-label="延期怎么办">
         <b>延期怎么办</b>
         <ul className="lst sub">

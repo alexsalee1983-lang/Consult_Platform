@@ -195,6 +195,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/interview-plan/saved/confirm"),
     ("GET", "/api/projects/BANK-A/survey/interview-plan/plan-entries"),
     ("GET", "/api/projects/BANK-A/survey/interview-plan/export"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/saved/download"),   # issue 1825
     ("GET", "/api/projects/BANK-A/survey/onsite?role=x"),               # 六期 A109
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
     ("GET", "/api/projects/BANK-A/survey/onsite/observe-guide"),        # 六期 issue 1687 观察要点抽屉

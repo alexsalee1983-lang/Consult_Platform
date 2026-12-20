@@ -27,6 +27,7 @@ POST /api/projects/{code}/survey/interview-plan/saved/send     一键发客户�
 POST /api/projects/{code}/survey/interview-plan/saved/confirm  登记客户已确认（可带客户调整后的日程），回填主计划
 GET  /api/projects/{code}/survey/interview-plan/plan-entries   回填主计划的访谈场次（客户确认后才有）
 GET  /api/projects/{code}/survey/interview-plan/export   导出访谈计划与提纲 Word（按角色分节）
+GET  /api/projects/{code}/survey/interview-plan/saved/download?fmt=docx|xlsx  下载给客户确认的日程（只含时间、部门、议题、参与角色），自动外发登记（issue 1825）
 GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
 PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
@@ -592,6 +593,24 @@ def interview_export(code: str, db: Session = Depends(get_db), user: User = Depe
         raise HTTPException(e.status, e.detail) from e
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={**client_files.register(db, user, p, "interview", data),
+                             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
+@router.get("/{code}/survey/interview-plan/saved/download")
+def interview_download(code: str, fmt: str = Query("docx", max_length=8), db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> Response:
+    """issue 1825（总成 5.13.2）：日程“导出给客户确认”= 下载 + 外发登记（client_file.export，只记大小与哈希）。"""
+    from ..project.export import ExportError
+
+    p = project_for_member(db, code, user)
+    try:
+        data, name = _flow(iplan.download_schedule, db, user, p, fmt)
+    except ExportError as e:
+        raise HTTPException(e.status, e.detail) from e
+    media = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document" if fmt == "docx"
+             else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    return Response(data, media_type=media,
+                    headers={**client_files.register(db, user, p, "schedule", data, iplan.get_saved(db, p).rev or 0),
                              "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
 
