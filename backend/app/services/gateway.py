@@ -63,9 +63,14 @@ class ExternalModelForbidden(Exception):
 class GatewayError(Exception):
     """模型服务不可用（重试后仍失败）或返回了无法解析的结果。"""
 
-    def __init__(self, message: str, attempts: int = 1):
+    def __init__(self, message: str, attempts: int = 1, timeout: bool = False):
         super().__init__(message)
         self.attempts = attempts
+        self.timeout = timeout          # 总成附录 F.3：连接或等待回复超时（计入“连续超时”判定）
+
+
+class ModelUnavailable(GatewayError):
+    """总成附录 F.3：网关已判“模型不可用”（健康检查失败或同类调用连续超时），本次调用不发出；调用方排队等恢复。"""
 
 
 @dataclass
@@ -111,6 +116,7 @@ def set_transport(transport: httpx.BaseTransport | None) -> None:
     _health_cache.clear()
     _rerank_last.clear()
     _model_down.clear()
+    _outage.clear()
 
 
 def _client() -> httpx.Client:
@@ -262,7 +268,8 @@ def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: 
             if attempt < max_attempts:
                 _backoff(attempt)
                 continue
-            raise GatewayError(f"模型服务连接失败：{last_error}", attempt) from e
+            raise GatewayError(f"模型服务连接失败：{last_error}", attempt,
+                               timeout=isinstance(e, httpx.TimeoutException)) from e
         if resp.status_code in RETRY_STATUS:
             last_error = f"HTTP {resp.status_code}"
             resp.close()
@@ -386,6 +393,63 @@ def _note_generation(role: str, model: str, family: str) -> None:
         _generation.set((model, family))
 
 
+# ---- 总成附录 F.3：模型不可用判定（只在网关判，不切换到任何外部服务，红线 2） ----
+# 同类调用（生成 / 评审 / 仲裁 / 对话）连续 OUTAGE_TRIP 次超时（单次 OUTAGE_CALL_SECONDS 秒）判不可用；此后本类调用
+# 直接抛 ModelUnavailable，每 LLM_HEALTH_TTL_SECONDS 放一次试探，试探成功即解除。健康检查失败同样判不可用，检查恢复即解除。
+OUTAGE_TRIP = 3
+OUTAGE_CALL_SECONDS = 30.0
+_outage: dict[str, list[float]] = {}     # 调用类别 → [连续超时次数, 最近一次超时或试探的时刻]
+
+
+def _outage_gate(kind: str) -> None:
+    st = _outage.get(kind)
+    if not st or st[0] < OUTAGE_TRIP:
+        return
+    now = time.monotonic()
+    if now - st[1] < get_settings().llm_health_ttl_seconds:
+        raise ModelUnavailable("模型暂不可用，已排队等恢复")
+    st[1] = now                          # 放这一次试探
+
+
+def _outage_note(kind: str, ok: bool, *, timed_out: bool = False) -> None:
+    if ok:
+        _outage.pop(kind, None)
+    elif timed_out:
+        st = _outage.setdefault(kind, [0, 0.0])
+        st[0], st[1] = st[0] + 1, time.monotonic()
+    # 其他失败（拒绝请求、无法解析）不算超时，也不打断连续计数
+
+
+def _timed_out(e: GatewayError, started: float) -> bool:
+    return e.timeout or time.monotonic() - started >= OUTAGE_CALL_SECONDS
+
+
+def unavailable(probe: bool = True) -> bool:
+    """当前是否判“模型不可用”：某类调用连续超时达到阈值，或网关健康检查失败。未配置模型地址（演示）不算不可用。
+    probe=False 只看已有结果（连续超时计数、未过期的健康检查缓存），不发健康检查。"""
+    if any(st[0] >= OUTAGE_TRIP for st in _outage.values()):
+        return True
+    if not probe:
+        s = get_settings()
+        cached = _health_cache.get(s.llm_base_url)
+        return bool(s.llm_base_url and cached and time.monotonic() - cached[0] < s.llm_health_ttl_seconds
+                    and cached[1].startswith("down"))
+    return availability().startswith("down")
+
+
+def _planned_guarded(client: httpx.Client, p: _Prepared, plan: model_catalog.Plan | None, stream: bool,
+                     kind: str) -> tuple[httpx.Response, int, model_catalog.ModelEntry | None, int]:
+    _outage_gate(kind)
+    started = time.monotonic()
+    try:
+        out = _send_planned(client, p, plan, stream=stream)
+    except GatewayError as e:
+        _outage_note(kind, False, timed_out=_timed_out(e, started))
+        raise
+    _outage_note(kind, True)
+    return out
+
+
 def complete(message: str, *, tier: str, project_code: str, level: str = "standard",
              terms: dict[str, str] | None = None, system: str | None = None,
              history: list[dict] | None = None, role: str = "generate",
@@ -408,7 +472,7 @@ def complete(message: str, *, tier: str, project_code: str, level: str = "standa
     with _slot(current_lane()), _client() as client:
         for rounds in range(get_settings().llm_max_continuations + 1):
             if rounds == 0:      # 首轮按模型目录选型，失败换备选（G2）；续写沿用选中的模型
-                resp, n, entry, fallbacks = _send_planned(client, p, plan, stream=False)
+                resp, n, entry, fallbacks = _planned_guarded(client, p, plan, False, role)
             else:
                 resp, n = _send(client, payload, stream=False)
             attempts += n
@@ -485,7 +549,7 @@ def stream(message: str, *, tier: str, project_code: str, level: str = "standard
     with _slot("chat"), _client() as client:
         while True:
             if first:                            # 只在开始输出前换备选模型；之后各轮沿用同一个模型
-                resp, attempts, entry, fallbacks = _send_planned(client, p, plan, stream=True)
+                resp, attempts, entry, fallbacks = _planned_guarded(client, p, plan, True, "chat")
                 model, first = p.model, False
                 _note_generation("generate", entry.id if entry else model, entry.family if entry else "")  # 本轮工具写章节时用
             else:

@@ -619,7 +619,7 @@ def run_rewrite(db: Session, user: User, project: Project, c: Confirmation) -> d
     return {"created": created, "skipped": skipped}
 
 
-@jobs.handler(REWRITE_JOB)
+@jobs.handler(REWRITE_JOB, model=True)
 def _rewrite_job(payload: dict, ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
         project = db.scalar(select(Project).where(Project.code == payload.get("project", "")))
@@ -633,6 +633,8 @@ def _rewrite_job(payload: dict, ctx: jobs.JobContext) -> None:
             out = run_rewrite(db, user, project, c)
         except (gateway.GatewayError, call.OutputInvalid, call.AgentUnavailable, call.QualificationBlocked) as e:
             db.rollback()
+            if isinstance(e, gateway.ModelUnavailable) or (isinstance(e, gateway.GatewayError) and e.timeout):
+                raise                                    # 总成附录 F.3：排队等模型恢复，不转失败
             audit.record(db, actor=user.username, action=REWRITE_ACTION, result="error", project_code=project.code,
                          confirmation_id=c.id, reason=type(e).__name__)
             db.commit()

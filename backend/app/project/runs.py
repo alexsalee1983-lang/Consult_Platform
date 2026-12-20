@@ -485,7 +485,7 @@ def _last_output(run: AgentRun, key: str) -> str:
 
 # ---- 执行一步 ----
 
-@jobs.handler(JOB_KIND)
+@jobs.handler(JOB_KIND, model=True)
 def _step_job(payload: dict, ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
         run = db.get(AgentRun, int(payload["run_id"]))

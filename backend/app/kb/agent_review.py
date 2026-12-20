@@ -511,7 +511,7 @@ def _advise(db: Session, v: KbVersion, failed: list[str], status: str, findings:
     return Outcome("manual", rules_failed=failed, agent=status, note=findings.get("note", ""))
 
 
-@jobs.handler("kb.agent_review", with_db=True)
+@jobs.handler("kb.agent_review", with_db=True, model=True)
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
     v = db.get(KbVersion, int(payload["version_id"]))
     if v is not None:

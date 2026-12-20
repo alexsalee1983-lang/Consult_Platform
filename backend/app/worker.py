@@ -36,6 +36,7 @@ from .project import autoflow, deletion, evidence, form_import, materials, my_ta
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
+RELEASE_SECONDS = 60      # 总成附录 F.3：多久看一次模型是否恢复、放出排队任务
 TASKS_SCAN_SECONDS = 30   # 六期 A195：业务表有写入后多久内刷新“我的任务”待办表
 SCAN_SECONDS = 3600        # 到期删除扫描间隔（平台规则自动发起到期删除，M4 ②）
 DAILY_SECONDS = 86400      # 每日自检、长期未登录停用（二期 C5 O5、O7）
@@ -123,6 +124,17 @@ def _scan_due() -> None:
             log.info("发起到期删除申请 %d 个", len(made))
     except Exception as e:  # noqa: BLE001
         log.warning("到期删除扫描出错：%s", type(e).__name__)
+
+
+def _release_model_jobs() -> None:
+    """总成附录 F.3：模型恢复后把等模型恢复的任务按入队先后放出。"""
+    try:
+        with SessionLocal() as db:
+            n = jobs.release_waiting(db)
+        if n:
+            log.info("模型已恢复，放出排队任务 %d 个", n)
+    except Exception as e:  # noqa: BLE001
+        log.warning("放出等模型恢复的任务出错：%s", type(e).__name__)
 
 
 def _scan_selfeval() -> None:
@@ -451,6 +463,7 @@ def main() -> None:
     hb_stop = start_heartbeat(r, wid)
     last_scan = None
     last_tasks = 0.0
+    last_release = 0.0
     # 每日、每周、复查扫描延后到启动宽限期之后（#1031）：把“上次做的时间”往前推到宽限期结束时正好到期
     start = time.monotonic()
     last_daily = start - DAILY_SECONDS + STARTUP_GRACE_SECONDS
@@ -468,6 +481,9 @@ def main() -> None:
             _scan_reconfirm()
             _auto_flow()
             _verify_audit()
+        if time.monotonic() - last_release >= RELEASE_SECONDS:
+            last_release = time.monotonic()
+            _release_model_jobs()
         if time.monotonic() - last_tasks >= TASKS_SCAN_SECONDS:
             last_tasks = time.monotonic()
             _scan_tasks()

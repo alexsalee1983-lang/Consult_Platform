@@ -19,6 +19,9 @@ PUBLIC_PATHS_FOR_CSRF = {"/api/auth/login"}   # 登录前还没有会话和令�
 
 # 所有业务接口：未登录一律 401。新增接口时加到这里。
 PROTECTED = [
+    ("GET", "/api/model-status"),                                 # 总成附录 F.3 模型不可用降级
+    ("POST", "/api/model-status/jobs/1/resubmit"),
+    ("POST", "/api/model-status/jobs/1/handwrite"),
     ("GET", "/api/projects"),
     ("GET", "/api/portfolio"),
     ("GET", "/api/portfolio/team-load"),
