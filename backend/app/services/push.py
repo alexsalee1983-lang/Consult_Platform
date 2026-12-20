@@ -1,10 +1,11 @@
 """六期 A198（#1442）：单一推送通道的变更来源（平台原生 SSE，不加依赖）。
 
 每个进程一个轮询器（只在有连接时运行）：每 push_poll_seconds 查一次“变更快照”，与上一次比出变了的名字，扇出给本进程的全部连接。
-快照只有三样，都是小查询：
+快照只有四样，都是小查询：
 - 表版本号（A195 task_table_versions：业务会话提交后按改动的表加 1，跨进程、跨 worker 都写这一张表）；
 - 后台任务的最新编号与最近开始、结束时刻（jobs 不记版本号；待办表自己的刷新任务不算，免得自己触发自己）；
-- 待办表最近一次重算时刻（worker 刷新待办后，各连接按需重算本人未读数）。
+- 待办表最近一次重算时刻（worker 刷新待办后，各连接按需重算本人未读数）；
+- 正在编辑在线状态的版本号（#1859，本进程内存，不查库）。
 多进程（G11）下各进程各查各的库，以库为准，不需要进程间转发；推送内容只有表名，不带对象编号和原文，
 页面收到后照常经各自接口取数（权限仍由接口把关）。
 """
@@ -29,9 +30,10 @@ INTERNAL = "ext:"
 
 
 def snapshot(db: Session) -> dict[str, object]:
-    from ..project import task_store
+    from ..project import presence, task_store
 
     snap: dict[str, object] = dict(task_store.versions(db))
+    snap[presence.TABLE] = presence.version()   # #1859 正在编辑：本进程内存，变化即推 presence
     row = db.execute(select(func.max(Job.id), func.max(Job.started_at), func.max(Job.finished_at))
                      .where(Job.kind != task_store.REFRESH_JOB)).one()
     snap[JOBS] = tuple(str(x) for x in row)
