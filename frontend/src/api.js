@@ -1,6 +1,7 @@
 // 登录后服务端用 HttpOnly Cookie 维持会话；修改类请求另带 CSRF 令牌（登录和 /api/auth/me 返回）。
 // 令牌只放在内存里，刷新页面后由 /api/auth/me 重新取回。
 import { CONFLICT_EVENT, conflictOf } from "./undo.js";
+import { proxyHeader } from "./proxy.js";
 
 let csrfToken = "";
 // 401 处理（六期 A184）：返回 Promise<boolean>，true = 弹层重新登录成功，调用方重放原请求一次；页面不卸载
@@ -175,6 +176,8 @@ async function send(path, options = {}) {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const pf = UNSAFE.has(method) ? proxyHeader(path) : "";   // 总成 F.7：从代理卡去办，修改类请求声明代谁办
+  if (pf) headers["X-Proxy-For"] = pf;
   const prev = method === "GET" ? lastGood.get(path) : null;
   if (prev?.etag) headers["If-None-Match"] = prev.etag;
   const outer = options.signal || scopeSignal;

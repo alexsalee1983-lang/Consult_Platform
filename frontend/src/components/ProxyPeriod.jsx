@@ -6,7 +6,7 @@ import { bjToday } from "../fmt.js";
 import { proxyError } from "../proxy.js";
 import { LoadFail } from "./common.jsx";
 
-const EMPTY = { start: "", end: "", delegate_id: "" };
+const EMPTY = { start: "", end: "", proxy: "" };
 
 export default function ProxyPeriod() {
   const [data, setData] = useState(null);
@@ -18,8 +18,8 @@ export default function ProxyPeriod() {
     setFail(false);
     api.myProxy().then((d) => {
       setData(d);
-      const p = d?.proxy;
-      setForm(p ? { start: p.start, end: p.end, delegate_id: String(p.delegate_id) } : EMPTY);
+      const p = d?.mine;
+      setForm(p ? { start: p.start, end: p.end, proxy: p.proxy } : EMPTY);
     }).catch(() => setFail(true));
   };
   useEffect(load, []);
@@ -34,14 +34,15 @@ export default function ProxyPeriod() {
     setMsg("保存中…");
     try { await fn(); setMsg(ok); load(); } catch (e) { setMsg(e.message || "保存失败"); } finally { setBusy(false); }
   };
-  const save = () => run(() => api.saveProxy({ start: form.start, end: form.end, delegate_id: Number(form.delegate_id) }), "已保存");
+  const save = () => run(() => api.saveProxy({ proxy: form.proxy, start: form.start, end: form.end }), "已保存");
   const clear = () => run(() => api.clearProxy(), "已取消代理期");
-  const cur = data.proxy;
+  const cur = data.mine;
+  const covering = data.covering || [];
   return (
     <fieldset aria-label="代理期" className="fs0 col g6">
       <legend className="tx">代理期（请假）</legend>
       <span className="sub">
-        {cur ? `当前：${cur.start}～${cur.end} 由 ${cur.delegate_name} 代理` : "未设代理期"}
+        {cur ? `当前：${cur.start}～${cur.end} 由 ${cur.proxy_name} 代理${cur.active ? "（生效中）" : ""}` : "未设代理期"}
       </span>
       {cands.length === 0 ? (
         <span className="sub">你还没有同项目的其他成员，暂不能设代理人</span>
@@ -52,15 +53,18 @@ export default function ProxyPeriod() {
           <label htmlFor="px-end">结束</label>
           <input id="px-end" className="inp sm" type="date" min={form.start || today} value={form.end} onChange={(e) => set("end", e.target.value)} />
           <label htmlFor="px-who">代理人</label>
-          <select id="px-who" className="sm" value={form.delegate_id} onChange={(e) => set("delegate_id", e.target.value)}>
+          <select id="px-who" className="sm" value={form.proxy} onChange={(e) => set("proxy", e.target.value)}>
             <option value="">选同项目成员</option>
-            {cands.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            {cands.map((c) => <option key={c.user} value={c.user}>{c.name}</option>)}
           </select>
           <button type="button" className="u-btn pri sm" disabled={busy || Boolean(err)} title={err || undefined} onClick={save}>保存</button>
           {cur && <button type="button" className="u-btn sm" disabled={busy} onClick={clear}>取消代理期</button>}
         </div>
       )}
       <span className="sub">期间你的卡同时进代理人“我的任务”，标“代 〈你〉”，代理动作审计记“代理”；签署不可代理，签署人请假由项目经理在团队表换签署人</span>
+      {covering.length > 0 && (
+        <span className="sub">你正代理：{covering.map((c) => `${c.name}（${c.start}～${c.end}）`).join("、")}</span>
+      )}
       {msg && <span className="sub" role="status">{msg}</span>}
     </fieldset>
   );
