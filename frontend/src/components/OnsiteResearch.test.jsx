@@ -125,7 +125,7 @@ test("AC-p59-onsite-02：网关不可用时挂的默认检查点标“默认”�
 test("AC-p59-onsite-03：Ctrl+Enter 开收尾一屏三块，完成收尾按应收与没问完提交；角标 要点待确认 / 应收", async () => {
   await render(<SessionsTab code="BANK-A" />);
   expect(btn("要点待确认 3")).toBeTruthy();
-  expect(el.querySelector('a[href="/project/BANK-A/n2-run?tab=collect&src=3"]').textContent).toContain("应收 2");
+  expect(el.querySelector('a[href="/project/BANK-A/n2-run?tab=collect&src=S-03"]').textContent).toContain("应收 2");
   await key("Enter", { ctrlKey: true });
   const w = el.querySelector('[aria-label="收尾"]');
   expect(w.textContent).toContain("① 应收 · 2 份");

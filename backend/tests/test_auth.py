@@ -179,6 +179,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/selfeval"),
     ("GET", "/api/projects/BANK-A/survey/selfeval"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/sent"),
+    ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/dispatch"),
+    ("POST", "/api/projects/BANK-A/survey/selfeval/dispatch-all"),
     ("GET", "/api/projects/BANK-A/survey/selfeval/S-01/template.xlsx"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import-xlsx"),
@@ -379,6 +381,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/start"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/notes"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/items/1/checkpoint"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/items/1/history"),     # #1780
+    ("POST", "/api/projects/BANK-A/research/sessions/1/items/1/restore"),
+    ("GET", "/api/projects/BANK-A/research/points/1/history"),
+    ("POST", "/api/projects/BANK-A/research/points/1/restore"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/offline.xlsx"),   # issue 1789
@@ -493,6 +499,8 @@ PROTECTED = [
     ("POST", "/api/deliverables/batch-sign"),
     ("POST", "/api/projects/BANK-A/gates/3/sign"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/diff"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/history"),      # #1780
+    ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/restore"),
     ("POST", "/api/projects/BANK-A/runs"),
     ("GET", "/api/projects/BANK-A/runs"),
     ("GET", "/api/projects/BANK-A/chain"),

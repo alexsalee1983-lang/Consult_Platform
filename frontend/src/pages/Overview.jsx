@@ -19,6 +19,7 @@ import { delivTo, LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.
 import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDates, scopeOf, topFindings } from "../cockpit/home.js";
 import { bjToday } from "../localDate.js";
 import PageTodo from "../components/PageTodo.jsx";
+import { SampleEntry } from "../components/SampleView.jsx";
 
 // 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
 // 健康不健康、在等谁。顶部一行“本项目待办 N · 逾期 M →”（待办只在“我的任务”处理，驾驶舱不列待办，54-v4 规则 7）；
@@ -30,6 +31,24 @@ const LNAME = Object.fromEntries(LIGHTS);
 const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l] || LIGHT_NAME[l]} title={LNAME[l] || LIGHT_NAME[l]} />;
 const STEP_TXT = { ok: "完成", b: "进行中", y: "等我", r: "有逾期", g: "未就绪", x: "本项目不做" };
 const EVID = ["自述", "资料", "抽样"];
+// issue 1803（附录 F.2，AC-home-02）：新项目首次进入的“看示例（BANK-A）”——纯前端静态虚拟数据，只读、不调后端、不进任何真实计数
+const SAMPLE_HOME = {
+  now: "调研 · 第 3 周 / 共 12 周 · 当前节点：现场调研",
+  deliv: [["调研计划", "已签署"], ["调研包", "待签署"], ["差距分析报告", "起草中"]],
+  find: ["ORG.02 安全组织职责未书面化（差距）", "RSK.01 风险评估周期与制度不一致（待核实）", "OPS.01 日志留存未覆盖核心系统（差距）"],
+  wait: ["等客户：信息科技部补交资料 2 份", "等我们：差距分析报告第 2 章初稿"],
+};
+function SampleHome() {
+  const blk = (t, xs) => <div><b>{t}</b><ul className="lst">{xs.map((x) => <li key={x} className="sub">{x}</li>)}</ul></div>;
+  return (
+    <>
+      <div>{SAMPLE_HOME.now}</div>
+      {blk("交付件状态", SAMPLE_HOME.deliv.map(([n, s]) => `${n} · ${s}`))}
+      {blk("关键发现（前三）", SAMPLE_HOME.find)}
+      {blk("在等谁", SAMPLE_HOME.wait)}
+    </>
+  );
+}
 
 export default function Overview({ code, focus }) {
   const [p, setP] = useState(null);
@@ -138,6 +157,8 @@ export default function Overview({ code, focus }) {
       </Link>
       <PageTodo code={p.code} />{/* 六期 A247（总成 2.10）：第二层“待你处理”，本项目全部、与左栏驾驶舱角标同数 */}
       {alone && <div className="sub mt6"><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>}
+      {!ds.length && <div className="row g8 mt6"><span className="sub">新项目：先排定交付件，驾驶舱随工序推进自动填满。</span>
+        <SampleEntry what="驾驶舱"><SampleHome /></SampleEntry></div>}
 
       {/* 档位对照条（54-v4 TIERBAR）：本档位做什么、不做什么，证据强度 */}
       <section className="pnl pad mt8" aria-label="档位对照">

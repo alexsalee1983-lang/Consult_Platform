@@ -10,6 +10,7 @@ import { downText, useModelStatus } from "../modelStatus.js";
 import { usePrintPart } from "../printHead.js";
 import { setOnDuty } from "../quiet.js";
 import { CoFillEntry } from "./CoFill.jsx";
+import { sessionSrc } from "./CollectSummary.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
 import { SampleEntry } from "./SampleView.jsx";
@@ -586,7 +587,7 @@ export function SessionsTab({ code, tier }) {
                     </button>
                     <StatusChip tone={s.status === "confirmed" ? "ok" : s.status === "cancelled" ? "muted" : "warn"}>{s.status_name}</StatusChip>
                     {s.points_pending > 0 && <button type="button" className="u-btn sm" onClick={() => go({ s: s.id, view: "points" })}><span className="dot a" /> 要点待确认 {s.points_pending}</button>}
-                    {s.receivables > 0 && <RelLink to={`${base(code)}/n2-run?tab=collect&src=${s.id}`}><span className="dot c" /> 应收 {s.receivables}</RelLink>}
+                    {s.receivables > 0 && <RelLink to={`${base(code)}/n2-run?tab=collect&src=${sessionSrc(s.seq)}`}><span className="dot c" /> 应收 {s.receivables}</RelLink>}
                   </li>))}
               </ul>
             </div>))}

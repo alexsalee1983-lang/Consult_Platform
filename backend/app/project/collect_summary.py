@@ -85,9 +85,11 @@ def _survey_events(db: Session, project: Project) -> tuple[int, list[date | None
             got.append(_day(p.imported_at))
         elif (p.pack_id, p.respondent_role) in answered:       # 陪填
             got.append(answered[(p.pack_id, p.respondent_role)])
+        elif p.status == "issued":                             # issue 1802：只生成未发出（未导出）的不算应收
+            continue
         else:
             missing.append(p.respondent_role)
-    return len(packs), got, missing
+    return len(got) + len(missing), got, missing
 
 
 def _session_events(db: Session, project: Project, kinds: tuple[str, ...]) -> tuple[int, list[date | None]]:
