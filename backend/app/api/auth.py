@@ -44,6 +44,7 @@ HOME_PAGES: dict[str, tuple[str, frozenset[str]]] = {
     "kb-health": ("健康总览", BUSINESS_ROLES),   # 六期 A170：全体业务角色只读
     "kb-intake": ("投料箱", BUSINESS_ROLES),
 }
+HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 NOTIFY_MODES = {"urgent": "只推“今天必须”和超时升级", "all": "每张卡都推送"}
 
 
@@ -57,12 +58,18 @@ class PrefsOut(BaseModel):
     notify_digest: bool
     home_page: str
     home_options: list[HomeOption]
+    quiet_from: str = "20:00"        # 六期 #1822（总成附录 F.6）：通知勿扰时段（北京时间），起止相同 = 不设时段
+    quiet_to: str = "08:00"
+    quiet_weekend: bool = True
 
 
 class PrefsIn(BaseModel):
     notify_mode: str | None = Field(default=None, max_length=16)
     notify_digest: bool | None = None
     home_page: str | None = Field(default=None, max_length=32)
+    quiet_from: str | None = Field(default=None, pattern=HHMM)
+    quiet_to: str | None = Field(default=None, pattern=HHMM)
+    quiet_weekend: bool | None = None
 
 
 class MeOut(BaseModel):
@@ -95,7 +102,9 @@ def _home_options(roles: set[str]) -> list[HomeOption]:
 
 def _prefs(user: User, roles: set[str]) -> PrefsOut:
     return PrefsOut(notify_mode=user.notify_mode or "urgent", notify_digest=user.notify_digest is not False,
-                    home_page=user.home_page or "my-tasks", home_options=_home_options(roles))
+                    home_page=user.home_page or "my-tasks", home_options=_home_options(roles),
+                    quiet_from=user.quiet_from or "20:00", quiet_to=user.quiet_to or "08:00",
+                    quiet_weekend=user.quiet_weekend is not False)
 
 
 def _me(db: Session, user: User, csrf: str) -> MeOut:
@@ -186,7 +195,7 @@ def me(request: Request, db: Session = Depends(get_db), user: User = Depends(cur
 @router.put("/prefs", response_model=MeOut)
 def update_prefs(body: PrefsIn, request: Request, db: Session = Depends(get_db),
                  user: User = Depends(current_user)):
-    """六期 C3 个人设置：通知方式、每日汇总、默认首页。人人可改，只影响自己。"""
+    """六期 C3 个人设置：通知方式、每日汇总、默认首页、勿扰时段（#1822）。人人可改，只影响自己。"""
     if body.notify_mode is not None:
         if body.notify_mode not in NOTIFY_MODES:
             raise HTTPException(422, "通知方式不在可选项里")
@@ -197,6 +206,9 @@ def update_prefs(body: PrefsIn, request: Request, db: Session = Depends(get_db),
         if body.home_page not in {o.key for o in _home_options(roles_of(db, user.id))}:
             raise HTTPException(422, "默认首页只能选你能进的页面")
         user.home_page = body.home_page
+    for f in ("quiet_from", "quiet_to", "quiet_weekend"):
+        if (v := getattr(body, f)) is not None:
+            setattr(user, f, v)
     db.commit()
     audit.record(db, actor=user.username, action="auth.prefs_update", result="allowed")
     return _me(db, user, request.state.session.csrf)

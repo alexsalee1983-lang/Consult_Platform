@@ -1,5 +1,5 @@
 // 六期 A198（issue 1442）：单一推送通道。整个页面只开一条 EventSource（/api/events），替代各页 3 秒轮询。
-// 服务端只推两种事件：unread {unread} 未读数；changed {tables} 哪些表变了（只有表名，取数仍走各自接口，权限由接口把关）。
+// 服务端只推两种事件：unread {unread, quiet} 未读数与此刻是否勿扰（issue 1822）；changed {tables} 哪些表变了（只有表名，取数仍走各自接口，权限由接口把关）。
 // 收到 changed 先作废 A183 共用取数结果，再通知订阅了相关表的页面重取。
 // 浏览器没有 EventSource、或连接被拒（如会话过期 401）时退回 FALLBACK_MS 一次的慢刷新，并顺带重连。
 import { dropShared } from "./api.js";
@@ -14,6 +14,7 @@ const unreadSubs = new Set();
 let es = null;
 let fallback = 0;
 let unread = null;
+let quiet;                                // issue 1822：服务端随未读数推来的勿扰状态；本地改未读数时沿用上次
 
 function fire(tables) {
   dropShared();
@@ -22,9 +23,10 @@ function fire(tables) {
   }
 }
 
-function setUnread(n) {
+function setUnread(n, q = quiet) {
   unread = n;
-  for (const fn of [...unreadSubs]) fn(n);
+  quiet = q;
+  for (const fn of [...unreadSubs]) fn(n, q);
 }
 
 function startFallback() {
@@ -46,7 +48,7 @@ function connect() {
   es?.close();
   es = new ES(EVENTS_PATH, { withCredentials: true });
   es.addEventListener("open", stopFallback);
-  es.addEventListener("unread", (e) => { try { setUnread(JSON.parse(e.data).unread); } catch { /* 坏数据：等下一条 */ } });
+  es.addEventListener("unread", (e) => { try { const d = JSON.parse(e.data); setUnread(d.unread, typeof d.quiet === "boolean" ? d.quiet : undefined); } catch { /* 坏数据：等下一条 */ } });
   es.addEventListener("changed", (e) => {
     let tables = null;
     try { tables = JSON.parse(e.data).tables; } catch { /* 坏数据：按全部变了处理 */ }
@@ -78,13 +80,13 @@ export function onChange(tables, fn) {
 export function onUnread(fn) {
   unreadSubs.add(fn);
   ensure();
-  if (unread != null) fn(unread);
+  if (unread != null) fn(unread, quiet);
   return () => { unreadSubs.delete(fn); release(); };
 }
 
 // 本页标了已读：先在本地更新（其他页签等下次推送）
-export function localUnread(n) {
-  setUnread(n);
+export function localUnread(n, q) {
+  setUnread(n, q);
 }
 
 // 等下一次相关变化（或 ms 毫秒兜底），给“发起后等结果”的循环用
@@ -104,4 +106,5 @@ export function resetPush() {
   es = null;
   stopFallback();
   unread = null;
+  quiet = undefined;
 }

@@ -117,7 +117,8 @@ def test_events_stream_sends_unread_then_ends(consultant, fake_tasks, monkeypatc
     assert r.headers["x-accel-buffering"] == "no"
     assert "retry: " in r.text
     ev = _events(r.text)
-    assert ev[0] == ("unread", {"unread": 1})
+    assert ev[0][0] == "unread" and ev[0][1]["unread"] == 1
+    assert isinstance(ev[0][1]["quiet"], bool)                     # #1822：勿扰随未读数一起推
 
 
 def test_events_requires_login(client):

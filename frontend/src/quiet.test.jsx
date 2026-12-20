@@ -1,16 +1,18 @@
-// 六期 总成附录 F.6（issue 1732）：通知中心勿扰时段与同类合并显示。只用虚拟数据。
+// 六期 总成附录 F.6（issue 1732）：通知中心勿扰时段与同类合并显示；issue 1822：勿扰设置与判定读服务端。只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import AccountMenu from "./components/AccountMenu.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { resetPush } from "./push.js";
-import { DEFAULT_QUIET, inQuiet, isQuiet, loadQuiet, mergeNotes, onDuty, saveQuiet, setOnDuty } from "./quiet.js";
+import { DEFAULT_QUIET, inQuiet, isQuiet, mergeNotes, onDuty, quietOf, quietPrefs, setOnDuty } from "./quiet.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);   // Node 自带的 localStorage 未启用，用 jsdom 的
-const who = vi.hoisted(() => ({ user: null }));
-vi.mock("./auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: who.user }) }));
+const who = vi.hoisted(() => ({ user: null, savePrefs: null }));
+vi.mock("./auth.jsx", async (orig) => ({ ...(await orig()),
+  useAuth: () => ({ user: who.user, savePrefs: who.savePrefs, logout: () => {} }) }));
 
 class FakeES {
   static all = [];
@@ -50,25 +52,31 @@ test("默认勿扰：北京时间 20:00～次日 08:00 与周末", () => {
   expect(inQuiet(bj("2026-12-16T13:00:00"), { from: "09:00", to: "09:00", weekend: false })).toBe(false);  // 起止相同 = 不设时段
 });
 
-test("个人时段存浏览器本地；坏值退回默认", () => {
-  expect(loadQuiet()).toEqual(DEFAULT_QUIET);
-  saveQuiet({ from: "22:00", to: "07:00", weekend: false });
-  expect(loadQuiet()).toEqual({ from: "22:00", to: "07:00", weekend: false });
-  localStorage.setItem("notify.quiet", "{坏");
-  expect(loadQuiet()).toEqual(DEFAULT_QUIET);
-  localStorage.setItem("notify.quiet", JSON.stringify({ from: "25:00", to: "07:00", weekend: true }));
-  expect(loadQuiet()).toEqual(DEFAULT_QUIET);
+test("个人时段读个人设置（服务端）；没有或坏值退回默认", () => {
+  expect(quietOf(null)).toEqual(DEFAULT_QUIET);
+  expect(quietOf({ quiet_from: "22:00", quiet_to: "07:00", quiet_weekend: false })).toEqual({ from: "22:00", to: "07:00", weekend: false });
+  expect(quietOf({ quiet_from: "25:00", quiet_to: "07:00", quiet_weekend: true })).toEqual(DEFAULT_QUIET);
+  expect(quietPrefs({ from: "22:00", to: "07:00", weekend: false })).toEqual({ quiet_from: "22:00", quiet_to: "07:00", quiet_weekend: false });
+  expect(localStorage.getItem("notify.quiet")).toBeNull();   // 不再存浏览器本地
+});
+
+test("是否勿扰以服务端为准；服务端没给时按个人时段判定", () => {
+  const day = bj("2026-12-16T10:00:00"), night = bj("2026-12-16T21:00:00");
+  expect(isQuiet(true, null, day)).toBe(true);     // 服务端说勿扰（如别的设备上开着场次）
+  expect(isQuiet(false, null, night)).toBe(false);  // 服务端按本人时段算过：不勿扰
+  expect(isQuiet(undefined, null, night)).toBe(true);
+  expect(isQuiet(undefined, { quiet_from: "22:00", quiet_to: "07:00", quiet_weekend: true }, night)).toBe(false);
 });
 
 test("本人是进行中场次的主问或记录人时自动勿扰，场次结束即解除", () => {
   const now = bj("2026-12-16T10:00:00");
-  expect(isQuiet(now)).toBe(false);
+  expect(isQuiet(undefined, null, now)).toBe(false);
   setOnDuty("BANK-A:7", true, now);
   expect(onDuty(now)).toBe(true);
-  expect(isQuiet(now)).toBe(true);
+  expect(isQuiet(false, null, now)).toBe(true);   // 本页即时补充：服务端还没推到也先勿扰
   expect(onDuty(new Date(now.getTime() + 13 * 3600e3))).toBe(false);   // 忘了收尾也不会一直勿扰
   setOnDuty("BANK-A:7", false, now);
-  expect(isQuiet(now)).toBe(false);
+  expect(isQuiet(undefined, null, now)).toBe(false);
 });
 
 const n = (key, kind, link, read = false, code = "BANK-A") => ({ key, kind, title: `卡 ${key}`, link, project_code: code, layer: "today", read });
@@ -100,12 +108,12 @@ test("F.6 15 分钟窗口：同类同去处超过 15 分钟的卡不合并", () 
 });
 
 const user = { username: "u1", roles: ["consultant"] };
-async function render() {
+async function render(node = <NotifyCenter />) {
   el = document.body.appendChild(document.createElement("div"));
   await act(async () => {
     root = createRoot(el);
     who.user = user;
-    root.render(<MemoryRouter><NotifyCenter /></MemoryRouter>);
+    root.render(<MemoryRouter>{node}</MemoryRouter>);
   });
 }
 
@@ -143,4 +151,41 @@ test("通知中心列表按同类合并显示，点合并项把组内未读一�
   expect(li[0].textContent).toContain("新增 2 张");
   await act(async () => li[0].querySelector("a").click());
   expect(calls.some(([p, b]) => p === "/api/notifications/read" && b === JSON.stringify({ keys: ["c:1", "c:2"] }))).toBe(true);
+});
+
+test("服务端随未读数推来的勿扰：工作时段也不弹；夜里服务端说不勿扰就弹", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(bj("2026-12-16T10:00:00"));
+  await render();
+  await act(async () => FakeES.all[0].emit("unread", { unread: 1, quiet: true }));
+  await act(async () => FakeES.all[0].emit("unread", { unread: 3, quiet: true }));   // 本人是进行中场次的主问
+  expect(el.querySelector(".ntf-t")).toBeNull();
+  expect(el.querySelector(".ntf-b .n").textContent).toBe("3");
+  act(() => root.unmount()); root = null; resetPush(); FakeES.all = [];
+
+  vi.setSystemTime(bj("2026-12-16T21:00:00"));
+  await render();
+  await act(async () => FakeES.all[0].emit("unread", { unread: 1, quiet: false }));
+  await act(async () => FakeES.all[0].emit("unread", { unread: 2, quiet: false }));   // 本人把时段改成了 22:00 起
+  expect(el.querySelector(".ntf-t")?.textContent).toContain("1 条新通知");
+});
+
+test("账户区改勿扰时段存个人设置（服务端），不写浏览器本地", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));
+  const saved = [];
+  who.savePrefs = vi.fn(async (p) => { saved.push(p); });
+  user.prefs = { quiet_from: "22:00", quiet_to: "07:00", quiet_weekend: false };
+  try {
+    await render(<AccountMenu />);
+    await act(async () => el.querySelector(".acct button, .acct [aria-haspopup]")?.click());
+    const btn = [...el.querySelectorAll("button")].find((b) => b.textContent.includes("通知勿扰"));
+    expect(btn.textContent).toContain("22:00～07:00");
+    await act(async () => btn.click());
+    await act(async () => el.querySelector("#q-wk").click());
+    expect(saved.at(-1)).toEqual({ quiet_from: "22:00", quiet_to: "07:00", quiet_weekend: true });
+    expect(localStorage.getItem("notify.quiet")).toBeNull();
+  } finally {
+    delete user.prefs;
+    who.savePrefs = null;
+  }
 });
