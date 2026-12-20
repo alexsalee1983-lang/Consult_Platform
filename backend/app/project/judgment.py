@@ -85,3 +85,49 @@ def triples(db: Session) -> list[dict]:
 
 def delete_for_project(db: Session, project_id: int) -> int:
     return db.execute(delete(JudgmentEvent).where(JudgmentEvent.project_id == project_id)).rowcount or 0
+
+
+# —— v3.5 四类判断（总成 F.11 第 1 条）：只记类别、数字和布尔；调用方主流程提交之后再记，写失败不阻断保存 ——
+
+def _record(db: Session, event: JudgmentEvent) -> None:
+    try:
+        db.add(event)
+        db.commit()
+    except Exception:  # noqa: BLE001 — 埋点失败静默，不影响已提交的主流程
+        db.rollback()
+
+
+def capture_anchor(db: Session, project: Project, old_by: str, same: bool, agent_code: str = "") -> None:
+    """挂点被改：原挂点是否为 Agent 默认、新旧是否同一检查点；不记速记与检查点文字。"""
+    if not enabled():
+        return
+    was_agent = old_by == "agent"
+    _record(db, JudgmentEvent(project_id=project.id, kind="anchor", agent_code=agent_code[:32] if was_agent else "",
+                              category=(old_by or "default")[:32], attrs={"was_agent": was_agent, "same": same}))
+
+
+def capture_point(db: Session, project: Project, action: str, before: str = "", after: str = "",
+                  agent_made: bool = False) -> None:
+    """要点认 / 改 / 删：记动作；改时记改动幅度桶与字数，不记正文。"""
+    if not enabled():
+        return
+    m = magnitude(before, after) if action == "edit" else None
+    attrs: dict = {"agent_made": agent_made}
+    if action == "edit":
+        attrs |= {"chars_before": len(before), "chars_after": len(after), "bucket": bucket(m or 0.0)}
+    _record(db, JudgmentEvent(project_id=project.id, kind="point", category=action[:32], magnitude=m, attrs=attrs))
+
+
+def capture_unmerge(db: Session, project: Project, children: int) -> None:
+    """合并被拆：记拆出的条数。"""
+    if not enabled():
+        return
+    _record(db, JudgmentEvent(project_id=project.id, kind="unmerge", category="split", attrs={"children": children}))
+
+
+def capture_cell(db: Session, project: Project, old: str, new: str, whole_row: bool) -> None:
+    """取证矩阵格子人改：记新旧状态类别（空 = 自动推导），是否整行放弃；不记检查点与理由。"""
+    if not enabled():
+        return
+    _record(db, JudgmentEvent(project_id=project.id, kind="cell", category=f"{old or 'auto'}>{new or 'auto'}"[:32],
+                              attrs={"whole_row": whole_row, "restore": not new}))
