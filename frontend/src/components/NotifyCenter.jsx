@@ -1,6 +1,7 @@
 // 六期 A198（issue 1442）：通知中心。顶栏一个铃 + 未读数（经单一推送通道实时更新，不轮询），
 // 点开列出推送给本人的待办卡（与左栏角标同口径：默认“今天必须”和超时，个人设置可改为每张卡都推），点卡进对应页面并记已读。
 // 总成附录 F.6（issue 1732）：未读数增加时弹提示条，勿扰时段只累计计数不弹；列表按同类合并显示（quiet.js）。
+// issue 1822：是否勿扰读服务端（随未读数推来，或通知列表的 quiet），个人时段存个人设置。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
@@ -22,8 +23,10 @@ export default function NotifyCenter() {
   const last = useRef(null);
   const { pathname } = useLocation();
 
-  useEffect(() => (show ? onUnread((v) => {
-    const q = isQuiet();
+  const prefs = useRef(user?.prefs);
+  prefs.current = user?.prefs;
+  useEffect(() => (show ? onUnread((v, server) => {
+    const q = isQuiet(server, prefs.current);
     setQuiet(q);
     if (last.current !== null && v > last.current && !q) setToast(v - last.current);
     last.current = v;
@@ -35,7 +38,9 @@ export default function NotifyCenter() {
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => setOpen(false), [pathname]);
-  const load = useCallback(() => api.notifications().then((x) => { setError(""); setD(x); localUnread(x.unread); })
+  const load = useCallback(() => api.notifications().then((x) => {
+    setError(""); setD(x); localUnread(x.unread, typeof x.quiet === "boolean" ? x.quiet : undefined);
+  })
     .catch((e) => setError(e.message || "通知没取到")), []);
   useEffect(() => {
     if (!open) return undefined;

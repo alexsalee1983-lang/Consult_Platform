@@ -38,6 +38,10 @@ class User(Base):
     notify_mode: Mapped[str] = mapped_column(String(16), default="urgent", server_default="urgent")
     notify_digest: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     home_page: Mapped[str] = mapped_column(String(32), default="my-tasks", server_default="my-tasks")
+    # 六期 #1822（总成附录 F.6，迁移 0117）：通知勿扰时段（北京时间 HH:MM，起止相同 = 不设时段）与周末全天勿扰
+    quiet_from: Mapped[str] = mapped_column(String(5), default="20:00", server_default="20:00")
+    quiet_to: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
+    quiet_weekend: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
     @property
     def totp_secret(self) -> str:

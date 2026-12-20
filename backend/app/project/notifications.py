@@ -6,12 +6,14 @@
   丢了只会让已办卡重新显示未读，不影响待办本身。不记原文：只存卡的编号。
 - 总成 6.8 A3、附录 F.6：只发通知不建卡的消息（kind 不进“我的任务”）——补齐回通知：本人是文件负责人的章节，
   写正文时知识不能写 / 勉强、现在可写，同项目每日合并一条（键带日期）；重写后消失。已签署的交付件不动。
+- 附录 F.6 勿扰（#1822）：个人时段（北京时间，默认 20:00～08:00）、周末全天，或本人是进行中场次（live / wrap_pending）
+  的主问或记录人时勿扰；勿扰只不弹提示条，卡和计数照常。时段存 users 表（迁移 0117），换设备一致。
 """
 from __future__ import annotations
 
 import json
 import threading
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -19,9 +21,12 @@ from ..core import sessions
 from ..core.permissions import BUSINESS_ROLES, SYS_ADMIN, roles_of
 from sqlalchemy import select
 
-from ..models import Deliverable, DeliverableSection, SectionVersion, User
+from ..models import Deliverable, DeliverableSection, Meeting, SectionVersion, User
 from . import my_tasks as mt
 
+BJ = timedelta(hours=8)          # 北京时间固定 UTC+8，无夏令时
+DUTY_STATUS = ("live", "wrap_pending")
+DUTY_TTL = timedelta(hours=12)  # 场次忘了收尾也不会一直勿扰
 SEEN_CAP = 500
 SEEN_TTL = 30 * 86400
 LIST_LIMIT = 50
@@ -124,3 +129,49 @@ def state(db: Session, user: User) -> tuple[list[mt.Task], set[str], int]:
 
 def unread(db: Session, user: User) -> int:
     return state(db, user)[2]
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _mins(s: str) -> int:
+    return int(s[:2]) * 60 + int(s[3:5])
+
+
+def in_quiet(at: datetime, q_from: str, q_to: str, weekend: bool) -> bool:
+    """at（带时区）按北京时间是否落在勿扰时段或周末；起止相同表示不设时段，可跨夜。"""
+    t = at.astimezone(UTC) + BJ
+    if weekend and t.weekday() >= 5:
+        return True
+    m, a, b = t.hour * 60 + t.minute, _mins(q_from), _mins(q_to)
+    if a == b:
+        return False
+    return a <= m < b if a < b else m >= a or m < b
+
+
+def on_duty(db: Session, user: User, at: datetime) -> bool:
+    """本人是本人所在项目进行中场次的主问或记录人（只读场次数据，规则见 app/project/research.py）。"""
+    from .research import SESSION_KINDS
+
+    pids = [m.project_id for m in mt._memberships(db, user)]
+    if not pids:
+        return False
+    rows = db.scalars(select(Meeting.started_at).where(
+        Meeting.project_id.in_(pids), Meeting.kind.in_(SESSION_KINDS), Meeting.status.in_(DUTY_STATUS),
+        (Meeting.lead == user.username) | (Meeting.scribe == user.username))).all()
+    return any(s is None or (s if s.tzinfo else s.replace(tzinfo=UTC)) > at - DUTY_TTL for s in rows)
+
+
+def quiet_state(db: Session, user: User) -> tuple[bool, str]:
+    """(是否勿扰, 原因 duty 场次值守 / weekend 周末 / hours 个人时段 / "" 不勿扰)。"""
+    at = now()
+    if on_duty(db, user, at):
+        return True, "duty"
+    q_from, q_to = user.quiet_from or "20:00", user.quiet_to or "08:00"
+    weekend = user.quiet_weekend is not False
+    if weekend and in_quiet(at, "00:00", "00:00", True):
+        return True, "weekend"
+    if in_quiet(at, q_from, q_to, False):
+        return True, "hours"
+    return False, ""

@@ -1,8 +1,9 @@
 // 六期 总成附录 F.6（issue 1732）：通知勿扰与同类合并显示。
 // 勿扰（v3.5 默认）：北京时间 20:00～次日 08:00 与周末不弹提示条，只累计计数；本人是进行中场次的主问或记录人时自动勿扰。
-// 勿扰只影响弹出，不影响卡和计数。个人时段本单先存浏览器本地（不加后端），需服务端存另开单。
+// 勿扰只影响弹出，不影响卡和计数。
+// issue 1822：个人时段存服务端（个人设置 prefs.quiet_*，换设备一致）；是否勿扰以服务端随未读数推来的 quiet 为准
+// （含进行中场次主问 / 记录人自动勿扰）。服务端没给时按个人时段本地判定；本页场次值守登记只作即时补充。
 export const DEFAULT_QUIET = Object.freeze({ from: "20:00", to: "08:00", weekend: true });
-const KEY = "notify.quiet";
 const DUTY = "notify.duty";
 const DUTY_TTL = 12 * 3600e3;   // 场次忘了收尾也不会一直勿扰
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -12,13 +13,15 @@ const mins = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
 const store = () => globalThis.localStorage;
 const read = (k) => { try { return JSON.parse(store()?.getItem(k) || "null"); } catch { return null; } };   // 坏值当没有
 
-export function loadQuiet() {
-  const q = read(KEY);
-  if (!q || !HHMM.test(q.from) || !HHMM.test(q.to)) return { ...DEFAULT_QUIET };
-  return { from: q.from, to: q.to, weekend: q.weekend !== false };
+// 个人设置 prefs → 勿扰时段；没有或坏值退回默认
+export function quietOf(prefs) {
+  const from = prefs?.quiet_from, to = prefs?.quiet_to;
+  if (!HHMM.test(from || "") || !HHMM.test(to || "")) return { ...DEFAULT_QUIET };
+  return { from, to, weekend: prefs.quiet_weekend !== false };
 }
 
-export function saveQuiet(q) { store()?.setItem(KEY, JSON.stringify(q)); }
+// 时段 → 个人设置接口的字段
+export const quietPrefs = (q) => ({ quiet_from: q.from, quiet_to: q.to, quiet_weekend: q.weekend });
 
 export function inQuiet(date, q) {
   const t = new Date(date.getTime() + BJ);
@@ -40,7 +43,10 @@ export function onDuty(now = new Date()) {
   return Object.values(read(DUTY) || {}).some((t) => t > now.getTime());
 }
 
-export function isQuiet(now = new Date()) { return onDuty(now) || inQuiet(now, loadQuiet()); }
+// server：服务端推来的 quiet（布尔）；没有时按 prefs 的个人时段本地判定
+export function isQuiet(server, prefs, now = new Date()) {
+  return onDuty(now) || (typeof server === "boolean" ? server : inQuiet(now, quietOf(prefs)));
+}
 
 // F.6 合并列：同项目、同类、同去处的卡在 15 分钟窗口内合并为一条“新增 N 张”。去处按场次 / 关口 / 节点 / 文件区分，所以每场、每关口仍各一张。
 // ts 为卡产生时间（秒）；缺省（0）视为同一窗口。窗口从该组第一张卡起算。
