@@ -343,7 +343,7 @@ def _detail_marks(db: Session, item: KbItem) -> tuple[int, str, bool]:
     from ..kb import panorama as pn
     from ..kb import reconcile
 
-    cites = next((x["citations"] for x in feedback.stats(db, pn.CITE_DAYS)["items"] if x["doc_id"] == item.doc_id), 0)
+    cites = feedback.item_citations(db, item.doc_id, pn.CITE_DAYS)
     cur = db.get(KbVersion, item.current_version_id) if item.current_version_id else None
     if cur is None:
         return cites, "已下线" if item.retired else "", False
