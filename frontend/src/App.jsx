@@ -18,10 +18,10 @@ import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
-import { usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
+import { track, usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
-import { LEGACY_SEGS, legacyOnsite } from "./onsiteLegacy.js";   // issue 1595 旧路由并入现场调研
+import { afterHref, LEGACY_SEGS, legacyAction, legacyAfterSid, legacyOnsite } from "./onsiteLegacy.js";   // issue 1595 旧路由并入现场调研
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
 function lazyPage(load, name = "default") {
@@ -124,9 +124,24 @@ function legacyOnsiteRoute(seg, Page) {
   return function OnsiteRoute() {
     const { code } = useParams();
     const { search } = useLocation();
+    const action = legacyAction(seg, search);
+    useEffect(() => { if (action) track(`/project/${code}/${seg}`, action, 0); }, [code, action]);   // issue 1858：命中记一次（页面归一成 :code，不记原文）
+    const sid = legacyAfterSid(search);
+    if (sid !== null) return <AfterJump code={code} sid={sid} />;
     const to = legacyOnsite(code, seg, search);
     return to ? <Navigate to={to} replace /> : Page ? <Page code={code} /> : null;
   };
+}
+// 场次“会后”段（总成 F.12）：取场次看有没有待确认要点再跳；取不到按无场次去回收
+function AfterJump({ code, sid }) {
+  const [to, setTo] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const pick = (rows) => (Array.isArray(rows) ? rows : rows?.sessions || []).find((s) => String(s.id) === sid) || null;
+    Promise.resolve().then(() => api.research.sessions(code)).then((r) => pick(r), () => null).then((s) => { if (live) setTo(afterHref(code, s)); });
+    return () => { live = false; };
+  }, [code, sid]);
+  return to ? <Navigate to={to} replace /> : <Loading />;
 }
 const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
   Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = legacyOnsiteRoute("n2-run", OnsiteRunPage),
