@@ -509,7 +509,7 @@ def tier_raise(code: str, dcode: str, body: TierRaiseIn, db: Session = Depends(g
 @router.post("/{code}/deliverables/{dcode}/review/bulk-pass")
 def tier_bulk_pass(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p, d = _load(db, code, dcode, user)
-    _tier(review_tier.bulk_pass, db, user, p, d)
+    _tier(review_tier.bulk_pass, db, user, p, d, is_manager(db, p, user))
     return review_tier.view(db, p, d)
 
 
@@ -517,7 +517,7 @@ def tier_bulk_pass(code: str, dcode: str, db: Session = Depends(get_db), user: U
 def tier_pass(code: str, dcode: str, body: TierPassIn, db: Session = Depends(get_db),
               user: User = Depends(current_user)) -> dict:
     p, d = _load(db, code, dcode, user)
-    _tier(review_tier.pass_sections, db, user, p, d, [body.seq])
+    _tier(review_tier.pass_sections, db, user, p, d, [body.seq], is_manager(db, p, user))
     return review_tier.view(db, p, d)
 
 

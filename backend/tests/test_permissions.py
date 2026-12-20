@@ -492,6 +492,8 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/deliverables/D2/review-tier", {"level": "sign"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/review/bulk-pass", None), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/review/bulk-pass", None), (404, 404, 403, 403, 403)),
+    # #1747：通过只给项目经理（非经理 403 在 test_review_tiers_1523 测）；member 是经理，D7 签级 409
+    (("POST", "/api/projects/BANK-A/deliverables/D7/review/pass", {"seq": 1}), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/review/pass", {"seq": 1}), (404, 404, 403, 403, 403)),
     # 六期 #1606 定稿按审阅分级：D7 签级没正文，进定稿链被门禁拦 409；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D7/finalize", None), (409, 404, 403, 403, 403)),

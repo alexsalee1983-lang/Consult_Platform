@@ -144,19 +144,23 @@ def view(db: Session, project: Project, d: Deliverable) -> dict:
             "bulk_passable": sum(1 for x in rows if x["baseline_match"] and not x["passed"]) if lv == "review" else 0}
 
 
-def _pass(db: Session, user: User, project: Project, d: Deliverable, seqs: list[int] | None) -> None:
-    """seqs=None：一键批量通过与基线一致的段；否则逐条通过指定的章（差异段、Agent 标出项）。"""
+def _pass(db: Session, user: User, project: Project, d: Deliverable, seqs: list[int] | None,
+          is_manager: bool) -> None:
+    """seqs=None：一键批量通过与基线一致的段；否则逐条通过指定的章（差异段、Agent 标出项）。
+    只给项目经理（总成 2.10 动作表“项目经理逐处通过”，#1747），非经理 403 记 denied。"""
     action = "deliverable.review_bulk_pass" if seqs is None else "deliverable.review_pass"
     lv = level(db, project, d)
 
     def refuse(status: int, reason: str, detail: str) -> None:
-        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
-                     deliverable=d.code, reason=reason)
+        audit.record(db, actor=user.username, action=action, result="denied" if status == 403 else "blocked",
+                     project_code=project.code, deliverable=d.code, reason=reason)
         db.commit()
         raise TierError(status, detail)
 
     if lv != "review":
         refuse(409, f"level:{lv}", f"{NAMES[lv]}级材料不走审级通过（签级走签署链，看级用前过目，免级不审）")
+    if not is_manager:
+        refuse(403, "not_manager", "审级材料由项目经理逐处通过")
     rows = {x["seq"]: x for x in sections(db, project, d)}
     if seqs is None:
         pick = [x for x in rows.values() if x["baseline_match"] and not x["passed"] and x["version"]]
@@ -183,12 +187,13 @@ def _pass(db: Session, user: User, project: Project, d: Deliverable, seqs: list[
     db.commit()
 
 
-def bulk_pass(db: Session, user: User, project: Project, d: Deliverable) -> None:
-    _pass(db, user, project, d, None)
+def bulk_pass(db: Session, user: User, project: Project, d: Deliverable, is_manager: bool) -> None:
+    _pass(db, user, project, d, None, is_manager)
 
 
-def pass_sections(db: Session, user: User, project: Project, d: Deliverable, seqs: list[int]) -> None:
-    _pass(db, user, project, d, sorted(set(seqs)))
+def pass_sections(db: Session, user: User, project: Project, d: Deliverable, seqs: list[int],
+                  is_manager: bool) -> None:
+    _pass(db, user, project, d, sorted(set(seqs)), is_manager)
 
 
 # ---- 六期 #1606 A249：定稿按审阅分级（总成 v3.5 2.10 动作表“定稿”、2.11 第 7 条）----
