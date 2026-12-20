@@ -12,6 +12,7 @@ from .api import (admin, agents, assist, audit, auth, cards, chat, conversations
                   tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_products, kb_sources, projects, quality, quality_incidents, kb_health, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import cockpit   # 六期 A183 续（issue 1462）驾驶舱首屏聚合
+from .api import proxy as proxy_api   # 六期 #1767 代理期（总成 F.7）
 from .api import timeline as timeline_api   # 六期 A197（#1441）动态时间线
 from .api import settings_rules   # 六期 C2
 from .api import search as search_api   # 六期 #1432 全局搜索
@@ -254,3 +255,4 @@ app.include_router(mid_basis_api.router)
 app.include_router(research_api.router)
 app.include_router(collect_api.router)
 app.include_router(research_api.today_router)   # E7 今日场次
+app.include_router(proxy_api.router)   # 六期 #1767 代理期

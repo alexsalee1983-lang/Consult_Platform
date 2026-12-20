@@ -282,7 +282,9 @@ export function ObsGuide({ code }) {
         {areas.map((x) => (
           <button key={x.area} type="button" className="u-btn sm" onClick={() => setOpen(x.area)}>{x.area} · {x.count} 项</button>
         ))}
+        <button type="button" className="u-btn sm" onClick={printObs}>打印观察表</button>
       </div>
+      <ObsPrint areas={areas} />
       {a && (
         <Drawer title={`要点抽屉 · ${a.area}`} onClose={() => setOpen(null)}>
           <div className="tbl-wrap">
@@ -303,6 +305,42 @@ export function ObsGuide({ code }) {
           <div className="sub mt8">打印表上只印两行；会前准备看这里。涉 IP、口令只勾“已查看，未记录”。</div>
         </Drawer>
       )}
+    </div>
+  );
+}
+
+// 总成 5.12.5 / 附录 F.8（issue 1785）：观察表打印（A4 纵向，一个区域一页，浅色纸面令牌）。屏幕上不显示；
+// 每项四个 5mm 勾选框（符合 / 部分 / 不符 / 未看到）、要点前两行新手提示、隐藏编号小字印在右侧供回录对位；
+// 涉 IP、口令只勾“已查看，未记录”（红线 3）。
+export const OBS_MARKS = ["符合", "部分", "不符", "未看到"];
+export function printObs() {
+  document.body.classList.add("print-obs");
+  try { window.print(); } finally { document.body.classList.remove("print-obs"); }
+}
+export function ObsPrint({ areas }) {
+  return (
+    <div className="obs-print" aria-hidden="true">
+      {areas.map((a) => (
+        <section key={a.area} className="obs-page">
+          <div className="obs-h">观察表 · {a.area} · {a.points.length} 项</div>
+          <div className="obs-note">每项勾一个结论，现象只记文字；涉 IP、口令只勾“已查看，未记录”，不抄写。</div>
+          <div className="tbl-wrap">
+          <table className="obs-tbl">
+            <thead><tr><th>观察项与新手提示</th><th>结论</th><th>现象描述 / 陪同人</th></tr></thead>
+            <tbody>
+              {a.points.map((q) => (
+                <tr key={q.qid}>
+                  <td><div className="obs-item">{q.control || q.qid}{q.key_control ? " · 关键控制项" : ""}<span className="hid-no">{q.qid}</span></div>
+                    <div className="obs-hint">{q.text}</div></td>
+                  <td className="obs-marks">{[...OBS_MARKS, "已查看，未记录"].map((m) => <span key={m} className="ck-line"><span className="ck5" />{m}</span>)}</td>
+                  <td className="obs-write" />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

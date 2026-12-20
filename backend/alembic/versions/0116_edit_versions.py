@@ -2,10 +2,10 @@
 
 一行 = 某条目某一版（version 即改后的 rev）：谁、何时、来源（人 / Agent / 导入 / 会议 / 事实确认表）、可编辑字段快照；
 409 冲突差异与“历史”抽屉都读它，“恢复到此版”新建一版不改历史。规则只在 app/project/edit_versions.py。
-迁移号 0116：0115 已由 #1773（代理期）占用；down_revision 接 main 的头 0113_survey_q_edit，后合并方改链。
+迁移号 0116：0115 已由 #1773（代理期）占用；down_revision 接 main 的头 0115_proxy_periods，后合并方改链。
 
 Revision ID: 0116_edit_versions
-Revises: 0113_survey_q_edit
+Revises: 0115_proxy_periods
 Create Date: 2026-12-20
 """
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0116_edit_versions"
-down_revision: str | None = "0113_survey_q_edit"
+down_revision: str | None = "0115_proxy_periods"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

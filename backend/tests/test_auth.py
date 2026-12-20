@@ -64,6 +64,9 @@ PROTECTED = [
     ("GET", "/api/agent-md/BANK-A/versions/abc"),
     ("POST", "/api/agent-md/BANK-A/unpin"),
     ("GET", "/api/my-tasks"),
+    ("GET", "/api/me/proxy"),                                     # 六期 #1767 代理期
+    ("PUT", "/api/me/proxy"),
+    ("DELETE", "/api/me/proxy"),
     ("GET", "/api/notifications"),
     ("POST", "/api/notifications/read"),
     ("GET", "/api/events"),

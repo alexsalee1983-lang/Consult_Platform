@@ -38,6 +38,9 @@ _thread_lock = threading.Lock()
 # 当前请求的来源地址（等保自查 ②c）：由 ClientIPMiddleware 设置，record() 自动写进 detail 的 ip 字段。
 # 后台任务、命令行没有来源地址，不写。
 _client_ip: ContextVar[str] = ContextVar("audit_client_ip", default="")
+# 六期 #1767（总成 F.7）：请求头 X-Proxy-For 声明的“代谁办”（用户名）。record() 经 core/proxy.acting_for 核对代理期
+# 有效后才记 proxy=“代理”；无效声明不记。
+_proxy_for: ContextVar[str] = ContextVar("audit_proxy_for", default="")
 
 
 def client_ip_from_scope(scope: dict) -> str:
@@ -67,9 +70,12 @@ class ClientIPMiddleware:
             await self.app(scope, receive, send)
             return
         token = _client_ip.set(client_ip_from_scope(scope))
+        claim = next((v.decode("latin-1").strip()[:64] for k, v in scope.get("headers") or [] if k == b"x-proxy-for"), "")
+        ptoken = _proxy_for.set(claim)
         try:
             await self.app(scope, receive, send)
         finally:
+            _proxy_for.reset(ptoken)
             _client_ip.reset(token)
 
 
@@ -102,6 +108,12 @@ def record(db: Session, *, actor: str, action: str, result: str, project_code: s
     ip = _client_ip.get()
     if ip and "ip" not in detail:
         detail["ip"] = ip
+    claim = _proxy_for.get()
+    if claim and claim != actor:
+        from .proxy import LABEL, acting_for
+
+        if acting_for(db, actor, claim, project_code):
+            detail["proxy"], detail["on_behalf_of"] = LABEL, claim
     detail_text = json.dumps(detail, ensure_ascii=False)
     with _thread_lock:
         try:

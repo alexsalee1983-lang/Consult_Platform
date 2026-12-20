@@ -10,6 +10,7 @@ import { finalCheck, FORMS, mineOnly, paginate, REOPEN, reopenChoices, signChain
 import ImportPanel from "./ImportPanel.jsx";
 import { Drawer } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
+import { AgentButton } from "./ModelDown.jsx";
 
 function Modal({ title, children, onClose, actions = [] }) {
   return (
@@ -47,7 +48,7 @@ function Para({ it, ro, onSrc, onStale, onRewrite, onIgnore, onEdit }) {
         <div className="row wb-stl" role="group" aria-label="需更新">
           <i className="l-st" aria-hidden="true" />需更新 · <button type="button" className="u-btn sm ghost" onClick={() => onStale(it)}>看变了什么</button>
           {!ro && <>
-            <button type="button" className="u-btn sm" onClick={() => onRewrite(it)}>让 Agent 重写这一段</button>
+            <AgentButton className="u-btn sm" onClick={() => onRewrite(it)}>让 Agent 重写这一段</AgentButton>
             <button type="button" className="u-btn sm ghost" onClick={() => onIgnore(it)}>忽略</button>
           </>}
         </div>

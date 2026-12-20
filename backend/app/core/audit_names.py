@@ -45,9 +45,11 @@ DETAIL_KEYS: dict[str, str] = {
     "tokens": "令牌数", "ms": "耗时（毫秒）", "step": "步骤", "run_id": "运行编号", "job_id": "任务编号",
     "files": "文件数", "size": "大小", "tier": "档位", "stage": "阶段", "section": "章节", "filters": "筛选条件",
     "since": "起", "until": "止", "auto": "自动", "source": "来源", "batch": "批次",
+    "proxy": "代理", "on_behalf_of": "代谁办", "start": "开始日", "end": "结束日", "path": "路径",
 }
 
 NAMES: dict[str, str] = {
+    "proxy_period_set": "设代理期", "proxy_period_clear": "取消代理期", "proxy_denied": "代理被拒（签署不可代理）",   # 六期 #1767
     "indicators.quarter_review": "季度评审一页",
     "acceptance.export": "导出验收材料",
     "agent.eval": "Agent 评测", "agent.handoff": "Agent 转交", "agent.md_rollback": "提示词回滚",

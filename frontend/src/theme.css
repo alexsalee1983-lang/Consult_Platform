@@ -526,6 +526,49 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
   .tbl td, .tbl th { color: var(--paper-tx); border-color: var(--paper-ln); }
   a { color: var(--paper-ac); }
 }
+/* 六期 issue 1785（总成 v3.5 附录 F.8）：屏幕与打印核对补缺。
+   内容区最大宽 1680px 居中；记录台三栏（题卡 / 速记框 / Agent 提示栏）1366 宽下同时可见，提示栏可收起，正文 ≥14px；
+   打印 A4 纵向，页眉“项目代号 · 部门 · 区域 · 第 N / M 页”（--print-head 由 printHead.js 写），页脚资质边界声明与密级，表头每页重复；
+   观察表：一区域一页，勾选框 5mm，每项两行新手提示，隐藏编号小字印在右侧。颜色只取纸面令牌。 */
+.content { width: 100%; max-width: 1680px; margin-inline: auto; }
+.rec3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sp-3); align-items: start; margin-top: var(--sp-2); font-size: var(--fs-4); }
+.rec3.fold { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; }
+.rec3.noside { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+.rec3-c { min-width: 0; max-height: calc(100vh - 280px); overflow-y: auto; }
+.rec3-hint { border-left: 1px solid var(--ln); padding-left: var(--sp-3); }
+.obs-print { display: none; }
+@media print {
+  @page {
+    size: A4 portrait; margin: 18mm 14mm 16mm;
+    @top-left { content: var(--print-head, ""); font-size: var(--fs-6); color: var(--paper-tx2); }
+    @top-right { content: "第 " counter(page) " / " counter(pages) " 页"; font-size: var(--fs-6); color: var(--paper-tx2); }
+    @bottom-left { content: "本文件为差距分析、符合性初判与整改建议，不构成测评或认证结论。"; font-size: var(--fs-6); color: var(--paper-tx2); }
+    @bottom-right { content: "密级：" var(--print-level, "内部"); font-size: var(--fs-6); color: var(--paper-tx2); }
+  }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  .content { max-width: none; }
+  .rec3, .rec3.fold { display: block; }
+  .rec3-c { max-height: none; overflow: visible; }
+  .rec3-hint { display: none; }
+  body.print-obs * { visibility: hidden; }
+  body.print-obs .obs-print, body.print-obs .obs-print * { visibility: visible; }
+  body.print-obs .obs-print { display: block; position: absolute; left: 0; top: 0; width: 100%; background: var(--paper); color: var(--paper-tx); }
+  .obs-page { break-after: page; }
+  .obs-page:last-child { break-after: auto; }
+  .obs-h { font-size: var(--fs-3); font-weight: var(--fw-m); margin-bottom: 2mm; }
+  .obs-note { font-size: var(--fs-6); color: var(--paper-tx2); margin-bottom: 3mm; }
+  .obs-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+  .obs-tbl th, .obs-tbl td { border: 1px solid var(--paper-ln); padding: 2mm; vertical-align: top; text-align: left; color: var(--paper-tx); }
+  .obs-tbl th { background: var(--paper-th); }
+  .obs-item { display: flex; justify-content: space-between; gap: 3mm; font-weight: var(--fw-m); }
+  .hid-no { font-size: var(--fs-6); font-weight: var(--fw-r); color: var(--paper-tx2); white-space: nowrap; }
+  .obs-hint { font-size: var(--fs-6); line-height: 1.45; color: var(--paper-tx2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .obs-marks { width: 36mm; }
+  .ck-line { display: flex; align-items: center; gap: 1.5mm; font-size: var(--fs-6); line-height: 1.6; }
+  .ck5 { display: inline-block; width: 5mm; height: 5mm; border: 1px solid var(--paper-tx); flex: none; }
+  .obs-write { width: 45%; }
+}
 /* 六期 A200：列表密度（舒适 / 紧凑），<html data-density> 由列表页工具条切换，全平台一个开关 */
 [data-density="compact"] .tbl th, [data-density="compact"] .tbl td { padding: 3px var(--sp-2); }
 [data-density="compact"] .lst > li { padding: var(--sp-1) 0; }

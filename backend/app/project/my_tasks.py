@@ -275,6 +275,8 @@ class Task:
     late: bool = False                                 # 六期 F2：已超时提醒（确认卡、自评包、知识缺口），算逾期
     part: int = 0                                      # 六期 F2（F31）：超 15 分钟的聚合卡拆成几份，第几份（0 = 未拆）
     items: list[dict] = field(default_factory=list)    # #1234 K2：超期汇总卡的卡内明细（事项、派给、已等天数），不含正文
+    proxy_for: str = ""                                # 六期 #1767（F.7）：代理卡，代谁（用户名）；本人卡为空
+    proxy_name: str = ""                               # 代谁的显示名，卡上标“代 〈某人〉”
 
     def overdue_on(self, today: date) -> bool:
         """逾期：已超时提醒，或截止日已过。驾驶舱“本项目待办 · 逾期”按它数。"""
@@ -1865,13 +1867,33 @@ def _client_overdue(db: Session) -> list[Task]:
     return out
 
 
+NO_PROXY = {"deliverable_review", "resign", "expert_review", "deletion"}   # #1767：必须本人担责的签署 / 删除确认
+
+
+def proxied(db: Session, user: User, have: set[tuple[str, int]]) -> list[Task]:
+    """六期 #1767（总成 F.7）：本人正代理的人的项目卡（只限两人同在的项目；签署不可代理，签署、补签、删除确认卡不进）。"""
+    from ..core import proxy
+
+    out: list[Task] = []
+    for _p, boss in proxy.covering(db, user):
+        codes = set(proxy.shared(db, boss.id, user.id).values())
+        for t in stored(db, boss):
+            if t.domain != "project" or t.project_code not in codes or t.kind in NO_PROXY or (t.kind, t.ref_id) in have:
+                continue
+            t.proxy_for, t.proxy_name = boss.username, boss.display_name or boss.username
+            have.add((t.kind, t.ref_id))
+            out.append(t)
+    return out
+
+
 def summary(db: Session, user: User) -> dict:
     w = weights()
     st = get_settings()
     expert = KNOWLEDGE_EXPERT in roles_of(db, user.id)
     week_cap = st.tasks_expert_week_minutes if expert else None
     with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
-        items = split_long(stored(db, user))           # 六期 A195：只查待办表，过期的来源当场只重算本类
+        own = stored(db, user)                         # 六期 A195：只查待办表，过期的来源当场只重算本类
+        items = split_long(own + proxied(db, user, {(t.kind, t.ref_id) for t in own}))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = _tally(ranked)                            # #1275：一律按卡数；#1652 一遍数齐各维度
