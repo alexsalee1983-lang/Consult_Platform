@@ -1,3 +1,4 @@
+import { mmdd } from "../fmt.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
@@ -422,7 +423,7 @@ function NextMeetings({ today }) {
               </span>
               <span className="mw0">
                 <Link to={m.link}>{m.soon && <i className="breath" title="会议临近" />}<b>{m.project_code} {m.name}</b></Link>
-                <div className="sub mono">{m.date.slice(5)}{[m.strict && " · 严格保护", m.slip_days > 0 && ` · 顺延 ${m.slip_days} 天`].filter(Boolean).join("")}</div>
+                <div className="sub mono">{mmdd(m.date)}{[m.strict && " · 严格保护", m.slip_days > 0 && ` · 顺延 ${m.slip_days} 天`].filter(Boolean).join("")}</div>
               </span>
             </li>
           ))}

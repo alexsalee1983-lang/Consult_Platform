@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
-import { mmdd } from "../cockpit/home.js";
+import { dueInfo, mmdd } from "../fmt.js";
 import { segOfLink } from "../cockpit/nodeState.js";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { fromState } from "../fromBack.js";
@@ -69,7 +69,7 @@ export default function PageTodo({ code, seg = "" }) {
         <div key={`${t.kind}:${t.ref_id}:${t.part || 0}`} className="ptc" data-kind={t.kind}>
           <span className={`u-chip ${t.group === "sign" ? "v" : "a"}`}>{LV[t.group] || "待办"}</span>
           <span className="ptt">{t.title}</span>
-          {t.due && <span className={`pdue${t.overdue ? " late" : ""}`}>{t.overdue ? "已逾期 " : "截止 "}<b>{mmdd(t.due)}</b></span>}
+          {t.due && <span className={`pdue${t.overdue || dueInfo(t.due).late ? " late" : ""}`}>截止 <b>{dueInfo(t.due).text}</b></span>}
           {!t.due && t.overdue && <span className="pdue late">已逾期</span>}
           {t.link && <Link className="u-btn sm pri" to={t.link} state={fromState(t.link, pathname + search)}>{t.action || "去处理"}</Link>}
         </div>

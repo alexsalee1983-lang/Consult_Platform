@@ -4,7 +4,7 @@
 // 纯展示：状态由 StepHead 从 /api/projects/{code}/node-states 取来传入（与左栏灯同源）。
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { mmdd } from "../cockpit/home.js";
+import { dueInfo } from "../fmt.js";
 import { STATE_LAMP, STATE_NAME, who } from "../cockpit/nodeState.js";
 import RelLink from "./RelLink.jsx";
 
@@ -48,7 +48,7 @@ export default function NodeHeader({ code, step, isPm = false, children }) {
         )}
         <button type="button" className="u-btn sm" aria-pressed={mineOnly} onClick={toggleMine}>只看待我处理</button>
         {children}
-        {step.due && <span className="due">截止 <b>{mmdd(step.due)}</b></span>}
+        {step.due && <span className={`due${dueInfo(step.due).late ? " tx-r" : ""}`}>截止 <b>{dueInfo(step.due).text}</b></span>}
       </div>
       {open && stale.length > 0 && (
         <ul className="lst mb8" aria-label="变更说明">
