@@ -2,6 +2,8 @@
 // 规则在后端 app/project/rework.py；这里只放人要做的事。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { WAIT_TEXT, useModelDown } from "../modelStatus.js";
+import { AgentButton } from "./ModelDown.jsx";
 
 const KIND_CLS = { 门禁提醒: "c-r", 评审问题: "c-a", 来源核对不到: "c-a", 缺正文: "c-a", 无来源句子: "c-n", 低置信: "c-n" };
 
@@ -42,6 +44,7 @@ export function RefreshPanel({ code, dcode, seq, rl, editable, intentTick, onCha
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [intent, setIntent] = useState(null);
+  const down = useModelDown();
 
   useEffect(() => {
     if (!intentTick || !seq) return;
@@ -77,7 +80,7 @@ export function RefreshPanel({ code, dcode, seq, rl, editable, intentTick, onCha
 
   return (
     <section className="pnl pad" aria-label="不满意刷新">
-      <div className="sb"><span className="cap">改稿</span>{running && <span className="sub">重新起草中…</span>}</div>
+      <div className="sb"><span className="cap">改稿</span>{running && <span className="sub">{down ? WAIT_TEXT : "重新起草中…"}</span>}</div>
       {intent?.intent === "事实" && <div className="note-amber" role="status">这处改动涉及事实{intent.marked ? `，已把引用同一证据的 ${intent.marked} 章标为需更新` : ""}。</div>}
       {intent?.ask_project_wide && (
         <div className="note-amber" role="status">
@@ -91,7 +94,7 @@ export function RefreshPanel({ code, dcode, seq, rl, editable, intentTick, onCha
       {rl.refresh.status === "failed" && <div className="err">上次刷新没有完成：{rl.refresh.error}</div>}
       {!open ? (
         <div className="row g6">
-          <button className="u-btn" disabled={busy || running} onClick={() => { setOpen(true); setMsg(""); }}>不满意，刷新</button>
+          <AgentButton className="u-btn" disabled={busy || running} onClick={() => { setOpen(true); setMsg(""); }}>不满意，刷新</AgentButton>
           {cur?.refresh_rounds > 0 && cur.version > 1 && (
             <button className="u-btn sm" disabled={busy || running} onClick={() => act(() => api.rollbackSection(code, dcode, seq, cur.version - 1), (r) => `已回退，第 ${seq} 章现为 v${r.version}（人工定稿）`)}>回退到上一版</button>
           )}

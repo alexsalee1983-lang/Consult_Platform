@@ -9,6 +9,7 @@ import { ADVISOR_OPEN, pageContext, pickConversation, projectTodos } from "../co
 import AdvisorChat, { KbAsk } from "./AdvisorChat.jsx";
 import Drawer from "./Drawer.jsx";
 import { Loading } from "./common.jsx";
+import { ModelDownBar } from "./ModelDown.jsx";
 
 function Todos({ items, onGo }) {
   if (items === null) return <Loading inline />;
@@ -75,6 +76,7 @@ export default function AdvisorDrawer({ code = null }) {
       </button>
       {open && (
         <Drawer title="顾问对话" onClose={close}>
+          <ModelDownBar />
           {!code ? <KbAsk draft={draft} /> : (
             <>
               <nav className="u-tabs" aria-label="抽屉分类">

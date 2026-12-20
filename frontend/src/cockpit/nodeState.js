@@ -6,10 +6,12 @@ export const STATES = ["blocked", "drafting", "review", "client", "done"];
 // 灯：一色一义、同色靠形状分（theme.css .l-*）——灰虚线圈 / 青半实心 / 琥珀菱形 / 青空心带时钟 / 绿勾
 export const STATE_LAMP = { blocked: "g", drafting: "b", review: "y", client: "c", done: "ok" };
 export const STATE_NAME = { blocked: "等前置", drafting: "Agent 起草中", review: "待你处理", client: "待客户", done: "已定稿" };
+export const WAIT_NAME = "等模型恢复";
 
 // 现在该谁动手：轮到人时，本人有卡或本人就是该环节的人（项目经理环节且本人是项目经理）→“待你处理”，否则说清是谁
-export function who(step, { isPm = false } = {}) {
+export function who(step, { isPm = false, down = false } = {}) {
   if (!step) return "";
+  if (down && step.state === "drafting") return WAIT_NAME;   // issue 1764（附录 F.3）：模型不可用时“起草中”改“等模型恢复”
   if (step.state !== "review") return STATE_NAME[step.state] || "";
   if (step.mine > 0 || (isPm && step.owner === "项目经理")) return "待你处理";
   return `待${step.owner || "项目成员"}处理`;

@@ -5,6 +5,7 @@
 // “生成增量补发件”只含改动的题。数据只来自 survey/q 接口（survey_prep_items 唯一源），不另存。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { WAIT_TEXT, useModelDown } from "../modelStatus.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 
@@ -112,6 +113,7 @@ export default function QuestionnaireEditor({ code }) {
   const [del, setDel] = useState(null);
   const [drag, setDrag] = useState(null);
   const [msg, setMsg] = useState({});
+  const down = useModelDown();
   const load = useCallback(() => {
     setBad(false);
     Promise.resolve().then(() => api.surveyQ(code)).then(setD).catch(() => setBad(true));
@@ -175,7 +177,7 @@ export default function QuestionnaireEditor({ code }) {
             <div className="qe-body">
               {edit === r.id ? <RowEdit row={r} onSave={(b) => save(r, b)} onCancel={() => setEdit(null)} /> : (
                 <button type="button" className="tbl-btn" disabled={r.draft} onClick={() => setEdit(r.id)}>
-                  {r.drafting ? "起草中…" : r.text}
+                  {r.drafting ? (down ? WAIT_TEXT : "起草中…") : r.text}
                 </button>
               )}
               <div className="sub">

@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router";
 import { dueInfo } from "../fmt.js";
 import { STATE_LAMP, STATE_NAME, who } from "../cockpit/nodeState.js";
 import RelLink from "./RelLink.jsx";
+import { useModelDown } from "../modelStatus.js";
 
 export function NodeLamp({ state, stale }) {
   return (
@@ -20,6 +21,7 @@ export function NodeLamp({ state, stale }) {
 export default function NodeHeader({ code, step, isPm = false, children }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useSearchParams();
+  const down = useModelDown();
   if (!step) return null;
   const base = `/project/${encodeURIComponent(code)}`;
   const mineOnly = q.get("mine") === "1";
@@ -34,12 +36,12 @@ export default function NodeHeader({ code, step, isPm = false, children }) {
       <div className={`nh2 st-${step.state}`} aria-label="该谁动手" data-state={step.state}>
         <span className="cap">该谁动手</span>
         <NodeLamp state={step.state} />
-        <span className="nhs">{who(step, { isPm })}</span>
+        <span className="nhs">{who(step, { isPm, down })}</span>
         {step.state === "blocked" && step.missing?.length > 0 && (
           <span className="need" aria-label="还缺什么">等前置：{step.missing.map((m) => <RelLink key={m.to} to={`${base}/${m.to}`}>{m.label}</RelLink>)}</span>
         )}
         {step.state === "client" && step.client > 0 && <span className="sub">客户还有 {step.client} 项没回</span>}
-        {step.state === "drafting" && <span className="sub">不用等，可以先看已写好的部分</span>}
+        {step.state === "drafting" && <span className="sub">{down ? "恢复后自动继续，可以先看已写好的部分" : "不用等，可以先看已写好的部分"}</span>}
         {step.mine > 0 && <span className="sub">待我处理 {step.mine} 项</span>}
         {stale.length > 0 && (
           <button type="button" className="u-btn sm stale" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
