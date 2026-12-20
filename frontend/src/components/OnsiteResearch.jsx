@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { downText, useModelStatus } from "../modelStatus.js";
+import { usePrintPart } from "../printHead.js";
 import { setOnDuty } from "../quiet.js";
 import { CoFillEntry } from "./CoFill.jsx";
 import { LoadFail, Loading } from "./common.jsx";
@@ -397,10 +399,12 @@ function Wrap({ code, s, onDone }) {
   );
 }
 
-function SessionView({ code, sid, checkpoints, onChange }) {
+function SessionView({ code, sid, checkpoints, onChange, tier }) {
   const [s, err, load] = useLoad(() => api.research.session(code, sid), [code, sid]);
   const [seg, setSeg] = useState("");
   const [wrap, setWrap] = useState(false);
+  const [hints, setHints] = useState(true);
+  usePrintPart("dept", s?.dept || "");   // issue 1785（F.8）：打印页眉印本场部门
   const user = useAuth()?.user;
   // 总成附录 F.6（issue 1732）：本人是进行中场次的主问或记录人时通知自动勿扰
   const duty = !!s && (s.status === "live" || s.status === "wrap_pending") && !!user?.username && [s.lead, s.scribe].includes(user.username);
@@ -433,17 +437,22 @@ function SessionView({ code, sid, checkpoints, onChange }) {
             {s.status === "live" && <button type="button" className="u-btn sm" onClick={() => step("end")}>会上结束</button>}
             {live && <button type="button" className="u-btn sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)} title="Ctrl+Enter">收尾</button>}
           </div>
-          {s.kind === "interview" && s.status === "live" && <CoFillEntry code={code} session={s} live onSubmitted={reload} />}
-          {s.kind === "interview" && live && <NoteBox code={code} s={s} checkpoints={checkpoints} onAdded={load} />}
           {!live && s.status !== "planned" && <div className="sub mt8">场次已收尾，速记已锁定，只能追加更正。</div>}
-          {cards.length > 0 && (
-            <section aria-label="题卡" className="mt8">
+          {/* 总成附录 F.8（issue 1785）：记录台三栏——题卡 / 速记框 / Agent 提示栏，1366 宽下同时可见，提示栏可收起 */}
+          <div className={"rec3" + (s.kind !== "interview" ? " noside" : hints ? "" : " fold")} aria-label="记录台">
+          <div className="rec3-c">
+          {cards.length > 0 ? (
+            <section aria-label="题卡">
               <ul className="lst">{cards.map((c) => (
                 <li key={c.id} className="row"><span>{c.label || c.checkpoint}</span>
                   {CARD_KEYS.map(([k, n]) => <button key={k} type="button" className={"u-btn sm" + (c.key === k ? " pri" : "")} disabled={!live} aria-pressed={c.key === k}
                     onClick={async () => { try { await api.research.mark(code, s.id, { kind: "card", checkpoint: c.checkpoint, result: k, label: c.label }); } finally { load(); } }}>{n}</button>)}
                 </li>))}</ul>
-            </section>)}
+            </section>) : <div className="sub">本场没有题卡。</div>}
+          </div>
+          <div className="rec3-c">
+          {s.kind === "interview" && s.status === "live" && <CoFillEntry code={code} session={s} live onSubmitted={reload} />}
+          {s.kind === "interview" && live && <NoteBox code={code} s={s} checkpoints={checkpoints} onAdded={load} />}
           {notes.length > 0 && (
             <ul className="lst mt8" aria-label="速记列表">{notes.map((n) => (
               <li key={n.id} className="row" data-note={n.seq}>
@@ -452,11 +461,35 @@ function SessionView({ code, sid, checkpoints, onChange }) {
                 <AnchorChip code={code} s={s} item={n} checkpoints={checkpoints} locked={n.locked} onChange={load} />
               </li>))}</ul>)}
           {s.kind === "interview" && !notes.length && live && <div className="sub mt8">还没有速记。写一句，按 1～5 归类；Agent 自动挂检查点，点检查点可改。</div>}
+          </div>
+          {s.kind === "interview" && <AgentHints open={hints} onToggle={() => setHints(!hints)} strict={tier === "strict"} live={live} />}
+          </div>
           {live && wrap && <Wrap code={code} s={s} onDone={() => { setWrap(false); reload(); }} />}
         </>
       )}
       <WrapHotkey on={live} onWrap={() => setWrap(true)} />
     </section>
+  );
+}
+
+// 总成 5.12.8 / 附录 F.8（issue 1785）：场次会上右侧 Agent 提示栏。只在顾问笔记本显示、离线不可用、严格保护项目关闭；
+// 只出建议，不写记录、不改状态（采纳的追问由顾问自己记到卡上）。可收起，收起后速记框变宽。
+function AgentHints({ open, onToggle, strict, live }) {
+  const ms = useModelStatus();
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const state = strict ? "严格保护项目关闭 Agent 提示栏。"
+    : offline ? "离线时不可用；联网后自动恢复。"
+      : ms.unavailable ? downText(ms.queued)
+        : live ? "调研访谈 Agent 按受访人刚说的内容提示追问；只出建议，不写记录、不改状态，采纳的追问自己记到卡上。"
+          : "场次进行中才给追问提示。";
+  return (
+    <aside className="rec3-c rec3-hint" aria-label="Agent 提示栏">
+      <div className="row">
+        {open && <b>Agent 提示</b>}
+        <button type="button" className="u-btn sm" aria-expanded={open} onClick={onToggle} title={open ? "收起提示栏" : "展开提示栏"}>{open ? "收起" : "提示"}</button>
+      </div>
+      {open && <div className="sub mt8" role="status">{state}</div>}
+    </aside>
   );
 }
 
@@ -552,7 +585,7 @@ export function SessionsTab({ code, tier }) {
       </div>
       <div className="f1">
         {view === "points" ? <DayConfirm code={code} session={sid} onChange={load} />
-          : pick ? <SessionView key={pick.id} code={code} sid={pick.id} checkpoints={mx || []} onChange={load} />
+          : pick ? <SessionView key={pick.id} code={code} sid={pick.id} checkpoints={mx || []} onChange={load} tier={tier} />
             : <div className="pnl pad sub">选一场开始记录；“要点待确认 N”进收工确认，“应收 N”进回收台账。</div>}
       </div>
     </div>

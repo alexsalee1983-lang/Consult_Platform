@@ -20,6 +20,7 @@ import { stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { ModelDownBar } from "../components/ModelDown.jsx";
+import { usePrintPart } from "../printHead.js";   // issue 1785（F.8）：打印页眉印项目代号
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -27,6 +28,7 @@ const base = (code) => `/project/${encodeURIComponent(code)}`;
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
+  usePrintPart("code", code);
   // 负责人 11-28：立项后第一件事是配人。项目经理进项目时若项目里只有他一人，各页顶部都提示（谁立的项都一样）
   const { user } = useAuth();
   const [alone, setAlone] = useState(false);

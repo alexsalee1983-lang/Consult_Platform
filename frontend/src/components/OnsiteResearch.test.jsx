@@ -369,3 +369,35 @@ test("issue 1769：项目已过调研段 → 旧纪要仍只读显示，不给�
   expect(box.textContent).toContain("白班 6 人。");
   expect(btn("从旧纪要整理要点", box)).toBeUndefined();
 });
+
+test("issue 1785（总成附录 F.8）：记录台三栏——题卡 / 速记框 / Agent 提示栏同时在；提示栏可收起再展开；严格保护项目关闭提示", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  const desk = el.querySelector('[aria-label="记录台"]');
+  expect(desk.className).toBe("rec3");
+  const cols = [...desk.children];
+  expect(cols).toHaveLength(3);
+  expect(cols[0].querySelector('[aria-label="题卡"]')).toBeTruthy();
+  expect(cols[1].querySelector('input[aria-label="速记"]')).toBeTruthy();
+  expect(cols[2].getAttribute("aria-label")).toBe("Agent 提示栏");
+  expect(cols[2].textContent).toContain("只出建议，不写记录");
+  const t = btn("收起", cols[2]);
+  expect(t.getAttribute("aria-expanded")).toBe("true");
+  await act(async () => { t.click(); });
+  expect(desk.className).toBe("rec3 fold");
+  expect(desk.querySelector('[aria-label="Agent 提示栏"]').textContent).not.toContain("只出建议");
+  await act(async () => { btn("提示", desk.querySelector('[aria-label="Agent 提示栏"]')).click(); });
+  expect(desk.className).toBe("rec3");
+  act(() => root.unmount()); el.remove(); root = undefined;
+  await render(<SessionsTab code="BANK-A" tier="strict" />);
+  expect(el.querySelector('[aria-label="Agent 提示栏"]').textContent).toContain("严格保护项目关闭");
+});
+
+test("issue 1785：打印页眉印本场部门（项目代号由项目外框写）", async () => {
+  const { setPrintPart } = await import("../printHead.js");
+  setPrintPart("code", "BANK-A");
+  await render(<SessionsTab code="BANK-A" />);
+  expect(document.documentElement.style.getPropertyValue("--print-head")).toBe('"BANK-A · 信息科技部"');
+  act(() => root.unmount()); el.remove(); root = undefined;
+  expect(document.documentElement.style.getPropertyValue("--print-head")).toBe('"BANK-A"');
+  setPrintPart("code", "");
+});
