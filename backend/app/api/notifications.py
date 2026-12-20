@@ -39,6 +39,7 @@ class NoteOut(BaseModel):
     project_code: str
     layer: str
     read: bool
+    ts: float = 0.0          # 卡产生时间（秒），前端按 15 分钟窗口合并
 
 
 class NotesOut(BaseModel):
@@ -62,7 +63,7 @@ def notifications(db: Session = Depends(get_db), user: User = Depends(current_us
     tasks, read, unread = nt.state(db, user)
     return NotesOut(unread=unread, items=[
         NoteOut(key=nt.key(t), kind=t.kind, title=t.title, link=t.link, project_code=t.project_code, layer=t.layer,
-                read=nt.key(t) in read) for t in tasks[:nt.LIST_LIMIT]])
+                read=nt.key(t) in read, ts=t.created_ts) for t in tasks[:nt.LIST_LIMIT]])
 
 
 @router.post("/api/notifications/read", response_model=UnreadOut, dependencies=_notify)

@@ -47,6 +47,8 @@ const fresh = () => {
 };
 fresh();
 
+const who = vi.hoisted(() => ({ user: null }));
+vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: who.user }) }));
 vi.mock("./Survey.jsx", () => ({ default: () => <div aria-label="陪填问卷">陪填</div> }));
 vi.mock("./kit.jsx", async (orig) => ({ ...(await orig()), askConfirm: async () => true }));
 vi.mock("../api.js", async (orig) => ({
@@ -77,6 +79,7 @@ vi.mock("../api.js", async (orig) => ({
     },
   },
 }));
+const { onDuty } = await import("../quiet.js");
 const { SessionsTab, EvidenceMatrix, DailySummaryCard, DayConfirm, ResearchOverview } = await import("./OnsiteResearch.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -305,6 +308,18 @@ test("issue 1595：场次列表默认按日期分组，每行类型标识；切�
 test("issue 1595：陪填问卷在场次页签里打开（view=fill），调研准备页不放", async () => {
   await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess&view=fill");
   expect(el.querySelector('[aria-label="陪填问卷"]')).toBeTruthy();
+});
+
+test("issue 1736：本人是主问的进行中场次登记值守，离开场次页（卸载）即撤销", async () => {
+  vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);   // Node 自带的未启用；前面用例的 unstubAllGlobals 会清掉
+  who.user = { username: "pm1", roles: ["consultant"] };
+  await render(<SessionsTab code="BANK-A" />);
+  expect(onDuty()).toBe(true);
+  await act(async () => { root.unmount(); });
+  root = undefined;
+  expect(onDuty()).toBe(false);
+  who.user = null;
+  vi.unstubAllGlobals();
 });
 
 // ---- issue 1741：附录 F.2 空态“看示例（BANK-A）”，AC-p59-onsite-ov-07 ----
