@@ -1018,6 +1018,8 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .dist-ch { display: flex; flex-direction: column; gap: var(--sp-1); flex: 2 1 260px; min-width: 0; }
 .dist-st { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; padding: var(--sp-2) var(--sp-3); background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-1); }
 .dist-st.end { border-color: var(--ok); }
+button.dist-st { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.dist-st[aria-pressed="true"] { background: var(--s3); border-color: var(--tx); }
 .dist-ar { align-self: center; color: var(--tx2); }
 .dist-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-2); }
 /* 六期 A250 长列表虚拟化（speed.js useVirtual）：容器限高自身滚动，上下占位行撑出滚动高度 */

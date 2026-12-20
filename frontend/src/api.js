@@ -736,6 +736,8 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/selfeval`, { method: "POST", body: JSON.stringify(body) }),
   selfevalSent: (code, s) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/${encodeURIComponent(s)}/sent`, { method: "POST" }),
+  selfevalDispatch: (code, s) => download(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/${encodeURIComponent(s)}/dispatch`, { method: "POST" }),
+  selfevalDispatchAll: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/dispatch-all`, { method: "POST" }),
   selfevalTemplate: (code, s) => download(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/${encodeURIComponent(s)}/template.xlsx`),
   selfevalImport: (code, s, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/${encodeURIComponent(s)}/import`, { method: "POST", body: JSON.stringify(body) }),

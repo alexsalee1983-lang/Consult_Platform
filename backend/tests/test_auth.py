@@ -179,6 +179,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/selfeval"),
     ("GET", "/api/projects/BANK-A/survey/selfeval"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/sent"),
+    ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/dispatch"),
+    ("POST", "/api/projects/BANK-A/survey/selfeval/dispatch-all"),
     ("GET", "/api/projects/BANK-A/survey/selfeval/S-01/template.xlsx"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import-xlsx"),
