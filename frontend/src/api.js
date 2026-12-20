@@ -1,6 +1,7 @@
 // 登录后服务端用 HttpOnly Cookie 维持会话；修改类请求另带 CSRF 令牌（登录和 /api/auth/me 返回）。
 // 令牌只放在内存里，刷新页面后由 /api/auth/me 重新取回。
 import { CONFLICT_EVENT, conflictOf } from "./undo.js";
+import { proxyHeader } from "./proxy.js";
 
 let csrfToken = "";
 // 401 处理（六期 A184）：返回 Promise<boolean>，true = 弹层重新登录成功，调用方重放原请求一次；页面不卸载
@@ -175,6 +176,8 @@ async function send(path, options = {}) {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const pf = UNSAFE.has(method) ? proxyHeader(path) : "";   // 总成 F.7：从代理卡去办，修改类请求声明代谁办
+  if (pf) headers["X-Proxy-For"] = pf;
   const prev = method === "GET" ? lastGood.get(path) : null;
   if (prev?.etag) headers["If-None-Match"] = prev.etag;
   const outer = options.signal || scopeSignal;
@@ -446,6 +449,7 @@ export const api = {
     cell: (code, checkpoint, source) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell?checkpoint=${encodeURIComponent(checkpoint)}&source=${encodeURIComponent(source)}`),
     setCell: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell`, { method: "POST", body: JSON.stringify(body) }),
     asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
+    setCoverage: (code, value) => request(`/api/projects/${encodeURIComponent(code)}/research/coverage-threshold`, { method: "POST", body: JSON.stringify({ value }) }),   // AC-p59-onsite-ov-05：只给项目经理
     // issue 1687：已闭合追问（闭合 + 放弃）、转交其他部门
     asksDone: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks?status=done`),
     askTransfer: (code, id, dept, note) =>
@@ -564,6 +568,9 @@ export const api = {
   auditHeads: () => request("/api/audit/heads"),
   // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
+  myProxy: () => request("/api/me/proxy"),   // 总成附录 F.7 代理期（issue 1767/1768）：本人代理期与可选代理人（同项目成员）
+  saveProxy: (body) => request("/api/me/proxy", { method: "PUT", body: JSON.stringify(body) }),
+  clearProxy: () => request("/api/me/proxy", { method: "DELETE" }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
   // 六期 A167：项目主数据按字段可改矩阵；立项后只读的字段后端 409，只能经变更登记改

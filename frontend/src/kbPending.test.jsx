@@ -68,3 +68,16 @@ test("取不到时一行提示加重试，重试再取", async () => {
   await act(async () => { b.click(); });
   expect(c.textContent).toContain("待你处理（0）");
 });
+
+// issue 1788（总成附录 F.10 AC-gap-01）：知识专家 7 张补经验卡 → 缺口与补齐“待你处理”只列 5 张 +“还有 2 张”；
+// 只含本人由接口保证（/api/my-tasks 只返回本人的任务），这里只断言页面按本人待办渲染
+test("AC-gap-01：7 张补经验卡只列 5 张 +“还有 2 张”，数字为 7", async () => {
+  const calls = [];
+  stub.myTasks = async (q) => { calls.push(q); return { tasks: [1, 2, 3, 4, 5, 6, 7].map((i) => t("extraction", i)) }; };
+  const c = await render(<KbPending page="gaps" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls).toEqual([{ brief: true }]);
+  expect(c.textContent).toContain("待你处理（7）");
+  expect(c.querySelectorAll("li").length).toBe(5);
+  expect([...c.querySelectorAll("a")].some((a) => a.textContent === "→ 还有 2 张")).toBe(true);
+});

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { NoPermission, hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { canSee } from "../visibility.js";
@@ -278,8 +278,10 @@ function GapRows({ rows, onDone, admin, label = "卡在人身上" }) {
     setBusy(true);
     setMsg("");
     try {
-      await fn();
-      setMsg({ verb, ok: n, fail: [] });
+      const r = await fn();
+      // AC-gap-05：结果“成功 N · 失败 N”按后端实际处理的算（批量转派 / 退回返回 done、skipped）
+      const skipped = Array.isArray(r?.skipped) ? r.skipped : [];
+      setMsg({ verb, ok: Array.isArray(r?.done) ? r.done.length : n - skipped.length, fail: skipped.map((id) => `缺口 ${id}（未处理：已不在你名下或已关闭）`) });
       sel.clear();
       onDone();
     } catch (e) {
@@ -495,9 +497,11 @@ export default function KbGaps() {
   const qKey = JSON.stringify(q);
 
   const allowed = canSeeGaps(user);
+  // AC-gap-05：处理完重取清单（n 变）不清空旧数据，批量条的“成功 N · 失败 N”留在页上；换筛选才回到加载中
+  const lastQ = useRef(qKey);
   useEffect(() => {
     if (!allowed) return;
-    setD(null);
+    if (lastQ.current !== qKey) { lastQ.current = qKey; setD(null); }
     api.kbGapBoard(JSON.parse(qKey)).then(setD).catch(setError);
   }, [qKey, n, allowed]);
 
