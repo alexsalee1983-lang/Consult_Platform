@@ -167,7 +167,8 @@ export default function SlidesPage({ code, seg }) {
       {msg && <div className="sub" role="status">{msg}</div>}
       <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render, c.bench === "plan" ? { ppt: deck.extra } : {})} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
-        level={fin.level} pending={fin.pending} projectCode={code}
+        level={fin.level} pending={fin.pending} sections={fin.sections} bulkPassable={fin.bulkPassable} onPass={fin.onPass}
+        onBatchPass={fin.bulkPassable ? fin.onBatchPass : undefined} projectCode={code}
         onExport={busy ? undefined : exportPpt} onFinal={() => run(async () => { await fin.finalize(); navigate(deliv(code, c.from)); })}
         basisExtra={c.bench === "mid" ? <MidBasis code={code} /> : null} />
     </section>

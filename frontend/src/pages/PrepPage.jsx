@@ -475,7 +475,8 @@ export function PrepPage({ code }) {
       <Workbench title={BENCHES.survey.title} tabs={benchTabs("survey", render)} at={OLD_TAB[params.get("tab")] || "survey"}
         reopen="version" members={members} drafter="Agent" changeTo={`${b}/change`}
         guide={{ text: "先在问卷页审阅问卷全景、勾“本场先确认”、标访谈要追问，审阅完成才开始访谈；观察只记文字不拍照；现场不能连网时在发放页导出离线包。" }}
-        level={fin.level} pending={fin.pending} projectCode={p.code}
+        level={fin.level} pending={fin.pending} sections={fin.sections} bulkPassable={fin.bulkPassable} onPass={fin.onPass}
+        onBatchPass={fin.bulkPassable ? fin.onBatchPass : undefined} projectCode={p.code}
         onExport={strict ? undefined : exportPack}
         onFinal={() => fin.finalize().then(() => navigate(delivTo(p.code, "D2"))).catch((e) => setMsg({ err: e.message || "定稿失败" }))} />
       <div className="row mt8">

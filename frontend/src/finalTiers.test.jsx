@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { finalCheck, TIERS } from "./bench/workbench.js";
 import Workbench from "./components/Workbench.jsx";
 
-const mocks = vi.hoisted(() => ({ reviewTier: vi.fn(), finalize: vi.fn() }));
+const mocks = vi.hoisted(() => ({ reviewTier: vi.fn(), finalize: vi.fn(), reviewPass: vi.fn(), reviewBulkPass: vi.fn() }));
 vi.mock("./api.js", () => ({ api: mocks }));
 const { useFinal } = await import("./bench/useFinal.js");
 
@@ -102,4 +102,36 @@ test("useFinal：取审阅级与未通过段数，定稿调后端按级入口；
   mocks.reviewTier.mockRejectedValue(new Error("x"));
   await render(<Probe />);
   expect([got.level, got.pending]).toEqual(["sign", 0]);
+});
+
+// #1724 走查阻断：审级材料此前界面上没有“通过”入口（review/pass、review/bulk-pass 前端零引用），D1/D2 等审级定稿永远 409。
+test("审级：定稿弹框逐段“通过”与批量通过与基线一致的段", async () => {
+  const onPass = vi.fn().mockResolvedValue({}), onBatchPass = vi.fn().mockResolvedValue({});
+  const sections = [{ seq: 1, title: "现状", version: 2, passed: true }, { seq: 2, title: "差距", version: 1, passed: false }];
+  await render(<Workbench title="差距分析报告" tabs={TABS} members={MEMBERS} level="review" pending={1} sections={sections}
+    bulkPassable={1} onPass={onPass} onBatchPass={onBatchPass} onFinal={vi.fn()} />);
+  await click(btn("定稿"));
+  const list = dlg().querySelector("[aria-label=待审核段]");
+  expect(list.textContent).toContain("第 2 章 差距");
+  expect(list.textContent).not.toContain("现状");
+  await click(btn("通过", list));
+  expect(onPass).toHaveBeenCalledWith(2);
+  await click(btn("批量通过与基线一致的 1 段", dlg()));
+  expect(onBatchPass).toHaveBeenCalled();
+});
+
+test("useFinal：通过与批量通过调后端并以返回的审阅级刷新未通过段数", async () => {
+  mocks.reviewTier.mockResolvedValue({ level: "review", bulk_passable: 1, sections: [{ seq: 1, version: 1, passed: false }, { seq: 2, version: 1, passed: false }] });
+  mocks.reviewPass.mockResolvedValue({ level: "review", bulk_passable: 1, sections: [{ seq: 1, version: 1, passed: false }, { seq: 2, version: 1, passed: true }] });
+  mocks.reviewBulkPass.mockResolvedValue({ level: "review", bulk_passable: 0, sections: [{ seq: 1, version: 1, passed: true }, { seq: 2, version: 1, passed: true }] });
+  let got;
+  function Probe() { got = useFinal("BANK-A", "D1"); return null; }
+  await render(<Probe />);
+  expect([got.pending, got.bulkPassable, got.sections.length]).toEqual([2, 1, 2]);
+  await act(async () => { await got.onPass(2); });
+  expect(mocks.reviewPass).toHaveBeenCalledWith("BANK-A", "D1", 2);
+  expect(got.pending).toBe(1);
+  await act(async () => { await got.onBatchPass(); });
+  expect(mocks.reviewBulkPass).toHaveBeenCalledWith("BANK-A", "D1");
+  expect([got.pending, got.bulkPassable]).toEqual([0, 0]);
 });
