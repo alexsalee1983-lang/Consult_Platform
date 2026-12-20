@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: "e2e",
   retries: 0,
   reporter: "list",
-  use: {
+  use: { ignoreHTTPSErrors: true,
     baseURL: process.env.E2E_BASE_URL || "http://localhost:8080",
     channel: "chrome",
     screenshot: "only-on-failure",

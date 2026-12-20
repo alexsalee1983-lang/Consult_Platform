@@ -25,7 +25,8 @@ export const CASES = {
       id: "G2", title: "我的任务按项目过滤，去处理可跳转", anchors: ["/my-tasks"],
       async run({ page, expect, project, open, note }) {
         await open(`/my-tasks?project=${encodeURIComponent(project)}`);
-        await expect(page.getByRole("heading", { level: 1, name: "我的任务" })).toBeVisible();
+        // 我的任务页正常态没有 h1=「我的任务」：h1 是问候语（MyTasks.jsx:496 greeting()），PageHeader title="我的任务" 只在取数失败分支（:597）。
+        await expect(page.getByRole("heading", { level: 1 })).toContainText(/早上好|下午好|晚上好|夜深了/);
         await expect(page.getByRole("status", { name: "定位" })).toContainText(`只看 ${project}`);
         const go = page.locator("main a.btn", { hasText: "去处理" });
         if (!(await go.count())) return note(`${project} 当前没有“去处理”卡，跳转未验`);
@@ -44,21 +45,37 @@ export const CASES = {
         await expect(page.getByRole("navigation", { name: "项目导航" })).toBeVisible();
         // 首页（Overview）无“状态”行（状态行在分段驾驶舱页 CockpitDesk），按首页实有区块断言：② 当前节点、① 进度
         await expect(page.getByRole("region", { name: "当前节点" })).toBeVisible();
-        await expect(page.getByRole("region", { name: "进度" })).toBeVisible();
+        await expect(page.getByRole("region", { name: "进度", exact: true })).toBeVisible();
+        // #1724 判定（note-outsider.md）：OUTSIDER 账号 roles=[] 是「无角色」（403），不是「业务角色但非项目成员」（404，红线 6）。
+        //   非成员 404 改用业务角色但非该项目的成员账号（CONSULTANT→CONSULTANT_NONMEMBER_PROJECT）验证；无角色账号仍验 403 文案。
         const other = await as("OUTSIDER");
-        if (!other) return note("未配置 TEST_ACCOUNT_OUTSIDER_*，非成员一半未验");
-        const r = await other.request.get(`/api/projects/${encodeURIComponent(project)}`);
-        expect(r.status(), "非成员取项目接口应 404").toBe(404);
-        await other.goto(`/project/${encodeURIComponent(project)}`);
-        await expect(other.getByLabel("项目不存在")).toBeVisible();
+        if (other) {
+          const r = await other.request.get(`/api/projects/${encodeURIComponent(project)}`);
+          expect(r.status(), "无角色账号取项目接口应 403").toBe(403);
+          await other.goto(`/project/${encodeURIComponent(project)}`);
+          await expect(other.getByText(/没有业务数据访问权限|没有权限执行此操作/)).toBeVisible();
+        } else { note("未配置 TEST_ACCOUNT_OUTSIDER_*，无角色账号一半未验"); }
+        const CONSULTANT_NONMEMBER = process.env.E2E_NONMEMBER_PROJECT || "GRID-B";
+        if (CONSULTANT_NONMEMBER && CONSULTANT_NONMEMBER !== project) {
+          const nm = await as("CONSULTANT");
+          if (!nm) return note("未配置 TEST_ACCOUNT_CONSULTANT_*，业务角色非成员一半未验");
+          const r2 = await nm.request.get(`/api/projects/${encodeURIComponent(CONSULTANT_NONMEMBER)}`);
+          expect(r2.status(), "业务角色非成员取项目接口应 404").toBe(404);
+          await nm.goto(`/project/${encodeURIComponent(CONSULTANT_NONMEMBER)}`);
+          await expect(nm.getByLabel("项目不存在")).toBeVisible();
+        } else { note("未配置 E2E_NONMEMBER_PROJECT，业务角色非成员一半未验"); }
       },
     },
     {
       id: "G9", title: "现场访谈 › 回收可达，三页签齐全", anchors: ["/project/:code/n2-back"],
       async run({ page, expect, project, open }) {
         await open(`/project/${encodeURIComponent(project)}/n2-back`);
-        await expect(page.getByRole("tablist", { name: "回收页签" })).toBeVisible();
-        await expect(page.getByRole("tab", { name: "访谈后待确认" })).toBeVisible();
+        // #1595 起 n2-back 等旧段并入「现场调研」；回收页签在「回收与汇总」子页签（CollectSummary.jsx:12）
+        await expect(page.getByRole("tablist", { name: "现场调研页签" })).toBeVisible();
+        await expect(page.getByRole("tablist", { name: "回收与汇总页签" })).toBeVisible();
+        for (const t of ["台账", "问卷汇总", "访谈汇总", "观察汇总", "追问清单"]) {
+          await expect(page.getByRole("tab", { name: t })).toBeVisible();
+        }
         await expect(page.getByRole("status", { name: "待上线" })).toHaveCount(0);
       },
     },
@@ -100,6 +117,7 @@ export const CASES = {
       async run({ page, expect, project, open }) {
         await open(`/project/${encodeURIComponent(project)}/p0-team`);
         await expect(page.getByRole("region", { name: "我方团队" })).toBeVisible();
+        await page.getByRole("tablist", { name: "团队页签" }).getByRole("tab", { name: "客户接口人（通讯录）" }).click();
         await expect(page.getByRole("region", { name: "客户接口人" })).toBeVisible();
       },
     },

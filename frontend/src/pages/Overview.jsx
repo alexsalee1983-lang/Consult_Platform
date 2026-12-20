@@ -5,6 +5,7 @@ import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import DeliveryBrief from "../components/DeliveryBrief.jsx";
+import GateCard from "../components/GateCard.jsx";
 import { delivName } from "../delivNames.js";
 import Drawer from "../components/Drawer.jsx";
 import { precheckText, tradeoffText } from "../kbWritable.js";
@@ -232,6 +233,8 @@ export default function Overview({ code, focus }) {
           </div>
         )}
       </section>
+
+      <GateCard code={p.code} />{/* issue 1801：关口卡“看条件 / 放行 / 登记变更”只给入口（附录 C，负责人 12-20 选 A） */}
 
       <section className="pnl pad mt8" aria-label="项目健康">
         <div className="row g8"><b>③ 项目健康</b><span className="f1" />
