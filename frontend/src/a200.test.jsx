@@ -125,7 +125,8 @@ test("用户与权限：批量停用只对已勾选且仍启用的账号逐个�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(action.mock.calls.map((c) => c.join(":"))).toEqual(["vx_a:disable", "vx_c:disable"]);   // vx_b 本来已停用
-  expect(el.querySelector('[aria-label="批量操作"]').textContent).toContain("已停用 1 项，1 项未成功：vx_c（网络中断）");
+  expect(el.querySelector('[aria-label="批量操作"]').textContent).toContain("停用：成功 1 · 失败 1");
+  expect(el.querySelector('[aria-label="失败明细"]').textContent).toContain("vx_c（网络中断）");   // issue 1762：失败点“查看”展开
   await act(async () => { change(el.querySelector('[aria-label="按状态筛选"]'), "disabled"); });
   expect(where()).toContain("status=disabled");
 });
