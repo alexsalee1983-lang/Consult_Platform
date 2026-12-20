@@ -2,7 +2,7 @@ import { mmdd } from "../fmt.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import Icon from "../components/Icon.jsx";
@@ -664,7 +664,7 @@ export default function MyTasks() {
             : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}
-      <TodaySessions project={project || ""} />
+      {hasBusinessRole(user) && <TodaySessions project={project || ""} />}{/* #1724 走查：sysadmin 无业务角色时不拉取今日场次（该接口要求业务角色；本页对 sysadmin 只显示系统例外卡） */}
       <section className="pnl todo" aria-label="待办">
         <div className="hd"><h2>待办</h2>
           <div className="u-seg" role="group" aria-label="项目 / 知识">
