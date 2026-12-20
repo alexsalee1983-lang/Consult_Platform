@@ -55,8 +55,10 @@ export function claimStep(user, now = Date.now(), dir = CLAIM_DIR, from = 0) {
 }
 
 // 领到的步最早何时能提交：后端当前步到 step - LEAD 才收
+export const LATE_MS = 8000; // 再领一步再等 8 秒：登录提交可能晚于领步，+2 会落到后端 ±1 窗外（实测 bad_totp）
+
 export function usableAt(step) {
-  return (step - LEAD) * STEP_MS;
+  return (step - LEAD) * STEP_MS + LATE_MS;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,8 +85,12 @@ export async function login(page, acct, expect) {
     await page.getByLabel(/动态码/).fill(code);
     await page.getByRole("button", { name: "登录" }).click();
     if (attempt >= MAX_ATTEMPTS || !acct.secret) break;
-    const left = await page.waitForURL((u) => !/^\/login/.test(u.pathname), { timeout: 10000 }).then(() => true, () => false);
-    if (left || !(await page.getByRole("alert").count())) break;
+    // 先等页面稳定（任一网络请求/URL 变化后），避免页面关闭或导航竞态下 count() 抛错把整条用例拖到超时
+    const left = await page.waitForURL((u) => !/^\/login/.test(u.pathname), { timeout: 10000 })
+      .then(() => true, () => false);
+    if (left) break;
+    const alerted = await page.getByRole("alert").count().catch(() => 0);
+    if (!alerted) break;
   }
   await expect(page).not.toHaveURL(/\/login/);
 }
