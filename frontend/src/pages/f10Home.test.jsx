@@ -85,3 +85,55 @@ test("AC-home-12 自检断言 6：标准深度会议轴没有“月度例会”�
   c = await render(<Overview code="BANK-A" />);
   expect(names()).toContain("月度例会");
 });
+
+// issue 1801（负责人 12-20 选 A）：驾驶舱关口卡只给入口——看条件弹框只读，放行跳节点页、登记变更跳交付管理 › 变更
+const GATE0 = { released: null, allowed_actions: ["release"], checks: [
+  { key: "gaps", label: "缺口都有去向", met: true, detail: "3 / 3" },
+  { key: "ready", label: "知识准备度无红格", met: false, detail: "1 个红格", to: "p0-kb", to_label: "去预检" }] };
+const GATES = (pm) => ({ gates: [{ id: "1", name: "关口 ①", title: "确认单与授权书签回", meeting: "n1-meet", released: null,
+  checks: [{ key: "ack", label: "确认单签回", met: true, detail: "已签回" }] }], allowed_actions: pm ? ["edit_map"] : [] });
+const gateStub = (g0, pm) => {
+  stub.project = async () => PROJECT;
+  stub.health = async () => ({});
+  stub.gate0 = async () => g0;
+  stub.gates = async () => GATES(pm);
+};
+
+test("AC-home-09 动作“看条件”：当前关口有 1 项条件未满足——弹框逐项列条件，缺项带链接，弹框里不给放行按钮", async () => {
+  gateStub(GATE0, false);
+  const c = await render(<Overview code="BANK-A" />);
+  const card = c.querySelector('section[aria-label="关口卡"]');
+  expect(card.textContent).toContain("关口 0");
+  expect(card.textContent).toContain("未满足 1 项");
+  const look = [...card.querySelectorAll("button")].find((b) => b.textContent === "看条件");
+  await act(async () => { look.click(); });
+  const box = document.querySelector('section[aria-label="关口 0 · 立项内部放行"]');
+  expect([...box.querySelectorAll("[data-check]")].map((x) => x.dataset.met)).toEqual(["1", "0"]);
+  expect(box.querySelector('a[href="/project/BANK-A/p0-kb"]').textContent).toContain("去预检");
+  expect([...box.querySelectorAll("button")].some((b) => b.textContent === "放行")).toBe(false);
+  // 非项目经理：卡上没有放行、登记变更
+  expect(card.textContent).not.toContain("登记变更");
+  expect([...card.querySelectorAll("button")].some((b) => b.textContent === "放行")).toBe(false);
+});
+
+test("AC-home-10 动作“放行”：项目经理——条件未满足时置灰并列缺项；全满足时跳对应节点页放行（带回跳）", async () => {
+  gateStub(GATE0, true);
+  let c = await render(<Overview code="BANK-A" />);
+  let card = c.querySelector('section[aria-label="关口卡"]');
+  const btn = [...card.querySelectorAll("button")].find((b) => b.textContent === "放行");
+  expect(btn.disabled).toBe(true);
+  expect(card.querySelector('[aria-label="放行缺项"]').textContent).toContain("知识准备度无红格");
+  act(() => root.unmount()); el.remove();
+  gateStub({ ...GATE0, released: { by: "经理甲", at: "2026-12-01T02:00:00Z" } }, true);   // 关口 0 已放行 → 当前是关口 ①，全满足
+  c = await render(<Overview code="BANK-A" />);
+  card = c.querySelector('section[aria-label="关口卡"]');
+  expect(card.textContent).toContain("关口 ①");
+  expect(card.querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toContain("放行");
+});
+
+test("AC-home-11 动作“登记变更”：项目经理——跳交付管理 › 变更（带回跳），变更弹框与需更新、补签在变更页办", async () => {
+  gateStub(GATE0, true);
+  const c = await render(<Overview code="BANK-A" />);
+  const a = c.querySelector('section[aria-label="关口卡"] a[href="/project/BANK-A/change"]');
+  expect(a.textContent).toContain("登记变更");
+});
