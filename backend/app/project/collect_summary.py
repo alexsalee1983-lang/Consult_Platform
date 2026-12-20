@@ -4,10 +4,12 @@
    - 资料 = 资料台账（materials.ledger）全部行，未提供 / 被拦截退回之外都算回收（替代、不适用、已收未传、已入库）；
    - 问卷 = 自评包（未作废的），已导入或该角色在该调研包下已有答案（陪填）算回收；
    - 访谈记录 = 访谈场次，观察记录 = 观察 + 技术验证场次（不含已取消），已收尾（要点待确认 / 已确认）算回收。
-2. 累积到货曲线按日：与上面同一口径（资料取台账行状态与回执更新时间，问卷取导入时间，场次取收尾时间）。
+2. 累积到货曲线按日：与上面同一口径（资料取台账行状态与回执更新时间，问卷取导入时间，场次取收尾时间）；
+   回收页签顶部另给资料台账的计划 / 实际 / 逾期三线（arrival，按提供部门各一份，#1647）。
 3. 回收完成关口六条（总成 v3.5 5.3 / 5.15.4），各自给满足与否和差什么：
    资料收齐（必需项剩余标“替代 / 不适用”即视为处置）；问卷全部回收或已陪填；场次记录全部同步（已收尾且要点无待确认）；
    追问清单无未闭合（可标放弃 / 转后补）；无未处置的“有冲突”检查点；取证覆盖率（research.gate_missing）。
+   每条带 go（未满足时“去处理 →”的页签，#1647）。
 4. 问卷规则追问（refresh_survey_asks，《调研与数据同步优化方案》3.5 五类中的四类程序规则；
    “与资料不一致”由调研访谈 Agent 判，不在本模块）：自评低（成熟度 ≤ 1）、高分无证据（≥ 4 且该检查点无资料类答案）、
    部门间矛盾（同题不同受访角色相差 ≥ 2）、不清楚 / 未答（自评包里答“不清楚”或没答）。
@@ -113,10 +115,46 @@ def _curve(events: dict[str, list[date | None]], today: date) -> list[dict[str, 
     return out
 
 
+def _arrival_rows(db: Session, project: Project, today: date) -> list[dict[str, Any]]:
+    """资料台账逐项：提供部门、约定日期、到货日、是否逾期（与四环“资料”同一口径）。"""
+    recs = {r.item_code: r for r in db.scalars(select(MaterialReceipt).where(MaterialReceipt.project_id == project.id))}
+    out = []
+    for x in materials.ledger(db, project, today)["items"]:
+        r = recs.get(x["code"])
+        got = None if x["status"] in materials.CHASE_OPEN else (_day(r.updated_at) if r is not None else None) or today
+        out.append({"dept": x["provider"], "due": date.fromisoformat(x["due_on"]) if x["due_on"] else None,
+                    "got": got, "overdue": x["overdue"]})
+    return out
+
+
+def _cum(ds: list[date]) -> list[dict[str, Any]]:
+    run, out = 0, []
+    for d in sorted(set(ds)):
+        run += ds.count(d)
+        out.append({"day": d.isoformat(), "n": run})
+    return out
+
+
+def arrival(rows: list[dict[str, Any]], today: date) -> dict[str, Any]:
+    """累积到货曲线（演示 v10 p59-onsite 回收页签）：计划 = 按约定日期累计应到，实际 = 按到货日累计，逾期 = 约定已过仍未到；
+    全部与按提供部门各一份，前端按部门筛选只换数据不重算（2.12 唯一数据源）。纯函数。"""
+    def one(rs: list[dict[str, Any]]) -> dict[str, Any]:
+        return {"total": len(rs), "got": sum(1 for r in rs if r["got"]), "overdue": sum(1 for r in rs if r["overdue"]),
+                "plan": _cum([r["due"] for r in rs if r["due"]]), "actual": _cum([r["got"] for r in rs if r["got"]])}
+    depts = list(dict.fromkeys(r["dept"] for r in rows if r["dept"]))
+    return {"today": today.isoformat(), "depts": depts, "all": one(rows),
+            "by_dept": {d: one([r for r in rows if r["dept"] == d]) for d in depts}}
+
+
 # ---- 关口六条 ----
 
+# 每条未满足时“去处理 →”的去处（相对 /project/<code>/）
+GO = {"materials": "n2-run?tab=collect&v=ledger", "survey": "n2-prep?tab=survey", "sessions": "n2-run?tab=sess",
+      "asks": "n2-run?tab=collect&v=asks", "conflicts": "n2-run?tab=ov", "coverage": "n2-run?tab=ov"}
+
+
 def _cond(key: str, label: str, missing: list[str]) -> dict[str, Any]:
-    return {"key": key, "label": label, "ok": not missing, "missing": missing}
+    return {"key": key, "label": label, "ok": not missing, "missing": missing, "go": GO[key]}
 
 
 def gate(db: Session, project: Project, survey_missing: list[str] | None = None) -> list[dict[str, Any]]:
@@ -153,6 +191,7 @@ def summary(db: Session, project: Project, today: date | None = None) -> dict[st
     return {"rings": [_ring("materials", mt, mg), _ring("survey", st, sg), _ring("interview", it, ig),
                       _ring("observe", ot, og)],
             "curve": _curve({"materials": mg, "survey": sg, "interview": ig, "observe": og}, today),
+            "arrival": arrival(_arrival_rows(db, project, today), today),
             "gate": {"name": "回收完成", "ok": all(c["ok"] for c in conds), "conditions": conds},
             "asks": [a for a in asks if a["status"] == "open"],
             "asks_closed": sum(a["status"] in ("closed", "dropped") for a in asks)}

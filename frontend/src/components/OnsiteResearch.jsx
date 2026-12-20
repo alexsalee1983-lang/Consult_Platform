@@ -10,9 +10,10 @@ import { setOnDuty } from "../quiet.js";
 import { CoFillEntry } from "./CoFill.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
+import { SampleEntry } from "./SampleView.jsx";
 import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
 import { CARD_KEYS, CELL_LOOK, KIND_BADGE, NOTE_TAGS, ROW_TONE, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
-  hotkeyTag, pointSessionHref, segmentsOf } from "../research.js";
+  hotkeyTag, pointSessionHref, SAMPLE_MATRIX, segmentsOf } from "../research.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -121,10 +122,20 @@ function CellDrawer({ code, cell, asks, onClose, onChange }) {
 export function EvidenceMatrix({ code }) {
   const [d, err, load] = useLoad(() => api.research.matrix(code), [code]);
   const [asks, , loadAsks] = useLoad(() => api.research.asks(code).then((r) => r.asks), [code]);
-  const [filter, setFilter] = useState(""), [open, setOpen] = useState(false), [fold, setFold] = useState({}), [cell, setCell] = useState(null);
   if (err) return <LoadFail what="取证矩阵" onRetry={load} />;
   if (!d) return <Loading what="取证矩阵" />;
-  if (!d.rows.length) return <EmptyState title="还没有检查点进入取证矩阵">先在 调研准备 定好调研范围，开第一场访谈或收回问卷后这里按检查点 × 来源出格子。</EmptyState>;
+  // 附录 F.2 空态：一句“这页做什么”+ 第一步 + 看示例（BANK-A，只读静态数据，不调后端、不进计数）
+  if (!d.rows.length) return (
+    <EmptyState title="还没有检查点进入取证矩阵"
+      action={<div className="row"><RelLink to={`${base(code)}/n2-prep`}>去调研准备 →</RelLink>
+        <SampleEntry what="取证矩阵"><MatrixView d={SAMPLE_MATRIX} readOnly /></SampleEntry></div>}>
+      这页按检查点 × 来源看取证进度。先在 调研准备 定好调研范围，开第一场访谈或收回问卷后这里按检查点 × 来源出格子。</EmptyState>);
+  return <MatrixView d={d} code={code} asks={asks} onChange={() => { load(); loadAsks(); }} />;
+}
+
+// readOnly：示例用，格子不开抽屉、不改任何数据
+function MatrixView({ d, code, asks, onChange, readOnly = false }) {
+  const [filter, setFilter] = useState(""), [open, setOpen] = useState(false), [fold, setFold] = useState({}), [cell, setCell] = useState(null);
   const v = collapseInterview(d.columns, d.rows, open);
   const rows = filterRows(v.rows, filter);
   const groups = [];
@@ -160,7 +171,7 @@ export function EvidenceMatrix({ code }) {
                         {c.folded
                           ? <button type="button" className="btn-plain" title="展开访谈各部门" onClick={() => setOpen(true)}><CellGlyph state={c.state} pending={c.pending} /></button>
                           : <button type="button" className="btn-plain" title={`${r.checkpoint} × ${name(c.source)}：${CELL_LOOK[c.state]?.name}`}
-                            onClick={() => setCell({ ...c, checkpoint: r.checkpoint, name: name(c.source) })}>
+                            onClick={() => { if (!readOnly) setCell({ ...c, checkpoint: r.checkpoint, name: name(c.source) }); }}>
                             <CellGlyph state={c.state} pending={c.pending} manual={c.manual} /></button>}
                       </td>))}
                     <td><StatusChip tone={ROW_TONE[r.state]}>{r.state_name}</StatusChip></td>
@@ -171,7 +182,7 @@ export function EvidenceMatrix({ code }) {
         </div>
       )}
       <div className="row mt8 sub" aria-label="图例">{Object.keys(CELL_LOOK).map((k) => <span key={k} className="row"><CellGlyph state={k} size={12} />{CELL_LOOK[k].name}</span>)}<span>虚线框 = 含待确认要点（关口只算已确认）</span></div>
-      {cell && <CellDrawer code={code} cell={cell} asks={asks} onClose={() => setCell(null)} onChange={() => { load(); loadAsks(); }} />}
+      {cell && <CellDrawer code={code} cell={cell} asks={asks} onClose={() => setCell(null)} onChange={onChange} />}
     </section>
   );
 }

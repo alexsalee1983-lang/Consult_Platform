@@ -7,6 +7,7 @@
 // issue 1529：“信息源地图”视图（五条同步规则、13 类主数据、干系人部门与停用）；改字段值前先看影响（有影响才要再点确认）。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { offerUndo } from "../undo.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import { RelLink, StatusChip } from "../components/kit.jsx";
 import { Legend } from "../components/charts.jsx";
@@ -102,8 +103,12 @@ function FieldCard({ code, f, cls, locked, onSaved }) {
   const save = async (body) => {
     setBusy(true); setMsg("");
     try {
-      await api.saveFact(code, f.key, body, f.revision);
+      const r = await api.saveFact(code, f.key, body, f.revision);
       onSaved();
+      const old = f.value || "";
+      if ("value" in body && body.value !== old && r?.revision != null) {   // issue 1731：格子改动 10 秒可撤销（改回原值，仍带修订号）
+        offerUndo({ text: `已保存“${f.label}”`, undo: async () => { await api.saveFact(code, f.key, { value: old }, r.revision); onSaved(); } });
+      }
       return true;
     } catch (e) {
       setMsg(e.status === 409 ? "这一项已被别人改过，已刷新为最新值" : (e.detail?.summary || e.message || "没有保存"));

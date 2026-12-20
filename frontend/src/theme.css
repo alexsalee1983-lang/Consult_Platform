@@ -985,8 +985,16 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .ch-pair > * { min-width: 0; }
 .ch-pair.c-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 @media (max-width: 900px) { .ch-pair, .ch-pair.c-3-2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* issue 1731（总成 v3.5 附录 F.4）：底部 10 秒撤销条、保存冲突条 */
+.undo-bar { position: fixed; left: 50%; bottom: var(--sp-5); transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border: 1px solid var(--ln2); border-radius: var(--r-pill); background: var(--s2); color: var(--tx); box-shadow: var(--sh-2); }
+.conflict-bar { margin-bottom: var(--sp-2); border: 1px solid var(--amber-l); background: var(--amber-d); }
 /* 六期 F.6（issue 1732）：通知提示条（勿扰时不弹）与账户区勿扰时段 */
 .ntf-t { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; white-space: nowrap; padding: 6px var(--sp-2); border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); font: inherit; font-size: var(--fs-5); cursor: pointer; box-shadow: 0 8px 20px var(--shadow); }
 .ntf-t:hover { background: var(--s3); }
 .acct-quiet { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) 10px; align-items: center; padding: var(--sp-1) 10px 6px; }
 .acct-quiet input[type="time"] { font: inherit; padding: 2px var(--sp-1); border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); }
+
+/* issue 1741：只读示例（附录 F.2 “看示例（BANK-A）”）——水印压在示例内容上，不挡点击 */
+.sample-box { position: relative; display: flex; flex-direction: column; gap: var(--sp-2); }
+.sample-mark { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-18deg); font-size: var(--fs-d1); font-weight: var(--fw-b); letter-spacing: .4em; color: var(--ln2); opacity: .5; pointer-events: none; user-select: none; z-index: 1; }
