@@ -818,6 +818,22 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], bool]], frameworks
     return out, seen
 
 
+GAP_STATUS = {"blocked": "不能写", "weak": "勉强"}
+
+
+def gap_status(g: Mapping[str, Any] | None) -> dict[str, Any]:
+    """一个缺口的状态与原因（总成 6.0 第 4 条“一个缺口一个源”）：缺口与补齐、项目全景准备度卡等各页都只读这一处。
+    状态：影响章节里有不能写的 → 不能写，否则勉强（缺口只来自非可用槽位，不会是可写）；原因只用四类（没有 / 过时 / 不可信 / 找不到）。
+    待认可（6.0 第 3 条 D2）：实践层、勉强、原因只有“不可信”——已发布待专家认可，进后补清单、不算阻塞。对不上对账的给空。"""
+    if not g:
+        return {"status": "", "status_label": "", "reasons": [], "reason_label": "", "endorse_pending": False}
+    status = "blocked" if g.get("red") else "weak"
+    reasons = [x for x in REASONS if x in (g.get("reasons") or ())]
+    pending = g.get("layer") == "实践" and status == "weak" and reasons == ["untrusted"]
+    return {"status": status, "status_label": GAP_STATUS[status], "reasons": reasons,
+            "reason_label": "、".join(REASONS[x] for x in reasons), "endorse_pending": pending}
+
+
 def _gap_runs(eng: Engine) -> list[tuple[str, dict[str, Any], bool]]:
     """全局补齐：每个产品在 reconcile.contexts 加默认组合的每个 行业 × 地域 上对账；默认组合为主，其余乘兜底。"""
     combo = default_combo(eng.rules)

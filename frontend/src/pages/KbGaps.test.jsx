@@ -62,7 +62,8 @@ test("顶部四数、流向、虚线预计与卡在人身上清单", async () =>
   expect(t).toContain("离解锁还差 1 项");
   expect(t).toContain("补完解锁 2 章");
   expect(t).toContain("9 天 逾期");
-  expect(c.querySelector('[aria-label="卡在人身上"] a')).toBeNull();    // 工作项1150 D25：不再跳我的任务，清单内处理
+  expect([...c.querySelectorAll('[aria-label="卡在人身上"] a')].map((x) => x.getAttribute("href")).filter((h) => h.startsWith("/tasks")))
+    .toEqual([]);    // 工作项1150 D25：不再跳我的任务，清单内处理（依据层“去补”到来源与采集，#1790 AC-gap-03）
   expect(board).toHaveBeenCalledWith({});                       // 默认全部产品
   expect(c.querySelector('select[aria-label="产品"]').value).toBe("");
   expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]/);

@@ -76,7 +76,8 @@ def _gap_rows(db: Session, gaps: list[dict[str, Any]], ref: str) -> list[dict[st
                     "route": r.route if r is not None else "",
                     "route_label": gap_plan.ROUTES.get(r.route, "") if r is not None else "",
                     "plan": r.plan if r is not None else "",
-                    "need_by": r.need_by.isoformat() if r is not None and r.need_by else None})
+                    "need_by": r.need_by.isoformat() if r is not None and r.need_by else None,
+                    **reconcile.gap_status(g)})          # AC-gap-02：状态与原因同缺口与补齐一处取
     return out
 
 

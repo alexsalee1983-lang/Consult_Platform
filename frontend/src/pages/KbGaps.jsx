@@ -8,7 +8,8 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { BatchBar, confirmBig, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import PoolEntry from "../components/PoolEntry.jsx";
 import { bjDay } from "../localDate.js";
-import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS } from "../kbGapCopy.js";
+import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS, gapStatusText } from "../kbGapCopy.js";
+import RelLink from "../components/RelLink.jsx";
 import KbPending from "../components/KbPending.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
@@ -255,8 +256,13 @@ function BatchPeople({ ids, busy, act }) {
   );
 }
 
+// #1790 AC-gap-03（总成 6.0“去补按缺口类型分流”、走查 C3）：依据层缺口去 知识运营 › 来源与采集 该来源那一行（页顶回跳由 RelLink 带）
+export function sourcesLink(r) {
+  return `/kb/sources?${new URLSearchParams({ ...(r.source ? { src: r.source } : {}), gap: String(r.id) })}`;
+}
+
 // 六期 A200：知识管理员可勾选多条“来源确认”一次确认或不采纳（接口本来就收多条）；#1689 萃取题、征集卡可批量转派 / 退回
-function GapRows({ rows, onDone, admin }) {
+function GapRows({ rows, onDone, admin, label = "卡在人身上" }) {
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -300,7 +306,7 @@ function GapRows({ rows, onDone, admin }) {
       </BatchBar>
     )}
     <div className="tbl-wrap">
-      <table className="tbl" aria-label="卡在人身上">
+      <table className="tbl" aria-label={label}>
         <thead><tr>{batch && <th className="pick"><PickAll sel={sel} label="全选可批量处理的" /></th>}<th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -308,13 +314,13 @@ function GapRows({ rows, onDone, admin }) {
               <tr>
                 {batch && <td className="pick">{pickable(r) && <PickOne sel={sel} k={r.id} label={`选择缺口 ${r.id}`} />}</td>}
                 <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
-                <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
+                <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}{gapStatusText(r) && <span className="sub" data-testid="gap-status"> · {gapStatusText(r)}</span>}</td>
                 <td><span className="u-chip c-a">{r.fix}</span></td>
                 <td>{r.who}</td>
                 <td className={r.waited_days >= 7 ? "tx-r" : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
                 <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
                 <td>{unlockText(r)}</td>
-                <td><button type="button" className="u-btn sm" aria-expanded={open === r.id}
+                <td>{r.layer === "依据" && <><RelLink to={sourcesLink(r)}>去补</RelLink>{" "}</>}<button type="button" className="u-btn sm" aria-expanded={open === r.id}
                   onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "收起" : "去处理"}</button></td>
               </tr>
               {open === r.id && <GapAct r={r} span={batch ? 9 : 8} onDone={() => { setOpen(null); onDone(); }} />}
@@ -512,7 +518,8 @@ export default function KbGaps() {
   const cell = params.get("cell");
   const focus = Number(params.get("gap")) || 0;   // 总成 6.8 A1：准备度卡“去补齐”带 ?gap=编号 只看那一条
   const all = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
-  const rows = focus ? all.filter((r) => r.id === focus) : all;
+  const pending = d && !kind ? d.pending_rows || [] : [];   // AC-gap-04：待认可单列，不算卡在人身上
+  const rows = focus ? [...all, ...pending].filter((r) => r.id === focus) : all;
   const title = focus ? `缺口 #${focus}` : cell ? `${cell.replace(":", " × ")} 未关闭、卡在人身上的 ${rows.length} 个`
     : kind === "rev" ? `知识审批 ${rows.length} 个` : `${mine ? "与我相关、" : ""}卡在人身上的 ${rows.length} 个`;
 
@@ -567,6 +574,12 @@ export default function KbGaps() {
               <>
                 <div className="my8"><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
                 <GapRows rows={rows} admin={isKnowledgeAdmin(user)} onDone={() => setN((x) => x + 1)} />
+                {!focus && pending.length > 0 && (
+                  <>
+                    <div className="my8"><b>待认可（后补清单，不阻塞）{pending.length} 个</b> <span className="sub">— 已发布、计勉强，不挡写稿；专家认可后转可写，不算卡在人身上</span></div>
+                    <GapRows rows={pending} label="待认可（后补清单，不阻塞）" onDone={() => setN((x) => x + 1)} />
+                  </>
+                )}
                 {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理</div>}
               </>
             )}
