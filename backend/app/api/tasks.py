@@ -85,6 +85,8 @@ class TaskOut(BaseModel):
     part: int = 0              # 六期 F2（F31）：超 15 分钟的聚合卡拆份，第几份
     due: str = ""               # 六期 A247（总成 2.10）：截止日 ISO，“待你处理”卡片显示；无则空
     items: list[OverdueRow] = []  # #1234 K2：超期汇总卡卡内明细（事项、派给、已等天数）
+    proxy_for: str = ""        # 六期 #1767（F.7）：代理卡代谁（用户名），去办时请求带 X-Proxy-For；本人卡为空
+    proxy_label: str = ""      # 卡上标“代 〈某人〉”
 
 
 class KindOut(BaseModel):
@@ -165,7 +167,8 @@ def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: in
                      card=[] if brief else [CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
                      refs=list(t.refs) or [t.ref_id],
                      overdue=t.overdue_on(today), part=t.part, due=t.due.isoformat() if t.due else "",
-                     items=[] if brief else [OverdueRow(**x) for x in t.items]) for t in page]
+                     items=[] if brief else [OverdueRow(**x) for x in t.items], proxy_for=t.proxy_for,
+                     proxy_label=f"代 {t.proxy_name}" if t.proxy_for else "") for t in page]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
