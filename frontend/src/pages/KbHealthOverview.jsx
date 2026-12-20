@@ -307,6 +307,7 @@ export default function KbHealthOverview({ fill = false }) {
   const qKey = JSON.stringify(q);
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
+  const [reload, setReload] = useState(0);   // issue 1835 AC-health-03：对账接口出错可重试
   const [cell, setCell] = useState(null);
   const [trial, setTrial] = useState(null);
   const [gaps, setGaps] = useState(null);
@@ -325,7 +326,7 @@ export default function KbHealthOverview({ fill = false }) {
   }, [fill, retry]);
   useEffect(() => {
     api.kbHealthOverview(JSON.parse(qKey)).then(setD).catch(setError);
-  }, [qKey]);
+  }, [qKey, reload]);
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
@@ -339,7 +340,7 @@ export default function KbHealthOverview({ fill = false }) {
     setParams(next, { replace: true });
   }, [params, setParams]);
 
-  if (!d) return <Loading error={error} />;
+  if (!d) return <Loading error={error} what={error ? "健康总览" : ""} onRetry={() => { setError(null); setReload((n) => n + 1); }} />;
   const domName = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
   const undefinedCells = d.cells.reduce((n, r) => n + d.domains.filter((x) => cellState(r.domains[x.key]) === "undefined").length, 0);
   const a = d.applied || {};

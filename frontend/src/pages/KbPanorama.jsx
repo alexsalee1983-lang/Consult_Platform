@@ -410,6 +410,7 @@ export default function KbPanorama() {
   const setRegion = (v) => setP({ region: v }, true);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [reload, setReload] = useState(0);   // issue 1835 AC-kpano-03：主接口出错可重试
   const [domain, setDomain] = useState(null);
   const [control, setControl] = useState(null);
   const [q, setQ] = useState("");
@@ -419,7 +420,7 @@ export default function KbPanorama() {
   const qs = panoramaQuery(query);
 
   const productPage = view === "product" && product && params.get("page") === "product";   // #1751 产品页（总成 6.6）
-  useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage]);
+  useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage, reload]);
   useEffect(() => {
     setDomain(null);
     if (dkey) api.kbPanoramaDomain(dkey, qs).then(setDomain).catch(setError);
@@ -444,7 +445,8 @@ export default function KbPanorama() {
       <KbPending page="panorama" />
     </>
   );
-  if (!data) return <>{head}<Loading error={error} inline /></>;
+  const retry = () => { setError(null); setReload((n) => n + 1); };
+  if (!data) return <>{head}<Loading error={error} inline what={error ? "知识全景" : ""} onRetry={retry} /></>;
   const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
