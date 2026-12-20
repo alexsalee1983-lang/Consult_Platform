@@ -18,7 +18,7 @@ from ..core.permissions import PROJECT_LEAD, require_business, roles_of
 from ..models import User
 from ..kb import sign_calibration
 from ..project import card_model, practice
-from ..services import automation_ledger, indicators, indicators_v4, quality_incidents, quarter_review
+from ..services import automation_ledger, indicators, indicators_v4, quality_incidents, quarter_review, success_metrics
 
 router = APIRouter(prefix="/api", tags=["indicators"], dependencies=[Depends(require_business)])
 
@@ -30,6 +30,7 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
         raise HTTPException(403, "指标看板只给业务负责人")
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
+    speed, success = success_metrics.blocks(db, start, end)
     return {"days": days, **indicators.compute(db, start, end), "v4": indicators_v4.summary(db, start, end),  # 四期 F2③
             "quality_incidents": quality_incidents.summary(db, end),   # 四期 F3：质量事件只出计数
             "automation": {**automation_ledger.acceptance(db, start, end),     # 四期 F5：三条验收与自适应抽检
@@ -43,7 +44,8 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
             "prev_qualified": indicators.qualified_count(db, start - (end - start), start),
             "ledger": {k: v for k, v in automation_ledger.ledger(db, start, end).items() if k != "entries"},
             # 六期 A251：“速度”块，交互慢于 100ms 的次数（自进程启动起，按页面路由模板，不随时间窗）
-            "speed": speed_summary()}
+            # 六期 F.11（#1844）：速度块加每页主动作用时、Agent 建议采纳率、返工；另出 v3.5 成功指标块（只按产品聚合）
+            "speed": {**speed_summary(), **speed}, "success": success}
 
 
 @router.get("/indicators/quarter")

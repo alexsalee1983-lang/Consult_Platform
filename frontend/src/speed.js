@@ -180,6 +180,23 @@ export function flushPerf() {
   try { sender(rows); } catch { /* 可忽略：埋点送不出不影响页面 */ }
 }
 
+// 六期 F.11（#1844）：送到 /api/client-perf/batch 前归一：动作只分 nav / main（进入到主动作完成）/ click，路由不合规的丢弃
+const ROUTE = /^\/[A-Za-z0-9/:_.-]*$/;
+export function perfRows(rows) {
+  return rows.filter((r) => ROUTE.test(r.page) && Number.isFinite(r.ms)).map((r) => ({
+    route: r.page, action: r.action === "navigate" ? "nav" : r.action === "main" ? "main" : "click",
+    ms: Math.min(600000, Math.max(0, Math.round(r.ms))) }));
+}
+
+// 定时（默认 60 秒）与离开页面时送一批；返回停止函数
+export function startPerfSender(send, everyMs = 60000) {
+  setPerfSender((rows) => { const out = perfRows(rows); if (out.length) send(out); });
+  const id = setInterval(flushPerf, everyMs);
+  const onHide = () => flushPerf();
+  globalThis.addEventListener?.("pagehide", onHide);
+  return () => { clearInterval(id); globalThis.removeEventListener?.("pagehide", onHide); setPerfSender(null); };
+}
+
 // 页面切换耗时：路由变化到下一帧绘制（有缓存或已预取时应 ≤100ms）
 export function usePageTiming(pathname) {
   useEffect(() => {

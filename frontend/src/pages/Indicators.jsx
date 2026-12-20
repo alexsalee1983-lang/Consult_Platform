@@ -383,6 +383,81 @@ export function AgentResults({ r }) {
   );
 }
 
+// 六期 F.11 续（#1844，总成 F.11 第 2、3 条）：v3.5 成功指标块——只按项目、产品聚合，不出个人排名；
+// 达标标绿、未达标标红，没有数据不判；判断数据开关（JUDGMENT_CAPTURE）关时对应格写“未开启采集”。口径见 backend/app/services/success_metrics.py
+const fmtS = (v, unit) => (v == null ? "—" : unit === "比例" ? pct(v) : `${v} ${unit}`);
+export function Success({ s }) {
+  return (
+    <section className="pnl pad ind-card" aria-label="v3.5 成功指标">
+      <div className="sb"><b>v3.5 成功指标</b>
+        <span className="sub">只按项目、产品聚合，不出个人排名{s.projects ? ` · ${s.projects} 个项目` : ""}</span></div>
+      <div className="ind-k8">
+        {s.metrics.map((m) => (
+          <div key={m.key} data-k={m.key} className="ind-mini"
+            data-tone={m.met === true ? "ok" : m.met === false ? "bad" : undefined}>
+            <span className="sub">{m.name}</span>
+            <b className="mono">{fmtS(m.value, m.unit)}</b>
+            <span className="sub">目标 {m.direction === "le" ? "≤" : m.target === 1 ? "" : "≥"}{fmtS(m.target, m.unit)}</span>
+            {m.note && <span className="sub">{m.note}</span>}
+            {m.by_product.map((r) => <span key={r.product} className="sub">{r.product} {fmtS(r.value, m.unit)}</span>)}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// 六期 A251 + F.11（#1844）：速度块——各页交互慢于阈值次数与“进入到主动作完成”平均用时（前端上报，自进程启动起）；
+// Agent 建议采纳率（采纳 / 改后采纳 / 不采纳）与返工（同一对象 7 天内再改或被退回）按时间窗。
+const ms = (v) => (v == null ? "—" : v >= 1000 ? `${Math.round(v / 100) / 10} 秒` : `${v} 毫秒`);
+export function Speed({ sp }) {
+  const pages = sp.pages || [];
+  const ad = sp.adoption || { rows: [] };
+  return (
+    <section className="pnl pad" aria-label="速度">
+      <div className="sb"><h2 className="h2">速度</h2>
+        <span className="sub">交互 {fmtNum(sp.total ?? 0)} 次 · 慢于 {sp.threshold_ms}ms {fmtNum(sp.slow ?? 0)} 次</span></div>
+      <div className="ind-top mt12">
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>页面</th><th>交互</th><th>慢于 {sp.threshold_ms}ms</th><th>主动作平均用时</th></tr></thead>
+            <tbody>
+              {pages.map((p) => (
+                <tr key={p.route}>
+                  <td className="mono">{p.route}</td>
+                  <td className="mono">{fmtNum(p.total)}</td>
+                  <td className={`mono${p.slow ? " tx-a" : ""}`}>{fmtNum(p.slow)}</td>
+                  <td className="mono">{ms(p.main_avg_ms)}</td>
+                </tr>
+              ))}
+              {!pages.length && <tr><td colSpan={4} className="sub">还没有上报</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="col g12">
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label="Agent 建议采纳率">
+              <thead><tr><th>Agent 建议</th><th>采纳</th><th>改后采纳</th><th>不采纳</th><th>采纳率</th></tr></thead>
+              <tbody>
+                {ad.rows.map((r) => (
+                  <tr key={r.kind}>
+                    <td>{r.label}</td><td className="mono">{r.adopted}</td><td className="mono">{r.edited}</td>
+                    <td className="mono">{r.rejected}</td><td className="mono">{pct(r.rate)}</td>
+                  </tr>
+                ))}
+                {!ad.rows.length && <tr><td colSpan={5} className="sub">{ad.note || "窗内暂无数据"}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="sub">
+            返工（{sp.rework?.days ?? 7} 天内）：{(sp.rework?.rows || []).map((r) => `${r.label} ${r.count} 次`).join(" · ") || "—"}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Indicators() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
@@ -426,7 +501,9 @@ export default function Indicators() {
           </div>
           <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
           <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
+          {data.success && <Success s={data.success} />}
           {data.agent_results && <AgentResults r={data.agent_results} />}
+          {data.speed && <Speed sp={data.speed} />}
           {na.length > 0 && (
             <div className="sub ind-na">
               暂无数据 {na.length} 项：{na.join(" · ")}

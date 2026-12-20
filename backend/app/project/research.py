@@ -655,8 +655,9 @@ def wrap_preview(db: Session, project: Project, m: Meeting) -> dict[str, Any]:
 
 
 def wrap_commit(db: Session, user: User, project: Project, m: Meeting, receivables: list[dict] | None = None,
-                unasked: list[dict] | None = None) -> dict[str, Any]:
-    """完成收尾：一个事务写应收、追问、口径、锁定、状态；要点整理入后台任务。receivables / unasked 不给按预览默认。"""
+                unasked: list[dict] | None = None, elapsed_ms: int | None = None) -> dict[str, Any]:
+    """完成收尾：一个事务写应收、追问、口径、锁定、状态；要点整理入后台任务。receivables / unasked 不给按预览默认。
+    elapsed_ms：前端从打开收尾一屏到点“完成收尾”的毫秒数，只进审计，供指标看板“收尾用时中位”（F.11，#1844）。"""
     if m.lead and m.lead != user.username:
         raise ResearchError(403, "只有本场主问能完成收尾")
     pv = wrap_preview(db, project, m)
@@ -704,7 +705,8 @@ def wrap_commit(db: Session, user: User, project: Project, m: Meeting, receivabl
     notes = _items(db, m, "note")
     audit.record(db, actor=user.username, action="research.wrap", result="ok", project_code=project.code,
                  session=m.id, receivables=n_recv, asks=n_ask, notes=len(notes),
-                 tags={k: sum(1 for i in notes if i.tag == k) for k in NOTE_TAGS})
+                 tags={k: sum(1 for i in notes if i.tag == k) for k in NOTE_TAGS},
+                 **({"elapsed_ms": int(elapsed_ms)} if elapsed_ms is not None else {}))
     return {"session": session_out(db, project, m), "receivables": n_recv, "asks": n_ask}
 
 
@@ -971,6 +973,9 @@ def confirm_all(db: Session, user: User, project: Project, session: int | None =
     # AC-p59-onsite-05：审计记要点编号与动作，不记文字（红线 4）
     audit.record(db, actor=user.username, action="research.point_all", result="ok", project_code=project.code,
                  points=done, act="confirm")
+    for p in rows:                                     # F.11（#1844）：全部认也是“认”，进要点“认且未改”占比
+        if p.code in done:
+            judgment.capture_point(db, project, "confirm", agent_made=bool(p.agent_made))
     _after_points(db, user, project, touched)
     return n
 

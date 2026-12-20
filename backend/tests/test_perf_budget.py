@@ -64,7 +64,7 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/kb/panorama", "lead", 200, 10, 10),
     ("/api/kb/health/overview", "lead", 300, 15, 15),
     ("/api/kb/gaps/board", "lead", 300, 15, 15),           # #1821：CI 实测 20ms，500 → 300ms
-    ("/api/indicators?days=30", "lead", 500, 10, 60),      # 目标 ≤40 条；#1652 产品代号一次取齐后 52 条（原 102 条）
+    ("/api/indicators?days=30", "lead", 500, 12, 60),      # 目标 ≤40 条；#1652 产品代号一次取齐后 52 条（原 102 条）；#1844 加 v3.5 成功指标与速度块后实测 10.5KB，10 → 12KB
 ]
 
 
