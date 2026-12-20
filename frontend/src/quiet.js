@@ -42,15 +42,19 @@ export function onDuty(now = new Date()) {
 
 export function isQuiet(now = new Date()) { return onDuty(now) || inQuiet(now, loadQuiet()); }
 
-// F.6 合并列：同项目、同类、同去处的卡合并为一条“新增 N 张”。去处按场次 / 关口 / 节点 / 文件区分，所以每场、每关口仍各一张。
+// F.6 合并列：同项目、同类、同去处的卡在 15 分钟窗口内合并为一条“新增 N 张”。去处按场次 / 关口 / 节点 / 文件区分，所以每场、每关口仍各一张。
+// ts 为卡产生时间（秒）；缺省（0）视为同一窗口。窗口从该组第一张卡起算。
+export const MERGE_WINDOW = 15 * 60;
 export function mergeNotes(items) {
   const groups = new Map();
   for (const x of items) {
     const k = `${x.project_code}\u0000${x.kind}\u0000${x.link}`;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(x);
+    const list = groups.get(k) || [];
+    const cur = list[list.length - 1];
+    if (cur && Math.abs((x.ts || 0) - (cur[0].ts || 0)) <= MERGE_WINDOW) cur.push(x); else list.push([x]);
+    groups.set(k, list);
   }
-  return [...groups.values()].map((g) => {
+  return [...groups.values()].flat().map((g) => {
     const keys = g.filter((x) => !x.read).map((x) => x.key);
     return { ...g[0], key: g[0].key, count: g.length, keys, read: !keys.length,
       title: g.length > 1 ? `新增 ${g.length} 张：${g[0].title} 等` : g[0].title };
