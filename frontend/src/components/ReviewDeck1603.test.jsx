@@ -30,7 +30,7 @@ vi.mock("../api.js", async (orig) => ({
     tradeoffs: async () => ({ directions: [] }),
     exportPrecheck: async () => ({ items: [], format: [] }),
     exportPlanReview: async () => {},
-    reviewDeck: async (code) => { calls.push(["deck", code]); return deck; },
+    reviewDeck: async (code) => { calls.push(["deck", code]); if (deck instanceof Error) { const e = deck; deck = DRAFT; throw e; } return deck; },
     reviewSlideEdit: async (code, key, body) => { calls.push(["edit", key, body]); return deck; },
     reviewSlideComment: async (code, key, text) => { calls.push(["comment", key, text]); return deck; },
     reviewSlideStale: async (code, key, action) => { calls.push(["stale", key, action]); return deck; },
@@ -111,4 +111,15 @@ test("需更新：标在目录和缩略上，可用上游或忽略", async () =>
   expect(calls).toContainEqual(["stale", "points", "ignore"]);
   await act(async () => { btn("用上游", el.querySelector('[role="group"][aria-label="需更新"]')).click(); });
   expect(calls).toContainEqual(["stale", "points", "use_source"]);
+});
+
+// issue 1811 AC-p59-plan-pack-03：评审 PPT 取数失败给“这部分没取到 · 重试”，重试后恢复（F.9 错误态）
+test("AC-p59-plan-pack-03 评审 PPT 取数失败：给重试，重试后出工作台", async () => {
+  deck = new Error("x");
+  await render();
+  const fail = el.querySelector('[role="alert"]');
+  expect(fail.textContent).toContain("评审 PPT：这部分没取到");
+  await act(async () => { btn("重试", fail).click(); });
+  for (let i = 0; i < 20 && !part("评审 PPT 工作台"); i++) await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+  expect(part("评审 PPT 工作台")).toBeTruthy();
 });

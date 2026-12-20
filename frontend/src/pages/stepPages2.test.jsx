@@ -23,6 +23,7 @@ vi.mock("../components/OnsiteResearch.jsx", () => ({
 }));
 const { ReportPage, OnsiteRunPage, parseSample } = await import("./StepPages2.jsx");
 const { arrivalLines, ledgerView } = await import("../components/CollectSummary.jsx");
+const { LOADING_TEXT } = await import("../components/common.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -300,9 +301,63 @@ test("issue 1687：转交其他部门只列别的在用部门，转交后刷新�
   expect(sent[0]).toEqual(["BANK-A", 7, "风险管理部", ""]);
   expect(box.querySelector('[role="status"]').textContent).toContain("已转交 风险管理部，生成追问 Z-08");
   expect(box.querySelector("li").textContent).toContain("Z-08");
-  await click([...box.querySelectorAll("button")].find((b) => b.textContent === "已闭合追问"));
+  await click([...box.querySelectorAll("button")].find((b) => b.textContent.startsWith("已闭合")));
   const done = box.querySelector('[aria-label="已闭合追问"]');
   expect(done.textContent).toContain("已闭合追问 · 2 条");
   const rows = [...done.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((t) => t.textContent));
   expect(rows).toEqual([["Z-02", "CP-2", "访谈会 · 需补证", "审计部", "12-12 · 闭合（下一场已问到）"], ["Z-03", "CP-3", "—", "—", "12-13 · 放弃"]]);
+});
+
+// 六期 issue 1811：总成附录 F.10 续第二批——现场调研 › 回收（`p59-onsite?tab=collect`）验收用例转前端测试。
+const ledgerCodes = (c) => [...c.querySelectorAll('[aria-label="回收台账清单"] tbody tr:not(.grp)')].map((r) => r.querySelector("td").textContent);
+test("AC-p59-onsite-collect-07 场次角标“应收 N”到台账：地址带 src=场次编号只列来源 = 本场的应收，可清除回默认筛选", async () => {
+  stubCollect();
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect&src=S-3");
+  expect(ledgerCodes(c)).toEqual(["R-3-1"]);
+  const note = c.querySelector('[aria-label="只看本场应收"]');
+  expect(note.textContent).toContain("场次 S-3");
+  await click([...note.querySelectorAll("button")].find((b) => b.textContent === "清除"));
+  expect(c.querySelector('[aria-label="只看本场应收"]')).toBeNull();
+  expect(ledgerCodes(c)).toEqual(["M-01", "M-02"]);   // 回默认“只看逾期 / 待我确认”
+});
+
+test("AC-p59-onsite-collect-04 追问清单：按钮写“已闭合 N”（N 与接口同源），点开为列表不是提示框", async () => {
+  stubCollect();
+  stub.prepMap = async () => ({ departments: [] });
+  stub.research = {
+    asks: async () => ({ asks: [{ id: 7, code: "Z-07", kind_name: "追问", checkpoint: "CP-1", dept: "信息科技部", written: true, text: "" }], done: 2 }),
+    asksDone: async () => ({ asks: [
+      { id: 2, code: "Z-02", checkpoint: "CP-2", dept: "审计部", status: "closed", reason: "", closed_at: "2026-12-12T08:00:00" },
+      { id: 3, code: "Z-03", checkpoint: "CP-3", dept: "", status: "dropped", reason: "", closed_at: "2026-12-13T08:00:00" }] }),
+  };
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect&v=asks");
+  const box = c.querySelector('[aria-label="追问清单"]');
+  const b = [...box.querySelectorAll("button")].find((x) => x.textContent.startsWith("已闭合"));
+  expect(b.textContent).toBe("已闭合 2");
+  await click(b);
+  expect(box.querySelectorAll('[aria-label="已闭合追问表"] tbody tr').length).toBe(2);
+});
+
+test("AC-p59-onsite-collect-01～03 五态：加载只出加载提示；台账接口出错给重试且重试后恢复；台账为空写下一步", async () => {
+  stubCollect();
+  stub.materials = () => new Promise(() => {});
+  let c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  expect(c.textContent).toContain(LOADING_TEXT);
+  expect(c.querySelector('[aria-label="回收台账"]')).toBeNull();
+  act(() => root.unmount()); el.remove();
+  let ok = false;
+  stub.materials = async () => { if (!ok) throw new Error("x"); return { items: LEDGER, counts: {} }; };
+  c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  const fail = [...c.querySelectorAll('[role="alert"]')].find((x) => x.textContent.includes("回收台账"));
+  expect(fail.textContent).toContain("这部分没取到");
+  ok = true;
+  await click([...fail.querySelectorAll("button")].find((x) => x.textContent === "重试"));
+  expect(ledgerCodes(c)).toEqual(["M-01", "M-02"]);
+  act(() => root.unmount()); el.remove();
+  stub.materials = async () => ({ items: [], counts: {} });
+  c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  const led = c.querySelector('[aria-label="回收台账"]');
+  expect(led.textContent).toContain("没有逾期或待我确认的项");
+  expect(led.textContent).toContain("切到“全部”看全部应收");
+  expect(c.textContent).not.toMatch(/undefined|NaN|null/);
 });
