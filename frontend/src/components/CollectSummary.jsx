@@ -7,8 +7,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { bjDayAfter, fmtTime } from "../localDate.js";
 import { LoadFail, Loading } from "./common.jsx";
-import { EmptyState, RelLink, StatusChip } from "./kit.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
+import ImportPanel from "./ImportPanel.jsx";
+import { Drawer, EmptyState, RelLink, StatusChip } from "./kit.jsx";
 
 export const COLLECT_SUBS = [["ledger", "台账"], ["survey", "问卷汇总"], ["interview", "访谈汇总"], ["observe", "观察汇总"], ["asks", "追问清单"]];
 const MAX_SCORE = 5;   // 问卷自评满分 5（与后端 collect_summary.score 一致）
@@ -99,11 +102,23 @@ export function CollectHero({ sum, drop }) {
   );
 }
 
-export function CollectGate({ gate, base }) {
+// issue 1816（AC-p59-onsite-collect-08，5.13.5 动作表“放行（回收完成）”）：项目经理、六条全满足才可点，确认框 → 关口快照，
+// 项目进分析段（中期材料解锁）；未满足时按钮置灰并列缺项；能不能点由后端 allowed_actions 给（唯一口径）。
+export function CollectGate({ gate, base, code, onReleased }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const unmet = gate.conditions.filter((c) => !c.ok);
+  const can = (gate.allowed_actions || []).includes("release");
+  const go = async () => {
+    if (!(await askConfirm({ title: "放行回收完成关口？", risk: "放行后记下关口快照，中期材料解锁；取证矩阵格子不能再改。", okText: "放行" }))) return;
+    setBusy(true); setMsg("");
+    try { onReleased?.(await api.collect.release(code)); } catch (e) { setMsg(e.detail?.message || e.message || "放行失败"); } finally { setBusy(false); }
+  };
   return (
     <section className="pnl pad mt8" aria-label="回收完成关口">
       <div className="sb mb8"><b>调研 → 分析：{gate.name}</b>
-        {gate.ok ? <StatusChip tone="ok">已满足</StatusChip> : <StatusChip tone="warn">未满足 {gate.conditions.filter((c) => !c.ok).length} 条</StatusChip>}</div>
+        {gate.released ? <StatusChip tone={gate.ok ? "ok" : "warn"}>{gate.ok ? "已放行" : "已放行 · 条件被推翻，需更新"}</StatusChip>
+          : gate.ok ? <StatusChip tone="ok">已满足</StatusChip> : <StatusChip tone="warn">未满足 {unmet.length} 条</StatusChip>}</div>
       <ul className="lst">
         {gate.conditions.map((c) => (
           <li key={c.key} className="sb" aria-label={`关口条件 ${c.label}`}>
@@ -115,15 +130,29 @@ export function CollectGate({ gate, base }) {
           </li>
         ))}
       </ul>
+      {gate.released ? (
+        <div className="sub mt8" aria-label="放行记录">{gate.released.by} 于 {fmtTime(gate.released.at)} 放行 · 条件清单 <span className="mono">{gate.released.hash}</span></div>
+      ) : code && (
+        <div className="row g8 mt8">
+          <button type="button" className="u-btn pri" disabled={busy || !can} onClick={go}
+            title={can ? "" : gate.blocked_reason || "六条全部满足才能放行"}>放行（回收完成）</button>
+          {!can && <span className="sub" aria-label="不能放行原因">{unmet.length ? `还差：${unmet.map((c) => c.label).join("；")}` : gate.blocked_reason}</span>}
+        </div>
+      )}
+      {msg && <div className="err mt8" role="alert">{msg}</div>}
     </section>
   );
 }
 
 // 回收台账（#1647，演示 v10 p59Ledger）：只看逾期 / 待我确认（默认）· 逾期 · 待我确认 · 全部；按来源 / 按部门 分组。
 // 待我确认 = 已收未传（客户已交、等顾问上传对位）；来源 = 资料清单 或 场次收尾的应收（R-场次-序号）
-export const LEDGER_FILTERS = [["focus", "只看逾期 / 待我确认"], ["over", "逾期"], ["mine", "待我确认"], ["all", "全部"]];
+// issue 1816：加“待导入”（未提供 / 被退回 / 已收未传，即还要导入的；总览“应收待导入 N 份”带 f=todo 进来）
+export const LEDGER_FILTERS = [["focus", "只看逾期 / 待我确认"], ["over", "逾期"], ["mine", "待我确认"], ["todo", "待导入"], ["all", "全部"]];
 const MINE = (x) => x.status === "offline";
-const PICK = { focus: (x) => x.overdue || MINE(x), over: (x) => x.overdue, mine: MINE, all: () => true };
+const TODO = (x) => ["missing", "blocked", "offline"].includes(x.status);
+const PICK = { focus: (x) => x.overdue || MINE(x), over: (x) => x.overdue, mine: MINE, todo: TODO, all: () => true };
+// 催办：逾期或临期（约定日期不晚于明天）且仍未提供 / 被退回（与后端 materials.nudge 同口径）
+export const canNudge = (x, tomorrow = bjDayAfter(1)) => ["missing", "blocked"].includes(x.status) && !!x.due_on && x.due_on <= tomorrow;
 // 场次编号（与后端台账 source、应收行号 R-场次-序号 同一口径，2.12 ③）：场次角标“应收 N”链到 ?tab=collect&src=该编号
 export const sessionSrc = (seq) => `S-${String(seq).padStart(2, "0")}`;
 export function ledgerView(items, f = "focus", g = "src") {
@@ -143,16 +172,74 @@ function ledgerChip(x) {
   return <StatusChip tone="info">待客户</StatusChip>;
 }
 
+const CHANNELS = [["im", "即时消息"], ["email", "邮件"], ["phone", "电话"]];
+
+// 催办弹框（AC-p59-onsite-collect-12）：选渠道 → 程序生成通知文本（复制，平台不外发），台账行记“已催 MM-DD”
+function NudgeDrawer({ code, row, onDone, onClose }) {
+  const [ch, setCh] = useState("im");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const gen = async () => {
+    setBusy(true); setMsg("");
+    try { const r = await api.nudgeMaterial(code, row.code, ch); setText(r.text); onDone(); } catch (e) { setMsg(e.message || "没有生成，请重试"); } finally { setBusy(false); }
+  };
+  const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => setMsg("通知文本已复制；平台不外发，请经公司渠道发出")).catch(() => setMsg("复制失败，请手动选中文本复制"));
+  return (
+    <Drawer title={`催办 ${row.code}`} onClose={onClose}>
+      <div aria-label="催办">
+        <div className="sub mb8">{row.name} · 约定 {row.due_on}</div>
+        {!text ? (
+          <div className="row g8">
+            <select aria-label="催办渠道" value={ch} onChange={(e) => setCh(e.target.value)}>
+              {CHANNELS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select>
+            <button type="button" className="u-btn pri sm" disabled={busy} onClick={gen}>生成通知文本</button>
+          </div>
+        ) : (
+          <>
+            <textarea className="inp" rows={8} readOnly aria-label="通知文本" value={text} />
+            <button type="button" className="u-btn sm mt6" onClick={copy}>复制</button>
+          </>
+        )}
+        {msg && <div className="sub mt6" role="status">{msg}</div>}
+      </div>
+    </Drawer>
+  );
+}
+
+// 导入这份（AC-p59-onsite-collect-12）：统一导入抽屉（同 ImportPanel），预选该台账行——没对上编号的资料归入这一行
+function ImportRowDrawer({ code, row, onDone, onClose }) {
+  const [msg, setMsg] = useState("");
+  const intake = async (r) => {
+    const ev = (r.results || []).find((x) => x.result === "stored" && x.evidence_code && !x.item_code);
+    try {
+      if (ev) await api.markMaterial(code, row.code, { status: "stored", note: "", evidence_code: ev.evidence_code });
+      setMsg(ev ? `${ev.evidence_code} 已归入 ${row.code}` : "已导入；文件已按编号对位");
+    } catch (e) { setMsg(e.message || "归入失败"); }
+    onDone();
+  };
+  return (
+    <Drawer title={`导入这份 · ${row.code}`} onClose={onClose}>
+      <div className="sub mb8" aria-label="预选台账行">预选：<span className="mono">{row.code}</span> {row.name}（没对上编号的资料归入这一行）</div>
+      <ImportPanel code={code} onChanged={onDone} onIntake={intake} />
+      {msg && <div className="sub mt6" role="status">{msg}</div>}
+    </Drawer>
+  );
+}
+
 export function Ledger({ code }) {
   const [v, bad, load] = useLoad(() => api.materials(code), [code]);
-  const [f, setF] = useState("focus");
-  const [g, setG] = useState("src");
   const [sp, setSp] = useSearchParams();
+  const [f, setF] = useState(() => (sp.get("f") in PICK ? sp.get("f") : "focus"));   // issue 1816：总览“应收待导入”带 f=todo
+  const [g, setG] = useState("src");
+  const [pop, setPop] = useState(null);   // {kind: "nudge" | "import", row}
   const src = sp.get("src");   // issue 1811：场次角标“应收 N”进来只看来源 = 本场（5.15.6）
   const clearSrc = () => setSp((cur) => { const n = new URLSearchParams(cur); n.delete("src"); return n; });
   if (bad) return <LoadFail what="回收台账" onRetry={load} />;
   if (!v) return <Loading inline />;
   const { counts, groups } = src ? ledgerView((v.items || []).filter((x) => x.source === src), "all", g) : ledgerView(v.items || [], f, g);
+  const tomorrow = bjDayAfter(1);
   return (
     <section className="pnl pad mb8" aria-label="回收台账">
       <div className="sb mb8 wrap"><b>台账</b>
@@ -166,18 +253,25 @@ export function Ledger({ code }) {
       {groups.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="回收台账清单">
-            <thead><tr><th align="left">编号</th><th align="left">名称</th><th align="left">{g === "dept" ? "来源" : "提供部门"}</th><th align="left">约定</th><th align="left">状态</th></tr></thead>
+            <thead><tr><th align="left">编号</th><th align="left">名称</th><th align="left">{g === "dept" ? "来源" : "提供部门"}</th><th align="left">约定</th><th align="left">状态</th><th align="left">操作</th></tr></thead>
             <tbody>{groups.map(([name, rows]) => [
-              <tr key={`g-${name}`} className="grp"><td colSpan={5}><b>{name}</b> <span className="sub mono">{rows.length}</span></td></tr>,
+              <tr key={`g-${name}`} className="grp"><td colSpan={6}><b>{name}</b> <span className="sub mono">{rows.length}</span></td></tr>,
               ...rows.map((x) => (
                 <tr key={x.code}><td className="mono">{x.code}</td><td>{x.name}</td>
                   <td>{g === "dept" ? (x.source ? `场次 ${x.source}` : "资料清单") : x.provider || "—"}</td>
-                  <td className="mono">{x.due_on ? x.due_on.slice(5) : "—"}</td><td>{ledgerChip(x)}</td></tr>))])}
+                  <td className="mono">{x.due_on ? x.due_on.slice(5) : "—"}</td>
+                  <td>{ledgerChip(x)}{x.nudged_on && <span className="sub mono" aria-label={`${x.code} 已催`}> 已催 {x.nudged_on.slice(5)}</span>}</td>
+                  <td className="row g4">
+                    {TODO(x) && <button type="button" className="u-btn sm" disabled={!!v.refusal} onClick={() => setPop({ kind: "import", row: x })}>导入这份</button>}
+                    {canNudge(x, tomorrow) && <button type="button" className="u-btn sm" onClick={() => setPop({ kind: "nudge", row: x })}>催办</button>}
+                  </td></tr>))])}
             </tbody>
           </table>
         </div>
-      ) : <EmptyState title={f === "all" ? "台账还没有应收项" : "没有逾期或待我确认的项"}>{f === "all" ? "资料清单、问卷勾“有证据”和场次收尾的应收会自动进台账。" : "切到“全部”看全部应收。"}</EmptyState>}
-      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在本页“导入回收”栏起草，审过后登记已发。</div>
+      ) : <EmptyState title={f === "all" ? "台账还没有应收项" : f === "todo" ? "没有待导入的项" : "没有逾期或待我确认的项"}>{f === "all" ? "资料清单、问卷勾“有证据”和场次收尾的应收会自动进台账。" : "切到“全部”看全部应收。"}</EmptyState>}
+      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在本页“导入回收”栏起草，审过后登记已发；逾期或临期的行也可单行“催办”（生成通知文本复制，平台不外发）。</div>
+      {pop?.kind === "nudge" && <NudgeDrawer code={code} row={pop.row} onDone={load} onClose={() => setPop(null)} />}
+      {pop?.kind === "import" && <ImportRowDrawer code={code} row={pop.row} onDone={load} onClose={() => setPop(null)} />}
     </section>
   );
 }

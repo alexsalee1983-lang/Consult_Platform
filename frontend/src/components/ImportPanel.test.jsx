@@ -156,3 +156,31 @@ test("AC-p59-onsite-06（issue 1789）：回收页签导入场次离线记录表
   expect(sent).toEqual(["BANK-A", "s0001", f, ["N-01", "C-11"], []]);
   expect(c.textContent).toContain("已写回：场次 03 速记 1 条、标记 1 处，场次待收尾");
 });
+
+// 六期 issue 1816（AC-p59-onsite-collect-11）：回收拖放区三种件型——问卷 Excel 回填、书面追问表（场次确认表）、签回件，
+// 都进统一导入抽屉，按件型显示去向；签回件无隐藏编号，进“未对位”选“签回件”后指明按该类型登记，不误归资料台账
+test("AC-p59-onsite-collect-11 拖放区三种件型各自识别去向", async () => {
+  const RES = {
+    "问卷回填.xlsx": { batch: "q1", filename: "问卷回填.xlsx", type: "questionnaire", type_name: "问卷回填", target: "P-02", status: "matched", items: [],
+      note: "已按隐藏编号对上（不看行号，旧版条目也照样对上）；到调研页“导入回填”逐题核对写回" },
+    "书面追问表.xlsx": { batch: "a1", filename: "书面追问表.xlsx", type: "interview", type_name: "访谈记录", target: "MT-03", status: "matched", items: [],
+      note: "已按隐藏编号对上（不看行号，旧版条目也照样对上）；到会议页“导入回填表”逐项确认" },
+    "授权书签回.pdf": { batch: "s1", filename: "授权书签回.pdf", type: "", type_name: "", target: "", status: "unmatched", items: [],
+      types: [{ type: "material", name: "资料" }, { type: "signback", name: "签回件" }] },
+  };
+  stub.importFile = async (code, f) => RES[f.name];
+  const c = await render(<ImportPanel code="BANK-A" />);
+  await drop(c, Object.keys(RES).map((n) => new File(["x"], n)));
+  const q = c.querySelector('[aria-label="导入 问卷回填.xlsx"]');
+  expect(q.textContent).toContain("问卷回填");
+  expect(q.textContent).toContain("到调研页“导入回填”逐题核对写回");
+  const a = c.querySelector('[aria-label="导入 书面追问表.xlsx"]');
+  expect(a.textContent).toContain("访谈记录");
+  expect(a.textContent).toContain("到会议页“导入回填表”逐项确认");
+  const un = c.querySelector('[aria-label="未对位"]');
+  expect(un.textContent).toContain("授权书签回.pdf");
+  const sel = un.querySelector('select[aria-label="授权书签回.pdf 的类型"]');
+  await act(async () => { sel.value = "signback"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(un.textContent).toContain("请到对应页面按该类型登记");
+  expect(btn(c, "归入资料台账")).toBeUndefined();
+});
