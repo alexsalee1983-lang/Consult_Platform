@@ -302,6 +302,9 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/research/sessions/9999/brief", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/research/sessions/9999/ledger", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/research/sessions/1/brief", None), (404, 404, 403, 403, 403)),
+    # 会上 Agent 提示栏（#1786）：成员查不存在的场次 404；GRID-B 非成员 404
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/hints", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/research/sessions/1/hints", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),   # 五期 A60
     (("POST", "/api/projects/BANK-A/survey/facts/999999/revise", {"value": "A", "confirmed_role": "负责人"}),

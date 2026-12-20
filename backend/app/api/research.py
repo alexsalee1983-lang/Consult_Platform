@@ -10,6 +10,7 @@ POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改�
 POST /api/projects/{code}/research/sessions/{mid}/marks              题卡四键 / 观察项四态
 GET  /api/projects/{code}/research/sessions/{mid}/brief              会前 ① 本部门问卷汇总切片：自评雷达对比、矛盾、不清楚、有证据缺资料、陪填题数（六期 A239）
 GET  /api/projects/{code}/research/sessions/{mid}/ledger             回收台账按本场部门过滤（资料 + 自评包，六期 A239）
+GET  /api/projects/{code}/research/sessions/{mid}/hints              会上 Agent 提示栏：≤3 条追问建议（经网关，只读；严格保护 409；#1786）
 GET  /api/projects/{code}/research/sessions/{mid}/wrap               收尾一屏三块（不写）
 POST /api/projects/{code}/research/sessions/{mid}/wrap               完成收尾（一个事务；要点整理入后台任务）
 GET  /api/projects/{code}/research/points?session=&status=          收工确认视图（按检查点分组）
@@ -171,6 +172,12 @@ def session_brief(code: str, mid: int, user: User = Depends(current_user), db: S
 @router.get(P + "/sessions/{mid}/ledger")
 def session_ledger(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return dept_slice.ledger(db, project_for_member(db, code, user), mid)
+
+
+@router.get(P + "/sessions/{mid}/hints")
+def session_hints(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.agent_hints(db, user, p, svc.get_session(db, p, mid))
 
 
 @router.post(P + "/sessions/{mid}/notes", status_code=201)
