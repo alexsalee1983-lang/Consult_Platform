@@ -1,0 +1,76 @@
+// 六期 #1751 产品页（总成 6.6）：页头四指标、候选只给知识管理员（接口只给该字段）、六个页签每行带层、黄金样例单列、无占位按钮；虚拟数据
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+import { FORBIDDEN_WORDS } from "../kbPanorama.js";
+
+let admin = false;
+const asked = [];
+const DATA = () => ({
+  code: "SOC", name: "SOC 运营体系设计", view_kind: "能力",
+  coverage: { rate: 76, covered: 19, total: 25 },
+  baseline: { version: "v0", expert_review: "pending", pack: { version: "v1", date: "2026-12-15" } },
+  in_use: 1, ...(admin ? { candidates: 3 } : {}),
+  tabs: {
+    scope: [{ domain: "GOV", control: "SOC.ORG.01", name: "运营组织", checkpoints: 6, required: true, layer: "产品基线" },
+      { domain: "", control: "", name: "银行 行业依据 2 项", checkpoints: null, required: true, layer: "行业包 · 银行" },
+      { domain: "", control: "", name: "报告框架与汇报大纲", checkpoints: null, required: true, layer: "公司格式骨架" }],
+    roles: [{ role: "安全负责人", focus: ["组织与人员"], minutes: 60, layer: "产品基线" }],
+    questions: [{ checkpoint: "SOC.ORG.01.a", control: "SOC.ORG.01", objective: "职责逐岗写明", questions: 2, status: "题库", layer: "产品基线" },
+      { checkpoint: "SOC.PRC.07.b", control: "SOC.PRC.07", objective: "误报回顾", questions: 0, status: "空槽", layer: "产品基线" }],
+    observe: [],
+    docs: [{ id: "M-01", name: "组织架构与安全岗位职责文件", provider: "安全负责人", required: true, layer: "产品基线" }],
+    outputs: [{ code: "D4", title: "现状评估报告", stage: "分析", review: "签", layer: "公司格式骨架 + 产品基线 + 行业包" }],
+  },
+  samples: [{ key: "R1", title: "示例报告 · BANK-A（虚拟）" }],
+});
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: { kbProduct: async (code) => { asked.push(code); return DATA(); }, kbPanorama: async () => { throw new Error("产品页不应拉全景"); } },
+}));
+const { default: KbPanorama } = await import("./KbPanorama.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; admin = false; asked.length = 0; });
+const render = async (url = "/kb/panorama?view=product&product=SOC&page=product") => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><KbPanorama /></MemoryRouter>); });
+};
+const tab = async (label) => {
+  const b = [...el.querySelectorAll("[role=tab]")].find((x) => x.textContent === label);
+  await act(async () => { b.click(); });
+};
+
+test("顾问：页头三指标、无基线候选；六个页签每行带层；黄金样例单列；无占位按钮", async () => {
+  await render();
+  expect(asked).toEqual(["SOC"]);
+  const kpi = el.querySelector("[aria-label='产品指标']").textContent;
+  expect(kpi).toContain("76%");
+  expect(kpi).toContain("19 / 25");
+  expect(kpi).toContain("v0");
+  expect(kpi).toContain("模板包 v1");
+  expect(kpi).toContain("在用项目");
+  expect(el.textContent).not.toContain("待审基线候选");
+  expect([...el.querySelectorAll("[role=tab]")].map((x) => x.textContent)).toEqual(["范围", "分工", "问卷", "观察", "资料", "交付件结构"]);
+  for (const l of ["产品基线", "行业包 · 银行", "公司格式骨架"]) expect(el.textContent).toContain(l);
+  await tab("问卷");
+  expect(el.textContent).toContain("题库 2 题");
+  expect(el.textContent).toContain("空槽");
+  await tab("观察");
+  expect(el.textContent).toContain("还没有现场观察题");
+  await tab("交付件结构");
+  expect(el.textContent).toContain("公司格式骨架 + 产品基线 + 行业包");
+  expect(el.querySelector("[aria-label='黄金样例']").textContent).toContain("示例报告 · BANK-A（虚拟）");
+  // 页内按钮只有页签：没有后端落点的按钮不放（2.11）
+  expect([...el.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab")).toBe(true);
+  for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
+});
+
+test("知识管理员：待审基线候选 N 链到 版本与审批", async () => {
+  admin = true;
+  await render();
+  const a = [...el.querySelectorAll("a")].find((x) => x.textContent.includes("待审基线候选 3 · 版本与审批"));
+  expect(a.getAttribute("href")).toBe("/settings/rules?tab=ver");
+});

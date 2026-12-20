@@ -635,6 +635,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/find?q=SOC"),
     ("GET", "/api/kb/panorama/items/KB-NOPE/relations"),   # 六期 O9 条目关系
     ("POST", "/api/kb/panorama/items/KB-NOPE/relations"),  # #1695 建立条目关系（知识管理员）
+    ("GET", "/api/kb/products/SOC"),             # 六期 #1751 产品页
     ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),

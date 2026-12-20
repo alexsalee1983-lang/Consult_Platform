@@ -139,8 +139,9 @@ def _validate(q: dict) -> dict:
     prefill = [str(x.get("source", "")).strip() for x in q.get("prefill") or [] if isinstance(x, dict)]
     if guard.check("\n".join([text, *variants.values(), *(o["label"] for o in options), *roles])).blocked:
         raise SurveyError(422, f"{qid} 题面、选项或受访角色含机密级内容")
+    checkpoints = [str(c).strip()[:48] for c in q.get("checkpoints") or [] if str(c).strip()]   # #1751 产品页题库覆盖率
     meta = {"roles": roles, "domain": str(q.get("domain", "") or "").strip(), "channel": channel,
-            "prefill": [x for x in prefill if x]}
+            "prefill": [x for x in prefill if x], "checkpoints": checkpoints}
     if any(meta.values()):
         variants[META] = meta
     return {"qid": qid, "control": ",".join(controls)[:64], "kind": kind, "text": text, "options": options,

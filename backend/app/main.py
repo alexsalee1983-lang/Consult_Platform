@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DataError
 
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
-                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, kb_health, runs, survey)
+                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_products, kb_sources, projects, quality, quality_incidents, kb_health, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import cockpit   # 六期 A183 续（issue 1462）驾驶舱首屏聚合
 from .api import timeline as timeline_api   # 六期 A197（#1441）动态时间线
@@ -203,6 +203,7 @@ app.include_router(kb_gaps_api.router)   # 五期 B45 缺口萃取题、征集�
 app.include_router(kb_health.router)
 app.include_router(kb_feedback.router)
 app.include_router(kb_panorama.router)   # 六期 A141 知识全景
+app.include_router(kb_products.router)   # 六期 #1751 知识中心 › 产品页
 app.include_router(search_api.router)   # 六期 #1432 全局搜索
 app.include_router(quality_incidents.router)
 app.include_router(agent_md_api.router)
