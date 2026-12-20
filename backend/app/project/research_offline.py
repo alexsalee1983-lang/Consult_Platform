@@ -139,7 +139,7 @@ def apply(db: Session, user: User, project: Project, m: Meeting, data: bytes, ac
     tags: dict[str, int] = {}
     for x in todo:
         if x["kind"] == "note":
-            text = "" if research._strict(project) else x["text"][:research.MAX_TEXT]
+            text = x["text"][:research.MAX_TEXT]   # 严格档已在 locate 拒收
             research.add_note(db, user, project, m, x["tag"], text, lead_name=text[:120] if x["tag"] == "lead" else "")
             n_notes += 1
             tags[x["tag"]] = tags.get(x["tag"], 0) + 1
