@@ -834,12 +834,12 @@ def kb_acquire_dispatch(args: argparse.Namespace) -> int:
     from ..kb import gap_pool
     with SessionLocal() as db:
         try:
-            pkg = gap_pool.dispatch_package(db)
+            pkg, code = gap_pool.dispatch_with_pack(db)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             return 1
     Path(args.out).write_text(json.dumps(pkg, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"下发包已写出：{len(pkg['tasks'])} 个网址")
+    print(f"下发包已写出：{len(pkg['tasks'])} 个网址" + (f"，包号 {code}" if code else ""))
     return 0
 
 

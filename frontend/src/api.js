@@ -1053,6 +1053,7 @@ export const api = {
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
   // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
   kbDispatch: () => download("/api/kb/sources/dispatch"),
+  kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）
   kbReturnUpload: (file) => {
     const fd = new FormData();
     fd.append("file", file);

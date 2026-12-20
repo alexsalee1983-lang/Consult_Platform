@@ -49,6 +49,7 @@ from ..models import (Evidence, MaterialReceipt, Meeting, MeetingItem, Project, 
 from ..agents import call
 from ..services import gateway, guard, jobs
 from . import edit_versions as ev
+from . import judgment
 
 SESSION_KINDS = {"interview": "访谈", "observe": "观察", "tech": "技术验证"}
 STATUS = {"planned": "未开始", "live": "进行中", "wrap_pending": "待收尾", "points_pending": "要点待确认",
@@ -468,9 +469,11 @@ def set_checkpoint(db: Session, user: User, project: Project, m: Meeting, iid: i
     _own_note(i, user)
     ev.check(db, "这条速记", "note", i, rev)
     ev.before(db, project.id, "note", i, i.recorded_by, "meeting")
+    old_cp, old_by = i.checkpoint, i.checkpoint_by
     i.checkpoint, i.checkpoint_by, i.rev = checkpoint.strip()[:64], "user", i.rev + 1
     ev.after(db, project.id, "note", i, user.username)
     db.commit()
+    judgment.capture_anchor(db, project, old_by, old_cp == i.checkpoint, ANCHOR_AGENT)
     audit.record(db, actor=user.username, action="research.anchor", result="ok", project_code=project.code,
                  session=m.id, item=i.id, checkpoint=i.checkpoint)
     return i
@@ -885,6 +888,7 @@ def act_point(db: Session, user: User, project: Project, pid: int, action: str, 
     _can_confirm(db, project, user, p)
     ev.check(db, "这条要点", "point", p, rev)
     olds = {x.id: x.rev for x in _point_group(db, project, p)}
+    before, children = p.statement, 0
     for x in _point_group(db, project, p):
         ev.before(db, project.id, "point", x, x.confirmed_by)
     now = utcnow()
@@ -909,6 +913,7 @@ def act_point(db: Session, user: User, project: Project, pid: int, action: str, 
         for c in db.scalars(select(ResearchPoint).where(ResearchPoint.project_id == project.id,
                                                         ResearchPoint.merged_into == p.id)):
             c.status, c.merged_into = "draft", None
+            children += 1
         p.status = "draft"
     elif action in ("keep", "prefer"):
         if p.evidence_state != "conflict":
@@ -937,6 +942,10 @@ def act_point(db: Session, user: User, project: Project, pid: int, action: str, 
         if x.id in olds and x.rev != olds[x.id]:
             ev.after(db, project.id, "point", x, user.username)
     db.commit()
+    if action == "split":
+        judgment.capture_unmerge(db, project, children)
+    elif action in ("confirm", "edit", "delete"):
+        judgment.capture_point(db, project, action, before, p.statement, bool(p.agent_made))
     audit.record(db, actor=user.username, action="research.point", result="ok", project_code=project.code,
                  point=p.code, act=action, rev=p.rev, reason_len=len(reason))
     _after_points(db, user, project, set(p.sessions or []))
@@ -1195,6 +1204,7 @@ def set_cell(db: Session, user: User, project: Project, checkpoint: str, source:
     else:
         row.state, row.note, row.set_by, row.set_at = state, note.strip()[:200], user.username, utcnow()
     db.commit()
+    judgment.capture_cell(db, project, old, state or "", source == WAIVED)
     audit.record(db, actor=user.username, action="research.cell", result="ok", project_code=project.code,
                  checkpoint=cp, source=source, old=old, new=state or "", note_len=len(note))
     refresh_gap_asks(db, user, project)
