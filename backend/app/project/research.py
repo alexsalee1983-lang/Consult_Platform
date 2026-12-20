@@ -813,7 +813,7 @@ def confirm_all(db: Session, user: User, project: Project, session: int | None =
     rows = [p for p in db.scalars(select(ResearchPoint).where(ResearchPoint.project_id == project.id,
                                                               ResearchPoint.status == "draft"))
             if (session is None or session in (p.sessions or [])) and p.evidence_state != "conflict"]
-    now, touched, n = utcnow(), set(), 0
+    now, touched, done = utcnow(), set(), []
     for p in rows:
         try:
             _can_confirm(db, project, user, p)
@@ -821,10 +821,12 @@ def confirm_all(db: Session, user: User, project: Project, session: int | None =
             continue
         p.status, p.confirmed_by, p.confirmed_at = "confirmed", user.username, now
         touched |= set(p.sessions or [])
-        n += 1
+        done.append(p.code)
+    n = len(done)
     db.commit()
+    # AC-p59-onsite-05：审计记要点编号与动作，不记文字（红线 4）
     audit.record(db, actor=user.username, action="research.point_all", result="ok", project_code=project.code,
-                 points=n)
+                 points=done, act="confirm")
     _after_points(db, user, project, touched)
     return n
 
@@ -952,6 +954,13 @@ def coverage_min(db: Session, project: Project) -> float:
         return float(row.state) if row is not None else COVERAGE_MIN
     except ValueError:
         return COVERAGE_MIN
+
+
+def threshold_out(db: Session, project: Project) -> dict[str, Any]:
+    """交付设置“与默认不同的项”用（AC-p59-onsite-ov-05）：本项目取值、默认值、谁改的。"""
+    row = _threshold_row(db, project)
+    return {"key": COVERAGE_KEY, "name": "取证覆盖率阈值", "value": coverage_min(db, project), "default": COVERAGE_MIN,
+            "set_by": row.set_by if row is not None else ""}
 
 
 def set_coverage_min(db: Session, user: User, project: Project, value: float) -> float:
