@@ -11,6 +11,7 @@ import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
 import TodaySessions from "../components/TodaySessions.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
+import { proxyTag, setActing, signBlocked } from "../proxy.js";
 import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
   toggleFilter, confirmByProject, dayLabel, greeting, isoDay, layerCount, loadTally, nextMeetings, saveTally, weekKey, weekTally } from "../tasks/view.js";
 
@@ -288,6 +289,7 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
           {t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title}
           {t.uncertainty > 0 && <> <span className="u-chip c-a">存疑</span></>}
           {t.overdue && <> <span className="u-chip c-r">逾期</span></>}
+          {t.proxy_for && <> <span className="u-chip c-a" title="代理期内替对方处理的卡（总成附录 F.7）">{proxyTag(t)}</span></>}
         </span>
         <span className="sub mono" title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
           约 {t.minutes} 分钟</span>
@@ -302,14 +304,15 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
       <div className="sb mt6">
         <span className="sub">{t.impact_text}</span>
         <span className="row g6">
-          {t.kind === "capacity_trade"
-            ? <button className="u-btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : t.kind === "sample" ? <button className="u-btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
-            : t.kind === "ingest_exception" ? <button className="u-btn sm" onClick={() => onIngest(t)}>{t.action || "去查看"}</button>
-            : t.kind === "interview" ? <button className="u-btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
-            : t.kind === "ask_now" ? <button className="u-btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
-            : t.kind === "extraction" ? <button className="u-btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
-            : t.link ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => startTask(t)}>{t.action || "去处理"}</Link> : null}
+          {signBlocked(t) ? <span className="sub">签署不可代理，请本人签或由项目经理换签署人</span>
+            : t.kind === "capacity_trade"
+            ? <button className="u-btn sm" onClick={() => { setActing(t); onTrade(t); }}>{t.action || "去取舍"}</button>
+            : t.kind === "sample" ? <button className="u-btn sm" onClick={() => { setActing(t); onSpot(t); }}>{t.action || "去抽检"}</button>
+            : t.kind === "ingest_exception" ? <button className="u-btn sm" onClick={() => { setActing(t); onIngest(t); }}>{t.action || "去查看"}</button>
+            : t.kind === "interview" ? <button className="u-btn sm" onClick={() => { setActing(t); onInterview(t); }}>{t.action || "去处理"}</button>
+            : t.kind === "ask_now" ? <button className="u-btn sm" onClick={() => { setActing(t); onAsk(t); }}>{t.action || "去回答"}</button>
+            : t.kind === "extraction" ? <button className="u-btn sm" onClick={() => { setActing(t); onExtract(t); }}>{t.action || "去回答"}</button>
+            : t.link ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="u-btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>

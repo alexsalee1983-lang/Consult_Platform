@@ -3,6 +3,7 @@
 // 交给客户的 Excel 按隐藏编号对上并指明去哪一页写回，别的项目导出的拒收并说明原因；
 // 没有编号的进“未对位”，顾问手选类型——选“资料”的归入资料台账（走资料回流的导入回收）；
 // Agent 按日期、部门、内容自动归类待 #1492 接入。
+// issue 1789：现场调研场次的离线记录表（隐藏场次编号）也在这里逐处接受后写回，写回后场次变“待收尾”、收尾三块预填。
 import { useState } from "react";
 import { api } from "../api.js";
 import ImportDiff from "./ImportDiff.jsx";
@@ -102,8 +103,9 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
               {res.target && <span className="sub">归属 {res.target}</span>}
             </div>
             {res.note && <div className="sub">{res.note}</div>}
-            {["edit", "panorama"].includes(res.type) && (ok ? (
-              <div className="sub mt6" role="status">已写回：{res.type === "panorama" ? `项目全景 ${ok.changed.length} 项${ok.skipped?.length ? `，未写回 ${ok.skipped.length} 项` : ""}`
+            {(["edit", "panorama"].includes(res.type) || res.session) && (ok ? (
+              <div className="sub mt6" role="status">已写回：{res.session ? `${ok.target} 速记 ${ok.notes} 条、标记 ${ok.marks} 处，场次${ok.status_name}`
+                : res.type === "panorama" ? `项目全景 ${ok.changed.length} 项${ok.skipped?.length ? `，未写回 ${ok.skipped.length} 项` : ""}`
                 : ok.changed.length ? ok.changed.map((c) => `第 ${c.seq} 章 v${c.version}`).join("、") : "正文没有变化"}
                 {ok.review_note && `；${ok.review_note}`}</div>
             ) : res.items.length ? (

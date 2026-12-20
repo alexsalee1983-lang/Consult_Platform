@@ -8,6 +8,7 @@ import { hasBusinessRole, isSysAdmin, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { navActive, navGroups } from "../nav.js";
 import { onChange, TASKS } from "../push.js";
+import { keepActing } from "../proxy.js";
 import { notifySplit } from "../tasks/view.js";
 import { canSee } from "../visibility.js";
 import AccountMenu from "./AccountMenu.jsx";
@@ -99,6 +100,7 @@ export default function Sidebar() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const pathCode = projectCode(pathname);
+  useEffect(() => { keepActing(pathname); }, [pathname]);   // issue 1794：离开代理卡所在项目即清代理标记
   // 六期 A157（CS10）：项目取不到（404：不存在或不是成员）时左栏回全局导航，不展示该代号的项目栏
   const [goneCode, setGoneCode] = useState(null);
   useEffect(() => {

@@ -136,3 +136,23 @@ test("issue 1687：项目全景导出件逐项列改动，只读与冲突带说�
   expect(sent[3]).toEqual(["risks.assumptions"]);
   expect(c.textContent).toContain("已写回：项目全景 1 项");
 });
+
+test("AC-p59-onsite-06（issue 1789）：回收页签导入场次离线记录表，逐处接受后写回，场次变待收尾", async () => {
+  stub.importFile = async () => ({
+    batch: "s0001", filename: "BANK-A-场次03-离线记录表.xlsx", format: "xlsx", type: "interview", type_name: "访谈记录",
+    target: "场次 03 信息科技部", status: "matched", session: 7, note: "已按隐藏场次编号对上场次；写回后场次变“待收尾”",
+    items: [{ id: "N-01", where: "速记 01", old: "", new: "证据线索：漏洞扫描报告 2026Q3.xlsx", source: "S7", status: "matched", hint: "" },
+      { id: "C-11", where: "题卡 备份记录（CP-1）", old: "", new: "需补证", source: "S7", status: "matched", hint: "" }],
+  });
+  let sent;
+  stub.importApply = async (...a) => { sent = a; return { target: "场次 03", notes: 1, marks: 1, status: "wrap_pending", status_name: "待收尾", changed: [{}, {}] }; };
+  const c = await render(<ImportPanel code="BANK-A" />);
+  const f = new File(["x"], "BANK-A-场次03-离线记录表.xlsx");
+  await drop(c, [f]);
+  expect(c.textContent).toContain("归属 场次 03 信息科技部");
+  expect(c.querySelector('[aria-label="导入变更集"]').textContent).toContain("漏洞扫描报告 2026Q3.xlsx");
+  await click(btn(c, "全部接受"));
+  await click(btn(c, "写回已接受的 2 处"));
+  expect(sent).toEqual(["BANK-A", "s0001", f, ["N-01", "C-11"], []]);
+  expect(c.textContent).toContain("已写回：场次 03 速记 1 条、标记 1 处，场次待收尾");
+});

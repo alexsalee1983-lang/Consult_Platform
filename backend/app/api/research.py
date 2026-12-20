@@ -5,6 +5,7 @@ POST /api/projects/{code}/research/legacy/{ev}/points                从旧纪�
 POST /api/projects/{code}/research/sessions                          建场次（kind interview / observe / tech）
 GET  /api/projects/{code}/research/sessions/{mid}                    场次详情（条目、本场先确认、访谈标签集）
 POST /api/projects/{code}/research/sessions/{mid}/start|end|cancel   开始 / 会上结束（待收尾）/ 取消
+GET  /api/projects/{code}/research/sessions/{mid}/offline.xlsx       离线记录表（隐藏场次编号；只从回收页签统一导入，issue 1789）
 POST /api/projects/{code}/research/sessions/{mid}/notes              速记（5 个访谈专用标签）
 POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改挂点（checkpoint_by=user，rev 乐观锁；只给作者）
 GET  /api/projects/{code}/research/sessions/{mid}/items/{iid}/history      速记版本历史（#1780，总成附录 F.4）
@@ -12,6 +13,7 @@ POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/restore      速�
 POST /api/projects/{code}/research/sessions/{mid}/marks              题卡四键 / 观察项四态
 GET  /api/projects/{code}/research/sessions/{mid}/brief              会前 ① 本部门问卷汇总切片：自评雷达对比、矛盾、不清楚、有证据缺资料、陪填题数（六期 A239）
 GET  /api/projects/{code}/research/sessions/{mid}/ledger             回收台账按本场部门过滤（资料 + 自评包，六期 A239）
+GET  /api/projects/{code}/research/sessions/{mid}/hints              会上 Agent 提示栏：≤3 条追问建议（经网关，只读；严格保护 409；#1786）
 GET  /api/projects/{code}/research/sessions/{mid}/wrap               收尾一屏三块（不写）
 POST /api/projects/{code}/research/sessions/{mid}/wrap               完成收尾（一个事务；要点整理入后台任务）
 GET  /api/projects/{code}/research/points?session=&status=          收工确认视图（按检查点分组）
@@ -35,8 +37,9 @@ GET  /api/research/today                                             今日场�
 """
 from datetime import date
 from typing import Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -47,6 +50,7 @@ from ..models import User
 from ..project import cofill
 from ..project import dept_slice
 from ..project import research as svc
+from ..project import research_offline
 
 router = APIRouter(prefix="/api/projects", tags=["research"], dependencies=[Depends(require_business)])
 P = "/{code}/research"
@@ -172,6 +176,15 @@ def session(code: str, mid: int, user: User = Depends(current_user), db: Session
     return svc.session_out(db, p, svc.get_session(db, p, mid), detail=True)
 
 
+@router.get(P + "/sessions/{mid}/offline.xlsx")
+def offline_xlsx(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
+    """issue 1789：场次离线记录表（带隐藏场次编号）；导入只在回收页签统一导入。"""
+    p = project_for_member(db, code, user)
+    name, data = research_offline.export(db, user, p, svc.get_session(db, p, mid))
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"offline.xlsx\"; filename*=UTF-8''{quote(name)}"})
+
+
 @router.get(P + "/sessions/{mid}/brief")
 def session_brief(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return dept_slice.brief(db, project_for_member(db, code, user), mid)
@@ -180,6 +193,12 @@ def session_brief(code: str, mid: int, user: User = Depends(current_user), db: S
 @router.get(P + "/sessions/{mid}/ledger")
 def session_ledger(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return dept_slice.ledger(db, project_for_member(db, code, user), mid)
+
+
+@router.get(P + "/sessions/{mid}/hints")
+def session_hints(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.agent_hints(db, user, p, svc.get_session(db, p, mid))
 
 
 @router.post(P + "/sessions/{mid}/notes", status_code=201)
