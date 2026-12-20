@@ -113,6 +113,19 @@ def test_agent_error_restores_button(proj, monkeypatch):  # noqa: F811
         assert not [x for x in db.scalars(select(ResearchPoint)) if sid in (x.sessions or [])]
 
 
+def test_unexpected_error_also_restores_button(proj, monkeypatch):  # noqa: F811
+    code, lead, *_ = proj
+    ev = _setup(code)
+    _fake(monkeypatch, exc=RuntimeError("db down"))
+    r = lead.post(f"{_base(code)}/legacy/{ev}/points")
+    assert r.status_code == 202, r.text
+    sid = r.json()["session"]["id"]
+    _run()
+    assert _legacy(lead, code)["items"][0]["used_session"] is None
+    with SessionLocal() as db:
+        assert db.get(Meeting, sid) is None
+
+
 def test_demo_does_not_split(proj, monkeypatch):  # noqa: F811
     code, lead, *_ = proj
     ev = _setup(code)

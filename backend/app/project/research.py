@@ -1337,7 +1337,7 @@ def _legacy_job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: AR
         reason, mid = "", m.id
         try:
             made = _legacy_drafts(db, user, project, m, e, mark)
-        except (gateway.GatewayError, call.OutputInvalid, call.AgentUnavailable, call.QualificationBlocked) as ex:
+        except Exception as ex:                                     # 含数据库错误：同样撤销，免得残留标记
             db.rollback()
             made, reason = -1, type(ex).__name__
         if made < 0:                                                # 没整理成：撤掉这场与标记，按钮恢复
