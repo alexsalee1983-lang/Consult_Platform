@@ -132,3 +132,57 @@ test("A221：Agent 运行结果面板（横条与表格，低于 98.5% 标琥珀
   const { ADMIN_TABS } = await import("../systemTabs.js");
   expect(ADMIN_TABS.some((t) => /Agent/.test(t.label))).toBe(false);
 });
+
+// 六期 F.11 续（#1844）：v3.5 成功指标块（只按产品聚合）与速度块（每页主动作用时、慢交互、采纳率、返工）
+const S = (key, name, value, extra = {}) => ({ key, name, value, target: 0.8, unit: "比例", direction: "ge",
+  by_product: [], projects: 2, met: null, note: "", ...extra });
+const SUCCESS = { capture: true, projects: 2, metrics: [
+  S("wrap_seconds", "收尾用时中位", 42, { target: 60, unit: "秒", direction: "le", met: true,
+    by_product: [{ product: "等保差距分析", value: 42 }] }),
+  S("daily_confirm_minutes", "每日收工确认用时中位", 22, { target: 15, unit: "分钟", direction: "le", met: false }),
+  S("anchor_adoption", "挂点采纳率", 0.85, { met: true }),
+  S("point_kept", "要点“认”且未改占比", null, { target: 0.7, note: "窗内暂无数据" }),
+  S("fact_traceable", "事实清单可追溯", 0.98, { target: 1, met: false }),
+] };
+const SPEED = { threshold_ms: 100, total: 30, slow: 4,
+  pages: [{ route: "/project/:code/onsite", total: 20, slow: 3, main: 2, main_ms: 60000, main_avg_ms: 30000 }],
+  adoption: { capture: true, note: "", rows: [{ kind: "point", label: "要点", adopted: 6, edited: 2, rejected: 2, rate: 0.8 }] },
+  rework: { days: 7, rows: [{ key: "sections", label: "交付件章节 7 天内再改", count: 3 }, { key: "returns", label: "提交后被退回", count: 1 }] } };
+
+test("F.11 1844：成功指标块按产品聚合、达标与否标色；速度块出主动作用时、慢交互、采纳率与返工", async () => {
+  stub.indicators = vi.fn(async () => ({ ...DATA, success: SUCCESS, speed: SPEED }));
+  const c = await render(<Indicators />);
+  const s = c.querySelector('[aria-label="v3.5 成功指标"]');
+  const tiles = Object.fromEntries([...s.querySelectorAll("[data-k]")].map((x) => [x.dataset.k, x]));
+  expect(Object.keys(tiles)).toEqual(["wrap_seconds", "daily_confirm_minutes", "anchor_adoption", "point_kept", "fact_traceable"]);
+  expect(tiles.wrap_seconds.querySelector("b").textContent).toBe("42 秒");
+  expect(tiles.wrap_seconds.textContent).toContain("目标 ≤60 秒");
+  expect(tiles.wrap_seconds.textContent).toContain("等保差距分析 42 秒");
+  expect(tiles.wrap_seconds.dataset.tone).toBe("ok");
+  expect(tiles.daily_confirm_minutes.dataset.tone).toBe("bad");
+  expect(tiles.anchor_adoption.querySelector("b").textContent).toBe("85%");
+  expect(tiles.point_kept.querySelector("b").textContent).toBe("—");
+  expect(tiles.fact_traceable.textContent).toContain("目标 100%");
+  expect(s.textContent).toContain("只按项目、产品聚合");
+  const sp = c.querySelector('[aria-label="速度"]');
+  expect(sp.textContent).toContain("/project/:code/onsite");
+  expect(sp.textContent).toContain("30 秒");                 // 主动作平均用时
+  expect(sp.textContent).toContain("慢于 100ms 4 次");
+  expect(sp.textContent).toContain("要点");
+  expect(sp.textContent).toContain("80%");
+  expect(sp.textContent).toContain("交付件章节 7 天内再改");
+  expect(c.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+});
+
+test("F.11 1844：JUDGMENT_CAPTURE 关时对应格显示“未开启采集”，不报错", async () => {
+  const off = { capture: false, projects: 0, metrics: SUCCESS.metrics.map((m) => (
+    ["anchor_adoption", "point_kept"].includes(m.key) ? { ...m, value: null, met: null, by_product: [], note: "未开启采集" } : m)) };
+  stub.indicators = vi.fn(async () => ({ ...DATA, success: off,
+    speed: { ...SPEED, adoption: { capture: false, note: "未开启采集", rows: [] } } }));
+  const c = await render(<Indicators />);
+  const s = c.querySelector('[aria-label="v3.5 成功指标"]');
+  expect(s.querySelector('[data-k="anchor_adoption"]').textContent).toContain("未开启采集");
+  expect(s.querySelector('[data-k="point_kept"]').textContent).toContain("未开启采集");
+  expect(c.querySelector('[aria-label="速度"]').textContent).toContain("未开启采集");
+  expect(c.querySelector('[role="alert"]')).toBeNull();
+});

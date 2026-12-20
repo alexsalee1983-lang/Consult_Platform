@@ -181,15 +181,29 @@ CLIENT_INTERACTIONS = Counter("cp_client_interactions", "前端交互次数（�
                               registry=REGISTRY)
 CLIENT_SLOW = Counter("cp_client_slow_interactions", "前端交互慢于 100ms 的次数（六期 A251）", ["route"],
                       registry=REGISTRY)
+# 六期 F.11（#1844）：每页“进入到主动作完成”的用时（次数与毫秒合计，看板出平均），不算进交互次数
+CLIENT_MAIN = Counter("cp_client_main_actions", "页面主动作完成次数（六期 F.11）", ["route"], registry=REGISTRY)
+CLIENT_MAIN_MS = Counter("cp_client_main_ms", "进入页面到主动作完成的毫秒合计（六期 F.11）", ["route"],
+                         registry=REGISTRY)
 _routes: set[str] = set()
 
 
-def record_interaction(route: str, ms: int) -> None:
+def _route(route: str) -> str:
     if route not in _routes:
         if len(_routes) >= _MAX_ROUTES:
-            route = "other"
-        else:
-            _routes.add(route)
+            return "other"
+        _routes.add(route)
+    return route
+
+
+def record_main(route: str, ms: int) -> None:
+    route = _route(route)
+    CLIENT_MAIN.labels(route=route).inc()
+    CLIENT_MAIN_MS.labels(route=route).inc(ms)
+
+
+def record_interaction(route: str, ms: int) -> None:
+    route = _route(route)
     CLIENT_INTERACTIONS.labels(route=route).inc()
     if ms > SLOW_MS:
         CLIENT_SLOW.labels(route=route).inc()
@@ -202,16 +216,21 @@ def speed_summary(top: int = 10) -> dict:
         MultiProcessCollector(reg, path=_MULTIPROC_DIR)
         families = list(reg.collect())
     else:
-        families = [*CLIENT_INTERACTIONS.collect(), *CLIENT_SLOW.collect()]
+        families = [*CLIENT_INTERACTIONS.collect(), *CLIENT_SLOW.collect(), *CLIENT_MAIN.collect(),
+                    *CLIENT_MAIN_MS.collect()]
     rows: dict[str, dict] = {}
     for fam in families:
-        key = {"cp_client_interactions": "total", "cp_client_slow_interactions": "slow"}.get(fam.name)
+        key = {"cp_client_interactions": "total", "cp_client_slow_interactions": "slow",
+               "cp_client_main_actions": "main", "cp_client_main_ms": "main_ms"}.get(fam.name)
         if not key:
             continue
         for s in fam.samples:
             if s.name.endswith("_total"):
-                r = rows.setdefault(s.labels["route"], {"route": s.labels["route"], "total": 0, "slow": 0})
+                r = rows.setdefault(s.labels["route"], {"route": s.labels["route"], "total": 0, "slow": 0,
+                                                        "main": 0, "main_ms": 0})
                 r[key] += int(s.value)
+    for r in rows.values():
+        r["main_avg_ms"] = round(r["main_ms"] / r["main"]) if r["main"] else None
     pages = sorted(rows.values(), key=lambda r: (-r["slow"], -r["total"], r["route"]))
     return {"threshold_ms": SLOW_MS, "total": sum(r["total"] for r in pages), "slow": sum(r["slow"] for r in pages),
             "pages": pages[:top]}

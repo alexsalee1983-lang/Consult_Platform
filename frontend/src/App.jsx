@@ -18,7 +18,7 @@ import FromBack from "./components/FromBack.jsx";
 import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
-import { usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
+import { startPerfSender, usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
 import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import { LEGACY_SEGS, legacyOnsite } from "./onsiteLegacy.js";   // issue 1595 旧路由并入现场调研
@@ -83,6 +83,8 @@ function Shell() {
   const { pathname } = useLocation();
   useHashScroll();
   usePageTiming(pathname);   // 六期 A250：页面切换耗时埋点（只记页面与耗时）
+  // 六期 F.11（#1844）：埋点缓冲定时送到指标看板“速度”块；送不出不影响页面
+  useEffect(() => startPerfSender((rows) => api.reportClientPerf(rows).catch(() => {})), []);   // 可忽略：埋点送不出不影响页面
   return (
     <RequireAuth>
       <div className="layout">
