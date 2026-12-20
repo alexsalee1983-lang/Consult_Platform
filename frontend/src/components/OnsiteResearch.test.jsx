@@ -406,3 +406,33 @@ test("issue 1785：打印页眉印本场部门（项目代号由项目外框写�
   expect(document.documentElement.style.getPropertyValue("--print-head")).toBe('"BANK-A"');
   setPrintPart("code", "");
 });
+
+// ---- issue 1788：总成附录 F.10 示范一、二补齐（后端条件在 backend/tests/test_f10_acceptance_1788.py） ----
+test("AC-p59-onsite-06：场次页会前、会上两段都没有导入（离线记录只从回收页签导入）", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  expect(btn("导入")).toBeFalsy();
+  await act(async () => { btn("会前").click(); });
+  expect(btn("导入")).toBeFalsy();
+  expect(el.textContent).not.toContain("导入离线");
+});
+
+test("AC-p59-onsite-ov-02：问卷与资料一致 → 两格都“证实”（--ok 勾），行“已证实”，覆盖率条按已证实计", async () => {
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  const row = [...el.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("ORG.02"));
+  const ok = [...row.querySelectorAll('svg[data-state="verified"]')];
+  expect(ok.length).toBe(2);
+  for (const s of ok) expect(s.querySelector("path").getAttribute("stroke")).toBe("var(--ok)");
+  expect(row.textContent).toContain("已证实");
+  expect(el.querySelector('[aria-label="覆盖率条"]').textContent).toContain("已证实 3 / 4 行");
+});
+
+test("AC-p59-onsite-ov-06：标准深度项目总览没有“技术验证”列；深度项目才有", async () => {
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  const heads = () => [...el.querySelectorAll('[aria-label="取证矩阵"] thead th')].map((t) => t.textContent).join("|");
+  expect(heads()).not.toContain("技术验证");
+  act(() => root.unmount()); el.remove();
+  mx.columns = [...mx.columns, { key: "tech", name: "技术验证" }];
+  for (const r of mx.rows) r.cells.push({ source: "tech", state: "none", state_name: "", pending: false, manual: false });
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  expect(heads()).toContain("技术验证");
+});

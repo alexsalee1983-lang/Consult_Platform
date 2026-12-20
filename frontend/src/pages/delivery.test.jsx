@@ -545,3 +545,42 @@ test("issue 1530 交付件总表：调研周报默认不出现，开启后进总
   expect(row.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/n2-run");
   expect(c2.querySelector('[aria-label="调研周报本周进展"]').textContent).toContain("场次 5 场");
 });
+
+// issue 1788（总成附录 F.10 AC-p59-onsite-ov-05）：取证覆盖率阈值在交付设置改，与默认不同时进“与默认不同的项”
+test("AC-p59-onsite-ov-05：项目经理在交付设置把取证覆盖率阈值改为 60%；与默认不同的项出现该项，可恢复默认", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: ["manage"] });
+  let th = { key: "coverage_min", name: "取证覆盖率阈值", value: 0.8, default: 0.8, set_by: "" };
+  stub.customizations = async () => ({ items: [], thresholds: [th] });
+  const calls = [];
+  stub.research = { setCoverage: async (code, v) => { calls.push([code, v]); th = { ...th, value: v, set_by: "经理甲" }; return { threshold: v }; } };
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  const diff = () => c.querySelector('[aria-label="与默认不同的项"]');
+  expect(diff().textContent).toContain("本项目全部沿用产品默认");
+  const box = c.querySelector('[aria-label="取证覆盖率阈值"]');
+  const input = box.querySelector("input");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "60");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { [...box.querySelectorAll("button")].find((b) => b.textContent === "保存").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls).toEqual([["BANK-A", 0.6]]);
+  const t = diff();
+  expect(t.textContent).toContain("取证覆盖率阈值");
+  expect(t.textContent).toContain("60%");
+  expect(t.textContent).toContain("默认 80%");
+  expect(t.textContent).toContain("经理甲");
+  await act(async () => { [...t.querySelectorAll("button")].find((b) => b.textContent === "恢复默认").click(); });
+  expect(calls[1]).toEqual(["BANK-A", 0.8]);
+});
+
+test("AC-p59-onsite-ov-05：只读成员看得到与默认不同的阈值，但不能改", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: [] });
+  stub.customizations = async () => ({ items: [], thresholds: [{ key: "coverage_min", name: "取证覆盖率阈值", value: 0.6, default: 0.8, set_by: "经理甲" }] });
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  expect(c.querySelector('[aria-label="与默认不同的项"]').textContent).toContain("60%");
+  expect(c.querySelector('[aria-label="取证覆盖率阈值"]')).toBeNull();
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "恢复默认")).toBe(false);
+});

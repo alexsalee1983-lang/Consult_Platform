@@ -19,6 +19,7 @@ from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import customizations as svc
 from ..project import deliverables as dsvc
+from ..project import research
 
 router = APIRouter(prefix="/api/projects", tags=["customizations"], dependencies=[Depends(require_business)])
 
@@ -40,7 +41,9 @@ def list_customizations(code: str, db: Session = Depends(get_db), user: User = D
     items = svc.list_items(db, p)
     lost = svc.resolve_priority(items)
     needs = {d.code: seqs for d in p.deliverables if (seqs := svc.needs_update(db, p, d))}
-    return {"items": [svc.out(i, lost) for i in items], "needs_update": needs, "layers": list(svc.LAYERS)}
+    # AC-p59-onsite-ov-05：项目级阈值（取证覆盖率）也在交付设置“与默认不同的项”里显示，改动仍走 /research/coverage-threshold
+    return {"items": [svc.out(i, lost) for i in items], "needs_update": needs, "layers": list(svc.LAYERS),
+            "thresholds": [research.threshold_out(db, p)]}
 
 
 @router.post("/{code}/customizations", status_code=201)
