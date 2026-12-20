@@ -185,7 +185,7 @@ def test_publish_manifest_built_from_registry_and_unmatched_listed(tmp_path):
         text, unmatched = gap_pool.publish_manifest(db, b)
     rows = list(csv.DictReader(io.StringIO(text)))
     assert unmatched == []
-    assert rows == [{"文件名": "a.html", "名称": "测试来源", "发布机关": "虚拟发布机关", "原网址": url,
+    assert rows == [{"文件名": "a.html", "名称": "测试来源", "文号/标准号": "", "版本": "", "发布机关": "虚拟发布机关", "原网址": url,
                      "现行状态": "现行", "获取方式": "已下载",
                      "sha256": hashlib.sha256(b"<html>public</html>").hexdigest()}]
 

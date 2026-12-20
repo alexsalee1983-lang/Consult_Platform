@@ -38,6 +38,7 @@ from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import AuditLog, KbGap, KbSource, User
 from ..services import jobs
 from . import acquisition as acq
+from . import doc_code
 from . import source_registry as reg
 
 JOB_KIND = "kb.gap_week"
@@ -348,7 +349,19 @@ def manual_queue(db: Session) -> list[dict[str, Any]]:
 
 
 
-PUBLISH_COLUMNS = ["文件名", "名称", "发布机关", "原网址", "现行状态", "获取方式", "sha256"]
+PUBLISH_COLUMNS = ["文件名", "名称", "文号/标准号", "版本", "发布机关", "原网址", "现行状态", "获取方式", "sha256"]
+
+
+def _head(path: Path) -> str:
+    """正文开头（抽文号用）：网页、文本直接取；PDF、Office 解析后取，不做文字识别；解析不了返回空串。"""
+    from . import collector_screen, parse
+
+    if path.suffix.lower() in collector_screen.TEXT_EXT:
+        return collector_screen.excerpt(path)
+    try:
+        return parse.parse(path.name, path.read_bytes(), allow_ocr=False).full_text()[:doc_code.HEAD_CHARS]
+    except (parse.ParseError, OSError, ValueError):
+        return ""
 
 
 def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] = frozenset()) -> tuple[str, list[str]]:
@@ -358,6 +371,8 @@ def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] =
     """
     import csv
     import io
+
+    from . import prereview
 
     rows = json.loads((batch / acq.RETURN_MANIFEST).read_text(encoding="utf-8"))["files"]
     srcs = list(db.scalars(select(KbSource).where(KbSource.status == "active")))  # 与 whitelist() 同口径
@@ -392,7 +407,11 @@ def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] =
         if str(r["file"]) in dropped:
             continue
         s = src[str(r["file"])]
-        w.writerow({"文件名": r["file"], "名称": r["title"] or s.name, "发布机关": s.publisher, "原网址": r.get("url", ""),
+        name, head = r["title"] or s.name, _head(batch / str(r["file"]))      # #1749：文号/标准号按程序规则抽
+        code = doc_code.extract_code(name, head, str(r["file"]))
+        version = doc_code.law_version(head) if not code and prereview.is_law(name) else ""
+        w.writerow({"文件名": r["file"], "名称": name, "文号/标准号": code, "版本": version,
+                    "发布机关": s.publisher, "原网址": r.get("url", ""),
                     "现行状态": "现行", "获取方式": "已下载", "sha256": str(r.get("sha256", "")).lower()})
     return out.getvalue(), unmatched
 
