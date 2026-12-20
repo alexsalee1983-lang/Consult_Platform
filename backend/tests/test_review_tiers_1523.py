@@ -175,12 +175,21 @@ def test_bulk_pass_only_baseline_matching_sections(team, monkeypatch):  # noqa: 
     assert rows[1]["baseline_match"] and not rows[2]["baseline_match"] and not rows[3]["baseline_match"]
     assert view["bulk_passable"] == 1
 
-    r = member.post(_url(code, "review/bulk-pass"))
+    assert member.post(_url(code, "review/bulk-pass")).status_code == 403       # #1747：只给项目经理
+    assert member.post(_url(code, "review/pass"), json={"seq": 2}).status_code == 403
+    with SessionLocal() as db:
+        denied = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.result == "denied",
+                                                   AuditLog.action.in_(("deliverable.review_bulk_pass",
+                                                                        "deliverable.review_pass")))).all()
+        assert len(denied) == 2 and all(json.loads(x.detail)["reason"] == "not_manager" for x in denied)
+    assert not any(s["passed"] for s in member.get(_url(code, "review-tier")).json()["sections"])
+
+    r = pm.post(_url(code, "review/bulk-pass"))
     assert r.status_code == 200, r.text
     rows = {s["seq"]: s for s in r.json()["sections"]}
     assert rows[1]["passed"] and not rows[2]["passed"] and not rows[3]["passed"]
-    assert member.post(_url(code, "review/bulk-pass")).status_code == 409       # 没有可批量通过的了
-    r = member.post(_url(code, "review/pass"), json={"seq": 2})
+    assert pm.post(_url(code, "review/bulk-pass")).status_code == 409           # 没有可批量通过的了
+    r = pm.post(_url(code, "review/pass"), json={"seq": 2})
     assert r.status_code == 200, r.text
     assert r.json()["sections"][1]["passed"]                                     # 差异段逐条看
     with SessionLocal() as db:
