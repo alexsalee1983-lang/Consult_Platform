@@ -30,7 +30,7 @@ afterEach(() => { act(() => root?.unmount()); el?.remove(); for (const k of Obje
 
 const T = (kind, ref_id, link, extra = {}) => ({ kind, ref_id, title: `事项 ${ref_id}`, link, project_code: "BANK-A", group: "material", action: "去处理", due: "", overdue: false, ...extra });
 const TASKS = [
-  T("selfeval", 1, "/project/BANK-A/n3-report?tab=a", { group: "material", due: "2026-12-20" }),
+  T("selfeval", 1, "/project/BANK-A/n3-report?tab=a", { group: "material", due: "2099-12-20" }),
   T("deliverable_review", 2, "/project/BANK-A/n3-report", { group: "sign", title: "签发 现状评估报告", action: "去签", due: "2026-12-10", overdue: true }),
   T("approval", 3, "/project/BANK-A/n3-report", { group: "approve" }),
   T("selfeval", 4, "/project/BANK-A/n3-report", { blocked: "等前置" }),                    // 被阻塞的不进
