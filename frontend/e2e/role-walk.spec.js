@@ -198,7 +198,6 @@ test.describe("按角色走查", () => {
             try {
               await login(page2, acct, expect);
               const nr = await page2.request.get(`/api/projects/${encodeURIComponent(NONMEMBER_ACCOUNT.project)}`);
-              const nb = await nr.text().catch(() => "");
               if (nr.status() !== 404) nonmemberFail.push(`非成员越权：业务角色取非成员项目接口返回 ${nr.status()}（应 404）`);
               await page2.goto(`/project/${encodeURIComponent(NONMEMBER_ACCOUNT.project)}`);
               await page2.waitForLoadState("networkidle").catch(() => {});
