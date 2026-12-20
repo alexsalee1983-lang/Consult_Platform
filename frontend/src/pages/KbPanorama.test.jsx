@@ -9,6 +9,7 @@ let roles = ["consultant"];
 const calls = [];
 const healthQ = [];
 const batchCalls = [];
+let panoGate = null;   // #1821：两阶段渲染——测试里拦住全景接口，看待你处理是否先出
 const LAYERS = ["依据", "方法", "实践", "样例", "行业参考"];
 const dom = (key, name, n) => ({ key, name, controls: 3, checkpoints: 9, in_view: null, new_30d: n,
   cells: { 依据: n * 4, 方法: n, 实践: 0, 样例: 0, 行业参考: 1 } });
@@ -26,7 +27,7 @@ const PANO = (withUnmounted) => ({
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
-    kbPanorama: async (q) => { calls.push(q); return PANO(roles.some((r) => r !== "consultant")); },
+    kbPanorama: async (q) => { calls.push(q); if (panoGate) await panoGate; return PANO(roles.some((r) => r !== "consultant")); },
     kbPanoramaDomain: async () => ({ key: "MON", name: "安全监测与运营", items: 25, checkpoints: 9, products: ["SOC"],
       controls: [{ id: "SOC.MET.05", name: "告警分级与研判", products: ["SOC", "IRE"], checkpoints: 3, citations: 12,
         clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 依据: 3, 方法: 2, 实践: 1, 样例: 0, 行业参考: 0 } }] }),
@@ -212,4 +213,18 @@ test("工作项 1704：知识管理员条目列表批量条——确认、退回
   await act(async () => { el.querySelector("input[aria-label='选择条目 KB-000001']").click(); });
   await clickText("[aria-label='批量操作'] button", "归档");
   expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "archive" });
+});
+
+test("issue 1821 两阶段：全景数据未到时标题与“待你处理”先出、图表处写加载中，数据到后矩阵出现（总成 6.0 第 7 条）", async () => {
+  let open;
+  panoGate = new Promise((r) => { open = r; });
+  try {
+    await render();
+    expect(el.querySelector("h1, h2")?.textContent || el.textContent).toContain("知识全景");
+    expect(el.querySelector("section[aria-label='待你处理']")).not.toBeNull();
+    expect(el.querySelector("table[aria-label='知识全景矩阵']")).toBeNull();
+    await act(async () => { open(); await panoGate; });
+    expect(el.querySelector("table[aria-label='知识全景矩阵']")).not.toBeNull();
+    expect(el.querySelector("section[aria-label='待你处理']")).not.toBeNull();
+  } finally { panoGate = null; }
 });
