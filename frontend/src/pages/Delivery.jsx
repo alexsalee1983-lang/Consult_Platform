@@ -173,14 +173,17 @@ const TIER_NAME = { strict: "严格保护", standard: "标准保护" };
 function CustomDiff({ p }) {
   const code = p.code;
   const [items, setItems] = useState(null);
+  const [th, setTh] = useState([]);   // AC-p59-onsite-ov-05：项目级阈值（取证覆盖率），与默认不同才进上表
   const [failed, setFailed] = useState(false);
   const [msg, setMsg] = useState("");
   // 六期 A157：取数失败显示“没取到 · 重试”，不当成“全部沿用默认”
-  const load = useCallback(() => { setFailed(false); api.customizations(code).then((r) => setItems(r.items || []), () => setFailed(true)); }, [code]);
+  const load = useCallback(() => { setFailed(false); api.customizations(code).then((r) => { setItems(r.items || []); setTh(r.thresholds || []); }, () => setFailed(true)); }, [code]);
   useEffect(load, [load]);
   if (failed) return <LoadFail what="定制项" onRetry={load} />;
   if (!items) return <Loading />;
   const rows = custDiff(items), pending = custPending(items), edit = can(p, "manage");
+  const thDiff = th.filter((t) => t.value !== t.default);
+  const setCov = (pct) => api.research.setCoverage(code, pct / 100).then(() => { setMsg(`已把取证覆盖率阈值改为 ${pct}%（留痕）`); load(); }, (e) => setMsg(e?.message || "没改成"));
   const restore = (x) => api.withdrawCustomization(code, x.id).then(() => { setMsg(`已恢复默认：${x.kind_name}（留痕）`); load(); }, (e) => setMsg(e?.message || "恢复默认失败"));
   // issue 1530：合同要求交周报的，在这里开“调研周报”交付件（默认关）；开了就出现在上表，恢复默认即关
   const weeklyOn = items.some((x) => x.action === "open" && x.status === "active");
@@ -188,9 +191,9 @@ function CustomDiff({ p }) {
   return (
     <>
       <section className="pnl pad" aria-label="与默认不同的项">
-        <div className="sb"><span className="row"><b>与默认不同的项</b><span className="u-chip c-n">{rows.length}</span></span>
+        <div className="sb"><span className="row"><b>与默认不同的项</b><span className="u-chip c-n">{rows.length + thDiff.length}</span></span>
           <span className="sub">其余与产品默认一致，不列出</span></div>
-        {rows.length ? (
+        {rows.length + thDiff.length ? (
           <div className="tbl-wrap">
             <table className="tbl">
             <thead><tr><th>项</th><th>本项目</th><th>默认</th><th>谁改 · 理由</th><th></th></tr></thead>
@@ -202,11 +205,20 @@ function CustomDiff({ p }) {
                 <td>{[x.decided_by, x.reason].filter(Boolean).join(" · ") || "—"}</td>
                 <td>{edit && x.status === "active" ? <button className="u-btn sm" onClick={() => restore(x)}>恢复默认</button> : null}</td>
               </tr>))}
+            {thDiff.map((t) => (
+              <tr key={t.key}>
+                <td>{t.name}</td>
+                <td><b>{Math.round(t.value * 100)}%</b></td>
+                <td className="sub">默认 {Math.round(t.default * 100)}%</td>
+                <td>{t.set_by || "—"}</td>
+                <td>{edit ? <button className="u-btn sm" onClick={() => setCov(Math.round(t.default * 100))}>恢复默认</button> : null}</td>
+              </tr>))}
             </tbody>
           </table></div>
         ) : <div className="sub">本项目全部沿用产品默认。</div>}
         {msg && <div className="sub" role="status">{msg}</div>}
       </section>
+      {edit && th.some((t) => t.key === "coverage_min") && <CoverageSet t={th.find((t) => t.key === "coverage_min")} onSave={setCov} />}
       {edit && !weeklyOn && (
         <div className="pnl pad row g8 wrap" aria-label="调研周报">
           <b>调研周报</b><span className="sub">默认关；合同要求交周报的在这里开，开启后进交付件总表，本周进展由每日进度摘要汇总</span>
@@ -226,6 +238,20 @@ function CustomDiff({ p }) {
         <div className="sub">公司级和产品级在管理端改，变更走专家认可。</div>
       </details>
     </>
+  );
+}
+
+// AC-p59-onsite-ov-05：项目经理在 50%～100% 调取证覆盖率阈值（现场调研回收关口第六条），审计记原值、新值
+function CoverageSet({ t, onSave }) {
+  const [v, setV] = useState(String(Math.round(t.value * 100)));
+  const n = Number(v), ok = Number.isInteger(n) && n >= 50 && n <= 100;
+  return (
+    <div className="pnl pad row g8 wrap" aria-label="取证覆盖率阈值">
+      <b>取证覆盖率阈值</b><span className="sub">现场调研回收关口第六条：已证实检查点占比达到它才算满足；默认 {Math.round(t.default * 100)}%，可在 50%～100% 调</span>
+      <span className="f1" />
+      <input className="in" type="number" min="50" max="100" step="1" aria-label="取证覆盖率阈值（%）" value={v} onChange={(e) => setV(e.target.value)} />
+      <button type="button" className="u-btn sm" disabled={!ok || n === Math.round(t.value * 100)} onClick={() => onSave(n)}>保存</button>
+    </div>
   );
 }
 

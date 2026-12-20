@@ -449,6 +449,7 @@ export const api = {
     cell: (code, checkpoint, source) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell?checkpoint=${encodeURIComponent(checkpoint)}&source=${encodeURIComponent(source)}`),
     setCell: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/research/matrix/cell`, { method: "POST", body: JSON.stringify(body) }),
     asks: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks`),
+    setCoverage: (code, value) => request(`/api/projects/${encodeURIComponent(code)}/research/coverage-threshold`, { method: "POST", body: JSON.stringify({ value }) }),   // AC-p59-onsite-ov-05：只给项目经理
     // issue 1687：已闭合追问（闭合 + 放弃）、转交其他部门
     asksDone: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/asks?status=done`),
     askTransfer: (code, id, dept, note) =>

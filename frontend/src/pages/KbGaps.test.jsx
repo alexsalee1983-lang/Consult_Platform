@@ -304,3 +304,31 @@ test("A200：业务负责人看不到批量勾选列", async () => {
   expect(c.querySelector('[aria-label="全选可批量处理的"]')).toBeNull();
   expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("格子");
 });
+
+// ---- issue 1788：总成附录 F.10 示范三（AC-gap-*）；AC-gap-01 的卡片渲染在 kbPending.test.jsx ----
+test("AC-gap-05：选 30 条缺口批量转派——不出二次确认（≤50），结果“成功 N · 失败 N”按实际处理数", async () => {
+  roles = ["knowledge_admin"];
+  const many = Array.from({ length: 30 }, (_, i) => ({ ...ROWS[0], id: 100 + i }));
+  const batch = vi.fn((ids) => Promise.resolve({ done: ids.slice(0, 28), skipped: ids.slice(28) }));
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows: many })), kbGapBatch: batch,
+    kbGapAssignees: vi.fn(() => Promise.resolve({ people: [{ username: "zj1", name: "陈岩", roles: ["知识专家"] }] })) });
+  const c = await render(<KbGaps />);
+  await act(async () => { c.querySelector('[aria-label="全选可批量处理的"]').click(); });
+  await click(c, "批量转派（30）");
+  await click(c, "转派");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();          // ≤50 不弹二次确认
+  expect(batch).toHaveBeenCalledTimes(1);
+  expect(batch.mock.calls[0][0]).toHaveLength(30);
+  expect(c.querySelector('[aria-label="批量操作"]').textContent).toContain("批量转派：成功 28 · 失败 2");
+});
+
+test("AC-gap-06：顾问访问缺口与补齐 → 无权限页，带回首页链接，不取数", async () => {
+  roles = ["consultant"];
+  const board = vi.fn(() => Promise.resolve(BOARD));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<KbGaps />);
+  expect(board).not.toHaveBeenCalled();
+  const box = c.querySelector('[aria-label="无权限"]');
+  expect(box).toBeTruthy();
+  expect([...box.querySelectorAll("a")].some((a) => a.textContent === "回首页")).toBe(true);
+});
