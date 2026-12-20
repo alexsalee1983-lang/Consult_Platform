@@ -12,7 +12,7 @@ import { scheduleConflicts } from "../closeoutTeam.js";
 const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
 
 // view="schedule" | "outline"：六期 #1179 访谈准备页按页签只显示一面，不再套一层页签
-export default function InterviewPlan({ code, view, onSaved }) {
+export default function InterviewPlan({ code, view, onSaved, onDownloaded }) {
   const [own, setTab] = useState("schedule");
   const tab = view || own;
   const [inputs, setInputs] = useState(null);
@@ -77,6 +77,12 @@ export default function InterviewPlan({ code, view, onSaved }) {
     setMsg({ ok: `已保存 ${r.sessions.length} 场；相对自动排：挪动 ${c.moved || 0}、新增 ${c.added || 0}、删除 ${c.removed || 0}` });
   });
   const send = () => run(async () => { adopt(await api.interviewSend(code)); setMsg({ ok: "已登记发客户接口人确认；对方回复后在这里登记" }); });
+  // issue 1825：下载日程给客户确认 = 下载 + 外发登记（后端登记，这里只提示并让版本行重读外发登记）
+  const downloadPlan = (fmt) => run(async () => {
+    const r = await api.interviewDownload(code, fmt);
+    setMsg({ ok: `已下载 ${r.name}，已自动外发登记（本版第 ${r.version || 1} 次导出）；文件经公司渠道交客户接口人` });
+    onDownloaded?.();
+  });
   const confirm = () => run(async () => {
     adopt(await api.interviewConfirm(code, dirty ? sorted(work) : null));
     setMsg({ ok: dirty ? "已按客户调整后的日程登记确认" : "已登记客户确认" });
@@ -172,6 +178,12 @@ export default function InterviewPlan({ code, view, onSaved }) {
             <button className="u-btn sm" disabled={busy || dirty || !saved?.sessions?.length || st === "confirmed"} onClick={send}>
               {st === "sent" ? "重新" : ""}发客户接口人确认
             </button>
+            {["docx", "xlsx"].map((f) => (
+              <button key={f} className="u-btn sm" disabled={busy || dirty || !saved?.sessions?.length || conflicts.length > 0}
+                title={conflicts.length ? "先处理日程冲突再下载" : "只含时间、部门、议题、参与角色；下载即外发登记"} onClick={() => downloadPlan(f)}>
+                下载日程（{f === "docx" ? "Word" : "Excel"}）
+              </button>
+            ))}
             {st === "sent" && (
               <button className="u-btn sm" disabled={busy} onClick={confirm}>登记客户已确认{dirty ? "（按客户调整后的日程）" : ""}</button>
             )}

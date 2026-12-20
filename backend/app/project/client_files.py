@@ -34,6 +34,7 @@ IMPORT_ACTION = "client_file.import"
 KINDS: dict[str, tuple[str, str]] = {
     "weekly": ("周报", "docx"),
     "interview": ("访谈日程", "docx"),
+    "schedule": ("日程确认稿", "docx"),        # issue 1825：调研准备 › 日程“下载日程”（Word / Excel），ref = 日程版本 rev
     "change_order": ("变更单", "docx"),
     "disposal": ("数据处置确认书", "docx"),
     "acceptance": ("验收单", "docx"),
