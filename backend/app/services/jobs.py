@@ -5,6 +5,9 @@
   领取后设租期（locked_until），worker 崩溃时租期过后任务会被别的 worker 重新领取。
 - 失败按指数退避重试（30 秒、1 分钟、2 分钟……最长 1 小时），超过 max_attempts 次标记 failed 并写审计。
 - 处理器必须可重复执行（同一任务可能因超时被执行两次），用 @handler("种类") 注册。
+- 总成附录 F.3：用模型的任务（@handler(..., model=True)）在网关判“模型不可用”时不算失败，按 1、2、4、8、16 分钟、
+  之后每 30 分钟排队重试，最长 24 小时；超时转失败（last_error=OUTAGE_EXPIRED，发起人收例外卡“重新提交 / 改为手写”）；
+  恢复后 release_waiting() 把等待中的一起放出，按入队先后执行。
 - payload 只放编号、对象键等引用（最多 4KB），不放客户原文；last_error 只记错误类型和 JobError 的说明，不记异常原文。
 """
 from __future__ import annotations
@@ -18,11 +21,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ..core import audit, metrics
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import Job
 
 WAKE_KEY = "jobs:wake"
@@ -32,6 +35,13 @@ BACKOFF_MAX_SECONDS = 3600
 DEFAULT_LEASE_SECONDS = 300
 
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
+OUTAGE_WAIT = "等模型恢复"                       # last_error 标记：排队等模型恢复
+OUTAGE_EXPIRED = "模型不可用超过 24 小时"         # last_error 标记：等满 24 小时转失败
+OUTAGE_HANDWRITE = "已改为手写"                  # 发起人在例外卡上选了“改为手写”
+OUTAGE_STEPS = (60, 120, 240, 480, 960)           # 秒：1、2、4、8、16 分钟
+OUTAGE_EVERY = 1800                              # 之后每 30 分钟
+OUTAGE_MAX = 24 * 3600
+MODEL_KINDS: set[str] = set()                    # 用模型的任务种类（Agent 起草与重写、notes.anchor / points、import.match、提示栏、问答）
 
 _handlers: dict[str, Callable[[dict, JobContext], None]] = {}
 _claim_lock = threading.Lock()   # SQLite（单元测试）没有 SKIP LOCKED，进程内串行领取
@@ -54,7 +64,7 @@ class JobContext:
     created_by: str
 
 
-def handler(kind: str, *, with_db: bool = False):
+def handler(kind: str, *, with_db: bool = False, model: bool = False):
     """注册处理器。with_db=True（A196 CQ-06）：处理器写成 fn(db, payload, ctx)，由这里开关数据库会话；
     注册和返回的都是 fn(payload, ctx) 形状，worker 与测试照旧直接调用。提交仍由处理器自己决定，异常照旧交 run() 记失败并重试。"""
     def deco(fn):
@@ -70,6 +80,8 @@ def handler(kind: str, *, with_db: bool = False):
                     fn(db, payload, ctx)
             del target.__wrapped__              # validate_handlers 按外层 (payload, ctx) 校验签名
         _handlers[kind] = target
+        if model:
+            MODEL_KINDS.add(kind)
         return target
     return deco
 
@@ -157,6 +169,100 @@ def backoff_seconds(attempt: int) -> int:
     return min(BACKOFF_BASE_SECONDS * 2 ** max(attempt - 1, 0), BACKOFF_MAX_SECONDS)
 
 
+def outage_delay(n: int) -> int:
+    """第 n 次（从 1 起）等模型恢复的退避秒数。"""
+    return OUTAGE_STEPS[n - 1] if 1 <= n <= len(OUTAGE_STEPS) else OUTAGE_EVERY
+
+
+def outage_next(waited: float) -> int:
+    """已等 waited 秒时，到下一次重试还要几秒：重试时刻落在 1、3、7、15、31 分钟，之后每 30 分钟（与入队时刻对齐，
+    不依赖重试次数，worker 重启、重复领取都不打乱）。"""
+    at = 0
+    for n in range(1, 10_000):
+        at += outage_delay(n)
+        if at > waited:
+            return max(int(at - waited), 1)
+    return OUTAGE_EVERY  # pragma: no cover
+
+
+def _model_down(e: Exception | None) -> bool:
+    from . import gateway
+
+    if e is None:                        # 领取前只看已有判定（连续超时、缓存的健康检查），不为每个任务打健康检查
+        return gateway.unavailable(probe=False)
+    if isinstance(e, gateway.ModelUnavailable) or (isinstance(e, gateway.GatewayError) and e.timeout):
+        return True
+    return isinstance(e, gateway.GatewayError) and gateway.unavailable()   # 连接失败等：健康检查也失败才算不可用
+
+
+def _outage(db: Session, job: Job) -> str:
+    """模型不可用：不消耗普通重试次数，排队等恢复；从入队起满 24 小时转失败。"""
+    job.attempts = max(job.attempts - 1, 0)
+    job.locked_until = None
+    waited = (utcnow() - aware(job.created_at)).total_seconds()
+    if waited >= OUTAGE_MAX:
+        _finish(db, job, FAILED, OUTAGE_EXPIRED)
+        audit.record(db, actor="worker", action="job.failed", result="error", project_code=job.project_code,
+                     job_id=job.id, kind=job.kind, attempts=job.attempts, error=OUTAGE_EXPIRED)
+        return FAILED
+    job.status, job.last_error = QUEUED, OUTAGE_WAIT
+    job.run_after = utcnow() + timedelta(seconds=outage_next(waited))
+    db.commit()
+    return QUEUED
+
+
+def release_waiting(db: Session) -> int:
+    """worker 每分钟调用：先做健康检查（结果有缓存，领取前的判定据此生效）；恢复后等模型恢复的任务全部立即到期，
+    claim 按 (run_after, id) 领取即入队先后（先进先出）。返回放出的条数。"""
+    from . import gateway
+
+    if gateway.unavailable():
+        return 0
+    if not db.scalar(select(func.count()).select_from(Job).where(Job.status == QUEUED, Job.last_error == OUTAGE_WAIT)):
+        return 0
+    n = db.execute(update(Job).where(Job.status == QUEUED, Job.last_error == OUTAGE_WAIT)
+                   .values(run_after=utcnow(), last_error="")).rowcount
+    db.commit()
+    if n:
+        audit.record(db, actor="worker", action="job.model_recovered", result="allowed", count=n)
+        _wake()
+    return n
+
+
+def outage_waiting(db: Session) -> bool:
+    """库里有等模型恢复的任务（worker 判的不可用，Web 进程据此也显示）。"""
+    return bool(db.scalar(select(Job.id).where(Job.status == QUEUED, Job.last_error == OUTAGE_WAIT).limit(1)))
+
+
+def queued_for(db: Session, username: str) -> int:
+    """本人发起、等模型恢复的任务数。"""
+    return db.scalar(select(func.count()).select_from(Job).where(
+        Job.status == QUEUED, Job.last_error == OUTAGE_WAIT, Job.created_by == username[:64])) or 0
+
+
+OUTAGE_RESUBMITTED = "已重新提交"
+
+
+def expired_for(db: Session, username: str) -> list[Job]:
+    """本人发起、等满 24 小时转失败、还没处理（重新提交 / 改为手写）的任务：发起人的例外卡。"""
+    return list(db.scalars(select(Job).where(Job.status == FAILED, Job.last_error == OUTAGE_EXPIRED,
+                                             Job.created_by == username[:64]).order_by(Job.id)))
+
+
+def resolve_expired(db: Session, job_id: int, username: str, resubmit: bool) -> Job | None:
+    """发起人处理例外卡：resubmit=True 按原参数重新入队（新的 24 小时），否则标“改为手写”。不是本人的、不是这类卡返回 None。"""
+    job = db.get(Job, job_id)
+    if job is None or job.status != FAILED or job.last_error != OUTAGE_EXPIRED or job.created_by != username[:64]:
+        return None
+    job.last_error = OUTAGE_RESUBMITTED if resubmit else OUTAGE_HANDWRITE
+    db.commit()
+    if resubmit:
+        new_id = enqueue(db, job.kind, json.loads(job.payload or "{}"), created_by=job.created_by,
+                         project_code=job.project_code, max_attempts=job.max_attempts)
+        return db.get(Job, new_id)
+    return job
+
+
 def _finish(db: Session, job: Job, status: str, error: str = "") -> None:
     job.status = status
     job.locked_until = None
@@ -178,12 +284,17 @@ def _run(db: Session, job: Job) -> str:
     fn = _handlers.get(job.kind)
     ctx = JobContext(job_id=job.id, kind=job.kind, attempt=job.attempts, project_code=job.project_code,
                      created_by=job.created_by)
+    model = job.kind in MODEL_KINDS
+    if model and _model_down(None):
+        return _outage(db, job)
     try:
         if fn is None:
             raise JobError(f"没有处理器：{job.kind}", retry=False)
         fn(json.loads(job.payload or "{}"), ctx)
     except Exception as e:  # noqa: BLE001
         db.rollback()
+        if model and _model_down(e):
+            return _outage(db, job)
         retry = getattr(e, "retry", True)
         error = f"{type(e).__name__}: {e}" if isinstance(e, JobError) else type(e).__name__
         if retry and job.attempts < job.max_attempts:

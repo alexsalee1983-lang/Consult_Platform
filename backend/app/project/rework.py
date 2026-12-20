@@ -351,7 +351,7 @@ def rollback(db: Session, user: User, project: Project, d: Deliverable, seq: int
         raise ReworkError(e.status, e.detail) from e
 
 
-@jobs.handler(JOB_KIND)
+@jobs.handler(JOB_KIND, model=True)
 def _job(payload: dict, ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
         project = db.scalar(select(Project).where(Project.code == payload.get("project", "")))
@@ -364,6 +364,8 @@ def _job(payload: dict, ctx: jobs.JobContext) -> None:
         except (revise.RevisionError, runtime.AgentNotReady, tools.ToolError, gateway.GatewayError,
                 call.OutputInvalid) as e:
             db.rollback()
+            if isinstance(e, gateway.ModelUnavailable) or (isinstance(e, gateway.GatewayError) and e.timeout):
+                raise                                    # 总成附录 F.3：排队等模型恢复，不转失败
             audit.record(db, actor=user.username, action="deliverable.refresh.run", result="error",
                          project_code=project.code, deliverable=d.code, reason=type(e).__name__)
             db.commit()

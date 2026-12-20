@@ -573,7 +573,7 @@ def _draft(db: Session, user: User, project: Project, f: DeliverableFile, run: A
     f.status = "drafted"
 
 
-@jobs.handler(JOB_DRAFT)
+@jobs.handler(JOB_DRAFT, model=True)
 def _draft_job(payload: dict, ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
         f = db.get(DeliverableFile, int(payload["file_id"]))

@@ -341,7 +341,7 @@ def agent_anchor(db: Session, user: User, project: Project, m: Meeting, i: Meeti
     return "anchored" if hit else "unanchored"
 
 
-@jobs.handler(ANCHOR_JOB)
+@jobs.handler(ANCHOR_JOB, model=True)
 def _anchor_job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: ARG001
     with SessionLocal() as db:
         project = db.scalar(select(Project).where(Project.code == payload.get("project", "")))
@@ -356,6 +356,8 @@ def _anchor_job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: AR
             out = agent_anchor(db, user, project, m, i)
         except (gateway.GatewayError, call.OutputInvalid, call.AgentUnavailable, call.QualificationBlocked) as e:
             db.rollback()
+            if isinstance(e, gateway.ModelUnavailable) or (isinstance(e, gateway.GatewayError) and e.timeout):
+                raise                                    # 总成附录 F.3：排队等模型恢复，不转失败
             audit.record(db, actor=user.username, action=ANCHOR_ACTION, result="error", project_code=project.code,
                          session=m.id, item=i.id, reason=type(e).__name__)
             return                                                  # 保留默认挂点，不重试
@@ -674,7 +676,7 @@ def build_points(db: Session, project: Project, m: Meeting) -> int:
     return made
 
 
-@jobs.handler(JOB_KIND)
+@jobs.handler(JOB_KIND, model=True)
 def _points_job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: ARG001
     with SessionLocal() as db:
         project = db.scalar(select(Project).where(Project.code == payload.get("project", "")))

@@ -241,7 +241,7 @@ def run(db: Session, up: KbUpload) -> dict:
     return counts
 
 
-@jobs.handler("kb.intake_draft")
+@jobs.handler("kb.intake_draft", model=True)
 def _job(payload: dict, _ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
         up = db.get(KbUpload, int(payload["upload_id"]))
@@ -250,4 +250,6 @@ def _job(payload: dict, _ctx: jobs.JobContext) -> None:
         try:
             run(db, up)
         except gateway.GatewayError as e:
+            if isinstance(e, gateway.ModelUnavailable) or e.timeout:
+                raise                                    # 总成附录 F.3：排队等模型恢复
             raise jobs.JobError(f"模型调用失败：{str(e)[:100]}") from e

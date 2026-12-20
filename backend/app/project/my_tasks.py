@@ -57,7 +57,7 @@ from ..core import audit, clock
 from ..core.config import get_settings
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
-from ..models import (AgentRun, Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
+from ..models import (AgentRun, Job, Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
                       SectionVersion, TaskReturn, User)
 from ..models.kb import KbGap, KbItem, KbReview, KbUpload, KbVersion
 from ..models.survey import SelfEvalPack
@@ -116,6 +116,8 @@ KINDS: dict[str, str] = {
     "ask_now": "补经验",                                # 六期 B49②：签署、结项、没按推荐选后的一句话问题（app/project/ask_now.py）
     "approval": "负责人审批",                           # 六期 C2：规则与阈值、运行层敏感项改动（app/services/rule_set.py）
     "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
+    "model_down": "模型暂不可用",                       # 总成附录 F.3：每次故障给系统管理员一张
+    "model_expired": "排队等模型超时",                  # 总成附录 F.3：等满 24 小时转失败，给发起人“重新提交 / 改为手写”
     "backup_overdue": "备份超时",                       # #1152 D39：超过 26 小时没有成功备份，给系统管理员
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给业务负责人（审计员没有“我的任务”）
     "template_layout": "版式认可",                      # #1586 总成 6.10、A12：公司模板版式变更或签级模板，给知识专家（差异视图）
@@ -133,13 +135,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
-          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
+          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "kb_purchase": "去决定", "material_chase": "去催收"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "model_down": 5, "model_expired": 2, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "template_layout": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -191,7 +193,7 @@ GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sig
             "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "template_layout": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
-            "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
+            "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "model_down": "exception", "model_expired": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
             "material_chase": "material"}
@@ -206,7 +208,7 @@ KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认�
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可", "ontology_check": "认可",
              "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可",
              "interview": "补经验", "ask_now": "补经验", "kb_archive": "认可"}
-TODAY_KINDS = {"client_overdue", "deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "backup_overdue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
+TODAY_KINDS = {"client_overdue", "deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "model_down", "model_expired", "backup_overdue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "benchmark": "Agent 已起草数值或区间，核对后认可", "source_confirm": "Agent 已核对域名与许可",
@@ -1652,6 +1654,8 @@ SOURCES: tuple[Source, ...] = (
     Source("deid", _src_deid, {"deid"}, None),
     Source("kb_admin", _src_kb_admin, {"link_pool", "ontology_check", "source_confirm", "kb_archive", "ingest_exception", "kb_alarm"}, lambda c: bool(KNOWLEDGE_ADMIN in c.roles)),
     Source("gateway_queue", _src_gateway_queue, {"gateway_queue"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
+    Source("model_down", lambda c: _model_down(c.db), {"model_down"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
+    Source("model_expired", lambda c: _model_expired(c.db, c.me), {"model_expired"}, None),
     Source("backup_overdue", _src_backup_overdue, {"backup_overdue"}, lambda c: bool(SYS_ADMIN in c.roles)),
     Source("kb_overdue", _src_kb_overdue, {"kb_overdue"}, lambda c: bool(PROJECT_LEAD in c.roles)),
     Source("audit_chain", _src_audit_chain, {"audit_chain"}, lambda c: bool(PROJECT_LEAD in c.roles)),
@@ -1675,6 +1679,29 @@ def _gateway_queue() -> list[Task]:
                  situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
                            f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
                  supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
+
+
+def _model_down(db: Session) -> list[Task]:
+    """总成附录 F.3：模型不可用期间给系统管理员一张卡（每次故障只一张，恢复后自动消失）。"""
+    from ..services import gateway
+
+    if not (gateway.unavailable() or jobs.outage_waiting(db)):
+        return []
+    n = db.scalar(select(func.count()).select_from(Job).where(Job.status == jobs.QUEUED,
+                                                              Job.last_error == jobs.OUTAGE_WAIT)) or 0
+    return [Task(kind="model_down", ref_id=0, title="模型暂不可用", link="/admin/status", impact=2.0, urgent=True,
+                 situation=f"网关判模型不可用（健康检查失败或连续超时）；已排队 {n} 项，恢复后按先后自动继续",
+                 supplement="查私有化模型服务与网关配置；平台不切换到任何外部服务。恢复后这张卡自动消失")]
+
+
+def _model_expired(db: Session, me: str) -> list[Task]:
+    """总成附录 F.3：本人发起的用模型任务等满 24 小时转失败 → 例外卡“重新提交 / 改为手写”。"""
+    return [Task(kind="model_expired", ref_id=j.id, title="排队等模型超过 24 小时，未完成", link="",
+                 project_code=j.project_code, impact=1.0, urgent=True, created_ts=_ts(j.created_at),
+                 act="重新提交 / 改为手写",
+                 situation="模型持续不可用，这项 Agent 工作已停止排队",
+                 supplement="重新提交：按原内容再排队 24 小时；改为手写：自己完成，这张卡消失")
+            for j in jobs.expired_for(db, me)]
 
 
 def _backup_overdue(db: Session) -> list[Task]:
@@ -1876,7 +1903,7 @@ def return_task(db: Session, user: User, kind: str, ref_id: int, reason: str) ->
     return ret
 
 
-@jobs.handler(REWRITE_JOB)
+@jobs.handler(REWRITE_JOB, model=True)
 def _rewrite(payload: dict, ctx: jobs.JobContext) -> None:
     """排队入口：Agent 重写接上前只把状态推进到 waiting_agent（不改 Agent md，不调模型）。"""
     from ..core.db import SessionLocal
