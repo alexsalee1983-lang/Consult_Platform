@@ -1701,7 +1701,15 @@ def _model_expired(db: Session, me: str) -> list[Task]:
                  act="重新提交 / 改为手写",
                  situation="模型持续不可用，这项 Agent 工作已停止排队",
                  supplement="重新提交：按原内容再排队 24 小时；改为手写：自己完成，这张卡消失")
-            for j in jobs.expired_for(db, me)]
+            for j in _once(db, "model_expired", lambda: _expired_by_user(db)).get(me[:64], [])]
+
+
+def _expired_by_user(db: Session) -> dict[str, list[Job]]:
+    """取舍卡逐位专家收集时只读一次（#1403 不随人数增长）。"""
+    out: dict[str, list[Job]] = {}
+    for j in jobs.expired_all(db):
+        out.setdefault(j.created_by, []).append(j)
+    return out
 
 
 def _backup_overdue(db: Session) -> list[Task]:

@@ -243,10 +243,9 @@ def queued_for(db: Session, username: str) -> int:
 OUTAGE_RESUBMITTED = "已重新提交"
 
 
-def expired_for(db: Session, username: str) -> list[Job]:
-    """本人发起、等满 24 小时转失败、还没处理（重新提交 / 改为手写）的任务：发起人的例外卡。"""
-    return list(db.scalars(select(Job).where(Job.status == FAILED, Job.last_error == OUTAGE_EXPIRED,
-                                             Job.created_by == username[:64]).order_by(Job.id)))
+def expired_all(db: Session) -> list[Job]:
+    """全部等满 24 小时转失败、还没处理的任务（按编号）；“我的任务”一次读齐后按发起人分。"""
+    return list(db.scalars(select(Job).where(Job.status == FAILED, Job.last_error == OUTAGE_EXPIRED).order_by(Job.id)))
 
 
 def resolve_expired(db: Session, job_id: int, username: str, resubmit: bool) -> Job | None:
