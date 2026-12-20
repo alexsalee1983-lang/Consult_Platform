@@ -72,9 +72,18 @@ class PublishReport:
     version_ids: list[int] = field(default_factory=list)   # 本批自动发布的版本（入库流水线回滚用）
     sample_ids: list[int] = field(default_factory=list)    # 本批抽中的版本
 
+    def manual_reasons(self) -> dict[str, int]:
+        """转人工的份数按核验没过的规则计（#1749，一份没过几项各计一次）；只有规则键，不含标题。"""
+        out: dict[str, int] = {}
+        for d in self.docs:
+            if d.manual:
+                for k in d.failed:
+                    out[k] = out.get(k, 0) + 1
+        return out
+
     def to_json(self) -> dict:
         return {"docs": [d.__dict__ for d in self.docs], "skipped": self.skipped, "sampled": self.sampled,
-                "suspended": self.suspended}
+                "suspended": self.suspended, "manual_reasons": self.manual_reasons()}
 
 
 def _enabled(kind: str) -> tuple[bool, str]:
@@ -251,7 +260,7 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
     report.version_ids = [v.id for v in published]
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
-                 suspended=bool(report.suspended))
+                 suspended=bool(report.suspended), manual_reasons=report.manual_reasons())
     return report
 
 

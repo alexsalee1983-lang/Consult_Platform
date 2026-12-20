@@ -987,6 +987,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
         args.counts["stored"] = sum(d.published + d.manual + d.unchanged for d in r.docs)  # 无变化的已在库里
     print(f"合计：自动发布 {sum(d.published for d in r.docs)}，转人工 {sum(d.manual for d in r.docs)}；"
           f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）")
+    if reasons := r.manual_reasons():      # #1749：按原因计数，转人工的照旧先经依据原文程序初审
+        print("转人工原因：" + "；".join(f"{sources.VERIFY_RULES[k]} {n} 份" for k, n in reasons.items()))
     if args.report:
         Path(args.report).write_text(json.dumps(r.to_json(), ensure_ascii=False, indent=1), encoding="utf-8")
     return 0

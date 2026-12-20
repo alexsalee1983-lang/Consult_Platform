@@ -738,6 +738,13 @@ def is_official(url: str) -> bool:
     return u.scheme in ("http", "https") and any(host == h or host.endswith("." + h) for h in official_hosts())
 
 
+def _law_versioned(d: Doc) -> bool:
+    """法律文号可空（#1288）：原件不载主席令号，须以通过日期（+ 最新修正日期）作版本标识，与依据原文初审同口径。"""
+    from .prereview import is_law
+
+    return is_law(d.title) and "通过" in d.version
+
+
 def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, str]]) -> list[str]:
     """返回核验没通过的规则。全部通过（空列表）才能由平台自动发布。"""
     failed: list[str] = []
@@ -745,7 +752,7 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
         failed.append("official_source")
     if not d.sha256 or hashlib.sha256(data).hexdigest() != d.sha256:
         failed.append("sha256")
-    if not d.code.strip():
+    if not d.code.strip() and not _law_versioned(d):
         failed.append("code")
     if not entries:
         failed.append("complete")

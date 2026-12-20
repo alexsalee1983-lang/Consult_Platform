@@ -10,14 +10,13 @@ import io
 import json
 import zipfile
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import delete, select
 
 from app.core.db import SessionLocal, utcnow
 from app.core.permissions import CONSULTANT, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT
-from app.kb import basis_downgrade, gap_pool, gap_return, ingest_run
+from app.kb import autopublish, basis_downgrade, gap_pool, gap_return, ingest_run
 from app.kb.acquisition import Signal
 from app.main import app
 from app.models import AuditLog, KbGap, KbSource, KbSourceEvent
@@ -121,8 +120,8 @@ def test_return_upload_runs_import_and_publish(people, fake_storage, monkeypatch
         seen["user"] = user.username
         seen["batch"], seen["sample"] = batch, sample
         seen["calls"] = seen.get("calls", 0) + 1
-        return SimpleNamespace(docs=[SimpleNamespace(published=2, manual=0, unchanged=0, rejected=0)],
-                               version_ids=[101, 102], sample_ids=[], suspended="", skipped=[])
+        return autopublish.PublishReport(docs=[autopublish.DocOutcome(file="a", title="a", published=2)],
+                                         version_ids=[101, 102])
 
     # #1249：页面导入走入库流水线 ingest_run.run（批次发布 + 回归评测），不再直接调 autopublish
     monkeypatch.setattr(ingest_run.autopublish, "run", fake_run)
@@ -176,9 +175,8 @@ def test_return_hash_mismatch_rejected_whole_batch(people, fake_storage, monkeyp
 def test_return_upload_eval_degrade_rolls_back_no_sweep(people, fake_storage, monkeypatch):
     """#1249：页面导入同样走评测回滚；整批撤回时不排法规生命周期复查，撤回的进例外清单。"""
     rolled: list = []
-    monkeypatch.setattr(ingest_run.autopublish, "run", lambda *a, **k: SimpleNamespace(
-        docs=[SimpleNamespace(published=1, manual=0, unchanged=0, rejected=0)], version_ids=[7], sample_ids=[7],
-        suspended="", skipped=[]))
+    monkeypatch.setattr(ingest_run.autopublish, "run", lambda *a, **k: autopublish.PublishReport(
+        docs=[autopublish.DocOutcome(file="a", title="a", published=1)], version_ids=[7], sample_ids=[7]))
     monkeypatch.setattr(ingest_run, "evaluate", lambda *a: 0.1)
     monkeypatch.setattr(ingest_run, "previous_accuracy", lambda db: None)
     monkeypatch.setattr(ingest_run, "rollback", lambda db, batch, actor, reason=ingest_run.ROLLED_BACK:

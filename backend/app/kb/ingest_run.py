@@ -68,6 +68,7 @@ class IngestResult:
     accuracy: float | None = None
     previous: float | None = None
     reason: str = ""
+    manual_reasons: dict[str, int] = field(default_factory=dict)   # #1749：转人工份数按核验没过的规则计
     problems: list[str] = field(default_factory=list)
     report: acq.ReturnReport | None = field(default=None, repr=False)   # 第 2 步核对结果（页面导入要据此推入库报警）
 
@@ -180,7 +181,7 @@ def _record(db: Session, actor: str, r: IngestResult) -> IngestResult:
     result = {"rejected": "blocked", "error": "error"}.get(r.status, "allowed")
     audit.record(db, actor=actor, action=ACTION, result=result, batch=r.batch, status=r.status, published=r.published,
                  manual=r.manual, unchanged=r.unchanged, sampled=r.sampled, accuracy=r.accuracy, previous=r.previous,
-                 reason=r.reason)
+                 reason=r.reason, manual_reasons=r.manual_reasons)
     return r
 
 
@@ -193,6 +194,7 @@ def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, 
     out.published = len(rep.version_ids)
     out.manual = sum(d.manual for d in rep.docs)
     out.unchanged = sum(d.unchanged for d in rep.docs)
+    out.manual_reasons = rep.manual_reasons()
     if rep.suspended:
         out.reason = "自动发布暂停中，整批转人工审核"
     if not out.published:
