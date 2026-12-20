@@ -260,6 +260,11 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/materials/chase", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/materials/chases/999999/send", {}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/materials/chases/1/send", {}), (404, 404, 403, 403, 403)),
+    # issue 1816：台账行催办成员可做（M-99 不在台账 404），非成员 404；回收完成放行只给项目经理（BANK-A 六条未满足 422），非成员 404
+    (("POST", "/api/projects/BANK-A/materials/M-99/nudge", {"channel": "email"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/materials/M-01/nudge", {"channel": "email"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/collect/release", None), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/collect/release", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/notes", NOTE),      (201, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/evidences/O-01", None), (200, 404, 403, 403, 403)),   # 上一行建的第一条观察
     (("POST", "/api/projects/GRID-B/notes", NOTE),      (404, 404, 403, 403, 403)),

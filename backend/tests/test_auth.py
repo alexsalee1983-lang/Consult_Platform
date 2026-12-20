@@ -406,6 +406,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/collect/summary"),
     ("GET", "/api/projects/BANK-A/collect/digests"),
     ("POST", "/api/projects/BANK-A/collect/asks/refresh"),
+    ("POST", "/api/projects/BANK-A/collect/release"),
+    ("POST", "/api/projects/BANK-A/materials/M-01/nudge"),
     ("GET", "/api/projects/BANK-A/research/weekly"),              # issue 1530 调研周报（定制里开）
     ("POST", "/api/projects/BANK-A/customizations/research-weekly"),
     ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报

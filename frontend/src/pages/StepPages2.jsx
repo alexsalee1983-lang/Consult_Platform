@@ -112,7 +112,7 @@ function OnsiteNumbers({ code }) {
       <span className="sub">|</span>
       <span>未闭合追问 {n(d.a?.asks?.length)}</span><RelLink to={`${b}?tab=collect`}>追问清单</RelLink>
       <span className="sub">|</span>
-      <span>应收待导入 {n(recv)} 份</span><RelLink to={`${b}?tab=collect`}>回收台账</RelLink>
+      <span>应收待导入 {n(recv)} 份</span><RelLink to={`${b}?tab=collect&v=ledger&f=todo`}>回收台账</RelLink>
     </div>
   );
 }
@@ -237,7 +237,7 @@ function CollectTab({ p, evs, onChange }) {
       )}
       {["survey", "interview", "observe"].includes(sub) && <CollectDigest code={p.code} kind={sub} />}
       {sub === "asks" && <AskList code={p.code} />}
-      {sum && <CollectGate gate={sum.gate} base={base(p.code)} />}
+      {sum && <CollectGate gate={sum.gate} base={base(p.code)} code={p.code} onReleased={() => { loadSum(); onChange?.(); }} />}
     </>
   );
 }
