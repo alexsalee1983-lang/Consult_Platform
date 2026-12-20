@@ -37,7 +37,7 @@ from . import cards
 from . import evidence as evidence_svc
 from . import judgment
 from . import provenance
-from ..core.errors import ServiceError, check_rev
+from ..core.errors import EditConflict, ServiceError, check_rev
 
 MAX_SECTIONS = 50
 MAX_TITLE = 200
@@ -52,6 +52,20 @@ _INFERRED = re.compile(r"\[(?:推断|模型推断)\]")
 
 class DeliverableError(ServiceError, ValueError):
     summary = "被拒绝"
+
+
+class SectionConflict(EditConflict, DeliverableError):
+    """#1780（总成附录 F.4）：段落级乐观锁冲突，detail 与前端冲突条对齐（谁、何时、字段）；仍是 DeliverableError，
+    各调用方原有的捕获照旧生效。"""
+
+
+def version_by(v: SectionVersion) -> str:
+    return f"Agent {v.agent_code}（{v.author} 发起）" if v.agent_code else v.author
+
+
+def version_source(v: SectionVersion) -> str:
+    """版本来源（总成附录 F.4：人 / Agent / 导入 / 会议 / 事实确认表）：段落只有 Agent 写入与人手改两类。"""
+    return "agent" if v.agent_code else "user"
 
 
 @dataclass
@@ -221,11 +235,13 @@ def write_section(db: Session, user: User, project: Project, d: Deliverable, seq
         raise DeliverableError(422, f"修改说明不超过 {MAX_NOTE} 字")
     _guard(db, user, project, d, action, f"{body}\n{note}", section=seq)
     _placeholders(db, user, project, d, action, f"{body}\n{note}", section=seq)
-    if base_version is not None and base_version != s.current_version:
-        raise DeliverableError(409, f"第 {seq} 章已更新到 v{s.current_version}（你基于 v{base_version} 修改），"
-                                    "请先查看最新版本再改")
-    sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
     current = get_version(s)
+    if base_version is not None and base_version != s.current_version:
+        raise SectionConflict(f"第 {seq} 章", s.current_version, base_version,
+                              by=version_by(current) if current is not None else "",
+                              at=current.created_at.isoformat() if current is not None and current.created_at else "",
+                              fields=["正文"])
+    sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
     if current is not None and current.body_sha == sha:
         raise DeliverableError(409, f"第 {seq} 章内容与当前版本 v{s.current_version} 相同，没有新建版本")
     sources = parse_sources(db, project, body)
@@ -304,6 +320,16 @@ def diff(s: DeliverableSection, a: int, b: int) -> list[str]:
     if va is None or vb is None:
         raise DeliverableError(404, "版本不存在")
     return list(difflib.unified_diff(va.body.splitlines(), vb.body.splitlines(), f"v{a}", f"v{b}", lineterm="", n=2))
+
+
+def restore_section(db: Session, user: User, project: Project, d: Deliverable, seq: int, version: int,
+                    base_version: int | None = None) -> WriteResult:
+    """#1780“恢复到此版”= 用该版正文新建一版，不改历史；与当前相同 409；仍过可写校验、乐观锁与来源核对。"""
+    s = require_section(d, seq)
+    v = get_version(s, version)
+    if v is None:
+        raise DeliverableError(404, "版本不存在")
+    return write_section(db, user, project, d, seq, v.body, note=f"恢复到 v{version}", base_version=base_version)
 
 
 def read_for_agent(db: Session, project: Project, args: dict) -> dict:

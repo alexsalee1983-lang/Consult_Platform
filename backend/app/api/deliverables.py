@@ -6,6 +6,8 @@ POST /api/projects/{code}/deliverables/{dcode}/statutory-hold          标注 / 
      {"hold": true, "basis": "法规依据"}，删除时保留，规则见 app/project/deletion.set_statutory_hold，#1237 G2 第 8 条）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           某章正文（默认当前版本，?version= 看历史）和版本列表
 PUT  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           顾问修改某章：新建一个版本（可带 base_version 防覆盖）
+GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/history   版本历史：版本号、谁、何时、来源、与上一版差异（#1780）
+POST /api/projects/{code}/deliverables/{dcode}/sections/{seq}/restore   恢复到此版：用该版正文新建一版，不改历史（#1780）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/diff      两个版本的差异（?a=1&b=2，统一 diff 格式）
 GET  /api/projects/{code}/assessment                                    成熟度初判、符合性条、风险矩阵（二期 A10，规则见 app/project/assessment.py）
 GET  /api/projects/{code}/deliverables/{dcode}/export                   导出 Word（各章当前版本，套模板；规则见 app/project/export.py）
@@ -420,6 +422,43 @@ def put_section(code: str, dcode: str, seq: int, body: SectionIn, db: Session = 
         svc.write_section(db, user, p, d, seq, body.body, note=body.note, base_version=body.base_version,
                           inserted=body.assist_inserted)
     except svc.DeliverableError as e:
+        _raise(e)
+    db.refresh(d)
+    return _section(d, seq)
+
+
+class RestoreIn(BaseModel):
+    version: int = Field(ge=1)
+    base_version: int | None = None
+
+
+@router.get("/{code}/deliverables/{dcode}/sections/{seq}/history")
+def section_history(code: str, dcode: str, seq: int, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    """#1780 工作台右栏“版本”：新的在前，每版带与上一版的差异（统一差异行）。"""
+    _, d = _load(db, code, dcode, user)
+    try:
+        s = svc.require_section(d, seq)
+    except svc.DeliverableError as e:
+        _raise(e)
+    out, prev = [], None
+    for v in s.versions:
+        out.append({"version": v.version, "by": svc.version_by(v), "at": v.created_at.isoformat() if v.created_at else None,
+                    "source": svc.version_source(v), "source_name": "Agent" if v.agent_code else "人", "note": v.note,
+                    "chars": v.char_count, "current": v.version == s.current_version,
+                    "diff": svc.diff(s, prev.version, v.version) if prev is not None else []})
+        prev = v
+    return {"seq": seq, "current_version": s.current_version, "versions": out[::-1]}
+
+
+@router.post("/{code}/deliverables/{dcode}/sections/{seq}/restore", response_model=SectionDetail, status_code=201)
+def section_restore(code: str, dcode: str, seq: int, body: RestoreIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    p, d = _load(db, code, dcode, user)
+    _no_manual_d2(d)
+    try:
+        svc.restore_section(db, user, p, d, seq, body.version, base_version=body.base_version)
+    except svc.DeliverableError as e:   # 段落冲突 detail 带谁、何时、字段
         _raise(e)
     db.refresh(d)
     return _section(d, seq)

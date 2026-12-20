@@ -6,7 +6,9 @@ POST /api/projects/{code}/research/sessions                          建场次�
 GET  /api/projects/{code}/research/sessions/{mid}                    场次详情（条目、本场先确认、访谈标签集）
 POST /api/projects/{code}/research/sessions/{mid}/start|end|cancel   开始 / 会上结束（待收尾）/ 取消
 POST /api/projects/{code}/research/sessions/{mid}/notes              速记（5 个访谈专用标签）
-POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改挂点（checkpoint_by=user，rev 乐观锁）
+POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改挂点（checkpoint_by=user，rev 乐观锁；只给作者）
+GET  /api/projects/{code}/research/sessions/{mid}/items/{iid}/history      速记版本历史（#1780，总成附录 F.4）
+POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/restore      速记恢复到此版（新建一版，不改历史）
 POST /api/projects/{code}/research/sessions/{mid}/marks              题卡四键 / 观察项四态
 GET  /api/projects/{code}/research/sessions/{mid}/brief              会前 ① 本部门问卷汇总切片：自评雷达对比、矛盾、不清楚、有证据缺资料、陪填题数（六期 A239）
 GET  /api/projects/{code}/research/sessions/{mid}/ledger             回收台账按本场部门过滤（资料 + 自评包，六期 A239）
@@ -15,6 +17,8 @@ POST /api/projects/{code}/research/sessions/{mid}/wrap               完成收�
 GET  /api/projects/{code}/research/points?session=&status=          收工确认视图（按检查点分组）
 POST /api/projects/{code}/research/points/{pid}                      认 / 改 / 删 / 拆开 / 保留矛盾 / 以某方为准
 POST /api/projects/{code}/research/points/confirm-all                全部认（只含高把握）
+GET  /api/projects/{code}/research/points/{pid}/history              要点版本历史（#1780）
+POST /api/projects/{code}/research/points/{pid}/restore              要点恢复到此版（新建一版，不改历史）
 GET  /api/projects/{code}/research/matrix                            取证矩阵（五态格子、行状态、覆盖率与阈值）
 GET  /api/projects/{code}/research/matrix/cell?checkpoint=&source=   格子抽屉（全部来源编号）
 POST /api/projects/{code}/research/matrix/cell                       人改格子 / 恢复；整行放弃 / 转后补（写理由）
@@ -68,6 +72,11 @@ class NoteIn(BaseModel):
 
 class AnchorIn(BaseModel):
     checkpoint: str = Field(max_length=64)
+    rev: int | None = None
+
+
+class RestoreIn(BaseModel):
+    version: int = Field(ge=0)
     rev: int | None = None
 
 
@@ -188,6 +197,20 @@ def anchor(code: str, mid: int, iid: int, body: AnchorIn, user: User = Depends(c
     return svc.item_out(svc.set_checkpoint(db, user, p, svc.get_session(db, p, mid), iid, body.checkpoint, body.rev))
 
 
+@router.get(P + "/sessions/{mid}/items/{iid}/history")
+def note_history(code: str, mid: int, iid: int, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"versions": svc.note_history(db, svc.get_session(db, p, mid), iid)}
+
+
+@router.post(P + "/sessions/{mid}/items/{iid}/restore")
+def note_restore(code: str, mid: int, iid: int, body: RestoreIn, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.item_out(svc.restore_note(db, user, p, svc.get_session(db, p, mid), iid, body.version, body.rev))
+
+
 @router.post(P + "/sessions/{mid}/marks")
 def marks(code: str, mid: int, body: MarkIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
@@ -218,6 +241,19 @@ def points(code: str, session: int | None = None, status: str = Query(default=""
 def confirm_all(code: str, body: AllIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
     return {"confirmed": svc.confirm_all(db, user, p, body.session)}
+
+
+@router.get(P + "/points/{pid}/history")
+def point_history(code: str, pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"versions": svc.point_history(db, p, pid)}
+
+
+@router.post(P + "/points/{pid}/restore")
+def point_restore(code: str, pid: int, body: RestoreIn, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.point_out(svc.restore_point(db, user, p, pid, body.version, body.rev))
 
 
 @router.post(P + "/points/{pid}")

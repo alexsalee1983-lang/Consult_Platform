@@ -48,6 +48,7 @@ from ..models import (Evidence, MaterialReceipt, Meeting, MeetingItem, Project, 
                       ResearchPoint, SurveyAnswer, SurveyPack, SurveyPrepItem, SurveyQuestion, User)
 from ..agents import call
 from ..services import gateway, guard, jobs
+from . import edit_versions as ev
 
 SESSION_KINDS = {"interview": "访谈", "observe": "观察", "tech": "技术验证"}
 STATUS = {"planned": "未开始", "live": "进行中", "wrap_pending": "待收尾", "points_pending": "要点待确认",
@@ -300,6 +301,7 @@ def add_note(db: Session, user: User, project: Project, m: Meeting, tag: str, te
                     lead_name=lead_name if tag == "lead" else "", to_dept=to_dept.strip()[:64] if tag == "ask" else "",
                     seq=_next_seq(db, m), rev=0, recorded_by=user.username)
     db.add(i)
+    ev.after(db, project.id, "note", i, user.username, "meeting")   # #1780 第 0 版：会上记录
     db.commit()
     if by != "user" and text and not _strict(project):
         jobs.enqueue(db, ANCHOR_JOB, {"project": project.code, "session": m.id, "item": i.id, "user": user.username},
@@ -336,7 +338,9 @@ def agent_anchor(db: Session, user: User, project: Project, m: Meeting, i: Meeti
     except (TypeError, ValueError):
         conf = 0.0
     hit = cp in cands and conf >= ANCHOR_MIN
+    ev.before(db, project.id, "note", i, i.recorded_by, "meeting")
     i.checkpoint, i.checkpoint_by, i.rev = (cp[:64] if hit else ""), "agent", i.rev + 1
+    ev.after(db, project.id, "note", i, ANCHOR_AGENT, "agent")
     db.commit()
     return "anchored" if hit else "unanchored"
 
@@ -372,14 +376,49 @@ def _item(db: Session, m: Meeting, iid: int) -> MeetingItem:
     return i
 
 
+def _own_note(i: MeetingItem, user: User) -> None:
+    """总成附录 F.4：速记是追加型，只有作者能在收尾前改自己的速记，别人只能追加。"""
+    if i.kind == "note" and i.recorded_by and i.recorded_by != user.username:
+        raise ResearchError(403, "只有这条速记的作者能改，别人只能追加速记")
+
+
+def note_history(db: Session, m: Meeting, iid: int) -> list[dict[str, Any]]:
+    i = _item(db, m, iid)
+    return ev.history(db, "note", i.id)
+
+
+def restore_note(db: Session, user: User, project: Project, m: Meeting, iid: int, version: int,
+                 rev: int | None) -> MeetingItem:
+    """“恢复到此版”：只恢复挂点（速记文字会上记下后不改），新建一版、不改历史；收尾后锁定、只给作者。"""
+    i = _item(db, m, iid)
+    if i.committed_at is not None:
+        raise ResearchError(409, "场次已收尾，速记已锁定，只能追加更正")
+    _own_note(i, user)
+    ev.check(db, "这条速记", "note", i, rev)
+    data = ev.version_data(db, "note", i.id, version)
+    if data is None:
+        raise ResearchError(404, "版本不存在")
+    if data.get("checkpoint") == i.checkpoint:
+        raise ResearchError(409, "这一版与当前相同，不用恢复")
+    ev.before(db, project.id, "note", i, i.recorded_by, "meeting")
+    i.checkpoint, i.checkpoint_by, i.rev = str(data.get("checkpoint") or "")[:64], "user", i.rev + 1
+    ev.after(db, project.id, "note", i, user.username, note=f"恢复到第 {version} 版")
+    db.commit()
+    audit.record(db, actor=user.username, action="research.restore", result="ok", project_code=project.code,
+                 session=m.id, item=i.id, version=version, rev=i.rev)
+    return i
+
+
 def set_checkpoint(db: Session, user: User, project: Project, m: Meeting, iid: int, checkpoint: str,
                    rev: int | None) -> MeetingItem:
     i = _item(db, m, iid)
     if i.committed_at is not None:
         raise ResearchError(409, "场次已收尾，速记已锁定，只能追加更正")
-    if rev is not None and rev != i.rev:
-        raise ResearchError(409, "这条速记已被别人改过，请刷新后再改")
+    _own_note(i, user)
+    ev.check(db, "这条速记", "note", i, rev)
+    ev.before(db, project.id, "note", i, i.recorded_by, "meeting")
     i.checkpoint, i.checkpoint_by, i.rev = checkpoint.strip()[:64], "user", i.rev + 1
+    ev.after(db, project.id, "note", i, user.username)
     db.commit()
     audit.record(db, actor=user.username, action="research.anchor", result="ok", project_code=project.code,
                  session=m.id, item=i.id, checkpoint=i.checkpoint)
@@ -661,7 +700,9 @@ def build_points(db: Session, project: Project, m: Meeting) -> int:
             same.sessions = sorted({*same.sessions, m.id})
             same.lead_names = sorted({*same.lead_names, *leads.get(i.checkpoint, [])})
             if same.status == "confirmed":
+                ev.before(db, project.id, "point", same, same.confirmed_by)
                 same.status, same.rev = "draft", same.rev + 1
+                ev.after(db, project.id, "point", same, m.wrapped_by, "meeting")
             continue
         p = ResearchPoint(project_id=project.id, code=_point_code(db, project, m), statement=statement,
                           checkpoint=i.checkpoint, dept=m.dept, role_layer=m.role_layer, kind=kind,
@@ -670,6 +711,7 @@ def build_points(db: Session, project: Project, m: Meeting) -> int:
                           agent_made=False)
         db.add(p)
         db.flush()
+        ev.after(db, project.id, "point", p, m.wrapped_by or i.recorded_by, "meeting")   # #1780 第 0 版：会议速记整理
         live.append(p)
         made += 1
     db.commit()
@@ -748,13 +790,52 @@ def _after_points(db: Session, user: User, project: Project, sessions: set[int])
     refresh_gap_asks(db, user, project)
 
 
+def _point_group(db: Session, project: Project, p: ResearchPoint) -> list[ResearchPoint]:
+    """本条与矛盾对方（以某方为准会一起改）。"""
+    others = list(db.scalars(select(ResearchPoint).where(ResearchPoint.project_id == project.id,
+                                                         ResearchPoint.code.in_(p.conflict_with or ["-"]))))
+    return [p, *[o for o in others if o.id != p.id]]
+
+
+def point_history(db: Session, project: Project, pid: int) -> list[dict[str, Any]]:
+    return ev.history(db, "point", _point(db, project, pid).id)
+
+
+def restore_point(db: Session, user: User, project: Project, pid: int, version: int,
+                  rev: int | None) -> ResearchPoint:
+    """“恢复到此版”：恢复陈述与状态（已合并的不恢复），新建一版、不改历史；恢复后待确认，权限同确认要点。"""
+    p = _point(db, project, pid)
+    _can_confirm(db, project, user, p)
+    ev.check(db, "这条要点", "point", p, rev)
+    data = ev.version_data(db, "point", p.id, version)
+    if data is None:
+        raise ResearchError(404, "版本不存在")
+    if p.status == "merged" or p.merged_into is not None:
+        raise ResearchError(409, "这条要点已合并，请到合并后的要点上操作")
+    statement = str(data.get("statement") or "")
+    if (statement, data.get("status")) == (p.statement, p.status):
+        raise ResearchError(409, "这一版与当前相同，不用恢复")
+    _guard(statement, "要点")
+    ev.before(db, project.id, "point", p, p.confirmed_by)
+    p.statement, p.rev = statement[:MAX_STATEMENT], p.rev + 1
+    p.status = "draft" if data.get("status") in ("draft", "confirmed") else p.status
+    ev.after(db, project.id, "point", p, user.username, note=f"恢复到第 {version} 版")
+    db.commit()
+    audit.record(db, actor=user.username, action="research.point", result="ok", project_code=project.code,
+                 point=p.code, act="restore", version=version, rev=p.rev)
+    _after_points(db, user, project, set(p.sessions or []))
+    return p
+
+
 def act_point(db: Session, user: User, project: Project, pid: int, action: str, statement: str = "",
               rev: int | None = None, prefer: int | None = None, reason: str = "") -> ResearchPoint:
     """认 confirm / 改 edit / 删 delete / 拆开 split / 矛盾 keep 保留（进追问）、prefer 以某方为准。"""
     p = _point(db, project, pid)
     _can_confirm(db, project, user, p)
-    if rev is not None and rev != p.rev:
-        raise ResearchError(409, "这条要点已被别人改过，请刷新后再操作")
+    ev.check(db, "这条要点", "point", p, rev)
+    olds = {x.id: x.rev for x in _point_group(db, project, p)}
+    for x in _point_group(db, project, p):
+        ev.before(db, project.id, "point", x, x.confirmed_by)
     now = utcnow()
     if action in ("confirm", "edit"):
         if p.status not in ("draft", "confirmed"):
@@ -801,6 +882,9 @@ def act_point(db: Session, user: User, project: Project, pid: int, action: str, 
                 x.confirmed_by, x.confirmed_at, x.rev = user.username, now, x.rev + 1
     else:
         raise ResearchError(422, "动作只能是认、改、删、拆开、保留矛盾、以某方为准")
+    for x in _point_group(db, project, p):
+        if x.id in olds and x.rev != olds[x.id]:
+            ev.after(db, project.id, "point", x, user.username)
     db.commit()
     audit.record(db, actor=user.username, action="research.point", result="ok", project_code=project.code,
                  point=p.code, act=action, rev=p.rev, reason_len=len(reason))
@@ -1207,6 +1291,7 @@ def weekly_summary(db: Session, project: Project, day: date) -> dict[str, Any]:
 
 def delete_for_project(db: Session, project_id: int) -> int:
     n = 0
+    n += ev.delete_for_project(db, project_id)   # #1780 速记、要点版本历史
     for t in (ResearchCell, ResearchAsk, ResearchPoint):
         n += db.execute(delete(t).where(t.project_id == project_id)).rowcount or 0
     return n

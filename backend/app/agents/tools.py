@@ -248,8 +248,9 @@ def _doc_generate(ctx: ToolContext, args: dict) -> dict:
 
     try:
         return deliverables.generate_for_agent(ctx.db, ctx.user, ctx.project, ctx.agent.code, args)
-    except deliverables.DeliverableError as e:
-        raise ToolError(e.detail, status=e.status) from e
+    except deliverables.DeliverableError as e:   # 段落冲突的 detail 是字典（#1780），给 Agent 只回一句摘要
+        raise ToolError(e.detail if isinstance(e.detail, str) else str(e.detail.get("summary", e.detail)),
+                        status=e.status) from e
 
 
 def _confirm_create(ctx: ToolContext, args: dict) -> dict:

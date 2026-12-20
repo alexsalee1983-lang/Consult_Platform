@@ -297,6 +297,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/research/sessions/9999/brief", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/research/sessions/9999/ledger", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/research/sessions/1/brief", None), (404, 404, 403, 403, 403)),
+    # #1780 总成附录 F.4：速记、要点版本历史与恢复到此版；不存在 / 非成员 404
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/items/1/history", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/research/sessions/9999/items/1/restore", {"version": 0}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/research/points/9999/history", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/research/points/1/restore", {"version": 0}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),   # 五期 A60
     (("POST", "/api/projects/BANK-A/survey/facts/999999/revise", {"value": "A", "confirmed_role": "负责人"}),
@@ -382,6 +387,9 @@ MATRIX = [
     (("PUT", "/api/projects/BANK-A/deliverables/D7/sections/1", SECTION), (201, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/sections/1", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/diff?a=1&b=1", None), (200, 404, 403, 403, 403)),
+    # #1780 总成附录 F.4：段落版本历史、恢复到此版（与当前相同 409）；非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/history", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/restore", {"version": 1}), (409, 404, 403, 403, 403)),
     # 四期 A32 顾问便利性：Word 回传（成员无文件 422）、知识侧栏、确认卡证据并排；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D7/word-return", None), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/word-return", None), (404, 404, 403, 403, 403)),
