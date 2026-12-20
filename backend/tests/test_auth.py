@@ -362,6 +362,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meeting-prep/midterm/roles"),
     ("POST", "/api/projects/BANK-A/meeting-prep/monthly/agenda"),
     ("GET", "/api/projects/BANK-A/research/sessions"),
+    ("POST", "/api/projects/BANK-A/research/legacy/I-01/points"),     # 六期 #1769
     ("GET", "/api/projects/BANK-A/research/tech/1"),
     ("POST", "/api/projects/BANK-A/research/tech/1"),
     ("POST", "/api/projects/BANK-A/research/tech/1/1/correct"),

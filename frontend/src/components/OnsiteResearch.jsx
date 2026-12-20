@@ -472,6 +472,35 @@ function WrapHotkey({ on, onWrap }) {
 
 // 场次页签（5.13.3）：左场次列表按日期 / 部门分组，每行类型标识、部门、角色层、状态与两个角标；右选中场次两段。
 // ?kind=tech 来自旧“验证”路由，只看技术验证；?view=fill 陪填问卷，?view=points 收工确认
+// 总成附录 F.12 第 3 条（issue 1769）：v3.5 前旧访谈纪要原样只读；调研段内每份可点一次“从旧纪要整理要点”，
+// 后端经网关排队出待确认要点进收工确认，用过即隐藏；不自动拆要点。
+function LegacyNotes({ code, lg, onDone }) {
+  const [busy, setBusy] = useState(""), [msg, setMsg] = useState("");
+  const run = async (ev) => {
+    setBusy(ev); setMsg("");
+    try { const r = await api.research.legacyPoints(code, ev); onDone(r?.session?.id); }
+    catch (e) { setMsg(e?.message || "提交失败"); }
+    finally { setBusy(""); }
+  };
+  return (
+    <div className="mt8" role="region" aria-label={lg.label}>
+      <div className="cap">{lg.label}（只读）</div>
+      <ul className="lst">
+        {lg.items.map((x) => (
+          <li key={x.code}>
+            <span className="u-chip">{lg.label}</span>{" "}
+            <b>{x.code}</b> {x.title} · {x.role || "—"}{x.day ? ` · ${x.day}` : ""}
+            <details><summary className="sub">看原文（{x.chars} 字）</summary><div className="ev-text">{x.content}</div></details>
+            {x.used_session ? <button type="button" className="btn-plain" onClick={() => onDone(x.used_session)}>已整理 → 收工确认</button>
+              : lg.can_points && <button type="button" className="u-btn sm" disabled={!!busy} onClick={() => run(x.code)}>{busy === x.code ? "排队中…" : "从旧纪要整理要点"}</button>}
+          </li>))}
+      </ul>
+      {lg.can_points && <div className="sub">每份只能整理一次，要点由调研访谈 Agent 出草稿，进收工确认逐条认 / 改 / 删。</div>}
+      {msg && <div className="sub" role="alert">{msg}</div>}
+    </div>
+  );
+}
+
 export function SessionsTab({ code, tier }) {
   const [params, setParams] = useSearchParams();
   const [d, err, load] = useLoad(() => api.research.sessions(code), [code]);
@@ -484,7 +513,9 @@ export function SessionsTab({ code, tier }) {
   if (err) return <LoadFail what="场次" onRetry={load} />;
   if (!d) return <Loading what="场次" />;
   if (view === "fill") return <Survey code={code} tier={tier} />;
-  if (!d.sessions.length) return <EmptyState title="还没有场次">在 调研准备 › 日程 排访谈、观察或技术验证后，场次出现在这里作为记录入口。</EmptyState>;
+  const lg = d.legacy?.items?.length ? d.legacy : null;
+  const legacyDone = (mid) => { load(); if (mid) go({ s: mid, view: "points" }); };
+  if (!d.sessions.length && !lg) return <EmptyState title="还没有场次">在 调研准备 › 日程 排访谈、观察或技术验证后，场次出现在这里作为记录入口。</EmptyState>;
   const pick = d.sessions.find((x) => x.id === sid) || null;
   const groups = groupSessions(d.sessions, by, kind);
   return (
@@ -517,6 +548,7 @@ export function SessionsTab({ code, tier }) {
             </div>))}
         </div>
         <div className="sub mt8"><button type="button" className="btn-plain" onClick={() => go({ view: "fill" })}>陪填问卷（客户没自评时，全屏逐题）</button></div>
+        {lg && <LegacyNotes code={code} lg={lg} onDone={legacyDone} />}
       </div>
       <div className="f1">
         {view === "points" ? <DayConfirm code={code} session={sid} onChange={load} />
