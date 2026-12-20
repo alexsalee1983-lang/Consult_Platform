@@ -229,6 +229,11 @@ def test_usage_stats_citations_and_adoption(people):
     assert items[y]["feedback"] == {"useful": 1, "outdated": 0, "wrong": 0}
     assert items[y]["title"].startswith("反馈测试-F7-")
     assert body["totals"]["citations"] >= 5
+    # issue 1852：单条引用次数与全库 stats 口径一致
+    with SessionLocal() as db:
+        for d in (x, y):
+            assert fb.item_citations(db, d, 30) == items[d]["citations"]
+        assert fb.item_citations(db, "KB-NONE-0", 30) == 0
 
 
 def test_delete_for_project(people):
