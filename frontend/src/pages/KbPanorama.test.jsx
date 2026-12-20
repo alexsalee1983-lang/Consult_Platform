@@ -215,7 +215,7 @@ test("工作项 1704：知识管理员条目列表批量条——确认、退回
   expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "archive" });
 });
 
-test("#1821 两阶段：全景数据未到时标题与“待你处理”先出、图表处写加载中，数据到后矩阵出现（总成 6.0 第 7 条）", async () => {
+test("issue 1821 两阶段：全景数据未到时标题与“待你处理”先出、图表处写加载中，数据到后矩阵出现（总成 6.0 第 7 条）", async () => {
   let open;
   panoGate = new Promise((r) => { open = r; });
   try {
