@@ -40,6 +40,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..core import proxy
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import is_manager, project_for_member, require_business
@@ -271,7 +272,8 @@ def signoff_submit(code: str, dcode: str, body: CommentIn, db: Session = Depends
     return _act(svc.submit, code, dcode, body, db, user)
 
 
-@router.post("/{code}/deliverables/{dcode}/signoff/sign", response_model=SignOffState)
+@router.post("/{code}/deliverables/{dcode}/signoff/sign", response_model=SignOffState,
+             dependencies=[Depends(proxy.no_proxy_sign)])   # 六期 #1767：签署不可代理
 def signoff_sign(code: str, dcode: str, body: CommentIn, db: Session = Depends(get_db),
                  user: User = Depends(current_user)):
     out = _act(svc.sign, code, dcode, body, db, user)
@@ -344,7 +346,7 @@ def gate_state(code: str, phase: int, db: Session = Depends(get_db), user: User 
         _raise(e)
 
 
-@router.post("/{code}/gates/{phase}/sign")
+@router.post("/{code}/gates/{phase}/sign", dependencies=[Depends(proxy.no_proxy_sign)])
 def gate_sign(code: str, phase: int, body: CommentIn, db: Session = Depends(get_db),
               user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
@@ -470,7 +472,7 @@ def batch_candidates(db: Session = Depends(get_db), user: User = Depends(current
     return svc.batch_candidates(db, user)
 
 
-@batch_router.post("/batch-sign")
+@batch_router.post("/batch-sign", dependencies=[Depends(proxy.no_proxy_sign)])
 def batch_sign(body: BatchIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
     return svc.batch_sign(db, user, [(i.project, i.deliverable.upper()) for i in body.items])
 
