@@ -11,6 +11,7 @@ import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
+import { AgentButton } from "./ModelDown.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import Workbench from "./Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
@@ -266,7 +267,7 @@ export function SlidesQa({ code, stage, title }) {
   return (
     <section className="pnl pad" aria-label={`${title} · 预判问答`}>
       <div className="sub">按事实和口径敏感点起草，你改后会前自用；问答不进客户材料。</div>
-      <button type="button" className="u-btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</button>
+      <AgentButton className="u-btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</AgentButton>
       {note && <div className="sub" role="status">{note}</div>}
       {qa && <QaList qa={qa} setQa={setQa} />}
     </section>
@@ -342,7 +343,7 @@ function ClosingDraft({ code, busy, run, tab }) {
         <label>回避话题 <input placeholder="用顿号分隔，不进材料" value={avoid} onChange={(e) => setAvoid(e.target.value)} /></label>
       </div>
       {none ? <EmptyState title="还没有可取的要点">差距分析报告客户确认版签字或方案定稿签字后再起草。</EmptyState> : (
-        <button type="button" className="u-btn" disabled={busy} onClick={draft}>{d ? "重新起草" : "Agent 起草结论与预判问答"}</button>
+        <AgentButton className="u-btn" disabled={busy} onClick={draft}>{d ? "重新起草" : "Agent 起草结论与预判问答"}</AgentButton>
       )}
       {d && (
         <div className="desk mt8" aria-label="草稿">

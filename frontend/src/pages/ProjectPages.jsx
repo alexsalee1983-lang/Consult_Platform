@@ -19,6 +19,7 @@ import { notifyTodos, outputCounts } from "../cockpit/view.js";
 import { stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
+import { ModelDownBar } from "../components/ModelDown.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -54,6 +55,8 @@ export function ProjectLayout() {
           <span className="sub">资料不出客户现场；本页只显示客户书面同意后的去标识摘要卡内容，单位、部门、系统一律用占位符（【单位A】【部门1】【系统1】）</span>
         </div>
       )}
+      {/* issue 1764（总成附录 F.3）：模型不可用时各页顶部一条，不显示错误细节 */}
+      <ModelDownBar />
       {alone && !onSettings && (
         <div className="note-amber" role="status" aria-label="待配项目成员">
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。

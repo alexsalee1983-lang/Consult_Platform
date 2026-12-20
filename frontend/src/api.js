@@ -322,6 +322,8 @@ export const api = {
     request("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password, totp }), skipAuthRedirect: true }),
   logout: () => request("/api/auth/logout", { method: "POST", skipAuthRedirect: true }),
   me: () => request("/api/auth/me", { skipAuthRedirect: true }),
+  // 六期 #1764（总成附录 F.3）：模型是否不可用、本人已排队等恢复的任务数（只读，不含错误细节）
+  modelStatus: () => request("/api/model-status"),
   // 六期 A184：前端错误上报，只带类型、组件名、消息哈希、路由模板；上报本身出错不再弹重登
   reportClientError: (body) => request("/api/client-errors", { method: "POST", body: JSON.stringify(body), skipAuthRedirect: true }),
   health: () => request("/api/health"),
