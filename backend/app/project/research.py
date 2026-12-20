@@ -1342,6 +1342,7 @@ def _legacy_job(payload: dict, ctx: jobs.JobContext | None) -> None:  # noqa: AR
             made, reason = -1, type(ex).__name__
         if made < 0:                                                # 没整理成：撤掉这场与标记，按钮恢复
             db.delete(mark)
+            db.flush()                                              # 先删标记再删场次（PostgreSQL 外键）
             db.delete(m)
             db.commit()
         else:
