@@ -34,7 +34,7 @@ export function setActing(t, store = globalThis.sessionStorage) {
 
 // 请求该带的 X-Proxy-For：只限代理卡所在项目的接口，签署路径不带
 export function proxyHeader(path, store = globalThis.sessionStorage) {
-  let a = null;
+  let a;
   try { a = JSON.parse(store?.getItem(KEY) || "null"); } catch { return ""; }
   if (!a?.user || !a.code) return "";
   const base = `/api/projects/${encodeURIComponent(a.code)}`;
