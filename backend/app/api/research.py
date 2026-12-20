@@ -310,7 +310,10 @@ def threshold(code: str, body: ThresholdIn, user: User = Depends(current_user), 
 def asks(code: str, status: str = Query(default="open", max_length=12), user: User = Depends(current_user),
          db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
-    return {"asks": svc.list_asks(db, p, status)}
+    out: dict = {"asks": svc.list_asks(db, p, status)}
+    if status == "open":                      # issue 1811：追问清单“已闭合 N”与 ?status=done 同源
+        out["done"] = len(svc.list_asks(db, p, "done"))
+    return out
 
 
 @router.post(P + "/asks/{aid}/transfer")
