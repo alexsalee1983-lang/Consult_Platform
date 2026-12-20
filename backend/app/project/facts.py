@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from ..agents.knowledge import product_code
 from ..core import audit
 from ..core.db import utcnow
-from ..core.errors import ServiceError
+from ..core.errors import EditConflict, ServiceError
 from ..core.yamlx import yaml_load
 from ..models import ContractCard, Project, ProjectFact, ProjectFactRevision, ProjectProfileValue, User
 from ..products.config import catalog_dir
@@ -241,8 +241,10 @@ def save(db: Session, user: User, project: Project, key: str, if_match: str | No
     current = row.revision if row is not None else 0
     if if_match is None or not if_match.strip().strip('"').isdigit():
         raise FactsError(428, "缺少 If-Match 修订号")
-    if int(if_match.strip().strip('"')) != current:
-        raise FactsError(409, {"message": "这一项已被别人改过，请刷新后再改", "revision": current})
+    if (base := int(if_match.strip().strip('"'))) != current:   # #1780 差异带谁、何时、字段
+        raise EditConflict(f"“{f.label}”", current, base, by=row.updated_by if row is not None else "",
+                           at=row.updated_at.isoformat() if row is not None and row.updated_at else "",
+                           fields=[f.label], extra={"message": "这一项已被别人改过，请刷新后再改", "revision": current})
     if status is not None and status not in STATUSES:
         raise FactsError(422, "状态不对")
     if source_type is not None and source_type not in SOURCES:

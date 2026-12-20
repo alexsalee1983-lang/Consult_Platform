@@ -430,16 +430,8 @@ export default function KbPanorama() {
   }, [cid]);
 
   if (productPage) return <KbProduct code={product} />;
-  if (!data) return <Loading error={error} />;
-  const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
-  const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
-  const t = data.totals;
-  const find = (e) => {
-    e.preventDefault();
-    if (q.trim()) api.kbPanoramaFind(q.trim()).then((r) => setHits(r.hits)).catch(setError);
-  };
-
-  return (
+  // #1821（总成 6.0 第 7 条）：两阶段——标题与“待你处理”（KbPending 自己取数）先出，全景数据到了再出筛选、关键数和图表
+  const head = (
     <>
       <PageHeader cap="知识中心 · 有什么" title="知识全景" desc="库里有什么、按什么组织、覆盖到哪些标准；能不能写看健康总览。">
         <div className="u-tabs" role="tablist" aria-label="现状或对照某日">
@@ -450,6 +442,20 @@ export default function KbPanorama() {
         {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
       </PageHeader>
       <KbPending page="panorama" />
+    </>
+  );
+  if (!data) return <>{head}<Loading error={error} inline /></>;
+  const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
+  const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
+  const t = data.totals;
+  const find = (e) => {
+    e.preventDefault();
+    if (q.trim()) api.kbPanoramaFind(q.trim()).then((r) => setHits(r.hits)).catch(setError);
+  };
+
+  return (
+    <>
+      {head}
 
       <div className="row wrap">
         <div className="u-tabs" role="tablist" aria-label="视图">

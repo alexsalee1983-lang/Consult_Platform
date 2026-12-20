@@ -184,7 +184,7 @@ function AskList({ code }) {
   return (
     <section className="pnl pad mt8" aria-label="追问清单">
       <div className="row g8 mb8"><b>追问清单</b> <span className="sub">未闭合 {d ? asks.length : "—"}</span><span className="f1" />
-        <button type="button" className="u-btn sm" aria-expanded={closed} onClick={() => setClosed(!closed)}>已闭合追问</button></div>
+        <button type="button" className="u-btn sm" aria-expanded={closed} onClick={() => setClosed(!closed)}>已闭合 {d?.done ?? "—"}</button></div>
       {msg && <div className="sub mb8" role="status">{msg}</div>}
       {closed && <ClosedAsks code={code} onClose={() => setClosed(false)} />}
       {bad ? <LoadFail what="追问清单" onRetry={load} /> : !d ? <Loading inline /> : asks.length ? (

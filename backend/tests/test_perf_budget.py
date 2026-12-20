@@ -60,9 +60,10 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     (f"/api/projects/{CODE}/pm", "lead", 300, 15, 25),
     (f"/api/projects/{CODE}/kb-line", "lead", 300, 15, 20),
     (f"/api/projects/{CODE}/members", "lead", *DEFAULT),
-    ("/api/kb/panorama", "lead", 2500, 10, 10),            # 目标 ≤200ms（R4.1 目录缓存后收紧）；实测约 1.4s
+    # #1821（总成 6.0 第 7 条）：#1652 后 CI 实测 18ms / 7 条，2500ms → 200ms（P95 另由 test_page_main_p95 按 100ms 卡）
+    ("/api/kb/panorama", "lead", 200, 10, 10),
     ("/api/kb/health/overview", "lead", 300, 15, 15),
-    ("/api/kb/gaps/board", "lead", 500, 15, 15),           # 目标 ≤300ms
+    ("/api/kb/gaps/board", "lead", 300, 15, 15),           # #1821：CI 实测 20ms，500 → 300ms
     ("/api/indicators?days=30", "lead", 500, 10, 60),      # 目标 ≤40 条；#1652 产品代号一次取齐后 52 条（原 102 条）
 ]
 
@@ -199,6 +200,7 @@ PAGE_MAIN: list[tuple[str, str]] = [
     (f"/api/projects/{CODE}/survey/packs", "lead"),
     ("/api/kb/panorama", "lead"),
     ("/api/kb/health/overview", "lead"),
+    ("/api/kb/gaps/board", "lead"),   # #1821：缺口看板也进 P95 门禁
     ("/api/indicators?days=30", "lead"),
 ]
 # 已知超标登记（只许收紧）。#1652 清空：GC 冻结（第 2 代回收尖刺 170～270ms）、组合视图 D1 章节一次取齐（78 → 26 条 SQL）、

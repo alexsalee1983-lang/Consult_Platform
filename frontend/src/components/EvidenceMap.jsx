@@ -11,6 +11,7 @@ import { api, peek } from "../api.js";
 import { optimistic, useVirtual } from "../speed.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState, RelLink } from "./kit.jsx";
+import { SampleEntry } from "./SampleView.jsx";
 
 export const STATE_COLOR = { todo: "var(--tx3)", answered: "var(--cyan)", proven: "var(--ok)", conflict: "var(--crim)", followup: "var(--amber)" };
 const px = (n) => `${n}px`;
@@ -18,6 +19,32 @@ const ROLE = { lead: "主责", witness: "印证" };
 const CHECK = { gap: "没有部门取证", few_depts: "不足两个部门" };
 const NEXT_ROLE = { "": "lead", lead: "witness", witness: "" };
 const roleName = (r) => ROLE[r] || "无";
+
+// issue 1803（附录 F.2，AC-p59-survey-prep-02）：空态“看示例（BANK-A）”用的只读示例地图。纯前端静态虚拟数据，不调后端、不进任何真实计数。
+export const SAMPLE_MAP = {
+  departments: ["信息科技部", "风险管理部", "运营管理部"],
+  rows: [
+    { control: "ORG.01", domain: "安全组织", cells: [["lead", "问谈"], ["witness", "料"], ["", ""]] },
+    { control: "RSK.01", domain: "风险管理", cells: [["witness", "问"], ["lead", "谈料"], ["", ""]] },
+    { control: "OPS.01", domain: "安全运维", cells: [["lead", "谈看验"], ["", ""], ["witness", "问"]] },
+  ],
+};
+function SampleMapView() {
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl mx" aria-label="示例信息源地图">
+        <thead><tr><th scope="col">控制项</th>{SAMPLE_MAP.departments.map((n) => <th key={n} scope="col">{n}</th>)}</tr></thead>
+        <tbody>{SAMPLE_MAP.rows.map((r) => (
+          <tr key={r.control}><th scope="row" className="mx-rh"><div className="mono">{r.control}</div><div className="sub">{r.domain}</div></th>
+            {r.cells.map(([role, ways], i) => (
+              <td key={SAMPLE_MAP.departments[i]} className={`mx-c ${role || "none"}`}>
+                {role && <span className="mx-role">{ROLE[role]}</span>}{ways && <span className="mx-way mono">{ways}</span>}</td>))}</tr>))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const sample = <SampleEntry what="信息源地图"><SampleMapView /></SampleEntry>;
 
 export function editedCells(d) {
   return (d?.rows || []).filter((r) => !r.na).flatMap((r) => r.cells.filter((x) => x.edited).map((x) => ({ control: r.control, ...x })));
@@ -181,9 +208,11 @@ export default function EvidenceMap({ code, base }) {
       {err && <div className="err sub mb8" role="alert">{err}</div>}
       {bad && <div className="sub mb8" role="status">没加载出来 · 显示上次的数据 · <button type="button" className="u-btn sm" onClick={load}>重试</button></div>}
       {!d.departments.length ? (
-        <EmptyState title="还没有部门">先在项目全景 › 干系人登记客户部门，矩阵的列从那里读。</EmptyState>
+        <EmptyState title="还没有部门" action={<div className="row"><RelLink to={`${base}/p0-facts`}>去登记部门 →</RelLink>{sample}</div>}>
+          信息源地图定每个控制项找哪些部门、用什么方式取证。先在项目全景 › 干系人登记客户部门，矩阵的列从那里读。</EmptyState>
       ) : !d.rows.length ? (
-        <EmptyState title="还没有控制项">先在问卷页生成问卷清单，矩阵的行按题目的控制项排。</EmptyState>
+        <EmptyState title="还没有控制项" action={sample}>
+          信息源地图定每个控制项找哪些部门、用什么方式取证。先在问卷页生成问卷清单，矩阵的行按题目的控制项排。</EmptyState>
       ) : (
         <div className="tbl-wrap" {...v.box}>
           <table className={`tbl mx${d.departments.length > 8 ? " wide" : ""}`} aria-label="信息源地图矩阵">

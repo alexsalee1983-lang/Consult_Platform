@@ -185,6 +185,47 @@ def mark_sent(db: Session, user: User, project: Project, sp: SelfEvalPack) -> Se
     return sp
 
 
+def _dept(role: str) -> str:
+    """部门码：受访角色的摘要哈希前 8 位，审计只记它不记原文（红线 4）。"""
+    return hashlib.sha256(role.encode("utf-8")).hexdigest()[:8]
+
+
+def dispatch(db: Session, user: User, project: Project, sp: SelfEvalPack) -> tuple[str, bytes]:
+    """issue 1802 导出 Excel（某部门）：出客户填写 Excel，自评包记“已发出”（回收台账从此算应收）；可重复导出。"""
+    if sp.status not in OPEN:
+        raise SurveyError(409, "这份问卷需更新（已作废）或已导入，不能再导出")
+    data = template_xlsx(db, project, sp)
+    sp.status, sp.sent_at = "sent", sp.sent_at or utcnow()
+    db.commit()
+    audit.record(db, actor=user.username, action="survey.selfeval_dispatch", result="ok", project_code=project.code,
+                 selfeval=sp.code, dept=_dept(sp.respondent_role), version=sp.version,
+                 file_hash=hashlib.sha256(data).hexdigest())
+    return f"{project.code}-{sp.code}-v{sp.version}-客户自评.xlsx", data
+
+
+def dispatch_all(db: Session, user: User, project: Project) -> tuple[str, bytes]:
+    """issue 1802 一键发放（全部部门）：每个部门取最新一版，须全部可发（无需更新）；逐部门同 dispatch，打成一个 zip。"""
+    latest: dict[str, SelfEvalPack] = {}
+    for sp in list_packs(db, project):
+        cur = latest.get(sp.respondent_role)
+        if cur is None or sp.version > cur.version:
+            latest[sp.respondent_role] = sp
+    stale = [r for r, sp in latest.items() if sp.status == "superseded"]
+    if stale:
+        raise SurveyError(409, f"这些部门的问卷需更新，先重新生成：{'、'.join(stale)}")
+    todo = [sp for sp in latest.values() if sp.status in OPEN]
+    if not todo:
+        raise SurveyError(409, "没有可发放的问卷")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for sp in todo:
+            name, data = dispatch(db, user, project, sp)
+            z.writestr(name, data)
+    audit.record(db, actor=user.username, action="survey.selfeval_dispatch_all", result="ok",
+                 project_code=project.code, depts=len(todo), versions=[sp.version for sp in todo])
+    return f"{project.code}-问卷发放-{len(todo)}部门.zip", buf.getvalue()
+
+
 def template_xlsx(db: Session, project: Project, sp: SelfEvalPack) -> bytes:
     buf = io.BytesIO()
     wb = xlsxwriter.Workbook(buf, {"in_memory": True})

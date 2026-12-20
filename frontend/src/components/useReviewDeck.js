@@ -10,10 +10,11 @@ export function useReviewDeck(code, on = true) {
   const [error, setError] = useState("");
   const [cur, setCur] = useState("");
   const [msg, setMsg] = useState("");
-  useEffect(() => {
-    if (!on) return;
+  const load = useCallback(() => {
+    setError("");
     Promise.resolve().then(() => api.reviewDeck(code)).then(setV).catch((e) => setError(e.message || "加载失败"));
-  }, [code, on]);
+  }, [code]);
+  useEffect(() => { if (on) load(); }, [on, load]);
   const run = useCallback(async (fn, ok = "") => {
     setMsg("");
     try { setV(await fn()); if (ok) setMsg(ok); return true; } catch (e) { setMsg(e.message || "操作失败"); return false; }
@@ -30,5 +31,5 @@ export function useReviewDeck(code, on = true) {
       versions: [{ v: sel.version ? `v${sel.version}` : "v0", note: sel.edited ? "人工改过" : "程序汇总" }],
     } : {},
   };
-  return { v, error, sel, setCur, msg, run, extra };
+  return { v, error, load, sel, setCur, msg, run, extra };
 }
