@@ -675,6 +675,9 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/confirm`, { method: "POST", body: JSON.stringify({ sessions }) }),
   interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
   interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
+  // issue 1825（总成 5.13.2）：下载给客户确认的日程（docx / xlsx，只含时间、部门、议题、参与角色），后端自动外发登记
+  interviewDownload: (code, fmt = "docx") =>
+    download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/download?fmt=${encodeURIComponent(fmt)}`),
   // 六期 D10：对客文件统一工作台——外发登记、导入离线修改 / 客户批注（只出对照，不落库）、验收单与数据处置确认书导出
   // issue 1229：交付管理 › 交付件 › 资料台账（六期 A108 资料清单台账，只读）
   materials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials`),

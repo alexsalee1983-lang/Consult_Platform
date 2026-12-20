@@ -396,3 +396,28 @@ test("AC-p59-survey-prep-25（issue 1802）：一键发放只给项目经理，�
   expect(stub.selfevalDispatchAll).toHaveBeenCalledWith("BANK-A");
   expect(c.textContent).toContain("已导出 BANK-A-问卷发放-2部门.zip");
 });
+
+// issue 1825（总成 5.13.2，AC-p59-survey-prep-19 新口径）：日程“导出给客户确认”= 下载 + 外发登记；版本行读外发登记
+test("AC-p59-survey-prep-19 日程：保留发确认 / 登记确认，旁加下载日程（Word / Excel），下载即外发登记，版本行显示“vN · MM-DD 已导出”", async () => {
+  base();
+  const draft = { ...SAVED, status: "draft", status_name: "草稿", sent_at: null };
+  stub.interviewSaved = async () => draft;
+  let ledger = { exports: [{ kind: "schedule", ref: "3", version: 1, at: "2026-12-05T02:00:00" }] };   // 旧版本的导出不算
+  stub.clientFiles = async () => ledger;
+  stub.interviewDownload = vi.fn(async (_, fmt) => {
+    ledger = { exports: [{ kind: "schedule", ref: "4", version: 1, at: "2026-12-08T02:00:00" }, ...ledger.exports] };
+    return { name: `BANK-A-调研日程-v4.${fmt}`, version: 1 };
+  });
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
+  const v = () => c.querySelector('[aria-label="日程版本"]').textContent;
+  expect(v()).toContain("日程 v4");
+  expect(v()).toContain("未导出");
+  expect(btn(c, "发客户接口人确认")).toBeTruthy();
+  await click(btn(c, "下载日程（Word）"));
+  expect(stub.interviewDownload).toHaveBeenCalledWith("BANK-A", "docx");
+  expect(c.textContent).toContain("已下载 BANK-A-调研日程-v4.docx，已自动外发登记");
+  expect(v()).toContain("12-08");
+  expect(v()).toContain("已导出");
+  await click(btn(c, "下载日程（Excel）"));
+  expect(stub.interviewDownload).toHaveBeenLastCalledWith("BANK-A", "xlsx");
+});

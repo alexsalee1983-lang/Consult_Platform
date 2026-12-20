@@ -31,7 +31,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import InterviewSchedule, Meeting, MeetingItem, Project, User
 from ..products.config import catalog_dir
-from ..services import rule_set
+from ..services import guard, rule_set
 from ..core.errors import ServiceError, check_rev
 
 DEFAULT_MINUTES = 60
@@ -418,6 +418,80 @@ def plan_entries(db: Session, project: Project) -> list[dict]:
 
 def delete_for_project(db: Session, project_id: int) -> int:
     return db.execute(delete(InterviewSchedule).where(InterviewSchedule.project_id == project_id)).rowcount or 0
+
+
+# ---- issue 1825（总成 5.13.2）：日程“导出给客户确认”= 下载 + 外发登记 ----
+SCHEDULE_HEAD = ("日期", "时间", "部门", "议题", "参与角色")
+SCHEDULE_FORMATS = ("docx", "xlsx")
+
+
+def _dept_of(role: str, depts: list[str]) -> str:
+    """角色名与部门名互相包含即算该部门（与前端 PrepCalDist.inDept 同口径）；对不上写“—”。"""
+    return next((d for d in depts if d and (d in role or role in d)), "—")
+
+
+def schedule_rows(db: Session, project: Project) -> list[tuple[str, ...]]:
+    """给客户确认的日程行：只含时间、部门、议题、参与角色，不含受访人姓名和提纲题面。"""
+    from . import source_map
+
+    row = get_saved(db, project)
+    sessions = (row.sessions if row else []) or []
+    depts = [str(d.get("name", "")) for d in source_map.departments(db, project) if d.get("active", True)]
+    purpose = {c["role"]: c["purpose"] for c in outline(db, project, [s["role"] for s in sessions])["cards"]}
+    return [(s["date"], f"{s['start']}～{s['end']}", _dept_of(s["role"], depts), purpose.get(s["role"], "访谈"), s["role"])
+            for s in sessions]
+
+
+def _schedule_docx(project: Project, status: str, rows: list[tuple[str, ...]]) -> bytes:
+    from . import export
+
+    doc, kind = export._load_template()
+    if kind == "builtin":
+        export._cover(doc, "调研日程（请客户确认）", [project.code, status])
+    doc.add_paragraph("调研日程", style="Heading 1")
+    t = doc.add_table(rows=1, cols=len(SCHEDULE_HEAD))
+    for c, h in zip(t.rows[0].cells, SCHEDULE_HEAD, strict=True):
+        c.text = h
+    for r in rows:
+        for c, v in zip(t.add_row().cells, r, strict=True):
+            c.text = export._xml_safe(v)
+    doc.add_paragraph("请核对时间与参与角色，如需调整请回复项目组。")
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def _schedule_xlsx(rows: list[tuple[str, ...]]) -> bytes:
+    import xlsxwriter
+
+    buf = io.BytesIO()
+    wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+    ws = wb.add_worksheet("调研日程")
+    for i, r in enumerate([SCHEDULE_HEAD, *rows]):
+        ws.write_row(i, 0, r)
+    ws.set_column(0, 4, 18)
+    wb.close()
+    return buf.getvalue()
+
+
+def download_schedule(db: Session, user: User, project: Project, fmt: str = "docx") -> tuple[bytes, str]:
+    """出给客户确认的日程文件，先过 guard；外发登记由接口调 client_files.register（审计只记长度与哈希）。"""
+    import hashlib
+
+    if fmt not in SCHEDULE_FORMATS:
+        raise PlanError("格式只支持 docx 或 xlsx")
+    row = get_saved(db, project)
+    if row is None or not row.sessions:
+        raise FlowError(409, "先保存日程再下载")
+    rows = schedule_rows(db, project)
+    if guard.check("\n".join("\t".join(r) for r in rows)).blocked:
+        raise FlowError(422, "日程内容命中机密级检测，不能外发；请改角色或议题后再下载")
+    data = _schedule_docx(project, STATUSES.get(row.status, ""), rows) if fmt == "docx" else _schedule_xlsx(rows)
+    audit.record(db, actor=user.username, action="survey.interview_download", result="ok", project_code=project.code,
+                 fmt=fmt, rev=row.rev or 0, sessions=len(rows), size=len(data),
+                 sha256=hashlib.sha256(data).hexdigest()[:16])
+    db.commit()
+    return data, f"{project.code}-调研日程-v{row.rev or 0}.{fmt}"
 
 
 # ---- 导出访谈计划与提纲 Word（利旧 export 的模板、封面、页眉页脚） ----

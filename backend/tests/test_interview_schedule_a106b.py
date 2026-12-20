@@ -104,7 +104,63 @@ def test_non_member_404():
     other = logged_in_client(app, create_user(("consultant",), {}))
     base = "/api/projects/BANK-A/survey/interview-plan"
     for m, u in (("get", "inputs"), ("get", "saved"), ("post", "saved/send"), ("get", "plan-entries"),
-                 ("get", "export")):
+                 ("get", "export"), ("get", "saved/download")):
         assert getattr(other, m)(f"{base}/{u}").status_code == 404
     assert other.put(f"{base}/saved", json={"sessions": []}).status_code == 404
     assert other.post(f"{base}/saved/confirm", json={}).status_code == 404
+
+
+def test_download_schedule_for_client_registers_export_issue_1825():
+    """issue 1825（总成 5.13.2）：日程“导出给客户确认”= 下载 + 外发登记；只含时间、部门、议题、参与角色，不含姓名。"""
+    from app.kb.parse import _xlsx
+
+    code = _new_project()
+    member = logged_in_client(app, create_user(("consultant",), {code: "member"}))
+    pm = logged_in_client(app, create_user(("consultant",), {code: "manager"}))
+    base = f"/api/projects/{code}/survey/interview-plan"
+    assert member.get(f"{base}/saved/download").status_code == 409            # 没保存不能下载
+    _kickoff(code, member, pm)
+    inp = member.get(f"{base}/inputs").json()
+    auto = member.post(f"{base}/schedule", json={k: inp[k] for k in ("people", "window", "blackout")}).json()
+    assert member.put(f"{base}/saved", json={"sessions": auto["sessions"], "auto": auto["sessions"]}).status_code == 200
+
+    doc = member.get(f"{base}/saved/download")
+    assert doc.status_code == 200, doc.text
+    assert doc.headers["X-Export-Version"] == "1" and doc.headers["X-Export-Id"]
+    d = Document(io.BytesIO(doc.content))
+    cells = [c.text for t in d.tables for r in t.rows for c in r.cells]
+    text = "\n".join([p.text for p in d.paragraphs] + cells)
+    assert {"日期", "时间", "部门", "议题", "参与角色"} <= set(cells)
+    assert "安全负责人" in text and "虚拟甲" not in text and "虚拟乙" not in text   # 不含姓名
+    assert "访谈提纲" not in text                                                  # 不带提纲题面
+
+    x = member.get(f"{base}/saved/download?fmt=xlsx")
+    assert x.status_code == 200 and x.headers["X-Export-Version"] == "2"
+    sheet = str(_xlsx(x.content).sections)
+    assert "日期 | 时间 | 部门 | 议题 | 参与角色" in sheet and "安全负责人" in sheet
+    assert "虚拟甲" not in sheet
+    assert member.get(f"{base}/saved/download?fmt=pdf").status_code == 422
+
+    led = member.get(f"/api/projects/{code}/client-files").json()
+    mine = [e for e in led["exports"] if e["kind"] == "schedule"]
+    assert [e["version"] for e in mine] == [2, 1] and mine[0]["name"] == "日程确认稿"
+    assert {e["ref"] for e in mine} == {"1"}                                       # ref = 日程版本，页面按它显示“vN 已导出”
+    with SessionLocal() as db:
+        logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code)).all()
+        assert all("虚拟甲" not in str(lg.detail) and "安全负责人" not in str(lg.detail) for lg in logs)
+        dl = [lg for lg in logs if lg.action == "survey.interview_download"]
+        assert len(dl) == 2 and '"sha256"' in dl[0].detail and '"size"' in dl[0].detail
+
+
+def test_download_schedule_blocked_by_guard_issue_1825(monkeypatch):
+    from app.services import guard
+
+    code = _new_project()
+    member = logged_in_client(app, create_user(("consultant",), {code: "member"}))
+    base = f"/api/projects/{code}/survey/interview-plan"
+    s = [{"name": "虚拟丙", "role": "运维岗", "date": "2027-03-08", "start": "09:00", "end": "10:00"}]
+    assert member.put(f"{base}/saved", json={"sessions": s}).status_code == 200
+    monkeypatch.setattr(ip.guard, "check", lambda t: guard.GuardResult(True, []))
+    r = member.get(f"{base}/saved/download")
+    assert r.status_code == 422 and "机密" in r.json()["detail"]
+    assert member.get(f"/api/projects/{code}/client-files").json()["exports"] == []
