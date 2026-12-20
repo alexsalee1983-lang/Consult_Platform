@@ -59,6 +59,7 @@ from ..project import d3_confirm as d3c
 from ..project import interview_plan as iplan
 from ..project.node_names import file_label
 from ..project import onsite
+from ..project import research
 from ..project import survey as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey"], dependencies=[Depends(require_business)])
@@ -379,6 +380,30 @@ def selfeval_sent(code: str, s: str, db: Session = Depends(get_db), user: User =
     p = project_for_member(db, code, user)
     try:
         return _se_out(db, se.mark_sent(db, user, p, se.get(db, p, s)))
+    except svc.SurveyError as e:
+        _raise(e)
+
+
+@router.post("/{code}/survey/selfeval/dispatch-all")
+def selfeval_dispatch_all(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """issue 1802 一键发放（全部部门）：只项目经理；返回各部门 Excel 的 zip。"""
+    p = project_for_member(db, code, user)
+    if not research._is_pm(db, p, user):
+        raise HTTPException(403, "一键发放只由项目经理操作")
+    try:
+        name, data = se.dispatch_all(db, user, p)
+    except svc.SurveyError as e:
+        _raise(e)
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f"attachment; filename=\"dispatch.zip\"; filename*=UTF-8''{quote(name)}"})
+
+
+@router.post("/{code}/survey/selfeval/{s}/dispatch")
+def selfeval_dispatch(code: str, s: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """issue 1802 导出 Excel（某部门）：下载并记“已发出”，回收台账算应收。"""
+    p = project_for_member(db, code, user)
+    try:
+        return _xlsx_response(*se.dispatch(db, user, p, se.get(db, p, s)))
     except svc.SurveyError as e:
         _raise(e)
 
