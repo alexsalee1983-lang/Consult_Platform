@@ -2,7 +2,7 @@
 
 GET  /api/notifications       推送给本人的待办卡（最多 50 张）与未读数；口径见 app/project/notifications.py（业务角色、系统管理员）
 POST /api/notifications/read  标为已读：给 keys 只标这些，不给标当前全部；返回未读数
-GET  /api/events              推送通道（SSE，人人可连）：unread {unread} 未读数变了才发；changed {tables} 有表变了（只有表名）；
+GET  /api/events              推送通道（SSE，人人可连）：unread {unread, quiet} 未读数变了才发（quiet 为此刻是否勿扰，#1822）；changed {tables} 有表变了（只有表名）；
                               每 push_heartbeat_seconds 一次心跳并复核会话（只读不续期），连接最长 push_stream_seconds，到时浏览器自动重连。
 """
 from __future__ import annotations
@@ -45,6 +45,8 @@ class NoteOut(BaseModel):
 class NotesOut(BaseModel):
     unread: int
     items: list[NoteOut]
+    quiet: bool = False      # 附录 F.6（#1822）：勿扰中只累计计数、不弹提示条
+    quiet_reason: str = ""   # duty 进行中场次的主问或记录人 / weekend 周末 / hours 个人时段
 
 
 class ReadIn(BaseModel):
@@ -61,7 +63,8 @@ _notify = [Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))]
 @router.get("/api/notifications", response_model=NotesOut, dependencies=_notify)
 def notifications(db: Session = Depends(get_db), user: User = Depends(current_user)) -> NotesOut:
     tasks, read, unread = nt.state(db, user)
-    return NotesOut(unread=unread, items=[
+    quiet, reason = nt.quiet_state(db, user)
+    return NotesOut(unread=unread, quiet=quiet, quiet_reason=reason, items=[
         NoteOut(key=nt.key(t), kind=t.kind, title=t.title, link=t.link, project_code=t.project_code, layer=t.layer,
                 read=nt.key(t) in read, ts=t.created_ts) for t in tasks[:nt.LIST_LIMIT]])
 
@@ -74,13 +77,13 @@ def mark_read(body: ReadIn, db: Session = Depends(get_db), user: User = Depends(
     return UnreadOut(unread=sum(nt.key(t) not in read for t in tasks))
 
 
-def _unread(user_id: int) -> int | None:
-    """None = 账号已停用或不在（结束推送）。"""
+def _unread(user_id: int) -> dict | None:
+    """{unread, quiet}；None = 账号已停用或不在（结束推送）。quiet 随未读数一起推（附录 F.6），前端据此决定弹不弹。"""
     with SessionLocal() as db:
         user = db.get(User, user_id)
         if user is None or not user.is_active:
             return None
-        return nt.unread(db, user)
+        return {"unread": nt.unread(db, user), "quiet": nt.quiet_state(db, user)[0]}
 
 
 def _alive(token: str, user_id: int) -> bool:
@@ -107,7 +110,7 @@ async def events(request: Request, db: Session = Depends(get_db), user: User = D
             last = await asyncio.to_thread(_unread, uid)
             if last is None:
                 return
-            yield _ev("unread", {"unread": last})
+            yield _ev("unread", last)
             end = loop.time() + st.push_stream_seconds
             while (left := end - loop.time()) > 0:
                 try:
@@ -123,9 +126,9 @@ async def events(request: Request, db: Session = Depends(get_db), user: User = D
                     n = await asyncio.to_thread(_unread, uid)
                     if n is None:
                         return
-                    if n != last:
+                    if n["unread"] != last["unread"]:
                         last = n
-                        yield _ev("unread", {"unread": n})
+                        yield _ev("unread", n)
                 yield _ev("changed", {"tables": sorted(changed)})
         finally:
             h.unsubscribe(q)
