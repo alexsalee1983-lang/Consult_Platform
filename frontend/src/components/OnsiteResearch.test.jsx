@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
-let sess, pts, mx, failMatrix = false, sessList = null;
+let sess, pts, mx, failMatrix = false, sessList = null, legacy = null;
 const NOTE = (o) => ({ kind: "note", seq: 1, label: "", rev: 0, to_dept: "", lead_name: "", locked: false, checkpoint_by: "agent", ...o });
 const fresh = () => {
   sess = {
@@ -56,7 +56,8 @@ vi.mock("../api.js", async (orig) => ({
   api: {
     cofill: async () => ({ questions: [], unanswered: 19, open: true }),
     research: {
-      sessions: async () => ({ sessions: sessList || [{ ...sess, points_pending: 3, receivables: 2 }] }),
+      sessions: async () => ({ sessions: sessList || [{ ...sess, points_pending: 3, receivables: 2 }], legacy }),
+      legacyPoints: async (c, ev) => { calls.push(["legacy", ev]); return { session: { id: 9 } }; },
       session: async () => sess,
       step: async (c, mid, s) => { calls.push(["step", s]); return sess; },
       note: async (c, mid, body) => { calls.push(["note", body]); return {}; },
@@ -84,7 +85,7 @@ const { SessionsTab, EvidenceMatrix, DailySummaryCard, DayConfirm, ResearchOverv
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; sessList = null; fresh(); });
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; sessList = null; legacy = null; fresh(); });
 const btn = (t, box = el) => [...box.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (node, url = "/project/BANK-A/n2-run?tab=sess&s=3") => {
   el = document.body.appendChild(document.createElement("div"));
@@ -342,4 +343,29 @@ test("AC-p59-onsite-ov-07：新项目无记录 → 总览空态引导 + 看示�
   expect(el.querySelector('[aria-label="只读示例"]')).toBeNull();
   expect([summary(), JSON.stringify(calls)]).toEqual(before);
   expect(el.querySelector('[aria-label="五态计数条"]')).toBeNull();   // 示例的计数不留在真实页面上
+});
+
+test("issue 1769：旧访谈纪要只读标“v3.5 前纪要”；调研段给一次性按钮“从旧纪要整理要点”，点后进收工确认", async () => {
+  legacy = { label: "v3.5 前纪要", can_points: true, items: [
+    { code: "I-01", title: "SOC 主管访谈", role: "信息科技部 SOC 主管", day: "2026-11-02", content: "白班 6 人，夜间无人值守。", chars: 12, used_session: null },
+    { code: "I-02", title: "运维访谈", role: "运维主管", day: null, content: "有值班表。", chars: 5, used_session: 7 }] };
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess");
+  const box = el.querySelector('[aria-label="v3.5 前纪要"]');
+  expect(box.textContent).toContain("v3.5 前纪要");
+  expect(box.textContent).toContain("白班 6 人，夜间无人值守。");
+  expect(box.querySelector("textarea, input")).toBeNull();                 // 只读
+  const b = [...box.querySelectorAll("button")].filter((x) => x.textContent.includes("从旧纪要整理要点"));
+  expect(b.length).toBe(1);                                                // 用过的那份不再给按钮
+  expect(box.textContent).toContain("已整理");
+  await act(async () => { b[0].click(); });
+  expect(calls).toContainEqual(["legacy", "I-01"]);
+});
+
+test("issue 1769：项目已过调研段 → 旧纪要仍只读显示，不给按钮", async () => {
+  legacy = { label: "v3.5 前纪要", can_points: false, items: [
+    { code: "I-01", title: "SOC 主管访谈", role: "信息科技部 SOC 主管", day: null, content: "白班 6 人。", chars: 5, used_session: null }] };
+  await render(<SessionsTab code="BANK-A" />, "/project/BANK-A/n2-run?tab=sess");
+  const box = el.querySelector('[aria-label="v3.5 前纪要"]');
+  expect(box.textContent).toContain("白班 6 人。");
+  expect(btn("从旧纪要整理要点", box)).toBeUndefined();
 });

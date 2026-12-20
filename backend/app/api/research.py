@@ -1,6 +1,7 @@
 """六期 v3.5 5.15（#1585）：现场调研三条后端。要求业务角色；只有项目成员能看，非成员和别的项目的场次一律 404。
 
-GET  /api/projects/{code}/research/sessions                          场次列表（状态、角标 要点待确认 N / 应收 N）
+GET  /api/projects/{code}/research/sessions                          场次列表（状态、角标 要点待确认 N / 应收 N；legacy 旧访谈纪要只读）
+POST /api/projects/{code}/research/legacy/{ev}/points                从旧纪要整理要点（F.12 第 3 条，一次性，只在调研段；#1769）
 POST /api/projects/{code}/research/sessions                          建场次（kind interview / observe / tech）
 GET  /api/projects/{code}/research/sessions/{mid}                    场次详情（条目、本场先确认、访谈标签集）
 POST /api/projects/{code}/research/sessions/{mid}/start|end|cancel   开始 / 会上结束（待收尾）/ 取消
@@ -139,7 +140,14 @@ class ThresholdIn(BaseModel):
 @router.get(P + "/sessions")
 def sessions(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
-    return {"sessions": svc.list_sessions(db, p), "status_names": svc.STATUS, "kinds": svc.session_kinds(db, p)}
+    return {"sessions": svc.list_sessions(db, p), "status_names": svc.STATUS, "kinds": svc.session_kinds(db, p),
+            "legacy": svc.legacy_notes(db, p)}
+
+
+@router.post(P + "/legacy/{ev}/points", status_code=202)
+def legacy_points(code: str, ev: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"session": svc.session_out(db, p, svc.legacy_points(db, user, p, ev[:16]))}
 
 
 @router.post(P + "/sessions", status_code=201)
