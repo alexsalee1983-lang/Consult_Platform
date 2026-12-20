@@ -1,10 +1,10 @@
 """六期 #1822（总成附录 F.6）：通知勿扰时段与周末设置存到 users 表，换设备、换浏览器一致。
 
-迁移号 0117：0116 已由 #1780（条目级 rev）占用；down_revision 接 main 的头 0115_proxy_periods，后合并方改链。
+迁移号 0117：down_revision 接 0116_edit_versions（#1780）。
 勿扰时段为北京时间 HH:MM，起止相同表示不设时段；规则只在 app/project/notifications.py。
 
 Revision ID: 0117_quiet_prefs
-Revises: 0115_proxy_periods
+Revises: 0116_edit_versions
 Create Date: 2026-12-20
 """
 from collections.abc import Sequence
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0117_quiet_prefs"
-down_revision: str | None = "0115_proxy_periods"
+down_revision: str | None = "0116_edit_versions"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
