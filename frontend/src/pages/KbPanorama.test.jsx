@@ -192,7 +192,7 @@ test("工作项 1704：知识管理员条目列表批量条——确认、退回
   for (const b of ["确认", "退回", "归档", "转派"]) expect([...bar.querySelectorAll("button")].some((x) => x.textContent === b)).toBe(true);
   await clickText("[aria-label='批量操作'] button", "确认");
   expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "confirm" });
-  expect(el.querySelector("[aria-label='批量操作'] [role='status']").textContent).toContain("已批量确认 1 条");
+  expect(el.querySelector("[aria-label='批量操作'] [role='status']").textContent).toContain("批量确认：成功 1 · 失败 0");
   await act(async () => { el.querySelector("input[aria-label='选择条目 KB-000001']").click(); });
   await clickText("[aria-label='批量操作'] button", "退回");
   const go = [...el.querySelectorAll("[aria-label='批量退回'] button")].find((x) => x.textContent === "退回");

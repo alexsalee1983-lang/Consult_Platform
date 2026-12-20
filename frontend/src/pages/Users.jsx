@@ -5,8 +5,8 @@ import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
-import { batchSummary, runBatch } from "../listTools.js";
+import { BatchBar, confirmBig, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
+import { batchResult, runBatch } from "../listTools.js";
 import { fmtTime } from "../localDate.js";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
@@ -229,11 +229,11 @@ export default function Users() {
     const verb = action === "disable" ? "停用" : "启用";
     const todo = (users || []).filter((u) => sel.picked.has(u.username) && u.is_active === (action === "disable"));
     if (!todo.length) { setBatchMsg(`所选账号都已${verb}`); return; }
-    if (action === "disable" && !(await askConfirm(`停用所选 ${todo.length} 个账号？这些账号会立即退出登录，之后无法登录。`))) return;
+    if (action === "disable" ? !(await askConfirm({ title: `停用所选 ${todo.length} 个账号？`, risk: "这些账号会立即退出登录，之后无法登录。", okText: "停用" })) : !(await confirmBig(todo.length, verb))) return;
     setBusy(`batch:${action}`);
     setBatchMsg("");
     const res = await runBatch(todo, (u) => api.userAction(u.username, action));
-    setBatchMsg(batchSummary(verb, res, (u) => u.username));
+    setBatchMsg(batchResult(verb, res, (u) => u.username));
     setBusy("");
     sel.clear();
     await load();
