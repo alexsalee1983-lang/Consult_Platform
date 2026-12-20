@@ -149,7 +149,7 @@ const SPEED = { threshold_ms: 100, total: 30, slow: 4,
   adoption: { capture: true, note: "", rows: [{ kind: "point", label: "要点", adopted: 6, edited: 2, rejected: 2, rate: 0.8 }] },
   rework: { days: 7, rows: [{ key: "sections", label: "交付件章节 7 天内再改", count: 3 }, { key: "returns", label: "提交后被退回", count: 1 }] } };
 
-test("#1844：成功指标块按产品聚合、达标与否标色；速度块出主动作用时、慢交互、采纳率与返工", async () => {
+test("F.11 1844：成功指标块按产品聚合、达标与否标色；速度块出主动作用时、慢交互、采纳率与返工", async () => {
   stub.indicators = vi.fn(async () => ({ ...DATA, success: SUCCESS, speed: SPEED }));
   const c = await render(<Indicators />);
   const s = c.querySelector('[aria-label="v3.5 成功指标"]');
@@ -174,7 +174,7 @@ test("#1844：成功指标块按产品聚合、达标与否标色；速度块出
   expect(c.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
 });
 
-test("#1844：JUDGMENT_CAPTURE 关时对应格显示“未开启采集”，不报错", async () => {
+test("F.11 1844：JUDGMENT_CAPTURE 关时对应格显示“未开启采集”，不报错", async () => {
   const off = { capture: false, projects: 0, metrics: SUCCESS.metrics.map((m) => (
     ["anchor_adoption", "point_kept"].includes(m.key) ? { ...m, value: null, met: null, by_product: [], note: "未开启采集" } : m)) };
   stub.indicators = vi.fn(async () => ({ ...DATA, success: off,

@@ -177,7 +177,7 @@ test("埋点送出：有送出函数时攒批送，送出内容只有三个字�
   speed.setPerfSender(null);
 });
 
-test("#1844：送到后端前把动作归成 click / nav / main，路由不合规的丢弃", () => {
+test("F.11 1844：送到后端前把动作归成 click / nav / main，路由不合规的丢弃", () => {
   expect(speed.perfRows([
     { page: "/projects", action: "navigate", ms: 50 },
     { page: "/project/:code/onsite", action: "main", ms: 30000 },
