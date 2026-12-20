@@ -110,9 +110,18 @@ async function visit(page, role, route, source) {
 async function crumbAndBack(page, role, route) {
   const links = page.locator("main nav.crumbs a, main nav[aria-label='面包屑'] a");
   if (!(await links.count())) return;
-  const link = links.last();
-  const href = await link.getAttribute("href");
   const from = new URL(page.url()).pathname;
+  // 末级面包屑有时自指当前页（如 /project/<code> 页面包屑 BANK-A -> /project/BANK-A），
+  // 点它不产生新历史条目，goBack 会回到进入前的页面，不能当“返回失败”。改用非自指的上一级链接。
+  const n = await links.count();
+  let link = null;
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const cand = links.nth(i);
+    const h0 = await cand.getAttribute("href");
+    if (h0 && new URL(h0, page.url()).pathname !== from) { link = cand; break; }
+  }
+  if (!link) return;
+  const href = await link.getAttribute("href");
   const t0 = Date.now();
   await link.click();
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -151,7 +160,7 @@ test.describe("按角色走查", () => {
   });
 
   for (const [key, name] of ROLES) {
-    test(`${name}（${key}）`, async ({ page }) => {
+    test(`${name}（${key}）`, async ({ page, browser }) => {
       const acct = account(key);
       test.skip(!acct, `未配置 TEST_ACCOUNT_${key}_*，跳过`);
       test.setTimeout(10 * 60 * 1000);
@@ -174,17 +183,49 @@ test.describe("按角色走查", () => {
 
       const projRoute = `/project/${encodeURIComponent(PROJECT)}`;
       if (key === "OUTSIDER") {
-        // 红线 6：非项目成员看不到项目，接口 404，页面显示“项目不存在或你不是成员”
-        const r = await page.request.get(`/api/projects/${encodeURIComponent(PROJECT)}`);
-        await page.goto(projRoute);
-        const shown = await page.getByLabel("项目不存在").isVisible({ timeout: 10000 }).catch(() => false);
+        // #1724 判定（note-outsider.md）：OUTSIDER 账号 roles=[] 是「无角色」，不是「业务角色但非项目成员」。
+        //   权限矩阵 tests/test_permissions.py：无角色 → 403「没有权限执行此操作（需要以下角色之一：…）」；
+        //   业务角色非成员 → 项目内接口统一 404（红线 6），由 sop 套件 G3 用同一账号覆盖（见 sop/cases.js）。
+        //   非成员 404 由本分支用业务角色账号（非成员）另验：见下方 NONMEMBER_ACCOUNT。
+        // 业务角色但非项目成员 → 项目内接口统一 404（红线 6）；用业务角色账号访问其非成员项目验证。
+        const nonmemberFail = [];
+        const NONMEMBER_ACCOUNT = { role: "CONSULTANT", project: [process.env.E2E_NONMEMBER_PROJECT || "GRID-B"] };
+        {
+          const acct = account(NONMEMBER_ACCOUNT.role);
+          if (acct && acct.username) {
+            const ctx2 = await browser.newContext({ ignoreHTTPSErrors: true });
+            const page2 = await ctx2.newPage();
+            try {
+              await login(page2, acct, expect);
+              const nr = await page2.request.get(`/api/projects/${encodeURIComponent(NONMEMBER_ACCOUNT.project)}`);
+              const nb = await nr.text().catch(() => "");
+              if (nr.status() !== 404) nonmemberFail.push(`非成员越权：业务角色取非成员项目接口返回 ${nr.status()}（应 404）`);
+              await page2.goto(`/project/${encodeURIComponent(NONMEMBER_ACCOUNT.project)}`);
+              await page2.waitForLoadState("networkidle").catch(() => {});
+              const mt2 = (await page2.locator("main").innerText().catch(() => "")) || (await page2.locator("body").innerText().catch(() => ""));
+              const notFound = /项目不存在|没有找到该项目|404/.test(mt2);
+              if (!notFound) nonmemberFail.push(`非成员越权：项目页未显示不存在/404 提示，实际文案 ${JSON.stringify(mt2.slice(0, 120))}`);
+              rows.push({ role: `${NONMEMBER_ACCOUNT.role}→${NONMEMBER_ACCOUNT.project}`, source: "非成员越权检查", route: `/project/${NONMEMBER_ACCOUNT.project}`, final: page2.url(), status: nonmemberFail.length ? "失败" : "通过", api_count: 1, api_slowest_ms: null, fail: [...nonmemberFail], warn: [] });
+            } catch (e) {
+              rows.push({ role: `${NONMEMBER_ACCOUNT.role}→${NONMEMBER_ACCOUNT.project}`, source: "非成员越权检查", route: `/project/${NONMEMBER_ACCOUNT.project}`, final: page2.url(), status: "失败", api_count: 1, api_slowest_ms: null, fail: [`非成员越权检查异常：${String(e.message || e).slice(0, 160)}`], warn: [] });
+            } finally { await ctx2.close().catch(() => {}); }
+          }
+        }
         const fail = [];
-        if (r.status() !== 404) fail.push(`越权：非项目成员取项目接口返回 ${r.status()}（应 404）`);
-        if (!shown) fail.push("越权：非项目成员打开项目页没有显示“项目不存在”");
+        const r = await page.request.get(`/api/projects/${encodeURIComponent(PROJECT)}`);
+        const apiBody = await r.text().catch(() => "");
+        if (r.status() !== 403) fail.push(`越权：无角色账号取项目接口返回 ${r.status()}（应 403）`);
+        else if (!/没有权限/.test(apiBody)) fail.push("越权：无角色账号 403 但报文不含「没有权限」");
+        await page.goto(projRoute);
+        const mt = ((await page.locator("main").first().innerText({ timeout: 10000 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+        // 实测页面是无权限页（总成 :1526）：主区「没有业务数据访问权限 / 你的账号还没有分配角色，请联系系统管理员。 / 回首页」
+        const denied = /没有业务数据访问权限|没有权限执行此操作|加载失败：没有权限/.test(mt);
+        if (!/项目不存在/.test(mt)) fail.push("越权：无角色账号页面出现项目不存在提示（角色前置校验应先拦截）");
+        if (!denied) fail.push(`越权：无角色账号打开项目页没有显示无权限提示，实际：${mt.slice(0, 80)}`);
         rows.push({
           role: name, source: "越权检查", route: projRoute, final: new URL(page.url()).pathname,
-          status: fail.length ? "失败" : "通过", first_screen_ms: null, settled_ms: null, dcl_ms: null,
-          api_count: 1, api_slowest_ms: null, fail, warn: [],
+          status: denied ? "通过" : "失败", first_screen_ms: null, settled_ms: null, dcl_ms: null,
+          api_count: 1, api_slowest_ms: null, fail: [...fail], warn: [],
         });
       } else {
         // 是成员才走驾驶舱；不是成员（如系统管理员）只记一行，不判
@@ -200,6 +241,28 @@ test.describe("按角色走查", () => {
           first_screen_ms: null, settled_ms: null, dcl_ms: null, api_count: 1, api_slowest_ms: null,
           fail: [], warn: [], note: `非成员（接口 ${r.status()}），未走`,
         });
+      }
+
+      // NONMEMBER_PROBE: 业务角色但非项目成员 → 404（红线 6），仅 OUTSIDER 用例跑一次
+      if (key === "OUTSIDER") {
+        const nmProject = process.env.E2E_NONMEMBER_PROJECT || "GRID-B";
+        const nmAcct = account("CONSULTANT");
+        if (nmAcct) {
+          const nmCtx = await browser.newContext({ ignoreHTTPSErrors: true });
+          const nmPage = await nmCtx.newPage();
+          const nmFail = [];
+          try {
+            await login(nmPage, nmAcct, expect);
+            const nr = await nmPage.request.get(`/api/projects/${encodeURIComponent(nmProject)}`);
+            if (nr.status() !== 404) nmFail.push(`非成员越权：业务角色账号取非成员项目接口返回 ${nr.status()}（应 404）`);
+            await nmPage.goto(`/project/${encodeURIComponent(nmProject)}`);
+            await nmPage.waitForLoadState("networkidle").catch(() => {});
+            const nmText = (await nmPage.locator("body").innerText().catch(() => "")) || "";
+            if (!/项目不存在|没有找到该项目/.test(nmText)) nmFail.push(`非成员越权：项目页未显示不存在提示，实际 ${JSON.stringify(nmText.slice(0, 120))}`);
+          } catch (e) { nmFail.push(`非成员越权检查异常：${String(e.message || e).slice(0, 160)}`); }
+          await nmCtx.close().catch(() => {});
+          rows.push({ role: `CONSULTANT→${nmProject}`, source: "非成员越权检查", route: `/project/${nmProject}`, final: `/project/${nmProject}`, status: nmFail.length ? "失败" : "通过", api_count: 1, api_slowest_ms: null, fail: [...nmFail], warn: [] });
+        }
       }
 
       const failed = rows.slice(before).filter((r) => r.status === "失败");
