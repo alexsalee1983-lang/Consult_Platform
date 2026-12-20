@@ -89,11 +89,15 @@ async def service_error_handler(request: Request, exc: Exception) -> JSONRespons
 
 class EditConflict(ServiceError):
     """六期 A199（#1443）：并发编辑保护。客户端带上次读到的修订号 base_rev，与当前修订号不一致返回 409，
-    detail 带 current_rev，前端据此刷新、并排显示差异并提示合并后再存；不带 base_rev 的旧调用照旧可存。"""
+    detail 带 current_rev，前端据此刷新、并排显示差异并提示合并后再存；不带 base_rev 的旧调用照旧可存。
+    #1780（总成附录 F.4）：差异再带 by 谁改的、at 何时（ISO）、fields 改了哪些字段（中文名），与前端冲突条对齐；
+    extra 供各模块保留旧字段（如全景的 message / revision）。"""
 
-    def __init__(self, what: str, current: int, base: int) -> None:
+    def __init__(self, what: str, current: int, base: int, *, by: str = "", at: str = "",
+                 fields: list[str] | None = None, extra: dict | None = None) -> None:
         self.summary = f"{what}已被他人更新（第 {current} 次修改，你基于第 {base} 次），请刷新查看差异、合并后再保存"
-        super().__init__(409, {"conflict": True, "current_rev": current, "base_rev": base, "summary": self.summary})
+        super().__init__(409, {**(extra or {}), "conflict": True, "current_rev": current, "base_rev": base,
+                               "summary": self.summary, "by": by, "at": at, "fields": list(fields or [])})
 
 
 def check_rev(what: str, current: int, base: int | None) -> None:
