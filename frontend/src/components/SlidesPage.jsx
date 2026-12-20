@@ -143,7 +143,7 @@ export default function SlidesPage({ code, seg }) {
     if (k === "qa") return c.closing ? closing("qa") : (
       <div className="desk">
         {sp.get("card") && <div className="sub" role="note">从取舍决策卡 #{sp.get("card")} 进入：方案会前过一遍与这一项相关的问答。</div>}
-        <SlidesQa code={code} stage={c.stage} title={c.title} />
+        <SlidesQa code={code} stage={c.stage} title={c.title} card={sp.get("card")} />
       </div>
     );
     if (k === "facts") return <GoCard label="事实清单" text="事实清单在“中期汇报 › 事实”逐条核对，来源只写到部门。" to={`${b}/n3-facts`} link="中期汇报 › 事实" />;
@@ -230,11 +230,11 @@ function Attachments({ code }) {
 }
 
 // 预判问答（新手默认展开）：问一行、答（建议口径）一行，人改；草稿不落库，是汇报人的会前准备，不进客户材料
-function QaList({ qa, setQa, max = 8 }) {
+function QaList({ qa, setQa, max = 8, show = null }) {
   const set = (i, k, val) => setQa(qa.map((x, j) => (j === i ? { ...x, [k]: val } : x)));
   return (
     <div className="desk" aria-label="预判问答">
-      {qa.map((x, i) => (
+      {qa.map((x, i) => (show && !show.has(i) ? null :
         <details key={i} className="exp" open aria-label={`问答 ${i + 1}`}>
           <summary>问：{x.q || "（待填）"}</summary>
           <div className="row">
@@ -251,10 +251,31 @@ function QaList({ qa, setQa, max = 8 }) {
   );
 }
 
-export function SlidesQa({ code, stage, title }) {
+// issue 1816（AC-p59-plan-pack-08）：从取舍决策卡进来（card=N）问答筛本卡——问答不带卡号（一条挑战一条问答），
+// 按卡标题与各选项做法的四字片段匹配问与答；没有相关的就显示全部并写明。可切“看全部”。
+const grams = (t) => { const s = (t || "").replace(/[\s，。、；：“”（）()·,.;:]/g, ""); return s.length <= 4 ? (s ? [s] : []) : Array.from({ length: s.length - 3 }, (_, i) => s.slice(i, i + 4)); };
+export function qaForCard(qa, card) {
+  if (!card) return null;
+  const keys = [card.title, ...(card.options || []).map((o) => o.text)].flatMap(grams);
+  return new Set(qa.flatMap((x, i) => (keys.some((k) => `${x.q || ""}${x.a || ""}`.includes(k)) ? [i] : [])));
+}
+
+function useCard(code, id) {
+  const [card, setCard] = useState(null);
+  useEffect(() => {
+    if (!id) return;
+    api.tradeoffs(code).then((v) => setCard((v.questions || []).find((q) => String(q.id) === String(id)) || null)).catch(() => setCard(null));   // 可忽略：取不到卡就不筛，显示全部
+  }, [code, id]);
+  return card;
+}
+
+export function SlidesQa({ code, stage, title, card: cardId = null }) {
   const [qa, setQa] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [all, setAll] = useState(false);
+  const card = useCard(code, cardId);
+  const hit = qa && card ? qaForCard(qa, card) : null;
   const draft = async () => {
     setBusy(true);
     setNote("");
@@ -269,7 +290,12 @@ export function SlidesQa({ code, stage, title }) {
       <div className="sub">按事实和口径敏感点起草，你改后会前自用；问答不进客户材料。</div>
       <AgentButton className="u-btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</AgentButton>
       {note && <div className="sub" role="status">{note}</div>}
-      {qa && <QaList qa={qa} setQa={setQa} />}
+      {hit && (
+        <div className="row g8" aria-label="本卡筛选">
+          <span className="sub">{hit.size ? `与“${card.title}”相关 ${hit.size} 条 / 共 ${qa.length} 条` : `没有直接提到“${card.title}”的问答，显示全部 ${qa.length} 条`}</span>
+          {hit.size > 0 && <button type="button" className="u-btn sm" aria-pressed={all} onClick={() => setAll(!all)}>{all ? "只看本卡" : "看全部"}</button>}
+        </div>)}
+      {qa && <QaList qa={qa} setQa={setQa} show={hit && hit.size && !all ? hit : null} />}
     </section>
   );
 }

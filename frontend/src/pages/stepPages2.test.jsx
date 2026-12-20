@@ -84,7 +84,7 @@ test("报告：本项目没有差距分析报告时给空态，不出页签", as
 
 test("issue 1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来源 / 按部门", () => {
   const v = ledgerView(LEDGER);
-  expect(v.counts).toEqual({ focus: 2, over: 1, mine: 1, all: 4 });
+  expect(v.counts).toEqual({ focus: 2, over: 1, mine: 1, todo: 3, all: 4 });   // issue 1816 加“待导入”
   expect(v.groups.map(([g, rs]) => [g, rs.map((x) => x.code)])).toEqual([["资料清单", ["M-01", "M-02"]]]);
   expect(ledgerView(LEDGER, "all", "src").groups.map(([g]) => g)).toEqual(["资料清单", "场次 S-3"]);
   expect(ledgerView(LEDGER, "all", "dept").groups.map(([g, rs]) => [g, rs.length])).toEqual([["风险部", 1], ["信息科技部", 2], ["未指定部门", 1]]);
@@ -135,7 +135,7 @@ test("issue 1595：总览 主图取证矩阵，原六块收成一行数字链接
   expect(line.textContent.replace(/\s+/g, "")).toContain("未闭合追问3");
   expect(line.textContent.replace(/\s+/g, "")).toContain("应收待导入3份");
   const hrefs = [...line.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/project/BANK-A/n2-run?tab=sess", "/project/BANK-A/n2-run?tab=collect", "/project/BANK-A/n2-run?tab=collect"]);
+  expect(hrefs).toEqual(["/project/BANK-A/n2-run?tab=sess", "/project/BANK-A/n2-run?tab=collect", "/project/BANK-A/n2-run?tab=collect&v=ledger&f=todo"]);   // issue 1816 待导入带筛选
   expect(c.textContent).not.toContain("驻场日报");
 });
 
@@ -360,4 +360,90 @@ test("AC-p59-onsite-collect-01～03 五态：加载只出加载提示；台账�
   expect(led.textContent).toContain("没有逾期或待我确认的项");
   expect(led.textContent).toContain("切到“全部”看全部应收");
   expect(c.textContent).not.toMatch(/undefined|NaN|null/);
+});
+
+// 六期 issue 1816：F.10 续第二批续单——回收放行、台账行导入 / 催办、待导入筛选
+const OK_SUM = { ...SUM, gate: { ...SUM.gate, ok: true, conditions: SUM.gate.conditions.map((x) => ({ ...x, ok: true, missing: [] })),
+  released: null, allowed_actions: ["release"], blocked_reason: "" } };
+test("AC-p59-onsite-collect-08 放行（回收完成）：未满足置灰并列缺项；项目经理六条全满足 → 确认框 → 关口快照", async () => {
+  stubCollect();
+  let c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  let g = c.querySelector('[aria-label="回收完成关口"]');
+  let b = [...g.querySelectorAll("button")].find((x) => x.textContent === "放行（回收完成）");
+  expect(b.disabled).toBe(true);
+  expect(g.querySelector('[aria-label="不能放行原因"]').textContent).toContain("资料收齐");
+  act(() => root.unmount()); el.remove();
+  stubCollect();
+  const calls = [];
+  stub.collect.summary = async () => OK_SUM;
+  stub.collect.release = async (code) => { calls.push(code); stub.collect.summary = async () => ({ ...OK_SUM, gate: { ...OK_SUM.gate, allowed_actions: [],
+    released: { by: "c1", at: "2099-01-02T08:00:00", hash: "abcd1234abcd1234" } } }); return {}; };
+  c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  g = c.querySelector('[aria-label="回收完成关口"]');
+  b = [...g.querySelectorAll("button")].find((x) => x.textContent === "放行（回收完成）");
+  expect(b.disabled).toBe(false);
+  await click(b);
+  const dlg = document.querySelector('dialog[aria-label="放行回收完成关口？"]');
+  expect(dlg.textContent).toContain("中期材料解锁");
+  await click(dlg.querySelector(".confirm-ok"));
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls).toEqual(["BANK-A"]);
+  g = c.querySelector('[aria-label="回收完成关口"]');
+  expect(g.textContent).toContain("已放行");
+  expect(g.querySelector('[aria-label="放行记录"]').textContent).toContain("abcd1234abcd1234");
+  expect([...g.querySelectorAll("button")].find((x) => x.textContent === "放行（回收完成）")).toBeUndefined();
+});
+
+const LEDGER_DUE = [{ ...LEDGER[0], due_on: "2000-01-05" }, ...LEDGER.slice(1)];
+test("AC-p59-onsite-collect-12 台账行“催办”：弹框选渠道生成通知文本可复制，台账行记“已催 MM-DD”；“导入这份”开统一导入抽屉预选该行", async () => {
+  stubCollect();
+  let led = LEDGER_DUE;
+  stub.materials = async () => ({ items: led, counts: {}, required_open: 0, unlinked: [], overdue: 1, chases: [], refusal: "" });
+  const sent = [];
+  stub.nudgeMaterial = async (code, item, ch) => { sent.push([code, item, ch]); led = [{ ...LEDGER_DUE[0], nudged_on: "2000-01-06" }, ...LEDGER_DUE.slice(1)];
+    return { text: "贵方接口人您好：\n1. 第三方共享协议清单（原承诺 2000-01-05）", item: led[0] }; };
+  const write = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: write } });
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
+  const row = (code) => [...c.querySelectorAll('[aria-label="回收台账清单"] tbody tr:not(.grp)')].find((r) => r.querySelector("td").textContent === code);
+  expect([...row("M-02").querySelectorAll("button")].map((x) => x.textContent)).toEqual(["导入这份"]);   // 未到约定日期不给催办
+  await click([...row("M-01").querySelectorAll("button")].find((x) => x.textContent === "催办"));
+  const box = c.querySelector('[aria-label="催办"]');
+  const sel = box.querySelector('select[aria-label="催办渠道"]');
+  await act(async () => { sel.value = "email"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await click([...box.querySelectorAll("button")].find((x) => x.textContent === "生成通知文本"));
+  expect(sent).toEqual([["BANK-A", "M-01", "email"]]);
+  expect(box.querySelector('[aria-label="通知文本"]').value).toContain("第三方共享协议清单");
+  await click([...box.querySelectorAll("button")].find((x) => x.textContent === "复制"));
+  expect(write).toHaveBeenCalledWith(expect.stringContaining("第三方共享协议清单"));
+  expect(row("M-01").querySelector('[aria-label="M-01 已催"]').textContent).toContain("已催 01-06");
+  vi.unstubAllGlobals();
+  vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
+  await click([...c.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === "关闭" || x.textContent === "关闭"));
+  const marks = [];
+  stub.markMaterial = async (...a) => { marks.push(a); return {}; };
+  stub.materialsIntake = async () => ({ results: [{ filename: "协议.pdf", result: "stored", evidence_code: "D-09", item_code: "" }], ledger: {} });
+  stub.importFile = async () => ({ batch: "u1", filename: "协议.pdf", status: "unmatched", items: [], types: [{ type: "material", name: "资料" }] });
+  await click([...row("M-02").querySelectorAll("button")].find((x) => x.textContent === "导入这份"));
+  expect(c.querySelector('[aria-label="预选台账行"]').textContent).toContain("M-02");
+  const input = c.querySelector('[aria-label="预选台账行"] ~ [aria-label="导入面板"] input[type="file"]');
+  Object.defineProperty(input, "files", { value: [new File(["x"], "协议.pdf")], configurable: true });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  await click([...c.querySelectorAll("button")].find((x) => x.textContent.startsWith("归入资料台账")));
+  expect(marks).toEqual([["BANK-A", "M-02", { status: "stored", note: "", evidence_code: "D-09" }]]);
+});
+
+test("AC-p59-onsite-collect-13 总览“应收待导入 N 份”链到 ?tab=collect 并筛待导入", async () => {
+  stubCollect();
+  stub.research = { sessions: async () => ({ sessions: [{ receivables: 2 }, { receivables: 1 }] }), asks: async () => ({ asks: [] }), daily: async () => ({ sessions: 1 }) };
+  let c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  const a = [...c.querySelectorAll('[aria-label="现场调研数字"] a')].find((x) => x.textContent.includes("回收台账"));
+  expect(a.getAttribute("href")).toBe("/project/BANK-A/n2-run?tab=collect&v=ledger&f=todo");
+  act(() => root.unmount()); el.remove();
+  c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect&v=ledger&f=todo");
+  const led = c.querySelector('[aria-label="回收台账"]');
+  const t = [...led.querySelectorAll('[role="tab"]')].find((b) => b.textContent.startsWith("待导入"));
+  expect(t.getAttribute("aria-selected")).toBe("true");
+  expect(ledgerCodes(c)).toEqual(["M-01", "M-02", "R-3-1"]);   // 已入库 M-03 不列
 });

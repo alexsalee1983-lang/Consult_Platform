@@ -7,6 +7,7 @@ POST /api/projects/{code}/materials/intake       拖入多份（multipart：file
 PUT  /api/projects/{code}/materials/{item}       人工改状态：missing / offline / substitute（须写说明）/ stored（须给 D-xx）
 PUT  /api/projects/{code}/materials/{item}/due   登记 / 清除客户承诺提供日期（到期仍未提供进催收）
 POST /api/projects/{code}/materials/chase        手动排催收函起草（Agent 拟稿，后台任务）；已有未审完的直接返回；没有到期项 409
+POST /api/projects/{code}/materials/{item}/nudge     台账行催办（#1816）：逾期或临期项给通知文本（复制），记已催日期；平台不外发
 POST /api/projects/{code}/materials/chases/{id}/send  一键发接口人：审过（可改正文，过 guard）后标为待发；平台不外发
 """
 from datetime import date
@@ -35,6 +36,10 @@ class MarkIn(BaseModel):
 
 class DueIn(BaseModel):
     due_on: date | None = None
+
+
+class NudgeIn(BaseModel):
+    channel: str = Field(max_length=8)
 
 
 class SendIn(BaseModel):
@@ -118,5 +123,14 @@ def send(code: str, cid: int, body: SendIn, db: Session = Depends(get_db), user:
     p = project_for_member(db, code, user)
     try:
         return svc.send_chase(db, user, p, cid, body.body)
+    except svc.MaterialError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.post("/{code}/materials/{item}/nudge")
+def nudge(code: str, item: str, body: NudgeIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return svc.nudge(db, user, p, item, body.channel)
     except svc.MaterialError as e:
         raise HTTPException(e.status, e.detail) from e

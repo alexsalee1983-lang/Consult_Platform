@@ -176,6 +176,9 @@ def ledger(db: Session, project: Project, today: date | None = None) -> dict:
                          "note": r.note, "blocked_count": r.blocked_count, "updated_by": r.updated_by,
                          "due_on": r.due_on.isoformat() if r.due_on else "", "source": f"S-{code.split('-')[1]}",
                          "overdue": bool(r.due_on and r.due_on <= today and st in CHASE_OPEN)})
+    nudged = _nudged(db, project)
+    for x in rows:
+        x["nudged_on"] = nudged.get(x["code"], "")
     linked = {r.evidence_code for r in recs.values() if r.evidence_code}
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in MATERIAL_STATUS}
     return {"items": rows, "counts": counts,
@@ -355,6 +358,52 @@ def _template(rows: list[dict], to: str, lead: str = LEAD_OVERDUE) -> str:
     return (f"{to}您好：\n{lead}\n{lines}\n"
             "如暂时无法提供，请回复新的提供日期，或说明可用什么替代、哪些不适用。\n"
             "提醒：资料中请勿包含口令、密钥、IP 规划、个人信息。\n谢谢！\n咨询项目组")
+
+
+def _nudged(db: Session, project: Project) -> dict[str, str]:
+    """每个台账行最近一次登记“已发”的催收（批量催收函或单行催办）日期，台账显示“已催 MM-DD”。"""
+    out: dict[str, str] = {}
+    for ch in db.scalars(select(MaterialChase).where(MaterialChase.project_id == project.id,
+                                                     MaterialChase.status == "ready")):
+        at = ch.sent_at or ch.created_at
+        if at is None:
+            continue
+        d = at.date().isoformat()
+        for c in ch.items.split(","):
+            if c and d > out.get(c, ""):
+                out[c] = d
+    return out
+
+
+# 单行催办（issue 1816 / AC-p59-onsite-collect-12，总成 5.13.5 动作表“催办”）：逾期或临期（约定日期不晚于明天）、
+# 仍未提供或被退回的台账行，程序按催收模板生成通知文本给顾问复制（不调模型、平台不外发），落一封“待发”催收函
+# 记已催日期；同一项目随后 N 天不再自动拟催收函（scan_chases 同口径）。审计只记台账行号与渠道，不记正文。
+NUDGE_CHANNELS = {"im": "即时消息", "email": "邮件", "phone": "电话"}
+
+
+def nudge(db: Session, user: User, project: Project, code: str, channel: str, today: date | None = None) -> dict:
+    today = today or date.today()
+    if channel not in NUDGE_CHANNELS:
+        raise MaterialError(422, "渠道只能是" + "、".join(NUDGE_CHANNELS.values()))
+    row = next((x for x in ledger(db, project, today)["items"] if x["code"] == code.upper()), None)
+    if row is None:
+        raise MaterialError(404, "台账里没有这一项")
+    if row["status"] not in CHASE_OPEN or not row["due_on"] or date.fromisoformat(row["due_on"]) > today + timedelta(days=1):
+        raise MaterialError(409, "只有逾期或临期（约定明天）且未到的项能催办")
+    due = date.fromisoformat(row["due_on"])
+    lead = LEAD_SOON if due > today else LEAD_TODAY if due == today else LEAD_OVERDUE
+    to = recipient(db, project)
+    text = _template([row], to, lead)
+    if guard.check(text).blocked:
+        raise MaterialError(422, "通知文本里含机密级内容，请先改资料名")
+    now = utcnow()
+    db.add(MaterialChase(project_id=project.id, items=row["code"], recipient=to, body=text, status="ready",
+                         drafted_by="platform", created_by=user.username, sent_by=user.username, sent_at=now))
+    db.commit()
+    audit.record(db, actor=user.username, action="project.material_nudge", result="allowed", project_code=project.code,
+                 item=row["code"], channel=channel)
+    item = next(x for x in ledger(db, project, today)["items"] if x["code"] == row["code"])
+    return {"text": text, "channel": channel, "channel_name": NUDGE_CHANNELS[channel], "item": item}
 
 
 def reminders(db: Session, project: Project, today: date | None = None) -> dict[str, list[dict]]:
