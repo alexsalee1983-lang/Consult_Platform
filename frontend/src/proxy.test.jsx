@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { proxyError, proxyHeader, proxyTag, setActing, signBlocked } from "./proxy.js";
+import { keepActing, proxyError, proxyHeader, proxyTag, setActing, signBlocked } from "./proxy.js";
 
 const stub = {};
 vi.mock("./api.js", async (orig) => ({
@@ -132,4 +132,33 @@ test("我的任务：代理来的卡标“代 〈某人〉”；代理来的签�
   expect(row(2).textContent).toContain("签署不可代理");
   expect(row(3).textContent).not.toContain("代 ");
   expect(row(3).textContent).toContain("去签署");
+});
+
+// issue 1794：先点代理卡，再点本人卡按钮或经侧栏离开项目，修改类请求不再带 X-Proxy-For
+test("离开代理卡所在项目即清标记；项目内页间走动保留", () => {
+  const m = new Map();
+  const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  setActing({ proxy_for: "linzhou", project_code: "BANK-A" }, st);
+  keepActing("/project/BANK-A", st);
+  keepActing("/project/BANK-A/delivery", st);
+  expect(proxyHeader("/api/projects/BANK-A/facts/3", st)).toBe("linzhou");
+  keepActing("/project/BANK-AB", st);
+  expect(proxyHeader("/api/projects/BANK-A/facts/3", st)).toBe("");
+  setActing({ proxy_for: "linzhou", project_code: "BANK-A" }, st);
+  keepActing("/my-tasks", st);
+  expect(proxyHeader("/api/projects/BANK-A/facts/3", st)).toBe("");
+});
+
+test("我的任务：点代理卡后再点本人卡按钮（抽检），标记清掉", async () => {
+  sessionStorage.clear();
+  stub.myTasks = () => Promise.resolve({ tasks: [
+    card(1, { proxy_for: "linzhou", proxy_label: "代 林舟" }),
+    card(2, { kind: "sample", action: "去抽检" }),
+  ], kinds: {}, quota: 10, folded: 0, pending: 2, minutes: 10, auto_done: 0, member_projects: 1, week: null });
+  const c = await render(<MyTasks />);
+  const row = (n) => [...c.querySelectorAll('[aria-label="任务卡"]')].find((x) => x.textContent.includes(`卡${n}`));
+  act(() => { row(1).querySelector("a.u-btn").dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0, cancelable: true })); });
+  expect(proxyHeader("/api/projects/BANK-A/facts/3")).toBe("linzhou");
+  act(() => { [...row(2).querySelectorAll("button")].find((b) => b.textContent === "去抽检").click(); });
+  expect(proxyHeader("/api/projects/BANK-A/facts/3")).toBe("");
 });

@@ -32,6 +32,17 @@ export function setActing(t, store = globalThis.sessionStorage) {
   } catch { /* 存不了就不带头，审计按本人记 */ }
 }
 
+// 离开代理卡所在项目（回我的任务、侧栏进别处、切到别的项目）就清标记，之后再进同一项目按本人办（issue 1794）
+export function keepActing(pathname, store = globalThis.sessionStorage) {
+  try {
+    const a = JSON.parse(store?.getItem(KEY) || "null");
+    if (!a) return;
+    const base = `/project/${encodeURIComponent(a.code || "")}`;
+    const p = String(pathname || "");
+    if (!a.code || (p !== base && !p.startsWith(`${base}/`))) store.removeItem(KEY);
+  } catch { /* 读不了就不动 */ }
+}
+
 // 请求该带的 X-Proxy-For：只限代理卡所在项目的接口，签署路径不带
 export function proxyHeader(path, store = globalThis.sessionStorage) {
   let a;
