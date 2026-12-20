@@ -6,6 +6,7 @@ import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
+import { SampleEntry } from "../components/SampleView.jsx";
 import { CHART_H, Radar, Ring, Spark } from "../components/charts.jsx";
 import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
   parseCellKey, rateTone, reasonText, trendText, trendWindow, versionMarks } from "../kbHealth.js";
@@ -297,6 +298,19 @@ function CapView({ v }) {
   );
 }
 
+// issue 1837（附录 F.2，AC-kpano-04 同款）：还没有产品可算时的“看示例（BANK-A）”——纯前端静态虚拟数据，只读、不调后端、不进计数
+const SAMPLE_HEAT = [["SOC", "可写 3/3", "勉强 1/2 · 不可信", "不能写 0/2 · 没有"], ["DSG", "可写 2/2", "可写 1/1", "勉强 2/3 · 过时"]];
+function SampleHeat() {
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl" aria-label="示例热力图">
+        <thead><tr><th>产品</th>{["治理与战略", "安全监测与运营", "数据安全"].map((x) => <th key={x}>{x}</th>)}</tr></thead>
+        <tbody>{SAMPLE_HEAT.map(([p, ...cs]) => <tr key={p}><th>{p}</th>{cs.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function KbHealthOverview({ fill = false }) {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
@@ -380,6 +394,11 @@ export default function KbHealthOverview({ fill = false }) {
       </section>
       {fill && gaps && <GapFlow g={gaps} undefinedCells={undefinedCells} />}
       {fill && sideFail.gaps && <LoadFail what="缺口去向" onRetry={() => setRetry((n) => n + 1)} />}
+      {!d.cells.length && (
+        <EmptyState title="还没有产品可算可写率" action={<SampleEntry what="健康总览"><SampleHeat /></SampleEntry>}>
+          这页看知识能不能支撑写稿：产品的章节槽位定义好、条目入库后，按产品 × 控制域出热力图。
+        </EmptyState>
+      )}
       <section className="pnl pad" aria-label="热力图">
         <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
