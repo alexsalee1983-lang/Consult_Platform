@@ -397,7 +397,9 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
             raise rv.ReviewError(409, "这个版本已经抽检过")
         raise rv.ReviewError(409, "只有自动发布或待复查的现行版本需要抽检")
     if user.username in {v.created_by, v.submitted_by}:
-        deny(403, "self_review", "不能抽检自己导入的版本")
+        # issue 1837（6.10 动作表“到期异常复核”行）：作者不能自审
+        deny(403, "self_review", "作者不能自审：这条到期异常复核须由其他知识专家处理" if rv.expiry_diff(v)
+             else "不能抽检自己导入的版本")
     if picked:
         from . import approval_sample
         if user.username in approval_sample.approvers(v):
