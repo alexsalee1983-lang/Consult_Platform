@@ -381,6 +381,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/items/1/checkpoint"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
+    ("GET", "/api/projects/BANK-A/research/sessions/1/offline.xlsx"),   # issue 1789
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/cofill"),

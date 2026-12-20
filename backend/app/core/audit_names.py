@@ -225,6 +225,7 @@ NAMES: dict[str, str] = {
     "research.points": "整理访谈要点", "research.legacy_points": "从旧纪要整理要点", "research.point": "修改访谈要点", "research.point_all": "全部确认访谈要点",
     "research.coverage_min": "调整取证覆盖率阈值", "research.survey_asks": "问卷规则生成追问", "research.ask_transfer": "追问转交其他部门", "research.tech_record": "记技术验证项",
     "research.tech_correct": "更正技术验证记录", "research.cell": "人工改取证矩阵格子",
+    "research.offline_export": "导出场次离线记录表", "research.offline_import": "导入场次离线记录表",
     "system.selfcheck": "系统自检",
     "tasks.return": "退回任务", "tasks.trade": "工时取舍",
     "template.client.delete": "删除客户模板", "template.project.rebase": "按新版重套模板", "template.client.upload": "上传客户模板",

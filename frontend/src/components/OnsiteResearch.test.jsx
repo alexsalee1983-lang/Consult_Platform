@@ -63,6 +63,7 @@ vi.mock("../api.js", async (orig) => ({
       note: async (c, mid, body) => { calls.push(["note", body]); return {}; },
       anchor: async (c, mid, iid, cp) => { calls.push(["anchor", iid, cp]); return {}; },
       mark: async (c, mid, body) => { calls.push(["mark", body]); return {}; },
+      offlineXlsx: async (c, mid) => { calls.push(["offlineXlsx", mid]); },
       wrapView: async () => ({ session: 3, receivables: [
         { source: "note:20", name: "漏洞扫描报告 2026Q3.xlsx", checkpoint: "ORG.01", due_on: "2027-03-12" },
         { source: "card:21", name: "补证：备份记录", checkpoint: "ORG.03", due_on: "2027-03-12" }],
@@ -156,6 +157,10 @@ test("AC-p59-onsite-07 / 自检 8、10：访谈会上五个访谈标签，分段
   expect(btn("导入")).toBeFalsy();                       // AC-06：场次页没有导入
   await act(async () => { btn("会前").click(); });
   expect(el.textContent).toContain("本场先确认 · 1 题");
+  await act(async () => { btn("下载离线记录表").click(); });   // issue 1789：场次页只导出，导入在回收页签
+  expect(calls.at(-1)[0]).toBe("offlineXlsx");
+  expect(btn("导入")).toBeFalsy();
+  expect(el.textContent).toContain("填好后到 回收 页签导入");
 });
 
 test("题卡四键：证实 / 推翻 / 部分 / 需补证", async () => {
