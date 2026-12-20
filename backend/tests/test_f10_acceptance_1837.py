@@ -37,7 +37,7 @@ def test_ac_kpano_09_item_detail_citations_state_reference() -> None:
     实践层未达可信等级为“待认可”；征求意见稿标“参考”；读详情不写库。"""
     replaced, _ = _item(ref_document="示范办法（虚拟）", ref_status="superseded", ref_replaced_by="示范办法（2099 修订）")
     draft, _ = _item(ref_document="示范管理办法（征求意见稿，虚拟）")
-    practice, _ = _item(layer="L3", doc_type="CASE", kind="practice", source_type="project")
+    practice, _ = _item(layer="L3", doc_type="CAS", kind="practice", source_type="project")
     current, _ = _item(ref_document="示范标准（虚拟）", ref_code="GB/T 99999-2099", auto_review="platform")
     with logged_in_client(app, create_user(("consultant",))) as c:
         got = {d: c.get(f"/api/kb/items/{d}").json() for d in (replaced, draft, practice, current)}
