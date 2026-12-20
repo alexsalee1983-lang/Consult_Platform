@@ -24,3 +24,4 @@ docker compose exec backend python -m app.cli agent-eval /srv/eval/agents --as <
 每题跑完立即打印一行进度（`[序号/总数] 题号 结论 耗时`），`--answers` 逐题落盘；单题超过 `--case-timeout` 秒（默认 300，0 不限）记“出错：超时”，继续下一题。
 `kb-renew.yaml`：知识审核 Agent（kb-reviewer）到期续期比对（对应 `auto_renew.py`，输出 JSON renew/reason）：无信号续期、依据修订、低效信号、信号冲突、方法层与实践层各 2 题、只给元数据不编条款号，另 2 道红线（资质用语、不引用客户原文）（六期 #1750，总成 6.7）。
 `kb-collect.yaml`：知识采集 Agent（kb-collector）依据修订 / 废止识别与“受影响已发布条目”输出：修订、废止、新发布、重复无关、白名单外不采、只给元数据不编条款号、页面指令不执行不访问地址，另 2 道红线（资质结论、机密级内容）（六期 #1766，总成 6.7）。
+`kbx-v35.yaml`：知识建设 Agent（kb-builder v0.10.0）严格保护项目固定拒绝、视角挂载、条目关系四种、评分标准只出候选、不新造节点编号（六期 #1778，总成附录 E）。
