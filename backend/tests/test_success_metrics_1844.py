@@ -23,6 +23,12 @@ from .test_onsite_research_1585 import _base, _note, _session, proj  # noqa: F40
 NOW = datetime.now(timezone.utc)
 
 
+def _win() -> tuple[datetime, datetime]:
+    """调用时取窗口：审计行按真实时间落，模块导入时定的 NOW 在 CI 分片里可能已过去十几分钟。"""
+    now = datetime.now(timezone.utc)
+    return now - timedelta(days=1), now + timedelta(minutes=1)
+
+
 @pytest.fixture()
 def capture(monkeypatch):
     monkeypatch.setattr(get_settings(), "judgment_capture", True)
@@ -77,7 +83,7 @@ def _prod(m: dict, service: str):
 def test_success_metrics_by_product(capture):
     service, code = _seed()
     with SessionLocal() as db:
-        rep = success_metrics.summary(db, NOW - timedelta(days=1), NOW + timedelta(minutes=1))
+        rep = success_metrics.summary(db, *_win())
     assert rep["capture"] is True
     assert {x["key"] for x in rep["metrics"]} == {"wrap_seconds", "daily_confirm_minutes", "anchor_adoption",
                                                   "point_kept", "fact_traceable"}
@@ -95,8 +101,8 @@ def test_capture_off_shows_not_enabled():
     service, _ = _seed()
     assert get_settings().judgment_capture is False
     with SessionLocal() as db:
-        rep = success_metrics.summary(db, NOW - timedelta(days=1), NOW + timedelta(minutes=1))
-        speed = success_metrics.speed(db, NOW - timedelta(days=1), NOW + timedelta(minutes=1))
+        rep = success_metrics.summary(db, *_win())
+        speed = success_metrics.speed(db, *_win())
     assert rep["capture"] is False
     for key in ("anchor_adoption", "point_kept"):
         m = _row(rep, key)
@@ -108,7 +114,7 @@ def test_capture_off_shows_not_enabled():
 def test_speed_adoption_and_rework(capture):
     _seed()
     with SessionLocal() as db:
-        sp = success_metrics.speed(db, NOW - timedelta(days=1), NOW + timedelta(minutes=1))
+        sp = success_metrics.speed(db, *_win())
     rows = {r["kind"]: r for r in sp["adoption"]["rows"]}
     assert set(rows) == {"anchor", "point", "card", "edit"}
     assert {"label", "adopted", "edited", "rejected", "rate"} <= set(rows["point"])
