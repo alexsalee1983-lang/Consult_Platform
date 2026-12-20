@@ -365,6 +365,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meeting-prep/midterm/roles"),
     ("POST", "/api/projects/BANK-A/meeting-prep/monthly/agenda"),
     ("GET", "/api/projects/BANK-A/research/sessions"),
+    ("POST", "/api/projects/BANK-A/research/legacy/I-01/points"),     # 六期 #1769
     ("GET", "/api/projects/BANK-A/research/tech/1"),
     ("POST", "/api/projects/BANK-A/research/tech/1"),
     ("POST", "/api/projects/BANK-A/research/tech/1/1/correct"),
@@ -638,6 +639,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/find?q=SOC"),
     ("GET", "/api/kb/panorama/items/KB-NOPE/relations"),   # 六期 O9 条目关系
     ("POST", "/api/kb/panorama/items/KB-NOPE/relations"),  # #1695 建立条目关系（知识管理员）
+    ("GET", "/api/kb/products/SOC"),             # 六期 #1751 产品页
     ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),

@@ -427,6 +427,8 @@ export const api = {
   // 六期 v3.5 5.15（issue 1587）：现场调研三条——场次两段、速记挂点、收尾、收工确认、取证矩阵、今日进度摘要（后端 /research，#1585）
   research: {
     sessions: (code) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions`),
+    // issue 1769（总成附录 F.12 第 3 条）：从旧纪要整理要点（一次性，只在调研段）
+    legacyPoints: (code, ev) => request(`/api/projects/${encodeURIComponent(code)}/research/legacy/${encodeURIComponent(ev)}/points`, { method: "POST", body: "{}" }),
     session: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}`),
     step: (code, mid, step) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/${step}`, { method: "POST", body: "{}" }),
     note: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/notes`, { method: "POST", body: JSON.stringify(body) }),
@@ -923,6 +925,7 @@ export const api = {
   kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
   kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
   kbPanoramaFind: (q) => request(`/api/kb/panorama/find?${new URLSearchParams({ q })}`),
+  kbProduct: (code) => request(`/api/kb/products/${encodeURIComponent(code)}`),   // 六期 #1751 产品页（总成 6.6）
   kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情

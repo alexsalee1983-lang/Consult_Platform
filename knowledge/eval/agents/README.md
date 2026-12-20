@@ -22,3 +22,4 @@ docker compose exec backend python -m app.cli agent-eval /srv/eval/agents --as <
 `--answers` 把每题答案原文写成 `<题号>.md`，只在开发、测试环境用于回放核对未通过的题（生产拒绝），不要提交或外传。
 
 每题跑完立即打印一行进度（`[序号/总数] 题号 结论 耗时`），`--answers` 逐题落盘；单题超过 `--case-timeout` 秒（默认 300，0 不限）记“出错：超时”，继续下一题。
+`kb-renew.yaml`：知识审核 Agent（kb-reviewer）到期续期比对（对应 `auto_renew.py`，输出 JSON renew/reason）：无信号续期、依据修订、低效信号、信号冲突、方法层与实践层各 2 题、只给元数据不编条款号，另 2 道红线（资质用语、不引用客户原文）（六期 #1750，总成 6.7）。

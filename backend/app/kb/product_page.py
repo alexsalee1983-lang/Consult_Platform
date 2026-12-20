@@ -1,0 +1,129 @@
+"""六期 #1751：知识中心 › 产品页（总成 6.6）一次聚合（6.0 第 7 条）：页头指标 + 六个页签摘要 + 黄金样例。只读，不新增表、无迁移。
+
+页头指标（都能由测试复算）：
+- 题库覆盖率 = 产品视图所选检查点里，至少有一道启用题（本产品题库、题的 checkpoints 含该检查点）的个数 ÷ 所选检查点总数；
+  题的检查点来自 E1 题库文件 checkpoints，导入时存进 variants._meta（app/project/survey._validate），未重导的老题不计。
+- 基线版本 = 产品配置 version（问卷、资料清单、观察清单的版本随产品配置，A234）；模板包当前生效版另列。
+- 在用项目数 = 立项快照产品为本产品、未删除、未终止、未验收的项目数（练习项目不算）；只给数，不列项目代号（红线 6）。
+- 待审基线候选数 = 待审批的“模板与产品基线升版候选”卡（owner_gate TPL）里 target 以本产品代号开头的张数；只给知识管理员。
+页签“层”：公司格式骨架（模板包报告框架）/ 产品基线（产品配置）/ 行业包（industry_basis）。
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..models import Project, ProjectConfig, RuntimeConfigItem, RuntimeConfigVersion, SurveyQuestion
+from . import ontology
+
+SKELETON, BASELINE, INDUSTRY = "公司格式骨架", "产品基线", "行业包"
+REVIEW_NAMES = {"sign": "签", "full": "签", "review": "审", "light": "审", "glance": "看", "exempt": "免"}
+
+
+class ProductPageError(Exception):
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+def _question_checkpoints(db: Session, code: str) -> dict[str, int]:
+    """本产品启用题按检查点计数（检查点全码，如 SOC.ORG.01.a）。"""
+    from ..project.survey import question_meta
+
+    out: dict[str, int] = {}
+    for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True))):
+        if q.products and code not in q.products:
+            continue
+        for cp in question_meta(q).get("checkpoints") or []:
+            out[str(cp)] = out.get(str(cp), 0) + 1
+    return out
+
+
+def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict[str, int]) -> list[dict[str, Any]]:
+    out = []
+    for sel in view.controls:
+        objectives = {str(c.get("id")): str(c.get("objective", "")) for c in (raw.get(sel.id) or {}).get("checkpoints") or []}
+        for cp in sel.checkpoints:
+            full = f"{sel.id}.{cp}"
+            out.append({"checkpoint": full, "control": sel.id, "objective": objectives.get(cp, ""),
+                        "questions": have.get(full, 0), "status": "题库" if have.get(full) else "空槽"})
+    return out
+
+
+def in_use(db: Session, code: str) -> int:
+    return int(db.scalar(select(func.count(func.distinct(Project.id))).join(ProjectConfig, ProjectConfig.project_id == Project.id)
+                         .where(ProjectConfig.product == code, Project.deleted_at.is_(None), Project.terminated_on.is_(None),
+                                Project.accepted_on.is_(None), ~Project.code.startswith("PRACTICE-"))) or 0)
+
+
+def pending_candidates(db: Session, code: str) -> int:
+    from ..services import owner_gate
+
+    pat = re.compile(rf"{re.escape(code)}(?![A-Za-z0-9])")
+    rows = db.execute(select(RuntimeConfigItem.value).join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
+                      .where(RuntimeConfigVersion.status == owner_gate.PENDING, RuntimeConfigItem.key.like(owner_gate.TPL + "%")))
+    return sum(1 for (v,) in rows if pat.match(str((v or {}).get("target") or "")))
+
+
+def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
+    from ..products import config, packs
+    from . import panorama as pn
+
+    code = code.strip().upper()
+    prod = config.catalog().products.get(code)
+    if prod is None:
+        raise ProductPageError(404, "没有这个产品")
+    onto = ontology.load()
+    try:
+        view = ontology.view_of(prod, onto)
+    except ValueError:
+        view = ontology.View(product=code, controls=())
+    raw = pn.catalog()
+    slots = _slots(view, raw, _question_checkpoints(db, code))
+    covered = sum(1 for s in slots if s["questions"])
+    try:
+        pack: dict[str, Any] | None = packs.get(code)
+    except packs.PackError:
+        pack = None
+    files = (pack or {}).get("files") or []
+    inputs = (prod.raw or {}).get("inputs") or {}
+
+    scope = [{"domain": onto.controls[s.id].domain_key if s.id in onto.controls else "", "control": s.id,
+              "name": str((raw.get(s.id) or {}).get("name", "")), "checkpoints": len(s.checkpoints),
+              "required": s.required, "layer": BASELINE} for s in view.controls]
+    scope += [{"domain": "", "control": "", "name": f"{ind} 行业依据 {len(basis)} 项", "checkpoints": None,
+               "required": True, "layer": f"{INDUSTRY} · {ind}"} for ind, basis in prod.industry_basis.items()]
+    scope += [{"domain": "", "control": "", "name": f["title"], "checkpoints": None, "required": True, "layer": SKELETON}
+              for f in files if f["kind"] == "report"]
+    roles = [{"role": str(p.get("role", "")), "focus": [str(x) for x in p.get("focus") or []],
+              "minutes": p.get("minutes"), "layer": BASELINE} for p in inputs.get("personas") or [] if isinstance(p, dict)]
+    observe = [{"qid": q.qid, "control": q.control, "layer": BASELINE}
+               for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
+               if (not q.products or code in q.products) and _channel(q) == "onsite"]
+    docs = [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
+             "required": bool(m.get("required")), "layer": BASELINE} for m in inputs.get("materials") or [] if isinstance(m, dict)]
+    layer_out = f"{SKELETON} + {BASELINE}" + (f" + {INDUSTRY}" if prod.industry_basis else "")
+    outputs = [{"code": d.code, "title": d.title, "stage": d.stage,
+                "review": REVIEW_NAMES.get(d.review_profile, ""), "layer": layer_out}
+               for d in prod.deliverables]
+
+    head: dict[str, Any] = {
+        "coverage": {"rate": round(100 * covered / len(slots)) if slots else 0, "covered": covered, "total": len(slots)},
+        "baseline": {"version": prod.version, "expert_review": prod.expert_review,
+                     "pack": (pack or {}).get("current")},
+        "in_use": in_use(db, code)}
+    if admin:
+        head["candidates"] = pending_candidates(db, code)
+    return {"code": code, "name": prod.name, "view_kind": prod.view_kind, **head,
+            "tabs": {"scope": scope, "roles": roles, "questions": slots, "observe": observe, "docs": docs, "outputs": outputs},
+            "samples": [{"key": f["key"], "title": f["title"]} for f in files if f["kind"] == "sample"]}
+
+
+def _channel(q: SurveyQuestion) -> str:
+    from ..project.survey import question_meta
+
+    return str(question_meta(q).get("channel") or "")

@@ -6,10 +6,11 @@ import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
-import { BatchBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
+import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
 import { domainChapters, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
+import KbProduct from "./KbProduct.jsx";
 import { CHART_H, Legend, Ring as Donut } from "../components/charts.jsx";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
@@ -282,12 +283,12 @@ function ItemBatch({ sel }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const run = async (action, extra = {}) => {
+    if (!(await confirmBig(sel.count, BATCH_OPS[action]))) return;
     setBusy(true);
     setMsg("");
     try {
       const r = await api.kbItemsBatch([...sel.picked], action, extra);
-      const skip = r.skipped || [];
-      setMsg(`已批量${BATCH_OPS[action]} ${r.done.length} 条` + (skip.length ? `，未办 ${skip.length} 条：${skip.slice(0, 3).map((x) => `${x.doc_id} ${x.reason}`).join("；")}` : ""));
+      setMsg({ verb: `批量${BATCH_OPS[action]}`, ok: r.done.length, fail: (r.skipped || []).map((x) => `${x.doc_id} ${x.reason}`) });
       sel.clear();
       setMode("");
       setReason("");
@@ -417,7 +418,8 @@ export default function KbPanorama() {
   const query = { view, product, industry, region, asOf: mode === "asof" ? asOf : "" };
   const qs = panoramaQuery(query);
 
-  useEffect(() => { api.kbPanorama(qs).then(setData).catch(setError); }, [qs]);
+  const productPage = view === "product" && product && params.get("page") === "product";   // #1751 产品页（总成 6.6）
+  useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage]);
   useEffect(() => {
     setDomain(null);
     if (dkey) api.kbPanoramaDomain(dkey, qs).then(setDomain).catch(setError);
@@ -427,6 +429,7 @@ export default function KbPanorama() {
     if (cid) api.kbPanoramaControl(cid).then(setControl).catch(setError);
   }, [cid]);
 
+  if (productPage) return <KbProduct code={product} />;
   if (!data) return <Loading error={error} />;
   const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
@@ -456,6 +459,7 @@ export default function KbPanorama() {
               className={view === "product" && product === p.code ? "on" : undefined} onClick={() => setView("product", p.code)}>{p.code}</button>
           ))}
         </div>
+        {view === "product" && product && <RelLink to={`?view=product&product=${encodeURIComponent(product)}&page=product`}>{product} 产品页</RelLink>}
         <form onSubmit={find} className="row g4">
           <input className="inp" type="search" aria-label="反查" placeholder="找控制项、条目编号或标准条款（如 8.1.4.1）" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit" className="u-btn">反查</button>
