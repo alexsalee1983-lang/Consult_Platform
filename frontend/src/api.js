@@ -560,6 +560,9 @@ export const api = {
   auditHeads: () => request("/api/audit/heads"),
   // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
+  myProxy: () => request("/api/me/proxy"),   // 总成附录 F.7 代理期（issue 1767/1768）：本人代理期与可选代理人（同项目成员）
+  saveProxy: (body) => request("/api/me/proxy", { method: "PUT", body: JSON.stringify(body) }),
+  clearProxy: () => request("/api/me/proxy", { method: "DELETE" }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
   // 六期 A167：项目主数据按字段可改矩阵；立项后只读的字段后端 409，只能经变更登记改
