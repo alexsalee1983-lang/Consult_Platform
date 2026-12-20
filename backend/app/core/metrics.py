@@ -89,13 +89,20 @@ class _StateCollector(Collector):
                         queue.add_metric([kind, status], n)
                 n_open, n_overdue = ops.deletion_counts(db)
                 last = ops.last_backup(db)
+                kb_sync = ops.kb_sync_last(db)
             dels.add_metric([], n_open)
             overdue.add_metric([], n_overdue)
             backup.add_metric([], last.timestamp() if last else 0)
+            sync = GaugeMetricFamily("cp_kb_sync_last_timestamp_seconds",
+                                     "资料仓同步各状态最近一次的时间（kb.sync.* 审计；ok 恢复 / realign 分叉自动对齐 / fail 失败；没有为 0）",
+                                     labels=["state"])
+            for st, t in kb_sync.items():
+                sync.add_metric([st], t.timestamp() if t else 0)
             up.add_metric(["database"], 1)
             yield dels
             yield overdue
             yield backup
+            yield sync
         except Exception as e:  # noqa: BLE001  数据库不可用时照样输出其他指标
             log.warning("指标查询数据库状态失败：%s", type(e).__name__)
             up.add_metric(["database"], 0)
