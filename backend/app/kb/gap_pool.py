@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -35,7 +36,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import aware, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
-from ..models import AuditLog, KbGap, KbSource, User
+from ..models import AuditLog, KbDispatchPack, KbGap, KbSource, User
 from ..services import jobs
 from . import acquisition as acq
 from . import doc_code
@@ -221,18 +222,94 @@ def decide_confirm(db: Session, user: User, gap_ids: list[int], decision: str,
     return {"decided": len(rows), "source": code}
 
 
+PACK_STATUS = {"dispatched": "已下发", "passed": "核对通过", "rejected": "整包拒收"}
+
+
 def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: str = "cli") -> dict[str, Any]:
     """本周计划为 direct（白名单内外部变化）的未关闭缺口出下发包；白名单外的 build_dispatch 直接拒绝。"""
+    return dispatch_with_pack(db, rule, actor=actor)[0]
+
+
+def dispatch_with_pack(db: Session, rule: dict[str, Any] | None = None, *,
+                       actor: str = "cli") -> tuple[dict[str, Any], str]:
+    """出下发包并登记进 kb_dispatch_packs（#1815），返回（下发包，包号）；没有网址不登记，包号空串。
+    下发包本身格式不变（采集机只认 format、tasks），包号只在平台侧登记。"""
     wl = whitelist(db)
     urls: list[str] = []
+    gap_ids: list[int] = []
     for r in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.plan == "direct")
                         .order_by(KbGap.score.desc(), KbGap.id)):
         u = target(r)
-        if acq.in_whitelist(u, wl) and u not in urls:
-            urls.append(u)
+        if acq.in_whitelist(u, wl):
+            gap_ids.append(r.id)
+            if u not in urls:
+                urls.append(u)
     pkg = acq.build_dispatch(urls, wl, rule)
-    audit.record(db, actor=actor, action="kb.gap.dispatch", result="allowed", tasks=len(pkg["tasks"]))
-    return pkg
+    code = _register_pack(db, urls, gap_ids, actor) if urls else ""
+    audit.record(db, actor=actor, action="kb.gap.dispatch", result="allowed", tasks=len(pkg["tasks"]), pack=code)
+    return pkg, code
+
+
+def _register_pack(db: Session, urls: list[str], gap_ids: list[int], actor: str) -> str:
+    """同一周、同一组网址、还没回传的包沿用原包号（重复导出不重复登记）。"""
+    y, w, _ = utcnow().isocalendar()
+    batch = f"{y}-W{w:02d}"
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.batch == batch,
+                                                     KbDispatchPack.status == "dispatched")):
+        if sorted(p.urls or []) == sorted(urls):
+            if sorted(p.gap_ids or []) != sorted(gap_ids):
+                p.gap_ids = sorted(set(p.gap_ids or []) | set(gap_ids))
+                db.commit()
+            return p.code
+    p = KbDispatchPack(code=f"tmp-{secrets.token_hex(6)}", batch=batch, gap_ids=gap_ids, urls=urls,
+                       created_by=actor[:64])
+    db.add(p)
+    db.flush()
+    p.code = f"PK-{p.id:04d}"
+    db.commit()
+    return p.code
+
+
+def _settle_packs(db: Session, urls: set[str], ok: bool, ref: str, problems: int) -> list[str]:
+    """回传核对后按网址对上已下发的包：通过 → 核对通过，不通过 → 整包拒收；记回传批次哈希前缀。返回包号。"""
+    if not urls:
+        return []
+    done: list[str] = []
+    now = utcnow()
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status == "dispatched")
+                        .order_by(KbDispatchPack.id)):
+        if urls & set(p.urls or []):
+            p.status = "passed" if ok else "rejected"
+            p.return_batch, p.problems, p.returned_at = ref[:64], (0 if ok else problems), now
+            done.append(p.code)
+    db.commit()
+    return done
+
+
+def _manifest_urls(batch: Path) -> set[str]:
+    try:
+        rows = json.loads((batch / acq.RETURN_MANIFEST).read_text(encoding="utf-8"))["files"]
+        return {str(r["url"]) for r in rows if isinstance(r, dict) and r.get("url")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def pack_codes_by_gap(db: Session) -> dict[int, str]:
+    """缺口编号 → 最近一个包含它的下发包号（缺口与补齐“去补”直达那一行）。"""
+    out: dict[int, str] = {}
+    for p in db.scalars(select(KbDispatchPack).order_by(KbDispatchPack.id)):
+        for g in p.gap_ids or []:
+            out[int(g)] = p.code
+    return out
+
+
+def packs(db: Session, limit: int = 50) -> list[dict[str, Any]]:
+    """来源与采集页下发包表：按包号逐行，新的在前；只有编号、计数、状态与批次哈希前缀。"""
+    rows = db.scalars(select(KbDispatchPack).order_by(KbDispatchPack.id.desc()).limit(limit))
+    return [{"code": p.code, "batch": p.batch, "gap_ids": list(p.gap_ids or []), "gaps": len(p.gap_ids or []),
+             "urls": len(p.urls or []), "status": p.status, "status_label": PACK_STATUS.get(p.status, p.status),
+             "return_batch": p.return_batch, "problems": p.problems, "created_at": p.created_at,
+             "returned_at": p.returned_at} for p in rows]
 
 
 def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.ReturnReport, int]:
@@ -249,6 +326,7 @@ def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.
         for p in report.problems:
             c = p.split(":", 1)[0]
             cats[c] = cats.get(c, 0) + 1
+        _settle_packs(db, _manifest_urls(batch), False, ref, len(report.problems))
         audit.record(db, actor=actor, action="kb.gap.return", result="blocked", batch=ref, problems=cats)
         return report, 0
     manifest = json.loads((batch / acq.RETURN_MANIFEST).read_text(encoding="utf-8"))
@@ -273,6 +351,7 @@ def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.
             else:
                 mark_manual(db, row.gap_key, reason, actor=actor)
                 report.manual += 1
+    _settle_packs(db, {str(r["url"]) for r in rows}, True, ref, 0)
     report.listing = sorted(listing)
     report.next_round = gap_loop.expand_listings(db, batch, rows, listing, wl, actor=actor)
     extra = {k: v for k, v in (("manual", report.manual), ("unavailable", report.unavailable),

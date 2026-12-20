@@ -195,7 +195,7 @@ function CollectActions({ onImported }) {
   const [msg, setMsg] = useState("");
   async function exportPkg() {
     setBusy(true); setMsg("");
-    try { await api.kbDispatch(); setMsg("下发包已导出，交采集机"); } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+    try { await api.kbDispatch(); setMsg("下发包已导出，交采集机，包号见下发包表"); onImported(); } catch (e) { setMsg(e.message); } finally { setBusy(false); }
   }
   async function importZip(e) {
     const f = e.target.files && e.target.files[0];
@@ -216,12 +216,48 @@ function CollectActions({ onImported }) {
   );
 }
 
+// 六期 #1815（总成 6.5、F.10 AC-gap-03）：下发包表按包号逐行列出；?pack= 直达该下发包那一行（缺口与补齐“去补”带来）
+const PACK_CHIP = { dispatched: "c-a", passed: "c-g", rejected: "c-r" };
+function PacksPanel({ ver }) {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState(null);
+  const [params] = useSearchParams();
+  const want = params.get("pack") || "";
+  useEffect(() => { api.kbPacks().then(setRows).catch(setErr); }, [ver]);
+  return (
+    <section className="pnl pad g8" aria-label="下发包">
+      <div className="sb"><h2 className="h2">下发包</h2><span className="sub">采集机只下载包内且本地白名单里的网址；白名单外整包拒收并审计</span></div>
+      {!rows ? <Loading error={err} /> : rows.length === 0 ? <EmptyState title="还没有下发包">导出下发包后按包号在这里逐行列出。</EmptyState> : (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>包号</th><th>批次</th><th>缺口</th><th>网址</th><th>状态</th><th>回传批次</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.code} className={r.code === want ? "rowsel" : undefined} aria-current={r.code === want ? "true" : undefined}>
+                  <td className="mono">{r.code}</td>
+                  <td className="mono sub">{r.batch} · {fmt(r.created_at)}</td>
+                  <td className="mono">{r.gaps}</td>
+                  <td className="mono">{r.urls}</td>
+                  <td><span className={`u-chip ${PACK_CHIP[r.status] || ""}`}>{r.status_label}{r.status === "rejected" && r.problems ? ` · ${r.problems} 处问题` : ""}</span></td>
+                  <td className="mono">{r.return_batch || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ReturnsPanel({ admin }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
-  const load = useCallback(() => { api.kbReturns().then(setRows).catch(setErr); }, []);
+  const [ver, setVer] = useState(0);
+  const load = useCallback(() => { api.kbReturns().then(setRows).catch(setErr); setVer((v) => v + 1); }, []);
   useEffect(load, [load]);
   return (
+    <>
     <section className="pnl pad g8" aria-label="最近采集批次">
       <div className="sb"><h2 className="h2">最近采集批次</h2><span className="sub">资料仓同步时自动核对入库</span></div>
       {admin && <CollectActions onImported={load} />}
@@ -245,6 +281,8 @@ function ReturnsPanel({ admin }) {
         </div>
       )}
     </section>
+    <PacksPanel ver={ver} />
+    </>
   );
 }
 

@@ -80,7 +80,7 @@ def _source_of(g: KbGap, sources: list[tuple[str, str]]) -> str:
 
 
 def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime,
-         sources: list[tuple[str, str]] | None = None) -> dict[str, Any]:
+         sources: list[tuple[str, str]] | None = None, packs: Mapping[int, str] | None = None) -> dict[str, Any]:
     since = aware(g.routed_at) or aware(g.opened_at) or now
     chapters = len(info["chapters"]) if info else 0
     fix = HUMAN_PLANS.get(g.plan) or HUMAN_ROUTES.get(g.route) or FIX.get(g.route, "采集")
@@ -91,7 +91,9 @@ def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime,
             "chapters": chapters, "remaining": others, "sort": info["sort"] if info else round(g.score, 2),
             **reconcile.gap_status(info),
             # AC-gap-03：依据层缺口的下发包去向——所在正式来源编号、是否已排进本周下发包（plan=direct）
-            **({"source": _source_of(g, sources or []), "in_package": g.plan == "direct"}
+            # #1815：package 最近一个包含它的下发包号（来源与采集页按包号逐行列出，“去补”直达那一行）
+            **({"source": _source_of(g, sources or []), "in_package": g.plan == "direct",
+                "package": (packs or {}).get(g.id, "")}
                if info and info["layer"] == "依据" else {})}
 
 
@@ -125,7 +127,8 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
 
     sources = [(c, u) for c, u in db.execute(select(KbSource.code, KbSource.url).where(KbSource.status == "active")
                                              .order_by(KbSource.code))]
-    out = [_row(g, info.get(g.gap_key), others(g), now, sources) for g in human]
+    pk = gap_pool.pack_codes_by_gap(db)
+    out = [_row(g, info.get(g.gap_key), others(g), now, sources, pk) for g in human]
     out.sort(key=lambda r: (-r["sort"], -r["waited_days"], r["id"]))
     # AC-gap-04（总成 6.0 第 3 条 D2）：待认可的公司做法单列“待认可（后补清单，不阻塞）”，不计卡在人身上
     pending = [r for r in out if r["endorse_pending"]]
