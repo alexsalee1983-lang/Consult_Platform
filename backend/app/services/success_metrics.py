@@ -135,9 +135,9 @@ def _traceable(db: Session, ps: dict[int, Project], start: datetime, end: dateti
     return {k: (v[0], v[1]) for k, v in acc.items()}
 
 
-def summary(db: Session, start: datetime, end: datetime) -> dict[str, Any]:
+def summary(db: Session, start: datetime, end: datetime, ps: dict[int, Project] | None = None) -> dict[str, Any]:
     """v3.5 成功指标块：每项 value（全部）、by_product（按产品）、projects（参与项目数）、met（是否达标）。"""
-    ps = _projects(db)
+    ps = _projects(db) if ps is None else ps
     capture = judgment.enabled()
     def adopt(db: Session, ps: dict[int, Project], start: datetime, end: datetime) -> dict[int, tuple[int, int]]:
         return {k: (a, a + b) for k, (a, b) in _anchor_counts(db, ps, start, end).items()}
@@ -195,6 +195,7 @@ def _rework(db: Session, ps: dict[int, Project], start: datetime, end: datetime)
                 SectionVersion.created_at < end)
          .order_by(SectionVersion.section_id, SectionVersion.created_at))
     for sid, at in db.execute(q):
+        at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)   # SQLite 读回无时区
         prev = last.get(sid)
         if prev is not None and at >= start and at - prev <= timedelta(days=REWORK_DAYS):
             again += 1
@@ -205,7 +206,13 @@ def _rework(db: Session, ps: dict[int, Project], start: datetime, end: datetime)
                                           {"key": "returns", "label": "提交后被退回", "count": returns}]}
 
 
-def speed(db: Session, start: datetime, end: datetime) -> dict[str, Any]:
+def speed(db: Session, start: datetime, end: datetime, ps: dict[int, Project] | None = None) -> dict[str, Any]:
     """速度块的服务端部分（采纳率与返工）；与 metrics.speed_summary 合并后出给看板。"""
-    ps = _projects(db)
+    ps = _projects(db) if ps is None else ps
     return {"adoption": _adoption(db, ps, start, end), "rework": _rework(db, ps, start, end)}
+
+
+def blocks(db: Session, start: datetime, end: datetime) -> tuple[dict[str, Any], dict[str, Any]]:
+    """看板一次取齐（速度块服务端部分, 成功指标块），项目只查一次。"""
+    ps = _projects(db)
+    return speed(db, start, end, ps), summary(db, start, end, ps)
