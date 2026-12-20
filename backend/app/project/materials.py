@@ -27,7 +27,7 @@ import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -41,6 +41,7 @@ from ..models import (Evidence, MaterialChase, MaterialReceipt, Meeting, Meeting
 from ..models.material import CHASE_STATUS, MATERIAL_STATUS
 from ..services import gateway, guard, jobs, rule_set
 from . import evidence, survey
+from .research import bj_today
 from ..core.errors import ServiceError
 
 MANUAL = ("missing", "offline", "substitute", "stored")   # 人工可改的状态；stored 须给已有的资料证据编号
@@ -360,6 +361,11 @@ def _template(rows: list[dict], to: str, lead: str = LEAD_OVERDUE) -> str:
             "提醒：资料中请勿包含口令、密钥、IP 规划、个人信息。\n谢谢！\n咨询项目组")
 
 
+def _bj_date(at: datetime) -> date:
+    """时间戳（库里存 UTC；SQLite 读回无时区按 UTC）折成北京日期，与 research.bj_today 同口径。"""
+    return ((at if at.tzinfo else at.replace(tzinfo=UTC)).astimezone(UTC) + timedelta(hours=8)).date()
+
+
 def _nudged(db: Session, project: Project) -> dict[str, str]:
     """每个台账行最近一次登记“已发”的催收（批量催收函或单行催办）日期，台账显示“已催 MM-DD”。"""
     out: dict[str, str] = {}
@@ -368,7 +374,7 @@ def _nudged(db: Session, project: Project) -> dict[str, str]:
         at = ch.sent_at or ch.created_at
         if at is None:
             continue
-        d = at.date().isoformat()
+        d = _bj_date(at).isoformat()
         for c in ch.items.split(","):
             if c and d > out.get(c, ""):
                 out[c] = d
@@ -382,7 +388,7 @@ NUDGE_CHANNELS = {"im": "即时消息", "email": "邮件", "phone": "电话"}
 
 
 def nudge(db: Session, user: User, project: Project, code: str, channel: str, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or bj_today()
     if channel not in NUDGE_CHANNELS:
         raise MaterialError(422, "渠道只能是" + "、".join(NUDGE_CHANNELS.values()))
     row = next((x for x in ledger(db, project, today)["items"] if x["code"] == code.upper()), None)

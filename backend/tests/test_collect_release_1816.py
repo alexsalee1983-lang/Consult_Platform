@@ -16,6 +16,7 @@ from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Project
 from app.project import collect_summary
+from app.project.research import bj_today
 from app.schemas import PHASES
 
 from .conftest import create_user, logged_in_client
@@ -100,14 +101,14 @@ def _due(c, code: str, item: str, d: date) -> None:
 
 def test_nudge_overdue_row_records_date_and_audits(proj):
     code, pm, member = proj
-    _due(pm, code, "M-01", date.today() - timedelta(days=2))
+    _due(pm, code, "M-01", bj_today() - timedelta(days=2))
     r = member.post(f"/api/projects/{code}/materials/M-01/nudge", json={"channel": "im"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert "您好" in body["text"] and body["item"]["code"] == "M-01"
-    assert body["item"]["nudged_on"] == date.today().isoformat()
+    assert body["item"]["nudged_on"] == bj_today().isoformat()
     row = next(x for x in pm.get(f"/api/projects/{code}/materials").json()["items"] if x["code"] == "M-01")
-    assert row["nudged_on"] == date.today().isoformat()
+    assert row["nudged_on"] == bj_today().isoformat()
     a = _audit(code, "project.material_nudge")[-1]
     d = json.loads(a.detail)
     assert d["item"] == "M-01" and d["channel"] == "im" and "text" not in d
@@ -122,3 +123,23 @@ def test_nudge_not_due_or_bad_channel_rejected(proj):
     assert pm.post(f"/api/projects/{code}/materials/M-XX/nudge", json={"channel": "email"}).status_code == 404
     row = next(x for x in pm.get(f"/api/projects/{code}/materials").json()["items"] if x["code"] == "M-02")
     assert row["nudged_on"] == ""
+
+
+def test_nudge_uses_beijing_today(proj, monkeypatch):
+    """issue 1850：nudge() 不传日期时按北京时间（research.bj_today）判逾期 / 临期，不随服务器时区差一天。"""
+    from app.project import materials
+    code, pm, member = proj
+    bj = date(2099, 1, 2)
+    monkeypatch.setattr(materials, "bj_today", lambda: bj)
+    _due(pm, code, "M-01", bj)  # 按服务器本地日期是远期、不能催；按（模拟的）北京今天是今天到期
+    r = member.post(f"/api/projects/{code}/materials/M-01/nudge", json={"channel": "email"})
+    assert r.status_code == 200, r.text
+
+
+def test_nudged_on_is_beijing_date():
+    """issue 1850：台账“已催 MM-DD”按北京日期折算；UTC 17:00 已是北京次日。"""
+    from datetime import UTC, datetime
+
+    from app.project import materials
+    assert materials._bj_date(datetime(2099, 1, 1, 17, 0, tzinfo=UTC)) == date(2099, 1, 2)
+    assert materials._bj_date(datetime(2099, 1, 1, 15, 59)) == date(2099, 1, 1)  # SQLite 读回无时区按 UTC
