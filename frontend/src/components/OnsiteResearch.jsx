@@ -285,6 +285,12 @@ export function DayConfirm({ code, session, onChange }) {
 
 // ---------- 场次：会前 / 会上（会上末尾“收尾”） ----------
 function Pre({ code, s, onSubmitted }) {
+  const [msg, setMsg] = useState({});
+  const offline = async () => {   // issue 1789（AC-p59-onsite-06）：场次页只导出离线记录表，导入只在 回收 页签
+    setMsg({});
+    try { await api.research.offlineXlsx(code, s.id); setMsg({ ok: "已下载离线记录表（带隐藏场次编号），填好后到 回收 页签导入" }); }
+    catch (e) { setMsg({ err: e.message || "导出失败" }); }
+  };
   return (
     <section aria-label="会前">
       <h3 className="h3">本场先确认 · {s.first_confirm.length} 题（由取证矩阵缺口自动生成）</h3>
@@ -292,7 +298,12 @@ function Pre({ code, s, onSubmitted }) {
         ? <ul className="lst">{s.first_confirm.map((a) => <li key={a.id}><span className="mono">{a.code}</span> {a.kind_name} · {a.checkpoint}{a.text ? ` · ${a.text}` : ""}</li>)}</ul>
         : <div className="sub">本场没有遗留追问。</div>}
       {s.kind === "interview" && s.status === "planned" && <CoFillEntry code={code} session={s} onSubmitted={onSubmitted} />}
-      <div className="sub mt8">问卷汇总切片、本场提纲与打印 / 离线包在 调研准备；离线记录一律从 回收 页签导入。</div>
+      <div className="row g8 mt8">
+        <span className="sub f1">问卷汇总切片、本场提纲与打印 / 离线包在 调研准备；离线记录一律从 回收 页签导入。</span>
+        {s.kind !== "tech" && <button type="button" className="u-btn sm" onClick={offline}>下载离线记录表</button>}
+      </div>
+      {msg.ok && <div className="sub ok-msg mt6" role="status">{msg.ok}</div>}
+      {msg.err && <div className="err sub mt6" role="alert">{msg.err}</div>}
     </section>
   );
 }

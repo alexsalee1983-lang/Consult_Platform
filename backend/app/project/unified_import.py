@@ -7,6 +7,8 @@
      word_return.preview / component_return.apply(dry_run) 出逐处变更（新值、旧值、来源编号、对位状态）；
    - 交给客户的 Excel（client_excel 版式）的隐藏页 → 问卷回填 / 资料清单 / 离线确认表；按条目隐藏编号对位，不看行号，
      导出时的条目哈希（版本）不同也照样对上（旧版对位到新版只在对位层处理，不改模板）；写回仍走原页面的导入回填；
+   - 现场调研场次离线记录表（client_excel 类型 session，issue 1789）→ 按隐藏场次编号对位到场次，逐处列速记、题卡标记；
+     apply 写回后场次变“待收尾”（research_offline）；
    - 编号在别的项目导出记录里 → 拒收并说明“用本项目导出的文件”（不透露是哪个项目）；
    - 没有编号 → 未对位清单，由顾问手选类型与归属；Agent 按日期、部门、内容归类（import.match）待 #1492，留 MATCHER 扩展点。
 2. 批次 = 文件摘要哈希前 16 位（无状态，不加表、文件不保存）：apply 时把同一文件与逐处接受 / 拒绝一起再传，
@@ -28,7 +30,7 @@ from ..core import audit
 from ..core.errors import ServiceError
 from ..models import AuditLog, Deliverable, Project, User
 from ..services import guard
-from . import client_excel, component_return, facts_excel, word_return
+from . import client_excel, component_return, facts_excel, research_offline, word_return
 from . import deliverables as dsvc
 from .survey import SurveyError
 
@@ -186,6 +188,19 @@ def identify(db: Session, user: User, p: Project, filename: str, data: bytes) ->
             out.update(type="panorama", type_name=TYPES["panorama"], target="项目全景", status="matched",
                        template=m["items_hash"], items=its,
                        note="已按隐藏编号对上（字段键@修订号）；只列改过的格，合同要点基线几列只读不写回")
+        elif m["kind"] == research_offline.KIND:   # issue 1789：现场调研场次离线记录表，按隐藏场次编号对位到场次
+            if m["project"] != p.code:
+                _refuse(db, user, p, "foreign", 422, FOREIGN, **meta)
+            try:
+                sm = research_offline.locate(db, p, m["pack"])
+                its = research_offline.preview(db, p, sm, data)
+            except (research_offline.OfflineRecordError, client_excel.ClientExcelError) as e:
+                _refuse(db, user, p, "session", e.status, e.detail, **meta)
+                raise
+            t = "observation" if sm.kind == "observe" else "interview"
+            out.update(type=t, type_name=TYPES[t], target=f"场次 {sm.seq:02d} {sm.dept}".strip(), status="matched",
+                       session=sm.id, template=m["items_hash"], items=its,
+                       note="已按隐藏场次编号对上场次；写回后场次变“待收尾”，到场次页收尾（应收、没问完、要点提示已预填）")
         elif m["kind"] in EXCEL_TYPE:
             t = EXCEL_TYPE[m["kind"]]
             out.update(type=t, type_name=TYPES[t], target=m["pack"], status="matched", template=m["items_hash"],
@@ -213,6 +228,17 @@ def apply(db: Session, user: User, p: Project, batch: str, data: bytes, accept: 
         res = facts_excel.apply(db, user, p, data, batch, accept, reject)
         audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, stage="apply",
                      format=fmt, target="panorama", accepted=len(set(accept) - set(reject)), changed=len(res["changed"]),
+                     size=len(data), file_sha=batch)
+        db.commit()
+        return res
+    if fmt == "xlsx" and _excel_meta(obj)["kind"] == research_offline.KIND:   # issue 1789
+        em = _excel_meta(obj)
+        if em["project"] != p.code:
+            raise UnifiedImportError(422, FOREIGN)
+        sm = research_offline.locate(db, p, em["pack"])
+        res = research_offline.apply(db, user, p, sm, data, accept, reject)
+        audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, stage="apply",
+                     format=fmt, target=f"session:{sm.id}", accepted=len(res["changed"]), changed=len(res["changed"]),
                      size=len(data), file_sha=batch)
         db.commit()
         return res
