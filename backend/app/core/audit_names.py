@@ -221,7 +221,7 @@ NAMES: dict[str, str] = {
     "research.session_create": "新建调研场次", "research.anchor": "速记改挂检查点", "research.agent_anchor": "Agent 实时挂点",
     "research.wrap": "场次收尾", "research.cofill": "陪填问卷",
     "research.points": "整理访谈要点", "research.legacy_points": "从旧纪要整理要点", "research.point": "修改访谈要点", "research.point_all": "全部确认访谈要点",
-    "research.coverage_min": "调整取证覆盖率阈值", "research.survey_asks": "问卷规则生成追问", "research.ask_transfer": "追问转交其他部门", "research.tech_record": "记技术验证项",
+    "research.coverage_min": "调整取证覆盖率阈值", "research.survey_asks": "问卷规则生成追问", "research.ask_transfer": "追问转交其他部门", "research.tech_record": "记技术验证项", "research.restore": "恢复速记或要点到某一版",
     "research.tech_correct": "更正技术验证记录", "research.cell": "人工改取证矩阵格子",
     "system.selfcheck": "系统自检",
     "tasks.return": "退回任务", "tasks.trade": "工时取舍",
