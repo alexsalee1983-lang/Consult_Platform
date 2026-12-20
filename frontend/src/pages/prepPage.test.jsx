@@ -307,3 +307,24 @@ test("issue 1687：观察要点抽屉按场次列完整要点与知识条目", a
   expect(t.textContent).toContain("关键控制项");
   expect(t.textContent).toContain("暂无挂在该控制项上的条目");
 });
+
+test("AC-p59-survey-prep-21（issue 1797）：发放流水线渠道“现场访谈 N 场”到日程、“现场观察 N 项”到提纲与观察表，点了切页签", async () => {
+  base();
+  stub.interviewSaved = async () => SAVED;
+  stub.selfevalPacks = async () => PACKS;
+  stub.sourceMap = async () => DEPTS;
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  const pipe = c.querySelector('[aria-label="发放流水线"]');
+  const itv = pipe.querySelector('a[aria-label="现场访谈渠道"]');
+  const obs = pipe.querySelector('a[aria-label="现场观察渠道"]');
+  expect(itv.getAttribute("href")).toBe("/project/BANK-A/n2-prep?tab=cal");
+  expect(obs.getAttribute("href")).toBe("/project/BANK-A/n2-prep?tab=guide");
+  await act(async () => itv.click());
+  expect(tab(c, "日程").getAttribute("aria-selected")).toBe("true");
+});
+
+test("AC-p59-survey-prep-03（issue 1797）：项目还没取到时只出加载提示，不渲染页签", async () => {
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
+  expect(c.textContent).toContain("加载中");
+  expect(tabs(c)).toHaveLength(0);
+});
