@@ -1,3 +1,4 @@
+import { fmtNum } from "../fmt.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
@@ -368,7 +369,7 @@ export function AgentResults({ r }) {
               {rows.map((x) => (
                 <tr key={x.code}>
                   <td>{x.name}</td>
-                  <td className="mono">{x.runs.toLocaleString("zh-CN")}</td>
+                  <td className="mono">{fmtNum(x.runs)}</td>
                   <td className={`mono${low(x) ? " tx-a" : ""}`}>{pct(x.success_rate)}</td>
                   <td className="mono">{secs(x.avg_seconds)}</td>
                   <td className="mono">{x.anomalies}</td>

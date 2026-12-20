@@ -1,3 +1,4 @@
+import { fmtDue, fmtPct } from "../fmt.js";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { notifyTodos } from "../cockpit/view.js";
@@ -86,7 +87,7 @@ export default function Portfolio({ embedded = false }) {
                     <td>{p.managers.join("、") || <span className="sub">未指定</span>}</td>
                     <td className="mono">{p.member_count}</td>
                     <td className="sub">{DSTAT.filter(([k]) => p.deliverables[k]).map(([k, n]) => `${n} ${p.deliverables[k]}`).join(" · ") || "—"}</td>
-                    <td><span className={`u-chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {p.deletion_due_on}</span>}</td>
+                    <td><span className={`u-chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {fmtDue(p.deletion_due_on)}</span>}</td>
                     <td>{d ? <span className={`u-chip ${d.cls}`}>{d.label}</span> : <span className="sub">—</span>}</td>
                     <td>{p.is_member && !p.deleted ? <Link className="u-btn sm" to={`/project/${encodeURIComponent(p.code)}`}>进入</Link> : <span className="sub">非成员</span>}</td>
                   </tr>
@@ -177,7 +178,7 @@ function PortfolioCard({ p }) {
           <div className="row">
             <span className="bar f1" role="meter" aria-label="进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.progress || 0}>
               <i className="wv bg-c" style={{ "--w": p.progress || 0 }} /></span>
-            <b className="mono">{p.progress || 0}%</b>
+            <b className="mono">{fmtPct(p.progress || 0)}</b>
           </div>
           <div className="sub">下一关口</div><div>{p.next_gate || "—"}</div>
           <div className="sub">专家队列</div><div>{p.expert_queue ? `${p.expert_queue} 条` : "—"}</div>

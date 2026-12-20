@@ -9,7 +9,8 @@ const STAGE_NODE = { 启动: "n1", 调研: "n2", 分析: "n3", 设计: "n4", 汇
 const PHASES = ["启动", "调研", "分析", "设计", "汇报", "验收"];
 const MEET_NODE = [[/启动/, "n1"], [/中期/, "n3"], [/例会/, "n3m"], [/评审/, "n4"], [/结项|验收/, "n5"]];
 
-export const mmdd = (iso) => (iso ? String(iso).slice(5, 10) : "");
+import { mmdd } from "../fmt.js";
+export { mmdd };   // issue 1755：月日统一出自 fmt.js
 export const daysTo = (iso, today) => Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
 
 // 节点 → 日期（ISO）：立项取开工日；其余取会议里程碑的预计日，没有会名时取本阶段第一条里程碑。会议日期只从计划来，不另维护

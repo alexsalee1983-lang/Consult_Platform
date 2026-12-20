@@ -4,7 +4,8 @@ import { bjDay } from "./localDate.js";
 
 const DAY = 86400000;
 const t = (d) => Date.parse(String(d).slice(0, 10) + "T00:00:00Z");
-export const mmdd = (d) => String(d || "").slice(5, 10);
+import { mmdd } from "./fmt.js";
+export { mmdd };   // issue 1755：月日统一出自 fmt.js
 
 // 成员时间线一行：起点 since，离开的人终点为最后一条离开事件；转交、换角色标点。filter: all | active | left
 export function teamRows(people, filter = "all") {

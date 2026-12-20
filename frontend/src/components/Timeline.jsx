@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { LoadFail } from "./common.jsx";
 import OutputMarks from "./OutputMarks.jsx";
 import { delivName } from "../delivNames.js";
-import { fmtTime } from "../localDate.js";
+import Time from "./Time.jsx";
 
 const PHASE_KEYS = [["from_phase", "从"], ["to_phase", "到"]];
 
@@ -15,7 +15,7 @@ function Step({ it }) {
   return (
     <li className="col g4" data-step={it.id}>
       <div className="row g8 wrap">
-        <span className="mono sub">{fmtTime(it.at)}</span>
+        <Time at={it.at} />
         <b>{it.name}</b>
         {it.object && <span className="u-chip c-n">{delivName(it.object)}</span>}
         {phases && <span className="sub">{phases}</span>}
