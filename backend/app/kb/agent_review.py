@@ -1,7 +1,7 @@
 """知识审核 Agent 与自动发布（二期 B11，二期开发计划第十二节第二级，决策记录 2026-11-15“自动化优先”）。
 
-- 适用：来源为公开资料、无需去标识的解读、映射、方法（REF / MAP / MTD），以及只含公开资料的案例、异议应答
-  （CAS / OBJ），执法案例、参考架构、术语对照（ENF / RAR / GLS，决策记录 2026-11-16；ENF 须写依据文件）。提交审核（review.submit）后排后台任务 kb.agent_review，不在请求里调模型。
+- 适用：来源为公开资料、无需去标识的解读、映射、方法（REF / MAP / MTD），以及只含公开资料的案例、异议应答、常见坑
+  （CAS / OBJ / PIT，PIT 六期 #1848），执法案例、参考架构、术语对照（ENF / RAR / GLS，决策记录 2026-11-16；ENF 须写依据文件）。提交审核（review.submit）后排后台任务 kb.agent_review，不在请求里调模型。
 - 先过程序规则（RULES）：引用都已核对到依据原文（B8）、没有测评 / 认证结论用语、没有机密级内容、元数据和适用条件齐全；
   再把条目、引用到的依据原文和相近条目交给知识审核 Agent（agents/roles/kb-reviewer.md，经网关 gateway.complete），
   按审核清单 CHECKS 逐项判断。Agent 不授权任何工具，只返回 JSON 审查意见。
@@ -51,10 +51,12 @@ KIND = "agent"                       # KbVersion.auto_review
 LEVEL = "standard"
 # 六期 #1240（负责人 12-11 #1228 Q4）：来源为公开资料的 BMK 不需要专家认可，按第二级自动发布、统计抽检；
 # 基准数据的专家认可只限非公开来源（那时知识类型是公司做法，发布守卫 review.EXPERT_ONLY_KINDS 照旧拦）。
-TYPES = ("REF", "MAP", "MTD", "CAS", "OBJ", "ENF", "RAR", "GLS", "BMK")
+# 六期 #1848（总成 v3.5 6.0 第 3 条 D3，负责人 12-16）：常见坑 PIT 属实践层，与 OBJ 同口径按第二级自动发布、统计抽检，
+# 不占专家工时；“视同公司做法要认可”旧口径作废。非公开来源的仍是公司做法，照旧由专家认可。
+TYPES = ("REF", "MAP", "MTD", "CAS", "OBJ", "ENF", "RAR", "GLS", "BMK", "PIT")
 # 五期 A94 批量草稿初审：kb-reviewer 0.4 已覆盖、但不在自动发布范围（决策记录 2026-11-15 ①）的公开资料类型，
 # 只出初审意见、由知识专家认可（未见问题的可在专家工作台成批认可）；KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级自动发布。
-PREREVIEW_TYPES = ("TPL", "POL", "PIT")
+PREREVIEW_TYPES = ("TPL", "POL")
 RULES = {"citations": "引用都已核对到依据原文", "boundary": "没有测评 / 认证结论用语",
          "confidential": "没有机密级内容", "metadata": "摘要、适用条件、依据文件齐全"}
 CHECKS = {"faithful": "忠于原文", "no_addition": "不添加要求", "citation_fit": "引用对得上", "boundary": "资质边界",
@@ -103,7 +105,7 @@ def eligible(v: KbVersion) -> bool:
 
 
 def prereview(v: KbVersion) -> bool:
-    """五期 A94：公开资料的模板、制度母版、常见坑，Agent 只出初审意见（不自动发布、不抽检）。"""
+    """五期 A94：公开资料的模板、制度母版（常见坑 #1848 起按第二级），Agent 只出初审意见（不自动发布、不抽检）。"""
     return (v.item.doc_type in PREREVIEW_TYPES and v.item.knowledge_kind not in meta.EXPERT_ONLY_KINDS
             and _public(v) and not eligible(v))
 
