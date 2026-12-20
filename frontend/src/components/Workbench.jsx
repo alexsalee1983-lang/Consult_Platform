@@ -162,7 +162,7 @@ export function ReviewPane({ tab, chain, hints, onBatchPass, basisExtra = null }
 
 export default function Workbench({
   title, tabs = [], state = "drafting", reopen = "version", baseline = false, guide = null,
-  members = [], depth = "standard", drafter = "", changeTo = "", at = "", level = "sign", pending = 0, projectCode = "",
+  members = [], depth = "standard", drafter = "", changeTo = "", at = "", level = "sign", pending = 0, projectCode = "", sections = [], bulkPassable = 0, onPass,
   onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass, basisExtra = null,
 }) {
   const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
@@ -191,6 +191,9 @@ export default function Workbench({
   const choices = reopenChoices(reopen, { baseline });
   const tier = TIERS[level] || TIERS.sign;
   const fin = finalCheck(level, { chain, pending, code: projectCode, typed: dlg?.typed || "", seen: !!dlg?.seen });
+  // #1724：审级通过失败（409 等）留在弹框里提示，不关弹框
+  const passRun = (fn) => Promise.resolve().then(fn).then(() => setDlg((d) => d && { ...d, err: "" }))
+    .catch((e) => setDlg((d) => d && { ...d, err: e?.message || "通过失败" }));
   const [reason, setReason] = [dlg?.reason || "", (r) => setDlg({ ...dlg, reason: r })];
 
   return (
@@ -281,6 +284,18 @@ export default function Workbench({
             )}
           </>}
           {level === "review" && <p>{pending > 0 ? `还有 ${pending} 段待审核` : "各段已审核通过，确认后即定稿。"}</p>}
+          {level === "review" && pending > 0 && <>
+            {onPass && sections.some((x) => !x.passed) && (
+              <ul className="lst" aria-label="待审核段">{sections.filter((x) => !x.passed).map((x) => (
+                <li key={x.seq} className="row wrap">第 {x.seq} 章 {x.title || ""}
+                  <button type="button" className="u-btn sm" onClick={() => passRun(() => onPass(x.seq))}>通过</button></li>
+              ))}</ul>
+            )}
+            {onBatchPass && bulkPassable > 0 && (
+              <button type="button" className="u-btn sm" onClick={() => passRun(onBatchPass)}>批量通过与基线一致的 {bulkPassable} 段</button>
+            )}
+            {dlg.err && <p className="err" role="alert">{dlg.err}</p>}
+          </>}
           {level === "glance" && (
             <label className="row"><input type="checkbox" aria-label="已阅" checked={dlg.seen} onChange={(e) => setDlg({ ...dlg, seen: e.target.checked })} />已阅，直接定稿（不需签字）</label>
           )}

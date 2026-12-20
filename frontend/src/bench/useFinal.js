@@ -12,6 +12,14 @@ export function useFinal(code, dcode) {
     return () => { on = false; };
   }, [code, dcode]);
   const level = tier?.level || "sign";
-  const pending = level === "review" ? (tier.sections || []).filter((s) => s.version && !s.passed).length : 0;
-  return { level, pending, finalize: () => api.finalize(code, dcode) };
+  const sections = level === "review" ? (tier.sections || []).filter((s) => s.version) : [];
+  const pending = sections.filter((s) => !s.passed).length;
+  // #1724：审级的“通过”入口；后端返回新的审阅级视图，直接替换（不做乐观更新）
+  const keep = (t) => { if (t) setTier(t); return t; };
+  return {
+    level, pending, sections, bulkPassable: level === "review" ? tier.bulk_passable || 0 : 0,
+    onPass: (seq) => api.reviewPass(code, dcode, seq).then(keep),
+    onBatchPass: () => api.reviewBulkPass(code, dcode).then(keep),
+    finalize: () => api.finalize(code, dcode),
+  };
 }

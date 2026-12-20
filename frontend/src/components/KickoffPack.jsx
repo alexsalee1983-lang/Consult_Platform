@@ -161,7 +161,8 @@ export default function KickoffPack({ code }) {
         members={members} drafter="Agent" changeTo={`/project/${code}/change`}
         guide={{ text: "会前：过一遍待确认事项（默认只看与基线不同的项），存疑会前补上；内部评审签字后会上投屏讲，会后留档才导出（自动登记）：用“导出编辑”导出全部（PPT + Word + Excel），会后在回流页逐项确认。" }}
         onExport={d.export?.ready && !busy ? () => run(() => api.kickoffPackExport(code)) : undefined}
-        level={fin.level} pending={fin.pending} projectCode={code}
+        level={fin.level} pending={fin.pending} sections={fin.sections} bulkPassable={fin.bulkPassable} onPass={fin.onPass}
+        onBatchPass={fin.bulkPassable ? fin.onBatchPass : undefined} projectCode={code}
         onFinal={() => run(async () => { await fin.finalize(); navigate(d1); })} />
     </section>
   );
