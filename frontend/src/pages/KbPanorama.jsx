@@ -12,6 +12,7 @@ import { domainChapters, domainLayers, gapsLink, healthLink, linePoints, NO_BASI
 import KbPending from "../components/KbPending.jsx";
 import KbProduct from "./KbProduct.jsx";
 import { CHART_H, Legend, Ring as Donut } from "../components/charts.jsx";
+import { SampleEntry } from "../components/SampleView.jsx";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
 // 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
@@ -354,6 +355,22 @@ function ControlView({ c, dkey }) {
   );
 }
 
+// issue 1837（附录 F.2，AC-kpano-04）：库里还没有条目时的“看示例（BANK-A）”——纯前端静态虚拟数据，只读、不调后端、不进计数
+const SAMPLE_PANO = [["治理与战略", [6, 4, 2, 1]], ["安全监测与运营", [9, 7, 3, 2]], ["数据安全", [5, 3, 0, 0]]];
+function SamplePano() {
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl" aria-label="示例知识矩阵">
+        <thead><tr><th>控制域</th>{["依据", "方法", "实践", "样例"].map((l) => <th key={l}>{l}</th>)}</tr></thead>
+        <tbody>{SAMPLE_PANO.map(([d, ns]) => <tr key={d}><td>{d}</td>{ns.map((n, i) => <td key={i} className="mono">{n}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+// issue 1837（总成 6.1 v3.5，AC-kpano-09）：条目状态色（后端按对账口径给），征求意见稿另标灰色“参考”
+const ITEM_STATE = { 现行: "c-g", 已换版: "c-a", 已废止: "c-r", 待认可: "c-a", 即将生效: "c-c", 待复查: "c-a", 已下线: "c-n" };
+
 // #1432：条目详情（GET /api/kb/items/{编号} + 现行版本），后端按 can_view 过滤，看不到的 404
 function ItemView({ doc }) {
   const [it, setIt] = useState(null);
@@ -369,6 +386,9 @@ function ItemView({ doc }) {
       <div className="row wrap">
         <span className="mono">{it.doc_id}</span><b>{it.title || v?.title}</b>
         {it.current && <span className="sub">v{it.current.version}{it.current.review_date ? ` · 复审日 ${it.current.review_date}` : ""}</span>}
+        {it.state && <span className={`u-chip ${ITEM_STATE[it.state] || "c-n"}`} aria-label="条目状态">{it.state}</span>}
+        {it.reference && <span className="u-chip c-n" title="征求意见稿只作参考，不作现行依据">参考</span>}
+        <span className="sub" aria-label="被引用次数">被引用 {it.citations ?? 0} 次</span>
         <button type="button" className="u-btn sm" onClick={() => askAdvisor(`${it.doc_id} ${it.title || ""}：`)}>问顾问这一条</button>
       </div>
       <div className="sub">{[it.layer, it.domain, (it.products?.length ? it.products : [it.product]).join(" · "), it.doc_type, it.stage].filter(Boolean).join(" · ")}
@@ -410,6 +430,7 @@ export default function KbPanorama() {
   const setRegion = (v) => setP({ region: v }, true);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [reload, setReload] = useState(0);   // issue 1835 AC-kpano-03：主接口出错可重试
   const [domain, setDomain] = useState(null);
   const [control, setControl] = useState(null);
   const [q, setQ] = useState("");
@@ -419,7 +440,7 @@ export default function KbPanorama() {
   const qs = panoramaQuery(query);
 
   const productPage = view === "product" && product && params.get("page") === "product";   // #1751 产品页（总成 6.6）
-  useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage]);
+  useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage, reload]);
   useEffect(() => {
     setDomain(null);
     if (dkey) api.kbPanoramaDomain(dkey, qs).then(setDomain).catch(setError);
@@ -444,7 +465,8 @@ export default function KbPanorama() {
       <KbPending page="panorama" />
     </>
   );
-  if (!data) return <>{head}<Loading error={error} inline /></>;
+  const retry = () => { setError(null); setReload((n) => n + 1); };
+  if (!data) return <>{head}<Loading error={error} inline what={error ? "知识全景" : ""} onRetry={retry} /></>;
   const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
@@ -497,6 +519,12 @@ export default function KbPanorama() {
         <div className="pnl pad"><div className="kpi-v">+{t.new_30d}</div><div className="sub">近 30 天新增</div></div>
         <div className="pnl pad"><div className="sub">{Object.entries(t.levels).map(([k, v]) => `${k} ${v}%`).join(" · ")}</div><div className="sub">来源级别</div></div>
       </div>
+
+      {!t.items && level === 0 && (
+        <EmptyState title="知识库里还没有条目" action={<SampleEntry what="知识全景"><SamplePano /></SampleEntry>}>
+          这页看知识覆盖到哪：先在投料箱上传资料或导入公开依据，入库后按控制域 × 知识层计数。
+        </EmptyState>
+      )}
 
       {level > 0 && (
         <nav className="row sub" aria-label="下钻路径">

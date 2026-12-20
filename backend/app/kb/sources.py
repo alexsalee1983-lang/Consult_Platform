@@ -35,7 +35,7 @@ import hashlib
 import io
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -665,8 +665,11 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
     """返回 (条目, [(key, 退回原因)], 说明)。"""
     lines = _lines(parse.parse(d.file, data))
     is_ocr = parse.ocr_confidence(data) is not None
+    fallback = ""
     if d.mode == "law":
         pieces = split_law(_body(lines))
+        if not pieces and (pieces := split_articles(lines)):    # #1832：切分方式留空默认 law，境外法律改按 article
+            d, fallback = replace(d, mode="article"), "已按境外法律 article 方式切分"
     elif d.mode == "item":
         pieces = split_items(lines)
     elif d.mode == "article":
@@ -692,7 +695,7 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
             rejected.append((e.key, f"命中机密级检测（{'、'.join(sorted({f.label for f in g.findings}))}）"))
             continue
         entries.append(e)
-    note = "" if pieces else "没有切出条款：可能是扫描件，或切分方式不对（法规用 law，境外法律用 article，标准用 catalog，NIST 用 section）"
+    note = fallback if pieces else "没有切出条款：可能是扫描件，或切分方式不对（法规用 law，境外法律用 article，标准用 catalog，NIST 用 section）"
     return entries, rejected, note
 
 

@@ -461,6 +461,7 @@ export const api = {
   collect: {
     summary: (code) => request(`/api/projects/${encodeURIComponent(code)}/collect/summary`),
     digests: (code) => request(`/api/projects/${encodeURIComponent(code)}/collect/digests`),
+    release: (code) => request(`/api/projects/${encodeURIComponent(code)}/collect/release`, { method: "POST" }),   // issue 1816：放行（回收完成），只给项目经理
   },
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
@@ -695,6 +696,8 @@ export const api = {
   excludeMaterial: (code, ev) => request(`/api/projects/${encodeURIComponent(code)}/materials/unlinked/${encodeURIComponent(ev)}/exclude`, { method: "POST" }),
   includeMaterial: (code, ev) => request(`/api/projects/${encodeURIComponent(code)}/materials/unlinked/${encodeURIComponent(ev)}/exclude`, { method: "DELETE" }),
   chaseMaterials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials/chase`, { method: "POST" }),
+  nudgeMaterial: (code, item, channel) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}/nudge`,
+    { method: "POST", body: JSON.stringify({ channel }) }),   // issue 1816：台账行催办，返回通知文本，记已催日期
   sendMaterialChase: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/chases/${id}/send`,
     { method: "POST", body: JSON.stringify(body ? { body } : {}) }),
   clientFiles: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-files`),
@@ -1053,6 +1056,7 @@ export const api = {
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
   // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
   kbDispatch: () => download("/api/kb/sources/dispatch"),
+  kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）
   kbReturnUpload: (file) => {
     const fd = new FormData();
     fd.append("file", file);

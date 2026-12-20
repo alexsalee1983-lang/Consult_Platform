@@ -211,6 +211,20 @@ def _ratio(num: int, den: int) -> float | None:
     return round(num / den, 4) if den else None
 
 
+def item_citations(db: Session, doc_id: str, days: int = STATS_DAYS, now: datetime | None = None) -> int:
+    """单条知识近 days 天的引用次数，口径同 stats 的 citations（章节引用 + 对话引用），不做全库统计。"""
+    from . import refs as kb_refs
+    since = (now or utcnow()) - timedelta(days=days)
+    item = db.scalar(select(KbItem).where(KbItem.doc_id == doc_id))
+    names = {doc_id} | (set(kb_refs.aliases_of(db, item.id)) if item else set())
+    sections = {sv.section_id for sv in db.scalars(select(SectionVersion).where(
+        SectionVersion.created_at >= since, SectionVersion.agent_code.is_not(None), SectionVersion.agent_code != ""))
+        if recheck._raw_refs(sv) & names and aware(sv.created_at) >= since}
+    chat = sum(1 for refs in db.scalars(select(Message.kb_refs).where(
+        Message.role == "assistant", Message.created_at >= since)) if any(r.get("doc_id") == doc_id for r in (refs or [])))
+    return len(sections) + chat
+
+
 def stats(db: Session, days: int = STATS_DAYS, now: datetime | None = None) -> dict[str, Any]:
     """近 days 天每条知识的引用次数、采纳率和三键计数（只出编号、标题和计数）。"""
     since = (now or utcnow()) - timedelta(days=days)

@@ -3,6 +3,7 @@
 GET  /api/projects/{code}/collect/summary        四类回收进度环、累积到货曲线、回收完成关口六条、追问清单
 GET  /api/projects/{code}/collect/digests        三类汇总（问卷汇总雷达 / 矛盾项 / 未答项、访谈汇总、观察汇总），只读
 POST /api/projects/{code}/collect/asks/refresh   按问卷规则重算追问（问卷导入后也会自动跑）
+POST /api/projects/{code}/collect/release        放行（回收完成）：只给项目经理、六条全满足；关口快照，进分析段（#1816）
 规则见 app/project/collect_summary.py。
 """
 from fastapi import APIRouter, Depends
@@ -20,7 +21,7 @@ P = "/{code}/collect"
 
 @router.get(P + "/summary")
 def summary(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    return svc.summary(db, project_for_member(db, code, user))
+    return svc.summary(db, project_for_member(db, code, user), user=user)
 
 
 @router.get(P + "/digests")
@@ -31,3 +32,8 @@ def digests(code: str, user: User = Depends(current_user), db: Session = Depends
 @router.post(P + "/asks/refresh")
 def refresh(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return svc.refresh_survey_asks(db, user, project_for_member(db, code, user))
+
+
+@router.post(P + "/release")
+def release(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    return svc.release(db, user, project_for_member(db, code, user))

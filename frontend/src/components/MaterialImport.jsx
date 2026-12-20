@@ -47,7 +47,7 @@ function ImportResults({ results }) {
 function Chases({ code, chases, onDone }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const open = chases.filter((c) => c.status !== "sent");
+  const open = chases.filter((c) => c.status !== "ready");   // 已登记已发（待发，含台账行催办）的不再列
   if (!open.length) return null;
   const send = async (id) => {
     setBusy(true); setErr("");

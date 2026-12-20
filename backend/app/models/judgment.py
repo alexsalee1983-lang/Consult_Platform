@@ -18,7 +18,7 @@ class JudgmentEvent(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))                       # edit / card
+    kind: Mapped[str] = mapped_column(String(16))                       # edit / card / finding / anchor / point / unmerge / cell
     deliverable_code: Mapped[str] = mapped_column(String(8), default="")
     section_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
     agent_code: Mapped[str] = mapped_column(String(32), default="")

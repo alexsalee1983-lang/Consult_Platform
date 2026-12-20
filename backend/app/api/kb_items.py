@@ -32,7 +32,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.auth import current_user
-from ..core.db import get_db
+from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, require_any, require_business
 from ..kb import ask as kb_ask
 from ..kb import autopublish, citations, labels
@@ -221,6 +221,10 @@ class ItemDetail(ItemOut):
     versions: list[VersionBrief] = []
     aliases: list[str] = []             # 旧编号等别名（B15）；doc_id 是现行编号
     products: list[str] = []            # 全部服务产品（B15 标签表），主产品在前
+    # issue 1837（总成 6.1 条目详情 v3.5，AC-kpano-09）：被引用次数（与知识全景同口径）、状态、征求意见稿“参考”
+    citations: int = 0
+    state: str = ""                     # 现行 / 已换版 / 已废止 / 待认可 / 即将生效 / 待复查 / 已下线；没有现行版本为空
+    reference: bool = False             # 征求意见稿：只作参考，界面灰色“参考”标签
 
 
 def _err(e: rv.ReviewError):
@@ -328,7 +332,40 @@ def get_item(doc_id: str, db: Session = Depends(get_db), user: User = Depends(cu
     out = _item_out(db, item, ItemDetail, versions)
     out.products = labels.products_of(db, [item.id]).get(item.id, [item.product])
     out.aliases = kb_refs.aliases_of(db, item.id)
+    out.citations, out.state, out.reference = _detail_marks(db, item)
     return out
+
+
+def _detail_marks(db: Session, item: KbItem) -> tuple[int, str, bool]:
+    """issue 1837：条目详情的引用次数、状态与“参考”标签。状态沿对账口径（reconcile.supply_of / is_trusted）：
+    依据被替代为“已换版”、废止为“已废止”；实践层现行但不可信为“待认可”（同 gap_status 的 D2 待认可）。"""
+    from ..kb import feedback
+    from ..kb import panorama as pn
+    from ..kb import reconcile
+
+    cites = feedback.item_citations(db, item.doc_id, pn.CITE_DAYS)
+    cur = db.get(KbVersion, item.current_version_id) if item.current_version_id else None
+    if cur is None:
+        return cites, "已下线" if item.retired else "", False
+    reference = "征求意见" in f"{cur.ref_document}{cur.ref_version}{cur.title}"
+    if item.retired:
+        return cites, "已下线", reference
+    rules = reconcile.load_rules()
+    s = reconcile.supply_of(item, cur, utcnow().date(), rules)
+    layer = kb_meta.layer_of(item.doc_type, item.knowledge_kind or "")
+    if cur.ref_status == "superseded" or cur.ref_replaced_by:
+        state = "已换版"
+    elif cur.ref_status == "repealed" or (cur.repeal_date is not None and cur.repeal_date <= utcnow().date()):
+        state = "已废止"
+    elif s.state == "stale":
+        state = "待复查"
+    elif s.state == "upcoming":
+        state = "即将生效"
+    elif layer == "实践" and not reconcile.is_trusted(s, layer, rules):
+        state = "待认可"
+    else:
+        state = "现行"
+    return cites, state, reference
 
 
 class UsageOut(BaseModel):

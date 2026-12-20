@@ -70,11 +70,12 @@ export default function KbOpsMetrics() {
   const [s, setS] = useState(null);
   const [ov, setOv] = useState(null);
   const [error, setError] = useState(null);
+  const [reload, setReload] = useState(0);   // issue 1835 AC-fresh-03：运营指标取数出错可重试
   useEffect(() => {
     api.kbOpsMetrics().then(setS).catch(setError);
     api.kbHealthOverview().then(setOv).catch(() => setOv({}));   // 对账取不到只让两格显示“—”，不挡整页
-  }, []);
-  if (!s) return <Loading error={error} />;
+  }, [reload]);
+  if (!s) return <Loading error={error} what={error ? "运营指标" : ""} onRetry={() => { setError(null); setReload((n) => n + 1); }} />;
   const total = Object.values(s.by_source || {}).reduce((a, b) => a + b, 0);
   const guard = s.guard_spot;   // 专家抽检上线后由后端给出 { checked, failed }
   return (

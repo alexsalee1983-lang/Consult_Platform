@@ -4,7 +4,9 @@ import { isCancelled, NET_EVENT, withSignal } from "../api.js";
 
 // 六期 A159：全站加载态只用这里；inline 用在行内、表格格子、抽屉里，what 写“编辑器”“对照”等前缀
 export const LOADING_TEXT = "加载中……";
-export function Loading({ error, inline, what = "" }) {
+// issue 1835（F.2 出错态）：传 onRetry 时主接口出错改出“{what}：这部分没取到 · 重试”，不再只给“加载失败”
+export function Loading({ error, inline, what = "", onRetry }) {
+  if (error && onRetry) return <LoadFail what={what} onRetry={onRetry} />;
   if (error) return <div className="pnl pad err">加载失败：{error.message || String(error)}</div>;
   if (inline) return <span className="sub">{what}{LOADING_TEXT}</span>;
   return <div className="pnl pad sub">{what}{LOADING_TEXT}</div>;

@@ -173,7 +173,7 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
-    "facts.save": "修改项目全景", "facts.export": "导出项目全景", "facts.department_retire": "停用部门", "project.gate0.release": "关口 0 放行", "project.ontology.decide": "本体升版选升级或保持", "project.gates.release": "关口放行", "project.gates.map": "改合同映射",
+    "facts.save": "修改项目全景", "facts.export": "导出项目全景", "facts.department_retire": "停用部门", "project.gate0.release": "关口 0 放行", "project.ontology.decide": "本体升版选升级或保持", "project.gates.release": "关口放行", "project.collect.release": "回收完成关口放行", "project.gates.map": "改合同映射",
     "project.statutory_hold": "法定底稿保留标注",
     "project.import": "统一导入",   # 六期 A210（#1497）
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
@@ -195,7 +195,7 @@ NAMES: dict[str, str] = {
     "project.evidence": "项目证据", "project.evidence.delete": "删除证据", "project.evidence.rename": "重命名证据",
     "project.flowback": "回流", "project.form_import": "导入表单", "project.gap_reasons": "差距原因",
     "project.kb_draft_gap": "写稿知识缺口转任务", "project.kb_precheck.fill": "立项知识预检补齐", "project.material_chase": "催资料", "project.material_chase_send": "发出催资料",
-    "project.material_due": "资料到期", "project.material_facts": "资料事实抽取", "project.material_intake": "资料入项目",
+    "project.material_due": "资料到期", "project.material_nudge": "台账行催办", "project.material_facts": "资料事实抽取", "project.material_intake": "资料入项目",
     "project.material_mark": "资料标注", "project.meeting_minutes": "会议纪要", "project.member": "添加成员",
     "project.member_handover": "成员交接", "project.member_remove": "移除成员", "project.signer_change": "签署人换人", "project.note": "项目笔记",
     "project.note_extract": "笔记抽取", "project.parse": "解析资料", "project.pause": "暂停项目",

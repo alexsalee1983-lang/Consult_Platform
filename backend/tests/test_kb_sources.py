@@ -589,3 +589,14 @@ def test_section_references_split_by_entry():
     assert "Demo Numbered Reference" in "".join(e.content.body for e in refs)   # 参考文献段内“14.”不另起章节
     assert all("References" in e.content.title or "Demo Numbered" not in e.content.body for e in entries)
     assert any("Appendix A" in e.content.title and "virtual term" in e.content.body for e in entries)
+
+
+def test_law_mode_falls_back_to_article_for_foreign_law():
+    """#1832：清单“切分方式”留空默认 law，印尼 Pasal 原件切出 0 条；law 切不出时自动改按 article 切。"""
+    d = sources.Doc(file="uu-pdp.txt", title="Undang-Undang Pelindungan Data Pribadi", code="UU 27/2022",
+                    version="2022", url="https://jdih.komdigi.go.id/x", mode="law")
+    entries, rejected, note = sources.split_doc(d, FOREIGN_ASIA.encode())
+    assert len(entries) == 2 and not rejected
+    assert "Data Pribadi" in entries[0].content.body
+    assert "article" in note
+    assert sources.verify(d, FOREIGN_ASIA.encode(), entries, rejected) == ["sha256"]   # 只差清单没写 sha256

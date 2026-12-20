@@ -258,7 +258,7 @@ function BatchPeople({ ids, busy, act }) {
 
 // #1790 AC-gap-03（总成 6.0“去补按缺口类型分流”、走查 C3）：依据层缺口去 知识运营 › 来源与采集 该来源那一行（页顶回跳由 RelLink 带）
 export function sourcesLink(r) {
-  return `/kb/sources?${new URLSearchParams({ ...(r.source ? { src: r.source } : {}), gap: String(r.id) })}`;
+  return `/kb/sources?${new URLSearchParams({ ...(r.source ? { src: r.source } : {}), ...(r.package ? { pack: r.package } : {}), gap: String(r.id) })}`;
 }
 
 // 六期 A200：知识管理员可勾选多条“来源确认”一次确认或不采纳（接口本来就收多条）；#1689 萃取题、征集卡可批量转派 / 退回

@@ -43,6 +43,7 @@ const RECHECK_STATE = { pending: ["c-a", "待复查（使用反馈）"], passed:
 const SAMPLE_STATE = { pending: ["c-a", "待抽检"], passed: ["c-g", "抽检通过"], failed: ["c-r", "抽检不通过"] };
 
 export function SampleActions({ v, onDone }) {
+  const { user } = useAuth();
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,6 +59,10 @@ export function SampleActions({ v, onDone }) {
     } finally {
       setBusy(false);
     }
+  }
+  // issue 1837（6.10 动作表“到期异常复核”行）：作者不能自审——不给按钮，后端同样拒绝（403）
+  if ([v.created_by, v.submitted_by].includes(user?.username)) {
+    return <div className="sub" role="note">{v.expiry_diff ? "作者不能自审：这条到期异常复核由其他知识专家处理。" : "这是你导入的版本，需由其他知识专家抽检。"}</div>;
   }
   return (
     <div className="col g8">

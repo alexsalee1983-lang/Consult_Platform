@@ -21,6 +21,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import defaultdict
 from datetime import date, datetime
 from typing import Any
@@ -28,7 +30,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core import audit
+from ..core import allowed, audit
+from ..core.errors import ServiceError
+from ..core.permissions import is_manager
 from ..core.db import utcnow
 from ..models import (MaterialReceipt, MeetingItem, Project, ResearchAsk, ResearchPoint, SelfEvalPack,
                       SurveyAnswer, SurveyQuestion, User)
@@ -182,7 +186,72 @@ def gate(db: Session, project: Project, survey_missing: list[str] | None = None)
     ]
 
 
-def summary(db: Session, project: Project, today: date | None = None) -> dict[str, Any]:
+# ---- 放行（回收完成，issue 1816 / AC-p59-onsite-collect-08；总成 5.13.5 动作表）----
+# 只给本项目项目经理、六条全满足；放行 = 项目配置快照 collect_gate 键记放行人、时间、条件清单与哈希（同关口 0，不加迁移），
+# 项目进分析段（中期材料解锁；research.set_cell 同以 phase > 调研 判已放行）。已放行后条件被推翻，快照保留（2.12 ②）。
+RELEASE_KEY = "collect_gate"
+GATE_NAME = "回收完成"
+NOT_MANAGER = "只有本项目的项目经理能放行回收完成关口"
+UNMET = "六条全部满足才能放行"
+
+
+class CollectError(ServiceError):
+    pass
+
+
+def cond_hash(conds: list[dict[str, Any]]) -> str:
+    """条件清单哈希：每条 键 + 满足与否 + 差什么，排序后 sha256 取前 16 位（审计只记它，不记原文）。"""
+    raw = json.dumps(sorted((c["key"], c["ok"], c["missing"]) for c in conds), ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def released(db: Session, project: Project) -> dict[str, Any] | None:
+    from . import depth
+    g = depth._snap(db, project).get(RELEASE_KEY)
+    return g if isinstance(g, dict) else None
+
+
+def _gate_out(db: Session, project: Project, conds: list[dict[str, Any]], user: User | None) -> dict[str, Any]:
+    ok = all(c["ok"] for c in conds)
+    rel = released(db, project)
+    acts: dict[str, str | None] = {}
+    if rel is None and user is not None:
+        acts["release"] = allowed.not_manager(db, project, user, NOT_MANAGER) or (None if ok else UNMET)
+    return {"name": GATE_NAME, "ok": ok, "conditions": conds, "released": rel, **allowed.pack(acts)}
+
+
+def release(db: Session, user: User, project: Project) -> dict[str, Any]:
+    """POST /api/projects/{code}/collect/release。"""
+    action = "project.collect.release"
+    if not is_manager(db, project, user):
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
+                     gate=GATE_NAME, reason="not_manager")
+        db.commit()
+        raise CollectError(403, NOT_MANAGER)
+    if released(db, project) is not None:
+        raise CollectError(409, "回收完成关口已放行")
+    conds = gate(db, project)
+    h = cond_hash(conds)
+    unmet = [c for c in conds if not c["ok"]]
+    if unmet:
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
+                     gate=GATE_NAME, conditions=h, reason="unmet", unmet=[c["key"] for c in unmet])
+        db.commit()
+        raise CollectError(422, {"message": "清单还有未满足项，不能放行", "unmet": unmet})
+    from . import depth, stages
+    snap = {"at": utcnow().isoformat(timespec="seconds"), "by": user.username, "hash": h,
+            "conditions": [{"key": c["key"], "label": c["label"]} for c in conds]}
+    depth._save(db, depth._row(db, project), RELEASE_KEY, snap)
+    if project.phase < stages.ANALYSIS:
+        project.phase = stages.ANALYSIS
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 gate=GATE_NAME, conditions=h, checks=len(conds))
+    db.commit()
+    return summary(db, project, user=user)
+
+
+def summary(db: Session, project: Project, today: date | None = None, user: User | None = None) -> dict[str, Any]:
     today = today or research.bj_today()
     mt, mg = _material_events(db, project)
     st, sg, smiss = _survey_events(db, project)
@@ -194,7 +263,7 @@ def summary(db: Session, project: Project, today: date | None = None) -> dict[st
                       _ring("observe", ot, og)],
             "curve": _curve({"materials": mg, "survey": sg, "interview": ig, "observe": og}, today),
             "arrival": arrival(_arrival_rows(db, project, today), today),
-            "gate": {"name": "回收完成", "ok": all(c["ok"] for c in conds), "conditions": conds},
+            "gate": _gate_out(db, project, conds, user),
             "asks": [a for a in asks if a["status"] == "open"],
             "asks_closed": sum(a["status"] in ("closed", "dropped") for a in asks)}
 
