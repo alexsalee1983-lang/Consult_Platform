@@ -306,12 +306,12 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
         <span className="row g6">
           {signBlocked(t) ? <span className="sub">签署不可代理，请本人签或由项目经理换签署人</span>
             : t.kind === "capacity_trade"
-            ? <button className="u-btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : t.kind === "sample" ? <button className="u-btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
-            : t.kind === "ingest_exception" ? <button className="u-btn sm" onClick={() => onIngest(t)}>{t.action || "去查看"}</button>
-            : t.kind === "interview" ? <button className="u-btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
-            : t.kind === "ask_now" ? <button className="u-btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
-            : t.kind === "extraction" ? <button className="u-btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
+            ? <button className="u-btn sm" onClick={() => { setActing(t); onTrade(t); }}>{t.action || "去取舍"}</button>
+            : t.kind === "sample" ? <button className="u-btn sm" onClick={() => { setActing(t); onSpot(t); }}>{t.action || "去抽检"}</button>
+            : t.kind === "ingest_exception" ? <button className="u-btn sm" onClick={() => { setActing(t); onIngest(t); }}>{t.action || "去查看"}</button>
+            : t.kind === "interview" ? <button className="u-btn sm" onClick={() => { setActing(t); onInterview(t); }}>{t.action || "去处理"}</button>
+            : t.kind === "ask_now" ? <button className="u-btn sm" onClick={() => { setActing(t); onAsk(t); }}>{t.action || "去回答"}</button>
+            : t.kind === "extraction" ? <button className="u-btn sm" onClick={() => { setActing(t); onExtract(t); }}>{t.action || "去回答"}</button>
             : t.link ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="u-btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
