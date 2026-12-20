@@ -53,7 +53,7 @@ const RULE_DESC = { approve: "负责人审批", propose: "管理员提议", read
 export function accountItems(user) {
   const rules = access(user, "rules");
   return [
-    { to: "/settings", label: "个人设置", desc: "口令 · 通知 · 默认首页" },
+    { to: "/settings", label: "个人设置", desc: "口令 · 通知 · 默认首页 · 代理期" },
     rules && { to: "/settings/rules?tab=kb", label: "规则与阈值", desc: RULE_DESC[rules] },
     (rules === "approve" || rules === "read") && { to: "/settings/rules?tab=dlv", label: "保留期", desc: `交付规则 · ${rules === "approve" ? "审批" : "只读"}` },
   ].filter(Boolean);

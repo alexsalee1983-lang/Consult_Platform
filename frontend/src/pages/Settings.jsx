@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
 import { LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip } from "../components/kit.jsx";
+import ProxyPeriod from "../components/ProxyPeriod.jsx";
 
 // 六期 A88 设置（平台整体设计总成决定 5）：个人设置人人可改；平台设置按角色显示，复用原有页面，路由与后端权限不变。
 // 六期 C3（#918）：个人设置补通知方式、每日汇总、默认首页（只影响自己）；健康总览已对全体业务角色只读，不再设开关。
@@ -88,7 +89,7 @@ export default function Settings() {
       <section className="pnl pad" aria-label="个人设置">
         <h2 className="h2">个人设置</h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
-        <div className="col g12 mt12"><Prefs /></div>
+        <div className="col g12 mt12"><Prefs /><ProxyPeriod /></div>
       </section>
       {platform.length > 0 && (
         <section className="pnl pad" aria-label="平台设置">
