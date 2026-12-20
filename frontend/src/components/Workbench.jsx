@@ -167,6 +167,8 @@ export default function Workbench({
   onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass, basisExtra = null,
 }) {
   const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
+  const [seenAt, setSeenAt] = useState(at);   // issue 1797：页内链接改了 ?tab=（如发放渠道 → 日程），跟着切页签
+  if (at !== seenAt) { setSeenAt(at); setCur(Math.max(0, tabs.findIndex((t) => t.key === at))); }
   const [dlg, setDlg] = useState(null);
   const [q, setQ] = useSearchParams();
   const mine = q.get("mine") === "1";

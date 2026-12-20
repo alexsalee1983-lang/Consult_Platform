@@ -5,6 +5,7 @@
 // 只读已有接口：部门与接口人读项目全景（sources），问卷读客户自评包（selfeval），访谈读保存的日程，观察读提纲“现场要看”。
 // 平台不代发邮件，只出文件与通知文本。
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
 import { fmtTime } from "../localDate.js";
 import { SELFEVAL_STATUS } from "../survey/selfeval.js";
@@ -94,8 +95,8 @@ export function DistTab({ code, base, observe, children }) {
           <span className="dist-ar" aria-hidden="true">→</span>
           <div className="dist-ch">
             <div className="dist-st"><b>邮件发问卷 {sent} 份</b><span className="sub">生成 Excel 与通知文本，你自行发送；已回 {back}</span></div>
-            <div className="dist-st"><b>现场访谈 {itv} 场</b><span className="sub">提纲随场次生成 · 看日程页签</span></div>
-            <div className="dist-st"><b>现场观察 {observe == null ? "—" : observe} 项</b><span className="sub">观察表随离线包带走，只记文字</span></div>
+            <Link className="dist-st" to="?tab=cal" aria-label="现场访谈渠道"><b>现场访谈 {itv} 场</b><span className="sub">提纲随场次生成 · 看日程页签</span></Link>
+            <Link className="dist-st" to="?tab=guide" aria-label="现场观察渠道"><b>现场观察 {observe == null ? "—" : observe} 项</b><span className="sub">观察表随离线包带走，只记文字 · 看提纲与观察表</span></Link>
           </div>
           <span className="dist-ar" aria-hidden="true">→</span>
           <div className="dist-st end"><b>回收</b><span className="sub">统一导入 · 台账 · 追问 <RelLink to={`${base}/n2-run?tab=collect`}>去回收</RelLink></span></div>
