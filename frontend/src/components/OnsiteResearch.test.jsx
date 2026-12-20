@@ -134,7 +134,7 @@ test("AC-p59-onsite-03：Ctrl+Enter 开收尾一屏三块，完成收尾按应�
   await act(async () => { btn("完成收尾", w).click(); });
   expect(calls).toContainEqual(["wrap", {
     receivables: [{ name: "漏洞扫描报告 2026Q3.xlsx", due_on: "2027-03-12" }, { name: "补证：备份记录", due_on: "2027-03-12" }],
-    unasked: [{ item_id: 11, drop: false }] }]);
+    unasked: [{ item_id: 11, drop: false }], elapsed_ms: expect.any(Number) }]);   // #1844：收尾用时只报毫秒数
 });
 
 test("AC-p59-onsite-04：已收尾的场次没有速记输入，只能追加更正；挂点不可改", async () => {

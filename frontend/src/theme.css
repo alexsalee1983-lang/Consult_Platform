@@ -674,6 +674,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .ind-mini b { display: block; font-size: var(--fs-3); }
 .ind-k8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
 .ind-k8 [data-tone="bad"] b { color: var(--crim); }
+.ind-k8 [data-tone="ok"] b { color: var(--ok); }   /* 六期 F.11（issue 1844）：成功指标达标 */
 .ind-sep { border-top: 1px solid var(--ln); padding-top: 6px; }
 .ind-na { border: 1px dashed var(--ln2); border-radius: var(--r-2); padding: var(--sp-2) var(--sp-3); }
 .ind-sum { cursor: pointer; color: var(--tx2); }

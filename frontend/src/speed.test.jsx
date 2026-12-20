@@ -176,3 +176,16 @@ test("埋点送出：有送出函数时攒批送，送出内容只有三个字�
   expect(speed.perfBuffer()).toHaveLength(0);
   speed.setPerfSender(null);
 });
+
+test("#1844：送到后端前把动作归成 click / nav / main，路由不合规的丢弃", () => {
+  expect(speed.perfRows([
+    { page: "/projects", action: "navigate", ms: 50 },
+    { page: "/project/:code/onsite", action: "main", ms: 30000 },
+    { page: "/projects", action: "optimistic", ms: 120 },
+    { page: "bad page", action: "click", ms: 1 },
+  ])).toEqual([
+    { route: "/projects", action: "nav", ms: 50 },
+    { route: "/project/:code/onsite", action: "main", ms: 30000 },
+    { route: "/projects", action: "click", ms: 120 },
+  ]);
+});

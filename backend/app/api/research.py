@@ -104,6 +104,7 @@ class UnaskedIn(BaseModel):
 class WrapIn(BaseModel):
     receivables: list[ReceivableIn] | None = Field(default=None, max_length=100)
     unasked: list[UnaskedIn] = Field(default_factory=list, max_length=100)
+    elapsed_ms: int | None = Field(default=None, ge=0, le=3_600_000)   # F.11：打开收尾到完成的毫秒数，只进审计
 
 
 class PointIn(BaseModel):
@@ -246,7 +247,8 @@ def wrap_view(code: str, mid: int, user: User = Depends(current_user), db: Sessi
 def wrap(code: str, mid: int, body: WrapIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
     recv = [r.model_dump() for r in body.receivables] if body.receivables is not None else None
-    return svc.wrap_commit(db, user, p, svc.get_session(db, p, mid), recv, [u.model_dump() for u in body.unasked])
+    return svc.wrap_commit(db, user, p, svc.get_session(db, p, mid), recv, [u.model_dump() for u in body.unasked],
+                            body.elapsed_ms)
 
 
 @router.get(P + "/points")

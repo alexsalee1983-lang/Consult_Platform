@@ -329,6 +329,7 @@ export const api = {
   modelStatus: () => request("/api/model-status"),
   // 六期 A184：前端错误上报，只带类型、组件名、消息哈希、路由模板；上报本身出错不再弹重登
   reportClientError: (body) => request("/api/client-errors", { method: "POST", body: JSON.stringify(body), skipAuthRedirect: true }),
+  reportClientPerf: (rows) => request("/api/client-perf/batch", { method: "POST", body: JSON.stringify({ rows }), skipAuthRedirect: true }),   // 六期 F.11（#1844）
   health: () => request("/api/health"),
   version: () => request("/api/version"),   // 六期 G12 版本自证：后端提交号与构建时间
   projects: () => request("/api/projects"),

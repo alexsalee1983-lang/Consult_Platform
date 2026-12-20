@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { track } from "../speed.js";
 import { useAuth } from "../auth.jsx";
 import { downText, useModelStatus } from "../modelStatus.js";
 import { usePrintPart } from "../printHead.js";
@@ -372,16 +373,19 @@ function AnchorChip({ code, s, item, checkpoints, onChange, locked }) {
 function Wrap({ code, s, onDone }) {
   const [w, err, load] = useLoad(() => api.research.wrapView(code, s.id), [code, s.id]);
   const [recv, setRecv] = useState(null), [drop, setDrop] = useState({}), [msg, setMsg] = useState("");
-  useEffect(() => { if (w) setRecv(w.receivables.map((r) => ({ ...r }))); }, [w]);
+  const opened = useRef(0);   // 六期 F.11（#1844）：打开收尾一屏的时刻，完成时报用时（只报毫秒数）
+  useEffect(() => { if (w) { setRecv(w.receivables.map((r) => ({ ...r }))); opened.current = Date.now(); } }, [w]);
   if (err) return <LoadFail what="收尾" onRetry={load} />;
   if (!w || !recv) return <Loading what="收尾" />;
   const done = async () => {
     if (!(await askConfirm({ title: "完成收尾？", risk: "应收进回收台账、没问完的转追问、速记锁定（之后只能追加更正）；完成后不能撤销。", okText: "完成收尾" }))) return;
     setMsg("");
     try {
+      const elapsed = opened.current ? Math.min(3600000, Math.max(0, Date.now() - opened.current)) : null;
       await api.research.wrap(code, s.id, {
         receivables: recv.map((r) => ({ name: r.name, due_on: r.due_on || null })),
-        unasked: w.unasked.map((u) => ({ item_id: u.item_id, drop: !!drop[u.item_id] })) });
+        unasked: w.unasked.map((u) => ({ item_id: u.item_id, drop: !!drop[u.item_id] })), elapsed_ms: elapsed });
+      if (elapsed != null) track("/project/:code/onsite/wrap", "main", elapsed);
       onDone();
     } catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
   };
