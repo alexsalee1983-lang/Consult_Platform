@@ -29,6 +29,12 @@ export const GAP_REASON_TEXT = {
   unfound: "库里有，但用槽位检索词检索时前 5 条里找不到，写稿时等于没有。",
   upcoming: "新版即将生效，先算勉强，写明生效日。",
 };
+// #1790 AC-gap-02（总成 6.0 第 4 条）：缺口状态与原因的唯一说法——缺口与补齐、项目全景准备度卡都用它，
+// 字段取后端 reconcile.gap_status（status_label 四态之一、reason_label 四类原因）；待认可加标签（6.0 第 3 条 D2）
+export function gapStatusText(g) {
+  if (!g?.status_label) return "";
+  return [g.status_label, g.reason_label, g.endorse_pending ? "待认可" : ""].filter(Boolean).join(" · ");
+}
 export const GAP_REASONS = Object.keys(REASONS).map((id) => ({ id, label: REASONS[id], text: GAP_REASON_TEXT[id] }));
 
 // 页内类别筛选（键同 KbGaps.jsx GAP_KINDS 的 id，“”= 默认）

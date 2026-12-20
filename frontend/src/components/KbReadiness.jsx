@@ -75,7 +75,7 @@ export default function KbReadiness({ code, pre, user: userProp }) {
       <div className="sub">圆点 = 补齐期限，方块 = 起草日</div>
       {cards.length > 0 && (
         <ul className="lst mt8" aria-label="需要你动手的补齐">
-          {cards.map((c) => <li key={c.key} data-key={c.key}><b>{c.name}</b> <span className="sub">{c.what}{c.by ? `，${mmdd(c.by)} 前` : ""}</span> <RelLink to={fillLink(c, user)}>去补齐</RelLink></li>)}
+          {cards.map((c) => <li key={c.key} data-key={c.key}><b>{c.name}</b> <span className="sub">{c.status && <span data-testid="gap-status">{c.status} · </span>}{c.what}{c.by ? `，${mmdd(c.by)} 前` : ""}</span> <RelLink to={fillLink(c, user)}>去补齐</RelLink></li>)}
         </ul>
       )}
     </section>

@@ -19,7 +19,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.db import aware, utcnow
-from ..models import KbGap
+from ..models import KbGap, KbSource
+from . import acquisition as acq
 from . import gap_pool, health_snapshot, reconcile
 
 HUMAN_PLANS = {"confirm": "来源确认", gap_pool.MANUAL: "手动下载", gap_pool.LEGAL: "待法务"}
@@ -47,7 +48,7 @@ def _recon(db: Session) -> dict[str, dict[str, Any]]:
                     cells.setdefault(k, set()).add(cell)
                     scopes.setdefault(k, set()).add((product, str(r["industry"]), str(r["jurisdiction"])))
     return {g["key"]: {"products": g["products"], "chapters": g["chapters"], "what": g["what"], "sort": g["sort"],
-                       "layer": g["layer"], "cells": sorted(cells.get(g["key"], ())),
+                       "layer": g["layer"], "red": g["red"], "reasons": g["reasons"], "cells": sorted(cells.get(g["key"], ())),
                        "scopes": sorted(scopes.get(g["key"], ()))} for g in gaps}
 
 
@@ -72,7 +73,14 @@ def _match(info: Mapping[str, Any] | None, product: str | None, industry: str | 
                for p, i, j in info["scopes"])
 
 
-def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime) -> dict[str, Any]:
+def _source_of(g: KbGap, sources: list[tuple[str, str]]) -> str:
+    """依据层缺口“去补”到来源与采集该来源那一行：缺口要取的网址落在哪个正式来源（白名单）之下。"""
+    u = gap_pool.target(g)
+    return next((code for code, url in sources if acq.in_whitelist(u, (url,))), "")
+
+
+def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime,
+         sources: list[tuple[str, str]] | None = None) -> dict[str, Any]:
     since = aware(g.routed_at) or aware(g.opened_at) or now
     chapters = len(info["chapters"]) if info else 0
     fix = HUMAN_PLANS.get(g.plan) or HUMAN_ROUTES.get(g.route) or FIX.get(g.route, "采集")
@@ -80,7 +88,11 @@ def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime) -
             "what": list(info["what"][:3]) if info else [], "cell": info["cells"][0] if info and info["cells"] else "",
             "fix": fix, "who": g.assignee or WHO.get(g.plan, "知识管理员"), "waited_days": max(0, (now - since).days),
             "demand": g.demand, "need_by": g.need_by.isoformat() if g.need_by else None,
-            "chapters": chapters, "remaining": others, "sort": info["sort"] if info else round(g.score, 2)}
+            "chapters": chapters, "remaining": others, "sort": info["sort"] if info else round(g.score, 2),
+            **reconcile.gap_status(info),
+            # AC-gap-03：依据层缺口的下发包去向——所在正式来源编号、是否已排进本周下发包（plan=direct）
+            **({"source": _source_of(g, sources or []), "in_package": g.plan == "direct"}
+               if info and info["layer"] == "依据" else {})}
 
 
 def board(db: Session, *, product: str | None = None, industry: str | None = None, region: str | None = None,
@@ -111,8 +123,14 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
         chs = (info.get(g.gap_key) or {}).get("chapters", [])
         return max((chapter_open[c] - 1 for c in chs), default=0)
 
-    out = [_row(g, info.get(g.gap_key), others(g), now) for g in human]
+    sources = [(c, u) for c, u in db.execute(select(KbSource.code, KbSource.url).where(KbSource.status == "active")
+                                             .order_by(KbSource.code))]
+    out = [_row(g, info.get(g.gap_key), others(g), now, sources) for g in human]
     out.sort(key=lambda r: (-r["sort"], -r["waited_days"], r["id"]))
+    # AC-gap-04（总成 6.0 第 3 条 D2）：待认可的公司做法单列“待认可（后补清单，不阻塞）”，不计卡在人身上
+    pending = [r for r in out if r["endorse_pending"]]
+    out = [r for r in out if not r["endorse_pending"]]
+    blocking = len(human) - len(pending)
     if mine is not None:
         me, prods = mine
         out = [r for r in out if r["who"] == me or (prods is not None and r["cell"].split(":")[0] in prods)]
@@ -127,11 +145,11 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     trend = reconcile._page_trend(health_snapshot.trend_v33(db, 90, end=now.date(), product=product))
     return {"filter": {"product": product or "", "industry": industry or "", "region": region or "", "cell": cell or "",
                        "mine": mine is not None},
-            "kpis": {"open": len(rows), "human": len(human), "done_week": len(week),
+            "kpis": {"open": len(rows), "human": blocking, "pending": len(pending), "done_week": len(week),
                      "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
             "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
-                     "human": len(human), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
-            "rows": out[:ROW_LIMIT], "trend": trend, "options": _options(info)}
+                     "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
+            "rows": out[:ROW_LIMIT], "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
 
 
 def _options(info: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:

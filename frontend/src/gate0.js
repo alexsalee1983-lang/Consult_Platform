@@ -1,6 +1,7 @@
 // 六期 工序 v2 4.6 / 6.1（issue 1502）：关口 0 与知识准备度卡的纯函数（GateChecklist、KbReadiness 共用，便于单测）。
 import { chapterName } from "./kbWritable.js";
 import { DELIV_NAME } from "./delivNames.js";
+import { gapStatusText } from "./kbGapCopy.js";
 
 // 关口页：全部满足才可放行
 export const gateReady = (checks) => Array.isArray(checks) && checks.length > 0 && checks.every((c) => c.met);
@@ -38,7 +39,7 @@ export function handCards(pre) {
     if (!gaps.length) { out.push({ key: c.chapter, name, what: "补一句经验或指定参考", by: pre.need_by || "", gapId: null }); continue; }
     const g = gaps.find((x) => !x.pushed) || gaps.find((x) => HAND[x.route]);
     if (!g) continue;
-    out.push({ key: c.chapter, name, what: g.pushed ? HAND[g.route] : "生成补齐计划", by: g.need_by || pre.need_by || "", gapId: g.id ?? null });
+    out.push({ key: c.chapter, name, what: g.pushed ? HAND[g.route] : "生成补齐计划", by: g.need_by || pre.need_by || "", gapId: g.id ?? null, status: gapStatusText(g) });
   }
   return out.sort((a, b) => (a.by || "9").localeCompare(b.by || "9"));
 }

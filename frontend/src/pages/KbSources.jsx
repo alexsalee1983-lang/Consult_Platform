@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -252,7 +253,8 @@ export default function KbSources() {
   const [status, setStatus] = useState("");
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
-  const [sel, setSel] = useState("");
+  const [params] = useSearchParams();
+  const [sel, setSel] = useState(params.get("src") || "");   // #1790 AC-gap-03：缺口与补齐“去补”直达该来源那一行
 
   const load = useCallback(() => {
     api.kbSources(status).then((xs) => { setList(xs); setError(null); }).catch(setError);
