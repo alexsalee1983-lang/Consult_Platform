@@ -6,6 +6,7 @@ import { Loading, NetBanner, ProjectLoading } from "./components/common.jsx";
 import { ConflictBar, UndoBar } from "./components/EditBars.jsx";
 import { EmptyState } from "./components/kit.jsx";
 import GlobalSearch from "./components/GlobalSearch.jsx";
+import GlobalKeys from "./components/GlobalKeys.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -87,7 +88,7 @@ function Shell() {
       <div className="layout">
         <Sidebar />
         {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局图标条（A186，54-v4 P08）、全局搜索（A127）与固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /><TopIcons /><NotifyCenter /><GlobalSearch /></div><NetBanner /><ConflictBar /><FromBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary><UndoBar /></main>
+        <main className="content"><div className="topline"><Breadcrumb /><TopIcons /><NotifyCenter /><GlobalSearch /><GlobalKeys /></div><NetBanner /><ConflictBar /><FromBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary><UndoBar /></main>
       </div>
     </RequireAuth>
   );

@@ -97,8 +97,17 @@ export async function runBatch(items, fn) {
   return { ok, fail };
 }
 
-export function batchSummary(verb, { ok, fail }, label = (x) => String(x)) {
-  const head = `已${verb} ${ok.length} 项`;
-  if (!fail.length) return head;
-  return `${head}，${fail.length} 项未成功：${fail.map((f) => `${label(f.item)}（${f.error}）`).join("、")}`;
+// issue 1762：Shift+点击区间选——keys 里 from..to（含两端）都设成 on
+export function rangeKeys(picked, keys, from, to, on) {
+  const next = new Set(picked);
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  for (const k of keys.slice(a, b + 1)) { if (on) next.add(k); else next.delete(k); }
+  return next;
+}
+
+export const BIG_BATCH = 50;   // 超过这么多条二次确认（总成 F.5）
+
+// 批量结果统一口径（总成 F.5）：BatchBar 显示“{verb}：成功 N · 失败 N（查看）”
+export function batchResult(verb, { ok, fail }, label = (x) => String(x)) {
+  return { verb, ok: ok.length, fail: fail.map((f) => `${label(f.item)}（${f.error}）`) };
 }

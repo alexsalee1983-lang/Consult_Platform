@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  applyView, batchSummary, loadDensity, loadViews, pickState, removeView, runBatch, saveDensity, saveView, toggleKey, VIEW_MAX, viewQuery,
+  applyView, batchResult, rangeKeys, loadDensity, loadViews, pickState, removeView, runBatch, saveDensity, saveView, toggleKey, VIEW_MAX, viewQuery,
 } from "./listTools.js";
 
 function mem() {
@@ -56,6 +56,9 @@ test("选择与批量：半选 / 全选；逐个执行，失败不影响其他�
   const order = [];
   const res = await runBatch(["a", "b", "c"], async (x) => { order.push(x); if (x === "b") throw new Error("已锁定"); });
   assert.deepEqual(order, ["a", "b", "c"]);
-  assert.equal(batchSummary("停用", res), "已停用 2 项，1 项未成功：b（已锁定）");
-  assert.equal(batchSummary("启用", { ok: [1], fail: [] }), "已启用 1 项");
+  assert.deepEqual(batchResult("停用", res), { verb: "停用", ok: 2, fail: ["b（已锁定）"] });
+  assert.deepEqual(batchResult("启用", { ok: [1], fail: [] }), { verb: "启用", ok: 1, fail: [] });
+  // issue 1762：Shift+点击区间选，两端都含，方向无关
+  assert.deepEqual([...rangeKeys(new Set([1]), [1, 2, 3, 4], 3, 0, true)].sort(), [1, 2, 3, 4]);
+  assert.deepEqual([...rangeKeys(new Set([1, 2, 3, 4]), [1, 2, 3, 4], 1, 2, false)].sort(), [1, 4]);
 });

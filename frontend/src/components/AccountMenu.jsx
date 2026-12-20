@@ -3,13 +3,13 @@
 // 六期 G12（BS28）：菜单末尾显示版本（前端构建号，与后端不同时并列后端提交号）；前后端不一致时账户按钮上出“请刷新”。
 // 总成附录 F.6（issue 1732）：菜单里“通知勿扰”可改个人时段与周末，先存浏览器本地。
 // 六期 A136（总成 2.3，54-v4 acc54）：菜单头部头像、姓名、角色；末尾“帮助与快捷键”（点开就地列出）与“退出登录”。系统状态一行在 Sidebar。
-const KEYS = [["Esc", "收起抽屉、菜单与弹窗"], ["Ctrl/⌘ + Enter", "写稿助手里发送"], ["右上角“顾问对话”", "打开顾问对话抽屉，可展开全屏"], ["面包屑 ⇅", "切换项目"]];
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { ACCOUNT_ICON, accountItems } from "../nav.js";
 import { DEFAULT_QUIET, loadQuiet, saveQuiet } from "../quiet.js";
+import { KEYS } from "../hotkeys.js";
 import { FRONTEND_SHA, shortSha, versionMismatch } from "../version.js";
 import Icon from "./Icon.jsx";
 import { StatusChip } from "./kit.jsx";

@@ -5,7 +5,7 @@ import { canSee } from "../visibility.js";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
+import { BatchBar, confirmBig, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import PoolEntry from "../components/PoolEntry.jsx";
 import { bjDay } from "../localDate.js";
 import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS } from "../kbGapCopy.js";
@@ -267,12 +267,13 @@ function GapRows({ rows, onDone, admin }) {
   const fixOf = Object.fromEntries(rows.map((r) => [r.id, r.fix]));
   const confirmIds = [...sel.picked].filter((id) => fixOf[id] === "来源确认");
   const peopleIds = [...sel.picked].filter((id) => ASSIGNED.has(fixOf[id]));
-  const submit = async (fn, text) => {
+  const submit = async (fn, verb, n) => {
+    if (!(await confirmBig(n, verb))) return;
     setBusy(true);
     setMsg("");
     try {
       await fn();
-      setMsg(text);
+      setMsg({ verb, ok: n, fail: [] });
       sel.clear();
       onDone();
     } catch (e) {
@@ -282,9 +283,9 @@ function GapRows({ rows, onDone, admin }) {
     }
   };
   const decide = (decision) => submit(() => api.kbConfirmDecide(confirmIds, decision),
-    `已${decision === "approve" ? "确认来源" : "不采纳"} ${confirmIds.length} 条`);
+    decision === "approve" ? "批量确认来源" : "批量不采纳", confirmIds.length);
   const act = (action, extra) => submit(() => api.kbGapBatch(peopleIds, action, extra),
-    `已批量${action === "reassign" ? "转派" : "退回"} ${peopleIds.length} 条`);
+    action === "reassign" ? "批量转派" : "批量退回", peopleIds.length);
   return (
     <>
     {batch && (

@@ -6,7 +6,7 @@ import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
-import { BatchBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
+import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
 import { domainChapters, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
@@ -283,12 +283,12 @@ function ItemBatch({ sel }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const run = async (action, extra = {}) => {
+    if (!(await confirmBig(sel.count, BATCH_OPS[action]))) return;
     setBusy(true);
     setMsg("");
     try {
       const r = await api.kbItemsBatch([...sel.picked], action, extra);
-      const skip = r.skipped || [];
-      setMsg(`已批量${BATCH_OPS[action]} ${r.done.length} 条` + (skip.length ? `，未办 ${skip.length} 条：${skip.slice(0, 3).map((x) => `${x.doc_id} ${x.reason}`).join("；")}` : ""));
+      setMsg({ verb: `批量${BATCH_OPS[action]}`, ok: r.done.length, fail: (r.skipped || []).map((x) => `${x.doc_id} ${x.reason}`) });
       sel.clear();
       setMode("");
       setReason("");
