@@ -40,6 +40,7 @@ const ROWS = { items: [
   { kind: "verify_failed", label: "核验失败", doc_id: "KB-L-0001", version: 2, version_id: 41, batch: "G-ab12" },
   { kind: "rolled_back", label: "整批撤回", doc_id: "KB-L-0002", version: 1, version_id: 42, batch: "G-cd34" },
   { kind: "batch_rejected", label: "整批拒收", batch: "G-ef56", at: "2026-12-11T02:00:00" },
+  { kind: "batch_error", label: "入库出错", batch: "G-9a9a", reason: "409：条目已被投毒事件 #7 冻结", at: "2026-12-20T06:18:00" },
   { kind: "expire_flag", label: "到期异常", doc_id: "KB-L-0003", version: 4, version_id: 43, batch: "", tab: "sample" },
 ] };
 
@@ -68,4 +69,20 @@ test("读取失败在抽屉里报错", async () => {
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
   await tick();
   expect(c.querySelector('dialog[aria-label="入库例外"]').textContent).toContain("网络中断");
+});
+
+test("入库出错的批次显示说明，可重新提交（#1860）", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  stub.kbIngestExceptions = () => Promise.resolve(ROWS);
+  const sent = [];
+  stub.kbIngestRetry = (b) => { sent.push(b); return Promise.resolve({ job_id: 1 }); };
+  const c = await render();
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await tick();
+  const dlg = c.querySelector('dialog[aria-label="入库例外"]');
+  expect(dlg.textContent).toContain("409：条目已被投毒事件 #7 冻结");
+  await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "重新提交").click(); });
+  await tick();
+  expect(sent).toEqual(["G-9a9a"]);
+  expect(dlg.textContent).toContain("已重新提交");
 });

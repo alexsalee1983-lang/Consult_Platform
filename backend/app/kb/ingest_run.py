@@ -16,6 +16,8 @@ python -m app.cli kb-ingest-exceptions                                       例
 撤回（withdraw）：版本退回人工审核（in_review，candidate_result 记 rolled_back / withdrawn），删检索切片；
 本批之前的现行版本恢复为现行，没有就让条目暂时没有现行版本（检索查不到）。
 同一批次（清单哈希相同）只处理一次；worker 每日扫 KB_INGEST_DIR 下的批次目录排任务 kb.ingest_run。
+单批出错（#1860，如 ReviewError）按批次隔离：本批已发布的整批撤回、记 error 进例外清单（“入库出错”，说明记 status 和平台说明），
+后面的批次照常处理；同一批次不再自动重跑，由知识管理员在例外清单里重新提交（retry_batch，排 kb.ingest_run {"retry": 批次号}）。
 退出码：0 发布（或无新资料、已处理过）/ 1 出错 / 2 核对不过整批拒收 / 3 评测退化整批撤回。
 审计 kb.ingest_batch / kb.ingest_withdraw 只记批次号、编号、计数、准确率和结论，不记正文、文件名和网址。
 """
@@ -49,7 +51,7 @@ PREFIX = "G-"
 ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
 EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROLLED_BACK: 3}
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
-                   "batch_rejected": "整批拒收", "expire_flag": "到期异常"}
+                   "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常"}
 REJECTED_DAYS = 30
 
 
@@ -98,6 +100,20 @@ def _batch_logs(db: Session, batch: str) -> list[AuditLog]:
 
 def seen(db: Session, batch: str) -> bool:
     return bool(_batch_logs(db, batch))
+
+
+def last_status(db: Session, batch: str) -> str:
+    logs = _batch_logs(db, batch)
+    return str(_detail(logs[-1]).get("status", "")) if logs else ""
+
+
+def _why(e: Exception) -> str:
+    """出错说明：ReviewError 记 status 和平台说明（不含客户原文）；其他只记类型（异常原文可能带文件名、网址）。"""
+    from .review import ReviewError
+
+    if isinstance(e, ReviewError):
+        return f"{e.status}：{e}"[:200]
+    return type(e).__name__
 
 
 def _detail(a: AuditLog) -> dict:
@@ -228,19 +244,31 @@ def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, 
     return _record(db, user.username, out)
 
 
-def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None) -> IngestResult:
-    """第 2～5 步，一个回传批次目录（manifest.json + 文件）。同一批次只处理一次。"""
-    from . import gap_loop, gap_pool
+def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None, retry: bool = False) -> IngestResult:
+    """第 2～5 步，一个回传批次目录（manifest.json + 文件）。同一批次只处理一次；retry=True 时上次出错的批次再跑一次。"""
+    from . import gap_loop
 
     try:
         ref = gap_loop.batch_ref(batch_dir)
     except OSError:
         return IngestResult(batch="", status="error", reason=f"批次目录缺 {acq.RETURN_MANIFEST}")
     batch = batch_id(ref)
-    if seen(db, batch):
+    if seen(db, batch) and not (retry and last_status(db, batch) == "error"):
         return IngestResult(batch=batch, status="skipped", reason="这个批次已处理过")
     if questions is not None and not questions.is_file():
         return IngestResult(batch=batch, status="error", reason="回归题集文件不存在，不入库")
+    try:
+        return _run(db, user, batch_dir, batch, questions)
+    except (ValueError, OSError) as e:   # #1860：单批出错按批次隔离，记档进例外清单，不让整个任务失败
+        db.rollback()
+        log.warning("入库批次 %s 出错（%s），记入例外清单", batch, type(e).__name__)
+        rollback(db, batch, user.username)       # 出错前已发布的不能留成“已发布却没评测”
+        return _record(db, user.username, IngestResult(batch=batch, status="error", reason=_why(e)))
+
+
+def _run(db: Session, user: User, batch_dir: Path, batch: str, questions: Path | None) -> IngestResult:
+    from . import gap_pool
+
     report, _closed = gap_pool.import_return(db, batch_dir, actor=user.username)
     if not report.ok:
         out = IngestResult(batch=batch, status="rejected", reason="清单、哈希或白名单核对不过，整批拒收",
@@ -291,7 +319,33 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
                                                AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):
         out.append({"kind": "batch_rejected", "label": EXCEPTION_KINDS["batch_rejected"],
                     "batch": str(_detail(a).get("batch", "")), "at": a.at.isoformat() if a.at else ""})
+    return out + error_batches(db)
+
+
+def error_batches(db: Session) -> list[dict]:
+    """#1860：入库出错、还没重新提交成功的批次（最近一次记档仍是 error），带出错说明，等知识管理员重新提交。"""
+    out: list[dict] = []
+    done: set[str] = set()
+    for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION).order_by(AuditLog.id.desc()).limit(500)):
+        d = _detail(a)
+        batch = str(d.get("batch", ""))
+        if not batch or batch in done:
+            continue
+        done.add(batch)
+        if d.get("status") == "error":
+            out.append({"kind": "batch_error", "label": EXCEPTION_KINDS["batch_error"], "batch": batch,
+                        "reason": str(d.get("reason", "")), "at": a.at.isoformat() if a.at else ""})
     return out
+
+
+def retry_batch(db: Session, batch: str, actor: str) -> int | None:
+    """例外清单里重新提交一个入库出错的批次：排 kb.ingest_run {"retry": 批次号}。不是出错状态的批次返回 None。"""
+    batch = batch_id(batch)
+    if last_status(db, batch) != "error":
+        return None
+    job_id = jobs.enqueue(db, JOB, {"retry": batch}, created_by=actor, max_attempts=1)
+    audit.record(db, actor=actor, action="kb.ingest_retry", result="allowed", batch=batch, job_id=job_id)
+    return job_id
 
 
 def _expire_rows(db: Session, limit: int) -> list[dict]:
@@ -343,15 +397,29 @@ def enqueue_due(db: Session) -> int | None:
     return jobs.enqueue(db, JOB, {}, created_by="platform", max_attempts=1)
 
 
-def run_pending(db: Session) -> list[IngestResult]:
+def _retry_dir(batch: str) -> Path | None:
+    from . import gap_loop
+
+    root = get_settings().kb_ingest_dir
+    if not root or not Path(root).is_dir():
+        return None
+    return next((p for p in sorted(Path(root).iterdir()) if p.is_dir() and (p / acq.RETURN_MANIFEST).is_file()
+                 and batch_id(gap_loop.batch_ref(p)) == batch), None)
+
+
+def run_pending(db: Session, retry: str = "") -> list[IngestResult]:
+    """没处理过的批次逐个跑（单批出错不影响后面的）；retry 给批次号时先把这个出错批次再跑一次。"""
     s = get_settings()
     user = db.scalar(select(User).where(User.username == s.kb_ingest_user))
     if user is None:
         raise IngestError("KB_INGEST_USER 指定的账号不存在")
-    return [run(db, user, d, questions=questions_path()) for d in pending_dirs(db)]
+    out = []
+    if retry and (d := _retry_dir(batch_id(retry))) is not None:
+        out.append(run(db, user, d, questions=questions_path(), retry=True))
+    return out + [run(db, user, d, questions=questions_path()) for d in pending_dirs(db)]
 
 
 @jobs.handler(JOB, with_db=True)
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
-    for r in run_pending(db):
+    for r in run_pending(db, str(payload.get("retry", ""))):
         log.info("入库批次 %s：%s，发布 %d、转人工 %d", r.batch, r.status, r.published, r.manual)

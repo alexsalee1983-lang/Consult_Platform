@@ -373,3 +373,67 @@ def test_my_tasks_ingest_exception_summary_card(tmp_path, monkeypatch):
         assert len(cards) == 1 and cards[0].group == "exception" and cards[0].domain == "knowledge"
         assert "入库例外" in cards[0].title and "核验失败" in cards[0].situation and bad not in cards[0].situation
         assert not [t for t in mt.collect_items(db, db.merge(op)) if t.kind == "ingest_exception"]
+
+
+def test_run_pending_isolates_batch_review_error(tmp_path, monkeypatch):
+    """#1860：单批 ReviewError 不让整个任务失败——该批记 error 进例外清单（说明不丢），后面的批次照常发布；
+    同一批次不再自动重跑，知识管理员在例外清单里重新提交后才再跑。"""
+    from types import SimpleNamespace
+
+    from app.kb import gap_pool
+    from app.kb.review import ReviewError
+
+    s = get_settings()
+    op, _ = _users()
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    root = tmp_path / "returns"
+    bad = _ret(root, "b1")
+    title, later = f"示范条例{uuid.uuid4().hex[:6]}", f"示范条例{uuid.uuid4().hex[:6]}"
+    good = _ret(root, "b2")
+    _batch(bad, later, LAW2)
+    _batch(good, title, LAW)
+    csv = {d.name: (d / "list.csv").read_text(encoding="utf-8") for d in (bad, good)}
+    monkeypatch.setattr(gap_pool, "import_return", lambda db, d, actor: (SimpleNamespace(ok=True, problems=[], listing=set()), 0))
+    monkeypatch.setattr(gap_pool, "publish_manifest", lambda db, d, skip: (csv[d.name], []))
+    real = autopublish.run
+    fail = {"on": True}
+
+    def flaky(db, user, manifest, src_dir, **kw):
+        if fail["on"] and src_dir.name == "b1":
+            raise ReviewError(409, "条目已被投毒事件 #7 冻结，处置完成前不能发布")
+        return real(db, user, manifest, src_dir, **kw)
+
+    monkeypatch.setattr(autopublish, "run", flaky)
+    monkeypatch.setattr(ingest_run, "questions_path", lambda: None)
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    monkeypatch.setattr(s, "kb_ingest_user", op.username)
+    ingest_run._job({}, None)                                   # 任务本身不失败
+    with SessionLocal() as db:
+        assert [v.status for v in _versions(db, title)] and all(v.status == "published" for v in _versions(db, title))
+        assert ingest_run.pending_dirs(db) == []                # 出错的批次已记档，不再每天自动重跑
+        from app.kb import gap_loop
+        b1 = ingest_run.batch_id(gap_loop.batch_ref(bad))
+        assert ingest_run.run(db, db.merge(op), bad, questions=None).status == "skipped"
+        row = next(e for e in ingest_run.exceptions(db) if e["kind"] == "batch_error")
+        assert row["batch"] == b1 and "409" in row["reason"] and "投毒事件 #7 冻结" in row["reason"]
+        assert row["label"] == "入库出错"
+    from app.main import app
+    expert = logged_in_client(app, create_user((KNOWLEDGE_EXPERT,)))
+    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    try:
+        assert expert.post("/api/kb/ingest/exceptions/retry", json={"batch": b1}).status_code == 403
+        assert admin.post("/api/kb/ingest/exceptions/retry", json={"batch": "G-000000000000"}).status_code == 404
+        r = admin.post("/api/kb/ingest/exceptions/retry", json={"batch": b1})
+        assert r.status_code == 200, r.text
+        job_id = r.json()["job_id"]
+    finally:
+        expert.close()
+        admin.close()
+    with SessionLocal() as db:
+        assert json.loads(db.get(Job, job_id).payload) == {"retry": b1}
+    fail["on"] = False
+    ingest_run._job({"retry": b1}, None)
+    with SessionLocal() as db:
+        assert all(e["batch"] != b1 for e in ingest_run.exceptions(db) if e["kind"] == "batch_error")
+        assert _versions(db, later) and all(v.status == "published" for v in _versions(db, later))
+        assert ingest_run.run(db, db.merge(op), bad, questions=None, retry=True).status == "skipped"   # 已不是出错状态

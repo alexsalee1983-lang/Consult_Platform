@@ -539,6 +539,21 @@ def ingest_exceptions(db: Session = Depends(get_db), user: User = Depends(curren
     return {"items": ingest_run.exceptions(db)}
 
 
+class IngestRetryIn(BaseModel):
+    batch: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/ingest/exceptions/retry", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def ingest_retry(body: IngestRetryIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """#1860：例外清单里重新提交一个“入库出错”的批次（排 kb.ingest_run），限知识管理员。"""
+    from ..kb import ingest_run
+
+    job_id = ingest_run.retry_batch(db, body.batch, user.username)
+    if job_id is None:
+        raise HTTPException(404, "这个批次不在入库出错状态")
+    return {"job_id": job_id}
+
+
 @router.post("/versions/{version_id}/sample", response_model=VersionOut)
 def sample(version_id: int, body: SampleIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:

@@ -645,6 +645,7 @@ PROTECTED = [
     ("GET", "/api/kb/recheck-queue"),
     ("GET", "/api/kb/samples"),
     ("GET", "/api/kb/ingest/exceptions"),
+    ("POST", "/api/kb/ingest/exceptions/retry"),
     ("POST", "/api/kb/versions/1/sample"),
     ("GET", "/api/kb/search"),
     ("GET", "/api/kb/basis"),
