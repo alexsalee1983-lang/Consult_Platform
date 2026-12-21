@@ -12,6 +12,7 @@ import {
 import { EmptyState } from "../components/kit.jsx";
 import { CHART_H, Legend, Ring } from "../components/charts.jsx";
 import KbPending from "../components/KbPending.jsx";
+import RelLink from "../components/RelLink.jsx";
 
 const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
@@ -358,6 +359,7 @@ export default function KbIntake() {
   const [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
+  const [routed, setRouted] = useState([]);   // #1869（6.4 v3.5）：误投模板已转候选，只留去向行
   const [wanted, setWanted] = useState([]);
   const [wantedError, setWantedError] = useState("");
   const [gap, setGap] = useState(() => (Number(params.get("gap")) ? { id: Number(params.get("gap")), label: `缺口 #${params.get("gap")}` }
@@ -368,7 +370,10 @@ export default function KbIntake() {
     setGap((g) => (g ? rows.find((w) => (g.id ? w.id === g.id : (w.label || "").includes(g.label))) || g : g));   // 我的任务带 ?gap=编号 进来时换成可读名称
   }).catch((e) => setWantedError(e.message)); }, []);   // A158：失败不当成“现在不缺”
 
-  const loadList = useCallback(() => api.kbUploads().then(setList).catch((e) => setError(e.message)), []);
+  const loadList = useCallback(() => {
+    api.kbRouted().then(setRouted).catch(() => setRouted([]));   // 去向行取不到不挡主列表
+    return api.kbUploads().then(setList).catch((e) => setError(e.message));
+  }, []);
   const loadDetail = useCallback(async (id) => {
     if (!id) return;
     const d = await api.kbUpload1(id);
@@ -414,7 +419,14 @@ export default function KbIntake() {
                     <td className="mono">{u.status === "deid_rejected" ? "—" : u.cited || 0}</td>
                   </tr>
                 ))}
-                {mine.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进上方投料箱。</EmptyState></td></tr>}
+                {routed.map((t) => (
+                  <tr key={`tpl-${t.template_candidate}`} aria-label="去向">
+                    <td>公司模板 {t.label}{t.stage_name && <div className="sub">{t.stage_name}</div>}</td>
+                    <td><RelLink to={t.link}><span className="u-chip c-c">{t.status}</span></RelLink></td>
+                    <td className="mono">—</td>
+                  </tr>
+                ))}
+                {mine.length === 0 && routed.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进上方投料箱。</EmptyState></td></tr>}
               </tbody>
             </table>
             </div>
