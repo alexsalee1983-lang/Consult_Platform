@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -145,7 +146,7 @@ def test_tradeoff_card_goes_to_lead_not_manager(blocked):
         assert not [x for x in c.get("/api/kb-tradeoffs").json() if x["code"] == code]
     with logged_in_client(app, mgr) as c:
         d = c.get(f"/api/projects/{code}/kb-precheck").json()["decision"]
-        assert d["state"] == "decided" and d["choice_name"] == "先开工" and d["by"] == other_lead[0]
+        assert d["state"] == "decided" and d["choice_name"] == "不等，按勉强写" and d["by"] == other_lead[0]
     notes = _audits(code, "project.kb_tradeoff.note")
     assert any(r == "allowed" for r, _ in notes)
     assert "客户希望" not in json.dumps(notes, ensure_ascii=False)
@@ -200,3 +201,12 @@ def test_decide_reason_blocked_by_guard_is_audited(blocked):
     blocked_rows = [d for res, d in rows if res == "blocked"]
     assert blocked_rows and blocked_rows[0].get("categories")
     assert "Abcd" not in json.dumps(rows, ensure_ascii=False)
+
+
+def test_tradeoff_labels_match_design_1889() -> None:
+    """issue 1889：取舍卡两个按钮按总成 6.8 第 4 条为“等补齐 / 不等，按勉强写”，不再出现“先开工”。"""
+    from app.project import depth as dp
+
+    assert dp.CHOICES == {"wait": "等补齐", "go": "不等，按勉强写"}
+    src = "".join(Path(dp.__file__).with_name(n).read_text(encoding="utf-8") for n in ("depth.py", "kb_precheck.py", "my_tasks.py"))
+    assert "先开工" not in src

@@ -119,7 +119,7 @@ export function KbTradeoffs({ focus = "" }) {
   return (
     <section className="pnl pad" aria-label="知识取舍">
       <h2 className="h2">知识取舍（是否等补齐）</h2>
-      <div className="sub">项目有章节知识不能写，由你决定等补齐还是先开工；项目经理抄送，可补充意见。不拦立项。</div>
+      <div className="sub">项目有章节知识不能写，由你决定等补齐还是不等（按勉强写）；项目经理抄送，可补充意见。不拦立项。</div>
       {err && <div className="err" role="alert">{err}</div>}
       <ul className="lst">
         {rows.map((x) => (

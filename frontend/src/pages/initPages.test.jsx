@@ -40,7 +40,7 @@ const PRE = {
   gaps: [{ key: "g1", layer: "模板", chapters: ["SOC.事件响应"], pushed: false, state: "pending", state_label: "未推入", route_label: "", need_by: null }],
   pushed: 0, snapshot: { id: 7, date: "2026-12-01", label: "S-20261201" },
   tradeoff: { blocked: 1, expected_by: null, undated: 1, late: false, question: "本项目 1 章知识不能写，是否等补齐再写这几章？",
-    options: [{ key: "wait", label: "等补齐", hint: "" }, { key: "go", label: "先开工", hint: "" }], to: "业务负责人", cc: "项目经理", note: "只给取舍，不拦立项" },
+    options: [{ key: "wait", label: "等补齐", hint: "" }, { key: "go", label: "不等，按勉强写", hint: "" }], to: "业务负责人", cc: "项目经理", note: "只给取舍，不拦立项" },
   decision: { state: "pending", notes: [{ by: "pm1", text: "第 3 章可延后" }], allowed_actions: ["note"] },
 };
 
@@ -70,7 +70,7 @@ test("立项 › 预检：可写率、逐章、本项目缺口；项目经理能
   const tr = c.querySelector('[aria-label="知识取舍"]');
   expect(tr.textContent).toContain("1 章不能写");
   expect(tr.textContent).toContain("由业务负责人决定");
-  expect(btn(c, "先开工")).toBeUndefined();
+  expect(btn(c, "不等，按勉强写")).toBeUndefined();
   expect(tr.textContent).toContain("项目经理 pm1 补充：第 3 章可延后");
   const inp = c.querySelector('input[aria-label="补充意见"]');
   await act(async () => {

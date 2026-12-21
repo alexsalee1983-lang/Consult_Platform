@@ -96,7 +96,7 @@ def _tradeoff(chapters: list[dict[str, Any]], gaps: list[dict[str, Any]], rows: 
             "undated": len(related) - len(dates), "late": bool(expected and expected > by.isoformat()),
             "question": f"本项目 {len(blocked)} 章知识不能写，是否等补齐再写这几章？",
             "options": [{"key": "wait", "label": "等补齐", "hint": "生成补齐，按需要日期推入导入计划，这几章补齐后再写"},
-                        {"key": "go", "label": "先开工", "hint": "照常推进，这几章由顾问凭经验写差距分析与整改建议，"
+                        {"key": "go", "label": "不等，按勉强写", "hint": "照常推进，这几章由顾问凭经验写差距分析与整改建议，"
                                                                    "质量门禁按不能写写理由驳回"}],
             "to": "业务负责人", "cc": "项目经理", "note": "只给取舍，不拦立项"}
 

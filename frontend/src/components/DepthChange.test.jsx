@@ -62,11 +62,13 @@ test("业务负责人决定知识取舍，项目经理意见附在卡上", async
   const decide = vi.fn(async () => ({}));
   stub.kbTradeoffDecide = decide;
   stub.kbTradeoffs = async () => [{ code: "BANK-A", service: "SOC", manager: "pm1", blocked: 2, expected_by: null, late: false,
-    notes: [{ by: "pm1", text: "第 3 章可延后" }], options: [{ key: "wait", label: "等补齐" }, { key: "go", label: "先开工" }],
+    notes: [{ by: "pm1", text: "第 3 章可延后" }], options: [{ key: "wait", label: "等补齐" }, { key: "go", label: "不等，按勉强写" }],
     allowed_actions: ["decide"] }];
   const c = await render(<KbTradeoffs focus="BANK-A" />);
   expect(c.textContent).toContain("项目经理 pm1 补充：第 3 章可延后");
+  expect(c.textContent).toContain("等补齐还是不等");   // issue 1889：总成 6.8 第 4 条按钮文案
+  expect(c.textContent).not.toContain("先开工");
   expect(c.querySelector('[data-focus="true"]')).not.toBeNull();
-  await act(async () => btn(c, "先开工").click());
+  await act(async () => btn(c, "不等，按勉强写").click());
   expect(decide).toHaveBeenCalledWith("BANK-A", "go");
 });

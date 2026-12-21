@@ -1619,7 +1619,7 @@ def _src_kb_tradeoff(c: Ctx) -> list[Task]:
                           late=bool(x["late"]), created_ts=_ts(datetime.fromisoformat(x["since"]) if x["since"] else None),
                           situation="预计补齐" + (f"日期 {x['expected_by']}" if x["expected_by"] else "日期未排")
                                     + (f"；项目经理补充 {len(x['notes'])} 条意见" if x["notes"] else ""),
-                          impact_text="不拦立项；等补齐则这几章补齐后再写，先开工则由顾问凭经验写"))
+                          impact_text="不拦立项；等补齐则这几章补齐后再写，不等则由顾问凭经验勉强写"))
     return tasks
 
 SOURCES: tuple[Source, ...] = (
