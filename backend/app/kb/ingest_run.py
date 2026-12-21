@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -114,6 +115,9 @@ def _why(e: Exception) -> str:
 
     if isinstance(e, ReviewError):
         return f"{e.status}：{e}"[:200]
+    if isinstance(e, IntegrityError):   # #1941：只追加约束名，便于定位撞了哪个唯一约束；SQL 与参数原文不记
+        name = getattr(getattr(e.orig, "diag", None), "constraint_name", None)
+        return f"IntegrityError：{name}"[:200] if name else "IntegrityError"
     return type(e).__name__
 
 
@@ -260,7 +264,7 @@ def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None, ret
         return IngestResult(batch=batch, status="error", reason="回归题集文件不存在，不入库")
     try:
         return _run(db, user, batch_dir, batch, questions)
-    except (ValueError, OSError) as e:   # #1860：单批出错按批次隔离，记档进例外清单，不让整个任务失败
+    except (ValueError, OSError, SQLAlchemyError) as e:   # #1860/#1941：单批出错（含撞约束）按批次隔离，记档进例外清单，不让整个任务失败
         db.rollback()
         log.warning("入库批次 %s 出错（%s），记入例外清单", batch, type(e).__name__)
         rollback(db, batch, user.username)       # 出错前已发布的不能留成“已发布却没评测”
@@ -355,6 +359,7 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     """AC-kact-16：知识管理员逐条处理一个版本例外。补来源（写来源说明与文号后发布，只限待审的版本）/ 撤回（退出知识库）/
     放行（待审的直接发布；Agent 拿不准的判抽检通过）。审计只记决定、类别、条目编号与版本，不记补的来源原文。返回处理后的状态。"""
     from .review import publish as rv_publish
+    from .review import publish_gate
 
     kind = exception_kind(db, v)
     if not kind:
@@ -362,6 +367,8 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     if decision not in RESOLVE_DECISIONS:
         raise ResolveError(422, "decision 只能是 source / withdraw / release")
     pending = v.status == "in_review"
+    if pending and decision != "withdraw":      # #1923：先过发布前检查再写 approve；拦截审计会提交会话，不能带上半截改动
+        publish_gate(db, v)
     if decision == "source":
         if not pending:
             raise ResolveError(422, "只有待审的版本可以补来源")
@@ -378,8 +385,12 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     elif pending:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="admin", decision="approve",
                         comment="例外清单" + RESOLVE_DECISIONS[decision]))
-        db.commit()
-        rv_publish(db, v)
+        try:                                    # #1923：发布失败整体回滚，不残留 approve 记录和来源说明
+            db.flush()
+            rv_publish(db, v)                   # 发布内部一并提交（检查已先过，这里不会再因拦截提交半截改动）
+        except Exception:
+            db.rollback()
+            raise
     else:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="sample", decision="approve",
                         comment="例外清单放行"))

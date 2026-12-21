@@ -53,7 +53,7 @@ NAMES: dict[str, str] = {
     "indicators.quarter_review": "季度评审一页",
     "acceptance.export": "导出验收材料",
     "agent.eval": "Agent 评测", "agent.handoff": "Agent 转交", "agent.md_rollback": "提示词回滚",
-    "agent.md_unpin": "提示词取消固定", "agent.qualification_guard": "资质边界拦截",
+    "agent.md_unpin": "提示词取消固定", "agent.qualification_guard": "资质边界拦截", "agent.name_guard": "受访人姓名替换",
     "analysis.judgment": "分析判断",
     "audit.verify": "校验审计哈希链", "audit.export": "导出审计日志",
     "auth.login": "登录", "auth.logout": "退出", "auth.password_change": "修改口令", "auth.prefs_update": "修改个人偏好",
