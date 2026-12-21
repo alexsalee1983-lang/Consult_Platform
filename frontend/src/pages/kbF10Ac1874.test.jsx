@@ -52,3 +52,13 @@ test("AC-kdeliv-04：工作台“知识有更新 · 重写本章”与“有新�
   await act(async () => { b.click(); });
   expect(onClick).toHaveBeenCalledTimes(1);
 });
+
+test("AC-kdeliv-03：依据换版（6.7）在工作台走同一个角标组件“依据已换版 · 看勘误”", async () => {
+  const onClick = vi.fn();
+  const c = await mount(<UpdateBadge label="依据已换版 · 看勘误" title="引用的依据已换版" onClick={onClick} />);
+  const b = c.querySelector("button");
+  expect(b.textContent.trim()).toBe("依据已换版 · 看勘误");
+  expect(b.querySelector(".dot.a")).not.toBeNull();
+  await act(async () => { b.click(); });
+  expect(onClick).toHaveBeenCalledTimes(1);
+});
