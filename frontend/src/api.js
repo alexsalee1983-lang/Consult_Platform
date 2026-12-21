@@ -1037,6 +1037,7 @@ export const api = {
   kbRecheckQueue: (p = {}) => request(`/api/kb/recheck-queue?${new URLSearchParams(p)}`),
   kbSamples: (p = {}) => request(`/api/kb/samples?${new URLSearchParams(p)}`),
   kbIngestExceptions: () => request("/api/kb/ingest/exceptions"),           // #1249：入库流水线例外清单
+  kbIngestRetry: (batch) => request("/api/kb/ingest/exceptions/retry", { method: "POST", body: JSON.stringify({ batch }) }),   // #1860：入库出错的批次重新提交
   kbConfirmQueue: () => request("/api/kb/sources/confirm-queue"),
   kbConfirmDecide: (gapIds, decision, source = null) => request("/api/kb/sources/confirm-queue/decide", { method: "POST", body: JSON.stringify({ gap_ids: gapIds, decision, ...(source ? { source } : {}) }) }),
   kbManualQueue: () => request("/api/kb/sources/manual-queue"),
