@@ -30,7 +30,7 @@ import { BatchSign, ClientFeedback, RevisePanel } from "../components/Deliverabl
 import { ClientAck } from "../components/ClientAck.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
-import { modeOf, nowTodos, signConfirm, statusLabel } from "../delivModes.js";
+import { modeOf, nowTodos, signConfirm, statusLabel, STRICT_REVIEW_NOTE } from "../delivModes.js";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { DraftNotice, useDraft } from "../components/useDraft.jsx";   // 六期 A184 本地草稿
 import ExportDialog from "../components/ExportDialog.jsx";   // 六期 issue 1231：统一导出框
@@ -531,6 +531,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
               )}
               {t.act === "expert" && expertOpen && (
                 <div className="col g6">
+                  {so.review_basis === "summary_cards" && <div className="sub" role="note" aria-label="审阅依据">{STRICT_REVIEW_NOTE}，依据看“更多资料 › 起草依据 · 摘要卡”。</div>}
                   <textarea className="inp" rows={3} maxLength={2000} aria-label="审阅意见" value={comment} placeholder="审阅意见（驳回必填）" onChange={(e) => setComment(e.target.value)} />
                   <div className="row">
                     <button className="u-btn pri" disabled={busy} onClick={() => act("expert-approve", comment.trim())}>审阅通过</button>

@@ -1,4 +1,8 @@
 import { DELIV_STATUS } from "./api.js";
+
+// 六期 #1888（总成 6.8 第 5 条）：严格保护项目签署前审阅只看摘要卡版本
+export const STRICT_REVIEW_NOTE = "严格保护项目：只看摘要卡版本（占位符正文与摘要卡 S-xx），平台没有客户原文";
+
 // 四期 A26 交付件页四个模式：① 起草 ② 评审与修订 ③ 定稿签署 ④ 客户确认。模式由状态推出，不单独存。
 
 // d：交付件；so：签署状态（signoff）；rv：一键修订状态（revise，可缺）
@@ -77,7 +81,8 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
   }
   if (status === "review") {
     // 六期 #1133：深度交付签署链 起草 → 项目经理复核 → 知识专家审阅 → 签署
-    if (so?.can_expert_review) out.push({ key: "expert", act: "expert", text: "知识专家审阅", hint: "深度交付：审阅通过后项目经理才能签；驳回回到起草" });
+    if (so?.can_expert_review) out.push({ key: "expert", act: "expert", text: "知识专家审阅",
+      hint: (so.review_basis === "summary_cards" ? `${STRICT_REVIEW_NOTE}；` : "") + "深度交付：审阅通过后项目经理才能签；驳回回到起草" });
     const dflt = so?.defaulted > 0
       ? `其中 ${so.defaulted} 处按默认写法${so.defaulted_sections?.length ? `（第 ${so.defaulted_sections.join("、")} 章）` : ""}；` : "";
     if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: dflt + (so?.sign_block || so?.expert_block || separationNote(so) || "签署后正文只读") });
