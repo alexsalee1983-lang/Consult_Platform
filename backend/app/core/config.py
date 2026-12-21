@@ -298,6 +298,10 @@ class Settings(BaseSettings):
     test_lead_username: str = ""
     test_lead_password: str = ""
     test_lead_totp_secret: str = ""
+    # 第二位业务负责人（#1934）：处置终确认须由发起人以外的业务负责人确认
+    test_lead2_username: str = ""
+    test_lead2_password: str = ""
+    test_lead2_totp_secret: str = ""
 
     # TOTP 密钥加密存储（core/secretbox.py）：编号:base64(32 字节)，逗号分隔，第一把加密、其余只解密；生产必须配置
     totp_keys: str = ""

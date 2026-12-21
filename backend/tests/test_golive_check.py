@@ -57,10 +57,11 @@ def test_test_account_fails_in_prod(tmp_path: Path) -> None:
 
 
 def test_seed_role_accounts_fail_in_prod(tmp_path: Path) -> None:
-    rc, out = _run(tmp_path, PROD_OK + f"TEST_KB_ADMIN_USERNAME=kb\nTEST_LEAD_PASSWORD={SECRET}\n")
+    rc, out = _run(tmp_path, PROD_OK + f"TEST_KB_ADMIN_USERNAME=kb\nTEST_LEAD_PASSWORD={SECRET}\n"
+                      f"TEST_LEAD2_PASSWORD={SECRET}\n")
     assert rc == 1, out
     assert _verdict(out, "5a") == ["不通过"]
-    assert "TEST_KB_ADMIN_USERNAME" in out and "TEST_LEAD_PASSWORD" in out
+    assert "TEST_KB_ADMIN_USERNAME" in out and "TEST_LEAD_PASSWORD" in out and "TEST_LEAD2_PASSWORD" in out
 
 
 def test_bootstrap_admin_fails(tmp_path: Path) -> None:
