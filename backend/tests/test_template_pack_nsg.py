@@ -51,6 +51,11 @@ def test_nsg_pack_boundary_and_virtual_client():
         text = f.read_text(encoding="utf-8")
         hits = [t for t in banned if t in text.replace("不出具测评结论", "").replace("不出具认证结论", "")]
         assert not hits, (f.name, hits)
+    # 统筹初审（#1942）：pack.yaml 同扫术语表 T01 禁用词。
+    # D1 表单的“客户数据保护安排”固定条款须与基础 D1 逐字一致（test_forms），全仓统一改另开 issue。
+    text = (PACK / "pack.yaml").read_text(encoding="utf-8")
+    hits = [t for t in banned + ("哪一档",) if t in text]
+    assert not hits, ("pack.yaml", hits)
     assert any(f.name.startswith(("BANK-A-", "GRID-B-", "MFG-C-")) for f in files)
     conf = yaml.safe_load((REPO / "products" / "nsg.yaml").read_text(encoding="utf-8"))
     gate = next(g for g in conf["gates"] if g["id"] == "nsg-sections")
