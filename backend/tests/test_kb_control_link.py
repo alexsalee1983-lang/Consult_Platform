@@ -303,3 +303,20 @@ def test_agent_numeric_confidence_links_at_threshold(model):  # noqa: F811
     model({"links": [{"id": soc, "confidence": 0.8}, {"id": other, "confidence": "0.79"}], "reason": "讲交接班"})
     out, item = _judge(_published())
     assert out == "linked" and item.control_ids == [soc]
+
+
+def test_guard_blocked_item_goes_to_exceptions_not_crash(model):  # noqa: F811
+    """#1876：条目正文被 guard 判机密级（如 11 位手机号样式串）时，不能把整批任务炸掉，
+    也不能每批反复重试；记成低置信例外交知识管理员处理（审计只记类别）。"""
+    model({"links": [], "reason": "泛泛介绍"})
+    key = _published()
+    with SessionLocal() as db:  # 入库时 guard 已拦正文；这里模拟别处拼出的手机号样串（如 #1871 随机编号拼出的）
+        v = db.scalar(select(KbItem).where(KbItem.import_key == key)).versions[-1]
+        v.body = "## 做法\n\n值班电话 13812345678，交接班时核对告警工单。"
+        db.commit()
+    out, item = _judge(key)
+    assert out == "flagged" and item.control_ids == []
+    with SessionLocal() as db:
+        assert key not in {i.import_key for i, _ in control_link.pending(db)}
+        rec = [r for r in control_link.exceptions(db) if r.version.item.import_key == key]
+        assert rec and "手机号" in rec[0].comment and "13812345678" not in rec[0].comment
