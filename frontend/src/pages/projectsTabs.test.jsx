@@ -10,10 +10,12 @@ const row = (code, is_member) => ({
   code, industry: "银行", product_name: "等保差距分析", tier: "standard", phase_name: "分析", week: 2, total_weeks: 8,
   managers: ["pm1"], member_count: 3, deliverables: {}, retention_state: "active", deletion_status: "", deleted: false, is_member,
 });
+const ONE = [{ code: "BANK-A", service: "差距分析", tier: "standard", industry: "银行", week: 1, total_weeks: 8, phase: 1, phase_name: "启动", next_milestone: "启动会" }];
+let projs = ONE;
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
-    projects: async () => [{ code: "BANK-A", service: "差距分析", tier: "standard", industry: "银行", week: 1, total_weeks: 8, phase: 1, phase_name: "启动", next_milestone: "启动会" }],
+    projects: async () => projs,
     confirmations: async () => [],
     portfolio: async () => [row("BANK-A", true), row("GRID-B", false)],
     earlyStarts: async () => [],
@@ -26,7 +28,7 @@ const { default: Projects } = await import("./Projects.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; });
+afterEach(() => { projs = ONE; if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; });
 const render = async (url) => {
   el = document.body.appendChild(document.createElement("div"));
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><Projects /></MemoryRouter>); });
@@ -78,4 +80,23 @@ test("?tab=overview 直接打开总览；?tab=deletions 打开总览里的资料
   expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
   expect(el.textContent).toContain("没有删除申请");
   expect(el.textContent).toContain("资料删除记录");
+});
+
+// 总成附录 C“我的项目 · 项目卡、筛选：筛选写地址”（收口第 2 道复核 issue 1897）
+test("我的项目筛选：按代号 / 名称、保护档、阶段筛，筛选写进地址可存视图", async () => {
+  auth = { user: { username: "c1", roles: ["consultant"] } };
+  projs = [ONE[0], { ...ONE[0], code: "GRID-B", service: "数据安全评估", tier: "strict", phase_name: "调研" }];
+  await render("/projects?tier=strict");
+  const cards = () => [...el.querySelectorAll("article.pjc")].map((a) => a.getAttribute("aria-label"));
+  expect(cards()).toEqual(["项目 GRID-B"]);
+  expect(el.querySelector('select[aria-label="保护档"]').value).toBe("strict");
+  expect(el.textContent).toContain("共 2 个，筛出 1 个");
+  const phase = el.querySelector('select[aria-label="阶段"]');
+  expect([...phase.options].map((o) => o.value)).toEqual(["", "启动", "调研"]);
+  await act(async () => { const t = el.querySelector('select[aria-label="保护档"]'); t.value = ""; t.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(cards()).toEqual(["项目 BANK-A", "项目 GRID-B"]);
+  const q = el.querySelector('input[aria-label="按代号或名称筛"]');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(q, "评估"); q.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect(cards()).toEqual(["项目 GRID-B"]);
+  expect([...el.querySelectorAll("button")].find((b) => b.textContent === "保存当前视图").disabled).toBe(false);
 });

@@ -4,6 +4,7 @@ import { api, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
+import { ListBar } from "../components/ListTools.jsx";
 import { LIGHT_NAME, Radar } from "../components/charts.jsx";
 import { kbLineLink } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
@@ -16,6 +17,15 @@ import Portfolio from "./Portfolio.jsx";
 
 const LIGHT_CLS = { ok: "l-ok", y: "l-y", r: "l-r", g: "l-g" };
 const md = (d) => (d ? d.slice(5) : "");
+// 总成附录 C“我的项目 · 筛选写地址”：代号 / 名称、保护档、阶段三项筛选都在地址上，可存视图、可复制链接
+const FILTER_KEYS = ["q", "tier", "phase"];
+function pick(projects, params) {
+  const q = (params.get("q") || "").trim().toLowerCase();
+  const tier = params.get("tier") || "";
+  const phase = params.get("phase") || "";
+  return projects.filter((p) => (!q || `${p.code} ${p.service || ""}`.toLowerCase().includes(q))
+    && (!tier || p.tier === tier) && (!phase || p.phase_name === phase));
+}
 
 // 六期 #1149 D13（总成 v2 第五节、54-v4 PCARD）：一个项目一张卡——概况一行（总灯、当前阶段、下一场客户会）、
 // 五灯小雷达、主要问题按“客户 / 我方 / 知识”分（每类最多两条、红在前，点一条直达处理页）、下一关口与知识一行。
@@ -73,7 +83,7 @@ function ProjectCard({ p, h }) {
 
 function ProjectList() {
   const { user } = useAuth();
-  const [params] = useSearchParams();   // 项目栏“＋ 新建项目”带 ?new=1 进来直接打开立项（A37）
+  const [params, setParams] = useSearchParams();   // 项目栏“＋ 新建项目”带 ?new=1 进来直接打开立项（A37）
   const [creating, setCreating] = useState(params.get("new") === "1" && hasRole(user, "project_lead"));
   const [projects, setProjects] = useState(null);
   const [health, setHealth] = useState({});
@@ -88,6 +98,13 @@ function ProjectList() {
 
   if (!projects) return <Loading error={error} />;
   const lead = hasRole(user, "project_lead");
+  const shown = pick(projects, params);
+  const phases = [...new Set(projects.map((p) => p.phase_name).filter(Boolean))];
+  const setF = (k, v) => {   // 筛选改地址用 replace，不堆历史（A187 约定）
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v); else next.delete(k);
+    setParams(next, { replace: true });
+  };
 
   return (
     <>
@@ -100,6 +117,20 @@ function ProjectList() {
       </PageHeader>
       <div className="col g12 mw0">
         {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
+        {projects.length > 1 && (
+          <ListBar page="projects" keys={FILTER_KEYS}>
+            <input className="inp sm" aria-label="按代号或名称筛" placeholder="代号或名称" value={params.get("q") || ""} onChange={(e) => setF("q", e.target.value)} />
+            <select className="sm" aria-label="保护档" value={params.get("tier") || ""} onChange={(e) => setF("tier", e.target.value)}>
+              <option value="">全部保护档</option>
+              {Object.entries(TIER).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
+            </select>
+            <select className="sm" aria-label="阶段" value={params.get("phase") || ""} onChange={(e) => setF("phase", e.target.value)}>
+              <option value="">全部阶段</option>
+              {phases.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+            <span className="sub">共 {projects.length} 个，筛出 {shown.length} 个</span>
+          </ListBar>
+        )}
         {projects.length > 0
           ? <div className="sb sub px-1"><span>项目 · 五灯 · 主要问题（有红灯的排在前面）</span><span>点击进入项目驾驶舱</span></div>
           : lead
@@ -107,7 +138,8 @@ function ProjectList() {
                 你是业务负责人，可以立项；立项后把项目经理和顾问加入项目。
               </EmptyState>
             : <EmptyState title="你还不是任何项目的成员，请项目经理把你加入">加入后项目会出现在这里，点进去就是项目驾驶舱。</EmptyState>}
-        {projects.map((p) => <ProjectCard key={p.code} p={p} h={health[p.code] || null} />)}
+        {projects.length > 0 && !shown.length && <div className="sub p-1">没有符合筛选的项目，清空筛选再看。</div>}
+        {shown.map((p) => <ProjectCard key={p.code} p={p} h={health[p.code] || null} />)}
         <div className="sub p-1">严格保护项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
       {canSee(user, "teamLoad") && <TeamLoad />}
