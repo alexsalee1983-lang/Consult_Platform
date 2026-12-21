@@ -70,8 +70,8 @@ check_env() {
   if [ "$v" = true ] || [ "$v" = 1 ] || [ "$v" = yes ]; then row "cookie" "通过" "COOKIE_SECURE=true"
   else row "cookie" "不通过" "COOKIE_SECURE 不是 true"; fi
 
-  keys="$(echo $(env_keys TEST_ACCOUNT_) $(env_keys TEST_KB_ADMIN_) $(env_keys TEST_LEAD_))"
-  if [ -z "$keys" ]; then row "5a" "通过" "无 TEST_ACCOUNT_*、TEST_KB_ADMIN_*、TEST_LEAD_*"
+  keys="$(echo $(env_keys TEST_ACCOUNT_) $(env_keys TEST_KB_ADMIN_) $(env_keys TEST_LEAD_) $(env_keys TEST_LEAD2_))"
+  if [ -z "$keys" ]; then row "5a" "通过" "无 TEST_ACCOUNT_*、TEST_KB_ADMIN_*、TEST_LEAD_*、TEST_LEAD2_*"
   else row "5a" "$(relax)" "存在测试账号键：$keys"; fi
 
   keys="$(env_keys BOOTSTRAP_ADMIN_)"

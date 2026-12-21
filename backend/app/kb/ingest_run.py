@@ -359,6 +359,7 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     """AC-kact-16：知识管理员逐条处理一个版本例外。补来源（写来源说明与文号后发布，只限待审的版本）/ 撤回（退出知识库）/
     放行（待审的直接发布；Agent 拿不准的判抽检通过）。审计只记决定、类别、条目编号与版本，不记补的来源原文。返回处理后的状态。"""
     from .review import publish as rv_publish
+    from .review import publish_gate
 
     kind = exception_kind(db, v)
     if not kind:
@@ -366,6 +367,8 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     if decision not in RESOLVE_DECISIONS:
         raise ResolveError(422, "decision 只能是 source / withdraw / release")
     pending = v.status == "in_review"
+    if pending and decision != "withdraw":      # #1923：先过发布前检查再写 approve；拦截审计会提交会话，不能带上半截改动
+        publish_gate(db, v)
     if decision == "source":
         if not pending:
             raise ResolveError(422, "只有待审的版本可以补来源")
@@ -382,8 +385,12 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     elif pending:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="admin", decision="approve",
                         comment="例外清单" + RESOLVE_DECISIONS[decision]))
-        db.commit()
-        rv_publish(db, v)
+        try:                                    # #1923：发布失败整体回滚，不残留 approve 记录和来源说明
+            db.flush()
+            rv_publish(db, v)                   # 发布内部一并提交（检查已先过，这里不会再因拦截提交半截改动）
+        except Exception:
+            db.rollback()
+            raise
     else:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="sample", decision="approve",
                         comment="例外清单放行"))
