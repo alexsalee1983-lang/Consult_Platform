@@ -213,3 +213,26 @@ def published_uploads(db: Session, upload_ids: list[int]) -> set[int]:
     rows = db.scalars(select(KbVersion.upload_id).join(KbItem, KbItem.id == KbVersion.item_id)
                       .where(KbVersion.upload_id.in_(upload_ids), KbItem.current_version_id.is_not(None)))
     return {u for u in rows if u is not None}
+
+
+def upload_outcome(db: Session, upload_id: int) -> dict[str, int]:
+    """#1879（总成 5.10 走查 A6）：收尾复盘“沉淀去向：已发布 N · 退回 N · 被引用 N”，与投料箱“我投的”同源——
+    已发布同 published_uploads（条目已有现行版本）、被引用同 cited_by_upload、退回同投料去标识退回（deid_rejected），
+    这里按这份投料产生的条目计数：退回 = 条目没有现行版本且来自这份投料的版本都被退回；整份投料去标识退回记 1。只出数。"""
+    from ..models import KbUpload
+
+    up = db.get(KbUpload, upload_id)
+    if up is None:
+        return {"published": 0, "returned": 0, "cited": 0}
+    items: dict[str, tuple[bool, set[str]]] = {}
+    for doc_id, cur, status in db.execute(
+            select(KbItem.doc_id, KbItem.current_version_id, KbVersion.status)
+            .join(KbItem, KbItem.id == KbVersion.item_id).where(KbVersion.upload_id == upload_id)).tuples():
+        live, sts = items.get(doc_id, (False, set()))
+        items[doc_id] = (live or cur is not None, sts | {status})
+    published = sum(1 for live, _ in items.values() if live)
+    returned = sum(1 for live, sts in items.values() if not live and sts == {"rejected"})
+    if up.status == "deid_rejected" and not items:
+        returned += 1
+    return {"published": published, "returned": returned,
+            "cited": cited_by_upload(db, [upload_id]).get(upload_id, 0)}
