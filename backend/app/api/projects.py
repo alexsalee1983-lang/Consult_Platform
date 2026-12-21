@@ -31,13 +31,14 @@ from ..core.permissions import (
     require_business,
     roles_of,
 )
-from ..models import Confirmation, Project, ProjectMember, User
+from ..models import Confirmation, Deliverable, Project, ProjectMember, User
 from ..project import ask_now, bulk, closeout, configs, field_matrix, freeze, key_persons, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
 from ..project import health5, member_events, practice, retention, stages
+from ..project import quality as quality_svc
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
 from ..project import rework, tradeoffs
@@ -107,7 +108,8 @@ def projects_health(db: Session = Depends(get_db), user: User = Depends(current_
 
 @router.get("/projects/{code}", response_model=ProjectDetail)
 def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    p = project_for_member(db, code, user, selectinload(Project.deliverables), selectinload(Project.confirmations))
+    p = project_for_member(db, code, user, selectinload(Project.deliverables).selectinload(Deliverable.sections),
+                           selectinload(Project.confirmations))
     detail = ProjectDetail.model_validate(p, from_attributes=True)
     detail.phase_name = PHASES[p.phase] if 0 <= p.phase < len(PHASES) else ""
     detail.open_confirmations = sum(1 for c in p.confirmations if c.status == "open")
@@ -116,8 +118,14 @@ def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(c
     detail.allowed_actions, detail.blocked_reason = acts["allowed_actions"], acts["blocked_reason"]   # 六期 F1
     detail.deliverables = sorted(detail.deliverables, key=lambda d: _dnum(d.code))    # D10 排在 D9 后面
     drops = cust_svc.dropped(db, p)                                              # 五期 A57
+    rows = {d.code: d for d in p.deliverables}
     for d in detail.deliverables:
         d.dropped = d.code in drops
+        m = rows[d.code]
+        d.stale = any(s.stale_reason for s in m.sections)                       # issue 1880（AC-docs-07）
+        if quality_svc.resign_due(m):
+            acts = allowed.pack({"resign": quality_svc.resign_blocked(db, p, user)})
+            d.allowed_actions, d.blocked_reason = acts["allowed_actions"], acts["blocked_reason"]
     _product(db, detail, p)
     return _retention(detail, p)
 
