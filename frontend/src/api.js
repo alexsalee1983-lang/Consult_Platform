@@ -1009,6 +1009,7 @@ export const api = {
   },
   kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
+  kbRouted: () => request("/api/kb/intake/routed"),   // #1869 我投的去向行（误投模板已转候选）
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
   kbDeidWeekly: () => request("/api/kb/deid/weekly"),   // #922：去标识周汇总（负责人、知识管理员；只有计数）
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),

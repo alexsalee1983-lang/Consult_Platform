@@ -626,6 +626,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/wanted"),
+    ("GET", "/api/kb/intake/routed"),           # #1869 我投的去向行
     ("DELETE", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),

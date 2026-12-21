@@ -58,7 +58,7 @@ test("公司模板格式：显示已转模板候选，不当成投料编号", as
 
 test("客户提供的模板：显示已拒收", async () => {
   const kbUpload = vi.fn(() => Promise.reject(Object.assign(new Error("HTTP 422"), {
-    status: 422, detail: "已拒收：客户提供的模板不进公司库（只用于该客户项目导出，请在项目的交付设置里上传客户模板）" })));
+    status: 422, detail: "客户模板已拒收，请到交付设置 › 客户定制（客户模板只用于该客户项目导出，不进公司库）" })));
   const up = await drop(kbUpload, "客户报告模板.docx");
-  expect(up.textContent).toContain("已拒收：客户提供的模板不进公司库");
+  expect(up.textContent).toContain("客户模板已拒收，请到交付设置 › 客户定制");
 });
