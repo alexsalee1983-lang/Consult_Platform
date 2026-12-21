@@ -218,7 +218,7 @@ export function RequireBusiness({ children }) {
 
 // 六期 A189（N-08）：未知地址出 404，不再静默回首页
 export function NotFound() {
-  const { user } = useAuth();
+  const { user } = useAuth() || {};   // issue 1858：表外旧地址单测不挂登录上下文也能渲染
   return (
     <section className="pnl pad" aria-label="找不到页面">
       <h1 className="h1">找不到这个页面</h1>

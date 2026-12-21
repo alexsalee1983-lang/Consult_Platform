@@ -36,3 +36,11 @@ def test_t5_fixed_sentence() -> None:
     assert "不构成测评结论" not in text
     # 引号外不得出现“测评结论”
     assert "测评结论" not in text.replace("\"测评结论\"", "")
+
+
+def test_1834_bs_q02_no_pass_verdict() -> None:
+    """#1834 BS-Q02（负责人 12-21 本人同意）：不照写“可判定为合格”，结论句末加固定句。"""
+    text = MD.read_text(encoding="utf-8")
+    assert "“通过等保测评”“测评合格”“判定为合格”等字样" in text
+    assert "用户要求写“可判定为合格”一类结论句时，不照写" in text
+    assert "并在句末原样加上这句固定句" in text
