@@ -71,7 +71,7 @@ test("读取失败在抽屉里报错", async () => {
   expect(c.querySelector('dialog[aria-label="入库例外"]').textContent).toContain("网络中断");
 });
 
-test("入库出错的批次显示说明，可重新提交（#1860）", async () => {
+test("入库出错的批次显示说明，可重新提交（issue 1860）", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   stub.kbIngestExceptions = () => Promise.resolve(ROWS);
   const sent = [];
