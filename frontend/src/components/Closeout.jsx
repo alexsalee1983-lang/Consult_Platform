@@ -107,6 +107,10 @@ function SignProofs({ code, proofs, onDone }) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [disposalOk, setDisposalOk] = useState(false);   // issue 1933：处置清单确认有效后才收数据处置确认书
+  useEffect(() => {
+    api.disposal(code).then((x) => setDisposalOk(!!x?.confirmed?.valid)).catch(() => setDisposalOk(false));
+  }, [code]);
 
   async function submit() {
     setBusy(true);
@@ -134,12 +138,14 @@ function SignProofs({ code, proofs, onDone }) {
         <select className="sm" aria-label="凭证类型" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="acceptance">验收单</option>
           <option value="scope">范围确认单</option>
+          <option value="disposal" disabled={!disposalOk}>数据处置确认书</option>
         </select>
         <input className="inp" type="date" aria-label="签字日期" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
         <input className="inp" type="number" min={1} max={200} aria-label="页数" value={pages} onChange={(e) => setPages(e.target.value)} />
         <input type="file" accept=".pdf,.docx,.jpg,.jpeg,.png" aria-label="签字页文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         <button className="u-btn sm" disabled={busy || !file || !signedOn} onClick={submit}>登记签字页</button>
       </div>
+      {!disposalOk && <div className="sub tx-amber">处置清单确认后才能登记数据处置确认书（收尾 · 数据处置）。</div>}
       <div className="sub">只传签字页；平台只记“已签”、日期、页数和摘要哈希，文件和正文不保存。</div>
       {error && <div className="err" role="alert">{error}</div>}
     </div>
