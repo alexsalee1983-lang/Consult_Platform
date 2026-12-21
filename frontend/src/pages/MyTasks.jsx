@@ -334,6 +334,28 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
   );
 }
 
+// 六期 issue 1910（总成第四节“会议行动项……逾期冒泡”“没回流的冒泡进我的任务”）：本人名下逾期项聚合置顶，
+// 与下方分层同一份 myTasks 数据（总成 2.12 唯一数据源），办完重算后自然消失；无逾期不显示
+function OverdueBubble({ tasks, onFocus }) {
+  const over = tasks.filter((t) => t.overdue);
+  if (!over.length) return null;
+  return (
+    <section className="pnl todo" aria-label="逾期冒泡">
+      <div className="bd">
+        <h3 className="tier"><i className="dot r" />逾期 <span className="cnt mono">{over.length}</span></h3>
+        <ul className="lst">{over.map((t) => (
+          <li key={taskKey(t)} className="sb">
+            <span>{t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title} <span className="u-chip c-r">逾期</span></span>
+            {t.link && !signBlocked(t)
+              ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>去处理</Link>
+              : <button type="button" className="u-btn sm" onClick={() => onFocus(taskKey(t))}>去处理</button>}
+          </li>
+        ))}</ul>
+      </div>
+    </section>
+  );
+}
+
 // 六期 A97（总成 2.2：专家工作台并入任务卡）：知识专家每周可用工时上限放右栏；超出的知识卡排队，由平台按序派发
 const hours = (m) => `${Number((m / 60).toFixed(1))} 小时`;
 function WeekHours({ week }) {
@@ -652,6 +674,7 @@ export default function MyTasks() {
       )}
       {scope === "group" ? <GroupQueue /> : <div className={rail ? "home-grid" : undefined}>
       <div className="col g12" ref={box}>
+      <OverdueBubble tasks={all} onFocus={(k) => { const q = new URLSearchParams(params); q.set("focus", k); setParams(q, { replace: true }); }} />
       {hasRole(user, "project_lead") && <DeidWeekly />}
       {(project || focus || done || (tradeId > 0 && !trade)) && (
         <div className="row g8 wrap" role="status" aria-label="定位">
