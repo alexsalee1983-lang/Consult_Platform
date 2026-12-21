@@ -312,6 +312,32 @@ def packs(db: Session, limit: int = 50) -> list[dict[str, Any]]:
              "returned_at": p.returned_at} for p in rows]
 
 
+def pack_detail(db: Session, code: str) -> dict[str, Any] | None:
+    """#1907 AC-kact-15：下发包详情——包内网址（公开白名单网址）、缺口编号与核对结果（问题数、回传批次哈希前缀）。"""
+    p = db.scalar(select(KbDispatchPack).where(KbDispatchPack.code == code))
+    if p is None:
+        return None
+    later = _redispatched(db, p)
+    return {"code": p.code, "batch": p.batch, "gap_ids": list(p.gap_ids or []), "urls": list(p.urls or []),
+            "status": p.status, "status_label": PACK_STATUS.get(p.status, p.status), "return_batch": p.return_batch,
+            "problems": p.problems, "created_at": p.created_at, "returned_at": p.returned_at, "redispatched": later}
+
+
+def _redispatched(db: Session, p: KbDispatchPack) -> str:
+    """拒收包之后又导出了含同一网址的包 → 那个包号（拒收已处理）；否则空串。"""
+    mine = set(p.urls or [])
+    for q in db.scalars(select(KbDispatchPack).where(KbDispatchPack.id > p.id).order_by(KbDispatchPack.id)):
+        if mine & set(q.urls or []):
+            return q.code
+    return ""
+
+
+def rejected_open(db: Session) -> list[KbDispatchPack]:
+    """#1907 AC-kact-06：整包拒收、还没重新下发的包（我的任务出卡；重新导出含同一网址的包后卡自动消失）。"""
+    return [p for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status == "rejected")
+                                  .order_by(KbDispatchPack.id)) if not _redispatched(db, p)]
+
+
 def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.ReturnReport, int]:
     """回传批次核对；通过的按 manifest 里的网址关闭对应缺口（collected）。返回（核对结果，关闭数）。"""
     from . import gap_loop                      # 四期 B41：栏目页两级取正文（避免循环导入）

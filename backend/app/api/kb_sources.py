@@ -154,6 +154,16 @@ def dispatch_packs(db: Session = Depends(get_db), user: User = Depends(current_u
     return gap_pool.packs(db)
 
 
+@router.get("/packs/{code}")
+def dispatch_pack(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict[str, Any]:
+    """#1907 AC-kact-15：下发包详情（网址、核对结果）；只读。"""
+    _staff(db, user)
+    d = gap_pool.pack_detail(db, code)
+    if d is None:
+        raise HTTPException(404, "没有这个下发包")
+    return d
+
+
 @router.post("/returns", status_code=202)
 def import_returns(file: UploadFile | None = File(None), db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict[str, Any]:
