@@ -624,6 +624,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/returns"),
     ("GET", "/api/kb/sources/dispatch"),
     ("GET", "/api/kb/sources/packs"),
+    ("GET", "/api/kb/sources/packs/PK-0001"),                      # #1907 AC-kact-15 下发包详情
     ("GET", "/api/kb/sources/alarms"),
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),

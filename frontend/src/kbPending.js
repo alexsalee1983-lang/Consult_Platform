@@ -5,7 +5,7 @@
 // 知识运营的三组（页签之上一行：例外 N · 下发包异常 N · 投毒 N）
 export const OPS_GROUPS = [
   { key: "exception", name: "例外", kinds: ["ingest_exception", "source_confirm", "kb_purchase", "kb_archive"] },
-  { key: "package", name: "下发包异常", kinds: ["kb_alarm"] },
+  { key: "package", name: "下发包异常", kinds: ["kb_alarm", "kb_pack"] },
   { key: "poison", name: "投毒", kinds: ["poison"] },
 ];
 

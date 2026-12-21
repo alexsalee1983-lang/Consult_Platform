@@ -8,6 +8,7 @@ import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
 } from "../sourceRegistry.js";
 import { EmptyState } from "../components/kit.jsx";
+import Drawer from "../components/Drawer.jsx";
 import { fmtTime } from "../localDate.js";
 
 // 三期 B16②：来源与采集页面（#978 起页名统一为“来源与采集”，补最近采集批次只读块；登记表单降为兜底，
@@ -152,7 +153,7 @@ function Detail({ src, user, onChanged }) {
 }
 
 // 五期 #632：入库报警（四期 B41⑥）。我的任务里的入库报警卡点进来；只有计数和批次哈希前缀，知识管理员处理后关卡。
-export function AlarmPanel() {
+export function AlarmPanel({ want = 0 }) {   // #1907 AC-kact-06：want = 我的任务入库报警卡带来的 ?alarm=，那一行高亮
   const [list, setList] = useState(null);
   const [err, setErr] = useState("");
   const load = useCallback(() => { api.kbAlarms().then(setList).catch((e) => setErr(e.message)); }, []);
@@ -175,7 +176,7 @@ export function AlarmPanel() {
       <h2 className="h2">入库报警</h2>
       <ul className="lst">
         {(list || []).map((a) => (
-          <li key={a.id} className="sb">
+          <li key={a.id} className={`sb${a.id === want ? " rowsel" : ""}`} aria-current={a.id === want ? "true" : undefined}>
             <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
               <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
             <button type="button" className="u-btn" onClick={() => resolve(a.id)}>已处理</button>
@@ -223,9 +224,11 @@ function PacksPanel({ ver }) {
   const [err, setErr] = useState(null);
   const [params] = useSearchParams();
   const want = params.get("pack") || "";
+  const [open, setOpen] = useState("");
   useEffect(() => { api.kbPacks().then(setRows).catch(setErr); }, [ver]);
   return (
     <section className="pnl pad g8" aria-label="下发包">
+      {open && <PackDetail code={open} onClose={() => setOpen("")} />}
       <div className="sb"><h2 className="h2">下发包</h2><span className="sub">采集机只下载包内且本地白名单里的网址；白名单外整包拒收并审计</span></div>
       {!rows ? <Loading error={err} /> : rows.length === 0 ? <EmptyState title="还没有下发包">导出下发包后按包号在这里逐行列出。</EmptyState> : (
         <div className="tbl-wrap">
@@ -233,7 +236,8 @@ function PacksPanel({ ver }) {
             <thead><tr><th>包号</th><th>批次</th><th>缺口</th><th>网址</th><th>状态</th><th>回传批次</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.code} className={r.code === want ? "rowsel" : undefined} aria-current={r.code === want ? "true" : undefined}>
+                <tr key={r.code} className="rowsel" aria-selected={r.code === want} aria-current={r.code === want ? "true" : undefined}
+                  tabIndex={0} title="点开看下发包详情" onClick={() => setOpen(r.code)} onKeyDown={onEnter(() => setOpen(r.code))}>
                   <td className="mono">{r.code}</td>
                   <td className="mono sub">{r.batch} · {fmt(r.created_at)}</td>
                   <td className="mono">{r.gaps}</td>
@@ -247,6 +251,37 @@ function PacksPanel({ ver }) {
         </div>
       )}
     </section>
+  );
+}
+
+// #1907 AC-kact-15（总成 6.10、60-v10 知识运营下发包）：点下发包行开详情——包内网址、核对结果；只读
+export function PackDetail({ code, onClose }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { setD(null); setErr(null); api.kbPack(code).then(setD).catch(setErr); }, [code]);
+  return (
+    <Drawer title={`下发包 · ${code}`} onClose={onClose}>
+      {!d ? <Loading error={err} /> : (
+        <div className="g8">
+          <div className="tbl-wrap">
+          <table className="tbl" aria-label="下发包详情">
+            <tbody>
+              <tr><th>下发</th><td className="mono">{d.batch} · {fmt(d.created_at)} · {d.urls.length} 个网址 · 缺口 {d.gap_ids.length} 个</td></tr>
+              <tr><th>核对结果</th><td><span className={`u-chip ${PACK_CHIP[d.status] || ""}`}>{d.status_label}{d.status === "rejected" && d.problems ? ` · ${d.problems} 处问题` : ""}</span>
+                {d.return_batch && <span className="sub mono"> 回传批次 {d.return_batch}{d.returned_at ? ` · ${fmt(d.returned_at)}` : ""}</span>}</td></tr>
+              {d.redispatched && <tr><th>处理</th><td>已重新下发为 <span className="mono">{d.redispatched}</span></td></tr>}
+            </tbody>
+          </table>
+          </div>
+          <b>网址</b>
+          <ul className="lst mono" aria-label="包内网址">{d.urls.map((u) => <li key={u}>{u}</li>)}</ul>
+          {d.status === "rejected" && !d.redispatched && (
+            <div className="sub">采集机只下载下发包内且在本地白名单里的公开网址；白名单外整包拒收。处理：把该网址加入采集机白名单，或在来源列表停用后，重新导出下发包。</div>
+          )}
+          <div className="sub">审计只记批次哈希、网址数与命中类别。</div>
+        </div>
+      )}
+    </Drawer>
   );
 }
 
@@ -312,7 +347,7 @@ export default function KbSources() {
   return (
     <>
       <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
-      <AlarmPanel />
+      <AlarmPanel want={Number(params.get("alarm")) || 0} />
       <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">

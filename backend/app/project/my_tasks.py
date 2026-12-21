@@ -90,6 +90,7 @@ KINDS: dict[str, str] = {
     "kb_tradeoff": "知识取舍",                         # #1128：是否等补齐，给业务负责人、抄送项目经理（app/project/depth.py）
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
+    "kb_pack": "下发包整包拒收",                        # #1907 AC-kact-06：回传含白名单外网址，整包拒收（app/kb/gap_pool.py rejected_open）
     "extraction": "补经验：回答与认可",               # 六期 F2（EX7）卡名与页标题一致；#696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
     "slot_proposal": "新增槽位提议",                    # 六期 B72：零命中聚类（app/kb/demand_discovery.py）
     "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
@@ -133,14 +134,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可", "benchmark": "去认可", "kb_overdue": "去督办",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
-          "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
+          "link_pool": "去处理", "ingest_exception": "去查看", "kb_pack": "看包", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "kb_purchase": "去决定", "material_chase": "去催收"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
-           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
+           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "kb_pack": 5, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "model_down": 5, "model_expired": 2, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
@@ -192,13 +193,13 @@ GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sig
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
             "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "template_layout": "approve", "kb_archive": "approve",
-            "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
+            "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception", "kb_pack": "exception",
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "model_down": "exception", "model_expired": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
             "material_chase": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
-                   "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
+                   "poison", "deid", "kb_alarm", "kb_pack", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
                    "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
@@ -1543,7 +1544,12 @@ def _src_kb_admin(c: Ctx) -> list[Task]:
                           situation="、".join(f"{k} {n}" for k, n in by.most_common())))
     for a in _once(db, "kb_alarm", lambda: list(db.scalars(select(KbAlarm).where(KbAlarm.status == "open")))):
         tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
-                          link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))
+                          link=f"/kb/sources?alarm={a.id}", impact=1.0, created_ts=_ts(a.created_at)))
+    from ..kb import gap_pool                      # #1907 AC-kact-06：整包拒收的下发包，卡点进来直达下发包那一行
+
+    for p in _once(db, "kb_pack", lambda: gap_pool.rejected_open(db)):
+        tasks.append(Task(kind="kb_pack", ref_id=p.id, title=f"下发包 {p.code} 整包拒收 · {p.problems} 处问题",
+                          link=f"/kb/sources?pack={p.code}", impact=1.0, created_ts=_ts(p.returned_at or p.created_at)))
     return tasks
 
 
@@ -1654,7 +1660,7 @@ SOURCES: tuple[Source, ...] = (
     Source("ask_now", _src_ask_now, {"ask_now"}, None),
     Source("intake_fields", _src_intake_fields, {"intake_fields"}, None),
     Source("deid", _src_deid, {"deid"}, None),
-    Source("kb_admin", _src_kb_admin, {"link_pool", "ontology_check", "source_confirm", "kb_archive", "ingest_exception", "kb_alarm"}, lambda c: bool(KNOWLEDGE_ADMIN in c.roles)),
+    Source("kb_admin", _src_kb_admin, {"link_pool", "ontology_check", "source_confirm", "kb_archive", "ingest_exception", "kb_alarm", "kb_pack"}, lambda c: bool(KNOWLEDGE_ADMIN in c.roles)),
     Source("gateway_queue", _src_gateway_queue, {"gateway_queue"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_down", lambda c: _model_down(c.db), {"model_down"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_expired", lambda c: _model_expired(c.db, c.me), {"model_expired"}, None),

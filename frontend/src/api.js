@@ -1060,6 +1060,7 @@ export const api = {
   // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
   kbDispatch: () => download("/api/kb/sources/dispatch"),
   kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）
+  kbPack: (code) => request(`/api/kb/sources/packs/${encodeURIComponent(code)}`),   // #1907 AC-kact-15 下发包详情
   kbReturnUpload: (file) => {
     const fd = new FormData();
     fd.append("file", file);

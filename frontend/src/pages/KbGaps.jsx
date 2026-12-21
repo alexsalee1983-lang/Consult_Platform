@@ -27,7 +27,20 @@ export const GAP_KINDS = [
 ];
 const REVIEW_FIX = new Set(["来源确认", "手动下载"]);
 const FILTERS = [["product", "产品"], ["industry", "行业"], ["region", "地区"]];
-export const GAP_VIEW_KEYS = ["product", "industry", "region", "kind", "scope", "cell"];   // 六期 A200：可存成视图的地址参数
+export const GAP_VIEW_KEYS = ["product", "industry", "region", "kind", "scope", "cell", "q"];   // 六期 A200：可存成视图的地址参数
+
+// #1907 AC-kact-11：缺口清单搜索（?q=，格子、缺什么、补法、谁）与分页（?p=，每页 GAP_PAGE 条），都写进地址、带地址打开即还原
+export const GAP_PAGE = 50;   // 与批量二次确认阈值（BIG_BATCH 50）一致：一页内全选不用二次确认
+export function gapSearch(rows, q) {
+  const t = (q || "").trim().toLowerCase();
+  if (!t) return rows;
+  return rows.filter((r) => [r.cell, r.key, r.fix, r.who, r.layer, ...(r.what || [])].join(" ").toLowerCase().includes(t));
+}
+export function gapPage(rows, p) {
+  const pages = Math.max(1, Math.ceil(rows.length / GAP_PAGE));
+  const page = Math.min(Math.max(1, Number(p) || 1), pages);
+  return { page, pages, rows: rows.slice((page - 1) * GAP_PAGE, page * GAP_PAGE) };
+}
 
 export function canSeeGaps(user) {   // 六期 A189：查 visibility.js 唯一可见性表
   return canSee(user, "gaps");
@@ -509,6 +522,7 @@ export default function KbGaps() {
   const update = useCallback((k, v, push = false) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v); else next.delete(k);
+    if (k !== "p") next.delete("p");               // 换筛选、搜索回到第 1 页
     setParams(next, { replace: !push });
   }, [params, setParams]);
 
@@ -519,7 +533,9 @@ export default function KbGaps() {
   const focus = Number(params.get("gap")) || 0;   // 总成 6.8 A1：准备度卡“去补齐”带 ?gap=编号 只看那一条
   const all = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
   const pending = d && !kind ? d.pending_rows || [] : [];   // AC-gap-04：待认可单列，不算卡在人身上
-  const rows = focus ? [...all, ...pending].filter((r) => r.id === focus) : all;
+  const search = params.get("q") || "";
+  const rows = focus ? [...all, ...pending].filter((r) => r.id === focus) : gapSearch(all, search);
+  const pg = gapPage(rows, params.get("p"));
   const title = focus ? `缺口 #${focus}` : cell ? `${cell.replace(":", " × ")} 未关闭、卡在人身上的 ${rows.length} 个`
     : kind === "rev" ? `知识审批 ${rows.length} 个` : `${mine ? "与我相关、" : ""}卡在人身上的 ${rows.length} 个`;
 
@@ -573,7 +589,20 @@ export default function KbGaps() {
             ) : (
               <>
                 <div className="my8"><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
-                <GapRows rows={rows} admin={isKnowledgeAdmin(user)} onDone={() => setN((x) => x + 1)} />
+                {!focus && (
+                  <div className="row g6 wrap mb8">
+                    <input className="inp sm" type="search" aria-label="搜索缺口" placeholder="搜索格子、缺什么、补法、谁"
+                      value={search} onChange={(e) => update("q", e.target.value)} />
+                  </div>
+                )}
+                <GapRows rows={pg.rows} admin={isKnowledgeAdmin(user)} onDone={() => setN((x) => x + 1)} />
+                {pg.pages > 1 && (
+                  <div className="row g6 mt6" aria-label="分页">
+                    <button type="button" className="u-btn sm" disabled={pg.page <= 1} onClick={() => update("p", String(pg.page - 1), true)}>上一页</button>
+                    <span className="sub">第 {pg.page} / {pg.pages} 页 · 共 {rows.length} 个</span>
+                    <button type="button" className="u-btn sm" disabled={pg.page >= pg.pages} onClick={() => update("p", String(pg.page + 1), true)}>下一页</button>
+                  </div>
+                )}
                 {!focus && pending.length > 0 && (
                   <>
                     <div className="my8"><b>待认可（后补清单，不阻塞）{pending.length} 个</b> <span className="sub">— 已发布、计勉强，不挡写稿；专家认可后转可写，不算卡在人身上</span></div>
