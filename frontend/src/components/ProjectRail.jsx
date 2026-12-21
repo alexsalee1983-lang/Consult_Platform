@@ -26,7 +26,7 @@ export default function ProjectRail({ code }) {
   const { pathname } = useLocation();
   // issue 1462：在驾驶舱首页时先发首屏聚合（排在下面各取数之前），项目、全景、主计划等随后的取数都共用它
   const atHome = pathname.replace(/\/$/, "") === `/project/${encodeURIComponent(code)}`;
-  useEffect(() => { if (atHome) api.cockpit(code); }, [code, atHome]);
+  useEffect(() => { if (atHome) Promise.resolve(api.cockpit(code)).catch(() => {}); }, [code, atHome]);   // 可忽略：只预取，失败（含 404）由各取数自己处理，这里不留未处理拒绝（issue 1952）
   const { p, pano, items, tasks } = useCockpit(code, pathname);   // 取数失败时灯与计数只是不亮：具体的“没取到，重试”由各页卡片显示（六期 A157）； 换页或办完待办时刷新灯与待办数（五期 A75 与各页同源）
   const depth = p?.depth;
   const here = locate(pathname, depth);

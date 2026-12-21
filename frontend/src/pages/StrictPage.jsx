@@ -3,19 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { LoadFail, Loading } from "../components/common.jsx";
+import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import { NO_BACKFLOW, retentionNote, STEP_STATE, strictSteps } from "../strictSteps.js";
 
 export function StrictPage({ code }) {
   const [d, setD] = useState(null);
-  const [fail, setFail] = useState(false);
+  const [fail, setFail] = useState(null);
   const load = useCallback(() => {
-    setFail(false);
+    setFail(null);
     Promise.all([api.project(code), api.consents(code), api.summaryCards(code)])
       .then(([p, consents, cards]) => setD({ p, consents, cards }))
-      .catch(() => setFail(true));
+      .catch((e) => setFail(e || true));
   }, [code]);
   useEffect(() => { load(); }, [load]);
+  if (fail?.status === 404) return <ProjectLoading code={code} error={fail} />;   // issue 1952：非成员与其他项目页同一个 404 出口
   if (fail) return <LoadFail what="严格保护" onRetry={load} />;
   if (!d) return <Loading />;
   const { p, consents, cards } = d;

@@ -34,17 +34,14 @@ const GONE = '[aria-label="项目不存在"]';
 const GONE_TEXT = "项目不存在或你不是成员 · 回我的项目";
 const settled = (c) => vi.waitFor(() => expect(c.querySelector(GONE)).not.toBeNull(), { timeout: 4000, interval: 20 });
 
-// 对账发现的不一致（issue 1952）：修好后这里的 test.fails 会变红，提醒把该段从清单删掉
-const KNOWN_GAPS = ["n1-mat", "n3-slides", "n4-slides", "n5-slides", "strict"];
 // 旧调研地址只做兼容跳转（落到现场调研，已在下面覆盖），不单列
 const SEGS = ["", "deliverables", ...STEP_SEGS.filter((s) => !LEGACY_SEGS.includes(s))];
 
 test("对账清单覆盖驾驶舱、交付件入口、交付管理四页签、交付设置、严格保护与工序页", () => {
   for (const s of ["", "deliverables", "docs", "plan", "change", "exc", "settings", "strict", "p0-facts", "n2-run", "n5-close"]) expect(SEGS).toContain(s);
-  expect(KNOWN_GAPS.every((s) => SEGS.includes(s))).toBe(true);
 });
 
-test.each(SEGS.filter((s) => !KNOWN_GAPS.includes(s)))("非成员打开项目页 /%s：统一 404 出口，左栏不出项目栏", async (seg) => {
+test.each(SEGS)("非成员打开项目页 /%s：统一 404 出口，左栏不出项目栏", async (seg) => {
   const c = await open(seg);
   await settled(c);
   const box = c.querySelector(GONE);
@@ -55,6 +52,3 @@ test.each(SEGS.filter((s) => !KNOWN_GAPS.includes(s)))("非成员打开项目页
   expect(c.querySelectorAll(GONE)).toHaveLength(1);
 });
 
-test.fails.each(KNOWN_GAPS)("issue 1952 待修：/%s 未走统一 404 出口", async (seg) => {
-  await settled(await open(seg));
-});
