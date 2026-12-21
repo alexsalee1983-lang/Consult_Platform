@@ -46,6 +46,7 @@ log = logging.getLogger(__name__)
 
 ACTION = "kb.ingest_batch"
 WITHDRAW = "kb.ingest_withdraw"
+RESOLVE = "kb.ingest_exception"   # AC-kact-16：例外清单逐条补来源 / 撤回 / 放行
 JOB = "kb.ingest_run"
 PREFIX = "G-"
 ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
@@ -320,6 +321,73 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
         out.append({"kind": "batch_rejected", "label": EXCEPTION_KINDS["batch_rejected"],
                     "batch": str(_detail(a).get("batch", "")), "at": a.at.isoformat() if a.at else ""})
     return out + error_batches(db)
+
+
+RESOLVE_DECISIONS = {"source": "补来源", "withdraw": "撤回", "release": "放行"}
+
+
+class ResolveError(ValueError):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def exception_kind(db: Session, v: KbVersion) -> str:
+    """这个版本在例外清单里的类别（与 exceptions 同口径）；不在清单里返回空串。"""
+    from . import agent_sample
+
+    if v.item.retired or not (v.item.import_key or "").startswith("src-"):
+        return ""
+    if v.status == "in_review":
+        if v.candidate_result in (ROLLED_BACK, WITHDRAWN, "returned"):
+            return ROLLED_BACK if v.candidate_result == ROLLED_BACK else WITHDRAWN
+        verified = db.scalar(select(KbReview.id).where(KbReview.version_id == v.id,
+                                                       KbReview.reviewer == autopublish.PLATFORM).limit(1))
+        return "" if verified else "verify_failed"
+    if v.status == "published" and v.sample_state == "pending" and db.scalar(
+            select(KbReview.id).where(KbReview.version_id == v.id, KbReview.review_role == agent_sample.ROLE,
+                                      KbReview.decision == "flag").limit(1)):
+        return "unsure"
+    return ""
+
+
+def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = "", ref_code: str = "") -> str:
+    """AC-kact-16：知识管理员逐条处理一个版本例外。补来源（写来源说明与文号后发布，只限待审的版本）/ 撤回（退出知识库）/
+    放行（待审的直接发布；Agent 拿不准的判抽检通过）。审计只记决定、类别、条目编号与版本，不记补的来源原文。返回处理后的状态。"""
+    from .review import publish as rv_publish
+
+    kind = exception_kind(db, v)
+    if not kind:
+        raise ResolveError(404, "这个版本不在例外清单里")
+    if decision not in RESOLVE_DECISIONS:
+        raise ResolveError(422, "decision 只能是 source / withdraw / release")
+    pending = v.status == "in_review"
+    if decision == "source":
+        if not pending:
+            raise ResolveError(422, "只有待审的版本可以补来源")
+        if not source.strip():
+            raise ResolveError(422, "补来源要写来源说明")
+        v.source_detail = source.strip()[:300]
+        if ref_code.strip():
+            v.ref_code = ref_code.strip()[:100]
+    if decision == "withdraw":
+        if not pending:
+            withdraw(db, v, actor, WITHDRAWN)
+        db.execute(delete(KbChunk).where(KbChunk.version_id == v.id))
+        v.status = "rejected"
+    elif pending:
+        db.add(KbReview(version_id=v.id, reviewer=actor, review_role="admin", decision="approve",
+                        comment="例外清单" + RESOLVE_DECISIONS[decision]))
+        db.commit()
+        rv_publish(db, v)
+    else:
+        db.add(KbReview(version_id=v.id, reviewer=actor, review_role="sample", decision="approve",
+                        comment="例外清单放行"))
+        v.sample_state = "passed"
+    db.commit()
+    audit.record(db, actor=actor, action=RESOLVE, result="allowed", decision=decision, kind=kind,
+                 doc_id=v.item.doc_id, version=v.version, batch=v.batch_key)
+    return v.status
 
 
 def error_batches(db: Session) -> list[dict]:
