@@ -86,9 +86,12 @@ class RestoreIn(BaseModel):
 
 class MarkIn(BaseModel):
     kind: Literal["card", "obs"]
-    checkpoint: str = Field(max_length=64)
+    checkpoint: str = Field(default="", max_length=64)
     result: str = Field(default="", max_length=16)
     label: str = Field(default="", max_length=64)
+    temp: bool = False          # #1867：会上临时加卡
+    new_find: bool = False      # 临时卡不挂检查点时标“新发现”
+    item_id: int | None = None  # 按卡编号标结果（新发现没有检查点）
 
 
 class ReceivableIn(BaseModel):
@@ -234,7 +237,8 @@ def note_restore(code: str, mid: int, iid: int, body: RestoreIn, user: User = De
 @router.post(P + "/sessions/{mid}/marks")
 def marks(code: str, mid: int, body: MarkIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p = project_for_member(db, code, user)
-    return svc.item_out(svc.mark(db, user, p, svc.get_session(db, p, mid), body.kind, body.checkpoint, body.result, body.label))
+    return svc.item_out(svc.mark(db, user, p, svc.get_session(db, p, mid), body.kind, body.checkpoint, body.result, body.label,
+                                 temp=body.temp, new_find=body.new_find, item_id=body.item_id))
 
 
 @router.get(P + "/sessions/{mid}/wrap")

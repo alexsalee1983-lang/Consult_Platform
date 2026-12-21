@@ -17,7 +17,7 @@ import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
 import { SampleEntry } from "./SampleView.jsx";
 import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
 import { CARD_KEYS, CELL_LOOK, KIND_BADGE, NOTE_TAGS, ROW_TONE, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
-  hotkeyTag, pointSessionHref, SAMPLE_MATRIX, segmentsOf } from "../research.js";
+  hotkeyTag, inputKey, pointSessionHref, recKey, SAMPLE_MATRIX, segmentsOf } from "../research.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -310,25 +310,35 @@ function Pre({ code, s, onSubmitted }) {
   );
 }
 
-function NoteBox({ code, s, checkpoints, onAdded }) {
+// issue 1867（F.5）：T 转交其他部门 = 切到“待追问·转其他部门”并聚焦部门框；输入框内 Alt+1～5 改标签、Alt+C 改挂点
+function NoteBox({ code, s, card, checkpoints, onAdded }) {
   const [tag, setTag] = useState("fact"), [text, setText] = useState(""), [msg, setMsg] = useState("");
-  const box = useRef(null);
+  const [dept, setDept] = useState(""), [cp, setCp] = useState(""), [cpOpen, setCpOpen] = useState(false);
+  const box = useRef(null), deptBox = useRef(null);
   useEffect(() => {
     const k = (e) => {
-      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key === "t" || e.key === "T") { e.preventDefault(); setTag("ask"); setTimeout(() => deptBox.current?.focus(), 0); return; }
       const t = hotkeyTag(e.key);
       if (t) { e.preventDefault(); setTag(t); box.current?.focus(); }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
-  const card = s.items.find((i) => i.kind === "card" && !i.key);
   const save = async () => {
     const v = text.trim();
     if (!v) return;
     setMsg("");
-    const body = { tag, text: tag === "lead" ? "" : v, card_id: card?.id ?? null, ...(tag === "lead" ? { lead_name: v } : {}) };
-    try { await api.research.note(code, s.id, body); setText(""); onAdded(); } catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
+    const body = { tag, text: tag === "lead" ? "" : v, card_id: card?.id ?? null, ...(tag === "lead" ? { lead_name: v } : {}),
+      ...(cp ? { checkpoint: cp } : {}), ...(tag === "ask" && dept.trim() ? { to_dept: dept.trim() } : {}) };
+    try { await api.research.note(code, s.id, body); setText(""); setCp(""); onAdded(); } catch (e) { setMsg(`没保存上 · ${e.message || "请重试"}`); }
+  };
+  const onKey = (e) => {
+    const a = inputKey(e);
+    if (a?.tag) { e.preventDefault(); setTag(a.tag); return; }
+    if (a?.anchor) { e.preventDefault(); if (checkpoints.length) setCpOpen(true); return; }
+    if (e.key === "Escape") { e.currentTarget.blur(); return; }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(); }
   };
   return (
     <section aria-label="速记">
@@ -340,10 +350,22 @@ function NoteBox({ code, s, checkpoints, onAdded }) {
       <div className="row mt8">
         <input ref={box} aria-label="速记" maxLength={tag === "lead" ? 120 : 500} value={text}
           placeholder={tag === "lead" ? "只记文件名，不记内容" : "写一句，Enter 保存；Agent 自动挂检查点"}
-          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(); } }} />
+          onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
         <button type="button" className="u-btn sm" onClick={save}>记</button>
-        {checkpoints.length > 0 && <span className="sub">当前题卡 {card?.checkpoint || "—"}</span>}
+        {cpOpen
+          ? <select aria-label="本条挂检查点" autoFocus value={cp} onBlur={() => setCpOpen(false)}
+            onChange={(e) => { setCp(e.target.value); setCpOpen(false); box.current?.focus(); }}>
+            <option value="">（Agent 自动挂）</option>
+            {checkpoints.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          : cp ? <span className="sub">本条挂 {cp}</span> : null}
+        {checkpoints.length > 0 && <span className="sub">当前题卡 {card?.checkpoint || card?.label || "—"}</span>}
       </div>
+      {tag === "ask" && (
+        <div className="row mt6">
+          <input ref={deptBox} aria-label="转交部门" maxLength={64} value={dept} placeholder="转交哪个部门（留空 = 本部门追问）"
+            onChange={(e) => setDept(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); box.current?.focus(); } }} />
+        </div>)}
       {msg && <div className="sub" role="alert">{msg}</div>}
     </section>
   );
@@ -367,6 +389,40 @@ function AnchorChip({ code, s, item, checkpoints, onChange, locked }) {
     <button type="button" className="btn-plain" disabled={locked} title={locked ? "已收尾" : "Agent 挂的检查点，点击改"} onClick={() => setOpen(true)}>
       <StatusChip tone={tone}>{label}{by ? ` · ${by}` : ""}</StatusChip>
     </button>
+  );
+}
+
+// issue 1867（5.13.3“+ 临时加卡”、F.5 键 A）：会上临时加卡，须挂检查点或标“新发现”；卡标“临时”，收尾时一并锁定。
+// 严格保护项目不收卡片文字：只挂检查点或标新发现（标题由后端给占位）。
+function AddCard({ code, s, checkpoints, strict, onAdded, onClose }) {
+  const used = new Set(s.items.filter((i) => i.kind === "card").map((i) => i.checkpoint));
+  const free = checkpoints.filter((c) => !used.has(c));
+  const [cp, setCp] = useState(free.length ? "" : "new"), [label, setLabel] = useState(""), [msg, setMsg] = useState("");
+  const isNew = cp === "new";
+  const add = async () => {
+    if (!cp) { setMsg("先挂检查点，或标“新发现”"); return; }
+    if (isNew && !strict && !label.trim()) { setMsg("新发现要写一句标题"); return; }
+    setMsg("");
+    const body = { kind: "card", temp: true, ...(isNew ? { new_find: true } : { checkpoint: cp }), ...(strict ? {} : { label: label.trim() }) };
+    try { const r = await api.research.mark(code, s.id, body); onAdded(r?.id); } catch (e) { setMsg(`没加上 · ${e.message || "请重试"}`); }
+  };
+  const esc = (e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } else if (e.key === "Enter") { e.preventDefault(); add(); } };
+  return (
+    <section className="pnl pad mt8" aria-label="临时加卡">
+      <div className="row g8">
+        <select aria-label="临时卡挂点" autoFocus value={cp} onChange={(e) => setCp(e.target.value)} onKeyDown={esc}>
+          <option value="">选检查点…</option>
+          {free.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="new">新发现（不挂检查点）</option>
+        </select>
+        {!strict && <input aria-label="临时卡标题" maxLength={64} value={label} placeholder={isNew ? "一句话写新发现" : "题卡标题（可空，默认检查点）"}
+          onChange={(e) => setLabel(e.target.value)} onKeyDown={esc} />}
+        <button type="button" className="u-btn pri sm" onClick={add}>加卡</button>
+        <button type="button" className="u-btn sm" onClick={onClose}>取消</button>
+      </div>
+      {strict && <div className="sub mt6">严格保护项目不记卡片文字，只挂检查点或标新发现。</div>}
+      {msg && <div className="sub" role="alert">{msg}</div>}
+    </section>
   );
 }
 
@@ -420,6 +476,7 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
   const [seg, setSeg] = useState("");
   const [wrap, setWrap] = useState(false);
   const [hints, setHints] = useState(true);
+  const [curId, setCurId] = useState(null), [adding, setAdding] = useState(false);
   usePrintPart("dept", s?.dept || "");   // issue 1785（F.8）：打印页眉印本场部门
   const user = useAuth()?.user;
   // 总成附录 F.6（issue 1732）：本人是进行中场次的主问或记录人时通知自动勿扰
@@ -435,6 +492,18 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
   const step = async (k) => { try { await api.research.step(code, s.id, k); reload(); } catch { reload(); } };
   const live = s.status === "live" || s.status === "wrap_pending";
   const notes = s.items.filter((i) => i.kind === "note"), cards = s.items.filter((i) => i.kind === "card");
+  const card = cards.find((c) => c.id === curId) || cards.find((c) => !c.key) || cards[0] || null;
+  const markCard = async (c, k) => {
+    const body = c.temp || c.new_find ? { kind: "card", item_id: c.id, result: k } : { kind: "card", checkpoint: c.checkpoint, result: k, label: c.label };
+    try { await api.research.mark(code, s.id, body); } finally { load(); }
+  };
+  const onRec = (a) => {
+    if (a.mark && card) markCard(card, a.mark);
+    else if (a.move && cards.length) {
+      const i = Math.max(0, cards.indexOf(card));
+      setCurId(cards[Math.min(cards.length - 1, Math.max(0, i + a.move))].id);
+    } else if (a.add && s.kind === "interview") setAdding(true);
+  };
   return (
     <section className="pnl pad" aria-label={`场次 ${s.seq}`}>
       <div className="row">
@@ -460,15 +529,23 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
           {cards.length > 0 ? (
             <section aria-label="题卡">
               <ul className="lst">{cards.map((c) => (
-                <li key={c.id} className="row"><span>{c.label || c.checkpoint}</span>
+                <li key={c.id} className="row" aria-current={c === card ? "true" : undefined}>
+                  <button type="button" className="btn-plain" title="设为当前题卡（W / S 切换）" onClick={() => setCurId(c.id)}>
+                    {c === card ? <b>{c.label || c.checkpoint}</b> : (c.label || c.checkpoint)}</button>
+                  {c.temp && <StatusChip tone="warn">临时</StatusChip>}
+                  {c.new_find && <StatusChip tone="info">新发现</StatusChip>}
                   {CARD_KEYS.map(([k, n]) => <button key={k} type="button" className={"u-btn sm" + (c.key === k ? " pri" : "")} disabled={!live} aria-pressed={c.key === k}
-                    onClick={async () => { try { await api.research.mark(code, s.id, { kind: "card", checkpoint: c.checkpoint, result: k, label: c.label }); } finally { load(); } }}>{n}</button>)}
+                    onClick={() => markCard(c, k)}>{n}</button>)}
                 </li>))}</ul>
             </section>) : <div className="sub">本场没有题卡。</div>}
+          {live && s.kind === "interview" && (adding
+            ? <AddCard code={code} s={s} checkpoints={checkpoints} strict={tier === "strict"} onClose={() => setAdding(false)}
+              onAdded={(id) => { setAdding(false); if (id) setCurId(id); load(); }} />
+            : <button type="button" className="u-btn sm mt8" title="A" onClick={() => setAdding(true)}>+ 临时加卡</button>)}
           </div>
           <div className="rec3-c">
           {s.kind === "interview" && s.status === "live" && <CoFillEntry code={code} session={s} live onSubmitted={reload} />}
-          {s.kind === "interview" && live && <NoteBox code={code} s={s} checkpoints={checkpoints} onAdded={load} />}
+          {s.kind === "interview" && live && <NoteBox code={code} s={s} card={card} checkpoints={checkpoints} onAdded={load} />}
           {notes.length > 0 && (
             <ul className="lst mt8" aria-label="速记列表">{notes.map((n) => (
               <li key={n.id} className="row" data-note={n.seq}>
@@ -484,6 +561,7 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
         </>
       )}
       <WrapHotkey on={live} onWrap={() => setWrap(true)} />
+      <RecHotkeys on={live && cur === "in" && !adding} onKey={onRec} />
     </section>
   );
 }
@@ -507,6 +585,23 @@ function AgentHints({ open, onToggle, strict, live }) {
       {open && <div className="sub mt8" role="status">{state}</div>}
     </aside>
   );
+}
+
+// issue 1867（F.5）：记录台键位，只在本场进行中、焦点不在输入框时生效；收尾后（!live）整组卸载即锁定
+function RecHotkeys({ on, onKey }) {
+  const ref = useRef(onKey);
+  ref.current = onKey;
+  useEffect(() => {
+    if (!on) return undefined;
+    const k = (e) => {
+      if (typing(e.target) || document.querySelector(".cf-layer")) return;
+      const a = recKey(e);
+      if (a && !a.transfer) { e.preventDefault(); ref.current(a); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [on]);
+  return null;
 }
 
 function WrapHotkey({ on, onWrap }) {

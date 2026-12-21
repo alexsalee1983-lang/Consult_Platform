@@ -166,7 +166,7 @@ test("AC-p59-onsite-07 / 自检 8、10：访谈会上五个访谈标签，分段
 test("题卡四键：证实 / 推翻 / 部分 / 需补证", async () => {
   await render(<SessionsTab code="BANK-A" />);
   const card = el.querySelector('[aria-label="题卡"]');
-  expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["证实", "推翻", "部分", "需补证"]);
+  expect([...card.querySelectorAll("button.u-btn")].map((b) => b.textContent)).toEqual(["证实", "推翻", "部分", "需补证"]);
   await act(async () => { btn("需补证", card).click(); });
   expect(calls).toContainEqual(["mark", { kind: "card", checkpoint: "ORG.01", result: "need_evidence", label: "漏洞扫描频率" }]);
 });
@@ -435,4 +435,96 @@ test("AC-p59-onsite-ov-06：标准深度项目总览没有“技术验证”列�
   for (const r of mx.rows) r.cells.push({ source: "tech", state: "none", state_name: "", pending: false, manual: false });
   await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
   expect(heads()).toContain("技术验证");
+});
+
+// ---- issue 1867：总成 5.13.3“+ 临时加卡”与附录 F.5 记录台键位 ----
+const CARD2 = { id: 21, kind: "card", seq: 4, key: "", name: "", label: "备份恢复演练", checkpoint: "RSK.01", rev: 0, locked: false };
+const TEMP = { id: 22, kind: "card", seq: 5, key: "", name: "", label: "机房门禁共用", checkpoint: "", rev: 0, locked: false, temp: true, new_find: true };
+const pick = async (sel, v) => { await act(async () => { sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true })); }); };
+
+test("issue 1867：不在输入框按 A 弹出临时加卡；须挂检查点或标新发现，提交带 temp", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  await key("a");
+  const f = el.querySelector('[aria-label="临时加卡"]');
+  expect(f).toBeTruthy();
+  const sel = f.querySelector('select[aria-label="临时卡挂点"]');
+  expect([...sel.options].map((o) => o.value)).toEqual(["", "ORG.02", "RSK.01", "new"]);   // 本场已有卡的 ORG.01 不再给
+  await act(async () => { btn("加卡", f).click(); });
+  expect(f.querySelector('[role="alert"]').textContent).toContain("先挂检查点");
+  await pick(sel, "new");
+  await act(async () => { btn("加卡", f).click(); });
+  expect(f.querySelector('[role="alert"]').textContent).toContain("新发现要写一句标题");
+  await type(f.querySelector('input[aria-label="临时卡标题"]'), "机房门禁共用");
+  await act(async () => { btn("加卡", f).click(); });
+  expect(calls).toContainEqual(["mark", { kind: "card", temp: true, new_find: true, label: "机房门禁共用" }]);
+  expect(el.querySelector('[aria-label="临时加卡"]')).toBeNull();
+  await act(async () => { btn("+ 临时加卡").click(); });
+  await pick(el.querySelector('select[aria-label="临时卡挂点"]'), "RSK.01");
+  await act(async () => { btn("加卡", el.querySelector('[aria-label="临时加卡"]')).click(); });
+  expect(calls).toContainEqual(["mark", { kind: "card", temp: true, checkpoint: "RSK.01", label: "" }]);
+});
+
+test("issue 1867（F.5）：W / S、↑ / ↓ 切卡，Shift+1～4 标当前题卡；临时卡标“临时”，按卡编号标", async () => {
+  sess.items = [...sess.items, CARD2, TEMP];
+  await render(<SessionsTab code="BANK-A" />);
+  const cards = el.querySelector('[aria-label="题卡"]');
+  expect(cards.querySelector('[aria-current="true"]').textContent).toContain("漏洞扫描频率");
+  expect(cards.textContent).toContain("临时");
+  expect(cards.textContent).toContain("新发现");
+  await key("s");
+  expect(cards.querySelector('[aria-current="true"]').textContent).toContain("备份恢复演练");
+  await key("!", { shiftKey: true, code: "Digit1" });
+  expect(calls).toContainEqual(["mark", { kind: "card", checkpoint: "RSK.01", result: "confirmed", label: "备份恢复演练" }]);
+  await key("ArrowDown");
+  await key("$", { shiftKey: true, code: "Digit4" });
+  expect(calls).toContainEqual(["mark", { kind: "card", item_id: 22, result: "need_evidence" }]);
+  await key("w"); await key("ArrowUp"); await key("ArrowUp");
+  expect(cards.querySelector('[aria-current="true"]').textContent).toContain("漏洞扫描频率");
+  await key("@", { shiftKey: true, code: "Digit2" });
+  expect(calls).toContainEqual(["mark", { kind: "card", checkpoint: "ORG.01", result: "refuted", label: "漏洞扫描频率" }]);
+  expect(el.querySelector('[role="radio"][aria-checked="true"]').textContent).toContain("现状事实");   // Shift+数字不改速记标签
+});
+
+test("issue 1867（F.5）：输入框内不触发记录台键；Alt+1～5 改标签，Alt+C 改挂点；T 转交其他部门", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  const box = el.querySelector('input[aria-label="速记"]');
+  const inKey = async (k, o = {}) => { await act(async () => { box.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...o })); }); };
+  await inKey("a"); await inKey("s"); await inKey("!", { shiftKey: true, code: "Digit1" });
+  expect(el.querySelector('[aria-label="临时加卡"]')).toBeNull();
+  expect(calls.filter((c) => c[0] === "mark")).toEqual([]);
+  await inKey("3", { altKey: true, code: "Digit3" });
+  expect(el.querySelector('[role="radio"][aria-checked="true"]').textContent).toContain("疑似差距");
+  await inKey("c", { altKey: true, code: "KeyC" });
+  await pick(el.querySelector('select[aria-label="本条挂检查点"]'), "RSK.01");
+  await type(box, "补丁靠人工");
+  await inKey("Enter");
+  expect(calls).toContainEqual(["note", { tag: "gap", text: "补丁靠人工", card_id: 11, checkpoint: "RSK.01" }]);
+  box.blur();
+  await key("t");
+  expect(el.querySelector('[role="radio"][aria-checked="true"]').textContent).toContain("待追问");
+  await new Promise((r) => setTimeout(r, 0));
+  const dept = el.querySelector('input[aria-label="转交部门"]');
+  expect(document.activeElement).toBe(dept);
+  await type(dept, "运营管理部");
+  await type(box, "告警分级由谁定");
+  await inKey("Enter");
+  expect(calls).toContainEqual(["note", { tag: "ask", text: "告警分级由谁定", card_id: 11, to_dept: "运营管理部" }]);
+});
+
+test("issue 1867：收尾后键位锁定、没有临时加卡；严格保护项目加卡不收标题文字", async () => {
+  sess = { ...sess, status: "points_pending", status_name: "要点待确认", items: sess.items.map((i) => ({ ...i, locked: true })) };
+  await render(<SessionsTab code="BANK-A" />);
+  expect(btn("+ 临时加卡")).toBeFalsy();
+  await key("a"); await key("!", { shiftKey: true, code: "Digit1" });
+  expect(el.querySelector('[aria-label="临时加卡"]')).toBeNull();
+  expect(calls.filter((c) => c[0] === "mark")).toEqual([]);
+  act(() => root.unmount()); el.remove(); root = undefined; fresh();
+  await render(<SessionsTab code="BANK-A" tier="strict" />);
+  await key("A");
+  const f = el.querySelector('[aria-label="临时加卡"]');
+  expect(f.querySelector('input[aria-label="临时卡标题"]')).toBeNull();
+  expect(f.textContent).toContain("严格保护项目不记卡片文字");
+  await pick(f.querySelector("select"), "new");
+  await act(async () => { btn("加卡", f).click(); });
+  expect(calls).toContainEqual(["mark", { kind: "card", temp: true, new_find: true }]);
 });

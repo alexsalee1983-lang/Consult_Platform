@@ -28,8 +28,11 @@ export default function KbProduct({ code }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("scope");
-  useEffect(() => { setData(null); api.kbProduct(code).then(setData).catch(setError); }, [code]);
-  if (!data) return <Loading error={error} />;
+  const [reload, setReload] = useState(0);   // #1869 AC-kprod-03：主接口出错可重试
+  useEffect(() => { setData(null); setError(null); api.kbProduct(code).then(setData).catch(setError); }, [code, reload]);
+  // 没有这个产品（404）不给重试，直接说明；其他错误给“产品页：这部分没取到 · 重试”
+  if (!data && error?.status === 404) return <EmptyState title="没有这个产品">{error.message || "产品目录里没有这个产品代号。"}</EmptyState>;
+  if (!data) return <Loading error={error} what="产品页" onRetry={error ? () => setReload((n) => n + 1) : undefined} />;
   const { coverage: cov, baseline: b } = data;
   const rows = data.tabs[tab];
   const cols = COLS[tab];
