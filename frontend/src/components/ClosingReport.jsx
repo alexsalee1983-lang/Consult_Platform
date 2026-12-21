@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
 import { AgentButton } from "./ModelDown.jsx";
+import { useDraftBasis } from "./draftBasis.js";
 
 // 六期 #1149 D14：结项汇报起草（后端 A118 closing-report 三个接口的前端）。挂在结项汇报交付件页。
 // 汇报对象（启动会回流候选）+ 时长 + 回避话题 → Agent 起草结论与预判问答（经网关，不落库）→ 人核改 → 写入四章；
@@ -17,6 +18,7 @@ export default function ClosingReport({ code, strict, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const basis = useDraftBasis(code, "D8");   // issue 1898：依据齐前置
 
   useEffect(() => {
     if (strict) return undefined;
@@ -69,7 +71,7 @@ export default function ClosingReport({ code, strict, onChanged }) {
         </label>
       </div>
       <div className="row">
-        <AgentButton className="u-btn sm" disabled={busy || !v || (!v.counts.gap && !v.counts.plan)} onClick={draft}>{dr ? "重新起草" : "起草结论与预判问答"}</AgentButton>
+        <AgentButton className="u-btn sm" disabled={busy || !v || (!v.counts.gap && !v.counts.plan)} basis={basis} onClick={draft}>{dr ? "重新起草" : "起草结论与预判问答"}</AgentButton>
         <span className="sub">结论先行；要点只取客户确认版，用语只用差距分析、符合性初判、整改建议。</span>
       </div>
       {dr && (
