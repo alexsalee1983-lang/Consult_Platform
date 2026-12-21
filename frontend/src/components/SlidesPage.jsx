@@ -11,7 +11,9 @@ import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
-import { AgentButton } from "./ModelDown.jsx";
+import { AgentButton, useDraftBasis } from "./ModelDown.jsx";
+// issue 1898：预判问答按所属交付件判依据齐（启动会材料 / 中期汇报取差距报告 / 方案评审取目标方案 / 结项汇报）
+const QA_DELIV = { kickoff: "D1", midterm: "D4", review: "D5", closing: "D8" };
 import { delivTo } from "../cockpit/navTree.js";
 import Workbench from "./Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
@@ -275,6 +277,7 @@ export function SlidesQa({ code, stage, title, card: cardId = null }) {
   const [note, setNote] = useState("");
   const [all, setAll] = useState(false);
   const card = useCard(code, cardId);
+  const basis = useDraftBasis(code, QA_DELIV[stage]);
   const hit = qa && card ? qaForCard(qa, card) : null;
   const draft = async () => {
     setBusy(true);
@@ -288,7 +291,7 @@ export function SlidesQa({ code, stage, title, card: cardId = null }) {
   return (
     <section className="pnl pad" aria-label={`${title} · 预判问答`}>
       <div className="sub">按事实和口径敏感点起草，你改后会前自用；问答不进客户材料。</div>
-      <AgentButton className="u-btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</AgentButton>
+      <AgentButton className="u-btn" disabled={busy} basis={basis} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</AgentButton>
       {note && <div className="sub" role="status">{note}</div>}
       {hit && (
         <div className="row g8" aria-label="本卡筛选">
@@ -331,6 +334,7 @@ function ClosingDraft({ code, busy, run, tab }) {
   const [minutes, setMinutes] = useState(30);
   const [avoid, setAvoid] = useState("");
   const [d, setD] = useState(null);
+  const basis = useDraftBasis(code, "D8");
   useEffect(() => {
     api.closingReport(code).then((x) => {
       setV(x);
@@ -369,7 +373,7 @@ function ClosingDraft({ code, busy, run, tab }) {
         <label>回避话题 <input placeholder="用顿号分隔，不进材料" value={avoid} onChange={(e) => setAvoid(e.target.value)} /></label>
       </div>
       {none ? <EmptyState title="还没有可取的要点">差距分析报告客户确认版签字或方案定稿签字后再起草。</EmptyState> : (
-        <AgentButton className="u-btn" disabled={busy} onClick={draft}>{d ? "重新起草" : "Agent 起草结论与预判问答"}</AgentButton>
+        <AgentButton className="u-btn" disabled={busy} basis={basis} onClick={draft}>{d ? "重新起草" : "Agent 起草结论与预判问答"}</AgentButton>
       )}
       {d && (
         <div className="desk mt8" aria-label="草稿">
