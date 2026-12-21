@@ -105,8 +105,7 @@ test("AC-docs-06 动作“打开”：交付件总表每行名链到该交付件
   expect(new Set(links.map((a) => a.getAttribute("href"))).size).toBe(3);
 });
 
-// AC-docs-07 补签：交付件总表尚无“补签”动作，待 issue 1880 实现后补成正式测试。
-test.todo("AC-docs-07 动作“补签”：签署人见“补签”并打开签署弹框；非签署人、未签或无“需更新”的行不出按钮（issue 1880）");
+// AC-docs-07 补签：issue 1880 已实现，正式测试在 components/docsResign1880.test.jsx。
 
 test("AC-docs-16 一致性：交付件总表与驾驶舱 ⑦ 交付件状态名称、数量、去向一致（同读项目交付件，2.12 ③）", async () => {
   stub.project = async () => PROJECT;
