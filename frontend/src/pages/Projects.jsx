@@ -19,10 +19,11 @@ const LIGHT_CLS = { ok: "l-ok", y: "l-y", r: "l-r", g: "l-g" };
 const md = (d) => (d ? d.slice(5) : "");
 // 总成附录 C“我的项目 · 筛选写地址”：代号 / 名称、保护档、阶段三项筛选都在地址上，可存视图、可复制链接
 const FILTER_KEYS = ["q", "tier", "phase"];
-function pick(projects, params) {
+function pick(projects, params, phases) {
   const q = (params.get("q") || "").trim().toLowerCase();
   const tier = params.get("tier") || "";
-  const phase = params.get("phase") || "";
+  const ph = params.get("phase") || "";
+  const phase = phases.includes(ph) ? ph : "";   // 地址里不在选项内的阶段值忽略（issue 1906）
   return projects.filter((p) => (!q || `${p.code} ${p.service || ""}`.toLowerCase().includes(q))
     && (!tier || p.tier === tier) && (!phase || p.phase_name === phase));
 }
@@ -98,8 +99,8 @@ function ProjectList() {
 
   if (!projects) return <Loading error={error} />;
   const lead = hasRole(user, "project_lead");
-  const shown = pick(projects, params);
   const phases = [...new Set(projects.map((p) => p.phase_name).filter(Boolean))];
+  const shown = pick(projects, params, phases);
   const setF = (k, v) => {   // 筛选改地址用 replace，不堆历史（A187 约定）
     const next = new URLSearchParams(params);
     if (v) next.set(k, v); else next.delete(k);
@@ -117,14 +118,14 @@ function ProjectList() {
       </PageHeader>
       <div className="col g12 mw0">
         {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
-        {projects.length > 1 && (
+        {(projects.length > 1 || FILTER_KEYS.some((k) => params.get(k))) && (
           <ListBar page="projects" keys={FILTER_KEYS}>
             <input className="inp sm" aria-label="按代号或名称筛" placeholder="代号或名称" value={params.get("q") || ""} onChange={(e) => setF("q", e.target.value)} />
             <select className="sm" aria-label="保护档" value={params.get("tier") || ""} onChange={(e) => setF("tier", e.target.value)}>
               <option value="">全部保护档</option>
               {Object.entries(TIER).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
             </select>
-            <select className="sm" aria-label="阶段" value={params.get("phase") || ""} onChange={(e) => setF("phase", e.target.value)}>
+            <select className="sm" aria-label="阶段" value={phases.includes(params.get("phase")) ? params.get("phase") : ""} onChange={(e) => setF("phase", e.target.value)}>
               <option value="">全部阶段</option>
               {phases.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>

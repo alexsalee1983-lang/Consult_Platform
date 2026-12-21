@@ -100,3 +100,21 @@ test("我的项目筛选：按代号 / 名称、保护档、阶段筛，筛选�
   expect(cards()).toEqual(["项目 GRID-B"]);
   expect([...el.querySelectorAll("button")].find((b) => b.textContent === "保存当前视图").disabled).toBe(false);
 });
+
+// issue 1906：项目不足 2 个时，地址带筛选仍显示工具条可清除；地址里不在选项内的阶段值忽略
+test("只有 1 个项目但地址带了排除它的筛选：工具条照常显示，能清掉", async () => {
+  auth = { user: { username: "c1", roles: ["consultant"] } };
+  await render("/projects?q=不存在的项目");
+  const q = el.querySelector('input[aria-label="按代号或名称筛"]');
+  expect(q).not.toBeNull();
+  expect(el.querySelectorAll("article.pjc").length).toBe(0);
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(q, ""); q.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect(el.querySelectorAll("article.pjc").length).toBe(1);
+});
+
+test("地址里的阶段值不在选项内：忽略，不筛掉项目", async () => {
+  auth = { user: { username: "c1", roles: ["consultant"] } };
+  projs = [ONE[0], { ...ONE[0], code: "GRID-B", phase_name: "调研" }];
+  await render("/projects?phase=乱写");
+  expect(el.querySelectorAll("article.pjc").length).toBe(2);
+});
