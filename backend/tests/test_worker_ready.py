@@ -50,7 +50,8 @@ def test_startup_defers_scan_jobs_until_grace(monkeypatch) -> None:
         monkeypatch.setattr(worker, name, lambda n=name: calls.append(n))
     monkeypatch.setattr(worker, "_redis", lambda: None)
     monkeypatch.setattr(worker.metrics, "start_server", lambda port: None)
-    monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid: calls.append("run_once"))
+    monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid, lane=None: calls.append(f"run_once:{lane}"))
+    monkeypatch.setattr(worker, "start_long_lane", lambda wid: _Ev())   # #1927 长任务道线程另测（test_job_lanes）
     monkeypatch.setattr(worker, "start_heartbeat", lambda r, wid, interval=0: _Ev())
     monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 120)
 
@@ -60,17 +61,20 @@ def test_startup_defers_scan_jobs_until_grace(monkeypatch) -> None:
     monkeypatch.setattr(worker, "_wait", _wait)
     monkeypatch.setattr(worker, "_stop", False)
     worker.main()
-    assert calls == ["run_once"]   # 首轮不排扫描类任务，先领用户任务
+    assert calls == ["run_once:short"]   # 首轮不排扫描类任务，先领用户任务
 
     calls.clear()
     monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 0)
     monkeypatch.setattr(worker, "_stop", False)
     worker.main()
-    assert calls[:3] == ["_daily", "_weekly", "_scan_recheck"] and calls[-1] == "run_once"
+    assert calls[:3] == ["_daily", "_weekly", "_scan_recheck"] and calls[-1] == "run_once:short"
 
 
 class _Ev:
     def set(self) -> None:
+        pass
+
+    def join(self, timeout: float | None = None) -> None:
         pass
 
 
