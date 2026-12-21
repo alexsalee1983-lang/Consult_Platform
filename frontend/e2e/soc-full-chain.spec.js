@@ -92,7 +92,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       const soc = await prod.locator("option").filter({ hasText: /^SOC · / }).first().getAttribute("value");
       await prod.selectOption(soc);
       await form.getByLabel(/^标准保护/).check();
-      await form.getByLabel("行业").selectOption("银行/金融");
+      await form.locator("select").and(form.getByLabel("行业")).selectOption("银行/金融");   // 模块勾选“行业监管专项”也含“行业”，限定 select
       await btn("创建并进入项目", form).click();
       await expect(page).toHaveURL(new RegExp(`/project/${CODE}/p0-contract`), { timeout: 20000 });
     });
