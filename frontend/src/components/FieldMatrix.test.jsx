@@ -34,7 +34,7 @@ const MATRIX = (pm) => ({ manager: pm, fields: [
 const row = (c, label) => [...c.querySelectorAll("tbody tr")].find((r) => r.textContent.startsWith(label));
 const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]\b/;
 
-test("只读字段没有编辑控件，并指向变更登记册", async () => {
+test("AC-docs-13、AC-settings-12 只读字段没有编辑控件，并指向变更登记册", async () => {
   stub.fieldMatrix = async () => MATRIX(true);
   const c = await render(<FieldMatrix code="BANK-A" />);
   for (const l of ["项目代号", "档位", "签回文件"]) {
@@ -46,7 +46,7 @@ test("只读字段没有编辑控件，并指向变更登记册", async () => {
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("项目经理改可改字段后显示已留痕；普通成员只看", async () => {
+test("AC-settings-06 项目经理改可改字段后显示已留痕；普通成员只看", async () => {
   stub.fieldMatrix = vi.fn(async () => MATRIX(true));
   stub.patchProject = vi.fn(async () => ({ code: "BANK-A", next_milestone: "启动会 12-16" }));
   const c = await render(<FieldMatrix code="BANK-A" />);

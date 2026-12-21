@@ -181,7 +181,7 @@ test("六期 F1：非项目经理点完后不出确认按钮，显示等项目�
   expect(el.textContent).toContain("已点完，等项目经理确认");
 });
 
-test("已开的会只读：确认项不能再点，纪要只能追加更正；更正不计入会上进度", async () => {
+test("AC-settings-12 已开的会只读：确认项不能再点，纪要只能追加更正；更正不计入会上进度", async () => {
   state = fresh();
   state.meeting.status = "confirmed";
   state.meeting.items.forEach((i) => { i.result = "confirm"; i.draft = false; });

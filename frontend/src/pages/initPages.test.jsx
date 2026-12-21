@@ -138,7 +138,7 @@ test("驾驶舱只留预检摘要：没有生成补齐、决定按钮与意见�
   expect(c.querySelector('input[aria-label="补充意见"]')).toBeNull();
 });
 
-test("立项 › 团队（54 v4）：我方团队 ｜ 客户接口人（通讯录）两页签；分工列；接口人只读（不显示联系方式），维护链到团队与转交", async () => {
+test("AC-settings-16 立项 › 团队（54 v4）：我方团队 ｜ 客户接口人（通讯录）两页签；分工列；接口人只读（不显示联系方式），维护链到团队与转交", async () => {
   stub.project = async () => PROJECT;
   stub.members = async () => [{ username: "pm1", display_name: "林舟", project_role: "manager" }, { username: "c1", display_name: "许晴", project_role: "member" }];
   stub.keyPersons = async () => ({ manager: true, persons: [{ id: 1, role: "日常接口人", name: "接口人甲", contact: "分机 0000", signer: true, status: "active", status_name: "在任", can_edit: true }] });

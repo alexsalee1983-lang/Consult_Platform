@@ -76,7 +76,7 @@ test("项目经理只读：没有上传、批准、试导出", async () => {
   expect(c.querySelector('input[type="file"]')).toBeNull();
 });
 
-test("对外格式：项目经理可上传客户模板；严格保护不收", async () => {
+test("AC-settings-15 对外格式：项目经理可上传客户模板；严格保护不收", async () => {
   stub.members = vi.fn(async () => [{ username: "pm1", project_role: "manager" }]);
   stub.clientTemplate = vi.fn(async () => ({ storage: true, template: null, strict: false }));
   let c = await render(<ClientTemplate code="BANK-A" />);
@@ -89,7 +89,7 @@ test("对外格式：项目经理可上传客户模板；严格保护不收", as
   expect(btn(c, "上传客户模板")).toBeUndefined();
 });
 
-test("对外格式：项目成员看不到上传", async () => {
+test("AC-settings-15 对外格式：项目成员看不到上传", async () => {
   stub.members = vi.fn(async () => [{ username: "pm1", project_role: "member" }]);
   stub.clientTemplate = vi.fn(async () => ({ storage: true, template: { uploaded_by: "pm0" }, strict: false }));
   const c = await render(<ClientTemplate code="BANK-A" />);
