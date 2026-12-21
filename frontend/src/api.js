@@ -442,6 +442,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ checkpoint, rev }) }),
     mark: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/marks`, { method: "POST", body: JSON.stringify(body) }),
     offlineXlsx: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/offline.xlsx`),   // issue 1789
+    writtenXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/research/asks/written.xlsx`),   // #1846 书面追问表
     wrapView: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`),
     wrap: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`, { method: "POST", body: JSON.stringify(body) }),
     points: (code, session, status = "draft") => request(`/api/projects/${encodeURIComponent(code)}/research/points?status=${encodeURIComponent(status)}${session ? `&session=${session}` : ""}`),
@@ -1345,11 +1346,12 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/import`, { method: "POST", body: fd });
   },
-  importApply: (code, batch, file, accept, reject) => {
+  importApply: (code, batch, file, accept, reject, extra = {}) => {   // #1846 签回件 extra：kind、signed_on、pages
     const fd = new FormData();
     fd.append("file", file);
     fd.append("accept", JSON.stringify(accept));
     fd.append("reject", JSON.stringify(reject));
+    for (const [k, v] of Object.entries(extra)) if (v !== "" && v != null) fd.append(k, String(v));
     return request(`/api/projects/${encodeURIComponent(code)}/import/${encodeURIComponent(batch)}/apply`, { method: "POST", body: fd });
   },
   comments: (code, dcode) => request(`${dpath(code, dcode)}/comments`),   // 五期 A22 评审意见挂原文
