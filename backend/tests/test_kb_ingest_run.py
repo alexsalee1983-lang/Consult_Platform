@@ -490,3 +490,74 @@ def test_ac_kact_16_resolve_exceptions_audit_decision_and_doc_id(tmp_path, monke
     assert got == [("source", docs[titles[0]]), ("withdraw", docs[titles[1]]), ("release", docs[titles[2]]),
                    ("release", unsure_doc)]
     assert all(secret not in (a.detail or "") for a in logs)
+
+
+def test_resolve_publish_failure_leaves_no_approve(tmp_path, monkeypatch):
+    """#1923：发布被真实拦截（冻结，拦截审计会提交会话）时不残留 approve 和来源说明，拦截审计照记，重试只一条 approve。"""
+    from app.kb import review
+    op, _ = _users()
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW, sha="0" * 64)
+        ingest_run.publish(db, db.merge(op), m, s, "k1923", questions=None)
+        vid = _versions(db, title)[0].id
+
+    def approves(db):
+        return len(list(db.scalars(select(KbReview).where(KbReview.version_id == vid, KbReview.decision == "approve"))))
+
+    with SessionLocal() as db:
+        base = approves(db)
+        v = db.get(KbVersion, vid)
+        doc_id = v.item.doc_id
+        v.item.frozen_by = 1
+        db.commit()
+        with pytest.raises(review.ReviewError):
+            ingest_run.resolve(db, v, "admin1", "source", source="示范来源", ref_code="示范令第9号")
+    with SessionLocal() as db:
+        assert approves(db) == base
+        v = db.get(KbVersion, vid)
+        assert v.status == "in_review" and v.source_detail != "示范来源" and v.ref_code != "示范令第9号"
+        blocked = [a for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.publish",
+                                                                AuditLog.result == "blocked"))
+                   if doc_id in (a.detail or "") and "frozen" in (a.detail or "")]
+        assert blocked                              # 拦截审计不丢
+        v.item.frozen_by = None
+        db.commit()
+    with SessionLocal() as db:
+        assert ingest_run.resolve(db, db.get(KbVersion, vid), "admin1", "source", source="示范来源") == "published"
+        assert approves(db) == base + 1
+
+
+def test_resolve_publish_crash_rolls_back_approve(tmp_path, monkeypatch):
+    """#1923：发布前检查已过、发布中途出错（切块失败）时整体回滚，不残留 approve 和来源说明，重试只一条 approve。"""
+    from app.kb import review
+    op, _ = _users()
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW, sha="0" * 64)
+        ingest_run.publish(db, db.merge(op), m, s, "k1923b", questions=None)
+        vid = _versions(db, title)[0].id
+
+    def approves(db):
+        return len(list(db.scalars(select(KbReview).where(KbReview.version_id == vid, KbReview.decision == "approve"))))
+
+    real = review.make_chunks
+
+    def crash(db, v):
+        raise RuntimeError("切块失败")
+
+    monkeypatch.setattr(review, "make_chunks", crash)
+    with SessionLocal() as db:
+        base = approves(db)
+        with pytest.raises(RuntimeError):
+            ingest_run.resolve(db, db.get(KbVersion, vid), "admin1", "source", source="示范来源", ref_code="示范令第9号")
+    with SessionLocal() as db:
+        assert approves(db) == base
+        v = db.get(KbVersion, vid)
+        assert v.status == "in_review" and v.source_detail != "示范来源" and v.ref_code != "示范令第9号"
+    monkeypatch.setattr(review, "make_chunks", real)
+    with SessionLocal() as db:
+        assert ingest_run.resolve(db, db.get(KbVersion, vid), "admin1", "source", source="示范来源") == "published"
+        assert approves(db) == base + 1

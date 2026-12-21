@@ -126,3 +126,33 @@ test("工作项 1087：需更新的章、未落实的修订指令只写交付件
   expect(c.textContent).toContain("回流修订 · 差距分析报告 第 3 章");
   expect(c.textContent).not.toMatch(/D4|来源卡|#17/);
 });
+
+// issue 1933：归档登记签字页可选数据处置确认书；处置清单确认有效后才可选
+const kindOpt = (c) => c.querySelector('select[aria-label="凭证类型"] option[value="disposal"]');
+test("issue 1933 凭证类型含数据处置确认书，清单未确认时不可选", async () => {
+  stub.disposal = vi.fn(async () => ({ items: [], confirmed: null }));
+  const c = await setup();
+  const o = kindOpt(c);
+  expect(o.textContent).toContain("数据处置确认书");
+  expect(o.disabled).toBe(true);
+  expect(c.textContent).toContain("处置清单确认后才能登记数据处置确认书");
+});
+
+test("issue 1933 清单确认有效后可登记数据处置确认书", async () => {
+  stub.disposal = vi.fn(async () => ({ items: [], confirmed: { by: "pm1", at: "2026-12-20", valid: true } }));
+  stub.addSignProof = vi.fn(async () => ({}));
+  const c = await setup();
+  expect(kindOpt(c).disabled).toBe(false);
+  const sel = c.querySelector('select[aria-label="凭证类型"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "disposal");
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => type(c.querySelector('input[aria-label="签字日期"]'), "2026-12-21"));
+  const f = c.querySelector('input[aria-label="签字页文件"]');
+  const file = new File(["x"], "sign.pdf", { type: "application/pdf" });
+  Object.defineProperty(f, "files", { value: [file] });
+  await act(async () => f.dispatchEvent(new Event("change", { bubbles: true })));
+  await act(async () => btn(c, "登记签字页").click());
+  expect(stub.addSignProof).toHaveBeenCalledWith("BANK-A", "disposal", "2026-12-21", 1, file);
+});

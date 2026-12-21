@@ -347,7 +347,9 @@ def _check_multilang(db: Session, v: KbVersion, actor: str, action: str) -> None
         raise ReviewError(422, str(e)) from e
 
 
-def publish(db: Session, v: KbVersion) -> None:
+def publish_gate(db: Session, v: KbVersion) -> None:
+    """发布前检查（冻结、译文、专家确认、行业参考门槛）；拦截时记审计（会提交会话）再抛 ReviewError。
+    #1923：调用方要在写任何待发布改动之前先跑它，免得拦截审计把半截改动一起提交。"""
     item = v.item
     if item.frozen_by:                              # 四期 B42：冻结中的条目守住所有发布入口
         audit.record(db, actor="platform", action="kb.publish", result="blocked", doc_id=item.doc_id,
@@ -364,6 +366,11 @@ def publish(db: Session, v: KbVersion) -> None:
             audit.record(db, actor="platform", action="kb.publish", result="blocked", doc_id=item.doc_id,
                          version=v.version, reason="industry_gate")
             raise ReviewError(409, f"行业参考未过入库门槛：{why}")
+
+
+def publish(db: Session, v: KbVersion) -> None:
+    item = v.item
+    publish_gate(db, v)
     chunks = make_chunks(db, v)
     if item.current_version_id and item.current_version_id != v.id:
         old = db.get(KbVersion, item.current_version_id)
