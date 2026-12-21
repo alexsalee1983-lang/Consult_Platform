@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { delivTo } from "../cockpit/navTree.js";
+import { can } from "../allowed.js";
 import { api } from "../api.js";
+import { askConfirm } from "./ConfirmDialog.jsx";
 import { delivName } from "../delivNames.js";
 import { docKind, docRow, outFiles } from "../delivery.js";
 import { LoadFail, Loading, useFails } from "./common.jsx";
@@ -13,8 +15,16 @@ const base = (code) => `/project/${encodeURIComponent(code)}`;
 // issue 1373（54-v4 P.docs）：交付件、对外文件两表同一组列
 const COLS = ["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"];
 
-export function DocsTable({ p, out, msg, onExportStage }) {
+// issue 1880（总成附录 C、AC-docs-07）：已签且需更新的行，签署人（后端 allowed_actions 带 resign）见“补签”，点开签署弹框
+async function resign(p, d, done, fail) {
+  const r = await askConfirm({ title: `补签 ${delivName(d.code, d.title)}？`, okText: "确认补签", reason: "补签说明（上游变更为何不影响本件结论）",
+    risk: "原签署版本不动；补签记入签署记录并清除“需更新”。签署不可代理。" });
+  if (r) api.signoffAction(p.code, d.code, "resign", r).then(done, (e) => fail(e.message || "补签失败"));
+}
+
+export function DocsTable({ p, out, msg, onExportStage, onChanged }) {
   const [acks, setAcks] = useState({});
+  const [err, setErr] = useState("");
   const [files, setFiles] = useState(null);
   const { bad, load } = useFails();
   const live = p.deliverables.filter((d) => !d.dropped);
@@ -35,6 +45,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
     <section className="pnl pad">
       <div className="sub">跨节点汇总，全项目一份；状态四种：起草中、内部评审、客户确认中、定稿。编辑都在各工序页的统一工作台里，导出自动登记。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
+      {err && <div className="err" role="alert">{err}</div>}
       <div className="cap mt8">交付件</div>
       <div className="tbl-wrap">
         <table className="tbl" aria-label="交付件总表">
@@ -49,7 +60,10 @@ export function DocsTable({ p, out, msg, onExportStage }) {
                   <td><span className={`u-chip ${r.cls}`}>{r.state}</span></td>
                   <td className="mono">{r.internal}</td>
                   <td className="sub">{r.client}</td>
-                  <td className="sub">{r.next}</td>
+                  <td className="sub">{r.next}
+                    {d.status === "signed" && d.stale && can(d, "resign") && (
+                      <button type="button" className="u-btn sm ml8" onClick={() => { setErr(""); resign(p, d, () => onChanged?.(), setErr); }}>补签</button>)}
+                  </td>
                 </tr>
               );
             })}

@@ -11,6 +11,9 @@ class DeliverableOut(BaseModel):
     title: str
     status: str
     dropped: bool = False        # 五期 A57：项目经理确认整份去掉（get_project 填）
+    stale: bool = False          # issue 1880：有章被标“需更新”（get_project 填）
+    allowed_actions: list[str] = []   # issue 1880：resign = 已签且需更新时签署人可补签
+    blocked_reason: str = ""
 
 
 class ConfirmationOut(BaseModel):
