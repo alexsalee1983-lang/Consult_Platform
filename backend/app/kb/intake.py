@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, project_for_member, roles_of
-from ..models import AuditLog, KbGap, KbUpload, User
+from ..models import AuditLog, KbGap, KbUpload, Project, ProjectMember, User
 from ..services import guard, jobs, storage
 from . import parse
 from ..core.errors import ServiceError
@@ -49,7 +49,9 @@ class IntakeResult:
 # 客户来源（平台项目或平台外客户代号）的模板拒收，不进公司库。只看 Word，平台内部生成的 Markdown 不受影响。
 # 只认“文档模板”式文件名：裸“模板”太宽（“值班交接写法模板”“检查表模板”是写法资料，照常进知识投料）
 _TEMPLATE_NAME = re.compile(r"母版|版式|(报告|文档|交付件|word|文件)模板|template", re.I)
-CLIENT_TEMPLATE_REJECT = "已拒收：客户提供的模板不进公司库（只用于该客户项目导出，请在项目的交付设置里上传客户模板）"
+CLIENT_TEMPLATE_REJECT = "客户模板已拒收，请到交付设置 › 客户定制（客户模板只用于该客户项目导出，不进公司库）"   # 总成 6.4 v3.5
+# 总成 5.11 第 7 条：识别来源项目为严格保护时直接拒收，写一句原因
+STRICT_REJECT = "严格保护项目资料不出现场，不收投料"
 NON_ADMIN_REJECT = "已拒收：识别为公司模板，模板请交知识管理员登记（规则与阈值 › 公司模板）"
 TEMPLATE_NOTE = "投料箱识别为公司模板，转为新版候选（来源未声明，审核时请确认是公司模板）"
 
@@ -157,6 +159,25 @@ def clean_filename(name: str) -> str:
     return name[-200:] or "未命名"
 
 
+def _strict_member(db: Session, code: str, user: User) -> bool:
+    """客户代号是当前用户所在的严格保护项目（未删除）。"""
+    return db.scalar(select(Project.id).join(ProjectMember, ProjectMember.project_id == Project.id)
+                     .where(Project.code == code, ProjectMember.user_id == user.id, Project.tier == "strict",
+                            Project.deleted_at.is_(None))) is not None
+
+
+def routed(user: User) -> list[dict]:
+    """#1869 AC-kfeed-08：投料人误投、已转公司模板候选的去向行（只给本人；不回显文件名与原文）。"""
+    from ..project import doc_templates
+
+    if not storage.enabled():
+        return []
+    rows = [v for v in doc_templates._index() if v.get("note") == TEMPLATE_NOTE and v.get("uploaded_by") == user.username]
+    return [{"template_candidate": v["id"], "label": v["label"], "uploaded_at": v.get("uploaded_at"),
+             "status": "已转模板候选 → 公司模板", "stage_name": doc_templates._out(v)["status_name"],
+             "link": "/settings/rules?tab=ver"} for v in sorted(rows, key=lambda x: -x["id"])]
+
+
 def submit(db: Session, user: User, filename: str, data: bytes, content_type: str = "",
            project: str = "", *, client: str = "", gap: int = 0, golden: bool = False) -> IntakeResult:
     """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。
@@ -168,14 +189,16 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     project, client = project.strip(), client.strip().upper()
     if project and client:
         raise IntakeError(422, "平台上的项目不用投，结项时平台自动带走；平台外项目只填客户代号")
-    if project and project_for_member(db, project, user).tier == "strict":
-        # 二轮渗透 R2-02：严格保护资料不出客户现场（红线 5），投料箱不收标了严格保护项目的文件，不存、不解析
-        audit.record(db, actor=user.username, action="kb.intake", result="blocked", project_code=project,
+    if client and not CLIENT_CODE.fullmatch(client):
+        raise IntakeError(422, "客户代号只填字母、数字和短横线（如 MFG-C），不要填客户名称")
+    # 二轮渗透 R2-02 / #1869 AC-kfeed-06：严格保护资料不出客户现场（红线 5），投料箱不收来源是严格保护项目的文件，
+    # 不存、不解析。投料箱只问客户代号，代号是自己所在的严格保护项目也拒收；不是成员的照平台外项目收，不暴露项目（红线 6）
+    if (project and project_for_member(db, project, user).tier == "strict") or (client and _strict_member(db, client, user)):
+        audit.record(db, actor=user.username, action="kb.intake", result="blocked", project_code=project or client,
                      reason="strict_tier", ext=_ext(filename), size=len(data))
-        raise IntakeError(422, "严格保护项目的资料不出客户现场，投料箱不收；客户书面同意后只在项目里上传去标识摘要卡")
+        db.commit()
+        raise IntakeError(422, STRICT_REJECT)
     if client:
-        if not CLIENT_CODE.fullmatch(client):
-            raise IntakeError(422, "客户代号只填字母、数字和短横线（如 MFG-C），不要填客户名称")
         project = EXTERNAL_PREFIX + client
     if gap and wanted_gap(db, gap) is None:
         raise IntakeError(404, "这个缺口已补上或不存在")

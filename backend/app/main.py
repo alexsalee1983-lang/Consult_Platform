@@ -14,6 +14,7 @@ from .api import panorama   # 四期 A25①
 from .api import cockpit   # 六期 A183 续（issue 1462）驾驶舱首屏聚合
 from .api import proxy as proxy_api   # 六期 #1767 代理期（总成 F.7）
 from .api import timeline as timeline_api   # 六期 A197（#1441）动态时间线
+from .api import presence as presence_api   # 六期 #1859 多人编辑“正在编辑”
 from .api import settings_rules   # 六期 C2
 from .api import search as search_api   # 六期 #1432 全局搜索
 from .api import survey_prep as survey_prep_api   # 六期 A105
@@ -178,6 +179,7 @@ app.include_router(indicators.router)
 app.include_router(panorama.router)
 app.include_router(cockpit.router)
 app.include_router(timeline_api.router)
+app.include_router(presence_api.router)
 app.include_router(deletions.router)
 app.include_router(evidence.router)
 app.include_router(cards.router)

@@ -90,6 +90,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/node-states"),   # 六期 issue 1498 节点状态（该谁动手）
     ("GET", "/api/projects/BANK-A/cockpit"),   # 六期 A183 续驾驶舱首屏聚合
     ("GET", "/api/projects/BANK-A/timeline"),   # 六期 A197 动态时间线
+    ("GET", "/api/projects/BANK-A/presence?kind=deliverable&obj=D3"),   # 六期 #1859 正在编辑
+    ("POST", "/api/projects/BANK-A/presence"),
+    ("DELETE", "/api/projects/BANK-A/presence?kind=deliverable&obj=D3&section=s1"),
     ("POST", "/api/projects"),
     ("GET", "/api/catalog/products"),
     ("GET", "/api/confirmations"),
@@ -325,6 +328,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/submit"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/return"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/resign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/review"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/expert"),   # 六期 #1133 深度档知识专家审阅
     ("GET", "/api/projects/BANK-A/deliverables/D4/review-tier"),      # 六期 #1523 审阅分级
@@ -390,6 +394,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/offline.xlsx"),   # issue 1789
+    ("GET", "/api/projects/BANK-A/research/asks/written.xlsx"),        # #1846
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/cofill"),
@@ -623,6 +628,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/wanted"),
+    ("GET", "/api/kb/intake/routed"),           # #1869 我投的去向行
     ("DELETE", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),

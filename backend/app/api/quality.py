@@ -282,6 +282,13 @@ def signoff_sign(code: str, dcode: str, body: CommentIn, db: Session = Depends(g
     return out
 
 
+@router.post("/{code}/deliverables/{dcode}/signoff/resign", response_model=SignOffState,
+             dependencies=[Depends(proxy.no_proxy_sign)])   # issue 1880：补签同签署，不可代理
+def signoff_resign(code: str, dcode: str, body: CommentIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)):
+    return _act(svc.resign, code, dcode, body, db, user)
+
+
 @router.post("/{code}/deliverables/{dcode}/signoff/return", response_model=SignOffState)
 def signoff_return(code: str, dcode: str, body: CommentIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)):

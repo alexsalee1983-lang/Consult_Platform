@@ -20,7 +20,7 @@ from docx.shared import Pt
 from sqlalchemy.orm import Session
 
 from ..models import Deliverable, Project
-from . import client_ack, closeout, gates
+from . import client_ack, client_docs, closeout, gates
 
 _DCODE = re.compile(r"\bD(\d{1,2})\b")
 
@@ -89,6 +89,7 @@ def export_docx(p: Project, t: dict, db: Session | None = None, actor: str = "")
     r = template_kinds.render(db, "acceptance", {"客户名": p.code}, p.code if actor else "", actor)
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
+    doc.core_properties.identifier = client_docs.sign_mark("acceptance", p.code)   # #1846 签回件隐藏编号
     doc.add_heading(r["title"], level=1)
     doc.add_paragraph(r["intro"])
     for title, rows in (("一、合同交付件", t["deliverables"]), ("二、验收标准", t["criteria"])):

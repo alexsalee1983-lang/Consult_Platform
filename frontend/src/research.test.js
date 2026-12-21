@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CELL_LOOK, KIND_BADGE, NOTE_TAGS, ONSITE_TABS, bestState, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
   hotkeyTag, LEGACY_SEGS, legacyOnsite, pointSessionHref, segmentsOf } from "./research.js";
+import { afterHref, legacyAction, legacyAfterSid } from "./onsiteLegacy.js";
 
 test("访谈 5 标签按 1～5 键，与客户会标签不同（AC-p59-onsite-07、自检 10）", () => {
   assert.deepEqual(NOTE_TAGS.map((t) => t.name), ["现状事实", "证据线索", "疑似差距", "待追问·转其他部门", "敏感措辞"]);
@@ -116,5 +117,41 @@ test("A237（总成 5.13）：演示旧锚点 p59-schedule / collect / tech / as
   assert.equal(legacyOnsite("BANK-A", "p59-collect", ""), "/project/BANK-A/n2-run?tab=collect");
   assert.equal(legacyOnsite("BANK-A", "p59-tech", ""), "/project/BANK-A/n2-run?tab=sess&kind=tech");
   assert.equal(legacyOnsite("BANK-A", "p59-assistant", ""), "/project/BANK-A/n2-run?tab=sess&view=fill");
-  assert.deepEqual([...LEGACY_SEGS].sort(), ["n2-back", "n2-verify", "p59-assistant", "p59-collect", "p59-schedule", "p59-tech"]);
+  assert.deepEqual([...LEGACY_SEGS].sort(), ["n2-back", "n2-verify", "p59-assistant", "p59-collect", "p59-onsite", "p59-schedule", "p59-tech"]);
+});
+
+// issue 1858（总成 F.12）：跳转表补齐 p59-onsite（无页签）与场次“会后”段；命中记一次埋点；表外旧地址落 404
+test("F.12：p59-onsite 无页签 → 总览；带页签照旧页签规则转到 n2-run", () => {
+  assert.equal(legacyOnsite("BANK-A", "p59-onsite", ""), "/project/BANK-A/n2-run?tab=ov");
+  assert.equal(legacyOnsite("BANK-A", "p59-onsite", "?tab=collect"), "/project/BANK-A/n2-run?tab=collect");
+  assert.equal(legacyOnsite("BANK-A", "p59-onsite", "?tab=sess&s=3"), "/project/BANK-A/n2-run?tab=sess&s=3");
+  assert.equal(legacyOnsite("BANK-A", "p59-onsite", "?tab=survey"), "/project/BANK-A/n2-run?tab=sess&view=fill");
+});
+
+test("F.12：会后段 seg=after——有待确认要点去收工确认，否则去回收按本场来源", () => {
+  assert.equal(legacyAfterSid("?tab=sess&s=3&seg=after"), "3");
+  assert.equal(legacyAfterSid("?tab=sess&s=3"), null);
+  assert.equal(legacyAfterSid("?seg=after"), "");
+  assert.equal(afterHref("BANK-A", { id: 3, seq: 3, points_pending: 2 }), "/project/BANK-A/n2-run?tab=sess&s=3&view=points");
+  assert.equal(afterHref("BANK-A", { id: 3, seq: 3, points_pending: 0 }), "/project/BANK-A/n2-run?tab=collect&src=S-03");
+  assert.equal(afterHref("BANK-A", null), "/project/BANK-A/n2-run?tab=collect");
+});
+
+test("F.12：旧锚点命中埋点只记旧锚点名（动作短标识），非旧地址不记", () => {
+  assert.equal(legacyAction("p59-onsite", ""), "legacy.p59-onsite");
+  assert.equal(legacyAction("p59-tech", ""), "legacy.p59-tech");
+  assert.equal(legacyAction("n2-run", "?tab=survey"), "legacy.n2-run.survey");
+  assert.equal(legacyAction("n2-run", "?tab=sess&s=3&seg=after"), "legacy.seg-after");
+  assert.equal(legacyAction("p59-onsite", "?tab=sess&s=3&seg=after"), "legacy.seg-after");
+  assert.equal(legacyAction("n2-run", "?tab=ov"), null);
+  assert.equal(legacyAction("n2-run", "?tab=sess&s=3"), null);
+  for (const a of ["p59-onsite", "n2-back", "p59-assistant"].map((s) => legacyAction(s, ""))) assert.match(a, /^[a-z][a-z0-9_.-]{0,39}$/);
+});
+
+test("F.12：表外旧地址不进跳转表（落统一 404）", () => {
+  for (const seg of ["p59-board", "p59-old", "n2-daily"]) {
+    assert.equal(LEGACY_SEGS.includes(seg), false);
+    assert.equal(legacyOnsite("BANK-A", seg, ""), null);
+    assert.equal(legacyAction(seg, ""), null);
+  }
 });

@@ -18,7 +18,7 @@ NOW = datetime(2099, 1, 5, 2, tzinfo=UTC)
 
 def _item(*, layer: str = "L4", doc_type: str = "SRC", kind: str = "", created_by: str = "", **ver) -> tuple[str, int]:
     with SessionLocal() as db:
-        item = KbItem(doc_id=f"KB-1837{secrets.token_hex(4)}", layer=layer, domain="OPS", product="SOC",
+        item = KbItem(doc_id=f"KB-F10-{secrets.token_hex(4)}", layer=layer, domain="OPS", product="SOC",  # 前缀不用数字，免随机串接成手机号被机密级检测拦
                       doc_type=doc_type, stage="通用", knowledge_kind=kind)
         db.add(item)
         db.flush()

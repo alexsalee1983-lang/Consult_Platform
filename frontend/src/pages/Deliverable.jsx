@@ -43,6 +43,8 @@ import { useDoneBack } from "../components/FromBack.jsx";
 import { fromOf } from "../fromBack.js";
 import { fmtTime } from "../localDate.js";
 import StatutoryHold from "../components/StatutoryHold.jsx";   // issue 1465
+import EditingBy, { outlineKey, sectionKey, useEditPresence } from "../components/EditingBy.jsx";   // issue 1868 F.4
+import { usePresence } from "../presence.js";
 
 // 总成 6.8 A3：“知识有更新 · 重写本章”给写稿助手的要求
 const KB_REWRITE_PROMPT = "本章用到的知识已补齐为可写，请按更新后的知识重写本章，保留来源标注，不臆造事实。";
@@ -60,8 +62,9 @@ function fmt(t) {
   return fmtTime(t);
 }
 
-export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true, kbw = null }) {
+export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true, kbw = null, pres = null }) {
   const [editing, setEditing] = useState(false);
+  useEditPresence(pres, outlineKey, editing);   // F.4：改大纲时登记，别人看到“正在编辑”
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,6 +86,7 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
   return (
     <section className="pnl pad" aria-label="目录">
       <div className="sb"><span className="cap">目录</span>
+        <EditingBy pres={pres} section={outlineKey} />
         {editable && !editing && (
           <span className="row">
             <button className="u-btn sm" onClick={() => { setText(d.sections.map((s) => s.title).join("\n")); setEditing(true); }}>{d.sections.length ? "改大纲" : "写大纲"}</button>
@@ -111,6 +115,7 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
                 {dot && <i role="img" aria-label={dot.title} title={dot.title}
                   className={`toc-dot ${dot.cls}`} />}
                 <span className="t">{s.title}</span>
+                <EditingBy pres={pres} section={sectionKey(s.seq)} />
                 {s.current_version === 0 ? <span className="u-chip c-n">无正文</span>
                   : s.stale ? <span className="u-chip c-a">需更新</span>
                   : s.human_final && docClass ? <span className="u-chip c-n">人工定稿</span> : null}
@@ -146,7 +151,7 @@ export function withInserted(list, snippet) {
   return [...(list || []), t.slice(0, 20000)].slice(-50);
 }
 
-function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [], persist = true, openErrata = false }) {
+export function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [], persist = true, openErrata = false, pres = null }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(null);       // null = 当前版本
@@ -204,6 +209,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   const [kbErr, setKbErr] = useState("");   // issue 1426：知识检索失败单独提示，不当成“没有命中”
   const kbTimer = useRef(null);
   const editing = !!edit;
+  useEditPresence(pres, sectionKey(seq), editing);   // F.4：本章编辑期间登记，取消/保存/切章/卸载释放
   useEffect(() => {
     if (editing && evs === null) api.evidences(code).then(setEvs).catch(() => setEvs([]));
   }, [editing, evs, code]);
@@ -286,6 +292,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
           {s.version > 0 && !s.agent_code && docClass && <span className="u-chip c-g">人工定稿</span>}
           {s.version > 0 && s.agent_code && <OutputMarks marks={s.marks} />}
+          <EditingBy pres={pres} section={sectionKey(s.seq)} />
           {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           {mark?.updated && editable && isCurrent && !edit && s.version > 0 && (
             <UpdateBadge label="知识有更新 · 重写本章" title="写本章时知识不能写或勉强，现在已补齐为可写" onClick={rewriteForKb} />
@@ -558,6 +565,7 @@ function TableNote({ tab }) {
 
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
+  const pres = usePresence(code, "deliverable", dcode);   // 六期 issue 1868 F.4：段旁“正在编辑”
   const navigate = useNavigate();
   const location = useLocation();
   const fromTasks = Boolean(fromOf(location));   // 六期 #919 / A186：带来源进来的，签完或退回后 replace 回来源
@@ -724,7 +732,7 @@ export default function Deliverable({ code, dcode }) {
           {mode === 3 && !so.merged && <CommentsPanel code={code} dcode={dcode} source="client" refresh={cmtTick} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           {ask > 0 && profile}
-          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}
+          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw} pres={pres}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles, d.revision); await load(); }} />
@@ -766,7 +774,7 @@ export default function Deliverable({ code, dcode }) {
             : t.view === "table" ? <TableNote tab={t} />
             : cur ? (
               <>
-                <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} docClass={docClass} persist={!strict}
+                <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} docClass={docClass} persist={!strict} pres={pres}
                   onSaved={async () => { await load(); setIntentTick((n) => n + 1); }} sections={d.sections} openErrata={errataSeq === cur} />
                 {editable && <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />}
               </>

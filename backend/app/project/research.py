@@ -237,6 +237,7 @@ def item_out(i: MeetingItem) -> dict[str, Any]:
     return {"id": i.id, "kind": i.kind, "seq": i.seq, "key": key, "name": names.get(key, ""), "text": i.value,
             "label": i.label, "checkpoint": i.checkpoint, "checkpoint_by": i.checkpoint_by, "lead_name": i.lead_name,
             "to_dept": i.to_dept, "rev": i.rev, "recorded_by": i.recorded_by,
+            "temp": i.source == "temp", "new_find": i.kind == "card" and i.tag == "new",
             "locked": i.committed_at is not None}
 
 
@@ -480,10 +481,14 @@ def set_checkpoint(db: Session, user: User, project: Project, m: Meeting, iid: i
 
 
 def mark(db: Session, user: User, project: Project, m: Meeting, kind: str, checkpoint: str, result: str = "",
-         label: str = "") -> MeetingItem:
-    """题卡（card）一题一卡、观察项（obs）逐项记；同一检查点再点即改结果。result 空 = 题卡未标（收尾进“没问完”）。"""
+         label: str = "", *, temp: bool = False, new_find: bool = False, item_id: int | None = None) -> MeetingItem:
+    """题卡（card）一题一卡、观察项（obs）逐项记；同一检查点再点即改结果。result 空 = 题卡未标（收尾进“没问完”）。
+    #1867（5.13.3“+ 临时加卡”）：temp=True 会上新加一张卡（source="temp"），须挂检查点或标新发现（tag="new"，检查点空）；
+    item_id 给定时按卡编号标结果（新发现没有检查点）。收尾时与本场其他记录一并锁定。"""
     if kind not in ("card", "obs"):
         raise ResearchError(422, "只能记题卡或观察项")
+    if temp or item_id is not None:
+        return _mark_card(db, user, project, m, checkpoint, result, label, temp, new_find, item_id)
     if not (kind == "card" and m.status == "planned" and not result):   # 会前可预置本场提纲题卡（result 空）
         _live(m)
     names = CARD_RESULTS if kind == "card" else OBS_RESULTS
@@ -507,6 +512,46 @@ def mark(db: Session, user: User, project: Project, m: Meeting, kind: str, check
     db.commit()
     if result:
         refresh_gap_asks(db, user, project)
+    return i
+
+
+def _mark_card(db: Session, user: User, project: Project, m: Meeting, checkpoint: str, result: str, label: str,
+               temp: bool, new_find: bool, item_id: int | None) -> MeetingItem:
+    _live(m)
+    result = {v: k for k, v in CARD_RESULTS.items()}.get(result, result)
+    if result and result not in CARD_RESULTS:
+        raise ResearchError(422, "结果只能是" + "、".join(CARD_RESULTS.values()))
+    cards = _items(db, m, "card")
+    if item_id is not None:
+        i = next((x for x in cards if x.id == item_id), None)
+        if i is None:
+            raise ResearchError(404, "本场没有这张题卡")
+        if i.committed_at is not None:
+            raise ResearchError(409, "场次已收尾，只能追加更正")
+    else:
+        cp, label = ("" if new_find else checkpoint.strip()[:64]), label.strip()[:64]
+        if not cp and not new_find:
+            raise ResearchError(422, "临时卡须挂检查点或标“新发现”")
+        if _strict(project):                            # 严格保护：不收卡片文字，新发现用占位标题
+            if label:
+                raise ResearchError(422, "严格保护项目平台不收题卡文字，只挂检查点或标新发现")
+            label = "" if cp else f"新发现 {sum(1 for x in cards if x.tag == 'new') + 1}"
+        if new_find and not label:
+            raise ResearchError(422, "新发现要写一句标题")
+        if cp and any(x.checkpoint == cp for x in cards):
+            raise ResearchError(409, "本场已有该检查点的题卡")
+        _guard(label, "题卡标题")
+        i = MeetingItem(meeting_id=m.id, category=CATEGORY, key=f"c{_next_seq(db, m)}", label=label or cp, kind="card",
+                        checkpoint=cp, checkpoint_by="user" if cp else "", seq=_next_seq(db, m), rev=0, source="temp",
+                        tag="new" if new_find else "", recorded_by=user.username)
+        db.add(i)
+    i.result, i.rev = result, (i.rev or 0) + 1
+    db.commit()
+    if result and i.checkpoint:
+        refresh_gap_asks(db, user, project)
+    if item_id is None:
+        audit.record(db, actor=user.username, action="research.card_add", result="ok", project_code=project.code,
+                     session=m.id, item=i.id, new_find=i.tag == "new")
     return i
 
 

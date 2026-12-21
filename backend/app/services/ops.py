@@ -7,6 +7,8 @@
 - O7 长期未登录自动停用：worker 每天把超过 INACTIVE_ACCOUNT_DAYS 天没登录（从没登录过按建号时间算）的账号停用，
   踢掉会话，审计 user.disable（actor=platform，trigger=auto:inactive）。系统管理员不自动停用（免得没人能在网页上恢复），
   照旧在用户页标出；被停用的由系统管理员在用户页“启用”恢复，启用后重新计时（users.enabled_at）。INACTIVE_ACCOUNT_DAYS=0 关闭。
+- #1856 资料仓同步：scripts/kb_acquire_sync.sh 出问题时记 kb.sync.* 审计，指标 cp_kb_sync_last_timestamp_seconds，
+  失败未恢复、分叉自动对齐后 1 小时内告警。
 - O8 备份时效：后端指标 cp_backup_last_success_timestamp_seconds 取最近一条 backup.create 审计的时间，超过 26 小时告警。
 
 都只记计数和时间，不记任何业务内容。
@@ -73,6 +75,15 @@ def last_backup(db: Session) -> datetime | None:
     """O8：最近一次备份成功（backup.create 审计）的时间；从没备份过返回 None。"""
     return aware(db.scalar(select(AuditLog.at).where(AuditLog.action == "backup.create", AuditLog.result == "allowed")
                             .order_by(AuditLog.id.desc()).limit(1)))
+
+
+KB_SYNC_STATES = ("ok", "realign", "fail")
+
+
+def kb_sync_last(db: Session) -> dict[str, datetime | None]:
+    """#1856：资料仓同步各状态（kb.sync.ok / realign / fail 审计）最近一次的时间；从没记过为 None。"""
+    return {s: aware(db.scalar(select(AuditLog.at).where(AuditLog.action == f"kb.sync.{s}")
+                               .order_by(AuditLog.id.desc()).limit(1))) for s in KB_SYNC_STATES}
 
 
 BACKUP_STALE_HOURS = 26                                # 与 O8 告警同一门槛（每日 02:00 备份，留 2 小时余量）

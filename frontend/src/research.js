@@ -112,3 +112,29 @@ export const SAMPLE_MATRIX = {
   counts: { none: 10, said: 4, evidenced: 0, verified: 1, conflict: 1 },
   coverage: { total: 4, verified: 1, ratio: 0.25, threshold: 0.8, untouched: ["OPS.01"], waived: [] },
 };
+
+// issue 1867（总成附录 F.5 记录台键位、5.13.3“+ 临时加卡”）：焦点不在输入框时的记录台键 → 动作。
+// Shift+1～4 标当前题卡；W / S 或 ↑ / ↓ 切卡；A 临时加卡；T 转交其他部门。1～5 由速记框、P 由陪填、Ctrl+Enter 由收尾各自处理。
+const SHIFT_DIGIT = { "!": 1, "@": 2, "#": 3, "$": 4 };
+const digitOf = (e) => (/^Digit[1-9]$/.test(e.code || "") ? Number(e.code.slice(5)) : SHIFT_DIGIT[e.key] ?? Number(e.key));
+export function recKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.shiftKey) {
+    const n = digitOf(e);
+    if (n >= 1 && n <= 4) return { mark: CARD_KEYS[n - 1][0] };
+  }
+  const k = (e.key || "").toLowerCase();
+  if (k === "w" || k === "arrowup") return { move: -1 };
+  if (k === "s" || k === "arrowdown") return { move: 1 };
+  if (k === "a") return { add: true };
+  if (k === "t") return { transfer: true };
+  return null;
+}
+// 输入框内只认 Alt 组合：Alt+1～5 改本条标签，Alt+C 改挂点
+export function inputKey(e) {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return null;
+  const n = digitOf(e);
+  if (n >= 1 && n <= 5) return { tag: NOTE_TAGS[n - 1].key };
+  if (e.code === "KeyC" || (e.key || "").toLowerCase() === "c") return { anchor: true };
+  return null;
+}
