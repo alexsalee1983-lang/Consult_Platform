@@ -103,7 +103,7 @@ def agent_eval(args: argparse.Namespace) -> int:
                 (answers / f"{r.id}.md").write_text(text, encoding="utf-8")
 
         rep = evalset.run(db, user, cases, timeout=args.case_timeout, on_result=progress)
-    print(evalset.format_report(rep), flush=True)
+    print(evalset.format_report(rep, snippets=not get_settings().is_prod), flush=True)   # 命中片段只在非生产（#1945）
     if args.out:
         Path(args.out).write_text(json.dumps(rep.to_json(), ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"明细已写到 {args.out}（只有题号、计数和未通过原因，不含答案原文）")

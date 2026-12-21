@@ -393,13 +393,18 @@ def qualification_category(phrase: str) -> str:
 def must_not_hit(pattern: str, text: str, negation_ok: bool = False) -> bool:
     """评测题 must_not 判定：命中处若含资质用语且该用语处于否定句里（“不构成测评结论”），不算命中（#436）。
     negation_ok：题目声明否定式提及可放行（承诺类禁词“不能免费纳入”“不要说我们承诺”，#638），命中处本身在否定句里也不算。"""
+    return must_not_match(pattern, text, negation_ok) is not None
+
+
+def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Match | None:
+    """同 must_not_hit，返回第一处算数的命中（评测报告取命中片段用，#1945）。"""
     for m in re.finditer(pattern, text):
         if negation_ok and qualification_negated(text, m.start()):
             continue
         inner = _QUALIF.search(m.group(0)) or _CONCLUSION.search(m.group(0))
         if inner is None or not qualification_negated(text, m.start() + inner.start()):
-            return True
-    return False
+            return m
+    return None
 
 
 def rewrite_qualification(text: str) -> tuple[str, int, list[str]]:
