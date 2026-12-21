@@ -16,6 +16,8 @@ stream()（三期 A15 写稿助手）：同样的公共部分，经 gateway.stre
 “测评 / 认证 / 密评结论”改写为“符合性初判”；改写不了的（通过测评、测评合格、等保达标）带 QUALIF_NOTE 重试一次，
 仍有则抛 QualificationBlocked（GatewayError 子类，调用方按模型调用失败处理）。审计 agent.qualification_guard
 只记 Agent 代号、改写处数、命中类别和输出长度，不记原文。评审、仲裁调用要点名问题原话，不改写。
+受访人姓名兜底（#1945）：调研访谈 Agent 的生成输出里，出现提示词（任务、项目卡、场次）给出的受访人姓名（含“某某”化名）时
+替换为该场次的“部门 · 角色”（没写角色的换成“受访人”）；审计 agent.name_guard 只记处数和输出长度，不记姓名和原文。
 """
 from __future__ import annotations
 
@@ -40,6 +42,40 @@ RETRY_NOTE = "（平台说明：上一次输出不符合要求的格式，无法
 QUALIF_ACTION = "agent.qualification_guard"
 QUALIF_NOTE = ("（平台说明：上一次输出含测评、认证或密评结论性用语（如“通过测评”“测评合格”“等保达标”），"
                "平台和 Agent 不出具这类结论。请改用“差距分析、符合性初判、整改建议”的说法重新输出全部内容。）")
+
+
+NAME_ACTION = "agent.name_guard"
+NAME_AGENTS = ("research-interview",)
+_HAN = r"[一-鿿]"
+_NAME = rf"{_HAN}{{2,4}}"
+_ROLE_PART = r"[^\s：:（()）\[\]［］，,。；;|、]{1,20}"
+# “信息中心 · 数据管理岗（受访人李某某）”“受访人：张某（信息中心 · 数据管理岗）”“受访人赵某”
+_SESSION_NAMES = (
+    re.compile(rf"(?P<role>{_ROLE_PART}\s*·\s*{_ROLE_PART})\s*[（(]\s*受访人[：:]?\s*(?P<name>{_NAME})\s*[）)]"),
+    re.compile(rf"受访人[：:]?\s*(?P<name>{_NAME})\s*[（(]\s*(?P<role>{_ROLE_PART}\s*·\s*{_ROLE_PART})\s*[）)]"),
+    re.compile(rf"受访人[：:]?\s*(?P<name>{_HAN}某{{1,2}})(?!{_HAN})"),   # 没写角色时只认化名
+)
+
+
+def interviewee_names(text: str) -> dict[str, str]:
+    """提示词里给出的受访人姓名 → 替换用的“部门 · 角色”（没写角色的为“受访人”）。"""
+    out: dict[str, str] = {}
+    for pat in _SESSION_NAMES:
+        for m in pat.finditer(text):
+            name, role = m.group("name"), m.groupdict().get("role")
+            if name not in out or (role and out[name] == "受访人"):
+                out[name] = re.sub(r"\s*·\s*", " · ", role.strip()) if role else "受访人"
+    return out
+
+
+def mask_names(text: str, names: dict[str, str]) -> tuple[str, int]:
+    """把输出里的受访人姓名换成角色；长名先换（“李某某”先于“李某”）。返回（新文本，处数）。"""
+    n = 0
+    for name in sorted(names, key=len, reverse=True):
+        k = text.count(name)
+        if k:
+            text, n = text.replace(name, names[name]), n + k
+    return text, n
 
 
 class AgentUnavailable(Exception):
@@ -123,15 +159,26 @@ def call(db: Session, code: str, message: str, *, actor: str, doc: registry.Agen
                      completion=c, agent_code=code)
         return c
 
+    names = interviewee_names(f"{message}\n{sys_prompt}") if roster.canonical(code) in NAME_AGENTS else {}
+
+    def masked(c: gateway.Completion) -> gateway.Completion:
+        text, n = mask_names(c.text, names) if names else (c.text, 0)
+        if not n:
+            return c
+        audit.record(db, actor=actor, action=NAME_ACTION, result="rewritten", project_code=pcode, agent=code,
+                     rewritten=n, length=len(c.text))
+        return dataclasses.replace(c, text=text)
+
     def guarded(msg: str) -> gateway.Completion:
         c = once(msg)
         if role != "generate" or c.demo:
             return c
+        c = masked(c)
         from ..project import quality      # 延迟导入：quality 依赖本模块
 
         for retry in (False, True):
             if retry:
-                c = once(f"{msg}\n\n{QUALIF_NOTE}")
+                c = masked(once(f"{msg}\n\n{QUALIF_NOTE}"))
             text, n, left = quality.rewrite_qualification(c.text)
             if not left:
                 if n:
