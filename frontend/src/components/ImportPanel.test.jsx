@@ -181,6 +181,43 @@ test("AC-p59-onsite-collect-11 拖放区三种件型各自识别去向", async (
   expect(un.textContent).toContain("授权书签回.pdf");
   const sel = un.querySelector('select[aria-label="授权书签回.pdf 的类型"]');
   await act(async () => { sel.value = "signback"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
-  expect(un.textContent).toContain("请到对应页面按该类型登记");
+  expect(un.querySelector('select[aria-label="授权书签回.pdf 的凭证类型"]')).not.toBeNull();   // #1846：手选签回件直接登记
+  expect(btn(un, "登记签字凭证")).toBeDefined();
   expect(btn(c, "归入资料台账")).toBeUndefined();
+});
+
+// #1846（AC-p59-onsite-collect-11 余项）：书面追问表按隐藏追问编号逐条接受后闭合；签回件认出类型后带签字日期登记签字凭证
+test("AC-p59-onsite-collect-11 书面追问表写回闭合追问", async () => {
+  let sent;
+  stub.importFile = async () => ({ batch: "w1", filename: "BANK-A-书面追问表.xlsx", type: "ask", type_name: "书面追问回复", target: "书面追问表",
+    status: "matched", note: "已按隐藏追问编号对上", items: [
+      { id: "Z-01", where: "追问 Z-01 · CP-1 · 信息科技部", old: "未闭合", new: "书面答复：漏洞扫描报告", source: "Z-01", status: "matched" },
+      { id: "Z-03", where: "追问 Z-03 · CP-3 · 信息科技部", old: "未闭合", new: "已答复", source: "Z-03", status: "readonly", hint: "客户选后补，追问保留" }] });
+  stub.importApply = async (...a) => { sent = a; return { target: "书面追问表", closed: 1, dropped: 0, changed: [{}], review_note: "已闭合 1 条" }; };
+  const c = await render(<ImportPanel code="BANK-A" />);
+  const f = new File(["x"], "BANK-A-书面追问表.xlsx");
+  await drop(c, [f]);
+  expect(c.textContent).toContain("书面追问回复");
+  await click(btn(c, "全部接受"));
+  await click(btn(c, "写回已接受的"));
+  expect(sent.slice(0, 4)).toEqual(["BANK-A", "w1", f, ["Z-01", "Z-03"]]);   // 只读的后端不写回
+  expect(c.textContent).toContain("已写回：书面追问已闭合 1 条");
+});
+
+test("AC-p59-onsite-collect-11 签回件认出类型后登记签字凭证", async () => {
+  let sent;
+  stub.importFile = async () => ({ batch: "g1", filename: "验收单-签字页.pdf", type: "signback", type_name: "签回件", target: "验收单", kind: "acceptance",
+    status: "matched", note: "已按文件名认出验收单签回件", items: [{ id: "proof", where: "签字凭证 · 验收单", old: "未登记", new: "已签", source: "文件名", status: "matched" }] });
+  stub.importApply = async (...a) => { sent = a; return { target: "验收单", changed: [{}], review_note: "已登记签字凭证（验收单，签字日期 2026-12-01）" }; };
+  const c = await render(<ImportPanel code="BANK-A" />);
+  const f = new File(["x"], "验收单-签字页.pdf");
+  await drop(c, [f]);
+  const d = c.querySelector('input[aria-label="签字日期"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(d, "2026-12-01");
+    d.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(btn(c, "登记签字凭证"));
+  expect(sent).toEqual(["BANK-A", "g1", f, ["proof"], [], { signed_on: "2026-12-01", pages: "" }]);
+  expect(c.textContent).toContain("已登记签字凭证（验收单");
 });

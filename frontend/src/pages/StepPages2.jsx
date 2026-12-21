@@ -181,9 +181,14 @@ function AskList({ code }) {
   useEffect(() => { api.prepMap(code).then((m) => setDepts(m?.departments || [])).catch(() => {}); }, [code]);   // 可忽略：取不到时转交面板提示没有部门
   const asks = d?.asks || [];
   const done = (n) => { setXfer(null); setMsg(`已转交 ${n.dept}，生成追问 ${n.code}`); load(); };
+  const written = async () => {   // #1846：书面追问表带隐藏追问编号，回填后从回收拖放区导入自动闭合
+    try { await api.research.writtenXlsx(code); setMsg("已下载书面追问表（带隐藏追问编号），客户回填后从本页拖放区导入，接受的各条自动闭合"); }
+    catch (e) { setMsg(e.message || "导出失败"); }
+  };
   return (
     <section className="pnl pad mt8" aria-label="追问清单">
       <div className="row g8 mb8"><b>追问清单</b> <span className="sub">未闭合 {d ? asks.length : "—"}</span><span className="f1" />
+        {asks.some((a) => a.written) && <button type="button" className="u-btn sm" onClick={written}>导出书面追问表</button>}
         <button type="button" className="u-btn sm" aria-expanded={closed} onClick={() => setClosed(!closed)}>已闭合 {d?.done ?? "—"}</button></div>
       {msg && <div className="sub mb8" role="status">{msg}</div>}
       {closed && <ClosedAsks code={code} onClose={() => setClosed(false)} />}

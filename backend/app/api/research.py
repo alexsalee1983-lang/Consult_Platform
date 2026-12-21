@@ -26,6 +26,7 @@ GET  /api/projects/{code}/research/matrix/cell?checkpoint=&source=   格子抽�
 POST /api/projects/{code}/research/matrix/cell                       人改格子 / 恢复；整行放弃 / 转后补（写理由）
 POST /api/projects/{code}/research/coverage-threshold                项目经理调取证覆盖率阈值（50%～100%）
 GET  /api/projects/{code}/research/asks?status=                      追问清单（target_session 为空 = 书面追问表）
+GET  /api/projects/{code}/research/asks/written.xlsx                  书面追问表（隐藏追问编号；回填后回收页签统一导入自动闭合，#1846）
 GET  /api/projects/{code}/research/daily?day=                        今日进度摘要（程序出，不调模型）
 GET  /api/projects/{code}/research/sessions/{mid}/cofill             陪填层（题目、已答、未答数；A240，5.13.4）
 POST /api/projects/{code}/research/sessions/{mid}/cofill             陪填提交（进问卷汇总、“有证据”加应收、重算追问）
@@ -50,7 +51,7 @@ from ..models import User
 from ..project import cofill
 from ..project import dept_slice
 from ..project import research as svc
-from ..project import research_offline
+from ..project import research_offline, research_written
 
 router = APIRouter(prefix="/api/projects", tags=["research"], dependencies=[Depends(require_business)])
 P = "/{code}/research"
@@ -320,6 +321,15 @@ def asks(code: str, status: str = Query(default="open", max_length=12), user: Us
     if status == "open":                      # issue 1811：追问清单“已闭合 N”与 ?status=done 同源
         out["done"] = len(svc.list_asks(db, p, "done"))
     return out
+
+
+@router.get(P + "/asks/written.xlsx")
+def written_xlsx(code: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
+    """#1846：书面追问表（没有后续场次的未闭合追问，带隐藏追问编号）；导入只在回收页签统一导入。"""
+    p = project_for_member(db, code, user)
+    name, data = research_written.export(db, user, p)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"written.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.post(P + "/asks/{aid}/transfer")
