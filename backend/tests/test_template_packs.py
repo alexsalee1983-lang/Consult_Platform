@@ -1,4 +1,4 @@
-"""六期 A218（#1511）、A19/B34（#1918 加 DSM）：SOC / IRE / DSM 产品模板包 v1 导入公司模板库——列表、版本记录、三类预览、新立项默认关联 v1。"""
+"""六期 A218（#1511）、A19/B34（#1918 加 DSM、#1921 加 ISO）：SOC / IRE / DSM / ISO 产品模板包 v1 导入公司模板库——列表、版本记录、三类预览、新立项默认关联 v1。"""
 import secrets
 from pathlib import Path
 
@@ -31,7 +31,7 @@ def test_list_soc_ire_v1_active_pending_expert(km):
     r = km.get("/api/settings/template-packs")
     assert r.status_code == 200, r.text
     by = {p["product"]: p for p in r.json()["packs"]}
-    for code in ("SOC", "IRE", "DSM"):
+    for code in ("SOC", "IRE", "DSM", "ISO"):
         cur = by[code]["current"]
         assert cur["version"] == "v1" and cur["status"] == "active" and cur["status_name"] == "已生效"
         assert cur["expert_pending"] is True and cur["expert_review"] == "pending"
@@ -44,6 +44,13 @@ def test_version_record_has_first_edition_and_source(km):
         assert vs[0]["source"] == "统筹首稿 · 通用模型补"
 
 
+def test_iso_version_record(km):
+    """#1921：ISO 模板包 v1 由开发线 2 起草，版本记录写明日期与来源。"""
+    vs = km.get("/api/settings/template-packs/ISO").json()["versions"]
+    assert vs[0]["label"] == "v1 首版" and vs[0]["date"] == "2026-12-21"
+    assert vs[0]["source"] == "开发线 2 首稿 · 通用模型补"
+
+
 def test_dsm_version_record(km):
     """#1918：DSM 模板包 v1 由开发线 2 起草，版本记录写明日期与来源。"""
     vs = km.get("/api/settings/template-packs/DSM").json()["versions"]
@@ -51,7 +58,7 @@ def test_dsm_version_record(km):
     assert vs[0]["source"] == "开发线 2 首稿 · 通用模型补"
 
 
-@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM"])
+@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM", "ISO"])
 def test_three_previews_report_questionnaire_interview(km, code):
     files = km.get(f"/api/settings/template-packs/{code}").json()["files"]
     kinds = {f["kind"]: f["key"] for f in files}
@@ -74,7 +81,7 @@ def test_business_roles_can_read_others_403():
     assert _c(("sys_admin",)).get("/api/settings/template-packs").status_code == 403
 
 
-@pytest.mark.parametrize("product", ["SOC", "IRE", "DSM"])
+@pytest.mark.parametrize("product", ["SOC", "IRE", "DSM", "ISO"])
 def test_new_project_defaults_to_pack_v1(product):
     pm = create_user(roles=("consultant",))
     code = f"PK{product}-{secrets.token_hex(2).upper()}"
@@ -89,10 +96,10 @@ def test_new_project_defaults_to_pack_v1(product):
 
 
 def test_product_without_pack_has_none():
-    assert packs.default_for("ISO") is None
+    assert packs.default_for("NSG") is None
 
 
-@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM"])
+@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM", "ISO"])
 def test_pack_files_match_design_templates(code):
     """平台副本与 design/templates 首稿逐字一致（改内容先改 design/templates 再同步）。"""
     src = REPO / "design" / "templates" / code
@@ -117,3 +124,20 @@ def test_dsm_pack_boundary_and_virtual_client():
         assert not hits, (f.name, hits)
         assert "人日" not in text and "标准档" not in text and "严格档" not in text, f.name
     assert any(f.name.startswith("BANK-A-") for f in files)
+
+
+def test_iso_pack_boundary_and_virtual_client():
+    """#1921：ISO 包只用虚拟客户，不承诺或暗示认证结果（iso.yaml 质量门 no-cert-promise），SoA 覆盖附录 A 93 项口径。"""
+    import yaml
+    gate = next(g for g in yaml.safe_load((REPO / "products" / "iso.yaml").read_text(encoding="utf-8"))["gates"]
+                if g["id"] == "no-cert-promise")
+    pack = REPO / "products" / "packs" / "ISO"
+    files = sorted(pack.glob("*.md"))
+    assert len(files) == 7
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        hits = [t for t in gate["terms"] if t in text]
+        assert not hits, (f.name, hits)
+        assert "人日" not in text and "标准档" not in text and "严格档" not in text, f.name
+    assert any(f.name.startswith(("BANK-A-", "GRID-B-", "MFG-C-")) for f in files)
+    assert "93" in (pack / "05-报告框架与汇报大纲.md").read_text(encoding="utf-8")
