@@ -378,8 +378,12 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     elif pending:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="admin", decision="approve",
                         comment="例外清单" + RESOLVE_DECISIONS[decision]))
-        db.commit()
-        rv_publish(db, v)
+        try:                                    # #1923：发布失败整体回滚，不残留 approve 记录和来源说明
+            db.flush()
+            rv_publish(db, v)                   # 发布内部一并提交
+        except Exception:
+            db.rollback()
+            raise
     else:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="sample", decision="approve",
                         comment="例外清单放行"))
