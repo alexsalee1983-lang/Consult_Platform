@@ -107,6 +107,7 @@ export function docRow(d, ack) {
   const internal = d.revision ? `v${d.revision}` : "—";
   const client = !need ? "—（内部）" : last ? `已确认 · ${last}` : "未发";
   if (d.status === "signed" && need && !ack.confirmed) return { state: "客户确认中", cls: "c-a", internal, client, next: "登记客户确认凭证" };
+  if (d.status === "signed" && d.stale) return { state: DELIV_STATUS.signed.label, cls: "c-g", internal, client, next: "需更新：上游变更后待签署人补签" };   // issue 1880
   if (d.status === "signed") return { state: DELIV_STATUS.signed.label, cls: "c-g", internal, client, next: "—" };
   if (d.status === "review") return { state: DELIV_STATUS.review.label, cls: "c-c", internal, client, next: "过质量门禁后签署" };
   if (d.status === "drafting") return { state: DELIV_STATUS.drafting.label, cls: "c-c", internal, client, next: "写完提交内部评审" };

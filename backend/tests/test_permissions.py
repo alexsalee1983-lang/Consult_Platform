@@ -510,6 +510,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/return", {"comment": "退回理由"}),
      (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/sign", {}), (404, 404, 403, 403, 403)),
+    # issue 1880 补签：member 是 BANK-A 项目经理，D7 未签 409；非成员 404（签署人限定在 test_resign_1880）
+    (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/resign", {}), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/resign", {}), (404, 404, 403, 403, 403)),
     # 五期 A按章复核：项目经理复核某章当前版本；member 是 BANK-A 项目经理，D1 已签署 409；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D1/signoff/review", {"seq": 1, "version": 1}), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/review", {"seq": 1, "version": 1}), (404, 404, 403, 403, 403)),

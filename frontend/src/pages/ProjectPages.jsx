@@ -141,7 +141,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
             {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
-      <DocsTable p={p} out={out} msg={msg} onExportStage={exportStage} />
+      <DocsTable p={p} out={out} msg={msg} onExportStage={exportStage} onChanged={() => { load(); notifyTodos(); }} />
       </CockpitDesk>
     </>
   );

@@ -1136,7 +1136,7 @@ export const api = {
   signoff: (code, dcode) => request(`${dpath(code, dcode)}/signoff`),
   // 五期 A54：本交付件待确认卡全部按推荐处理（按默认写法）
   acceptRecommended: (code, dcode) => request(`${dpath(code, dcode)}/cards/accept-recommended`, { method: "POST" }),
-  signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
+  signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return / resign（issue 1880：已签且需更新时签署人补签）
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
   // 六期 #1133：深度交付知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
   expertReview: (code, dcode, decision, comment = "") =>
