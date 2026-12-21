@@ -437,3 +437,56 @@ def test_run_pending_isolates_batch_review_error(tmp_path, monkeypatch):
         assert all(e["batch"] != b1 for e in ingest_run.exceptions(db) if e["kind"] == "batch_error")
         assert _versions(db, later) and all(v.status == "published" for v in _versions(db, later))
         assert ingest_run.run(db, db.merge(op), bad, questions=None, retry=True).status == "skipped"   # 已不是出错状态
+
+
+def test_ac_kact_16_resolve_exceptions_audit_decision_and_doc_id(tmp_path, monkeypatch):
+    """总成 6.10 AC-kact-16：例外清单逐条补来源 / 撤回 / 放行，只限知识管理员；审计记决定与条目编号，不记补的来源原文。"""
+    op, _ = _users()
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    titles = [f"示范条例{uuid.uuid4().hex[:6]}" for _ in range(3)]
+    with SessionLocal() as db:
+        for i, t in enumerate(titles):                              # 核验失败 → 转人工，进例外清单
+            m, s = _batch(tmp_path / str(i), t, LAW, sha="0" * 64)
+            ingest_run.publish(db, db.merge(op), m, s, f"k16-{i}", questions=None)
+        ok = f"示范条例{uuid.uuid4().hex[:6]}"
+        m, s = _batch(tmp_path / "ok", ok, LAW)
+        ingest_run.publish(db, db.merge(op), m, s, "k16-ok", questions=None)
+        unsure = next(v for v in _versions(db, ok) if v.status == "published")
+        unsure.sample_state = "pending"
+        db.add(KbReview(version_id=unsure.id, reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE,
+                        decision="flag", comment="Agent 抽检：拿不准，转人工抽检"))
+        db.commit()
+        ids = {t: _versions(db, t)[0].id for t in titles}
+        docs = {t: _versions(db, t)[0].item.doc_id for t in titles}
+        unsure_id, unsure_doc = unsure.id, unsure.item.doc_id
+        normal = next(v for v in _versions(db, ok) if v.id != unsure_id).id
+    from app.main import app
+    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    expert = logged_in_client(app, create_user((KNOWLEDGE_EXPERT,)))
+    url = "/api/kb/ingest/exceptions/{}/resolve".format
+    secret = "示范来源补充说明"
+    try:
+        assert expert.post(url(ids[titles[0]]), json={"decision": "release"}).status_code == 403   # 只限知识管理员
+        assert admin.post(url(normal), json={"decision": "release"}).status_code == 404            # 不在例外清单
+        assert admin.post(url(ids[titles[0]]), json={"decision": "source"}).status_code == 422     # 补来源要写来源
+        assert admin.post(url(unsure_id), json={"decision": "source", "source": secret}).status_code == 422
+        r = admin.post(url(ids[titles[0]]), json={"decision": "source", "source": secret, "ref_code": "示范令第2号"})
+        assert r.status_code == 200 and r.json()["status"] == "published"
+        assert admin.post(url(ids[titles[1]]), json={"decision": "withdraw"}).json()["status"] == "rejected"
+        assert admin.post(url(ids[titles[2]]), json={"decision": "release"}).json()["status"] == "published"
+        assert admin.post(url(unsure_id), json={"decision": "release"}).json()["status"] == "published"
+        assert admin.post(url(ids[titles[1]]), json={"decision": "release"}).status_code == 404    # 处理过就出清单
+        left = {e.get("version_id") for e in admin.get("/api/kb/ingest/exceptions").json()["items"]}
+    finally:
+        admin.close()
+        expert.close()
+    assert not left & {*ids.values(), unsure_id}
+    with SessionLocal() as db:
+        v = db.get(KbVersion, ids[titles[0]])
+        assert (v.source_detail, v.ref_code) == (secret, "示范令第2号")
+        assert db.get(KbVersion, unsure_id).sample_state == "passed"
+        logs = list(db.scalars(select(AuditLog).where(AuditLog.action == ingest_run.RESOLVE).order_by(AuditLog.id)))
+    got = [(json.loads(a.detail)["decision"], json.loads(a.detail)["doc_id"]) for a in logs[-4:]]
+    assert got == [("source", docs[titles[0]]), ("withdraw", docs[titles[1]]), ("release", docs[titles[2]]),
+                   ("release", unsure_doc)]
+    assert all(secret not in (a.detail or "") for a in logs)

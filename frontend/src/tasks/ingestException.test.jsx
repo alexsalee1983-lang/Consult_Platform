@@ -86,3 +86,34 @@ test("入库出错的批次显示说明，可重新提交（issue 1860）", asyn
   expect(sent).toEqual(["G-9a9a"]);
   expect(dlg.textContent).toContain("已重新提交");
 });
+
+test("AC-kact-16：逐条补来源 / 撤回 / 放行，处理后该行显示结果；Agent 拿不准的不出补来源", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  stub.kbIngestExceptions = () => Promise.resolve({ items: [...ROWS.items,
+    { kind: "unsure", label: "Agent 拿不准", doc_id: "KB-L-0004", version: 1, version_id: 44, batch: "G-ab12" }] });
+  const sent = [];
+  stub.kbIngestResolve = (id, body) => { sent.push([id, body]); return Promise.resolve({ status: "published" }); };
+  const c = await render();
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await tick();
+  const dlg = c.querySelector('dialog[aria-label="入库例外"]');
+  const row = (doc) => [...dlg.querySelectorAll("tr")].find((tr) => tr.textContent.includes(doc));
+  const btn = (tr, name) => [...tr.querySelectorAll("button")].find((b) => b.textContent === name);
+  expect(btn(row("KB-L-0004"), "补来源")).toBeUndefined();
+  expect(btn(row("KB-L-0003"), "放行")).toBeUndefined();          // 到期异常仍到抽检页签了结
+  await act(async () => { btn(row("KB-L-0001"), "补来源").click(); });
+  const input = row("KB-L-0001").querySelector('input[aria-label="来源说明"]');
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  await act(async () => { set.call(input, "示范官网公告"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { btn(row("KB-L-0001"), "确认补来源").click(); });
+  await tick();
+  await act(async () => { btn(row("KB-L-0002"), "撤回").click(); });
+  await tick();
+  await act(async () => { btn(row("KB-L-0004"), "放行").click(); });
+  await tick();
+  expect(sent).toEqual([[41, { decision: "source", source: "示范官网公告" }], [42, { decision: "withdraw" }],
+    [44, { decision: "release" }]]);
+  expect(row("KB-L-0001").textContent).toContain("已补来源");
+  expect(row("KB-L-0002").textContent).toContain("已撤回");
+  expect(row("KB-L-0004").textContent).toContain("已放行");
+});

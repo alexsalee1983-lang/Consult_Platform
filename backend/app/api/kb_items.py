@@ -554,6 +554,30 @@ def ingest_retry(body: IngestRetryIn, db: Session = Depends(get_db), user: User 
     return {"job_id": job_id}
 
 
+class IngestResolveIn(BaseModel):
+    decision: str = Field(pattern="^(source|withdraw|release)$")
+    source: str = Field("", max_length=300)
+    ref_code: str = Field("", max_length=100)
+
+
+@router.post("/ingest/exceptions/{version_id}/resolve", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def ingest_resolve(version_id: int, body: IngestResolveIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    """AC-kact-16：例外清单逐条补来源 / 撤回 / 放行，限知识管理员。"""
+    from ..kb import ingest_run
+
+    v = db.get(KbVersion, version_id)
+    if v is None:
+        raise HTTPException(404, "这个版本不在例外清单里")
+    try:
+        status = ingest_run.resolve(db, v, user.username, body.decision, body.source, body.ref_code)
+    except ingest_run.ResolveError as e:
+        raise HTTPException(e.status, str(e)) from e
+    except rv.ReviewError as e:
+        raise _err(e) from e
+    return {"status": status, "doc_id": v.item.doc_id}
+
+
 @router.post("/versions/{version_id}/sample", response_model=VersionOut)
 def sample(version_id: int, body: SampleIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:
