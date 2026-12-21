@@ -277,7 +277,7 @@ def test_d1_formal_order():
     assert "# 9.3 本项目特别约定\n\n运营值班记录" in s9
 
 
-PRODUCT_FORMS = [(p, c) for p in ("soc", "ire") for c in ("D1",)]   # 五期 A58 起 D2 无表单
+PRODUCT_FORMS = [(p, c) for p in ("soc", "ire", "dsm") for c in ("D1",)]   # 五期 A58 起 D2 无表单
 
 
 def _product_form(prod: str, code: str) -> forms.Form:
@@ -324,6 +324,8 @@ def test_load_form_by_product():
     keys = lambda f: {x.key for x in f.fields()}  # noqa: E731
     assert "incident_summary" in keys(ire) and "incident_summary" not in keys(base)
     assert keys(soc) > keys(base) and keys(soc) != keys(ire)
+    dsm = forms.load_form("D1", "DSM")
+    assert "data_scope" in keys(dsm) and keys(dsm) > keys(base) and keys(dsm) != keys(soc)   # #1918 DSM 产品表单
     assert keys(forms.load_form("D1", "TRN")) == keys(base)          # 没有产品表单 → 通用版
     assert keys(forms.load_form("D1", "../soc")) == keys(base) and keys(forms.load_form("D1", "")) == keys(base)
     assert forms.load_form("D4", "SOC") is None
