@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
-import { AgentButton, useDraftBasis } from "./ModelDown.jsx";
+import { AgentButton } from "./ModelDown.jsx";
+import { useDraftBasis } from "./draftBasis.js";
 
 // 六期 #1149 D14：结项汇报起草（后端 A118 closing-report 三个接口的前端）。挂在结项汇报交付件页。
 // 汇报对象（启动会回流候选）+ 时长 + 回避话题 → Agent 起草结论与预判问答（经网关，不落库）→ 人核改 → 写入四章；

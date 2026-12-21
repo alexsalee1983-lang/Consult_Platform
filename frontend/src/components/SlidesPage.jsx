@@ -11,7 +11,8 @@ import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
-import { AgentButton, useDraftBasis } from "./ModelDown.jsx";
+import { AgentButton } from "./ModelDown.jsx";
+import { useDraftBasis } from "./draftBasis.js";
 // issue 1898：预判问答按所属交付件判依据齐（启动会材料 / 中期汇报取差距报告 / 方案评审取目标方案 / 结项汇报）
 const QA_DELIV = { kickoff: "D1", midterm: "D4", review: "D5", closing: "D8" };
 import { delivTo } from "../cockpit/navTree.js";

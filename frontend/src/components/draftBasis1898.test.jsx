@@ -13,8 +13,8 @@ vi.mock("../api.js", async (orig) => ({
 }));
 let me = { roles: ["consultant"] };
 vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: me }) }));
-const { AgentButton, useDraftBasis } = await import("./ModelDown.jsx");
-const { draftBasis } = await import("../gate0.js");
+const { AgentButton } = await import("./ModelDown.jsx");
+const { draftBasis, useDraftBasis } = await import("./draftBasis.js");
 const { SlidesQa } = await import("./SlidesPage.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
