@@ -188,7 +188,7 @@ def test_ac_kchain_13_exceptions_list_is_only_manual_entry() -> None:
         assert ingest_run.withdraw(db, db.get(KbVersion, pub), "kb-admin-x", ingest_run.WITHDRAWN) is True
         v = db.get(KbVersion, pub)
         assert v.status == "in_review" and v.item.current_version_id is None
-        rows = {r["version_id"]: r for r in ingest_run.exceptions(db)}
+        rows = {r["version_id"]: r for r in ingest_run.exceptions(db) if "version_id" in r}   # 批次出错行没有版本号
     assert rows[rolled]["label"] == "整批撤回" and rows[rolled]["batch"] == "G-1874"
     assert rows[failed]["label"] == "核验失败"
     assert rows[pub]["label"] == "单条撤回"
