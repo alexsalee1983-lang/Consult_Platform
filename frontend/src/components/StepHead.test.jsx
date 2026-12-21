@@ -99,3 +99,12 @@ test("取数失败不吞：页头和交付管理摘要都显示“没取到，�
   await act(async () => { btn(c, "重试").click(); });
   expect(stub.pm).toHaveBeenCalledTimes(2);
 });
+
+test("issue 1957：先遇 404 再切到别的项目，页头恢复取数不残留统一出口", async () => {
+  stubs();
+  stub.project = vi.fn(async (code) => { if (code === "GONE-X") throw Object.assign(new Error("无此项目"), { status: 404 }); return proj(); });
+  const c = await render(R(<StepHead code="GONE-X" seg="n3-report" />));
+  expect(c.querySelector('[aria-label="页头三格"]')).toBeNull();
+  await act(async () => { root.render(R(<StepHead code="BANK-A" seg="n3-report" />)); });
+  expect(c.querySelector('[aria-label="页头三格"]')).not.toBeNull();
+});

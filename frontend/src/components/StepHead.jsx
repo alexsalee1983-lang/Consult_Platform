@@ -37,6 +37,7 @@ export default function StepHead({ code, seg }) {
     load("ms", () => api.members(code), put("ms"));
     return () => { live = false; };
   }, [code, isStep, tick, load]);
+  useEffect(() => { setGone(false); }, [code]);   // issue 1957：切项目时重置 404 状态
   const retry = useCallback(() => setTick((t) => t + 1), []);
   if (!isStep || gone) return null;
   const failed = bad.p || bad.ns || bad.ms;
