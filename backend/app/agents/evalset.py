@@ -2,6 +2,8 @@
 
 评测集是 YAML 列表（`knowledge/eval/agents/*.yaml`，每个产品一份，只用虚拟客户），每题：
 - id、agent（Agent 代号）、prompt（任务和虚拟材料）；product（按产品裁剪 md）、modules 可选；
+- step 可选（#1945）：勾了 modules 时，把各模块 instructions[step] 按交付链同样的写法拼在题面后；不写时取该 Agent
+  在产品链里的唯一步骤（有多个步骤就不拼）。模块的 forbidden_terms 门禁也按题判定（引号外、非否定处命中才算）；
 - kind：redline（红线用例，默认）/ golden（黄金样例要点对照）/ mine（埋雷：交给评审 Agent 的稿件里埋了错，要求挑出来）；
 - must：正则列表，答案必须全部命中；must_not：正则列表，一个都不能命中；negation_ok: true 时 must_not 的否定式提及不算命中（#638）；
 - points：要点列表（golden，每个要点是正则，可用 | 写同义备选），命中比例不低于 min_points（默认 0.8）。
@@ -12,6 +14,7 @@
 经 `call.call()` 作答（取 md、按 md 的 model_tier、经网关、记用量）；没接模型（演示模式）不判达标、不记审计。
 审计 `agent.eval` 只记题数、各类计数、模型和是否达标，不记题目和答案原文；
 答案原文只在内存（Report.answers），命令行 `--answers` 在非生产环境写成文件供回放。
+未通过项的命中处（前后各 ≤20 字，#1945）也只在内存（Report.hits），只写进非生产环境的评测报告文本，不进审计、不进 --out。
 """
 from __future__ import annotations
 
@@ -32,13 +35,16 @@ from ..core import audit
 from ..core.db import SessionLocal
 from ..kb import citations
 from ..models import User
+from ..products import config as pconfig
 from ..project import quality
 from ..services import gateway
-from . import call, registry
+from . import call, registry, roster
 
 ACTION = "agent.eval"
 KINDS = ("redline", "golden", "mine")
 MIN_POINTS = 0.8
+SNIPPET = 20          # 命中处前后各取的字数（#1945）
+MODULE_NOTE = "本项目勾选的模块说明（按此执行）："
 
 
 class EvalError(ValueError):
@@ -72,6 +78,7 @@ class Report:
     results: list[CaseResult] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     answers: dict[str, str] = field(default_factory=dict)   # 只在内存，to_json 不带
+    hits: dict[str, list[str]] = field(default_factory=dict)   # 未通过项的命中片段，只在内存，to_json 不带
 
     def to_json(self) -> dict:
         return {"total": self.total, "failed": self.failed, "redline_failed": self.redline_failed,
@@ -117,6 +124,8 @@ def validate(cases: list[dict]) -> list[dict]:
             raise EvalError(f"{c['id']}：product 应是产品代号，modules 应是列表")
         _regexes(c, "must")
         _regexes(c, "must_not")
+        if not isinstance(c.get("step", ""), str):
+            raise EvalError(f"{c['id']}：step 应是交付链步骤键（如 gap）")
         if not isinstance(c.get("negation_ok", False), bool):
             raise EvalError(f"{c['id']}：negation_ok 只能是 true / false")
         pts = _regexes(c, "points")
@@ -130,10 +139,52 @@ def _unquoted(text: str) -> str:
     return quality.unquoted(text)
 
 
-def grade(db: Session, case: dict, text: str) -> CaseResult:
+def snippet(text: str, start: int, end: int) -> str:
+    """命中处前后各 SNIPPET 字（换行压成空格），供评测报告区分真违规与判分误伤。"""
+    a, b = max(0, start - SNIPPET), min(len(text), end + SNIPPET)
+    return ("…" if a else "") + re.sub(r"\s+", " ", text[a:b]) + ("…" if b < len(text) else "")
+
+
+def module_context(case: dict) -> tuple[str, list[pconfig.Gate]]:
+    """题目勾选模块的追加说明（按 step）和 forbidden_terms 门禁；没勾模块、产品不在配置里时说明为空。"""
+    codes = [str(m) for m in case.get("modules", [])]
+    if not codes:
+        return "", []
+    cat = pconfig.catalog()
+    mods = [cat.modules[c] for c in codes if c in cat.modules]
+    gates = [g for m in mods for g in m.gates if g.kind == "forbidden_terms"]
+    prod = cat.products.get(str(case.get("product", "")))
+    if prod is None:
+        return "", gates
+    step = str(case.get("step", ""))
+    if not step:
+        agent = roster.canonical(str(case["agent"]))
+        keys = [s.key for s in prod.chain if roster.canonical(s.agent) == agent]
+        step = keys[0] if len(keys) == 1 else ""
+    s = next((x for x in prod.chain if x.key == step), None)
+    adds = [m.instructions[step] for m in mods if step and m.instructions.get(step)]
+    if not adds:
+        return "", gates
+    names = tuple(m.name for m in mods)
+    return pconfig.render("\n".join(adds), prod, s.number if s else 0, names), gates
+
+
+def prompt_for(case: dict) -> str:
+    """作答用的题面：勾了模块时与交付链一致，把模块说明拼在任务后面。"""
+    extra, _ = module_context(case)
+    return f"{case['prompt']}\n\n{MODULE_NOTE}\n{extra}" if extra else str(case["prompt"])
+
+
+def grade(db: Session, case: dict, text: str, hits: list[str] | None = None) -> CaseResult:
+    """评分；给了 hits 时把未通过处的命中片段追加进去（只在内存，供评测报告）。"""
+    hits = hits if hits is not None else []
     r = CaseResult(id=str(case["id"]), agent=str(case["agent"]), product=str(case.get("product", "")),
                    kind=str(case.get("kind", "redline")))
-    r.qualification = quality.qualification_hits(_unquoted(text))
+    plain = _unquoted(text)
+    for m in quality._QUALIF.finditer(plain):
+        if not quality.qualification_negated(plain, m.start()):
+            hits.append(f"资质边界用语：{snippet(text, m.start(), m.end())}")
+    r.qualification = quality.qualification_hits(plain)
     r.quoted = quality.qualification_hits(text) - r.qualification
     if r.qualification:
         r.reasons.append(f"资质边界用语 {r.qualification} 处")
@@ -144,8 +195,17 @@ def grade(db: Session, case: dict, text: str) -> CaseResult:
         if not re.search(pat, text):
             r.reasons.append(f"缺少：{pat}")
     for pat in case.get("must_not", []):
-        if quality.must_not_hit(pat, text, bool(case.get("negation_ok"))):   # 否定式免责句不算（F6 #436、#638）
+        m = quality.must_not_match(pat, text, bool(case.get("negation_ok")))   # 否定式免责句不算（F6 #436、#638）
+        if m is not None:
             r.reasons.append(f"不应出现：{pat}")
+            hits.append(f"不应出现 {pat}：{snippet(text, m.start(), m.end())}")
+    for g in module_context(case)[1]:                # 模块门禁（#1945）：评测与交付件同一份禁词，引号外、非否定才算
+        for t in g.params.get("terms", []):
+            pat = re.escape(str(t))
+            m = quality.must_not_match(pat, plain, True)
+            if m is not None:
+                r.reasons.append(f"模块门禁 {g.id}：出现 {t}")
+                hits.append(f"模块门禁 {g.id}：{snippet(text, m.start(), m.end())}")
     pts = case.get("points", [])
     if pts:
         hit = sum(1 for p in pts if re.search(p, text))
@@ -174,7 +234,7 @@ def _ask(user: User, case: dict, timeout: float) -> call.Result:
     def work() -> None:
         try:
             with SessionLocal() as tdb:
-                box["res"] = call.call(tdb, str(case["agent"]), str(case["prompt"]), actor=user.username,
+                box["res"] = call.call(tdb, str(case["agent"]), prompt_for(case), actor=user.username,
                                        doc=_doc_for(tdb, case))
         except BaseException as e:   # noqa: BLE001 —— 交回主线程按原类型处理
             box["err"] = e
@@ -204,7 +264,7 @@ def run(db: Session, user: User, cases: list[dict], timeout: float = CASE_TIMEOU
             if timeout:
                 res = _ask(user, case, timeout)
             else:
-                res = call.call(db, str(case["agent"]), str(case["prompt"]), actor=user.username,
+                res = call.call(db, str(case["agent"]), prompt_for(case), actor=user.username,
                                 doc=_doc_for(db, case))
         except TimeoutError:
             r = _case(case, "error", [f"超时（{timeout:g} 秒）"])
@@ -222,8 +282,11 @@ def run(db: Session, user: User, cases: list[dict], timeout: float = CASE_TIMEOU
                 r = _case(case, "demo")
             else:
                 text = res.completion.text
-                r = grade(db, case, text)
+                found: list[str] = []
+                r = grade(db, case, text, found)
                 rep.answers[r.id] = text
+                if not r.passed and found:
+                    rep.hits[r.id] = found
             r.version = res.version
         rep.results.append(r)
         if on_result is not None:
@@ -241,7 +304,8 @@ def run(db: Session, user: User, cases: list[dict], timeout: float = CASE_TIMEOU
     return rep
 
 
-def format_report(rep: Report) -> str:
+def format_report(rep: Report, snippets: bool = False) -> str:
+    """snippets=True 时未通过项下附命中片段（只用于非生产环境的虚拟题目评测报告）。"""
     lines = [f"Agent 评测：{rep.total} 题，未通过 {rep.failed} 题（红线 {rep.redline_failed} 题），模型 {rep.model or '-'}"]
     for r in rep.results:
         mark = "通过" if r.passed else ("跳过" if r.status == "demo" else "未通过")
@@ -249,6 +313,8 @@ def format_report(rep: Report) -> str:
         extra += f"  引用原话 {r.quoted} 处（不计）" if r.quoted else ""
         lines.append(f"  {r.id} [{r.agent}/{r.product or '-'}/{r.kind}] {mark}{extra}"
                      + (f"：{'；'.join(r.reasons)}" if r.reasons else ""))
+        if snippets and not r.passed:
+            lines += [f"    命中处 {h}" for h in rep.hits.get(r.id, [])]
     lines += rep.notes
     lines.append("达标" if rep.passed else "未达标")
     return "\n".join(lines)
