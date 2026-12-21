@@ -43,7 +43,7 @@ async function type(input, v) {
   });
 }
 
-test("签回过的人与授权书签字人：不能改名、不能删；签回过的只能标离任 / 换人", async () => {
+test("AC-settings-11 签回过的人与授权书签字人：不能改名、不能删；签回过的只能标离任 / 换人", async () => {
   stub.keyPersons = async () => DATA(true);
   const c = await render(<KeyPersons code="BANK-A" />);
   const signer = row(c, "【姓名1】"), signed = row(c, "【姓名2】"), free = row(c, "【姓名3】");

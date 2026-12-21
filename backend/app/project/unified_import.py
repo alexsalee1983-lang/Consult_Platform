@@ -9,6 +9,10 @@
      导出时的条目哈希（版本）不同也照样对上（旧版对位到新版只在对位层处理，不改模板）；写回仍走原页面的导入回填；
    - 现场调研场次离线记录表（client_excel 类型 session，issue 1789）→ 按隐藏场次编号对位到场次，逐处列速记、题卡标记；
      apply 写回后场次变“待收尾”（research_offline）；
+   - 书面追问表（client_excel 类型 written_ask，#1846）→ 按隐藏追问编号逐条列答复，apply 写回后追问闭合（research_written）；
+   - 签回件（#1846）：验收单、处置确认书导出件文档属性“标识”= 签回:<类型>:<项目>，扫描件 / 照片按文件名认类型
+     （范围确认单、验收单、数据处置确认书）→ apply 带签字日期去签字凭证登记（client_docs.add_proof，文件不保存）；
+     未对位的手选“签回件”并选类型也可直接登记；
    - 编号在别的项目导出记录里 → 拒收并说明“用本项目导出的文件”（不透露是哪个项目）；
    - 没有编号 → 未对位清单，由顾问手选类型与归属；Agent 按日期、部门、内容归类（import.match）待 #1492，留 MATCHER 扩展点。
 2. 批次 = 文件摘要哈希前 16 位（无状态，不加表、文件不保存）：apply 时把同一文件与逐处接受 / 拒绝一起再传，
@@ -21,6 +25,7 @@ import io
 import json
 import zipfile
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 from sqlalchemy import select
@@ -30,14 +35,14 @@ from ..core import audit
 from ..core.errors import ServiceError
 from ..models import AuditLog, Deliverable, Project, User
 from ..services import guard
-from . import client_excel, component_return, facts_excel, research_offline, word_return
+from . import client_docs, client_excel, component_return, facts_excel, research_offline, research_written, word_return
 from . import deliverables as dsvc
 from .survey import SurveyError
 
 ACTION = "project.import"
 MAX_BYTES = component_return.MAX_BYTES          # 沿用现有回传上限（PPT 20MB，Word 在 word_return 里另卡 10MB）
 TYPES = {"questionnaire": "问卷回填", "interview": "访谈记录", "observation": "观察记录", "signback": "签回件",
-         "material": "资料", "edit": "材料编辑稿", "panorama": "项目全景"}
+         "material": "资料", "edit": "材料编辑稿", "panorama": "项目全景", "ask": "书面追问回复"}
 EXCEL_TYPE = {"questionnaire": "questionnaire", "materials": "material", "confirm": "interview"}
 EXCEL_ROUTE = {"questionnaire": "到调研页“导入回填”逐题核对写回", "materials": "到资料回流页逐项登记",
                "confirm": "到会议页“导入回填表”逐项确认"}
@@ -139,6 +144,27 @@ def _ppt_items(r: dict) -> list[dict]:
             for x in r["items"]]
 
 
+def _sign(fmt: str, obj: Any, filename: str, p: Project) -> tuple[str, str]:
+    """签回件类型与识别依据；别的项目的签回件编号 → ("foreign", "")；认不出 → ("", "")。"""
+    if fmt == "docx" and obj is not None:
+        m = client_docs.read_mark(obj.core_properties.identifier or "")
+        if m is not None:
+            return (m[0], "隐藏编号") if m[1] == p.code else ("foreign", "")
+    if fmt in ("docx", "other"):
+        k = client_docs.kind_from_name(filename)
+        if k:
+            return k, "文件名"
+    return "", ""
+
+
+def _sign_out(out: dict[str, Any], kind: str, by: str) -> None:
+    name = client_docs.PROOF_KINDS[kind]
+    out.update(type="signback", type_name=TYPES["signback"], target=name, kind=kind, status="matched",
+               items=[{"id": "proof", "where": f"签字凭证 · {name}", "old": "未登记", "new": "已签（登记签字日期）",
+                       "source": by, "status": "matched"}],
+               note=f"已按{by}认出{name}签回件；填签字日期后登记到签字凭证（只记状态、日期、页数、哈希，文件不保存）")
+
+
 def identify(db: Session, user: User, p: Project, filename: str, data: bytes) -> dict:
     meta = {"size": len(data), "file_sha": batch_id(data)}
     if len(data) > MAX_BYTES:
@@ -201,10 +227,27 @@ def identify(db: Session, user: User, p: Project, filename: str, data: bytes) ->
             out.update(type=t, type_name=TYPES[t], target=f"场次 {sm.seq:02d} {sm.dept}".strip(), status="matched",
                        session=sm.id, template=m["items_hash"], items=its,
                        note="已按隐藏场次编号对上场次；写回后场次变“待收尾”，到场次页收尾（应收、没问完、要点提示已预填）")
+        elif m["kind"] == research_written.KIND:   # #1846：书面追问表，按隐藏追问编号逐条闭合
+            if m["project"] != p.code:
+                _refuse(db, user, p, "foreign", 422, FOREIGN, **meta)
+            try:
+                its = research_written.preview(db, p, data)
+            except (research_written.WrittenAskError, client_excel.ClientExcelError) as e:
+                _refuse(db, user, p, "written_ask", e.status, e.detail, **meta)
+                raise
+            out.update(type="ask", type_name=TYPES["ask"], target="书面追问表", status="matched",
+                       template=m["items_hash"], items=its,
+                       note="已按隐藏追问编号对上；接受的各条写回后追问闭合（不适用的放弃，后补的保留）")
         elif m["kind"] in EXCEL_TYPE:
             t = EXCEL_TYPE[m["kind"]]
             out.update(type=t, type_name=TYPES[t], target=m["pack"], status="matched", template=m["items_hash"],
                        note=f"已按隐藏编号对上（不看行号，旧版条目也照样对上）；{EXCEL_ROUTE[m['kind']]}")
+    if out["status"] == "unmatched":
+        sk, by = _sign(fmt, obj, filename, p)
+        if sk == "foreign":
+            _refuse(db, user, p, "foreign", 422, FOREIGN, **meta)
+        if sk:
+            _sign_out(out, sk, by)
     if out["status"] == "unmatched":
         hint = MATCHER(db, p, filename, data) if MATCHER is not None else None
         out["note"] = "没有找到本平台的隐藏编号：请选类型与归属" if hint is None else hint.get("note", "")
@@ -215,7 +258,27 @@ def identify(db: Session, user: User, p: Project, filename: str, data: bytes) ->
     return out
 
 
-def apply(db: Session, user: User, p: Project, batch: str, data: bytes, accept: list[str], reject: list[str]) -> dict:
+def _proof(db: Session, user: User, p: Project, batch: str, kind: str, filename: str, data: bytes,
+           signed_on: str, pages: int) -> dict:
+    try:
+        day = date.fromisoformat(signed_on) if signed_on else date.today()
+    except ValueError as e:
+        raise UnifiedImportError(422, "签字日期格式不对") from e
+    try:
+        x = client_docs.add_proof(db, user, p, kind, day, pages or 1, filename, data)
+    except client_docs.ClientDocError as e:
+        raise UnifiedImportError(e.status, e.detail) from e
+    audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, stage="apply",
+                 format="signback", target=f"sign_proof:{x.id}", accepted=1, changed=1, size=len(data), file_sha=batch)
+    db.commit()
+    out = client_docs.proof_out(x)
+    return {"target": out["kind_name"], "proof": out, "changed": [out], "review": None,
+            "review_note": f"已登记签字凭证（{out['kind_name']}，签字日期 {out['signed_on']}）"}
+
+
+def apply(db: Session, user: User, p: Project, batch: str, data: bytes, accept: list[str], reject: list[str],
+          filename: str = "", kind: str = "", signed_on: str = "", pages: int = 0) -> dict:
+    """kind：未对位时顾问手选“签回件”给的凭证类型；signed_on / pages 只用于签回件登记。"""
     if batch_id(data) != batch:
         raise UnifiedImportError(409, "文件与导入批次对不上，请重新导入")
     fmt = _fmt(data)
@@ -242,9 +305,30 @@ def apply(db: Session, user: User, p: Project, batch: str, data: bytes, accept: 
                      size=len(data), file_sha=batch)
         db.commit()
         return res
+    if fmt == "xlsx" and _excel_meta(obj)["kind"] == research_written.KIND:   # #1846
+        if _excel_meta(obj)["project"] != p.code:
+            raise UnifiedImportError(422, FOREIGN)
+        try:
+            res = research_written.apply(db, user, p, data, accept, reject)
+        except (research_written.WrittenAskError, client_excel.ClientExcelError) as e:
+            raise UnifiedImportError(e.status, e.detail) from e
+        audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=p.code, stage="apply",
+                     format=fmt, target="written_ask", accepted=len(res["changed"]), changed=len(res["changed"]),
+                     size=len(data), file_sha=batch)
+        db.commit()
+        return res
     ids = (word_return.export_ids(obj) if fmt == "docx" else component_return._export_ids(obj)) \
         if fmt in ("docx", "pptx") else []
     found = _locate(db, p, ids, fmt) if ids else None
+    if found is None and fmt in ("docx", "other"):          # #1846 签回件：隐藏编号 / 文件名，或未对位时手选类型
+        sk, _ = _sign(fmt, obj, filename, p)
+        if sk == "foreign":
+            raise UnifiedImportError(422, FOREIGN)
+        sk = sk or (kind if kind in client_docs.PROOF_KINDS else "")
+        if sk:
+            if "proof" not in set(accept) - set(reject):
+                raise UnifiedImportError(422, "没有接受任何一处，未写回")
+            return _proof(db, user, p, batch, sk, filename, data, signed_on, pages)
     if found is None or found[1] is None:
         raise UnifiedImportError(422, "只有对上隐藏编号的材料编辑稿能在这里逐处写回；其余请按提示到原页面处理")
     d = found[1]

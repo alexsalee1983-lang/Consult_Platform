@@ -87,7 +87,7 @@ test("issue 1373 客户侧安排：没有调整建议时不出“按建议调整
   expect(c.querySelector('[aria-label="每周小时上限"]')).toBeNull();
 });
 
-test("issue 1373 定制：数据档位条在页首，申请切换走变更（须客户书面同意）", async () => {
+test("AC-settings-14 issue 1373 定制：数据档位条在页首，申请切换走变更（须客户书面同意）", async () => {
   base();
   const c = await SETTINGS("?tab=custom");
   const bar = c.querySelector('[aria-label="数据档位"]');
@@ -99,7 +99,7 @@ test("issue 1373 定制：数据档位条在页首，申请切换走变更（须
   expect(a.textContent).toContain("须客户书面同意");
 });
 
-test("issue 1373 定制：只读成员不出“申请切换”", async () => {
+test("AC-settings-14 issue 1373 定制：只读成员不出“申请切换”", async () => {
   base({ ...PROJECT, allowed_actions: [] });
   const c = await SETTINGS("?tab=custom");
   expect(c.querySelector('[aria-label="数据档位"]').textContent).not.toContain("申请切换");
@@ -108,7 +108,7 @@ test("issue 1373 定制：只读成员不出“申请切换”", async () => {
 const CT = { level: "密级：敏感 · 仅限 BANK-A 项目使用", terms: null, template: null, strict: false, storage: true,
   format: { language: "zh", co_sign: false, co_sign_name: "", term_map: [{ ours: "数据出境", theirs: "跨境传输" }], cover_title: "BANK-A 数据安全差距分析报告" } };
 
-test("issue 1373 对外格式：交付语言下拉、联合署名、术语映射新增、封面预览", async () => {
+test("AC-settings-15 issue 1373 对外格式：交付语言下拉、联合署名、术语映射新增、封面预览", async () => {
   base();
   const sent = [];
   stub.clientTemplate = async () => CT;
@@ -145,7 +145,7 @@ test("issue 1373 对外格式：交付语言下拉、联合署名、术语映射
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("issue 1373 对外格式：只读成员看到交付语言文字，不出编辑控件", async () => {
+test("AC-settings-15 issue 1373 对外格式：只读成员看到交付语言文字，不出编辑控件", async () => {
   base({ ...PROJECT, allowed_actions: [] });
   stub.clientTemplate = async () => ({ ...CT, format: { ...CT.format, language: "en" } });
   const c = await SETTINGS("?tab=fmt");

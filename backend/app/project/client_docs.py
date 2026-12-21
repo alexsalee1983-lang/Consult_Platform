@@ -34,6 +34,9 @@ PROOF_MAX_BYTES = 10 * 1024 * 1024
 PROOF_EXT = (".pdf", ".docx", ".jpg", ".jpeg", ".png")
 MAX_PAGES = 200
 MAX_COMMENTS = 100
+SIGN_MARK = "签回:"                     # #1846：验收单、处置确认书导出件文档属性“标识” = 签回:<类型>:<项目代号>
+SIGN_NAMES = (("数据处置确认书", "disposal"), ("处置确认书", "disposal"), ("范围确认单", "scope"),
+              ("范围确认", "scope"), ("验收单", "acceptance"))
 
 
 class ClientDocError(ServiceError):
@@ -146,6 +149,24 @@ def _proof_text(filename: str, data: bytes) -> tuple[str, int | None]:
     except word_return.WordReturnError as e:
         raise ClientDocError(e.status, e.detail) from e
     return "\n".join(par.text for par in doc.paragraphs), None
+
+
+def sign_mark(kind: str, code: str) -> str:
+    return f"{SIGN_MARK}{kind}:{code}"
+
+
+def read_mark(ident: str) -> tuple[str, str] | None:
+    """文档属性“标识”里的签回件隐藏编号 → (类型, 项目代号)；不是签回件编号返回 None。"""
+    ident = (ident or "").strip()
+    if not ident.startswith(SIGN_MARK):
+        return None
+    kind, _, code = ident[len(SIGN_MARK):].partition(":")
+    return (kind, code) if kind in PROOF_KINDS else None
+
+
+def kind_from_name(filename: str) -> str:
+    """#1846：按文件名认签回件类型（扫描件、照片没有隐藏编号）；认不出返回空。"""
+    return next((k for word, k in SIGN_NAMES if word in (filename or "")), "")
 
 
 def add_proof(db: Session, user: User, p: Project, kind: str, signed_on: date, pages: int,

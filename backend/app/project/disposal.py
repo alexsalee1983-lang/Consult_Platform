@@ -179,6 +179,7 @@ def export_docx(p: Project, inv: dict, db: Session | None = None, actor: str = "
         "到期删除日": ret["deletion_due_on"] or "验收登记后确定"}, p.code if actor else "", actor)
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10.5)
+    doc.core_properties.identifier = client_docs.sign_mark("disposal", p.code)   # #1846 签回件隐藏编号
     doc.add_heading(t["title"], level=1)
     doc.add_paragraph(t["intro"])
     doc.add_heading("一、授权台账与保留承诺", level=2)
