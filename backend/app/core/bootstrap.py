@@ -5,6 +5,7 @@
   之后再启动不会重复创建或修改。也可以用命令行：python -m app.cli create-user。
   系统管理员角色在“角色与项目隔离”合入后授予（见 docs/开发计划.md S1）。
 - 测试账号：只在 APP_ENV=dev / test 时按 TEST_ACCOUNT_* 创建或同步，供冒烟测试使用。
+- 角色测试种子账号（#1855）：同样只在 dev / test，按 TEST_KB_ADMIN_*、TEST_LEAD_* 建知识管理员、业务负责人，角色直接种好。
 代码里没有任何默认账号或默认口令。
 """
 from __future__ import annotations
@@ -21,7 +22,8 @@ from . import audit, secretbox
 from .auth import password_expired
 from .db import utcnow
 from .config import Settings
-from .permissions import CONSULTANT, PROJECT_MANAGER, PROJECT_MEMBER, SYS_ADMIN, roles_of, set_roles
+from .permissions import (CONSULTANT, KNOWLEDGE_ADMIN, PROJECT_LEAD, PROJECT_MANAGER, PROJECT_MEMBER, SYS_ADMIN,
+                          roles_of, set_roles)
 from .security import check_password_policy, hash_password, is_valid_totp_secret, verify_password
 
 log = logging.getLogger(__name__)
@@ -42,6 +44,9 @@ def check_settings(s: Settings) -> None:
         raise BootstrapError("生产环境会话必须存 Redis（SESSION_BACKEND=redis）")
     if s.is_prod and (s.test_account_username or s.test_account_password):
         raise BootstrapError("生产环境不得配置测试账号（TEST_ACCOUNT_*），请从 .env 删除")
+    if s.is_prod and any((s.test_kb_admin_username, s.test_kb_admin_password, s.test_lead_username,
+                          s.test_lead_password)):
+        raise BootstrapError("生产环境不得配置测试账号（TEST_KB_ADMIN_*、TEST_LEAD_*），请从 .env 删除")
     if s.is_prod and not s.cookie_secure:
         raise BootstrapError("生产环境必须开启 COOKIE_SECURE（只经 HTTPS 发送会话 Cookie）")
     if s.is_prod and not s.minio_endpoint:
@@ -157,6 +162,41 @@ def ensure_initial_users(db: Session, s: Settings) -> None:
             db.commit()
         if not roles_of(db, user.id):  # 登录 PR 时期建的测试账号还没有角色
             set_roles(db, user, {CONSULTANT}, granted_by="system")
+
+    for label, username, password, totp, role, display in (
+            ("TEST_KB_ADMIN", s.test_kb_admin_username, s.test_kb_admin_password, s.test_kb_admin_totp_secret,
+             KNOWLEDGE_ADMIN, "测试知识管理员"),
+            ("TEST_LEAD", s.test_lead_username, s.test_lead_password, s.test_lead_totp_secret,
+             PROJECT_LEAD, "测试业务负责人")):
+        if username or password:
+            _seed_role_account(db, s, label, username, password, totp, role, display)
+
+
+def _seed_role_account(db: Session, s: Settings, label: str, username: str, password: str, totp: str,
+                       role: str, display: str) -> None:
+    """测试环境角色种子账号（六期 #1855）：建或同步账号，角色直接种好、不走授角色审批；生产拒绝；写审计不记口令。"""
+    if s.is_prod:  # check_settings 已拦截，这里再防一次
+        raise BootstrapError("生产环境不得配置测试账号")
+    _validate(s, label, username, password, totp)
+    user = db.scalar(select(User).where(User.username == username))
+    if user is None:
+        user = User(username=username, display_name=display, password_hash=hash_password(password),
+                    totp_secret=totp)
+        db.add(user)
+        db.commit()
+    elif not verify_password(user.password_hash, password) or user.totp_secret != totp:
+        user.set_password_hash(hash_password(password))
+        user.totp_secret = totp
+        user.totp_last_step = 0
+        db.commit()
+    if password_expired(user):
+        user.password_changed_at = utcnow()
+        db.commit()
+    if roles_of(db, user.id) != {role}:
+        set_roles(db, user, {role}, granted_by="system")
+        db.commit()
+        audit.record(db, actor="system", action="user.test_account", result="allowed", username=username,
+                     role=role, seed=label)
 
 
 def encrypt_plaintext_rows(db: Session) -> int:
