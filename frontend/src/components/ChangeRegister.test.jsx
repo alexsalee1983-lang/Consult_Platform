@@ -66,7 +66,7 @@ test("登记册一份表（issue 1333 按 54-v4）：编号、内容、类型、
   expect(c.textContent).toContain("范围基线 v1");
 });
 
-test("三选一判定：超出合同的不能判范围内调整；选定后走 decide 接口带意见", async () => {
+test("AC-docs-12 三选一判定：超出合同的不能判范围内调整；选定后走 decide 接口带意见", async () => {
   stubAll();
   const c = await render();
   await act(async () => btn(c, "去判定").click());
@@ -83,7 +83,7 @@ test("三选一判定：超出合同的不能判范围内调整；选定后走 d
   expect(c.querySelector("dialog")).toBeNull();
 });
 
-test("没有判定权的成员只看到“待项目经理判定”和原因；待签认的项目经理可点客户已签回", async () => {
+test("AC-docs-12 没有判定权的成员只看到“待项目经理判定”和原因；待签认的项目经理可点客户已签回", async () => {
   stubAll([{ ...ITEMS[1], allowed_actions: [], blocked_reason: "只有项目经理能判定" }, ITEMS[2]]);
   const c = await render();
   expect(btn(c, "去判定")).toBeUndefined();
@@ -136,7 +136,7 @@ test("累计工期对照合同工期：图 + 一句结论；没有合同工期�
   expect(c.textContent).toContain("变更登记册还是空的");
 });
 
-test("页头“记为变更”就地开抽屉登记，登记后刷新登记册", async () => {
+test("AC-docs-11 页头“记为变更”就地开抽屉登记，登记后刷新登记册", async () => {
   stubAll();
   let n = 0;
   stub.changeOrders = async () => { n += 1; return { items: ITEMS, summary: SUMMARY }; };
@@ -178,7 +178,7 @@ test("对照合同基线：抽屉里列合同基线 / 当前 / 变更后，改�
   expect(dlg.textContent).toContain("工期 +10 天（合同 116 天）");
 });
 
-test("取数失败给重试", async () => {
+test("AC-docs-03 取数失败给重试", async () => {
   stub.changeOrders = async () => { throw new Error("x"); };
   const c = await render();
   expect(c.textContent).toContain("重试");

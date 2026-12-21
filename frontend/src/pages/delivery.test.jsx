@@ -50,7 +50,7 @@ const base = () => {
 const MANAGE = (path) => render(<Routes>{["docs", "plan", "change", "exc"].map((s) => (
   <Route key={s} path={`/project/:code/${s}`} element={<DeliveryManagePage code="BANK-A" />} />))}</Routes>, path);
 
-test("交付管理一页四页签，页签在面包屑下；按路径定当前页签", async () => {
+test("AC-docs-01 交付管理一页四页签，页签在面包屑下；按路径定当前页签", async () => {
   base();
   const c = await MANAGE("/project/BANK-A/plan");
   const crumb = c.querySelector('[aria-label="面包屑"]');
@@ -91,7 +91,7 @@ test("工作项 1087：变更页内标题为变更登记册；异常处理页文
   expect(c.textContent).not.toContain("验收保留期、归档与处置在");
 });
 
-test("交付设置三页签：团队与转交（主数据唯一维护处）/ 定制只列与默认不同的项 / 对外格式", async () => {
+test("AC-settings-01 交付设置三页签：团队与转交（主数据唯一维护处）/ 定制只列与默认不同的项 / 对外格式", async () => {
   base();
   stub.lookupUsers = async () => [];
   stub.customizations = async () => ({ items: [
@@ -120,14 +120,14 @@ test("交付设置三页签：团队与转交（主数据唯一维护处）/ 定
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("交付设置：带 new=1 时顶部提示下一步加成员", async () => {
+test("AC-settings-17 交付设置：带 new=1 时顶部提示下一步加成员", async () => {
   base();
   stub.lookupUsers = async () => [];
   const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?new=1");
   expect(c.querySelector('[aria-label="立项后下一步"]')?.textContent).toContain("立项完成");
 });
 
-test("交付设置：从左栏或普通路由进入（无 new=1）不出立项提示；切页签后提示消失", async () => {
+test("AC-settings-17 交付设置：从左栏或普通路由进入（无 new=1）不出立项提示；切页签后提示消失", async () => {
   base();
   stub.lookupUsers = async () => [];
   const S = (q) => render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, `/project/BANK-A/settings${q}`);
@@ -239,7 +239,7 @@ test("工作项1149 D17 对外格式并入密级标注与术语口径", async ()
 });
 
 // #1200（#1092 走查 #14）：模板信息取数失败明示，兜底文案不能像已确认的事实
-test("对外格式：模板信息取数失败给重试，不显示兜底文案", async () => {
+test("AC-settings-03 对外格式：模板信息取数失败给重试，不显示兜底文案", async () => {
   base();
   stub.clientTemplate = async () => { throw new Error("boom"); };
   const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=fmt");
@@ -251,7 +251,7 @@ test("对外格式：模板信息取数失败给重试，不显示兜底文案",
 });
 
 // D15（54-v4 异常处理页顶）：三个发起按钮并排——发起暂停 / 中止、登记客户换人、记录结论异议
-test("D15 异常处理页顶三个发起按钮：暂停 / 中止定位到结项清单，换人去团队与转交，结论异议直接展开表单", async () => {
+test("AC-docs-14 D15 异常处理页顶三个发起按钮：暂停 / 中止定位到结项清单，换人去团队与转交，结论异议直接展开表单", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, deliverables: [...PROJECT.deliverables, { code: "D4", title: "现状差距分析", status: "review" }] });
   const c = await MANAGE("/project/BANK-A/exc");
@@ -266,7 +266,7 @@ test("D15 异常处理页顶三个发起按钮：暂停 / 中止定位到结项�
   expect(bar.textContent).toContain("只有本项目项目经理能发起暂停 / 中止");
 });
 
-test("issue 1229 异常处理：本项目当前异常（迟签自动触发、Agent 不可用）在上，五种规则收进说明", async () => {
+test("AC-docs-15 issue 1229 异常处理：本项目当前异常（迟签自动触发、Agent 不可用）在上，五种规则收进说明", async () => {
   base();
   stub.pm = async () => ({ ...PM, chase: { contact: "赵工（虚拟）", counts: { total: 2, overdue: 1 }, items: [
     { kind: "签字", what: "客户数据授权书签回", due: "2027-01-05", overdue: true, source: "授权台账", contact: "赵工（虚拟）" },
@@ -287,7 +287,7 @@ test("issue 1229 异常处理：本项目当前异常（迟签自动触发、Age
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("issue 1229 异常处理：没有异常时显示“当前无异常”", async () => {
+test("AC-docs-04 issue 1229 异常处理：没有异常时显示“当前无异常”", async () => {
   base();
   stub.health = async () => ({ status: "ok", checks: { llm: "ok" } });
   const c = await MANAGE("/project/BANK-A/exc");
@@ -295,7 +295,7 @@ test("issue 1229 异常处理：没有异常时显示“当前无异常”", asy
   expect(c.querySelector('[aria-label="自动触发"]').textContent).toContain("正常");
 });
 
-test("issue 1229 定制：默认值列、恢复默认（撤回留痕）、数据档位行、继承自", async () => {
+test("AC-settings-13 issue 1229 定制：默认值列、恢复默认（撤回留痕）、数据档位行、继承自", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, allowed_actions: ["manage"] });
   stub.customizations = async () => ({ items: [
@@ -318,7 +318,7 @@ test("issue 1229 定制：默认值列、恢复默认（撤回留痕）、数据
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("issue 1229 定制：只读成员不显示恢复默认", async () => {
+test("AC-settings-13 issue 1229 定制：只读成员不显示恢复默认", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, allowed_actions: [] });
   stub.customizations = async () => ({ items: [
@@ -370,7 +370,7 @@ test("issue 1229 交付件：总表（视图 / 四态 / 当前版本 / 客户手
   expect(c.textContent).not.toMatch(/D[1-8](?![0-9])/);
 });
 
-test("issue 1229 交付件 › 资料台账：只查不干活，清单项 / 提供人 / 状态 / 文件，逾期标出，关联页可跳", async () => {
+test("AC-docs-08 issue 1229 交付件 › 资料台账：只查不干活，清单项 / 提供人 / 状态 / 文件，逾期标出，关联页可跳", async () => {
   base();
   stub.materials = async () => ({ items: [
     { code: "R-07", name: "数据安全管理制度", provider: "风险部", status: "stored", status_name: "已入库", evidence_code: "E-3", note: "", overdue: false, due_on: "" },
@@ -389,7 +389,7 @@ test("issue 1229 交付件 › 资料台账：只查不干活，清单项 / 提�
     "/project/BANK-A/settings?tab=team", "/project/BANK-A/settings?tab=custom"]);
 });
 
-test("issue 1229 资料台账取数失败给重试", async () => {
+test("AC-docs-03 issue 1229 资料台账取数失败给重试", async () => {
   base();
   let n = 0;
   stub.materials = async () => { n += 1; throw new Error("HTTP 500"); };
@@ -401,7 +401,7 @@ test("issue 1229 资料台账取数失败给重试", async () => {
   expect(n).toBe(2);
 });
 
-test("issue 1333 计划（负责人 12-12 拍板 C）：调整计划在页签上方，两页签（主计划与周报 / 客户侧安排），主体是 W1～Wn 甘特 + 关口预测 / 问题与风险 / 工时", async () => {
+test("AC-docs-09 issue 1333 计划（负责人 12-12 拍板 C）：调整计划在页签上方，两页签（主计划与周报 / 客户侧安排），主体是 W1～Wn 甘特 + 关口预测 / 问题与风险 / 工时", async () => {
   base();
   stub.planVersions = async () => ({ current: 2, adjust_days: 0, items: [{ version: 2, summary: "现场访谈延长 3 天", end_shift_days: 0, needs_client: false, change_order: null }] });
   const c = await MANAGE("/project/BANK-A/plan?pn=md");          // 旧的人日页签链接落到甘特
@@ -421,7 +421,7 @@ test("issue 1333 计划（负责人 12-12 拍板 C）：调整计划在页签上
   expect(c.querySelector('[aria-label="人日偏差"]')).toBeNull();             // 偏差在 0.5 天内不出现
 });
 
-test("issue 1229 调整计划弹框：保存版本 +1，超合同工期回显已登记变更", async () => {
+test("AC-docs-10 issue 1229 调整计划弹框：保存版本 +1，超合同工期回显已登记变更", async () => {
   base();
   const sent = [];
   stub.planVersions = async () => ({ current: 1, adjust_days: 0, items: [] });
@@ -482,7 +482,7 @@ test("issue 1229 异常处理：D4 迟签分级、生成提醒文本、登记拒
   expect(sent[0]).toEqual(["D4", { refused: true, route: "scope", reason: "增加两家子公司（虚拟）" }]);
 });
 
-test("issue 1376 客户会议表在计划页（54-v4 主计划含会议），定制页只留一行跳转", async () => {
+test("AC-docs-09 issue 1376 客户会议表在计划页（54-v4 主计划含会议），定制页只留一行跳转", async () => {
   base();
   stub.planVersions = async () => ({ current: 1, adjust_days: 0, items: [] });
   stub.clientMeetings = async () => ({ can_edit: true, small_project: false, hint: "",

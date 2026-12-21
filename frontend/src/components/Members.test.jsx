@@ -25,7 +25,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); await act(async () => {}); });
 
-test("把自己降为成员先确认，取消不发请求", async () => {
+test("AC-settings-08 把自己降为成员先确认，取消不发请求", async () => {
   await act(async () => pick("经理甲 的项目身份", "member"));
   expect(dlg().textContent).toContain("失去");
   await act(async () => [...dlg().querySelectorAll("button")].find((b) => b.textContent === "取消").click());
@@ -33,7 +33,7 @@ test("把自己降为成员先确认，取消不发请求", async () => {
   expect(api.putMember).not.toHaveBeenCalled();
 });
 
-test("调整别人的身份不弹确认", async () => {
+test("AC-settings-08 调整别人的身份不弹确认", async () => {
   await act(async () => pick("经理乙 的项目身份", "member"));
   await act(async () => {});
   expect(dlg()).toBeNull();
