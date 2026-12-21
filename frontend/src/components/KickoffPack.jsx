@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api.js";
-import { Loading } from "./common.jsx";
+import { Loading, ProjectLoading } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, WbEntry } from "./SlidesPage.jsx";
@@ -39,9 +39,10 @@ export default function KickoffPack({ code }) {
   const navigate = useNavigate();
   const [all, setAll] = useState(false);
   useEffect(() => {
-    api.kickoffPack(code).then(setD).catch((e) => setError(e.message || "加载失败"));
+    api.kickoffPack(code).then(setD).catch((e) => setError(e?.status === 404 ? e : (e.message || "加载失败")));
     api.members(code).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
   }, [code]);
+  if (!d && error?.status === 404) return <ProjectLoading code={code} error={error} />;   // issue 1952：统一 404 出口
   if (!d) return <Loading error={error} />;
 
   const flip = async (r) => {
