@@ -320,3 +320,16 @@ def test_guard_blocked_item_goes_to_exceptions_not_crash(model):  # noqa: F811
         assert key not in {i.import_key for i, _ in control_link.pending(db)}
         rec = [r for r in control_link.exceptions(db) if r.version.item.import_key == key]
         assert rec and "手机号" in rec[0].comment and "13812345678" not in rec[0].comment
+
+
+def test_job_batch_survives_foreign_phone_like_item(model):  # noqa: F811
+    """#1876 防回归：同库别的用例留下含手机号样串的待判条目时，分批任务照常跑完，不抛 BlockedError。"""
+    model({"links": [], "reason": "泛泛介绍"})
+    foreign, mine = _published(), _published()
+    with SessionLocal() as db:
+        v = db.scalar(select(KbItem).where(KbItem.import_key == foreign)).versions[-1]
+        v.body = "## 做法\n\n条目编号拼接 KB-13812345678-x，交接班时核对告警工单。"
+        db.commit()
+        r = control_link.agent_batch(db, limit=500)
+        left = {i.import_key for i, _ in control_link.pending(db)}
+    assert r["flagged"] >= 1 and foreign not in left and mine not in left
