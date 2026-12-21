@@ -105,10 +105,10 @@ def test_survey_rewrite_candidates_when_a105_present(pm):  # noqa: F811
                      text="Agent 改写待核对", rewritten=True),
         ])
         db.commit()
-    items = c.post(_u(code, "preview")).json()["items"]
-    rw = [i for i in items if i["kind_name"] == "题库改写"]
-    assert len(rw) == 1 and "覆盖夜班" in rw[0]["text"] and code not in rw[0]["text"]
-    assert "是否有安全管理制度" in rw[0]["text"]
+    r = c.post(_u(code, "preview")).json()
+    # issue 1879（总成 5.10 A5）：题库改写不再列为候选，改由结项程序生成产品基线候选（只计人工改过的 Q1）
+    assert all(i["kind_name"] != "题库改写" for i in r["items"])
+    assert r["retro"]["baseline_candidates"] == 1
 
 
 def test_edit_rate_skips_malformed_records(pm):  # noqa: F811
