@@ -25,7 +25,7 @@ SQLite（本地快速测试）没有全文和向量索引，用二字词匹配�
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date
 
 from sqlalchemy import select, text
@@ -80,6 +80,7 @@ class Hit:
     boosted: bool = False             # 命中 boost_tags 或 boost_refs 而加权
     authority_level: int | None = None   # B27 来源权威等级：1 法律法规与监管文件 / 2 标准 / 3 参考资料；内部条目为空
     authority_label: str = ""            # 等级名称；3 级为“参考资料”，Agent 不得据此写成合规要求
+    corroborated_by: list[dict] = field(default_factory=list)   # 6.9 第 4 条：佐证本条的条目（编号、标题；只列看得到的现行条目）
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -300,6 +301,31 @@ def _priorities(db: Session, ids: set[int], prefer: str, boost_tags, boost_refs)
     return group, weight
 
 
+def _attach_corroboration(db: Session, user: User, hits: list[Hit]) -> None:
+    """6.9 第 4 条“检索带出佐证”：每条命中带上 kb_item_relations 里“佐证”它的条目（from 佐证 to=命中条目）。
+    只列调用人看得到、未下线、有现行版本的，给编号与标题，不含正文；一次批量查询。"""
+    from ..models import KbItemRelation
+
+    if not hits:
+        return
+    by_doc = {h.doc_id: h for h in hits}
+    rows = db.execute(select(KbItemRelation.from_item_id, KbItem.doc_id)
+                      .join(KbItem, KbItem.id == KbItemRelation.to_item_id)
+                      .where(KbItemRelation.relation == "佐证", KbItem.doc_id.in_(list(by_doc)))
+                      .order_by(KbItemRelation.id)).all()
+    if not rows:
+        return
+    srcs = {i.id: i for i in db.scalars(select(KbItem).where(KbItem.id.in_({r[0] for r in rows})))}
+    for src_id, target in rows:
+        src = srcs.get(src_id)
+        if src is None or src.retired or not src.current_version_id:
+            continue
+        v = db.get(KbVersion, src.current_version_id)
+        if v is None or v.status != "published" or not review.can_view(db, user, src, v):
+            continue
+        by_doc[target].corroborated_by.append({"doc_id": src.doc_id, "title": v.title})
+
+
 def search(db: Session, user: User, query: str, *, layer: str = "", product: str = "", stage: str = "",
            doc_type: str = "", limit: int = 8, include_general: bool = True, purpose: str = "kb.search",
            min_similarity: float | None = None, strict: bool = False, min_rerank: float | None = None,
@@ -461,6 +487,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
         hits.append(h)
         if len(hits) >= limit:
             break
+    _attach_corroboration(db, user, hits)
 
     audit.record(db, actor=user.username, action=purpose, result="allowed", length=len(query),
                  query_sha=audit.digest(query), results=len(hits), vector=vector_status.split(":")[0],

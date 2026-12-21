@@ -123,7 +123,8 @@ def confirm(db: Session, user: User, doc_ids: list[str], now: datetime | None = 
             done.append(d)
     db.commit()
     if done:
-        audit.record(db, actor=user.username, action="kb.archive", result="allowed", doc_ids=done, count=len(done))
+        audit.record(db, actor=user.username, action="kb.archive", result="allowed", doc_ids=done, count=len(done),
+                     ids_sha=audit.digest(",".join(sorted(done))))     # 6.10：条目编号清单哈希
     return {"archived": done, "skipped": skipped}
 
 

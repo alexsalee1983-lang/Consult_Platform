@@ -345,7 +345,7 @@ function OntoCard({ c, expert, onDone }) {
       <div className="sub">候选映射：{(c.mapping || []).map((m) => `${m.id}（${m.count}）`).join("、") || "—"} · 例子：{(c.titles || []).join("、")}</div>
       {expert ? (
         <div className="row g8 mt6 wrap">
-          <input className="sm" aria-label="检查点目标" placeholder="检查点目标（认可时必填，至少 4 个字）" value={objective}
+          <input aria-label="检查点目标" placeholder="检查点目标（认可时必填，至少 4 个字）" value={objective}
             onChange={(e) => setObjective(e.target.value)} className="w-l" />
           <button type="button" className="u-btn sm" onClick={() => decide("accept")}>认可</button>
           <button type="button" className="u-btn sm" onClick={() => decide("dismiss")}>不采纳</button>
