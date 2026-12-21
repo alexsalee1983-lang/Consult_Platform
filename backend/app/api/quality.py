@@ -134,6 +134,8 @@ class SignOffState(BaseModel):
     expert_required: bool = False     # 本件签署前须知识专家审阅（深度交付的对客户交付件）
     expert_block: str = ""            # 还没审阅通过的原因；空 = 不需要或已通过
     can_expert_review: bool = False   # 当前用户现在可以审阅
+    # 六期 #1888（总成 6.8 第 5 条）：审阅看什么。严格保护项目只看摘要卡版本（占位符正文 + 摘要卡 S-xx，无客户原文入口）
+    review_basis: str = "evidence"    # evidence = 项目证据；summary_cards = 去标识摘要卡
 
 
 class SectionReviewIn(BaseModel):
@@ -247,7 +249,8 @@ def _state(db: Session, d, user: User) -> SignOffState:
                         defaulted_sections=sorted({c.section_seq for c in dflt if c.section_seq}),
                         submitted_by=svc.last_submit_actor(db, d) if d.status == "review" else "",
                         expert_required=svc.expert_required(db, p, d), expert_block=svc.expert_block(db, p, d),
-                        can_expert_review=svc.expert_refusal(db, p, d, user) is None)
+                        can_expert_review=svc.expert_refusal(db, p, d, user) is None,
+                        review_basis="summary_cards" if p.tier == "strict" else "evidence")
 
 
 @router.get("/{code}/deliverables/{dcode}/signoff", response_model=SignOffState)

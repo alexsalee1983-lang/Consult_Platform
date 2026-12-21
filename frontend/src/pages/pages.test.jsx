@@ -447,6 +447,15 @@ test("六期 1133 深度交付：知识专家看到审阅行，项目经理签�
   expect(nowTodos({ d, so: { ...so, expert_block: "", expert_required: false } }).find((x) => x.key === "sign").text).toBe("等项目经理签署");
 });
 
+test("六期 1888 严格保护项目签署前审阅：审阅行标明只看摘要卡版本，标准保护不标", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "review", gate: true, reasons: [], expert_required: true, can_expert_review: true, expert_block: "深度交付：须经知识专家审阅通过后才能签署" };
+  const strict = nowTodos({ d, so: { ...so, review_basis: "summary_cards" } }).find((x) => x.act === "expert");
+  expect(strict.hint).toContain("只看摘要卡版本");
+  expect(strict.hint).toContain("审阅通过后项目经理才能签");
+  expect(nowTodos({ d, so: { ...so, review_basis: "evidence" } }).find((x) => x.act === "expert").hint).not.toContain("摘要卡");
+});
+
 test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async () => {
   const sent = [];
   stubDeliverable({ ...DELIV, status: "signed", sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] },
