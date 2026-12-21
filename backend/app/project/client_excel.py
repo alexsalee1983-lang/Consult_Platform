@@ -32,7 +32,7 @@ ID_COL, NO_COL, TEXT_COL, HINT_COL, REQ_COL, ANS_COL, NOTE_COL = range(7)
 FIRST_ROW = 3                                    # 第 1 行领域标题，第 2 行红线提示，第 3 行表头，第 4 行起条目
 RED_LINE = "请勿填写口令、密钥、IP 规划（地址与网络拓扑）、个人信息或业务数据样本；需要时注明“现场查看”。"
 KIND_TITLE = {"questionnaire": "调研问卷", "materials": "资料清单", "confirm": "离线确认表", "panorama": "项目全景",
-              "session": "离线记录表"}   # confirm：六期 A130 会后离线确认表；session：issue 1789 现场调研场次离线记录表
+              "session": "离线记录表", "written_ask": "书面追问表"}   # confirm：六期 A130 会后离线确认表；session：issue 1789 现场调研场次离线记录表；written_ask：#1846
 MATERIAL_CHOICES = ["已提供", "后补", "无此资料", "不便提供"]
 REQUIRED_FILL = "#FFF2CC"                        # 交给客户的 Excel 必填格黄底（Office 标准浅黄，不是平台界面配色）
 MAX_ITEMS = 2000

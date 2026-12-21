@@ -4,15 +4,34 @@
 // 没有编号的进“未对位”，顾问手选类型——选“资料”的归入资料台账（走资料回流的导入回收）；
 // Agent 按日期、部门、内容自动归类待 #1492 接入。
 // issue 1789：现场调研场次的离线记录表（隐藏场次编号）也在这里逐处接受后写回，写回后场次变“待收尾”、收尾三块预填。
+// #1846：书面追问表（隐藏追问编号）逐条接受后追问闭合；签回件按隐藏编号 / 文件名认出类型，填签字日期后登记签字凭证，
+// 认不出的在“未对位”选“签回件”并选凭证类型也直接登记。
 import { useState } from "react";
 import { api } from "../api.js";
 import ImportDiff from "./ImportDiff.jsx";
 import { Drawer, StatusChip } from "./kit.jsx";
+import { bjToday } from "../localDate.js";
+
+const PROOF_KINDS = [["scope", "范围确认单"], ["acceptance", "验收单"], ["disposal", "数据处置确认书"]];
+
+// 签回件登记：签字日期（默认今天）+ 页数（PDF 自动读，其余默认 1 页）
+function SignForm({ label, busy, onSign }) {
+  const [day, setDay] = useState(bjToday());
+  const [pages, setPages] = useState("");
+  return (
+    <div className="row g8 wrap mt6" aria-label={label}>
+      <label className="sub">签字日期 <input type="date" className="sm" aria-label="签字日期" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+      <label className="sub">页数 <input type="number" min="1" className="sm" aria-label="页数" placeholder="PDF 自动读" value={pages} onChange={(e) => setPages(e.target.value)} /></label>
+      <button type="button" className="u-btn pri sm" disabled={busy || !day} onClick={() => onSign({ signed_on: day, pages })}>登记签字凭证</button>
+    </div>
+  );
+}
 
 const errText = (e) => (typeof e?.detail === "object" && e.detail?.summary) || (typeof e?.message === "string" && e.message) || "导入失败";
 
-function Unmatched({ rows, types, busy, onFile }) {
+function Unmatched({ rows, types, busy, onFile, onSign, done }) {
   const [sel, setSel] = useState({});
+  const [pk, setPk] = useState({});
   const kind = (r) => sel[r.batch] || "material";
   const toMaterial = rows.filter((r) => kind(r) === "material");
   return (
@@ -29,7 +48,14 @@ function Unmatched({ rows, types, busy, onFile }) {
                 <select className="sm" aria-label={`${r.filename} 的类型`} value={kind(r)} onChange={(e) => setSel({ ...sel, [r.batch]: e.target.value })}>
                   {types.map((t) => <option key={t.type} value={t.type}>{t.name}</option>)}
                 </select>
-                {kind(r) !== "material" && <span className="sub"> 请到对应页面按该类型登记</span>}
+                {kind(r) === "signback" && (done[r.batch] ? <span className="sub" role="status"> {done[r.batch].review_note}</span> : (
+                  <>
+                    {" "}<select className="sm" aria-label={`${r.filename} 的凭证类型`} value={pk[r.batch] || "acceptance"} onChange={(e) => setPk({ ...pk, [r.batch]: e.target.value })}>
+                      {PROOF_KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                    </select>
+                    <SignForm label={`${r.filename} 登记签字凭证`} busy={busy} onSign={(x) => onSign(r, { ...x, kind: pk[r.batch] || "acceptance" })} />
+                  </>))}
+                {!["material", "signback"].includes(kind(r)) && <span className="sub"> 请到对应页面按该类型登记</span>}
               </td>
             </tr>
           ))}
@@ -68,6 +94,15 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
       onChanged?.();
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
+  const sign = async (res, extra) => {     // #1846 签回件 → 签字凭证登记（文件不保存）
+    const r = rows.find((y) => y.res?.batch === res.batch);
+    setBusy(true); setErr("");
+    try {
+      const x = await api.importApply(code, res.batch, r.file, ["proof"], [], extra);
+      setDone({ ...done, [res.batch]: x });
+      onChanged?.();
+    } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+  };
   const intake = async (list) => {
     setBusy(true); setErr("");
     try {
@@ -103,8 +138,11 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
               {res.target && <span className="sub">归属 {res.target}</span>}
             </div>
             {res.note && <div className="sub">{res.note}</div>}
-            {(["edit", "panorama"].includes(res.type) || res.session) && (ok ? (
+            {res.type === "signback" && (ok ? <div className="sub mt6" role="status">{ok.review_note}</div>
+              : <SignForm label={`${res.filename} 登记签字凭证`} busy={busy} onSign={(x) => sign(res, x)} />)}
+            {(["edit", "panorama", "ask"].includes(res.type) || res.session) && (ok ? (
               <div className="sub mt6" role="status">已写回：{res.session ? `${ok.target} 速记 ${ok.notes} 条、标记 ${ok.marks} 处，场次${ok.status_name}`
+                : res.type === "ask" ? `书面追问${ok.review_note}`
                 : res.type === "panorama" ? `项目全景 ${ok.changed.length} 项${ok.skipped?.length ? `，未写回 ${ok.skipped.length} 项` : ""}`
                 : ok.changed.length ? ok.changed.map((c) => `第 ${c.seq} 章 v${c.version}`).join("、") : "正文没有变化"}
                 {ok.review_note && `；${ok.review_note}`}</div>
@@ -118,7 +156,7 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
           </section>
         );
       })}
-      {unmatched.length > 0 && <Unmatched rows={unmatched} types={unmatched[0].types || []} busy={busy} onFile={intake} />}
+      {unmatched.length > 0 && <Unmatched rows={unmatched} types={unmatched[0].types || []} busy={busy} onFile={intake} onSign={sign} done={done} />}
       {err && <div className="err mt6" role="alert">{err}</div>}
     </div>
   );

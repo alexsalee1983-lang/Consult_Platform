@@ -393,6 +393,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/offline.xlsx"),   # issue 1789
+    ("GET", "/api/projects/BANK-A/research/asks/written.xlsx"),        # #1846
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
     ("POST", "/api/projects/BANK-A/research/sessions/1/cofill"),
@@ -626,6 +627,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/wanted"),
+    ("GET", "/api/kb/intake/routed"),           # #1869 我投的去向行
     ("DELETE", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),

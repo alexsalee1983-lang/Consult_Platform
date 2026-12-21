@@ -215,6 +215,16 @@ def _record(db: Session, v: KbVersion) -> KbReview | None:
                                             KbReview.review_role == ROLE, KbReview.decision != STALE))
 
 
+def _save_record(db: Session, v: KbVersion, decision: str, comment: str, findings: dict[str, Any]) -> None:
+    stale = db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == REVIEWER,
+                                             KbReview.review_role == ROLE, KbReview.decision == STALE))
+    if stale is not None:                       # B64 换版后重判：同一版本只有一条记录（唯一约束），原地改写
+        stale.decision, stale.comment, stale.findings = decision, comment, findings
+    else:
+        db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision=decision, comment=comment,
+                        findings=findings))
+
+
 def pending(db: Session, limit: int | None = None) -> list[tuple[KbItem, KbVersion]]:
     """control_ids 仍空、现行版本还没经 Agent 判过的条目（按编号顺序，续跑从这里接着来）。"""
     done = select(KbReview.version_id).where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
@@ -242,6 +252,15 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
         doc = call.load(db, AGENT)
         res = call.call(db, AGENT, _message(item, v, cands), actor=actor, doc=doc, extra=OUTPUT_RULES, level=LEVEL,
                         parse=call.json_object, role="review")
+    except gateway.BlockedError as e:
+        # #1876：条目内容被 guard 判机密级（不送模型）——不炸整批、不每批重试，记成例外交知识管理员（只记类别）
+        labels_hit = e.result.labels()
+        _save_record(db, v, "flag", f"控制项挂接 Agent：条目含机密级内容（{labels_hit}），未送判，请知识管理员处理",
+                     {"linked": [], "candidates": [], "reason": "", "blocked": labels_hit})
+        db.commit()
+        audit.record(db, actor=actor, action="kb.control_link_agent", result="blocked", doc_id=item.doc_id,
+                     version=v.version, categories=labels_hit, length=len(v.body or ""))
+        return "flagged"
     except (call.AgentUnavailable, call.OutputInvalid, gateway.GatewayError) as e:
         audit.record(db, actor=actor, action="kb.control_link_agent", result="error", doc_id=item.doc_id,
                      error=type(e).__name__)
@@ -278,13 +297,7 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
         comment = "控制项挂接 Agent：与本产品控制项都不直接相关"
     findings = {"linked": high, "candidates": [{"id": c, "confidence": f} for c, f in picks.items()],
                 "reason": reason, "model": res.completion.model}
-    stale = db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == REVIEWER,
-                                             KbReview.review_role == ROLE, KbReview.decision == STALE))
-    if stale is not None:                       # B64 换版后重判：同一版本只有一条记录（唯一约束），原地改写
-        stale.decision, stale.comment, stale.findings = decision, comment, findings
-    else:
-        db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision=decision, comment=comment,
-                        findings=findings))
+    _save_record(db, v, decision, comment, findings)
     db.commit()
     audit.record(db, actor=actor, action="kb.control_link_agent", result="allowed", doc_id=item.doc_id,
                  version=v.version, outcome=outcome, linked=len(high), candidates=len(picks),
