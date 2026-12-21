@@ -149,8 +149,8 @@ test("AC-p59-wrapup-08 数据处置：清单表 + 保留期到期日；确认清
 
 test("AC-p59-wrapup-09 复盘沉淀候选：项目经理预览去标识候选，人只勾掉不要的，提交条数随勾选变", async () => {
   stub.retroPreview = async () => ({ items: [
-    { id: "a", kind_name: "候选常见坑", title: "夜间告警无人响应", text: "- 签署稿：明确值班交接" },
-    { id: "b", kind_name: "题库改写", title: "题库改写 Q-03", text: "- 本项目改写：值班表" }] });
+    { id: "a", kind_name: "常见坑", title: "夜间告警无人响应", text: "- 签署稿：明确值班交接" },
+    { id: "b", kind_name: "公司做法", title: "值班交接写进制度", text: "- 签署稿：值班表" }] });
   stub.retroSubmit = vi.fn(async () => ({}));
   const c = await mount(<RetroCandidates code="BANK-A" retro={{ state: "", can_submit: true }} hasAnswers={false} isManager />);
   await click(byText(c, "预览去标识结果"));
@@ -158,7 +158,38 @@ test("AC-p59-wrapup-09 复盘沉淀候选：项目经理预览去标识候选，
   expect(byText(c, "提交（2 条")).toBeTruthy();
   await act(async () => c.querySelector('[aria-label="去标识候选"] input[type="checkbox"]').click());
   await click(byText(c, "提交（1 条"));
-  expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A", [{ title: "题库改写 Q-03", text: "- 本项目改写：值班表" }]);
+  expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A", [{ title: "值班交接写进制度", text: "- 签署稿：值班表" }]);
+});
+
+test("AC-p59-wrapup-15 沉淀候选只列四类：公司做法、常见坑、异议应答、黄金样例候选，人只勾掉不要的", async () => {
+  const kinds = ["公司做法", "常见坑", "异议应答", "黄金样例候选"];
+  stub.retroPreview = async () => ({ items: kinds.map((k, n) => ({ id: `k${n}`, kind_name: k, title: `${k}：样例`, text: "- 签署稿：x" })) });
+  const c = await mount(<RetroCandidates code="BANK-A" retro={{ state: "", can_submit: true, kinds }} hasAnswers={false} isManager />);
+  expect(c.querySelector('[aria-label="候选四类"]').textContent).toContain(kinds.join(" · "));
+  await click(byText(c, "预览去标识结果"));
+  const shown = [...c.querySelectorAll('[aria-label="去标识候选"] label')].map((l) => l.textContent.trim());
+  expect(shown).toEqual(kinds);
+  expect(c.textContent).not.toContain("题库改写");
+});
+
+test("AC-p59-wrapup-16 提交后一行只读“沉淀去向：已发布 N · 退回 N · 被引用 N”，取 retro.flow（与投料箱“我投的”同源）", async () => {
+  const retro = { state: "submitted", upload_id: 7, can_submit: true, flow: { published: 2, returned: 1, cited: 5 } };
+  const c = await mount(<RetroCandidates code="BANK-A" retro={retro} hasAnswers isManager />);
+  const line = c.querySelector('[aria-label="沉淀去向"]');
+  expect(line.textContent).toBe("沉淀去向：已发布 2 · 退回 1 · 被引用 5");
+  expect(line.querySelector("input,button")).toBeNull();
+});
+
+test("AC-p59-wrapup-17 基线候选只一句“已生成 N 条基线候选，已转公司模板 › 版本与审批”，不让人勾", async () => {
+  stub.retroPreview = async () => ({ items: [], retro: { baseline_candidates: 3 } });
+  const c = await mount(<RetroCandidates code="BANK-A" retro={{ state: "", can_submit: true, baseline_candidates: 0 }} hasAnswers isManager />,
+    { path: "/project/BANK-A" });
+  expect(c.querySelector('[aria-label="基线候选"]')).toBeNull();
+  await click(byText(c, "预览去标识结果"));
+  const line = c.querySelector('[aria-label="基线候选"]');
+  expect(line.textContent).toContain("已生成 3 条基线候选，已转");
+  expect(line.querySelector("a").getAttribute("href")).toBe("/settings/rules?tab=ver");
+  expect(line.querySelector("input")).toBeNull();
 });
 
 test("AC-p59-wrapup-10 严格档复盘：不出预览与提交，只能“本项目无可沉淀”，写明严格保护", async () => {
