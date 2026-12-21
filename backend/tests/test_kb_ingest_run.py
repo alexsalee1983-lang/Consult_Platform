@@ -490,3 +490,54 @@ def test_ac_kact_16_resolve_exceptions_audit_decision_and_doc_id(tmp_path, monke
     assert got == [("source", docs[titles[0]]), ("withdraw", docs[titles[1]]), ("release", docs[titles[2]]),
                    ("release", unsure_doc)]
     assert all(secret not in (a.detail or "") for a in logs)
+
+
+def test_run_pending_isolates_batch_integrity_error(tmp_path, monkeypatch):
+    """#1941：单批撞唯一约束（IntegrityError）同样按批次隔离：该批记 error 进例外清单，说明只带约束名、不带 SQL 原文，
+    会话回滚后照常可用，后面的批次照常发布，整个任务不失败。"""
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import IntegrityError
+
+    from app.kb import gap_loop, gap_pool
+
+    s = get_settings()
+    op, _ = _users()
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    root = tmp_path / "returns"
+    bad = _ret(root, "b1")
+    title, later = f"示范条例{uuid.uuid4().hex[:6]}", f"示范条例{uuid.uuid4().hex[:6]}"
+    good = _ret(root, "b2")
+    _batch(bad, later, LAW2)
+    _batch(good, title, LAW)
+    csv = {d.name: (d / "list.csv").read_text(encoding="utf-8") for d in (bad, good)}
+    monkeypatch.setattr(gap_pool, "import_return", lambda db, d, actor: (SimpleNamespace(ok=True, problems=[], listing=set()), 0))
+    monkeypatch.setattr(gap_pool, "publish_manifest", lambda db, d, skip: (csv[d.name], []))
+    real = autopublish.run
+    orig = SimpleNamespace(diag=SimpleNamespace(constraint_name="uq_kb_items_demo"))
+
+    def flaky(db, user, manifest, src_dir, **kw):
+        if src_dir.name == "b1":
+            raise IntegrityError("INSERT INTO kb_items (title) VALUES (%(t)s)", {"t": "机密原文"}, orig)
+        return real(db, user, manifest, src_dir, **kw)
+
+    monkeypatch.setattr(autopublish, "run", flaky)
+    monkeypatch.setattr(ingest_run, "questions_path", lambda: None)
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    monkeypatch.setattr(s, "kb_ingest_user", op.username)
+    ingest_run._job({}, None)                                   # 任务本身不失败
+    with SessionLocal() as db:
+        assert [v.status for v in _versions(db, title)] and all(v.status == "published" for v in _versions(db, title))
+        assert ingest_run.pending_dirs(db) == []
+        b1 = ingest_run.batch_id(gap_loop.batch_ref(bad))
+        row = next(e for e in ingest_run.exceptions(db) if e["kind"] == "batch_error" and e["batch"] == b1)
+        assert "IntegrityError" in row["reason"] and "uq_kb_items_demo" in row["reason"]
+        assert "机密原文" not in row["reason"] and "INSERT" not in row["reason"]
+
+
+def test_why_integrity_error_without_constraint_name():
+    """#1941：拿不到约束名（如 SQLite）时只记类型。"""
+    from sqlalchemy.exc import IntegrityError
+
+    e = IntegrityError("INSERT INTO t VALUES (1)", {}, Exception("UNIQUE constraint failed: t.x"))
+    assert ingest_run._why(e) == "IntegrityError"

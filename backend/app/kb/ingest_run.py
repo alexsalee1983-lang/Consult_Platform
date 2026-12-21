@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -114,6 +115,9 @@ def _why(e: Exception) -> str:
 
     if isinstance(e, ReviewError):
         return f"{e.status}：{e}"[:200]
+    if isinstance(e, IntegrityError):   # #1941：只追加约束名，便于定位撞了哪个唯一约束；SQL 与参数原文不记
+        name = getattr(getattr(e.orig, "diag", None), "constraint_name", None)
+        return f"IntegrityError：{name}"[:200] if name else "IntegrityError"
     return type(e).__name__
 
 
@@ -260,7 +264,7 @@ def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None, ret
         return IngestResult(batch=batch, status="error", reason="回归题集文件不存在，不入库")
     try:
         return _run(db, user, batch_dir, batch, questions)
-    except (ValueError, OSError) as e:   # #1860：单批出错按批次隔离，记档进例外清单，不让整个任务失败
+    except (ValueError, OSError, SQLAlchemyError) as e:   # #1860/#1941：单批出错（含撞约束）按批次隔离，记档进例外清单，不让整个任务失败
         db.rollback()
         log.warning("入库批次 %s 出错（%s），记入例外清单", batch, type(e).__name__)
         rollback(db, batch, user.username)       # 出错前已发布的不能留成“已发布却没评测”
