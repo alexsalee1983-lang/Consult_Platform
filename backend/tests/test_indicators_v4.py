@@ -81,7 +81,10 @@ def test_fabricated_by_grid(library):  # noqa: F811
     rows = {r["key"]: r for r in rep}
     assert rows["SOC·银行"]["fabricated_clauses"] == 1 and rows["SOC·银行"]["signed"] == 1
     assert rows["IRE·电力"]["fabricated_clauses"] == 0 and rows["IRE·电力"]["signed"] == 1
-    assert rows["SOC·电力"]["signed"] == 0 and rows["SOC·电力"]["auto_publish_rate"] is None
+    # 发布数按知识条目全局统计、不按 project_ids 过滤，同库其他用例发布的条目会落进窗口：只核口径自洽
+    r = rows["SOC·电力"]
+    assert r["signed"] == 0
+    assert r["auto_publish_rate"] == (round(r["auto"] / r["published"], 4) if r["published"] else None)
 
 
 def test_item_applies():
