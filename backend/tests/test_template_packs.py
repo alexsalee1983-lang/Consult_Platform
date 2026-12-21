@@ -140,4 +140,6 @@ def test_iso_pack_boundary_and_virtual_client():
         assert not hits, (f.name, hits)
         assert "人日" not in text and "标准档" not in text and "严格档" not in text, f.name
     assert any(f.name.startswith(("BANK-A-", "GRID-B-", "MFG-C-")) for f in files)
+    meta = (pack / "pack.yaml").read_text(encoding="utf-8")   # 统筹初审：禁用词扫描覆盖 pack.yaml
+    assert not [w for w in ("标准档", "严格档", "哪一档", "人日") if w in meta]
     assert "93" in (pack / "05-报告框架与汇报大纲.md").read_text(encoding="utf-8")
