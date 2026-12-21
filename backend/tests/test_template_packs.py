@@ -58,7 +58,7 @@ def test_dsm_version_record(km):
     assert vs[0]["source"] == "开发线 2 首稿 · 通用模型补"
 
 
-@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM", "ISO"])
+@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM", "ISO", "NSG"])
 def test_three_previews_report_questionnaire_interview(km, code):
     files = km.get(f"/api/settings/template-packs/{code}").json()["files"]
     kinds = {f["kind"]: f["key"] for f in files}
@@ -81,7 +81,7 @@ def test_business_roles_can_read_others_403():
     assert _c(("sys_admin",)).get("/api/settings/template-packs").status_code == 403
 
 
-@pytest.mark.parametrize("product", ["SOC", "IRE", "DSM", "ISO"])
+@pytest.mark.parametrize("product", ["SOC", "IRE", "DSM", "ISO", "NSG"])
 def test_new_project_defaults_to_pack_v1(product):
     pm = create_user(roles=("consultant",))
     code = f"PK{product}-{secrets.token_hex(2).upper()}"
@@ -96,10 +96,10 @@ def test_new_project_defaults_to_pack_v1(product):
 
 
 def test_product_without_pack_has_none():
-    assert packs.default_for("NSG") is None
+    assert packs.default_for("TRN") is None
 
 
-@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM", "ISO"])
+@pytest.mark.parametrize("code", ["SOC", "IRE", "DSM", "ISO", "NSG"])
 def test_pack_files_match_design_templates(code):
     """平台副本与 design/templates 首稿逐字一致（改内容先改 design/templates 再同步）。"""
     src = REPO / "design" / "templates" / code
