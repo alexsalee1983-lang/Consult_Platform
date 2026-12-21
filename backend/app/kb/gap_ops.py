@@ -109,5 +109,6 @@ def batch(db: Session, user: User, ids: list[int], action: str, *, to: str = "",
     done = [g.id for g in gaps]
     audit.record(db, actor=user.username, action="kb.gap_batch", result="allowed", op=action, n=len(done),
                  skipped=len(ids) - len(done), to=target.username if target else "",
-                 reason_len=len(reason), reason_hash=audit.digest(reason) if reason else "")
+                 reason_len=len(reason), reason_hash=audit.digest(reason) if reason else "",
+                 ids_sha=audit.digest(",".join(str(i) for i in sorted(done))))    # 6.10：编号清单哈希
     return {"done": done, "skipped": [i for i in ids if i not in set(done)]}

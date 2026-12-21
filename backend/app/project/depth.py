@@ -176,10 +176,11 @@ def decide(db: Session, user: User, p: Project, choice: str, reason: str = "") -
     if choice == "wait":
         from . import kb_precheck
         kb_precheck.fill(db, p, user)
-    _save(db, _row(db, p), "kb_tradeoff", {**cur, "state": "decided", "choice": choice, "by": user.username,
+    row = _row(db, p)
+    _save(db, row, "kb_tradeoff", {**cur, "state": "decided", "choice": choice, "by": user.username,
                                           "at": _iso(), "reason_len": len(reason)})
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, choice=choice,
-                 reason_len=len(reason) or None)
+                 reason_len=len(reason) or None, snapshot_id=row.id)      # 6.10：记立项快照编号
     db.commit()
     return card_out(db, user, p, tradeoff_state(db, p)) or {}
 

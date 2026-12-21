@@ -301,7 +301,8 @@ def review(db: Session, user: User, v: KbVersion, role: str, decision: str, comm
     db.commit()
     db.refresh(v)
     audit.record(db, actor=user.username, action="kb.review", result="allowed", doc_id=v.item.doc_id,
-                 version=v.version, role=role, decision=decision)
+                 version=v.version, role=role, decision=decision, reason_len=len(comment or "") or None,
+                 reason_sha=audit.digest(comment) if comment else None)     # 6.10：理由只记长度与哈希
     approved = {r.review_role for r in v.reviews if r.decision == "approve" and r.review_role in ROLE_OF}
     if v.status == "in_review" and approved >= set(required_roles(v)):
         reviewers = {r.reviewer for r in v.reviews if r.decision == "approve" and not r.reviewer.startswith("platform")}
