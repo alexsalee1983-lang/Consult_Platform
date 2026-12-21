@@ -81,6 +81,15 @@ groups:
         for: 30m
         labels: {severity: critical}
         annotations: {summary: "超过 26 小时没有成功备份（从没备份过也会报），检查 scripts/backup.sh 的定时任务，见 docs/备份与恢复.md"}
+      - alert: 资料仓同步失败
+        expr: max(cp_kb_sync_last_timestamp_seconds{job="backend",state="fail"}) > max(cp_kb_sync_last_timestamp_seconds{job="backend",state=~"ok|realign"})
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "scripts/kb_acquire_sync.sh 拉资料仓失败且还没恢复（审计 kb.sync.fail 的 stage 为失败阶段），知识回传和下发都停了，看同步日志和资料仓网络 / 凭据（#1856）"}
+      - alert: 资料仓分叉已自动对齐
+        expr: time() - max(cp_kb_sync_last_timestamp_seconds{job="backend",state="realign"}) < 3600
+        labels: {severity: warning}
+        annotations: {summary: "部署机资料仓有本地提交或改动，已另存到 KB_SYNC_STALL_DIR 并对齐到上游，同步继续；查明是谁在部署机资料仓里改了东西（审计 kb.sync.realign，#1856）"}
       - alert: 机密级拦截激增
         expr: sum(increase(cp_guard_blocks_total[1h])) > 30
         labels: {severity: warning}

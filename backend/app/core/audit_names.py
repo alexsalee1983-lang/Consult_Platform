@@ -101,6 +101,7 @@ NAMES: dict[str, str] = {
     "guard.check": "机密级检查",
     "job.done": "后台任务完成", "job.enqueue": "后台任务排队", "job.failed": "后台任务失败", "job.retry": "后台任务重试",
     "job.model_recovered": "模型恢复放出排队任务", "job.outage_resolve": "处理排队超时任务",
+    "kb.sync.ok": "资料仓同步恢复", "kb.sync.realign": "资料仓分叉自动对齐", "kb.sync.fail": "资料仓同步失败",
     "kb.month_plan": "生成知识月计划", "kb.month_plan.priority": "调整月计划优先级",
     "kb.month_plan.assign": "月计划派补齐卡",
     "kb.ingest_batch": "入库批次处理", "kb.ingest_run": "知识入库流水线", "kb.ingest_withdraw": "入库批次回滚",

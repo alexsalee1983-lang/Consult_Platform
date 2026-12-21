@@ -61,6 +61,8 @@ from .ops import (  # noqa: F401
     indicators_cmd,
     _head_hash,
     backup_record,
+    kb_sync_record,
+    _git_hash,
     verify_audit,
     quality_fp_stats,
     usage_report,
@@ -463,6 +465,16 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("--bytes", type=int, default=0)
     br.add_argument("--head-hash", default="", type=_head_hash)
     br.set_defaults(func=backup_record)
+    ksr = sub.add_parser("kb-sync-record", help="资料仓同步失败 / 分叉自动对齐 / 恢复时记审计（由 scripts/kb_acquire_sync.sh 调用，#1856）")
+    ksr.add_argument("--state", choices=["ok", "realign", "fail"], required=True)
+    ksr.add_argument("--stage", choices=["", "fetch", "merge", "save", "reset", "push"], default="")
+    ksr.add_argument("--ahead", type=int, default=0)
+    ksr.add_argument("--behind", type=int, default=0)
+    ksr.add_argument("--dirty", type=int, default=0)
+    ksr.add_argument("--head", default="", type=_git_hash)
+    ksr.add_argument("--upstream", default="", type=_git_hash)
+    ksr.add_argument("--saved", default="", help="另存目录名（时间-哈希前缀）")
+    ksr.set_defaults(func=kb_sync_record)
     args = p.parse_args(argv)
     if args.func in (catalog_check, product_check, product_new, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）
         return args.func(args)
