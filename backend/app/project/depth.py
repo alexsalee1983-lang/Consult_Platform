@@ -3,7 +3,7 @@
 - 档位：立项时选（默认标准深度），决定工序树（深度交付加“验证”“月度例会”，前端 cockpit/navTree.js）与报价估算的基准人日
   （合同要点卡没写咨询档位时按项目档位估算，app/project/quote.py）。立项后改档只走 交付管理 › 变更，由本项目项目经理写理由提交，留审计。
 - 知识取舍卡（“是否等补齐”）：to 业务负责人处理，cc 项目经理（可见、可补充一句意见，不能代决）。
-  驾驶舱打开预检时发现有不能写的章，就登记一张待决卡；业务负责人在“我的任务”收到，去组合看板决定（等补齐 = 生成补齐；先开工 = 照常推进）。
+  驾驶舱打开预检时发现有不能写的章，就登记一张待决卡；业务负责人在“我的任务”收到，去组合看板决定（等补齐 = 生成补齐；不等，按勉强写 = 照常推进）。
 - 存放：立项快照行 ProjectConfig.snapshot 的 depth、kb_tradeoff 两个键（不改表结构、无迁移）。项目经理意见过机密级检测，
   删除项目时清掉（快照行本身随项目保留）。审计只记档位、选项与意见长度，不记意见原文。
 资质边界：档位对照条只说本档位做什么、不做什么；深度交付文案为“证据充分 · 整改可落地”，不出现检查、迎检类说法。
@@ -36,7 +36,7 @@ MAX_NOTE = 200
 NOT_LEAD = "知识取舍由业务负责人决定；项目经理抄送，可补充意见，不能代决"
 NOT_MANAGER = "改档只能由本项目项目经理在 交付管理 › 变更 提交"
 NOT_CC = "只有本项目项目经理（抄送人）能补充意见"
-CHOICES = {"wait": "等补齐", "go": "先开工"}
+CHOICES = {"wait": "等补齐", "go": "不等，按勉强写"}
 
 
 class DepthError(ServiceError):
@@ -163,7 +163,7 @@ def decide(db: Session, user: User, p: Project, choice: str, reason: str = "") -
         db.commit()
         raise DepthError(403, why)
     if choice not in CHOICES:
-        raise DepthError(422, "只能选 wait（等补齐）或 go（先开工）")
+        raise DepthError(422, "只能选 wait（等补齐）或 go（不等，按勉强写）")
     reason = (reason or "").strip()[:MAX_REASON]
     if reason and (result := guard.check(reason)).blocked:
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=p.code,
