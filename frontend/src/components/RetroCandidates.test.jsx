@@ -30,8 +30,8 @@ function type(node, value) {
 
 test("两步提交：预览后才可提交，取消勾选的不交，改过的照改后交", async () => {
   stub.retroPreview = vi.fn(async () => ({ items: [
-    { id: "D4-1-pitfall", kind_name: "候选常见坑", title: "候选常见坑：《【客户】现状》", text: "- 初稿：a" },
-    { id: "D4-1-review_item", kind_name: "候选评审项", title: "候选评审项：《【客户】现状》", text: "- 签署稿：b" }] }));
+    { id: "D4-1-pitfall", kind_name: "常见坑", title: "常见坑：《【客户】现状》", text: "- 初稿：a" },
+    { id: "D4-1-review_item", kind_name: "公司做法", title: "公司做法：《【客户】现状》", text: "- 签署稿：b" }] }));
   stub.retroSubmit = vi.fn(async () => ({ retro: { ...OPEN, state: "submitted" } }));
   const done = vi.fn();
   const c = await render(<Retro code="BANK-A" retro={OPEN} isManager onDone={done} />);
@@ -44,7 +44,7 @@ test("两步提交：预览后才可提交，取消勾选的不交，改过的�
   expect(btn(c, "提交").textContent).toContain("1 条");
   await act(async () => btn(c, "提交").click());
   expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A",
-    [{ title: "候选常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }]);
+    [{ title: "常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }]);
   expect(done).toHaveBeenCalled();
 });
 

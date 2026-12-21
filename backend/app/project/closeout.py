@@ -23,6 +23,15 @@
 - 预览候选除改稿差异外，加“题库改写”：A105 调研准备里人工改过的题面（标准版 → 本项目版；Agent 改写待核对的不算），
   A105 未合并时跳过；同样换项目代号、过机密级检测。
 - 一两句心得选填（note，≤200 字），与勾选的候选拼进同一份投料；只有心得也可提交；审计只记长度。
+#1879（总成 v3.5 5.10，走查 A5、A6）：
+- 沉淀候选只列四类：公司做法、常见坑、异议应答、黄金样例候选（RETRO_KINDS）。现由程序规则从终稿与项目材料取：
+  终稿里 Agent 初稿被删改 → 常见坑；专家在签署稿里补充 → 公司做法；对话落地的客户异议应答（ChatLanding objection
+  已落地）→ 异议应答；签字前改动率 ≤ GOLDEN_MAX_RATE 的已签署交付件 → 黄金样例候选（认可仍在入库第 8 步由知识专家做一次）。
+  Agent 从三问与终稿提炼（萃取提示词）须改 Agent md，待负责人同意；三问照旧随提交拼进投料。
+- 题库改写不再列为候选：属于基线比对，结项程序自动生成“产品基线升版候选”卡（owner_gate tpl:，trigger 项目里改过），
+  复盘只显示一句“已生成 N 条基线候选，已转公司模板 › 版本与审批”，不让人勾（7.4）。预览、跳过时生成（同指纹不重复）；
+  严格保护或未同意经验积累不生成（AC-strict-05）。
+- retro_info 加“沉淀去向”（已发布 / 退回 / 被引用），取 kb.cite_archive.upload_outcome，与投料箱“我投的”同源。
 """
 from __future__ import annotations
 
@@ -47,6 +56,10 @@ TERMINATED_NOTE = "项目终止，自动关闭"
 OPEN_CUSTOMIZATION = ("proposed", "pending_pm")       # 未处理的修订指令 / 定制项
 RETRO_FILE = "结项复盘候选.md"
 ITEM_TITLE_MAX, ITEM_TEXT_MAX, ITEMS_MAX, NOTE_MAX = 200, 4000, 50, 200
+RETRO_KINDS = ("公司做法", "常见坑", "异议应答", "黄金样例候选")          # #1879 总成 5.10 走查 A5
+MINING_KIND = {"pitfall": "常见坑", "review_item": "公司做法"}
+GOLDEN_MAX_RATE = 0.2                                  # 签字前改动率不超过 20% 的终稿出黄金样例候选
+BASELINE_TRIGGER, BASELINE_KIND = "项目里改过", "题库"
 
 
 class CloseoutError(ServiceError):
@@ -126,7 +139,7 @@ def checklist(db: Session, p: Project) -> dict:
     accept = acceptance_items(db, p)                 # 五期 A79：合同验收标准逐条
     unticked = sum(not i["checked"] for i in accept)
     return {"acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
-            "contract": contract, "retro": retro_info(p), "retro_summary": retro_summary(db, p), **req,
+            "contract": contract, "retro": retro_info(db, p), "retro_summary": retro_summary(db, p), **req,
             "revisit": revisit_info(db, p), "archive": _archive(db, p, dels, proofs),
             "ready": not (unsigned or cards or stale or pending or contract or no_acceptance or unticked
                           or req["open_change_orders"] or req["open_revisions"]),   # 六期 A169：验收不等复盘
@@ -287,33 +300,96 @@ def record_revisit(db: Session, user: User, p: Project, scores: dict[str, int], 
     return revisit_info(db, p, user)
 
 
-def _survey_rewrites(db: Session, p: Project) -> tuple[list[dict], int]:
-    """A105 调研准备里人工改过的题面 → “题库改写”候选（A105 未合并时为空）。"""
+def _survey_rewrites(db: Session, p: Project) -> list[tuple[str, str, str]]:
+    """A105 调研准备里人工改过的题面（标准版 → 本项目版）：[(题号, 控制点, 去标识正文)]，过不了机密级检测的不出。"""
     try:
         from ..models.survey import SurveyPrepItem  # type: ignore[attr-defined]
     except ImportError:
-        return [], 0
-    out, blocked = [], 0
+        return []
+    out = []
     for it in db.scalars(select(SurveyPrepItem).where(
             SurveyPrepItem.project_id == p.id, SurveyPrepItem.kind == "question", SurveyPrepItem.status == "active",
             SurveyPrepItem.std_text != "", SurveyPrepItem.rewritten.is_(False)).order_by(SurveyPrepItem.code)):
         if it.text.strip() == it.std_text.strip():
             continue
         text = _deid(f"- 标准题面：{it.std_text}\n- 本项目改写：{it.text}", p.code)
+        if not guard.check(text).blocked:
+            out.append((it.code, it.control or "", text))
+    return out
+
+
+def _baseline_sig(p: Project, qcode: str, text: str) -> str:
+    return hashlib.sha256("|".join(("retro", p.code, qcode, text)).encode("utf-8")).hexdigest()[:16]
+
+
+def baseline_candidates(db: Session, p: Project, propose: bool = False) -> int:
+    """#1879：结项程序自动做基线比对——题库改写出“产品基线升版候选”卡（待业务负责人审批，不生效）；返回本项目已生成条数。
+    严格保护、未同意经验积累不生成、不计（AC-strict-05）；同一题同一改写同一指纹，不重复出卡。"""
+    from ..models import RuntimeConfigItem
+    from ..services import owner_gate
+
+    if p.tier == "strict" or not p.flowback_allowed:
+        return 0
+    rows = _survey_rewrites(db, p)
+    if not rows:
+        return 0
+    from ..models import ProjectConfig
+
+    target = db.scalar(select(ProjectConfig.product).where(ProjectConfig.project_id == p.id)) or "未定产品"
+    sigs = []
+    for qcode, control, text in rows:
+        sig = _baseline_sig(p, qcode, text)
+        sigs.append(owner_gate.TPL + sig)
+        if propose:
+            owner_gate.propose_template(db, owner_gate.PLATFORM, sig, {
+                "target": target, "trigger": BASELINE_TRIGGER, "kind": BASELINE_KIND, "draft": text,
+                "basis": [control] if control else [], "agent": ""})
+    return len(set(db.scalars(select(RuntimeConfigItem.key).where(RuntimeConfigItem.key.in_(sigs)))))
+
+
+def _objections(db: Session, p: Project) -> tuple[list[dict], int]:
+    """已落地的客户异议应答（项目材料）→ “异议应答”候选；换项目代号、过机密级检测。"""
+    from ..models import ChatLanding
+
+    out, blocked = [], 0
+    for x in db.scalars(select(ChatLanding).where(ChatLanding.project_id == p.id, ChatLanding.kind == "objection",
+                                                  ChatLanding.status == "landed").order_by(ChatLanding.id)):
+        text = _deid((x.text or "").strip(), p.code)
+        if not text:
+            continue
         if guard.check(text).blocked:
             blocked += 1
             continue
-        out.append({"id": f"Q-{it.code}", "deliverable": "", "kind_name": "题库改写",
-                    "title": _deid(f"题库改写 {it.code}" + (f"（{it.control}）" if it.control else ""), p.code),
-                    "text": text})
+        where = f"（{x.deliverable_code}）" if x.deliverable_code else ""
+        out.append({"id": f"OBJ-{x.id}", "deliverable": x.deliverable_code, "kind_name": "异议应答",
+                    "title": f"异议应答{where}：{text.splitlines()[0][:40]}", "text": text})
     return out, blocked
 
 
-def retro_info(p: Project) -> dict:
+def _golden(db: Session, p: Project, signed: dict[str, str]) -> list[dict]:
+    """签字前改动率 ≤ GOLDEN_MAX_RATE 的已签署交付件 → “黄金样例候选”（只出编号与改动率，认可在入库第 8 步）。"""
+    out = []
+    for d in _edit_rate(db, p)["deliverables"]:
+        title = signed.get(d["code"])
+        if title is None or d["rate"] > GOLDEN_MAX_RATE:
+            continue
+        name = _deid(title, p.code)
+        out.append({"id": f"GLD-{d['code']}", "deliverable": d["code"], "kind_name": "黄金样例候选",
+                    "title": f"黄金样例候选：{d['code']}《{name}》",
+                    "text": f"终稿 {d['code']}《{name}》签字前改动率 {round(d['rate'] * 100)}%，"
+                            "建议作黄金样例；由知识专家在入库第 8 步认可一次。"})
+    return out
+
+
+def retro_info(db: Session, p: Project) -> dict:
+    from ..kb import cite_archive
+
+    flow = cite_archive.upload_outcome(db, p.retro_upload_id) if p.retro_upload_id else None
     return {"state": p.retro_state, "reason": p.retro_reason, "by": p.retro_by,
             "at": p.retro_at.isoformat() if p.retro_at else None, "upload_id": p.retro_upload_id,
             "previewed": p.retro_previewed_at is not None,
-            "can_submit": p.flowback_allowed and p.tier != "strict"}
+            "can_submit": p.flowback_allowed and p.tier != "strict",
+            "kinds": list(RETRO_KINDS), "baseline_candidates": baseline_candidates(db, p), "flow": flow}
 
 
 def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
@@ -354,22 +430,28 @@ def preview(db: Session, user: User, p: Project) -> dict:
     _require_consent(p)
     items: list[dict] = []
     blocked = 0
+    signed: dict[str, str] = {}
     for d in sorted(p.deliverables, key=lambda x: x.code):
         if d.status != "signed":
             continue
+        signed[d.code] = d.title
         cands, counts, _ = revision_mining.collect(db, p, d)
         blocked += counts["blocked"]
         for c in cands:
-            items.append({"id": f"{d.code}-{c['section']}-{c['kind']}", "deliverable": d.code,
-                          "kind_name": c["kind_name"], "title": c["title"], "text": _item_text(c)})
-    survey, survey_blocked = _survey_rewrites(db, p)    # 六期 A121
-    items += survey
-    blocked += survey_blocked
+            kind = MINING_KIND[c["kind"]]
+            items.append({"id": f"{d.code}-{c['section']}-{c['kind']}", "deliverable": d.code, "kind_name": kind,
+                          "title": kind + c["title"][len(c["kind_name"]):], "text": _item_text(c)})
+    objections, ob_blocked = _objections(db, p)
+    items += objections + _golden(db, p, signed)
+    blocked += ob_blocked
+    order = {k: n for n, k in enumerate(RETRO_KINDS)}
+    items.sort(key=lambda i: order[i["kind_name"]])
+    baseline = baseline_candidates(db, p, propose=True)    # 基线比对程序自动做（7.4），不进候选
     p.retro_previewed_at = utcnow()
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
-                 items=len(items), blocked=blocked)
-    return {"items": items, "blocked": blocked, "retro": retro_info(p)}
+                 items=len(items), blocked=blocked, baseline=baseline)
+    return {"items": items, "blocked": blocked, "retro": retro_info(db, p)}
 
 
 def submit(db: Session, user: User, p: Project, items: list[dict], note: str = "") -> dict:
@@ -413,7 +495,7 @@ def submit(db: Session, user: User, p: Project, items: list[dict], note: str = "
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
                  items=len(rows), note_len=len(note), answers=len(extra), chars=len(md), upload_id=res.upload.id,
                  deid_confirmed_by=user.username)
-    return {"retro": retro_info(p)}
+    return {"retro": retro_info(db, p)}
 
 
 def skip(db: Session, user: User, p: Project, reason: str) -> dict:
@@ -425,8 +507,9 @@ def skip(db: Session, user: User, p: Project, reason: str) -> dict:
         raise CloseoutError(422, "请写明本项目无可沉淀的理由")
     if guard.check(reason).blocked:
         raise CloseoutError(422, "理由里有机密级内容，请删改后再提交")
+    baseline_candidates(db, p, propose=True)          # #1879：跳过也照常做基线比对（严格保护、未同意不做）
     p.retro_state, p.retro_reason, p.retro_at, p.retro_by = "skipped", reason, utcnow(), user.username
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
                  reason_len=len(reason), consent=p.flowback_allowed, tier=p.tier)
-    return {"retro": retro_info(p)}
+    return {"retro": retro_info(db, p)}

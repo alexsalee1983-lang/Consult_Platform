@@ -442,6 +442,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ checkpoint, rev }) }),
     mark: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/marks`, { method: "POST", body: JSON.stringify(body) }),
     offlineXlsx: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/offline.xlsx`),   // issue 1789
+    writtenXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/research/asks/written.xlsx`),   // #1846 书面追问表
     wrapView: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`),
     wrap: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`, { method: "POST", body: JSON.stringify(body) }),
     points: (code, session, status = "draft") => request(`/api/projects/${encodeURIComponent(code)}/research/points?status=${encodeURIComponent(status)}${session ? `&session=${session}` : ""}`),
@@ -1009,6 +1010,7 @@ export const api = {
   },
   kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
+  kbRouted: () => request("/api/kb/intake/routed"),   // #1869 我投的去向行（误投模板已转候选）
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
   kbDeidWeekly: () => request("/api/kb/deid/weekly"),   // #922：去标识周汇总（负责人、知识管理员；只有计数）
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),
@@ -1134,7 +1136,7 @@ export const api = {
   signoff: (code, dcode) => request(`${dpath(code, dcode)}/signoff`),
   // 五期 A54：本交付件待确认卡全部按推荐处理（按默认写法）
   acceptRecommended: (code, dcode) => request(`${dpath(code, dcode)}/cards/accept-recommended`, { method: "POST" }),
-  signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
+  signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return / resign（issue 1880：已签且需更新时签署人补签）
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
   // 六期 #1133：深度交付知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
   expertReview: (code, dcode, decision, comment = "") =>
@@ -1345,11 +1347,12 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/import`, { method: "POST", body: fd });
   },
-  importApply: (code, batch, file, accept, reject) => {
+  importApply: (code, batch, file, accept, reject, extra = {}) => {   // #1846 签回件 extra：kind、signed_on、pages
     const fd = new FormData();
     fd.append("file", file);
     fd.append("accept", JSON.stringify(accept));
     fd.append("reject", JSON.stringify(reject));
+    for (const [k, v] of Object.entries(extra)) if (v !== "" && v != null) fd.append(k, String(v));
     return request(`/api/projects/${encodeURIComponent(code)}/import/${encodeURIComponent(batch)}/apply`, { method: "POST", body: fd });
   },
   comments: (code, dcode) => request(`${dpath(code, dcode)}/comments`),   // 五期 A22 评审意见挂原文

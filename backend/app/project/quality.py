@@ -1099,6 +1099,40 @@ def expert_review(db: Session, user: User, project: Project, d: Deliverable, dec
     return s
 
 
+def resign_due(d: Deliverable) -> bool:
+    """issue 1880（总成附录 C、AC-docs-07）：已签且有章被标“需更新”——待签署人补签。"""
+    return d.status == "signed" and any(s.stale_reason for s in d.sections)
+
+
+def resign_blocked(db: Session, project: Project, user: User) -> str | None:
+    """补签限签署人（签署人 = 本项目项目经理，同 sign）；resign 与 allowed_actions 共用。"""
+    return None if is_manager(db, project, user) else "补签限签署人（本项目项目经理）"
+
+
+def resign(db: Session, user: User, project: Project, d: Deliverable, comment: str = "") -> SignOff:
+    """issue 1880：签署人确认上游变更后本件仍成立——原签署版本不动，记一条补签记录，清各章“需更新”标记。"""
+    action = "deliverable.resign"
+    comment = _comment(comment)
+    why = resign_blocked(db, project, user)
+    if why:
+        _refuse(db, user, project, d, action, "not_signer", 403, why)
+    _lock_deliverable(db, d)
+    if not resign_due(d):
+        _refuse(db, user, project, d, action, "not_due", 409, f"{d.code} 不是“已签且需更新”，无需补签")
+    stale = [s for s in d.sections if s.stale_reason]
+    s = SignOff(project_id=project.id, deliverable_id=d.id, action="resign", revision=d.revision,
+                versions=_snapshot(d), review_id=None, comment=comment, actor=user.username)
+    db.add(s)
+    for sec in stale:
+        sec.stale_reason, sec.stale_at = "", None
+    d.updated_at, d.updated_by = utcnow(), user.username
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 deliverable=d.code, revision=d.revision, sections=len(stale), comment_length=len(comment))
+    db.commit()
+    db.refresh(s)
+    return s
+
+
 def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str = "", trigger: str = "") -> SignOff:
     """项目经理签署。"""
     action = "deliverable.sign"

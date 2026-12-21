@@ -290,6 +290,14 @@ class Settings(BaseSettings):
     test_account_username: str = ""
     test_account_password: str = ""
     test_account_totp_secret: str = ""
+    # 角色测试种子账号（六期 #1855）：知识管理员、业务负责人，只在 APP_ENV=dev/test 时创建并直接种好角色（不走审批）；
+    # 生产环境配置了就拒绝启动。测试要用这两种身份就用它们，不准改库授角色。
+    test_kb_admin_username: str = ""
+    test_kb_admin_password: str = ""
+    test_kb_admin_totp_secret: str = ""
+    test_lead_username: str = ""
+    test_lead_password: str = ""
+    test_lead_totp_secret: str = ""
 
     # TOTP 密钥加密存储（core/secretbox.py）：编号:base64(32 字节)，逗号分隔，第一把加密、其余只解密；生产必须配置
     totp_keys: str = ""

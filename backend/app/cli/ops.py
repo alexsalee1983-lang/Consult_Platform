@@ -133,6 +133,31 @@ def backup_record(args: argparse.Namespace) -> int:
     return 0
 
 
+KB_SYNC_ACTIONS = {"ok": ("kb.sync.ok", "allowed"), "realign": ("kb.sync.realign", "allowed"),
+                   "fail": ("kb.sync.fail", "error")}
+
+
+def _git_hash(v: str) -> str:
+    if v and not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", v):
+        raise argparse.ArgumentTypeError("须为 git 提交哈希（40 或 64 位十六进制）")
+    return v
+
+
+def kb_sync_record(args: argparse.Namespace) -> int:
+    """#1856：scripts/kb_acquire_sync.sh 资料仓同步出问题 / 自动对齐 / 恢复时记一条审计，指标与告警由此而来。
+    只记状态、阶段、数量、提交哈希和另存目录名（时间 + 哈希前缀），不记文件名和内容。"""
+    if args.saved and not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{1,12}", args.saved):
+        print("--saved 格式为 20261220T000000Z-<哈希前 12 位>", file=sys.stderr)
+        return 1
+    action, result = KB_SYNC_ACTIONS[args.state]
+    detail = {k: getattr(args, k) for k in ("stage", "ahead", "behind", "dirty", "head", "upstream", "saved")
+              if getattr(args, k)}
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=action, result=result, **detail)
+    print(f"已记录 {action}")
+    return 0
+
+
 def verify_audit(args: argparse.Namespace) -> int:
     with SessionLocal() as db:
         r = audit.verify_chain(db, args.expect_head)

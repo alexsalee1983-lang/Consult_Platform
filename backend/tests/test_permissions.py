@@ -50,6 +50,11 @@ MATRIX = [
     # 动态时间线（六期 A197）：同项目可见性，成员 200、非成员 404
     (("GET", "/api/projects/BANK-A/timeline", None),    (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/timeline?deliverable=D1", None), (404, 404, 403, 403, 403)),
+    # 正在编辑在线状态（六期 #1859）：同项目可见性，成员 200、非成员 404
+    (("GET", "/api/projects/BANK-A/presence?kind=deliverable&obj=D3", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/presence", {"kind": "deliverable", "obj": "D3", "section": "s1"}), (200, 404, 403, 403, 403)),
+    (("DELETE", "/api/projects/BANK-A/presence?kind=deliverable&obj=D3&section=s1", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/presence?kind=deliverable&obj=D3", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/agent-activity/knowledge", None),    (404, 404, 404, 404, 404)),
     (("POST", "/api/agent-activity/knowledge/jobs/999999/retry", None), (404, 404, 404, 404, 404)),
     (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),
@@ -505,6 +510,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/return", {"comment": "退回理由"}),
      (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/sign", {}), (404, 404, 403, 403, 403)),
+    # issue 1880 补签：member 是 BANK-A 项目经理，D7 未签 409；非成员 404（签署人限定在 test_resign_1880）
+    (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/resign", {}), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/resign", {}), (404, 404, 403, 403, 403)),
     # 五期 A按章复核：项目经理复核某章当前版本；member 是 BANK-A 项目经理，D1 已签署 409；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D1/signoff/review", {"seq": 1, "version": 1}), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/review", {"seq": 1, "version": 1}), (404, 404, 403, 403, 403)),

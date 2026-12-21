@@ -25,6 +25,8 @@ def test_prod_baseline_starts() -> None:
 @pytest.mark.parametrize(("override", "message"), [
     ({"session_backend": "memory"}, "Redis"),
     ({"test_account_username": "tester"}, "测试账号"),
+    ({"test_kb_admin_username": "kb-admin"}, "TEST_KB_ADMIN"),   # #1855 角色测试种子账号
+    ({"test_lead_password": "x"}, "TEST_LEAD"),
     ({"cookie_secure": False}, "COOKIE_SECURE"),
     ({"minio_endpoint": ""}, "对象存储"),
     ({"totp_keys": ""}, "TOTP_KEYS"),

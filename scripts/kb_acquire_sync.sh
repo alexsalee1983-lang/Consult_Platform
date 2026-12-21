@@ -14,6 +14,10 @@
 #   KB_SYNC_STATE 已导入批次记录（默认 $HOME/.kb_acquire_sync.done；题库指纹记在同名 .qbank 文件）
 #   KB_SYNC_HOST  下发包文件名里的主机标识（默认 hostname -s）
 #   KB_IMPORT_DIRS  资料仓里要自动导入的条目目录（相对 KB_REPO，空格分隔；默认空 = 不自动导入），指纹记在 $STATE.items
+#   KB_SYNC_STALL_DIR  #1856：资料仓分叉 / 工作区有改动时另存本地提交和改动的目录（默认 $HOME/kb_acquire_sync.stall）
+# #1856：资料仓在部署机上只读只拉取（scripts/kb_repo_sync.sh）：拉取失败记审计 kb.sync.fail 并告警；本地领先或工作区脏时
+#   另存 bundle 再对齐到上游、记 kb.sync.realign 并告警，同步照常继续；下发包不在工作区提交，直接在上游最新提交上生成推送。
+#   状态文件 $STATE.repo 一行：时间 状态 领先 落后 HEAD 上游（只有哈希和数量）。
 # 建议 cron：17 * * * * bash <仓库>/scripts/kb_acquire_sync.sh >> $HOME/kb_acquire_sync.log 2>&1
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,8 +33,11 @@ exec 9>"$LOCK"
 flock -n 9 || { echo "$(date -Is) 上一轮还在跑，跳过"; exit 0; }
 touch "$STATE"
 cli() { (cd "$COMPOSE_DIR" && docker compose exec -T backend python -m app.cli "$@"); }
+. "$ROOT/scripts/kb_repo_sync.sh"
+kb_sync_record() { cli kb-sync-record "$@" || echo "资料仓同步状态记录失败（告警可能漏发），看本日志"; }
+KB_SYNC_REPO_STATE="$STATE.repo"
 echo "$(date -Is) 同步开始"
-git -C "$KB_REPO" pull -q --ff-only
+kb_repo_align "$KB_REPO" "${KB_SYNC_STALL_DIR:-$HOME/kb_acquire_sync.stall}" || exit 1
 
 # 变化监测：有变化 → 直接采集缺口（本轮下发），取不到 → 需人工下载；失败不影响后面各步
 if [ -f "$KB_REPO/sources/变化监测记录.csv" ]; then
@@ -42,15 +49,17 @@ cli kb-acquire-dispatch --out /tmp/kb_dispatch.json
 PKG="$(cd "$COMPOSE_DIR" && docker compose exec -T backend cat /tmp/kb_dispatch.json)"
 N="$(printf '%s' "$PKG" | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("tasks", [])))')"
 if [ "$N" -gt 0 ]; then
-  mkdir -p "$KB_REPO/dispatch"
+  # #1856：包在资料仓之外生成，直接在上游最新提交上提交推送，不在资料仓工作区留文件或未推送的提交
   F="dispatch/$(date +%Y%m%d)-$HOST.json"
-  printf '%s\n' "$PKG" > "$KB_REPO/$F"
-  if [ -n "$(git -C "$KB_REPO" status --porcelain -- "$F")" ]; then
-    git -C "$KB_REPO" add "$F"
-    git -C "$KB_REPO" commit -q -m "B25 下发包：$N 个任务（$HOST）"
-    git -C "$KB_REPO" push -q
-    echo "下发包已推送：$F，$N 个任务"
+  TMP_PKG="$(mktemp)"
+  printf '%s\n' "$PKG" > "$TMP_PKG"
+  if kb_repo_publish "$KB_REPO" "$F" "$TMP_PKG" "B25 下发包：$N 个任务（$HOST）"; then
+    echo "下发包 $N 个任务"
+  else
+    _kb_repo_fail push || true
+    echo "下发包推送失败，下轮重出（同周同网址沿用原包号）"
   fi
+  rm -f "$TMP_PKG"
 else
   echo "本周无直接采集任务"
 fi

@@ -119,6 +119,21 @@ def wanted(db: Session = Depends(get_db)):
     return intake.wanted(db)
 
 
+class RoutedOut(BaseModel):
+    template_candidate: int     # 公司模板候选版本编号
+    label: str
+    uploaded_at: str | None = None
+    status: str                 # “已转模板候选 → 公司模板”
+    stage_name: str = ""        # 候选眼下在哪一环
+    link: str
+
+
+@router.get("/intake/routed", response_model=list[RoutedOut])
+def list_routed(user: User = Depends(current_user)):
+    """#1869（总成 6.4 v3.5）：“我投的”去向行——误投后已转公司模板候选的，只给投料人本人。"""
+    return intake.routed(user)
+
+
 @router.get("/intake", response_model=list[UploadOut])
 def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_user)):
     q = select(KbUpload).order_by(KbUpload.id.desc()).limit(200)
