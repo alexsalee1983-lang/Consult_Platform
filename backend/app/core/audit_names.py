@@ -139,7 +139,7 @@ NAMES: dict[str, str] = {
     "kb.ontology_reject": "驳回本体升版", "kb.ontology_check": "核对本体变更", "kb.parse": "解析资料", "kb.poison": "投毒处置",
     "kb.poison_corroborate": "投毒佐证", "kb.poison_decide": "投毒处置决定", "kb.poison_notice": "投毒通报",
     "kb.poison_open": "立投毒事件", "kb.poison_propose": "投毒处置提议", "kb.practice_decide": "公司做法认可",
-    "kb.prereview": "预审", "kb.publish": "发布条目", "kb.recheck_mark": "标记待复查", "kb.reconfirm": "复核条目",
+    "kb.prereview": "预审", "kb.publish": "发布条目", "kb.recheck_mark": "标记待复查", "kb.recollect": "退回重新采集", "kb.reconfirm": "复核条目",
     "kb.archive": "归档条目", "kb.archive_restore": "恢复归档条目", "kb.pool_link": "待挂载池挂载",
     "kb.pool_expire": "待挂载池满 60 天降为普通参考",
     "kb.review_date_rebase": "复审日期重排", "b51.revision_monthly": "知识修订月报",
