@@ -40,10 +40,9 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
     today = today or date.today()
     ov = pm_line.overview(db, p, today)
     pl, co, ch = ov["plan"], ov["change_orders"], ov["chase"]
-    req = requirements.summary(db, p, today)
+    req = requirements.summary(db, p, today, contract=False)
     facts = card_model.fact_cards(db, p)
     kb = kb_writable.project_line(db, p)
-    base = req["contract_duration"]
 
     open_ms = [m for m in pl["milestones"] if m["status"] != "done" and m["predicted"]]
     slip = max((m["slip_days"] for m in open_ms), default=0)
@@ -52,6 +51,7 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
     theirs = [f for f in facts if f["owner"] == "client"]
     overdue = ch["counts"]["overdue"]
     days = int(req["duration_effective"]) + int(req["duration_pending"])
+    base = requirements.contract_duration(db, p) if days else 0   # 没有工期变更不取合同工期（组合视图 N+1）
     pct = round(days / base * 100) if base else 0
     has_facts = bool(facts) or bool(card_model.fact_cards(db, p, "resolved"))
 
