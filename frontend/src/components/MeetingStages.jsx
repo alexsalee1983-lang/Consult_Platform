@@ -1,13 +1,14 @@
 // 六期 A228（issue 1527）：会议页一页三段——会前 / 会上 · 记录台（MeetingRecorder）/ 会后 · 回流预览（ReflowPreview），
 // 二次汇报“第 2 次”与修订对照，严格保护页头提示条。依据：总成 v3.2 5.6、工序 v2 4.4 与八节、v7 p59-*-mtg、p59-monthly。
-// 只放人要做的事：去向由程序规则给出、Agent 只给建议，每条可改，一次提交、一个事务（A222 接口；未上线时本页按规则预览）。
+// 只放人要做的事：去向由程序规则给出、Agent 只给建议，每条可改，一次提交、一个事务（A222 接口）。
 // 平台不发邮件：通知文本只复制。记录台只在我方笔记本显示，不投屏。
 // issue 1688（v10 第 3339、3340 行）：会前分工（主讲 / 记录台 / 计时与异议登记，选本项目成员）与月度例会议题
 // （按台账拼草稿，勾选确认、上下排序后保存）落库；接口读不到时按模板只读显示。
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
-import { countDest, DEST, DISP, dispOf, noticeText, reflowRows, TAGS, tagsOf } from "../meetingStages.js";
+import { LoadFail, ProjectLoading } from "./common.jsx";
+import { countDest, DEST, DISP, dispOf, noticeText, TAGS, tagsOf } from "../meetingStages.js";
 
 const PRE = {
   启动会: ["启动会 PPT", "待确认事项（客户版）", "范围与计划确认单"],
@@ -276,19 +277,21 @@ export function MeetingRecorder({ m, notes, locked, onMark, onNote, onTag, onExp
 
 // 会后 · 回流预览：每条去向可改，一键提交（一次提交、一个事务，任一去处失败整批回滚）；待定默认进离线确认表
 export function ReflowPreview({ code, m, onDone }) {
-  const local = useMemo(() => reflowRows(m.items), [m.items]);
   const [rows, setRows] = useState(null);
-  const [mock, setMock] = useState(false);
+  const [fail, setFail] = useState(null);
+  const [tick, setTick] = useState(0);
   const [submitted, setSubmitted] = useState(m.reflow_at || "");
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
     let live = true;
-    Promise.resolve().then(() => api.meetingReflow(code, m.id))   // 打桩里没有该接口时同样按规则预览
+    setFail(null);
+    Promise.resolve().then(() => api.meetingReflow(code, m.id))
       .then((r) => { if (live) { setRows(r.rows || []); setSubmitted(r.submitted_at || ""); } })
-      .catch(() => { if (live) { setRows(local); setMock(true); } });   // A222 未上线：按程序规则在本页预览
+      .catch((e) => { if (live) setFail(e || new Error("取数失败")); });   // 取数失败显式报错，不再本地假预览
     return () => { live = false; };
-  }, [code, m.id, local]);
+  }, [code, m.id, tick]);
+  if (fail) return fail.status === 404 ? <ProjectLoading code={code} error={fail} /> : <LoadFail what="回流预览" onRetry={() => setTick((n) => n + 1)} />;
   if (!rows) return null;
   const cnt = countDest(rows);
   const setDest = (id, dest) => setRows((cur) => cur.map((r) => (r.id === id ? { ...r, dest } : r)));
@@ -300,12 +303,12 @@ export function ReflowPreview({ code, m, onDone }) {
       setSubmitted(r?.submitted_at || "刚刚");
       setMsg("回流已提交：全景字段生成新修订（来源 = 会议条目），其余进对应台账");
       onDone?.();
-    } catch (e) { setMsg(e.status === 404 ? "回流提交接口尚未上线，去向已在本页核对，接口上线后再提交" : e.message || "提交失败，整批未写入"); }
+    } catch (e) { setMsg(e.message || "提交失败，整批未写入"); }
   };
   return (
     <div className="pnl pad mb12" aria-label="回流预览">
       <div className="sb"><b>回流预览</b><span className="sub">{Object.entries(cnt).map(([k, n]) => `${k} ${n}`).join(" · ") || "共 0 条"}</span></div>
-      <div className="sub mt6 mb8">Agent 只给建议去向，每条都可以改；会上已确认的直接写进项目全景并记入纪要，待定进离线确认表。{mock && "（按程序规则预览）"}</div>
+      <div className="sub mt6 mb8">Agent 只给建议去向，每条都可以改；会上已确认的直接写进项目全景并记入纪要，待定进离线确认表。</div>
       {!rows.length ? <EmptyState title="会上还没记任何条目">在“会上 · 记录台”逐条处置或速记后再回来看。</EmptyState> : (
         <div className="tbl-wrap">
           <table className="tbl">
