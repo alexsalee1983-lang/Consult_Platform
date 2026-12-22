@@ -40,7 +40,7 @@ const PM = {
 const base = () => {
   stub.project = async () => PROJECT;
   stub.pm = async () => PM;
-  stub.changeOrders = async () => ({ items: [{ id: 1, reg_code: "BG-01", request: "加一次培训（虚拟）", kind_name: "范围", source: "启动会回流", status: "draft", status_name: "待项目经理确认", verdict: "", affects: [] }], summary: { baseline: 1, conclusion: "已生效变更累计 +0 人日" } });
+  stub.changeOrders = async () => ({ items: [{ id: 1, reg_code: "BG-01", request: "加一次培训（虚拟）", kind_name: "范围", source: "启动会回流", status: "draft", status_name: "待项目经理确认", verdict: "", affects: [] }], summary: { baseline: 1, conclusion: "已生效变更累计工期 +0 天" } });
   stub.pmWeekly = async () => ({ text: "BANK-A 项目周报", note: "草稿" });
   stub.outputs = async () => ({ stages: [], closeout: [] });
   stub.gateSigns = async () => ({ gates: [] });
@@ -148,14 +148,14 @@ test("AC-settings-17 交付设置：从左栏或普通路由进入（无 new=1�
 
 test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去交付管理对应页", async () => {
   base();
-  stub.intake = async () => ({ quote: { days: 96 }, card: { fields: { payments: { value: "启动 30%（关口① 后）· 中期 40%（关口②） · 验收 30%（关口③）" }, amount: { value: "48 万元" } } } });
+  stub.intake = async () => ({ quote: { days: 96, text: "约 96 人日" }, card: { fields: { payments: { value: "启动 30%（关口① 后）· 中期 40%（关口②） · 验收 30%（关口③）" }, amount: { value: "48 万元" } } } });
   stub.changeOrders = async () => ({ items: [], summary: { days_effective: 0, days_pending: 6, baseline: 1 } });
   const c = await render(<DeliveryBrief code="BANK-A" />);
   const s = c.querySelector('section[aria-label="交付管理摘要"]');
-  // issue 1223：计划 KPI + 累计人日线（54-v4 PMBLK54）
-  expect(s.querySelector(".kpi").textContent).toBe("96");
-  expect(s.textContent).toContain("预测 102（超 6）");
-  expect(s.querySelector('[aria-label="累计人日"]')).toBeTruthy();
+  // #2012（总成 9.2 人日全部下线）：接口就算还带老的 quote / 人日数，计划页签也不出报价估算与累计人日线
+  expect(s.querySelector(".kpi")).toBeNull();
+  expect(s.querySelector('[aria-label="累计人日"]')).toBeNull();
+  expect(s.textContent).not.toContain("人日");
   expect(s.textContent).toContain("⑧ 交付管理");
   const tabs = [...s.querySelectorAll('[role="tab"]')];
   expect(tabs.map((b) => b.textContent)).toEqual(["计划", "商务与付款", "风险与变更"]);

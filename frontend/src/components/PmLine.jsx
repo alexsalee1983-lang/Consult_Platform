@@ -171,7 +171,7 @@ export default function PmLine({ code, part = "all" }) {
               {!issues.items.length && <div className="sub">没有问题与风险</div>}
             </section>
             <section className="pnl pad" aria-label="工时"><span className="cap">工时</span>
-              <div className="sub">不统计（Q12）；人日已下线（六期 A207）</div>
+              <div className="sub">不统计（Q12）</div>
             </section>
           </div>
         </>

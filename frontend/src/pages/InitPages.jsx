@@ -24,7 +24,7 @@ export const SCOPE_KEYS = ["goal", "scope", "exclusions", "deliverables", "accep
 export const SIGN_CHAIN = ["顾问起草", "项目经理复核", "知识专家审阅", "签署人签署"];
 
 // 立项 › 合同（54 v4 p0-contract）：要点卡 ｜ 范围基线 两个页签。要点卡与授权台账、项目画像在“要点卡”；
-// 范围基线取要点卡里定范围的五项，启动会确认单签回即锁定，锁定后改动一律进变更（人日在 交付管理 › 计划）
+// 范围基线取要点卡里定范围的五项，启动会确认单签回即锁定，锁定后改动一律进变更（计划在 交付管理 › 计划）
 export function ContractPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
@@ -156,10 +156,10 @@ function ScopeBaseline({ code }) {
         )}
       </section>
       <section className="pnl pad" aria-label="范围怎么改">
-        <h2 className="h2">范围与人日怎么改</h2>
+        <h2 className="h2">范围怎么改</h2>
         <ul className="lst">
           <li><span className="u-chip c-c">草案期</span> 项目经理“核对完成并锁定”之前：直接改要点卡、留版本，不算变更。</li>
-          <li><span className="u-chip c-g">锁定后</span> 任何改动先“记为变更”，Agent 对照基线算影响，再定：范围内澄清只记录；范围内调整由项目经理定；正式变更动人日、工期或交付件，要客户书面确认。</li>
+          <li><span className="u-chip c-g">锁定后</span> 任何改动先“记为变更”，Agent 对照基线算影响，再定：范围内澄清只记录；范围内调整由项目经理定；正式变更动工期或交付件，要客户书面确认。</li>
         </ul>
         <div className="row wrap mt8">
           <RelLink to={`${base(code)}/plan`}>交付管理 › 计划</RelLink>

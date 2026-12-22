@@ -336,10 +336,9 @@ def _num(x: float) -> float | int:
     return int(x) if float(x).is_integer() else round(x, 1)
 
 
-def summary(db: Session, project: Project, today: date | None = None, mandays: bool = True) -> dict:
+def summary(db: Session, project: Project, today: date | None = None) -> dict:
     """登记册页头（A227 去人日）：计数、已生效与待定工期（天）、合同工期、基线版本、累计工期线（已生效，按生效时间）
-    与一句结论、本周新增（周报取用）。mandays=True 另带老人日口径（合同人日、已生效 / 待定人日，只给
-    plan_mandays、health5 用，#1493 人日下线时随之去掉）；登记册接口传 False。"""
+    与一句结论、本周新增（周报取用）、合同工期（#2012 老人日口径已去掉）。"""
     today = today or date.today()
     rows = orders(db, project)
     eff = sorted((r for r in rows if r.status == "effective"), key=lambda r: (r.decided_at or r.created_at, r.id))
@@ -358,15 +357,10 @@ def summary(db: Session, project: Project, today: date | None = None, mandays: b
     out = {"counts": counts, "duration_effective": cum, "duration_pending": pending,
             "weeks_effective": sum(r.weeks or 0 for r in eff), "baseline": base, "series": series,
             "week_new": sum(1 for r in rows if r.created_at.date() >= mon), "conclusion": text}
-    if mandays:
-        from . import depth, quote                   # issue 1229：合同人日 = 档位基准人日（与驾驶舱“投入”灯同口径）
-        out.update(contract_days=_num(quote.params()["base_days"].get(depth.get(db, project)) or 0),
-                   days_effective=_num(sum(r.days or 0 for r in eff)),
-                   days_pending=_num(sum(r.days or 0 for r in rows if r.status in OPEN)))
-    else:                                            # 登记册接口：合同工期 = 关口 0 基线（未放行取全景当前）的起止日
-        _, got = change_ledger._baseline_values(db, project)
-        out["contract_duration"] = change_ledger.contract_duration(
-            got.get(change_ledger.PERIOD_KEY) or change_ledger._current(db, project, change_ledger.PERIOD_KEY))
+    # 合同工期 = 关口 0 基线（未放行取全景当前）的起止日
+    _, got = change_ledger._baseline_values(db, project)
+    out["contract_duration"] = change_ledger.contract_duration(
+        got.get(change_ledger.PERIOD_KEY) or change_ledger._current(db, project, change_ledger.PERIOD_KEY))
     return out
 
 

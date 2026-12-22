@@ -47,27 +47,6 @@ export function payByGate(v) {
   };
 }
 
-// 人日 KPI（issue 1223）：报价估算人日 + 已生效变更 + 待定变更 = 预测；没有估算（未选咨询档）返回 null
-export function dayKpi(quote, chg) {
-  const est = Number(quote?.days);
-  if (!est) return null;
-  const eff = Number(chg?.days_effective) || 0, pend = Number(chg?.days_pending) || 0;
-  const predicted = Math.round((est + eff + pend) * 10) / 10;
-  return { est, eff, pend, predicted, over: Math.round((predicted - est) * 10) / 10 };
-}
-
-// 燃尽（累计人日）线（issue 1223）：横轴按周，计划线 0→估算，预测线从今天的计划值到结束时的预测值。
-// 平台还没有按人记录已确认人日（#1229 人日后端），实际线暂不画。没有起止日期返回 null。
-export function burnLines(plan, kpi) {
-  const end = plan?.finish?.predicted || plan?.finish?.planned;
-  if (!kpi || !plan?.start || !end) return null;
-  const day = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
-  const weeks = Math.max(1, Math.ceil(day(plan.start, end) / 7));
-  const today = Math.min(weeks, Math.max(0, Math.floor(day(plan.start, plan.today || plan.start) / 7)));
-  const at = Math.round((kpi.est * today / weeks) * 10) / 10;
-  return { weeks, today, plan: [[0, 0], [weeks, kpi.est]], forecast: [[today, at], [weeks, kpi.predicted]] };
-}
-
 // 驾驶舱“维护 →”去哪：计划去交付管理 › 计划，商务与风险都经变更登记
 export const maintainSeg = (tab) => (tab === "plan" ? "plan" : "change");
 
@@ -90,7 +69,7 @@ export function currentExc(chase, health) {
     : sign;
 }
 
-// issue 1229 计划（54-v4 P.plan）：页内三页签；人日累积图的点（周序号 → 累计人日）
+// issue 1229 计划（54-v4 P.plan）：页内页签
 // issue 1333（负责人 12-12 拍板 C）：人日页签下线——工时不统计、不展示，偏差只在甘特页“问题与风险”提醒
 export const PLAN_TABS = [["gantt", "主计划与周报"], ["cust", "客户侧安排"]];
 export const planTab = (t) => (PLAN_TABS.some(([k]) => k === t) ? t : "gantt");

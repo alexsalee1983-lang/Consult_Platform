@@ -5,7 +5,7 @@
 - 范围：待判定 + 待客户签认的变更单条数。
 - 证据：未定的事实（待顾问确认 + 待客户补证）条数；还没有事实为灰。
 - 客户：催收（资料 / 确认 / 签字）逾期条数，没有逾期但有待催收为黄。
-- 投入：已生效 + 待定变更人日占档位基准人日的比例；基准人日见 app/project/quote.py。
+- 投入：已生效 + 待定变更工期（天）占合同工期的比例（#2012 人日下线后改按工期，与变更登记册同口径）。
 灯：ok 绿 / y 黄 / r 红 / g 灰（没有数据）。阈值待专家复核（决策记录 D12），集中在 THRESH。
 主要问题每类最多两条，红在前；文字只取项目区已有的标题，不含客户原文以外的新内容。只给项目成员（非成员 404）。
 """
@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..models import Project
-from . import card_model, depth, kb_writable, pm_line, quote, requirements
+from . import card_model, kb_writable, pm_line, requirements
 
 AXES = ("进度", "范围", "证据", "客户", "投入")
 # 每个维度 (黄灯起点, 红灯起点)；进度按天、投入按百分比、其余按条数。待专家复核（决策记录 D12）。
@@ -43,7 +43,7 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
     req = requirements.summary(db, p, today)
     facts = card_model.fact_cards(db, p)
     kb = kb_writable.project_line(db, p)
-    base = quote.params()["base_days"].get(depth.get(db, p)) or 0
+    base = req["contract_duration"]
 
     open_ms = [m for m in pl["milestones"] if m["status"] != "done" and m["predicted"]]
     slip = max((m["slip_days"] for m in open_ms), default=0)
@@ -51,7 +51,7 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
     mine = [f for f in facts if f["owner"] == "consultant"]
     theirs = [f for f in facts if f["owner"] == "client"]
     overdue = ch["counts"]["overdue"]
-    days = float(req["days_effective"]) + float(req["days_pending"])
+    days = int(req["duration_effective"]) + int(req["duration_pending"])
     pct = round(days / base * 100) if base else 0
     has_facts = bool(facts) or bool(card_model.fact_cards(db, p, "resolved"))
 
@@ -64,7 +64,7 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
         "客户": ((_light("客户", overdue), f"催收逾期 {overdue} 项") if overdue
                  else ("y" if ch["counts"]["total"] else "ok", f"待客户配合 {ch['counts']['total']} 项"
                        if ch["counts"]["total"] else "无待客户配合")),
-        "投入": (_light("投入", abs(pct)), f"变更 {days:+g} 人日（基准 {base:g}，{pct:+d}%）" if days else "人日未变"),
+        "投入": (_light("投入", abs(pct)), (f"变更工期 {days:+d} 天" + (f"（合同 {base} 天，{pct:+d}%）" if base else "")) if days else "工期未变"),
     }
     lights = [{"axis": a, "light": raw[a][0], "score": SCORE[raw[a][0]], "why": raw[a][1], "link": LINK[a]} for a in AXES]
 
