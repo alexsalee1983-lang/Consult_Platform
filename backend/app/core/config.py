@@ -178,6 +178,8 @@ class Settings(BaseSettings):
     # kb-ingest-run；两项都配了才跑。题集默认同回归评测门；比上一批下降超过 DROP_MAX 或低于 KB_EVAL_MIN_ACCURACY 整批撤回
     kb_ingest_dir: str = ""
     kb_ingest_user: str = ""
+    # #1928 回传即排：worker 每隔多少秒扫一次 KB_INGEST_DIR，见到新批次就排 kb.ingest_run（不等每日）
+    kb_ingest_scan_seconds: int = 900
     kb_ingest_eval_questions: str = ""
     kb_ingest_eval_drop_max: float = 0.0
     # 有无知识库对比评测（二期 B1 补充）：kb-eval --compare 用知识库的准确率达标线；开启门禁时最近一次对比评测

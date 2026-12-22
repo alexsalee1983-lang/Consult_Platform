@@ -15,7 +15,7 @@ python -m app.cli kb-ingest-exceptions                                       例
 
 撤回（withdraw）：版本退回人工审核（in_review，candidate_result 记 rolled_back / withdrawn），删检索切片；
 本批之前的现行版本恢复为现行，没有就让条目暂时没有现行版本（检索查不到）。
-同一批次（清单哈希相同）只处理一次；worker 每日扫 KB_INGEST_DIR 下的批次目录排任务 kb.ingest_run。
+同一批次（清单哈希相同）只处理一次；worker 每 KB_INGEST_SCAN_SECONDS 秒（默认 15 分钟，#1928）扫 KB_INGEST_DIR 下的批次目录排任务 kb.ingest_run。
 单批出错（#1860，如 ReviewError）按批次隔离：本批已发布的整批撤回、记 error 进例外清单（“入库出错”，说明记 status 和平台说明），
 后面的批次照常处理；同一批次不再自动重跑，由知识管理员在例外清单里重新提交（retry_batch，排 kb.ingest_run {"retry": 批次号}）。
 退出码：0 发布（或无新资料、已处理过）/ 1 出错 / 2 核对不过整批拒收 / 3 评测退化整批撤回。
@@ -466,7 +466,7 @@ def pending_dirs(db: Session) -> list[Path]:
 
 
 def enqueue_due(db: Session) -> int | None:
-    """worker 每日调用：配了 KB_INGEST_DIR、KB_INGEST_USER 且有新批次时排一个任务；已有没做完的不重复排。"""
+    """worker 周期扫描调用（#1928）：配了 KB_INGEST_DIR、KB_INGEST_USER 且有新批次时排一个任务；已有没做完的不重复排。"""
     s = get_settings()
     if not s.kb_ingest_dir or not s.kb_ingest_user or not pending_dirs(db):
         return None
