@@ -23,19 +23,6 @@ export function destOf(row) {
   return BY_TAG[row.tags?.[0]] || BY_DISP[row.disp] || "只记入纪要";
 }
 
-// 会上记的条目 → 回流行：点过处置或打了标签的议题 + 带标签的速记；追加更正（Z）不进回流；
-// 去向：记为变更 → 变更登记册，其次按标签，再按处置（v7 destOf）
-export function reflowRows(items = []) {
-  return items.filter((i) => i.category !== "Z" && (dispOf(i) || tagsOf(i).length))
-    .map((i) => {
-      const note = i.category === "W";
-      const row = { id: i.id, text: note ? i.value : i.label, value: !note && i.result !== "confirm" ? i.value : "",
-        category: note ? "" : i.category, category_name: note ? "" : i.category_name,
-        disp: note ? "" : dispOf(i), tags: tagsOf(i) };
-      return { ...row, dest: i.dest || destOf(row) };
-    });
-}
-
 export function countDest(rows = []) {
   const n = {};
   rows.forEach((r) => { n[r.dest] = (n[r.dest] || 0) + 1; });
