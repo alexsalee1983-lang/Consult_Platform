@@ -14,6 +14,7 @@ import Closeout, { closeTab } from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
 import MeetingTabs, { MIDTERM, REVIEW } from "../components/MeetingTabs.jsx";
 import MeetingGate from "../components/MeetingGate.jsx";
+import { VoteBars } from "../components/StepHero.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { notifyTodos, outputCounts } from "../cockpit/view.js";
 import { stepName } from "../cockpit/navTree.js";
@@ -100,6 +101,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   return (
     <>
       {head(p, stepName(seg, p.depth) || cfg.title)}
+      {seg === "n4-meet" && <VoteBars code={p.code} />}{/* issue 2008：取舍表决条（60-v10 p59-plan-mtg） */}
       <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} light={cfg.kind === "monthly"} onChanged={() => { load(); notifyTodos(); }} />
       {cfg.gate && <MeetingGate key={`g-${seg}`} code={p.code} gid={cfg.gate} />}
       {cfg.rel && (

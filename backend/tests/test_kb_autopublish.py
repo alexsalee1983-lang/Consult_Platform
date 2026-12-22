@@ -80,18 +80,19 @@ def test_publish_sample_and_manual(tmp_path):
                                               ("gap.txt", SKIP, {})])
     with SessionLocal() as db:
         r = autopublish.run(db, db.merge(op), manifest, src)
-        assert [(d.published, d.manual, d.failed) for d in r.docs] == [(3, 0, []), (0, 3, ["sha256"]),
+        assert [(d.published, d.manual, d.failed) for d in r.docs] == [(3, 0, []), (0, 0, ["sha256"]),
                                                                          (0, 2, ["continuous"])]
+        assert r.docs[1].route == "recollect"             # issue 1986：sha 不一致退回重采，不进人工队列
         ok = _versions(db, titles["ok.txt"])
         assert {(v.status, v.auto_review) for v in ok} == {("published", "platform")}
         assert [(x.reviewer, x.review_role) for x in ok[0].reviews] == [("platform", "platform")]
-        assert {v.status for v in _versions(db, titles["bad.txt"])} == {"in_review"}
+        assert _versions(db, titles["bad.txt"]) == []
         assert len(r.sampled) == 1 and sum(v.sample_state == "pending" for v in ok) == 1
         logs = db.scalars(select(AuditLog).where(AuditLog.action == "kb.auto_publish")
                           .order_by(AuditLog.id.desc()).limit(3)).all()
         assert all(titles["ok.txt"] not in str(x.detail) and "制定本条例" not in str(x.detail) for x in logs)
         again = autopublish.run(db, db.merge(op), manifest, src)          # 原件没变：跳过
-        assert again.docs[0].unchanged == 3 and again.docs[0].published == 0 and again.docs[1].manual == 3
+        assert again.docs[0].unchanged == 3 and again.docs[0].published == 0 and again.docs[1].manual == 0
 
         target = next(v for v in ok if v.sample_state == "pending")
         with pytest.raises(rv.ReviewError, match="不能抽检自己导入的版本"):

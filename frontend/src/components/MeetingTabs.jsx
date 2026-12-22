@@ -16,6 +16,7 @@ import RelLink from "./RelLink.jsx";
 import StrictCards from "./StrictCards.jsx";
 import { MeetingPrep, MeetingRecorder, ReflowPreview, Revision, StageBar, StrictBar } from "./MeetingStages.jsx";
 import { phaseOf, planDate, revision, stagesOf } from "../meetingStages.js";
+import { MeetingRing } from "./StepHero.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
 const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
@@ -596,6 +597,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       </div>
       {src.generic && strict && <StrictBar />}
       {bar}
+      <MeetingRing kind={src === MIDTERM ? "mid" : src.generic ? kind : ""} items={base.items} />{/* issue 2008：确认事项环 / 异议处理环（60-v10） */}
       {src.generic && stage === "post" && <ReflowPreview code={code} m={m} onDone={onChanged} />}
       {src.generic && stage === "post" && m.round > 1 && prev && <Revision round={m.round} rows={revision(prev.items || [], m.items)} />}
       <div className="u-tabs mb12" role="tablist">
