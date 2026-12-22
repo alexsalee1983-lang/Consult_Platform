@@ -28,7 +28,7 @@ export default function PortfolioGantt({ rows, today = iso(new Date()) }) {
         const c = color(r);
         const pl = r.plan;
         return (
-          <g key={r.code} className={r.is_member ? "gt-go" : undefined} opacity={r.is_member ? 1 : 0.5}
+          <g key={r.code} cursor={r.is_member ? "pointer" : undefined} opacity={r.is_member ? 1 : 0.5}
             role={r.is_member ? "link" : undefined} tabIndex={r.is_member ? 0 : undefined}
             aria-label={`甘特 ${r.code}`} onClick={() => go(r)} onKeyDown={(e) => e.key === "Enter" && go(r)}>
             <text x="0" y={y + 4} fontSize="12" fill="var(--tx2)">{r.code}{r.is_member ? "" : "（非成员）"}</text>
