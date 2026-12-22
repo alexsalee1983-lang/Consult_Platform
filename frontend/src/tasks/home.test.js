@@ -1,7 +1,7 @@
 // 六期 A180（55-v3 首页 C 页签）：问候、计数、本周完成环、按项目的待我确认、下次会议——纯函数
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confirmByProject, dayLabel, greeting, layerCount, nextMeetings, weekKey, weekTally } from "./view.js";
+import { confirmByProject, dayLabel, greeting, layerCount, nextMeetings, pageCounts, weekKey } from "./view.js";
 
 test("问候按时段", () => {
   assert.equal(greeting(8), "早上好");
@@ -23,15 +23,13 @@ test("三层计数只算本人可处理的卡", () => {
   assert.deepEqual(layerCount(ts), { today: 2, week: 2, wait: 1 });
 });
 
-test("本周完成环：出现过、现已收卡的算办完；换周清零；只存卡键", () => {
-  const a = { kind: "sign", ref_id: 1, title: "BANK-A 事实清单" }, b = { kind: "sign", ref_id: 2 }, c = { kind: "gap", ref_id: 3 };
-  const t1 = weekTally(null, [a, b], "2027-01-04");
-  assert.deepEqual([t1.done, t1.total], [0, 2]);
-  const t2 = weekTally(t1, [b, c], "2027-01-04");
-  assert.deepEqual([t2.done, t2.total], [1, 3]);
-  assert.ok(!JSON.stringify(t2.seen).includes("BANK-A"));
-  const t3 = weekTally(t2, [c], "2027-01-11");
-  assert.deepEqual([t3.done, t3.total], [0, 1]);
+test("issue 1999：计数取后端全量；分页计数未上线时退回 layers 计数，本周已完成无真数为 null", () => {
+  const ts = [{ layer: "today", overdue: true }, { layer: "week" }];
+  assert.deepEqual(pageCounts({ tasks: ts, counts: { today: 9, week: 8, later: 7, overdue: 3, done_this_week: 14 } }),
+    { today: 9, week: 8, later: 7, overdue: 3, done: 14 });
+  assert.deepEqual(pageCounts({ tasks: ts, layers: { today: { count: 5 }, week: { count: 4 }, wait: { count: 2 } } }),
+    { today: 5, week: 4, later: 2, overdue: 1, done: null });
+  assert.equal(weekKey(new Date(2027, 0, 8)), "2027-01-04");
 });
 
 test("待我确认按项目归并：只取项目侧签署与确认，按件数排", () => {
