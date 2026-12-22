@@ -41,7 +41,7 @@ test("我的项目页：用公共组件，不再用旧按钮/页签类，且无�
   assert.equal((s.match(/style=\{\{/g) || []).length, 0, "我的项目页内联样式清零（issue 1394 去 unsafe-inline）");
 });
 
-const COCKPIT = ["Overview.jsx", "ProjectPages.jsx", "StepPages2.jsx", "PrepPage.jsx", "FactsPage.jsx", "Delivery.jsx", "Deliverable.jsx", "InitPages.jsx"];
+const COCKPIT = ["Overview.jsx", "ProjectPages.jsx", "StepPages2.jsx", "PrepPage.jsx", "FactsPage.jsx", "Delivery.jsx", "Deliverable.jsx"];
 
 test("驾驶舱与项目内工序页：按钮/标签/页签全换公共组件", () => {
   for (const f of COCKPIT) {

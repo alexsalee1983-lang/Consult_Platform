@@ -89,7 +89,7 @@ test("AC-home-12 自检断言 6：标准深度会议轴没有“月度例会”�
 // issue 1801（负责人 12-20 选 A）：驾驶舱关口卡只给入口——看条件弹框只读，放行跳节点页、登记变更跳交付管理 › 变更
 const GATE0 = { released: null, allowed_actions: ["release"], checks: [
   { key: "gaps", label: "缺口都有去向", met: true, detail: "3 / 3" },
-  { key: "ready", label: "知识准备度无红格", met: false, detail: "1 个红格", to: "p0-kb", to_label: "去预检" }] };
+  { key: "ready", label: "知识准备度无红格", met: false, detail: "1 个红格", to: "p0-facts?view=kb", to_label: "去看知识准备度" }] };
 const GATES = (pm) => ({ gates: [{ id: "1", name: "关口 ①", title: "确认单与授权书签回", meeting: "n1-meet", released: null,
   checks: [{ key: "ack", label: "确认单签回", met: true, detail: "已签回" }] }], allowed_actions: pm ? ["edit_map"] : [] });
 const gateStub = (g0, pm) => {
@@ -109,7 +109,7 @@ test("AC-home-09 动作“看条件”：当前关口有 1 项条件未满足—
   await act(async () => { look.click(); });
   const box = document.querySelector('section[aria-label="关口 0 · 立项内部放行"]');
   expect([...box.querySelectorAll("[data-check]")].map((x) => x.dataset.met)).toEqual(["1", "0"]);
-  expect(box.querySelector('a[href="/project/BANK-A/p0-kb"]').textContent).toContain("去预检");
+  expect(box.querySelector('a[href="/project/BANK-A/p0-facts?view=kb"]').textContent).toContain("去看知识准备度");
   expect([...box.querySelectorAll("button")].some((b) => b.textContent === "放行")).toBe(false);
   // 非项目经理：卡上没有放行、登记变更
   expect(card.textContent).not.toContain("登记变更");

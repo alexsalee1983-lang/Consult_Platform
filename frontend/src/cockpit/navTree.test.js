@@ -4,13 +4,13 @@ import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, locate, MANAGE, manageOf, NOD
 
 const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
 
-test("工序树：标准档 6 节点 18 子项（issue 1595：调研段只剩 调研准备 / 现场调研）（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会（技术验证改为现场调研的场次类型）", () => {
+test("工序树：标准档 6 节点 15 子项（issue 1595：调研段只剩 调研准备 / 现场调研）（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会（技术验证改为现场调研的场次类型）", () => {
   const std = NODES.standard;
   assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = std.flatMap((n) => n[2]);
-  assert.equal(kids.length, 18);
+  assert.equal(kids.length, 15);   // issue 2013：立项三页并入项目全景
   assert.deepEqual(std[2][2], [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]);
-  assert.deepEqual(std[0][2].map((k) => k[1]), ["全景", "合同", "团队", "预检"]);   // 工序 v2 6.1：立项 · 项目全景
+  assert.deepEqual(std[0][2].map((k) => k[1]), ["全景"]);   // 工序 v2 6.1、总成 9.2：立项只剩项目全景一页
   assert.ok(kids.every(([, name]) => [...name].length <= 5));
   assert.equal(kids.find(([k]) => k === "n4-plan")[1], "方案与制度");
   assert.equal(new Set(kids.map((k) => k[0])).size, kids.length);
@@ -26,13 +26,13 @@ test("工序树：标准档 6 节点 18 子项（issue 1595：调研段只剩 �
 
 test("灯：立项已完成；已过关口完成、当前关口进行、有待办等我、未到未就绪", () => {
   const l = stepLights({ code: "BANK-A" }, PANO, [{ seg: "input" }, { seg: "analysis" }]);
-  assert.equal(l["p0-contract"], "ok");
+  assert.equal(l["p0-facts"], "ok");
   assert.equal(l["n1-meet"], "ok");
   assert.equal(l["n2-run"], "b");
   assert.equal(l["n2-prep"], "y");
   assert.equal(l["n3-facts"], "y");
   assert.equal(l["n3-report"], "g");
-  assert.equal(stepLights(null, null, null)["p0-contract"], "g");
+  assert.equal(stepLights(null, null, null)["p0-facts"], "g");
   assert.equal(stepLights({}, PANO, [{ seg: "requirements" }])["n1-meet"], "ok");   // 需求页已删（issue 924）：要求与变更单在 交付管理 › 变更，不再点亮会议
 });
 
