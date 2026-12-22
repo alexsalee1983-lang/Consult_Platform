@@ -60,7 +60,10 @@ MAX_NEXT_ROUND = 200
 BODY_MIN_CHARS = 200            # 解析出的文字不少于这么多算正文页
 RECOMMEND_WINDOW_DAYS = 90
 RECOMMEND_EVERY_DAYS = 7        # 同一缺口一周最多推荐一次
-ALARM_KINDS = {"zero_intake": "入库数为 0", "low_body": "正文率低于门槛"}
+INTAKE_ALARMS = {"zero_intake": "入库数为 0", "low_body": "正文率低于门槛"}
+# issue 1976：自动发布暂停 / 恢复卡借用同一张表（规则在 app/kb/autopublish.py watch_pause），正常入库不关它们
+ALARM_KINDS = {**INTAKE_ALARMS, "pause_platform": "自动发布暂停（平台核验）", "pause_agent": "自动发布暂停（知识审核 Agent）",
+               "resume_platform": "自动发布已恢复（平台核验）", "resume_agent": "自动发布已恢复（知识审核 Agent）"}
 _STD_CODE = re.compile(r"^(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d", re.I)
 _SAMPLE_TYPES = ("TPL", "GLD", "CAS", "ENF", "BMK")
 EVALSET = "evalset:"   # 没有评测集的格的缺口键前缀（B53）；靠内容线补评测集，不交采集机
@@ -520,7 +523,8 @@ def check_intake(db: Session, batch: Path, report: acq.ReturnReport, stored: int
               "stored": -1 if stored is None else stored, "body_rate": rate}
     now = utcnow()
     if not kind:
-        opened = list(db.scalars(select(KbAlarm).where(KbAlarm.status == "open")))
+        opened = list(db.scalars(select(KbAlarm).where(KbAlarm.status == "open",
+                                                       KbAlarm.kind.in_(list(INTAKE_ALARMS)))))
         if stored is not None:
             for a in opened:
                 a.status, a.resolved_by, a.resolved_at, a.updated_at = "resolved", "platform", now, now

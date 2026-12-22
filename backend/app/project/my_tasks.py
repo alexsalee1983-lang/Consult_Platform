@@ -45,7 +45,7 @@ import json
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
-from typing import TypeVar
+from typing import Any, TypeVar
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Select, delete, func, inspect, select, type_coerce
@@ -1543,7 +1543,7 @@ def _src_kb_admin(c: Ctx) -> list[Task]:
                           link="/kb/card/version", impact=1.0 + min(len(exc), 20) * 0.05,
                           situation="、".join(f"{k} {n}" for k, n in by.most_common())))
     for a in _once(db, "kb_alarm", lambda: list(db.scalars(select(KbAlarm).where(KbAlarm.status == "open")))):
-        tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
+        tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=_alarm_title(a),
                           link=f"/kb/sources?alarm={a.id}", impact=1.0, created_ts=_ts(a.created_at)))
     from ..kb import gap_pool                      # #1907 AC-kact-06：整包拒收的下发包，卡点进来直达下发包那一行
 
@@ -1551,6 +1551,16 @@ def _src_kb_admin(c: Ctx) -> list[Task]:
         tasks.append(Task(kind="kb_pack", ref_id=p.id, title=f"下发包 {p.code} 整包拒收 · {p.problems} 处问题",
                           link=f"/kb/sources?pack={p.code}", impact=1.0, created_ts=_ts(p.returned_at or p.created_at)))
     return tasks
+
+
+def _alarm_title(a: Any) -> str:
+    """issue 1976：自动发布暂停 / 已恢复卡与入库报警共用 kb_alarms，标题按类别写。"""
+    c = a.counts or {}
+    if a.kind.startswith("pause_"):
+        return f"自动发布暂停（{c.get('label', '')}）：最近 {c.get('checked', 0)} 次抽检不通过 {c.get('failed', 0)} 次"
+    if a.kind.startswith("resume_"):
+        return f"自动发布已恢复（{c.get('label', '')}）：抽检回到阈值内"
+    return f"入库报警 #{a.id}（{a.count} 批）"
 
 
 def _src_gateway_queue(c: Ctx) -> list[Task]:

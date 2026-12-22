@@ -56,3 +56,20 @@ test("入库报警：列出未处理报警，点已处理后消失", async () =>
   expect(stub.kbAlarmResolve).toHaveBeenCalledWith(3);
   expect(c.textContent).not.toContain("连续核验失败");
 });
+
+test("自动发布暂停卡：显示抽检计数、样本编号与结论、Agent 意见摘要；已恢复卡可点已处理", async () => {
+  stub.kbAlarms = vi.fn(async () => [
+    { id: 7, kind: "pause_platform", label: "自动发布暂停（平台核验）", count: 1, batches: [],
+      counts: { checked: 20, failed: 3, fail_max: 0.1, samples: [{ doc_id: "KB-REG-001", state: "failed" }],
+                agent: { passed: 17, failed: 3, unsure: 0, notes: ["条号与原件不一致"] } } },
+    { id: 8, kind: "resume_agent", label: "自动发布已恢复（知识审核 Agent）", count: 1, batches: [],
+      counts: { checked: 20, failed: 1, fail_max: 0.1 } },
+  ]);
+  stub.kbAlarmResolve = vi.fn(async () => ({}));
+  const c = await render(<AlarmPanel />);
+  expect(c.textContent).toContain("最近 20 次抽检不通过 3 次（上限 10%）");
+  expect(c.textContent).toContain("KB-REG-001 不通过");
+  expect(c.textContent).toContain("问题：条号与原件不一致");
+  expect(c.textContent).toContain("自动发布已恢复（知识审核 Agent）");
+  expect(c.textContent).not.toContain("连续 1 批");
+});

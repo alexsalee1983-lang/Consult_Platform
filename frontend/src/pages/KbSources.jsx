@@ -177,14 +177,27 @@ export function AlarmPanel({ want = 0 }) {   // #1907 AC-kact-06：want = 我的
       <ul className="lst">
         {(list || []).map((a) => (
           <li key={a.id} className={`sb${a.id === want ? " rowsel" : ""}`} aria-current={a.id === want ? "true" : undefined}>
-            <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
-              <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
+            {/* issue 1976：自动发布暂停 / 已恢复卡（kind pause_* / resume_*）显示抽检计数、近 20 条样本与 Agent 意见摘要 */}
+            {a.kind?.startsWith("pause_") || a.kind?.startsWith("resume_") ? (
+              <span><span className={`u-chip ${a.kind.startsWith("pause_") ? "c-r" : "c-g"}`}>{a.label}</span>
+                {" "}最近 {a.counts?.checked ?? 0} 次抽检不通过 {a.counts?.failed ?? 0} 次（上限 {Math.round((a.counts?.fail_max ?? 0) * 100)}%）
+                {a.counts?.agent && (
+                  <span className="sub"> · Agent 抽检：通过 {a.counts.agent.passed}、不通过 {a.counts.agent.failed}、拿不准 {a.counts.agent.unsure}
+                    {(a.counts.agent.notes || []).length > 0 && `；问题：${a.counts.agent.notes.join("；")}`}</span>
+                )}
+                {(a.counts?.samples || []).length > 0 && (
+                  <span className="sub mono"> {a.counts.samples.map((x) => `${x.doc_id} ${x.state === "failed" ? "不通过" : "通过"}`).join(" · ")}</span>
+                )}</span>
+            ) : (
+              <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
+                <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
+            )}
             <button type="button" className="u-btn" onClick={() => resolve(a.id)}>已处理</button>
           </li>
         ))}
       </ul>
       {err && <div className="err" role="alert">{err}</div>}
-      <div className="sub">核对来源是否改版或失效，在下方来源详情里降级、停用或修订后点“已处理”。</div>
+      <div className="sub">核对来源是否改版或失效，在下方来源详情里降级、停用或修订后点“已处理”；自动发布暂停期间新入库的转人工审核，到抽检页补抽检，达标后平台自动恢复。</div>
     </section>
   );
 }

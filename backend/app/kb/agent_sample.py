@@ -192,6 +192,8 @@ def check(db: Session, v: KbVersion) -> str:
     audit.record(db, actor=REVIEWER, action="kb.sample", result="allowed", doc_id=v.item.doc_id, version=v.version,
                  decision={"passed": "pass", "failed": "fail"}.get(verdict, "unsure"), agent=AGENT, model=model,
                  model_family=family, calibration=calib, applied=applied, candidate=shadow)
+    if applied:                                      # issue 1976：结论计入窗口，暂停出卡 / 达标恢复
+        autopublish.watch_pause(db, v.auto_review or autopublish.PLATFORM, REVIEWER)
     if applied and verdict == "failed":
         if shadow:                                   # 候选抽检不通过：不晋级，退回人工审核（同人工抽检）
             candidate.return_to_review(db, v, REVIEWER, "sample_failed")
