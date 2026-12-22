@@ -192,7 +192,8 @@ function CustomDiff({ p }) {
     <>
       <section className="pnl pad" aria-label="与默认不同的项">
         <div className="sb"><span className="row"><b>与默认不同的项</b><span className="u-chip c-n">{rows.length + thDiff.length}</span></span>
-          <span className="sub">其余与产品默认一致，不列出</span></div>
+          <span className="sub">其余与产品默认一致，不列出</span>
+          {edit && <><span className="f1" /><RelLink to={`${base(code)}/change`}>新增定制</RelLink></>}</div>
         {rows.length + thDiff.length ? (
           <div className="tbl-wrap">
             <table className="tbl">

@@ -113,6 +113,8 @@ test("AC-settings-01 交付设置三页签：团队与转交（主数据唯一�
   expect(t.textContent).not.toContain("已被覆盖");
   expect(t.textContent).not.toContain("待确认");
   expect(c.textContent).toContain("1 项待确认");
+  const add = [...c.querySelectorAll("a")].find((x) => x.textContent.includes("新增定制"));   // 六期 2009：v10 对照，新增定制入口走变更登记
+  expect(add && add.getAttribute("href")).toContain("/project/BANK-A/change");
   act(() => root.unmount()); el.remove();
   c = await S("?tab=fmt");
   expect(c.querySelector('nav[aria-label="交付设置页签"] a.on').textContent).toBe("对外格式");
