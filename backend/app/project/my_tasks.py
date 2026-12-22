@@ -65,7 +65,8 @@ from ..services import jobs
 from . import task_store
 from .card_model import OWNER_OF
 from .loops import remind_text
-from ..core.db import aware
+from ..core.db import aware, utcnow
+from ..models.tasks import TaskItem
 from ..core.errors import ServiceError
 
 KINDS: dict[str, str] = {
@@ -1903,26 +1904,63 @@ def proxied(db: Session, user: User, have: set[tuple[str, int]]) -> list[Task]:
 
 
 def summary(db: Session, user: User) -> dict:
+    """排序结果按人缓存（#1998）：键 = 本人待办表各行的计算时刻 + 计算时读到的各表版本号 + 北京日期与设置指纹 + 现算来源；
+    任一变了或超过 tasks_summary_cache_seconds 即重排。返回的 tasks 是新列表，卡片对象只读。"""
+    st = get_settings()
+    have = task_store.rows(db, user.id)
+    current, stamp = task_store.versions(db), task_store.stamp()
+    live = _live(db, user)
+    own = (stamp, _rows_key(have), json.dumps([_dump(t) for t in live], ensure_ascii=False, sort_keys=True, default=str))
+    hit = _SUMMARY.get(user.id) if st.tasks_summary_cache_seconds > 0 else None
+    now = _utcnow()
+    if (hit is not None and hit[0] == own and (now - hit[2]).total_seconds() < st.tasks_summary_cache_seconds
+            and all(current.get(t, 0) == v for t, v in hit[1].items())):
+        return {**hit[3], "tasks": list(hit[3]["tasks"])}
+    with task_store.capture() as seen:
+        out = _summary(db, user, have, current, stamp, live)
+    if st.tasks_summary_cache_seconds > 0:
+        have2 = task_store.rows(db, user.id)               # 当场补算过的来源计算时刻变了：按补算后的行记键
+        own = (stamp, _rows_key(have2), own[2])
+        if len(_SUMMARY) >= DECODED_MAX:
+            _SUMMARY.clear()
+        _SUMMARY[user.id] = (own, {t: current.get(t, 0) for t in task_store._deps(seen)}, now, out)
+    return {**out, "tasks": list(out["tasks"])}
+
+
+_SUMMARY: dict[int, tuple] = {}
+
+
+def _rows_key(have: dict) -> tuple:
+    """待办表各行的计算时刻（刚写入的带时区、从库里读回的可能不带：统一去掉时区再比）。"""
+    return tuple(sorted((n, r.computed_at.replace(tzinfo=None).isoformat()) for n, r in have.items()))
+
+
+def _summary(db: Session, user: User, have: dict, current: dict[str, int], stamp: str, live: list[Task]) -> dict:
     w = weights()
     st = get_settings()
     expert = KNOWLEDGE_EXPERT in roles_of(db, user.id)
     week_cap = st.tasks_expert_week_minutes if expert else None
     with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
-        own = stored(db, user)                         # 六期 A195：只查待办表，过期的来源当场只重算本类
+        own, refreshing = _stored(db, user, have, current, stamp, live)   # 六期 A195：只查待办表；#1998 过期的排刷新、先给旧数据
         items = split_long(own + proxied(db, user, {(t.kind, t.ref_id) for t in own}))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = _tally(ranked)                            # #1275：一律按卡数；#1652 一遍数齐各维度
     from .panorama import auto_done
 
-    live = _memberships(db, user)
+    live_m = _memberships(db, user)
+    today = date.today()                               # 与接口里卡片的 overdue 同一口径
     return {"pending": len(counts["all"]), "minutes": sum(t.minutes for t in ranked),
-            "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
+            "auto_done": auto_done(db, {m.project_id for m in live_m}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": len(counts["kind", k])} for k, n in KINDS.items()},
             "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
             "layers": {k: {"name": n, "count": len(counts["layer", k])} for k, n in LAYERS.items()},
             "groups": {k: {"name": n, "count": len(counts["group", k])} for k, n in GROUPS.items()},
             "domains": {d: len(counts["domain", d]) for d in ("project", "knowledge")},
+            "counts": {"today": len(counts["layer", "today"]), "week": len(counts["layer", "week"]),
+                       "later": len(counts["layer", "wait"]), "overdue": sum(1 for t in ranked if t.overdue_on(today)),
+                       "done_this_week": done_this_week(db, user.id), "total": len(ranked)},
+            "refreshing": refreshing,
             "week": None if week_cap is None else {
                 "cap_minutes": week_cap, "planned_minutes": sum(t.minutes for t in ranked if t.know_type)}}
 
@@ -2008,18 +2046,60 @@ def _decode(payload: str) -> list[dict]:
     return got
 
 
+DONE = "_done_week"                                    # #1998：待办表里每人一行，记本周（北京）从清单里办掉的条目（不是来源）
+
+
+def _week() -> str:
+    y, w, _ = beijing(_utcnow()).isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def _done_track(db: Session, user_id: int, have: dict, gone: set[str], back: set[str]) -> None:
+    """本周已完成（#1998 取后端真数）：重算时上次在清单里、这次不在了的条目记为办掉；又回到清单的去掉。跨周清零。"""
+    row = have.get(DONE)
+    got = json.loads(row.payload) if row is not None else {}
+    keys = set(got.get("keys") or ()) if isinstance(got, dict) and got.get("week") == _week() else set()
+    new = (keys | gone) - back
+    if new == keys and row is not None and got.get("week") == _week():
+        return
+    if row is None:
+        row = have[DONE] = TaskItem(user_id=user_id, source=DONE)
+        db.add(row)
+    row.payload = json.dumps({"week": _week(), "keys": sorted(new)[:5000]}, ensure_ascii=False)
+    row.computed_at = utcnow()
+
+
+def done_this_week(db: Session, user_id: int) -> int:
+    payload = db.scalar(select(TaskItem.payload).where(TaskItem.user_id == user_id, TaskItem.source == DONE))
+    got = json.loads(payload) if payload else {}
+    return len(got.get("keys") or ()) if isinstance(got, dict) and got.get("week") == _week() else 0
+
+
+def _keys(items: list[dict]) -> set[str]:
+    return {f"{d.get('kind')}:{r}" for d in items if not d.get("blocked") for r in (d.get("refs") or (d.get("ref_id"),))}
+
+
 def _recompute(db: Session, user: User, names: set[str], have: dict, current: dict[str, int], st: str) -> dict[str, list[Task]]:
     """只重算 names 这几类来源并写回待办表；依赖 = 上下文（本人角色、在办项目）读到的表 + 本来源读到的表。"""
     with task_store.capture() as base:
         c = _ctx(db, user, True)
     out: dict[str, list[Task]] = {}
+    gone: set[str] = set()
+    back: set[str] = set()
     for s in STORED:
         if s.name not in names:
             continue
         with task_store.capture() as seen:
             got = s.fn(c) if s.guard is None or s.guard(c) else []
         out[s.name] = got
-        task_store.save(db, user.id, have, s.name, [_dump(t) for t in got], task_store._deps(seen | base), current, st)
+        dumped = [_dump(t) for t in got]
+        if s.name in have:
+            new = _keys(dumped)
+            gone |= _keys(_decode(have[s.name].payload)) - new
+            back |= new
+        task_store.save(db, user.id, have, s.name, dumped, task_store._deps(seen | base), current, st)
+    if gone or DONE in have:
+        _done_track(db, user.id, have, gone, back)
     try:
         db.commit()
     except IntegrityError:                              # 同一人两个请求同时补算：以先写入的为准，本次结果照用
@@ -2043,20 +2123,40 @@ def refresh(db: Session, user: User) -> int:
 
 
 def stored(db: Session, user: User) -> list[Task]:
-    """“我的任务”读路径：按来源读待办表（聚合、提醒、退回在读时做）；过期的来源当场只重算本类再写回。
-    进程内状态的来源（网关排队）不进表，读时现算、不查库。"""
-    have = task_store.rows(db, user.id)
-    current, st = task_store.versions(db), task_store.stamp()
+    """“我的任务”读路径（见 _stored）。"""
+    return _stored(db, user)[0]
+
+
+def _live(db: Session, user: User) -> list[Task]:
+    """进程内状态的来源（网关排队）不进表，读时现算。"""
+    lite = Ctx(db=db, user=user, routed=True, me=user.username, roles=set(roles_of(db, user.id)))
+    return [t for s in SOURCES if s.live for t in (s.fn(lite) if s.guard is None or s.guard(lite) else [])]
+
+
+def _stored(db: Session, user: User, have: dict | None = None, current: dict[str, int] | None = None,
+            st: str | None = None, live: list[Task] | None = None) -> tuple[list[Task], bool]:
+    """按来源读待办表（聚合、提醒、退回在读时做）。从没算过的来源当场只算本类再写回；
+    过期的（#1998，tasks_read_stale）不当场重算：给旧数据、排一个只刷本人的 tasks.refresh，返回 refreshing=True。"""
+    have = task_store.rows(db, user.id) if have is None else have
+    if current is None or st is None:
+        current, st = task_store.versions(db), task_store.stamp()
+    for n, row in have.items():                          # 读到的各行依赖也记给外层（summary 缓存键、代理人的卡）
+        task_store.note(json.loads(row.deps or "{}"))
     names = _stale(have, current, st)
+    refreshing = False
+    if names and get_settings().tasks_read_stale:
+        old = names & have.keys()
+        names -= old
+        if old:
+            refreshing = True
+            task_store.request(db, user.id)
     by = _recompute(db, user, names, have, current, st) if names else {}
     for n, row in have.items():
-        if n not in by:
+        if n not in by and n != DONE:
             by[n] = [_load(d) for d in _decode(row.payload)]
-    lite = Ctx(db=db, user=user, routed=True, me=user.username, roles=set(roles_of(db, user.id)))
-    for s in SOURCES:
-        if s.live:
-            by[s.name] = s.fn(lite) if s.guard is None or s.guard(lite) else []
-    out = _group_kb(finish(db, [t for s in SOURCES for t in by.get(s.name, [])]))
+    live_tasks = _live(db, user) if live is None else [replace(t) for t in live]
+    by.update({s.name: [] for s in SOURCES if s.live})
+    out = _group_kb(finish(db, [t for s in SOURCES for t in by.get(s.name, [])] + live_tasks))
     for t in out:
         t.fill()
-    return out + by.get(CAPACITY.name, [])
+    return out + by.get(CAPACITY.name, []), refreshing

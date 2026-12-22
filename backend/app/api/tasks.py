@@ -116,6 +116,8 @@ class MyTasksOut(BaseModel):
     queued: int = 0            # A84：超出每人知识卡上限、排队由平台按序派发的条数（只给计数）
     week: WeekOut | None = None  # 六期 A97：知识专家本周工时（上限、已排），我的任务右栏；其他角色为空
     total: int = 0             # 六期 A195：排好序的卡片总数（分页时 tasks 只是其中一页）
+    counts: dict[str, int] = {}  # #1998：按全部卡片计（分页不影响）today / week / later / overdue / done_this_week（本周已完成，后端真数）/ total
+    refreshing: bool = False   # #1998：有来源过期、刷新已排队，本次先给的是上次算好的数据
 
 
 class GroupRow(BaseModel):
@@ -154,7 +156,7 @@ class ReturnOut(BaseModel):
 def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=500),
              db: Session = Depends(get_db), user: User = Depends(current_user)) -> MyTasksOut:
     """brief=true（#1403 计数参数）：左栏角标、顾问抽屉、驾驶舱只要条目与计数，不带卡内预填字段、知识卡 5 项、超期明细。
-    offset / limit（六期 A195）：只给排好序的其中一页，计数照旧按全部；不给 limit 为全部。"""
+    offset / limit（六期 A195）：只给排好序的其中一页，计数照旧按全部（#1998 counts 含逾期与本周已完成）；不给 limit 为全部。"""
     s = mt.summary(db, user)
     page = s["tasks"][offset:None if limit is None else offset + limit]
     today = date.today()
@@ -174,7 +176,8 @@ def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: in
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
                       auto_done=s["auto_done"], layers={k: NamedCount(**v) for k, v in s["layers"].items()},
                       groups={k: NamedCount(**v) for k, v in s["groups"].items()}, domains=s["domains"],
-                      queued=s["queued"], week=s["week"], total=len(s["tasks"]))
+                      queued=s["queued"], week=s["week"], total=len(s["tasks"]),
+                      counts=s["counts"], refreshing=s["refreshing"])
 
 
 GROUP_LIMIT = 200                                      # #1403：全组表默认只给前 200 条
