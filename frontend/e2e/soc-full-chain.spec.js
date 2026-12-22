@@ -121,10 +121,11 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     await test.step("立项 › 全景 / 团队 / 预检", async () => {
       await open(P("p0-facts"));
       await act("全景缺口逐项“不需要”", async () => {
-        for (let i = 0; i < 20 && await btn("不需要").count(); i += 1) {
-          await btn("不需要").first().click();
-          await page.locator("dialog[open] textarea").fill("虚拟项目演示不涉及");
-          await okDialog();
+        const pending = page.locator('button[aria-pressed="false"]').filter({ hasText: /^不需要$/ });
+        for (let i = 0; i < 20 && await pending.count(); i += 1) {
+          await pending.first().click();
+          await page.locator('input[aria-label$="不需要的理由"]').fill("虚拟项目演示不涉及");
+          await btn("确定").click();
           await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         }
       });
