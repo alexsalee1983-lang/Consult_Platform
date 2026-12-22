@@ -24,6 +24,7 @@ import PolicyPack from "./PolicyPack.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 import { useReviewDeck } from "./useReviewDeck.js";
 import MidBasis from "./MidBasis.jsx";
+import { DelivRing } from "./StepHero.jsx";
 
 // A244：取舍卡体量大，按需加载，免得主包超 G12 预算
 const Tradeoffs = lazy(() => import("./Tradeoffs.jsx"));
@@ -172,6 +173,7 @@ export default function SlidesPage({ code, seg }) {
   return (
     <section className="desk" aria-label={c.title}>
       {msg && <div className="sub" role="status">{msg}</div>}
+      {c.closing && <DelivRing code={code} />}{/* issue 2008：交付件清单环与验收单模板（60-v10 p59-close-pack） */}
       <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render, c.bench === "plan" ? { ppt: deck.extra } : {})} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
         level={fin.level} pending={fin.pending} sections={fin.sections} bulkPassable={fin.bulkPassable} onPass={fin.onPass}
