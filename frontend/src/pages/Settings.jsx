@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { api } from "../api.js";
+import { Legend, StackBars } from "../components/charts.jsx";
 import { PASSWORD_PATH, useAuth } from "../auth.jsx";
 import { LoadFail } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
@@ -72,6 +74,32 @@ function Prefs() {
   );
 }
 
+// 六期 2009（60-v10 me）：近 7 天通知——要你动手（today 层）与推进（其余）分日堆叠；数据取通知中心已有列表，只数条数
+const NT_COLOR = { act: "var(--amber)", go: "var(--cyan)" };
+export function NotifyTrend() {
+  const [items, setItems] = useState(null);
+  useEffect(() => { api.notifications().then((r) => setItems(r.items || []), () => setItems(null)); }, []);
+  if (!items) return null;
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const days = [], act = Array(7).fill(0), go = Array(7).fill(0);
+  for (let i = 6; i >= 0; i--) { const d = new Date(day0); d.setDate(d.getDate() - i); days.push(`${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); }
+  for (const n of items) {
+    const i = 6 - Math.floor((day0.getTime() / 1000 + 86400 - (n.ts || 0)) / 86400);
+    if (i >= 0 && i < 7) (n.layer === "today" ? act : go)[i] += 1;
+  }
+  const series = [{ key: "act", label: "要你动手", values: act, color: NT_COLOR.act }, { key: "go", label: "推进", values: go, color: NT_COLOR.go }];
+  return (
+    <section className="pnl pad" aria-label="近 7 天通知">
+      <h2 className="h2">近 7 天通知</h2>
+      <StackBars days={days} series={series} h={160} label={`近 7 天通知（${days[0]}～${days[6]}）`} />
+      <div className="row wrap ai-s">
+        <Legend parts={series.map((s) => ({ label: s.label, value: s.values.reduce((a, b) => a + b, 0), color: s.color }))} />
+        <div className="sub">要你动手的才提醒，推进类只进通知中心。</div>
+      </div>
+    </section>
+  );
+}
+
 export default function Settings() {
   return (
     <>
@@ -81,6 +109,7 @@ export default function Settings() {
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
         <div className="col g12 mt12"><Prefs /><ProxyPeriod /></div>
       </section>
+      <NotifyTrend />
     </>
   );
 }

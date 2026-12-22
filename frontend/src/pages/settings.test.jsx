@@ -6,11 +6,12 @@ import { afterEach, expect, test, vi } from "vitest";
 
 let roles = ["consultant"];
 let prefs = null;
+let notesFn = null;
 const savePrefs = vi.fn(async () => {});
 const refresh = vi.fn(async () => {});
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
-  api: new Proxy({}, { get: () => () => new Promise(() => {}) }),
+  api: new Proxy({}, { get: (_, k) => (k === "notifications" && notesFn ? notesFn : () => new Promise(() => {})) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
@@ -121,4 +122,20 @@ test("六期 2009 个人设置对齐 60-v10：有“界面密度”标准/紧凑
   await act(async () => { [...g.querySelectorAll("button")].find((b) => b.textContent === "紧凑").click(); });
   expect(document.documentElement.dataset.density).toBe("compact");
   expect(localStorage.getItem("cp.density")).toBe("compact");
+});
+
+test("六期 2009 个人设置补“近 7 天通知”：按要你动手/推进分日堆叠，只统计通知条数", async () => {
+  const now = Date.now() / 1000;
+  const { NotifyTrend } = await import("./Settings.jsx");
+  notesFn = async () => ({ unread: 1, items: [
+    { key: "a", layer: "today", ts: now }, { key: "b", layer: "note", ts: now }, { key: "c", layer: "note", ts: now - 86400 },
+    { key: "old", layer: "today", ts: now - 30 * 86400 },
+  ] });
+  const c = await render(<NotifyTrend />, "/settings");
+  notesFn = null;
+  const sec = c.querySelector('[aria-label="近 7 天通知"]');
+  expect(sec).not.toBeNull();
+  expect(sec.textContent).toContain("要你动手");
+  expect(sec.textContent).toContain("推进");
+  expect(sec.querySelectorAll("svg rect").length).toBe(3);   // 7 天窗口外的 old 不计
 });
