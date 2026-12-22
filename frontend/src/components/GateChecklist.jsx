@@ -2,13 +2,14 @@
 // A248（总成 2.12 ②）：已放行后条件被推翻（如范围变更纳入待补签）显示“条件被推翻”，放行记录保留。
 // 每项“已满足 / 未满足（去处理 →）”，全部满足且当前用户可放行（后端 allowed_actions 含 release）才能点“放行”。
 // issue 1801：readonly 只看条件不给放行按钮（驾驶舱关口卡“看条件”弹框用）。
+// issue 2034：okText 放行按钮文字（会后关口用 60-v10 的“通过关口 ①”），缺省“放行”。
 import { useState } from "react";
 import { gateReady } from "../gate0.js";
 import { fmtTime } from "../localDate.js";
 import { StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
 
-export default function GateChecklist({ code, title = "关口清单", checks, canRelease = false, blockedReason = "", released, onRelease, readonly = false }) {
+export default function GateChecklist({ code, title = "关口清单", checks, canRelease = false, blockedReason = "", released, onRelease, readonly = false, okText = "放行" }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const ready = gateReady(checks);
@@ -34,7 +35,7 @@ export default function GateChecklist({ code, title = "关口清单", checks, ca
         <div className="sub mt8">{released.by} 于 {fmtTime(released.at)} 放行</div>
       ) : (
         <button type="button" className="u-btn pri mt8" disabled={busy || !ready || !canRelease}
-          title={!ready ? "清单全部满足才能放行" : (!canRelease ? blockedReason || "只有本项目的项目经理能放行" : "")} onClick={go}>放行</button>
+          title={!ready ? "清单全部满足才能放行" : (!canRelease ? blockedReason || "只有本项目的项目经理能放行" : "")} onClick={go}>{okText}</button>
       )}
       {msg && <div className="sub mt8" role="alert">{msg}</div>}
     </section>

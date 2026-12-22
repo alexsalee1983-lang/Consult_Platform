@@ -60,8 +60,8 @@ test("关口 ③：只留“验收单签回”一项，可放行时放行按钮�
   const sec = c.querySelector('[data-gate="3"]');
   expect([...sec.querySelectorAll("[data-check]")].map((x) => x.textContent)).toEqual([expect.stringContaining("验收单签回")]);
   expect(sec.textContent).not.toContain("处置确认书");                  // 旧“结项关口两项”作废
-  expect(btn(c, "放行").disabled).toBe(false);
-  await act(async () => btn(c, "放行").click());
+  expect(btn(c, "通过关口 ③").disabled).toBe(false);
+  await act(async () => btn(c, "通过关口 ③").click());
   await flush();
   expect(released).toEqual([["BANK-A", "3"]]);
   expect(c.textContent).toContain("验收日 2027-02-25，收尾倒计时由此起算");
@@ -72,7 +72,7 @@ test("合同映射清单：逐条对照满足 / 未满足，项目经理可改�
   const sets = [];
   stub.setGateMap = async (...a) => { sets.push(a); return VIEW("open"); };
   const c = await mount(<MeetingGate code="BANK-A" gid="3" />);
-  expect(btn(c, "放行").disabled).toBe(true);
+  expect(btn(c, "通过关口 ③").disabled).toBe(true);
   const m = c.querySelector('[aria-label="合同映射清单"]');
   const rows = [...m.querySelectorAll("tbody tr")].map((r) => [r.cells[1].textContent, r.cells[3].textContent]);
   expect(rows).toEqual([["签署验收单", "未满足"], ["首付款 30%（合同签订后）", "满足"], ["质保金 5%", "未满足"]]);
