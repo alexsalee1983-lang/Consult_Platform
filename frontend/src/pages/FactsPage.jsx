@@ -55,6 +55,36 @@ export function deskState(c) {
   return { key: "work", ver: "v0 客户确认中" };
 }
 
+// issue 2008（60-v10 p59-mid-pack）：领域 × 来源热图（问卷 / 访谈 / 资料 / 观察，红框 = 本格有冲突）
+export const HEAT_COLS = ["问卷", "访谈", "资料", "观察"];
+export const heatCol = (f) => (f.source === "evidence" ? "观察" : f.channel === "prefill" || f.source === "document" || f.source === "extract" ? "资料"
+  : SURVEY.has(f.channel) || f.source === "self" ? "问卷" : "访谈");
+export function heatRows(list) {
+  const doms = [...new Set(list.map(domainOf))];
+  return doms.map((d) => {
+    const inD = list.filter((f) => domainOf(f) === d);
+    return [d, HEAT_COLS.map((c) => { const xs = inD.filter((f) => heatCol(f) === c); return [xs.length, xs.some((f) => f.conflict)]; })];
+  });
+}
+function DomSrcHeat({ list }) {
+  const rows = heatRows(list);
+  return (
+    <div aria-label="领域 × 来源热图">
+      <div className="cap mb8">领域 × 来源 · 事实条数（红框 = 有冲突）</div>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>领域</th>{HEAT_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>{rows.map(([d, cells]) => (
+          <tr key={d}><td className="sub">{d}</td>{cells.map(([n, bad], i) => (
+            <td key={HEAT_COLS[i]} title={`${d} · ${HEAT_COLS[i]} ${n} 条${bad ? " · 有冲突" : ""}`}><span className={`heat h${Math.min(4, Math.ceil(n / 3))}${bad ? " over" : ""}`}>{n || ""}</span></td>
+          ))}</tr>
+        ))}</tbody>
+      </table>
+      </div>
+    </div>
+  );
+}
+
 // 回收清单里的缺证事实（现场访谈 › 回收 › 资料 挂这块）
 export function MissingFacts({ code }) {
   const [facts, setFacts] = useState(null);
@@ -184,9 +214,10 @@ export function FactsPage({ code }) {
         const parts = sourceParts(list);
         const firm = list.filter((f) => f.source === "evidence" || f.source === "document").length;
         return (
-          <div className="pnl pad row g12 mb8" aria-label="来源构成">
+          <div className="pnl pad row g12 wrap mb8" aria-label="来源构成">
             <Ring parts={parts} center={list.length} label="事实来源构成" />
             <div><Legend parts={parts} /><div className="sub mt6">有资料或现场证据支撑 {Math.round((firm / list.length) * 100)}%，其余靠口述或自评，低置信的在下面确认。</div></div>
+            <DomSrcHeat list={list} />
           </div>
         );
       })()}

@@ -1,7 +1,7 @@
 // 六期 A197（#1441）：项目与对象“动态”时间线。每一步谁做的；平台自动推进的写明规则名、原因和规则版本，让自动化可被信任。
 // 接口 GET /api/projects/{code}/timeline（数据取审计，不记原文）；默认折叠，展开才取数，不拖慢首屏。
 // deliverable 给编号时只出该交付件的动态（对象页）。
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { LoadFail } from "./common.jsx";
 import OutputMarks from "./OutputMarks.jsx";
@@ -31,7 +31,8 @@ function Step({ it }) {
   );
 }
 
-export default function Timeline({ code, deliverable = "", title = "动态" }) {
+// eager：放在抽屉里（驾驶舱“动态时间线”按钮，issue 2002）时一打开就取数并展开
+export default function Timeline({ code, deliverable = "", title = "动态", eager = false }) {
   const [items, setItems] = useState(null);
   const [next, setNext] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -51,8 +52,10 @@ export default function Timeline({ code, deliverable = "", title = "动态" }) {
     }
   }
 
+  useEffect(() => { if (eager) load(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 只在打开抽屉时取一次
+
   return (
-    <details className="pnl pad" aria-label={title} onToggle={(e) => { if (e.currentTarget.open && items === null && !busy) load(); }}>
+    <details className="pnl pad" open={eager || undefined} aria-label={title} onToggle={(e) => { if (e.currentTarget.open && items === null && !busy) load(); }}>
       <summary>{title} <span className="sub">每一步谁做的；平台自动做的写明规则与原因</span></summary>
       {failed && <LoadFail what="动态" onRetry={() => load(items?.length ? next : null)} />}
       {items === null && !failed && <div className="sub">载入中…</div>}

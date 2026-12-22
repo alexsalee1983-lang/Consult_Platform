@@ -94,6 +94,7 @@ from .kb import (  # noqa: F401
     kb_review_backfill,
     kb_ref_backfill,
     kb_sample_agent,
+    kb_agent_backfill,
     kb_agent_review_rerun,
     kb_source_split,
     kb_reg_lifecycle,
@@ -270,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     ksp.add_argument("--supersede-pending", action="store_true",
                      help="先作废同一来源切条生成、在审且无人工审核记录的旧版（来源信息补全后重跑）；默认只列出不改库")
     ksp.add_argument("--yes", action="store_true", help="与 --supersede-pending 合用：真正作废并接着重跑")
+    ksp.add_argument("--dry-run", action="store_true",
+                     help="积压回扫（issue 1986）：只按新分流统计自动发布 / 交 Agent 补全 / 转人工（按规则）/ 退回重采的条数，不改库")
     ksp.set_defaults(func=kb_source_publish)
     kas = sub.add_parser("kb-acquire-sources", help="知识源清单：来源确认队列的缺口经网关交 kb-builder 列清单，程序核对不编造网址")
     kas.add_argument("--out", required=True, help="清单 JSON 文件")
@@ -361,6 +364,10 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--limit", type=int, default=None, help="最多排几条")
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
+    kab = sub.add_parser("kb-agent-backfill",
+                         help="积压回扫（issue 1986）：在审、适用知识审核 Agent 却没有 Agent 审核记录的版本补排 kb.agent_review")
+    kab.add_argument("--dry-run", action="store_true", help="只按类型打印计数，不排队")
+    kab.set_defaults(func=kb_agent_backfill)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")
     krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")

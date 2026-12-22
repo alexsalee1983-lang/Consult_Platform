@@ -39,7 +39,7 @@ const ITEMS = [11, 12, 13, 99].map((id) => ({ id, doc_id: `L2-OPS-SOC-TPL-${id}`
 
 async function openSpot() {
   const c = await render();
-  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "去抽检");
+  const btn = c.querySelector('button.tk[title="去抽检"]');
   await act(async () => { btn.click(); });
   await tick();
   return [c, c.querySelector('dialog[aria-label="抽检"]')];

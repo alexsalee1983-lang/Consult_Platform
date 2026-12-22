@@ -59,7 +59,8 @@ def test_state_has_baseline_and_warning(proj):
     assert r.status_code == 200, r.text
     b = r.json()
     assert [s["name"] for s in b["baseline"]] == ["启动", "调研", "分析", "验收"]
-    assert b["current"] == b["baseline"] and b["can_edit"] is False
+    cut = [{k: s[k] for k in ("key", "name", "start", "end")} for s in b["current"]]
+    assert cut == b["baseline"] and b["can_edit"] is False
     assert b["warning"]["reason"] == "client" and "可能延期" in b["warning"]["text"]
     assert set(b["reasons"].values()) == {"客户原因", "我方原因", "范围变化", "不可抗力"}
 

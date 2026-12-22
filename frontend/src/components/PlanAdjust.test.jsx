@@ -127,3 +127,61 @@ test("issue 1504 日程改期深链：工作日数跳过周末，地址带原因
   expect(adjustHref("BANK-A", "2027-02-26", 5)).toBe("/project/BANK-A?adjust=1&reason=client&from=2027-02-26&days=5");
   expect(adjustHref("BANK-A", "2027-02-26", 90)).toContain("days=60");
 });
+
+// issue 2002（60-v10 驾驶舱 drawSwim）：段状态着色、mine/client 段默认展开、点标签切换只存组件状态、子工序行可跳转、今日线与结论一句
+const SUBS = [{ name: "调研准备", state: "done", start: "2027-01-18", end: "2027-01-22", to: "/project/BANK-A/n2-prep" },
+  { name: "回收与汇总", state: "client", to: "/project/BANK-A/n2-run?tab=collect" }];
+const WITH_ST = {
+  ...STATE, warning: null, chartnote: "中期材料待你审 3 处；回收还差 9 项",
+  current: [{ ...BASE[0], state: "done", subs: [{ name: "启动会", state: "done" }] }, { ...BASE[1], state: "client", subs: SUBS },
+    { ...BASE[2], state: "mine", subs: [{ name: "中期材料", state: "mine", to: "/project/BANK-A/n3-report" }] }, { ...BASE[3], state: "wait" }],
+};
+
+test("issue 2002 默认展开：待你处理、待客户的段展开子工序，其余收起；没子工序的段不给切换", async () => {
+  const { autoOpen, laneRows } = await import("./PlanAdjust.jsx");
+  expect(["mine", "client", "done", "wait", "draft", ""].map(autoOpen)).toEqual([true, true, false, false, false, false]);
+  expect(laneRows(WITH_ST).filter((r) => r.sub).map((r) => r.sub.name)).toEqual(["调研准备", "回收与汇总", "中期材料"]);
+  expect(laneRows(WITH_ST, { s2: false, s1: true }).filter((r) => r.sub).map((r) => r.sub.name)).toEqual(["启动会", "中期材料"]);
+  stub.planAdjust = () => Promise.resolve(WITH_ST);
+  await render();
+  const seg = (k) => el.querySelector(`[data-seg="${k}"]`);
+  expect(["s1", "s2", "s3", "s4"].map((k) => seg(k).getAttribute("data-open"))).toEqual(["false", "true", "true", null]);
+  expect(seg("s4").querySelector('[role="button"]')).toBeNull();
+  expect(seg("s2").querySelector("[data-cur]").getAttribute("class")).toContain("ls-client");   // 待客户空心框
+  expect(seg("s3").querySelector("[data-cur]").getAttribute("class")).toContain("ls-mine");
+  expect(seg("s1").textContent).toContain("▸ 启动");
+  expect(seg("s2").textContent).toContain("▾ 调研");
+  expect(el.querySelectorAll("[data-sub]").length).toBe(3);
+});
+
+test("issue 2002 切换：点段标签收起 / 展开，重新挂载后回到默认（不记忆）", async () => {
+  stub.planAdjust = () => Promise.resolve(WITH_ST);
+  await render();
+  const lab = (k) => el.querySelector(`[data-seg="${k}"] [role="button"]`);
+  await click(lab("s2"));
+  expect(el.querySelector('[data-seg="s2"]').getAttribute("data-open")).toBe("false");
+  expect([...el.querySelectorAll("[data-sub]")].map((g) => g.getAttribute("aria-label"))).toEqual(["中期材料 · 待你处理"]);
+  await click(lab("s1"));
+  expect(el.querySelector('[data-seg="s1"]').getAttribute("data-open")).toBe("true");
+  expect(el.textContent).toContain("启动会");
+  act(() => root.unmount()); el.remove();
+  await render();
+  expect(el.querySelector('[data-seg="s2"]').getAttribute("data-open")).toBe("true");
+  expect(el.querySelector('[data-seg="s1"]').getAttribute("data-open")).toBe("false");
+});
+
+test("issue 2002 子工序可跳转、今日线带日期、结论一句；后端还没给状态时按原样画实条", async () => {
+  stub.planAdjust = () => Promise.resolve(WITH_ST);
+  await render();
+  const sub = el.querySelector('[data-sub="s2:1"]');
+  expect(sub.getAttribute("role")).toBe("link");
+  expect(sub.getAttribute("data-to")).toBe("/project/BANK-A/n2-run?tab=collect");
+  expect(el.querySelector("[data-today]").textContent).toBe("今天 02-01");
+  expect(el.querySelector('[aria-label="泳道结论"]').textContent).toBe("结论：中期材料待你审 3 处；回收还差 9 项");
+  act(() => root.unmount()); el.remove();
+  stub.planAdjust = () => Promise.resolve(STATE);
+  await render();
+  expect(el.querySelector("[data-cur]").getAttribute("class")).toBe("lane-cur");
+  expect(el.querySelector("[data-sub]")).toBeNull();
+  expect(el.querySelector('[aria-label="泳道结论"]')).toBeNull();
+});

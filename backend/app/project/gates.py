@@ -126,7 +126,7 @@ def _ack_check(db: Session, p: Project, code: str, key: str, label: str) -> dict
     return {"key": key, "label": label, "met": ok,
             "detail": "已登记晚于最近签署的客户确认记录" if ok else ("本项目没有这份交付件" if d is None
                                                        else "签署后登记客户确认邮件或纪要"),
-            "to": f"deliverables/{code}", "to_label": "去登记客户确认"}
+            "to": f"docs?d={code}", "to_label": "去登记客户确认"}
 
 
 def checks(db: Session, p: Project, gid: str) -> list[dict[str, Any]]:
@@ -144,7 +144,7 @@ def checks(db: Session, p: Project, gid: str) -> list[dict[str, Any]]:
              "to": scope_ripple.RESIGN_SEG if resign else "n1-meet", "to_label": "去补签" if resign else "去会后回收"},
             {"key": "auth_signed", "label": "授权书签回", "met": not miss,
              "detail": "必签项都已签回" if not miss else "还差：" + "、".join(miss),
-             "to": "p0-contract", "to_label": "去授权台账"},
+             "to": "p0-facts?view=contract", "to_label": "去授权台账"},
         ]
     if gid == "2":
         return [_ack_check(db, p, "D4", "gap_confirmed", "差距分析报告客户确认")]

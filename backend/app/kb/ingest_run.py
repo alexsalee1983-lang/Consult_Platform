@@ -91,7 +91,7 @@ def batch_id(ref: str) -> str:
 
 
 def is_ingest(v: KbVersion) -> bool:
-    return (v.batch_key or "").startswith(PREFIX) and v.auto_review == autopublish.PLATFORM
+    return (v.batch_key or "").startswith(PREFIX) and v.auto_review in (autopublish.PLATFORM, autopublish.AGENT)
 
 
 def _batch_logs(db: Session, batch: str) -> list[AuditLog]:
@@ -190,10 +190,10 @@ def withdraw(db: Session, v: KbVersion, actor: str, reason: str) -> bool:
 
 
 def rollback(db: Session, batch: str, actor: str, reason: str = ROLLED_BACK) -> int:
-    """整批撤回：本批平台核验发布、仍是已发布的版本逐个撤回。返回撤回数。"""
+    """整批撤回：本批平台核验发布（含知识审核 Agent 补全后发布，#1986）、仍是已发布的版本逐个撤回。返回撤回数。"""
     batch = batch_id(batch)
     rows = db.scalars(select(KbVersion).where(KbVersion.batch_key == batch,
-                                              KbVersion.auto_review == autopublish.PLATFORM)
+                                              KbVersion.auto_review.in_((autopublish.PLATFORM, autopublish.AGENT)))
                       .order_by(KbVersion.id.desc()))
     return sum(1 for v in rows if withdraw(db, v, actor, reason))
 
@@ -213,7 +213,7 @@ def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, 
     out = IngestResult(batch=batch)
     rep = autopublish.run(db, user, manifest, src_dir, batch=batch, sample=False)
     out.published = len(rep.version_ids)
-    out.manual = sum(d.manual for d in rep.docs)
+    out.manual = sum(d.manual + d.agent for d in rep.docs)   # 批次内 Agent 补全已同步做完（#1986），转人工的计入 manual
     out.unchanged = sum(d.unchanged for d in rep.docs)
     out.manual_reasons = rep.manual_reasons()
     if rep.suspended:

@@ -37,7 +37,7 @@ test("主列表取数失败：页头照常，LoadFail 带重试，重试成功�
   await act(async () => { [...alert.querySelectorAll("button")].find((b) => b.textContent === "重试").click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('[role="alert"]')).toBeNull();
-  expect(c.textContent).toContain("待处理");
+  expect(c.querySelector('[aria-label="待办计数"]')).not.toBeNull();
 });
 
 test("没有任何待办：整体 EmptyState，不再出三层“这一层没有待办”", async () => {
