@@ -1,0 +1,87 @@
+# 六期 A112 后续（#1990）：虚拟客户 BANK-A × DSM 差距判定素材与评测期望，结构同 soc/gap-judgement-bank-a.yaml。
+# 全部虚构，只写受访角色，不含口令、密钥、IP、拓扑、漏洞细节、业务数据或个人信息样本。用于 tests/test_gap_judgement_bank_a.py。
+# findings：控制项编号取 knowledge/controls/v0.yaml；basis_version 为空即“知识勉强”；条款号写成“第 x 条”。
+# facts：覆盖多角色互证、单一来源、相互矛盾。资质边界：这是差距分析与符合性初判素材。
+client: BANK-A
+product: DSM
+tier: standard
+industry: 银行
+service: 数据安全管理体系建设
+
+findings:
+- {fid: F-01, control: DSM.ORG.01, domain: 数据安全组织与职责, item: 数据安全责任人与归口部门书面明确,
+   current: 已发文明确归口部门，业务部门数据安全联络人未落实, evidence: [D-01, I-01], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 27 条", basis_version: 中华人民共和国数据安全法, risk: 业务侧数据安全要求无人落实, recommendation: 各业务部门指定数据安全联络人并纳入职责清单}
+- {fid: F-02, control: DSM.ORG.02, domain: 数据安全组织与职责, item: 数据安全管理制度发布并定期修订, current: 数据管理办法已发布，去年完成修订,
+   evidence: [D-01], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 27 条", basis_version: 中华人民共和国数据安全法}
+- {fid: F-03, control: DSM.ORG.03, domain: 数据安全组织与职责, item: 接触敏感数据岗位的意识教育,
+   current: 有全员培训，未针对数据处理岗位单独开展, evidence: [I-02], conclusion: partial, impact: 中, likelihood: 低,
+   basis_clause: "", basis_version: "", risk: 数据处理岗位不清楚分级保护要求, recommendation: 按岗位补充数据安全专项培训}
+- {fid: F-04, control: DSM.CLS.01, domain: 数据资产与分类分级, item: 数据资产清单完整并持续更新,
+   current: 资产盘点表只覆盖核心系统，业务部门自建库未纳入, evidence: [D-02, I-02], conclusion: unmet, impact: 高, likelihood: 高,
+   basis_clause: "第 21 条", basis_version: 中华人民共和国数据安全法, risk: 未入清单的数据无法落实分级保护, recommendation: 开展全量数据资产盘点并建立变更登记}
+- {fid: F-05, control: DSM.CLS.02, domain: 数据资产与分类分级, item: 分类分级规则与目录发布,
+   current: 分级规则已起草，目录未发布, evidence: [D-02], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 5 条", basis_version: "", risk: 各部门分级口径不一, recommendation: 发布分类分级目录并明确定级审批}
+- {fid: F-06, control: DSM.CLS.03, domain: 数据资产与分类分级, item: 按级别落实保护要求, current: 数据安全负责人称重要数据已按级管控,
+   evidence: [I-01], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 6 条", basis_version: GB/T 43697-2024}
+- {fid: F-07, control: DSM.LCY.02, domain: 数据全生命周期安全, item: 数据使用与访问按最小必要授权,
+   current: 业务人员可整表导出，导出无审批, evidence: [O-01, I-03], conclusion: unmet, impact: 高, likelihood: 中,
+   basis_clause: "第 27 条", basis_version: 中华人民共和国数据安全法, risk: 批量导出缺少控制，数据外流难以追溯, recommendation: 导出按级别审批并留存记录}
+- {fid: F-08, control: DSM.LCY.03, domain: 数据全生命周期安全, item: 存储介质与数据删除销毁有记录,
+   current: 有销毁流程，执行记录各部门说法不一, evidence: [I-02, I-03], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 27 条", basis_version: 中华人民共和国数据安全法, risk: 下线系统的数据残留无人核实, recommendation: 统一销毁记录模板并定期抽查}
+- {fid: F-09, control: DSM.XFR.01, domain: 数据出境与共享, item: 委托处理与共享前评估并签订协议,
+   current: 与外包开发方有保密协议，未约定数据处理范围与返还, evidence: [I-01], conclusion: partial, impact: 高, likelihood: 中,
+   basis_clause: "第 40 条", basis_version: 中华人民共和国数据安全法, risk: 委托方超范围处理数据, recommendation: 补签数据处理协议并建立委托前评估}
+- {fid: F-10, control: DSM.XFR.03, domain: 数据出境与共享, item: 对外数据接口登记与鉴权, current: 未取得相关资料,
+   evidence: [], conclusion: insufficient, impact: 中, likelihood: 中, basis_clause: "第 27 条", basis_version: 中华人民共和国数据安全法}
+- {fid: F-11, control: DSM.MON.02, domain: 监测与事件处置, item: 数据安全事件处置与报告流程,
+   current: 事件处置沿用通用应急流程，无数据泄露专项处置, evidence: [D-01, I-01], conclusion: unmet, impact: 中, likelihood: 中,
+   basis_clause: "第 29 条", basis_version: 中华人民共和国数据安全法, risk: 数据泄露时告知与报告不及时, recommendation: 补充数据安全事件专项处置与报告流程}
+- {fid: F-12, control: DSM.MON.03, domain: 监测与事件处置, item: 定期开展数据安全风险评估, current: 未开展过专项评估，计划明年启动,
+   evidence: [I-01], conclusion: partial, impact: 低, likelihood: 低, basis_clause: "", basis_version: "", status: confirmed,
+   risk: 风险底数不清, recommendation: 每年开展一次数据安全风险评估}
+
+facts:
+- {qid: DSM-ORG-001, control: DSM.ORG.01, role: 数据安全负责人, value: C, status: auto}
+- {qid: DSM-ORG-001, control: DSM.ORG.01, role: 业务部门负责人, value: C, status: confirmed}
+- {qid: DSM-ORG-002, control: DSM.ORG.02, role: 数据安全负责人, value: D, status: confirmed}
+- {qid: DSM-ORG-003, control: DSM.ORG.03, role: 业务部门负责人, value: B, status: pending}
+- {qid: DSM-CLS-001, control: DSM.CLS.01, role: 数据安全负责人, value: C, status: pending, conflict: true}
+- {qid: DSM-CLS-001, control: DSM.CLS.01, role: 业务部门负责人, value: A, status: pending, conflict: true}
+- {qid: DSM-CLS-002, control: DSM.CLS.02, role: 数据安全负责人, value: B, status: auto}
+- {qid: DSM-CLS-002, control: DSM.CLS.02, role: 运维主管, value: B, status: auto}
+- {qid: DSM-CLS-003, control: DSM.CLS.03, role: 数据安全负责人, value: D, status: pending}
+- {qid: DSM-LCY-002, control: DSM.LCY.02, role: 运维主管, value: A, status: confirmed}
+- {qid: DSM-LCY-002, control: DSM.LCY.02, role: 业务部门负责人, value: A, status: confirmed}
+- {qid: DSM-LCY-003, control: DSM.LCY.03, role: 运维主管, value: D, status: pending, conflict: true}
+- {qid: DSM-LCY-003, control: DSM.LCY.03, role: 业务部门负责人, value: B, status: pending, conflict: true}
+- {qid: DSM-XFR-001, control: DSM.XFR.01, role: 数据安全负责人, value: B, status: pending}
+- {qid: DSM-XFR-002, control: DSM.XFR.01, role: 数据安全负责人, value: B, status: pending}   # 两题同一角色，仍算单一来源
+- {qid: DSM-MON-002, control: DSM.MON.02, role: 数据安全负责人, value: A, status: confirmed}
+- {qid: DSM-MON-002, control: DSM.MON.02, role: 运维主管, value: A, status: auto}
+- {qid: DSM-MON-003, control: DSM.MON.03, role: 数据安全负责人, value: B, status: pending}
+
+expected:
+  total: 12
+  judged: 1          # F-12 顾问已确认
+  needs_review:
+    F-03: [single_source, weak_basis]
+    F-04: [high_risk, conflict]
+    F-05: [weak_basis]
+    F-06: [single_source]
+    F-07: [high_risk]
+    F-08: [conflict]
+    F-09: [high_risk, single_source]
+  scores: {F-01: 0.5, F-02: 1.0, F-04: 0.0, F-10: null}
+  cards: {F-01: 中, F-03: 低, F-04: 高, F-05: 中, F-07: 高, F-08: 中, F-09: 高, F-11: 中, F-12: 低}
+
+actions:
+- {fid: F-04, action: judge, conclusion: partial}   # 补看到业务部门自建库的登记计划
+- {fid: F-06, action: evidence}                     # 单一来源，再补证 → 证据不足卡（D3）
+after_actions:
+  needs_review: [F-03, F-05, F-06, F-07, F-08, F-09]
+  conclusions: {F-04: partial, F-06: insufficient}
+  cards: [F-01, F-03, F-04, F-05, F-07, F-08, F-09, F-11, F-12]
+  evidence_confirmations: [F-06]
