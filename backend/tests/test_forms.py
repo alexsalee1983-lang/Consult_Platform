@@ -1,5 +1,5 @@
 """四期 A14：D1、D2 表单与自动成稿——表单定义可读、填表程序成稿（大纲 + 第 1 版）、空字段段落去掉、
-资质边界固定段、必填与未知字段 422、已有正文 409、机密级整份拦截不留半份、严格档占位符、审计不记原文。"""
+资质边界固定段、必填与未知字段 422、已有正文 409、机密级整份拦截不留半份、严格保护占位符、审计不记原文。"""
 
 import pytest
 from sqlalchemy import select
@@ -60,7 +60,7 @@ def test_get_form_and_submit_d1(proj):
     assert fields["deliverables"]["default"].splitlines()[0].startswith("D1 启动包｜")   # A28：表格行
     assert fields["goal"]["default"] == ""
     data = next(s for s in r.json()["sections"] if s["title"] == "客户数据保护安排")
-    assert "不收集" in data["fixed"] and "标准档" in data["fixed"] and "严格档" not in data["fixed"]
+    assert "不收集" in data["fixed"] and "标准保护" in data["fixed"] and "严格保护" not in data["fixed"]
     assert c.get(f"{_base(code, 'D4')}/form").status_code == 404
 
     r = c.post(f"{_base(code, 'D1')}/form", json={"values": D1_VALUES})
@@ -83,8 +83,8 @@ def test_get_form_and_submit_d1(proj):
     s6 = c.get(f"{_base(code, 'D1')}/sections/6").json()["body"]
     assert "# 6.2 问题升级路径\n\n项目问题按以下顺序逐级升级：\n\n- 项目经理\n- 双方项目负责人" in s6
     s9 = c.get(f"{_base(code, 'D1')}/sections/9").json()["body"]       # 顾问没填另行约定，固定段仍写入
-    assert s9.startswith("# 9.1 数据保护承诺\n\n无论哪一档") and "保留 6 个月" in s9 and "严格档" not in s9
-    assert "# 9.2 资料保留与删除\n\n本项目按标准档处理" in s9
+    assert s9.startswith("# 9.1 数据保护承诺\n\n无论哪种保护等级") and "保留 6 个月" in s9 and "严格保护" not in s9
+    assert "# 9.2 资料保留与删除\n\n本项目按标准保护处理" in s9
     s10 = c.get(f"{_base(code, 'D1')}/sections/10").json()["body"]
     assert "会后行动" not in s10                                       # 没填的会后行动整段去掉
 
@@ -135,8 +135,8 @@ def test_strict_needs_placeholders():
         r = c.post(f"{_base(strict, 'D1')}/form", json={"values": {**D1_VALUES, "goal": "江北农商银行 SOC 建设"}})
         assert r.status_code == 422 and r.json()["detail"]["kinds"] == ["机构名称"]
         assert c.post(f"{_base(strict, 'D1')}/form", json={"values": D1_VALUES}).status_code == 201
-        s9 = c.get(f"{_base(strict, 'D1')}/sections/9").json()["body"]   # 严格档固定段按档位写入
-        assert "严格档" in s9 and "摘要卡" in s9 and "标准档" not in s9
+        s9 = c.get(f"{_base(strict, 'D1')}/sections/9").json()["body"]   # 严格保护固定段按档位写入
+        assert "严格保护" in s9 and "摘要卡" in s9 and "标准保护" not in s9
 
 
 def test_signed_refused(proj):
@@ -338,3 +338,21 @@ def test_form_api_uses_project_product(proj):
     r = c.get(f"{_base(code, 'D1')}/form")
     keys = {f["key"] for s in r.json()["sections"] for f in s["fields"]}
     assert keys >= {x.key for x in forms.load_form("D1", "SOC").fields()}
+
+
+def test_d1_fixed_text_uses_protection_level_terms() -> None:
+    """六期 #1950：全产品 D1（通用版 + 各产品）的 YAML 与固定段不出现术语表 T01 禁用词（标准档/严格档/哪一档），
+    统一用“标准保护/严格保护/无论哪种保护等级”。"""
+    from app.products.config import catalog_dir
+
+    root = catalog_dir() / "products" / "forms"
+    paths = [root / "D1.yaml", *sorted(root.glob("*/D1.yaml"))]
+    assert len(paths) > 1
+    banned = ("标准档", "严格档", "哪一档", "标准数据档", "严格数据档")
+    for p in paths:
+        raw = p.read_text(encoding="utf-8")
+        hits = [w for w in banned if w in raw]
+        assert not hits, f"{p.relative_to(root)} 含禁用词 {hits}"
+    base = forms.load_form("D1")
+    fixed = "\n".join(s.fixed + "".join((s.fixed_by_tier or {}).values()) for s in base.sections)
+    assert "无论哪种保护等级" in fixed and "按标准保护处理" in fixed and "按严格保护处理" in fixed
