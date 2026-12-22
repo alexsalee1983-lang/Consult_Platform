@@ -19,7 +19,7 @@ export default function GateChecklist({ code, title = "关口清单", checks, ca
   };
   return (
     <section className="pnl pad mb8" aria-label={title}>
-      <div className="sb"><span className="cap">{title}</span>
+      <div className="sb"><h3 className="cap">{title}</h3>
         {released ? <StatusChip tone={ready ? "ok" : "warn"}>{ready ? "已放行" : "已放行 · 条件被推翻，需更新"}</StatusChip> : <StatusChip tone={ready ? "ok" : "warn"}>{ready ? "可放行" : "未满足"}</StatusChip>}
       </div>
       <ul className="lst mt8">
