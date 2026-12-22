@@ -943,6 +943,14 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .lane-base { fill: none; stroke: var(--tx3); stroke-dasharray: 4 3; }
 .lane-today { stroke: var(--amber); stroke-width: 1.5; }
 .lane-tx { fill: var(--tx2); font-size: var(--fs-6); }
+/* issue 2002（60-v10 drawSwim）：泳道段按状态着色，待客户空心框；子工序行细条、可点 */
+.lane-cur.ls-done { fill: var(--ok); }
+.lane-cur.ls-mine { fill: var(--amber); }
+.lane-cur.ls-draft { fill: var(--cyan); }
+.lane-cur.ls-wait { fill: var(--tx3); fill-opacity: .35; }
+.lane-cur.ls-client { fill: none; stroke: var(--cyan); stroke-width: 1.5; }
+.lane-subtx { fill: var(--tx3); }
+.lane-todaytx { fill: var(--amber); }
 /* issue 1528（A229）：工作台外壳——三栏 目录 / 编辑区 / 审阅；来源色带青 = 上游，需更新琥珀 = 要你动手 */
 .wb-body { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px; gap: var(--sp-3); align-items: start; margin-top: var(--sp-2); }
 .wb-p { padding: var(--sp-1) var(--sp-2); border-left: 3px solid transparent; line-height: 1.8; }
