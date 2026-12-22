@@ -377,6 +377,7 @@ def test_ac_kdeliv_05_tradeoff_card_two_choices_lead_only() -> None:
     from app.project import depth, my_tasks
 
     assert set(depth.CHOICES) == {"wait", "go"} and depth.CHOICES["wait"] == "等补齐"
+    assert depth.CHOICES["go"] == "不等，按勉强写"  # #1883 第 2 项：立项按钮文字
     assert my_tasks.ACTION["kb_tradeoff"] == "去决定"
 
 
