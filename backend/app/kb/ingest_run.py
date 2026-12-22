@@ -213,7 +213,7 @@ def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, 
     out = IngestResult(batch=batch)
     rep = autopublish.run(db, user, manifest, src_dir, batch=batch, sample=False)
     out.published = len(rep.version_ids)
-    out.manual = sum(d.manual for d in rep.docs)
+    out.manual = sum(d.manual + d.agent for d in rep.docs)   # 交 Agent 补全的（#1986）也还没发布
     out.unchanged = sum(d.unchanged for d in rep.docs)
     out.manual_reasons = rep.manual_reasons()
     if rep.suspended:

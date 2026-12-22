@@ -362,6 +362,24 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_agent_backfill(args: argparse.Namespace) -> int:
+    """issue 1986 积压回扫：在审、适用知识审核 Agent（eligible / advisory）却没有 Agent 审核记录的版本各补排一次 kb.agent_review。"""
+    from ..kb import agent_review, source_fill
+
+    with SessionLocal() as db:
+        due = source_fill.backlog(db)
+        kinds: dict[str, int] = {}
+        for v in due:
+            kinds[v.item.doc_type] = kinds.get(v.item.doc_type, 0) + 1
+        print(f"待补排 {len(due)} 条；按类型：" + ("、".join(f"{k} {n}" for k, n in sorted(kinds.items())) or "无"))
+        if args.dry_run:
+            print("dry-run：未排队")
+            return 0
+        queued = sum(agent_review.enqueue(db, v, created_by="cli") is not None for v in due)
+    print(f"已补排 {queued} 条")
+    return 0
+
+
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
     """积压重跑（四期试用缺陷，负责人 2026-11-25 同意）：待审版本里，规则预判上线前知识审核 Agent 判
     “不重复、不冲突”没过的，各排一次 kb.agent_review（rerun）。--dry-run 只按规则预判类别打印计数，不排队。
@@ -967,7 +985,19 @@ def kb_source_publish(args: argparse.Namespace) -> int:
             if not apply:
                 print("dry-run：未改库；确认后加 --yes 作废并按新清单重跑")
                 return 0
-        r = autopublish.run(db, user, manifest, src)
+        dry = bool(getattr(args, "dry_run", False))
+        r = autopublish.run(db, user, manifest, src, dry_run=dry)
+    if dry:                                                    # issue 1986：回扫先出按原因的计数
+        n = {k: sum(getattr(d, k) for d in r.docs) for k in ("published", "agent", "manual", "recollect", "unchanged")}
+        print(f"dry-run（未改库）：自动发布 {n['published']}，交 Agent 补全 {n['agent']}，转人工 {n['manual']}，"
+              f"退回重采 {n['recollect']}，无变化 {n['unchanged']}")
+        reasons: dict[str, int] = {}
+        for d in r.docs:
+            if d.manual:
+                for k in d.failed or ["suspended"]:
+                    reasons[k] = reasons.get(k, 0) + d.manual
+        print("转人工按规则（条）：" + ("、".join(f"{k} {v}" for k, v in sorted(reasons.items())) or "无"))
+        return 0
     if r.suspended:
         print(f"自动发布已暂停（{r.suspended}），本批全部转人工审核")
     for d in r.docs:
@@ -984,8 +1014,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
                         "manual": sum(d.manual for d in r.docs), "rejected": sum(d.rejected for d in r.docs),
                         "sampled": len(r.sampled), "suspended": bool(r.suspended)}, args.dir)
     if isinstance(getattr(args, "counts", None), dict):         # 采集回传导入（B41⑥）要入库数
-        args.counts["stored"] = sum(d.published + d.manual + d.unchanged for d in r.docs)  # 无变化的已在库里
-    print(f"合计：自动发布 {sum(d.published for d in r.docs)}，转人工 {sum(d.manual for d in r.docs)}；"
+        args.counts["stored"] = sum(d.published + d.manual + d.agent + d.unchanged for d in r.docs)  # 无变化的已在库里
+    print(f"合计：自动发布 {sum(d.published for d in r.docs)}，交 Agent 补全 {sum(d.agent for d in r.docs)}，转人工 {sum(d.manual for d in r.docs)}；"
           f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）")
     if reasons := r.manual_reasons():      # #1749：按原因计数，转人工的照旧先经依据原文程序初审
         print("转人工原因：" + "；".join(f"{sources.VERIFY_RULES[k]} {n} 份" for k, n in reasons.items()))
