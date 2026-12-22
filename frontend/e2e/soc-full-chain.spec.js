@@ -146,7 +146,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/gate0`);
           const g = r.ok() ? await r.json() : {};
           const unmet = (g.checks || []).filter((c) => !c.met).map((c) => `${c.label}：${c.detail}`).join("；");
-          throw new Error(`${e.message}｜未满足：${unmet || "无（allowed_actions=" + JSON.stringify(g.allowed_actions) + " " + (g.blocked_reason || "") + "）"}`);
+          throw new Error(`${e.message}｜未满足：${unmet || "无（allowed_actions=" + JSON.stringify(g.allowed_actions) + " " + (g.blocked_reason || "") + "）"}`, { cause: e });
         }
       });
       await open(P("p0-team"));
