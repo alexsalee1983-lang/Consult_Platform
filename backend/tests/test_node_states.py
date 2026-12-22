@@ -69,8 +69,8 @@ def test_fresh_project_blocked_drafting_review_done(proj):
     body = _get(c, code)
     assert body["depth"] == "standard"
     st = _steps(body)
-    assert list(st)[:3] == ["p0-contract", "p0-team", "p0-kb"]
-    assert st["p0-team"]["state"] == "done"                     # 立项已过
+    assert list(st)[:1] == ["p0-facts"]                        # issue 2013：立项只剩项目全景
+    assert st["p0-facts"]["state"] == "done"                     # 立项已过
     assert st["n1-mat"]["state"] == "drafting"                  # 当前阶段、交付件未开始 → Agent 起草
     assert st["n1-meet"]["state"] == "review"                   # 当前阶段的会 → 轮到人
     assert st["n1-meet"]["owner"] == "项目经理"

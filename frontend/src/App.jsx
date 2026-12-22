@@ -1,10 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, NotFound, PASSWORD_PATH, RequireAuth, RequireBusiness, RequirePage, useAuth } from "./auth.jsx";
-import { Loading, NetBanner, ProjectLoading } from "./components/common.jsx";
+import { Loading, NetBanner } from "./components/common.jsx";
 import { ConflictBar, UndoBar } from "./components/EditBars.jsx";
-import { EmptyState } from "./components/kit.jsx";
 import GlobalSearch from "./components/GlobalSearch.jsx";
 import GlobalKeys from "./components/GlobalKeys.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -58,7 +57,6 @@ const Password = lazyPage(() => import("./pages/Password.jsx"));
 const Projects = lazyPage(() => import("./pages/Projects.jsx"));
 const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
-const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
 const ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 报告；issue 1595 现场调研（回收、验证并入）
 const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
 const PrepPage = lazyPage(() => import("./pages/PrepPage.jsx"), "PrepPage");   // 六期 #1179 访谈准备（替换四期输入页）
@@ -147,7 +145,7 @@ function AfterJump({ code, sid }) {
 }
 const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
   Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = legacyOnsiteRoute("n2-run", OnsiteRunPage),
-  PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
+  PlanPolicy = withCode(PlanPolicyPage),
   Report = withCode(ReportPage), Facts = withCode(FactsPage), ProjectFacts = withCode(ProjectFactsPage);   // 六期 A129 方案与制度（关键方向条）
 
 // #1146：其余四个会议节点同一个会议页，按工序取各自的回流
@@ -159,7 +157,7 @@ const SlidesPage = lazyPage(() => import("./components/SlidesPage.jsx"));
 const SLIDE_PAGES = Object.fromEntries(["n3-slides", "n4-slides", "n5-slides"].map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-export const STEP_PAGES = { "p0-facts": ProjectFacts, "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, ...Object.fromEntries(LEGACY_SEGS.map((s) => [s, legacyOnsiteRoute(s)])), "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, strict: withCode(StrictPage), ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+export const STEP_PAGES = { "p0-facts": ProjectFacts, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, ...Object.fromEntries(LEGACY_SEGS.map((s) => [s, legacyOnsiteRoute(s)])), "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, strict: withCode(StrictPage), ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 export const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), "strict", ...DM_TABS.map((m) => m[0]), ...LEGACY_SEGS])];   // A237：旧调研地址留在路由表里兼容跳转
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
@@ -189,36 +187,12 @@ function Workbench({ code, dcode }) {
   );
 }
 
-// 侧栏“交付件”入口（原名“交付件审阅”，负责人 2026-11-26 同意改名：页面已含起草、评审、签署、客户确认四模式）：先打开待签署的，其次起草中的，否则 D1
-export function DeliverableHome() {
+// issue 2013（总成 9.2 / F.12）：旧侧栏“交付件”入口 /deliverables 下线，交付件在 交付管理 › 交付件 页签；旧书签兼容跳转一个基线，命中记一次埋点
+export function LegacyDeliverables() {
   const { code } = useParams();
-  const { user } = useAuth();
-  const [state, setState] = useState({ target: null, error: null });   // target：null 加载中，""没有交付件
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setState({ target: null, error: null });
-    // 成员列表只用来分辨“项目经理先开待签署的”；取不到按顾问处理（先开起草中的），不影响能否进入页面
-    const mgr = api.members(code).then((ms) => ms.some((m) => m.username === user?.username && m.project_role === "manager")).catch(() => false);
-    Promise.all([api.project(code), mgr]).then(([p, isMgr]) => {
-      if (!live) return;
-      // 项目经理先开待签署的；顾问（等项目经理签的 review 对其无事可做）先开起草中的；其余取第一份
-      const order = isMgr ? ["review", "drafting"] : ["drafting", "review"];
-      const pick = order.map((st) => p.deliverables.find((d) => d.status === st && !d.dropped)).find(Boolean)
-        || p.deliverables.find((d) => !d.dropped) || p.deliverables[0];
-      setState({ target: pick ? pick.code : "", error: null });
-    }).catch((e) => live && setState({ target: null, error: e }));
-    return () => { live = false; };
-  }, [code, tick, user?.username]);
-  // 六期 A157（CS13、CX18、LD29）：没有交付件或取数失败都留在 /output 页，给空态或错误，不再静默跳 /projects
-  if (state.error) return <ProjectLoading code={code} error={state.error} onRetry={() => setTick((t) => t + 1)} />;
-  if (state.target === null) return <Loading />;
-  if (!state.target) {
-    return (
-      <EmptyState title="这个项目还没有交付件">立项并生成交付件后，在这里起草、评审和签署。<Link to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link></EmptyState>
-    );
-  }
-  return <Navigate to={delivTo(code, state.target)} replace />;
+  const { search } = useLocation();
+  useEffect(() => { track(`/project/${code}/deliverables`, "legacy.deliverables", 0); }, [code]);
+  return <Navigate to={{ pathname: `/project/${encodeURIComponent(code)}/docs`, search }} replace />;
 }
 
 // 四期 A41：顾问对话抽屉挂在驾驶舱外层，各页共用，切页不换会话
@@ -239,7 +213,7 @@ export default function App() {
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
             {STEP_SEGS.map((seg) => <Route key={seg} path={seg} element={<StepRoute seg={seg} />} />)}
-            <Route path="deliverables" element={<DeliverableHome />} />
+            <Route path="deliverables" element={<LegacyDeliverables />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="/indicators" element={<RequirePage page="indicators"><Indicators /></RequirePage>} />
