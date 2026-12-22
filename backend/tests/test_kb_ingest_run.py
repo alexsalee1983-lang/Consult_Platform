@@ -39,14 +39,14 @@ def _users():
         return [db.scalar(select(User).where(User.username == n)) for n in names]
 
 
-def _batch(tmp: Path, title: str, text: str, sha: str = ""):
+def _batch(tmp: Path, title: str, text: str, sha: str = "", url: str = "https://www.example.gov.cn/1"):
     tmp.mkdir(parents=True, exist_ok=True)
     text = text.replace("第一条 ", f"第一条 （{title}）", 1)
     data = text.encode()
     (tmp / "law.txt").write_bytes(data)
     sha = sha or hashlib.sha256(data).hexdigest()
     manifest = tmp / "list.csv"
-    manifest.write_text(HEAD + f"law.txt,{title},示范令第1号,现行,https://www.example.gov.cn/1,已下载,{sha}\n",
+    manifest.write_text(HEAD + f"law.txt,{title},示范令第1号,现行,{url},已下载,{sha}\n",
                         encoding="utf-8")
     return manifest, tmp
 
@@ -184,7 +184,7 @@ def test_exceptions_list_and_api(tmp_path, monkeypatch):
     with SessionLocal() as db:
         m, s = _batch(tmp_path / "ok", title, LAW)
         ingest_run.publish(db, db.merge(op), m, s, "exc", questions=None)
-        m2, s2 = _batch(tmp_path / "bad", bad, LAW, sha="0" * 64)            # 核验失败 → 转人工
+        m2, s2 = _batch(tmp_path / "bad", bad, LAW, url="https://www.example.com/1")            # 来源不在白名单 → 转人工（#1986：sha 不一致改退回重采）
         r = ingest_run.publish(db, db.merge(op), m2, s2, "exc2", questions=None)
         assert r.manual == 3 and r.published == 0
         target = next(v for v in _versions(db, title) if v.sample_state == "pending")
@@ -365,7 +365,7 @@ def test_my_tasks_ingest_exception_summary_card(tmp_path, monkeypatch):
     op, _ = _users()
     bad = f"示范条例{uuid.uuid4().hex[:6]}"
     with SessionLocal() as db:
-        m, s = _batch(tmp_path / "bad", bad, LAW, sha="0" * 64)            # 核验失败 → 例外
+        m, s = _batch(tmp_path / "bad", bad, LAW, url="https://www.example.com/1")            # 核验失败 → 例外
         assert ingest_run.publish(db, db.merge(op), m, s, "card", questions=None).manual
     with SessionLocal() as db:
         admin = db.scalar(select(User).where(User.username == create_user((KNOWLEDGE_ADMIN,))[0]))
@@ -446,7 +446,7 @@ def test_ac_kact_16_resolve_exceptions_audit_decision_and_doc_id(tmp_path, monke
     titles = [f"示范条例{uuid.uuid4().hex[:6]}" for _ in range(3)]
     with SessionLocal() as db:
         for i, t in enumerate(titles):                              # 核验失败 → 转人工，进例外清单
-            m, s = _batch(tmp_path / str(i), t, LAW, sha="0" * 64)
+            m, s = _batch(tmp_path / str(i), t, LAW, url="https://www.example.com/1")
             ingest_run.publish(db, db.merge(op), m, s, f"k16-{i}", questions=None)
         ok = f"示范条例{uuid.uuid4().hex[:6]}"
         m, s = _batch(tmp_path / "ok", ok, LAW)
@@ -550,7 +550,7 @@ def test_resolve_publish_failure_leaves_no_approve(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
     title = f"示范条例{uuid.uuid4().hex[:6]}"
     with SessionLocal() as db:
-        m, s = _batch(tmp_path, title, LAW, sha="0" * 64)
+        m, s = _batch(tmp_path, title, LAW, url="https://www.example.com/1")
         ingest_run.publish(db, db.merge(op), m, s, "k1923", questions=None)
         vid = _versions(db, title)[0].id
 
@@ -587,7 +587,7 @@ def test_resolve_publish_crash_rolls_back_approve(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
     title = f"示范条例{uuid.uuid4().hex[:6]}"
     with SessionLocal() as db:
-        m, s = _batch(tmp_path, title, LAW, sha="0" * 64)
+        m, s = _batch(tmp_path, title, LAW, url="https://www.example.com/1")
         ingest_run.publish(db, db.merge(op), m, s, "k1923b", questions=None)
         vid = _versions(db, title)[0].id
 
