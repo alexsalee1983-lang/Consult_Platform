@@ -303,7 +303,7 @@ def test_ac_kchain_14_whitelisted_source_auto_dispatch_new_source_to_confirm() -
 
 def test_ac_kchain_15_return_offlist_or_hash_mismatch_rejected_whole(tmp_path) -> None:
     """AC-kchain-15（链路 A 部署机核对）：回传批次哈希不符或白名单外网址，整包不过；问题只给文件名不给内容。
-    下发包状态含 已下发 / 核对通过 / 整包拒收。"""
+    下发包五态（#1983，总成 6.5）：已下发 / 采集中 / 已回传 / 核对通过 / 整包拒收。"""
     import hashlib
 
     from app.kb import acquisition as acq
@@ -320,7 +320,7 @@ def test_ac_kchain_15_return_offlist_or_hash_mismatch_rejected_whole(tmp_path) -
     r = acq.verify_return(tmp_path, wl)
     assert not r.ok and {p.split(":")[0] for p in r.problems} == {"sha256", "offlist"}
     assert all("tampered" not in p for p in r.problems)
-    assert {"已下发", "核对通过", "整包拒收"} <= set(gap_pool.PACK_STATUS.values())
+    assert list(gap_pool.PACK_STATUS.values()) == ["已下发", "采集中", "已回传", "核对通过", "整包拒收"]
 
 
 def test_ac_kchain_16_manual_rollback_needs_reason_and_is_revocable() -> None:

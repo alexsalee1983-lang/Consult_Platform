@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import tempfile
 import zipfile
 from datetime import date
@@ -25,7 +26,7 @@ from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import User
 from ..services import jobs, storage
 from . import acquisition as acq
-from . import gap_loop, ingest_run
+from . import gap_loop, gap_pool, ingest_run
 from . import source_registry as reg
 
 JOB_KIND = "kb.gap_return"
@@ -51,6 +52,15 @@ def _check_zip(data: bytes) -> None:
             raise reg.SourceError(422, f"回传批次缺 {acq.RETURN_MANIFEST}")
 
 
+def _manifest_urls(data: bytes) -> set[str]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            rows = json.loads(z.read(acq.RETURN_MANIFEST).decode("utf-8"))["files"]
+        return {str(r["url"]) for r in rows if isinstance(r, dict) and r.get("url")}
+    except (KeyError, ValueError, TypeError, zipfile.BadZipFile):
+        return set()
+
+
 def upload(db: Session, user: User, data: bytes) -> dict[str, Any]:
     if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
         raise reg.SourceError(403, "只有知识管理员能导入回传批次")
@@ -62,6 +72,7 @@ def upload(db: Session, user: User, data: bytes) -> dict[str, Any]:
     sha = hashlib.sha256(data).hexdigest()
     key = f"gap-return/{sha[:16]}.zip"
     storage.put(AREA, key, data)
+    gap_pool.mark_returned(db, _manifest_urls(data))      # #1983：到达即“已回传”，核对结果由后台任务落
     job_id = jobs.enqueue(db, JOB_KIND, {"key": key, "user": user.username}, created_by=user.username,
                           max_attempts=1)
     audit.record(db, actor=user.username, action="kb.gap.return_upload", result="allowed", size=len(data),

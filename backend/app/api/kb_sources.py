@@ -164,6 +164,21 @@ def dispatch_pack(code: str, db: Session = Depends(get_db), user: User = Depends
     return d
 
 
+@router.post("/packs/{code}/claim")
+def dispatch_pack_claim(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict[str, Any]:
+    """#1983：下发包已交采集机 → 采集中（采集机离线，只能由知识管理员告知；不标也不卡，回传到达即已回传）。"""
+    _admin(db, user)
+    try:
+        gap_pool.claim_pack(db, code, actor=user.username)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from None
+    d = gap_pool.pack_detail(db, code)
+    assert d is not None
+    return d
+
+
 @router.post("/returns", status_code=202)
 def import_returns(file: UploadFile | None = File(None), db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict[str, Any]:

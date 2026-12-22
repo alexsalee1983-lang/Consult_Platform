@@ -760,6 +760,7 @@ MATRIX = [
     (("GET", "/api/kb/sources/returns", None),          (403, 403, 403, 403, 403)),   # 最近采集批次（#978），同上
     (("GET", "/api/kb/sources/dispatch", None),         (403, 403, 403, 403, 403)),   # 六期 D29 下发包，只限知识管理员
     (("POST", "/api/kb/sources/returns", None),         (403, 403, 403, 403, 403)),   # 六期 D29 导入回传批次，同上
+    (("POST", "/api/kb/sources/packs/PK-9999/claim", None), (403, 403, 403, 403, 403)),  # #1983 下发包交采集机，同上
     (("GET", "/api/kb/sources/alarms", None),           (403, 403, 403, 403, 403)),   # 入库报警卡（四期 B41），同上
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),

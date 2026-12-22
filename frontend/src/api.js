@@ -1063,6 +1063,7 @@ export const api = {
   kbDispatch: () => download("/api/kb/sources/dispatch"),
   kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）
   kbPack: (code) => request(`/api/kb/sources/packs/${encodeURIComponent(code)}`),   // #1907 AC-kact-15 下发包详情
+  kbPackClaim: (code) => request(`/api/kb/sources/packs/${encodeURIComponent(code)}/claim`, { method: "POST" }),   // #1983 已交采集机 → 采集中
   kbReturnUpload: (file) => {
     const fd = new FormData();
     fd.append("file", file);

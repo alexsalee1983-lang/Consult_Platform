@@ -44,7 +44,8 @@ const PACKS = [
   { code: "PK-0002", batch: "2026-W51", gaps: 1, urls: 1, status: "rejected", status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z" },
 ];
 const DETAIL = { code: "PK-0002", batch: "2026-W51", gap_ids: [7], urls: ["https://kact.example.gov/x/a.html"], status: "rejected",
-  status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z", returned_at: "2026-12-20T02:00:00Z", redispatched: "" };
+  status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z", returned_at: "2026-12-20T02:00:00Z", redispatched: "",
+  check: { ok: false, reason: "整包拒收：白名单外网址 1 处", categories: [{ key: "offlist", label: "白名单外网址", count: 1 }] } };
 const ALARMS = [{ id: 5, label: "入库数为 0", count: 2, batches: ["abc123"] }, { id: 6, label: "正文率低", count: 1, batches: ["def456"] }];
 function sources() {
   Object.assign(stub, { kbSources: () => Promise.resolve([]), kbReturns: () => Promise.resolve([]),
@@ -88,6 +89,7 @@ test("AC-kact-15 知识运营下发包行点开 → 下发包详情（网址、�
   expect(dlg.textContent).toContain("整包拒收 · 1 处问题");
   expect(dlg.textContent).toContain("ab12cd34");
   expect(dlg.textContent).toContain("重新导出下发包");
+  expect(dlg.querySelector('[aria-label="核对命中"]').textContent).toContain("白名单外网址 1 处");
   expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);   // 只读，没有写操作
   await act(async () => { dlg.querySelector('[aria-label="关闭"]').click(); });
   expect(c.querySelector("dialog")).toBeNull();
@@ -129,4 +131,24 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
   expect(el.querySelector('[aria-label="搜索缺口"]').value).toBe("GV");
   expect(el.querySelector('[aria-label="分页"]').textContent).toContain("第 2 / 2 页 · 共 54 个");
   expect(listed().length).toBe(4);
+});
+
+test("#1983 下发包五态：已下发的包详情里知识管理员标“已交采集机” → 采集中；表里五态各有颜色", async () => {
+  const sent = { code: "PK-0003", batch: "2026-W51", gap_ids: [8, 9], urls: ["https://kact.example.gov/x/b.html"], status: "dispatched",
+    status_label: "已下发", return_batch: "", problems: 0, created_at: "2026-12-20T02:00:00Z", returned_at: null, redispatched: "", check: null };
+  sources();
+  stub.kbPack = vi.fn(() => Promise.resolve(sent));
+  stub.kbPackClaim = vi.fn(() => Promise.resolve({ ...sent, status: "collecting", status_label: "采集中" }));
+  const c = await render("/kb/sources");
+  const row = [...c.querySelectorAll('[aria-label="下发包"] tbody tr')].find((r) => r.cells[0].textContent === "PK-0003");
+  await act(async () => { row.click(); });
+  await tick();
+  const dlg = c.querySelector('dialog[aria-label="下发包 · PK-0003"]');
+  expect(dlg.textContent).toContain("核对前");
+  const btn = [...dlg.querySelectorAll("button")].find((b) => b.textContent === "已交采集机");
+  await act(async () => { btn.click(); });
+  await tick();
+  expect(stub.kbPackClaim).toHaveBeenCalledWith("PK-0003");
+  expect(dlg.textContent).toContain("采集中");
+  expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);
 });

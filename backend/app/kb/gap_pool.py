@@ -222,7 +222,13 @@ def decide_confirm(db: Session, user: User, gap_ids: list[int], decision: str,
     return {"decided": len(rows), "source": code}
 
 
-PACK_STATUS = {"dispatched": "已下发", "passed": "核对通过", "rejected": "整包拒收"}
+# #1983（总成 6.5 链路 A）：已下发（导出登记）→ 采集中（知识管理员标“已交采集机”，可不标）→ 已回传（回传批次到达、核对前）
+# → 核对通过 / 整包拒收。回传到达时已下发、采集中的都转已回传，不点“已交采集机”也不卡。
+PACK_STATUS = {"dispatched": "已下发", "collecting": "采集中", "returned": "已回传", "passed": "核对通过", "rejected": "整包拒收"}
+PACK_OPEN = ("dispatched", "collecting", "returned")      # 还没核对完的包
+# 回传核对命中类别（acquisition.verify_return 问题前缀）→ 界面用词；详情只给类别与计数，不给文件名、网址、正文
+CHECK_LABEL = {"manifest": "缺回传清单", "path": "文件路径不合规", "offlist": "白名单外网址", "missing": "清单里的文件缺失",
+               "sha256": "批次哈希不符", "extra": "清单外多出文件"}
 
 
 def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: str = "cli") -> dict[str, Any]:
@@ -255,7 +261,7 @@ def _register_pack(db: Session, urls: list[str], gap_ids: list[int], actor: str)
     y, w, _ = utcnow().isocalendar()
     batch = f"{y}-W{w:02d}"
     for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.batch == batch,
-                                                     KbDispatchPack.status == "dispatched")):
+                                                     KbDispatchPack.status.in_(("dispatched", "collecting")))):
         if sorted(p.urls or []) == sorted(urls):
             if sorted(p.gap_ids or []) != sorted(gap_ids):
                 p.gap_ids = sorted(set(p.gap_ids or []) | set(gap_ids))
@@ -271,12 +277,12 @@ def _register_pack(db: Session, urls: list[str], gap_ids: list[int], actor: str)
 
 
 def _settle_packs(db: Session, urls: set[str], ok: bool, ref: str, problems: int) -> list[str]:
-    """回传核对后按网址对上已下发的包：通过 → 核对通过，不通过 → 整包拒收；记回传批次哈希前缀。返回包号。"""
+    """回传核对后按网址对上还没核对完的包：通过 → 核对通过，不通过 → 整包拒收；记回传批次哈希前缀。返回包号。"""
     if not urls:
         return []
     done: list[str] = []
     now = utcnow()
-    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status == "dispatched")
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status.in_(PACK_OPEN))
                         .order_by(KbDispatchPack.id)):
         if urls & set(p.urls or []):
             p.status = "passed" if ok else "rejected"
@@ -284,6 +290,59 @@ def _settle_packs(db: Session, urls: set[str], ok: bool, ref: str, problems: int
             done.append(p.code)
     db.commit()
     return done
+
+
+def claim_pack(db: Session, code: str, *, actor: str) -> KbDispatchPack:
+    """#1983：知识管理员把下发包交给采集机后标“采集中”（采集机离线，平台只能由人告知）。只有已下发的能标。
+    LookupError 没有这个包；ValueError 状态不是已下发。审计只记包号与网址数。"""
+    p = db.scalar(select(KbDispatchPack).where(KbDispatchPack.code == code))
+    if p is None:
+        raise LookupError("没有这个下发包")
+    if p.status != "dispatched":
+        raise ValueError(f"下发包是“{PACK_STATUS.get(p.status, p.status)}”，只有已下发的能标采集中")
+    p.status = "collecting"
+    db.commit()
+    audit.record(db, actor=actor, action="kb.gap.pack_claim", result="allowed", pack=p.code, urls=len(p.urls or []))
+    return p
+
+
+def mark_returned(db: Session, urls: set[str]) -> list[str]:
+    """#1983：回传批次到达（核对前）按网址对上已下发、采集中的包 → 已回传，记到达时间。返回包号。"""
+    if not urls:
+        return []
+    done: list[str] = []
+    now = utcnow()
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status.in_(("dispatched", "collecting")))
+                        .order_by(KbDispatchPack.id)):
+        if urls & set(p.urls or []):
+            p.status, p.returned_at = "returned", now
+            done.append(p.code)
+    db.commit()
+    return done
+
+
+def _check_result(db: Session, p: KbDispatchPack) -> dict[str, Any] | None:
+    """#1983 AC-kact-15：核对结果——按回传批次哈希前缀找核对审计 kb.gap.return，只取命中类别与计数。没核对完返回 None。"""
+    if p.status not in ("passed", "rejected"):
+        return None
+    cats: dict[str, int] = {}
+    if p.return_batch:
+        for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.gap.return",
+                                                    AuditLog.detail.contains(p.return_batch))
+                              .order_by(AuditLog.id.desc()).limit(20)):
+            try:
+                d = json.loads(a.detail or "{}")
+            except ValueError:
+                continue
+            if isinstance(d, dict) and d.get("batch") == p.return_batch:
+                raw = d.get("problems")
+                cats = {str(k): int(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+                break
+    rows = [{"key": k, "label": CHECK_LABEL.get(k, "其他问题"), "count": cats[k]} for k in sorted(cats)]
+    if p.status == "passed":
+        return {"ok": True, "reason": "批次哈希一致，网址都在白名单内", "categories": rows}
+    why = "、".join(f"{r['label']} {r['count']} 处" for r in rows) or f"{p.problems} 处问题"
+    return {"ok": False, "reason": f"整包拒收：{why}", "categories": rows}
 
 
 def _manifest_urls(batch: Path) -> set[str]:
@@ -320,7 +379,8 @@ def pack_detail(db: Session, code: str) -> dict[str, Any] | None:
     later = _redispatched(db, p)
     return {"code": p.code, "batch": p.batch, "gap_ids": list(p.gap_ids or []), "urls": list(p.urls or []),
             "status": p.status, "status_label": PACK_STATUS.get(p.status, p.status), "return_batch": p.return_batch,
-            "problems": p.problems, "created_at": p.created_at, "returned_at": p.returned_at, "redispatched": later}
+            "problems": p.problems, "created_at": p.created_at, "returned_at": p.returned_at, "redispatched": later,
+            "check": _check_result(db, p)}
 
 
 def _redispatched(db: Session, p: KbDispatchPack) -> str:
@@ -342,6 +402,7 @@ def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.
     """回传批次核对；通过的按 manifest 里的网址关闭对应缺口（collected）。返回（核对结果，关闭数）。"""
     from . import gap_loop                      # 四期 B41：栏目页两级取正文（避免循环导入）
 
+    mark_returned(db, _manifest_urls(batch))   # #1983：到达即已回传（网页上传时 upload 已标过，这里对命令行、定时同步）
     report = acq.verify_return(batch, whitelist(db))
     try:
         ref = gap_loop.batch_ref(batch)         # #978：批次哈希前缀，来源与采集页“最近采集批次”用

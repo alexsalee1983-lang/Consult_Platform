@@ -231,8 +231,9 @@ function CollectActions({ onImported }) {
 }
 
 // 六期 #1815（总成 6.5、F.10 AC-gap-03）：下发包表按包号逐行列出；?pack= 直达该下发包那一行（缺口与补齐“去补”带来）
-const PACK_CHIP = { dispatched: "c-a", passed: "c-g", rejected: "c-r" };
-function PacksPanel({ ver }) {
+// #1983 五态：已下发 / 采集中 / 已回传 / 核对通过 / 整包拒收
+const PACK_CHIP = { dispatched: "c-a", collecting: "c-c", returned: "c-c", passed: "c-g", rejected: "c-r" };
+function PacksPanel({ ver, admin }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
   const [params] = useSearchParams();
@@ -241,7 +242,7 @@ function PacksPanel({ ver }) {
   useEffect(() => { api.kbPacks().then(setRows).catch(setErr); }, [ver]);
   return (
     <section className="pnl pad g8" aria-label="下发包">
-      {open && <PackDetail code={open} onClose={() => setOpen("")} />}
+      {open && <PackDetail code={open} admin={admin} onClose={() => setOpen("")} />}
       <div className="sb"><h2 className="h2">下发包</h2><span className="sub">采集机只下载包内且本地白名单里的网址；白名单外整包拒收并审计</span></div>
       {!rows ? <Loading error={err} /> : rows.length === 0 ? <EmptyState title="还没有下发包">导出下发包后按包号在这里逐行列出。</EmptyState> : (
         <div className="tbl-wrap">
@@ -268,9 +269,11 @@ function PacksPanel({ ver }) {
 }
 
 // #1907 AC-kact-15（总成 6.10、60-v10 知识运营下发包）：点下发包行开详情——包内网址、核对结果；只读
-export function PackDetail({ code, onClose }) {
+export function PackDetail({ code, admin, onClose }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const claim = () => { setBusy(true); api.kbPackClaim(code).then(setD).catch(setErr).finally(() => setBusy(false)); };
   useEffect(() => { setD(null); setErr(null); api.kbPack(code).then(setD).catch(setErr); }, [code]);
   return (
     <Drawer title={`下发包 · ${code}`} onClose={onClose}>
@@ -282,6 +285,9 @@ export function PackDetail({ code, onClose }) {
               <tr><th>下发</th><td className="mono">{d.batch} · {fmt(d.created_at)} · {d.urls.length} 个网址 · 缺口 {d.gap_ids.length} 个</td></tr>
               <tr><th>核对结果</th><td><span className={`u-chip ${PACK_CHIP[d.status] || ""}`}>{d.status_label}{d.status === "rejected" && d.problems ? ` · ${d.problems} 处问题` : ""}</span>
                 {d.return_batch && <span className="sub mono"> 回传批次 {d.return_batch}{d.returned_at ? ` · ${fmt(d.returned_at)}` : ""}</span>}</td></tr>
+              {d.check ? <tr><th>命中</th><td aria-label="核对命中">{d.check.reason}</td></tr>
+                : <tr><th>进度</th><td className="sub">核对前：回传批次到达后自动核对清单、批次哈希与白名单
+                  {admin && d.status === "dispatched" && <> <button type="button" className="u-btn" disabled={busy} onClick={claim}>已交采集机</button></>}</td></tr>}
               {d.redispatched && <tr><th>处理</th><td>已重新下发为 <span className="mono">{d.redispatched}</span></td></tr>}
             </tbody>
           </table>
@@ -329,7 +335,7 @@ function ReturnsPanel({ admin }) {
         </div>
       )}
     </section>
-    <PacksPanel ver={ver} />
+    <PacksPanel ver={ver} admin={admin} />
     </>
   );
 }
