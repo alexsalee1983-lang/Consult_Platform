@@ -477,6 +477,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings/启动会"),
+    ("POST", "/api/projects/BANK-A/client-meetings/export"),        # issue 2048 导出客户会议表
+    ("POST", "/api/projects/BANK-A/docs/export"),                   # issue 2048 导出交付件总表
     ("GET", "/api/projects/BANK-A/handovers"),
     ("POST", "/api/projects/BANK-A/handovers"),
     ("POST", "/api/projects/BANK-A/handovers/1/confirm"),

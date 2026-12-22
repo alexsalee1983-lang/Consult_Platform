@@ -14,6 +14,9 @@ class DeliverableOut(BaseModel):
     stale: bool = False          # issue 1880：有章被标“需更新”（get_project 填）
     allowed_actions: list[str] = []   # issue 1880：resign = 已签且需更新时签署人可补签
     blocked_reason: str = ""
+    drafter: str = ""            # issue 2048：起草（Agent 写入为“Agent · 某某审”）、复核、签署人显示名（get_project 填）
+    reviewer: str = ""
+    signer: str = ""
 
 
 class ConfirmationOut(BaseModel):

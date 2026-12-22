@@ -40,6 +40,8 @@ KINDS: dict[str, tuple[str, str]] = {
     "acceptance": ("验收单", "docx"),
     "offline": ("离线确认表", "xlsx"),
     "deletion": ("删除确认书", "docx"),        # #1170：资料删除页终确认后导出，ref = 删除申请编号
+    "docs_table": ("交付件总表", "xlsx"),      # issue 2048：交付管理 › 交付件总表导出
+    "client_meetings": ("客户会议表", "xlsx"),  # issue 2048：交付设置 › 客户会议导出（登记即已外发）
 }
 
 
