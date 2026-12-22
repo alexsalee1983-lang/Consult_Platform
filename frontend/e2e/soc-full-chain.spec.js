@@ -51,7 +51,8 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     expect(path, `${route} 被兜底路由弹回`).not.toBe("/");
     await expect(errorState(page), `${route} 出现错误态`).toHaveCount(0);
     expect(bad, `${route} 接口 5xx`).toEqual([]);
-    await expect(page.getByRole("heading", { level: 1 }).first(), `${route} 没有标题`).toBeVisible();
+    // 交付件/启动材料页的页面标题是 h2（样式类 h1），故 h1、h2 任一即可
+    await expect(page.getByRole("heading", { level: 1 }).or(page.getByRole("heading", { level: 2 })).first(), `${route} 没有标题`).toBeVisible();
     rows.push({ route, ms: Date.now() - t0 });
   };
   // 页内动作：走不通记缺口并判失败（expect.soft，继续往下走）
