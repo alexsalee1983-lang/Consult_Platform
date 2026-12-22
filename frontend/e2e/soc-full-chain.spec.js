@@ -1,5 +1,5 @@
 // 六期 issue 1930（收口第 3 道，docs/项目交付开发计划.md 第四节）：SOC 虚拟项目 立项 → 各工序页 → 交付件导出 → 收尾四步 → 处置完成，
-// 浏览器全链回归。只用虚拟客户 BANK-A 的新代号（BANK-A-xxxxxx，每次新建），模拟模型（compose --profile mock-llm），不接真实模型。
+// 浏览器全链回归。只用虚拟客户 BANK-A 的新代号（BANK-xxxxxx，每次新建），模拟模型（compose --profile mock-llm），不接真实模型。
 //
 // 账号（复用 e2e/accounts.js 与 #1855 种子账号，不改库授角色）：
 //   业务负责人：TEST_ACCOUNT_LEAD_*，没配时用后端种子账号同名变量 TEST_LEAD_USERNAME / _PASSWORD / _TOTP_SECRET
@@ -21,7 +21,7 @@ const seedEnv = (k) => ({ [`TEST_ACCOUNT_${k}_USERNAME`]: env[`TEST_${k}_USERNAM
   [`TEST_ACCOUNT_${k}_TOTP_SECRET`]: env[`TEST_${k}_TOTP_SECRET`] });
 const LEAD = account("LEAD") || account("LEAD", seedEnv("LEAD"));
 const LEAD2 = account("LEAD2") || account("LEAD2", seedEnv("LEAD2"));
-const CODE = env.E2E_SOC_CODE || `BANK-A-${Date.now().toString(36).slice(-6).toUpperCase()}`;   // 项目代号上限 15 字
+const CODE = env.E2E_SOC_CODE || `BANK-${Date.now().toString(36).slice(-6).toUpperCase()}`;   // 项目代号须合 ^[A-Z]{2,8}-[A-Z0-9]{1,6}$（configs.py），只能一个连字符
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain.json");
 const TODAY = new Date().toISOString().slice(0, 10);
 const P = (seg, q = "") => `/project/${encodeURIComponent(CODE)}/${seg}${q}`;
