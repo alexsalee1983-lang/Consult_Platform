@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
   const [state, setState] = useState({ status: "loading", user: null });
 
   const signedIn = useCallback((me) => {
-    setCsrfToken(me.csrf_token);
+    setCsrfToken(me.csrf_token, me.username);
     setState({ status: "authed", user: {
       username: me.username, displayName: me.display_name, roles: me.roles || [],
       mustChangePassword: Boolean(me.must_change_password),
