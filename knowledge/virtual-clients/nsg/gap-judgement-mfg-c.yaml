@@ -1,0 +1,87 @@
+# 六期 A112 后续（#1990）：虚拟客户 MFG-C × NSG 差距判定素材与评测期望，结构同 soc/gap-judgement-bank-a.yaml。
+# 全部虚构，只写受访角色，不含口令、密钥、IP、拓扑、漏洞细节、业务数据或个人信息样本。用于 tests/test_gap_judgement_bank_a.py。
+# findings：控制项编号取 knowledge/controls/v0.yaml；basis_version 为空即“知识勉强”；条款号写成“第 x 条”。
+# facts：覆盖多角色互证、单一来源、相互矛盾。资质边界：这是差距分析与符合性初判素材。
+client: MFG-C
+product: NSG
+tier: standard
+industry: 制造
+service: 网络安全治理规划
+
+findings:
+- {fid: F-01, control: NSG.GOV.01, domain: 战略与治理架构, item: 网络安全规划与信息化规划同步制定,
+   current: 信息化三年规划有安全章节，未分解到年度任务, evidence: [D-01, I-01], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 21 条", basis_version: 中华人民共和国网络安全法, risk: 规划难以落地, recommendation: 将安全规划分解为年度任务并纳入考核}
+- {fid: F-02, control: NSG.GOV.02, domain: 战略与治理架构, item: 网络安全领导小组与议事机制, current: 领导小组已成立，每半年召开会议并有纪要,
+   evidence: [D-01], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 21 条", basis_version: 中华人民共和国网络安全法}
+- {fid: F-03, control: NSG.GOV.03, domain: 战略与治理架构, item: 制度体系分层完整,
+   current: 有若干单项制度，无总体方针与分层框架, evidence: [D-01], conclusion: partial, impact: 中, likelihood: 低,
+   basis_clause: "", basis_version: "", risk: 制度之间要求不一致, recommendation: 建立方针、制度、规程三层制度框架}
+- {fid: F-04, control: NSG.ORG.01, domain: 组织与人员, item: 专职安全岗位与职责,
+   current: 安全工作由信息化部门兼职承担，无专职岗位, evidence: [I-01, I-02], conclusion: unmet, impact: 高, likelihood: 高,
+   basis_clause: "第 21 条", basis_version: 中华人民共和国网络安全法, risk: 安全工作无人统筹, recommendation: 设立专职安全岗位并明确职责}
+- {fid: F-05, control: NSG.CMP.01, domain: 合规与风险管理, item: 合规义务清单与更新机制,
+   current: 有法规清单，未标注对应责任部门, evidence: [D-01], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 8.1.6.1 条", basis_version: "", risk: 合规义务落实无人负责, recommendation: 合规义务逐条指定责任部门并每年更新}
+- {fid: F-06, control: NSG.TEC.03, domain: 安全技术体系, item: 新建系统安全同步建设, current: 信息化部门称新项目均有安全评审,
+   evidence: [I-02], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 33 条", basis_version: 中华人民共和国网络安全法}
+- {fid: F-07, control: NSG.SCM.01, domain: 供应链与第三方, item: 供应商安全准入与评价,
+   current: 设备与服务采购只看价格和交期，无安全准入要求, evidence: [D-02, I-03], conclusion: unmet, impact: 高, likelihood: 中,
+   basis_clause: "第 8.1.9.5 条", basis_version: GB/T 22239-2019, risk: 引入不满足安全要求的产品与服务, recommendation: 采购增加安全准入条款并建立供应商评价}
+- {fid: F-08, control: NSG.OPS.01, domain: 安全运营, item: 安全监测与应急响应机制,
+   current: 生产单位与信息化部门对谁负责车间应急说法不一, evidence: [I-02, I-03], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 25 条", basis_version: 中华人民共和国网络安全法, risk: 车间事件响应推诿, recommendation: 明确生产区安全事件的牵头部门与协同流程}
+- {fid: F-09, control: NSG.SCM.02, domain: 供应链与第三方, item: 远程运维外包方的过程管控,
+   current: 设备厂商远程运维无审批与过程记录, evidence: [O-01], conclusion: partial, impact: 高, likelihood: 中,
+   basis_clause: "第 8.1.10.5 条", basis_version: GB/T 22239-2019, risk: 外部运维行为不可追溯, recommendation: 远程运维逐次审批并留存操作记录}
+- {fid: F-10, control: NSG.DAT.01, domain: 数据安全, item: 数据安全管理要求, current: 未取得相关资料,
+   evidence: [], conclusion: insufficient, impact: 中, likelihood: 中, basis_clause: "第 27 条", basis_version: 中华人民共和国数据安全法}
+- {fid: F-11, control: NSG.INV.01, domain: 投入与考核, item: 安全投入纳入年度预算,
+   current: 安全支出散落在各项目预算中，无单列, evidence: [D-02, I-01], conclusion: unmet, impact: 中, likelihood: 中,
+   basis_clause: "第 21 条", basis_version: 中华人民共和国网络安全法, risk: 安全投入不足且不可衡量, recommendation: 安全投入单列预算并按年评估}
+- {fid: F-12, control: NSG.INV.02, domain: 投入与考核, item: 安全考核与问责, current: 安全指标未进入部门考核,
+   evidence: [I-01], conclusion: partial, impact: 低, likelihood: 低, basis_clause: "", basis_version: "", status: confirmed,
+   risk: 安全责任落实缺少抓手, recommendation: 将安全指标纳入部门年度考核}
+
+facts:
+- {qid: NSG-GOV-001, control: NSG.GOV.01, role: 分管领导, value: C, status: auto}
+- {qid: NSG-GOV-001, control: NSG.GOV.01, role: 信息化部门负责人, value: C, status: confirmed}
+- {qid: NSG-GOV-002, control: NSG.GOV.02, role: 分管领导, value: D, status: confirmed}
+- {qid: NSG-GOV-003, control: NSG.GOV.03, role: 信息化部门负责人, value: B, status: pending}
+- {qid: NSG-ORG-001, control: NSG.ORG.01, role: 分管领导, value: C, status: pending, conflict: true}
+- {qid: NSG-ORG-001, control: NSG.ORG.01, role: 信息化部门负责人, value: A, status: pending, conflict: true}
+- {qid: NSG-CMP-001, control: NSG.CMP.01, role: 分管领导, value: B, status: auto}
+- {qid: NSG-CMP-001, control: NSG.CMP.01, role: 信息化部门负责人, value: B, status: auto}
+- {qid: NSG-TEC-003, control: NSG.TEC.03, role: 信息化部门负责人, value: D, status: pending}
+- {qid: NSG-SCM-001, control: NSG.SCM.01, role: 信息化部门负责人, value: A, status: confirmed}
+- {qid: NSG-SCM-001, control: NSG.SCM.01, role: 生产单位负责人, value: A, status: confirmed}
+- {qid: NSG-OPS-001, control: NSG.OPS.01, role: 信息化部门负责人, value: D, status: pending, conflict: true}
+- {qid: NSG-OPS-001, control: NSG.OPS.01, role: 生产单位负责人, value: B, status: pending, conflict: true}
+- {qid: NSG-SCM-002, control: NSG.SCM.02, role: 生产单位负责人, value: B, status: pending}
+- {qid: NSG-SCM-003, control: NSG.SCM.02, role: 生产单位负责人, value: B, status: pending}   # 两题同一角色，仍算单一来源
+- {qid: NSG-INV-001, control: NSG.INV.01, role: 分管领导, value: A, status: confirmed}
+- {qid: NSG-INV-001, control: NSG.INV.01, role: 信息化部门负责人, value: A, status: auto}
+- {qid: NSG-INV-002, control: NSG.INV.02, role: 分管领导, value: B, status: pending}
+
+expected:
+  total: 12
+  judged: 1          # F-12 顾问已确认
+  needs_review:
+    F-03: [single_source, weak_basis]
+    F-04: [high_risk, conflict]
+    F-05: [weak_basis]
+    F-06: [single_source]
+    F-07: [high_risk]
+    F-08: [conflict]
+    F-09: [high_risk, single_source]
+  scores: {F-01: 0.5, F-02: 1.0, F-04: 0.0, F-10: null}
+  cards: {F-01: 中, F-03: 低, F-04: 高, F-05: 中, F-07: 高, F-08: 中, F-09: 高, F-11: 中, F-12: 低}
+
+actions:
+- {fid: F-04, action: judge, conclusion: partial}   # 补看到信息化部门有一名人员以安全为主要职责
+- {fid: F-06, action: evidence}                     # 单一来源，再补证 → 证据不足卡（D3）
+after_actions:
+  needs_review: [F-03, F-05, F-06, F-07, F-08, F-09]
+  conclusions: {F-04: partial, F-06: insufficient}
+  cards: [F-01, F-03, F-04, F-05, F-07, F-08, F-09, F-11, F-12]
+  evidence_confirmations: [F-06]
