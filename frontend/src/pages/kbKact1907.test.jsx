@@ -131,7 +131,7 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
   expect(listed().length).toBe(4);
 });
 
-test("#1977 下发包五态：采集中、已回传有各自的标色，采集中详情写还在采几个缺口（只读）", async () => {
+test("issue 1977 下发包五态：采集中、已回传有各自的标色，采集中详情写还在采几个缺口（只读）", async () => {
   sources();
   stub.kbPacks = () => Promise.resolve([
     { ...PACKS[0], code: "PK-0003", status: "collecting", status_label: "采集中", problems: 0 },
