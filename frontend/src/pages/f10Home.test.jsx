@@ -169,3 +169,38 @@ test("有交付件的项目不再出“看示例”", async () => {
   const c = await render(<Overview code="BANK-A" />);
   expect(c.textContent).not.toContain("看示例（BANK-A）");
 });
+
+// issue 2002（60-v10 驾驶舱）：顶部三栏、知识 / 客户资料 / 本项目待办一行、动态时间线与打印预览按钮
+test("issue 2002 三栏：录入为顾问、审阅为项目经理、签字或客户确认为客户授权书签字人；离任的不算", async () => {
+  const { trioOf } = await import("./Overview.jsx");
+  const t = trioOf([{ username: "u1", display_name: "经理甲", project_role: "manager" }, { username: "u2", display_name: "顾问乙", project_role: "member" }],
+    [{ name: "联系人甲", signer: true }, { name: "联系人丙", signer: false }]);
+  expect(t.map(([c, n]) => `${c}:${n.join("、")}`)).toEqual(["录入:顾问乙", "审阅:经理甲", "签字或客户确认:联系人甲"]);
+  stub.project = async () => PROJECT;
+  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
+  stub.keyPersons = async () => ({ persons: [{ id: 1, name: "联系人乙", signer: true, status: "left" }] });
+  stub.kbLine = async () => ({ defined: true, client_missing: 9, knowledge_blocked: 1, writable: 3, total: 4 });
+  const c = await render(<Overview code="BANK-A" />);
+  const trio = c.querySelector('[aria-label="录入审阅签字"]');
+  expect([...trio.children].map((d) => d.querySelector("b").textContent)).toEqual(["未登记", "经理甲", "未登记"]);
+  const one = c.querySelector('.oneline[aria-label="知识与客户资料"]');
+  expect(one.textContent).toContain("客户资料：9 项未到");
+  expect(one.querySelector('a[href="/project/BANK-A/n2-run?tab=collect"]')).toBeTruthy();
+  expect(one.querySelector('a[aria-label="本项目待办"]').getAttribute("href")).toBe("/my-tasks?project=BANK-A");
+});
+
+test("issue 2002 动态时间线按钮打开抽屉并取项目动态；打印预览走浅色打印", async () => {
+  stub.project = async () => PROJECT;
+  const tl = vi.fn(async () => ({ items: [], next_before: null }));
+  stub.timeline = tl;
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const c = await render(<Overview code="BANK-A" />);
+  const b = (t) => [...c.querySelectorAll("button")].find((x) => x.textContent === t);
+  await act(async () => { b("动态时间线").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(tl).toHaveBeenCalledWith("BANK-A", { deliverable: "", before: null });
+  expect(document.body.textContent).toContain("还没有动态");
+  await act(async () => { b("打印预览").click(); });
+  expect(print).toHaveBeenCalled();
+});
