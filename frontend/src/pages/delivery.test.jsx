@@ -305,7 +305,7 @@ test("AC-settings-13 issue 1229 定制：默认值列、恢复默认（撤回留
   stub.withdrawCustomization = async (code, id) => { calls.push([code, id]); return {}; };
   const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
   const t = c.querySelector('[aria-label="与默认不同的项"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["项", "本项目", "默认", "谁改 · 理由", ""]);
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["项", "公司默认", "本项目", "理由", "改动人"]);
   expect(t.textContent).toContain("产品默认");
   const btns = [...t.querySelectorAll("button")].filter((b) => b.textContent === "恢复默认");
   expect(btns.length).toBe(1);                         // 一次性且已用过的不能恢复

@@ -242,9 +242,10 @@ export function MeetingPrep({ code, title, m, light, date, onStart, onOffline, c
           <div className="sb"><h3 className="h3">{light ? "议题" : "议程"}</h3><span className="sub">{light ? "来自我的任务、回收台账与风险" : "由会议模板与本场待确认事项生成"}</span></div>
           {light && prep ? <AgendaEditor key={prep.at || "draft"} code={code} kind={kind} prep={prep} onSaved={setPrep} />
             : <ol className="mt6 lh19">{agenda.map((a) => <li key={a}>{a}</li>)}</ol>}
-          {!light && <AgendaChart agenda={agenda} />}
+          <AgendaChart agenda={agenda} />{/* issue 2035：月度例会同样出议题结构图（60-v10 p59-monthly） */}
         </div>
-        {!light && (
+        {/* issue 2035（60-v10 p59-monthly）：月度例会也有参会与分工、通知文本；只是不导出离线记录表和会议 PPT */}
+        {(
           <div className="pnl pad f1" aria-label="参会与分工">
             <div className="sb"><h3 className="h3">参会与分工</h3><span className="sub">{date || "会期待定"}</span></div>
             {prep ? <RolesPanel code={code} kind={kind} prep={prep} onSaved={setPrep} />
@@ -256,8 +257,8 @@ export function MeetingPrep({ code, title, m, light, date, onStart, onOffline, c
             <pre className="mt8 notice-txt" aria-label="通知文本">{text}</pre>
             <div className="row g8 mt6">
               <button type="button" className="u-btn sm" onClick={copy}>复制通知文本</button>
-              <button type="button" className="u-btn sm" onClick={() => (onOffline ? onOffline() : setMsg("会上离线记录表导出接口待上线，现场先用记录台在线记"))}>导出离线记录表</button>
-              <button type="button" className="u-btn sm" onClick={ppt}>导出会议 PPT</button>
+              {!light && <button type="button" className="u-btn sm" onClick={() => (onOffline ? onOffline() : setMsg("会上离线记录表导出接口待上线，现场先用记录台在线记"))}>导出离线记录表</button>}
+              {!light && <button type="button" className="u-btn sm" onClick={ppt}>导出会议 PPT</button>}
               {msg && <span className="sub" role="status">{msg}</span>}
             </div>
             <div className="sub mt8">预判问答只读：由报告与客户沟通工作台产出，这里不另起草。</div>

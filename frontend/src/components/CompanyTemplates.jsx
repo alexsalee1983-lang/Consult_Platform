@@ -10,6 +10,7 @@ import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "./common.jsx";
+import { Legend, Ring } from "./charts.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import TemplatePacks from "./TemplatePacks.jsx";
 
@@ -323,9 +324,29 @@ export function ClientTemplate({ code }) {
 
   if (!st) return <Loading error={msg} what="对外格式" />;
   const t = st.template;
+  // issue 2035（60-v10 settings-format）：客户模板表（用途｜模板｜状态）+ 用客户模板环；客户模板只接 Word 报告，表格与幻灯沿用公司模板
+  const uses = [["报告", t ? `客户报告模板（${t.uploaded_by} 上传）` : "公司 Word 报告模板（生效版）", !!t], ["表格", "公司表格样式（生效版）", false], ["幻灯", "公司 PPT 母版（生效版）", false]];
+  const nClient = uses.filter((u) => u[2]).length;
+  const parts = [{ label: "用客户模板", value: nClient, color: "var(--ok)" }, { label: "用公司模板", value: uses.length - nClient, color: "var(--s3)" }];
   return (
-    <section className="pnl pad" aria-label="对外格式">
-      <h3>对外格式</h3>
+    <section className="pnl pad" aria-label="客户模板">
+      <div className="pnl hero wrap mb8" aria-label="用客户模板">
+        <Ring parts={parts} size={130} center={`${nClient}/${uses.length}`} label={`用客户模板 ${nClient}/${uses.length}`} />
+        <div className="f1"><div className="cap">客户模板随项目删除</div><Legend parts={parts} />
+          <div className="sub mt6">导出件页脚由程序锁定：资质边界声明、密级、修订说明位，客户模板缺锁定区时拒收。</div></div>
+      </div>
+      <h3 className="h3">客户模板</h3>
+      <div className="tbl-wrap">
+        <table className="u-tbl" aria-label="客户模板表">
+          <thead><tr><th>用途</th><th>模板</th><th>状态</th></tr></thead>
+          <tbody>{uses.map(([u, n, own]) => <tr key={u}><td>{u}</td><td>{n}</td><td><span className={`u-chip ${own ? "c-g" : "c-n"}`}>{own ? "在用 · 客户" : "在用 · 公司"}</span></td></tr>)}</tbody>
+        </table>
+      </div>
+      <div className="row g8 mt6">
+        <button type="button" className="u-btn sm" disabled={!isManager}
+          onClick={() => setMsg("按新版重套：公司模板升版后只重套未外发的文件，已外发的不动；新版生效由知识管理员在 规则与阈值 › 公司模板 批准")}>按新版重套</button>
+        <span className="sub">客户模板不随公司模板升版变化；公司模板只出“有新版”提示，不被动替换。</span>
+      </div>
       <div className="sub">
         {t ? <>导出使用客户指定模板（{t.uploaded_by} 上传）。</> : <>未上传客户模板，导出使用生效中的公司模板。</>}
         客户模板属于客户资料，随项目资料删除；须保留程序锁定区（资质边界页脚、密级标识、修订说明位）。
