@@ -133,7 +133,7 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
   expect(listed().length).toBe(4);
 });
 
-test("#1983 下发包五态：已下发的包详情里知识管理员标“已交采集机” → 采集中；表里五态各有颜色", async () => {
+test("issue 1983 下发包五态：已下发的包详情里知识管理员标“已交采集机” → 采集中；表里五态各有颜色", async () => {
   const sent = { code: "PK-0003", batch: "2026-W51", gap_ids: [8, 9], urls: ["https://kact.example.gov/x/b.html"], status: "dispatched",
     status_label: "已下发", return_batch: "", problems: 0, created_at: "2026-12-20T02:00:00Z", returned_at: null, redispatched: "", check: null };
   sources();
