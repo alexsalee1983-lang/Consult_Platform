@@ -20,27 +20,7 @@ const keysOf = (src, re) => [...(re.exec(src)?.[1] || "").matchAll(/\["([a-z]+)"
 const RULE_TABS = keysOf(read("./pages/SettingsRules.jsx"), /const TABS = \[(.*)\];/);
 const ROUTES = [...APP.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]);
 
-// 演示页 id → 前端落点（/project/C/ 下为项目内页；查询参数是页签）
-const P = "/project/C";
-const WALK = {
-  "p59-overview": `${P}/p0-facts`, "p59-sources": `${P}/p0-facts`,
-  "p59-kickoff-pack": `${P}/n1-mat`, "p59-kickoff-mtg": `${P}/n1-meet`,
-  "p59-survey-prep": `${P}/n2-prep`, "p59-onsite": `${P}/n2-run`,
-  "p59-mid-pack": `${P}/n3-report`, "p59-import": `${P}/n3-report?tab=wb`, "p59-mid-mtg": `${P}/n3-meet`,
-  "p59-plan-pack": `${P}/n4-plan`, "p59-plan-mtg": `${P}/n4-meet`,
-  "p59-close-pack": `${P}/n5-slides`, "p59-close-mtg": `${P}/n5-meet`, "p59-wrapup": `${P}/n5-close`,
-  "p59-monthly": `${P}/mm`,
-  "p59-team": `${P}/settings?tab=team`, "settings-custom": `${P}/settings?tab=custom`, "settings-format": `${P}/settings?tab=fmt`,
-  "p59-templates": "/settings/rules?tab=tpl", strict: `${P}/strict`,
-  home: P, docs: `${P}/docs`, plan: `${P}/plan`, change: `${P}/change`, exc: `${P}/exc`,
-  tasks: "/my-tasks", projects: "/projects", portfolio: "/projects?tab=overview", deletions: "/projects?tab=deletions",
-  kpano: "/kb/panorama", kprod: "/kb/panorama?view=product", kdom: "/kb/panorama?domain=d09",
-  health: "/kb/health", gap: "/kb/gaps", intake: "/kb/intake", kopsk: "/kb/batches",
-  me: "/settings", "rules-prod": "/settings/rules?tab=prod", "rules-deliv": "/settings/rules?tab=dlv",
-  "rules-kb": "/settings/rules?tab=kb", "rules-ver": "/settings/rules?tab=ver",
-  padmin: "/admin/users", auditlog: "/audit", metrics: "/indicators", qevents: "/quality-incidents",
-  403: "/indicators", 404: "/no-such-page",   // 403 = RequirePage 无权限页；404 = 兜底 NotFound
-};
+import { P, WALK } from "./v10Walk.js";
 
 const PAGES = [...new Set([...DEMO.matchAll(/<section class="page[^"]*" data-page="([a-z0-9-]+)"/g)].map((m) => m[1]))];
 

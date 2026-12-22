@@ -6,6 +6,7 @@ import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日
 import { LoadFail, useFails } from "./common.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { EmptyState } from "./kit.jsx";
+import { Steps } from "./StepHero.jsx";
 
 const FIELD = { item: "评估项", finding: "现状", magnitude: "数量级", onsite_refs: "现场证据编号", client_reviewed_on: "审阅日期" };
 
@@ -143,6 +144,15 @@ export default function StrictCards({ code, onChange }) {
         资料不出客户现场。顾问在现场用离线现场工具填写去标识摘要卡，客户对接人逐份审阅签字后导出加密上传包，离场后在这里上传。
         Agent 只读摘要卡（S-xx），交付件只写占位符版本。
       </div>
+      {/* issue 2008（60-v10 p59-onsite 严格保护）：摘要卡数字与导入流程 */}
+      <div className="kpis mt8" aria-label="摘要卡数字">
+        <div className="u-kpi"><span className="cap">已导入摘要卡</span><div className="n">{live.length}</div><div className="d">不收原始资料</div></div>
+        <div className="u-kpi"><span className="cap">已撤回</span><div className="n">{(cards || []).length - live.length}</div><div className="d">撤回后不进交付件</div></div>
+        <div className="u-kpi"><span className="cap">去标识退回</span><div className="n">{problems.length}</div><div className="d">本次上传逐张标出</div></div>
+        <div className="u-kpi"><span className="cap">客户书面同意</span><div className="n">{active ? "有效" : "无"}</div><div className="d">{active ? "可上传摘要卡" : "先登记同意"}</div></div>
+      </div>
+      <div className="mt8"><Steps label="摘要卡导入流程" steps={[["现场整理", live.length ? "done" : "wait", "现场工具里写摘要卡"], ["客户书面同意", active ? "done" : "mine", "逐张签"],
+        ["去标识检查", problems.length ? "bad" : live.length ? "done" : "wait", "机密级命中整张退回"], ["导入平台", live.length ? "done" : "wait", "按卡号进台账"], ["回写项目全景", live.length ? "done" : "wait", "值一律占位符"]]} /></div>
 
       {bad.consents && <LoadFail what="客户书面同意记录" onRetry={load} />}
       {bad.cards && <LoadFail what="摘要卡" onRetry={load} />}

@@ -112,7 +112,7 @@ def checklist(db: Session, p: Project, v: dict[str, Any] | None = None) -> tuple
          "detail": f"还有 {len(open_gaps)} 个缺口没选“我来补 / 问客户 / 不需要”" if open_gaps else "缺口都已选去向",
          "to": "p0-facts", "to_label": "去选去向"},
         {"key": "knowledge", "label": "知识准备度没有来不及补的红格（或业务负责人已拍板）",
-         "met": not k["late"] or k["decided"], "detail": kdetail, "to": "p0-kb", "to_label": "去看知识准备度"},
+         "met": not k["late"] or k["decided"], "detail": kdetail, "to": "p0-facts?view=kb", "to_label": "去看知识准备度"},
     ]
     return checks, items, k
 

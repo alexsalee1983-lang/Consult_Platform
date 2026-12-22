@@ -30,7 +30,7 @@ afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = null
 
 const CHECKS = (a, b) => [
   { key: "gaps", label: "全景每个缺口都有去向", met: a, detail: a ? "缺口都已选去向" : "还有 1 个缺口", to: "p0-facts", to_label: "去选去向" },
-  { key: "knowledge", label: "知识准备度没有来不及补的红格", met: b, detail: "", to: "p0-kb", to_label: "去看知识准备度" },
+  { key: "knowledge", label: "知识准备度没有来不及补的红格", met: b, detail: "", to: "p0-facts?view=kb", to_label: "去看知识准备度" },
 ];
 const releaseBtn = (c) => [...c.querySelectorAll("button")].find((x) => x.textContent === "放行");
 
