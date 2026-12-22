@@ -307,6 +307,24 @@ def revert_returned(db: Session, urls: set[str]) -> None:
     db.commit()
 
 
+def fail_returned(db: Session, urls: set[str], *, actor: str = "system", ref: str = "") -> list[str]:
+    """核对没跑成（后台任务或命令行异常）→ 仍停在已回传的包转整包拒收（出“我的任务”例外卡，重新导出即消失）；审计只记类别与计数。"""
+    done: list[str] = []
+    now = utcnow()
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status == "returned")
+                        .order_by(KbDispatchPack.id)) if urls else []:
+        if urls & set(p.urls or []):
+            p.status, p.problems, p.returned_at = "rejected", 1, now
+            if ref:
+                p.return_batch = ref[:64]
+            done.append(p.code)
+    db.commit()
+    if done:
+        audit.record(db, actor=actor, action="kb.gap.return", result="blocked", batch=ref, problems={"job_error": 1},
+                     packs=len(done))
+    return done
+
+
 def _settle_packs(db: Session, urls: set[str], ok: bool, ref: str, problems: int) -> list[str]:
     """回传核对后按网址对上在途的包：不通过 → 整包拒收；通过 → 包内缺口都有了结果核对通过，否则采集中；
     记回传批次哈希前缀。返回包号。"""
@@ -404,9 +422,20 @@ def rejected_open(db: Session) -> list[KbDispatchPack]:
 
 def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.ReturnReport, int]:
     """回传批次核对；通过的按 manifest 里的网址关闭对应缺口（collected）。返回（核对结果，关闭数）。"""
-    from . import gap_loop                      # 四期 B41：栏目页两级取正文（避免循环导入）
 
-    mark_returned(db, _manifest_urls(batch))   # #1977：命令行、定时扫描入口同样经过已回传（上传入口在 gap_return.upload 先标）
+    urls = _manifest_urls(batch)
+    mark_returned(db, urls)   # #1977：命令行、定时扫描入口同样经过已回传（上传入口在 gap_return.upload 先标）
+    try:
+        return _import_checked(db, batch, actor)
+    except Exception:
+        db.rollback()
+        fail_returned(db, urls, actor=actor)    # 异常时包不留在已回传
+        raise
+
+
+def _import_checked(db: Session, batch: Path, actor: str) -> tuple[acq.ReturnReport, int]:
+    from . import gap_loop
+
     report = acq.verify_return(batch, whitelist(db))
     try:
         ref = gap_loop.batch_ref(batch)         # #978：批次哈希前缀，来源与采集页“最近采集批次”用
