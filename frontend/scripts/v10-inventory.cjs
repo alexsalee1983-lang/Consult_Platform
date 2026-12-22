@@ -1,3 +1,4 @@
+/* global process, window, document, getComputedStyle, console */
 // 从 60-v10 演示按“身份 × 页面 × 页签”真渲染后抽元素清单（六期 v10 对齐第 1 步，决策 12-22）。
 // 用法：node frontend/scripts/v10-inventory.cjs <演示html> <输出json>
 const { chromium } = require("@playwright/test");
