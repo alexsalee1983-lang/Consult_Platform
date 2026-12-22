@@ -39,10 +39,10 @@ test("A-20-1 / A-21-1 / A-23-1 / A-26-1：页头用 60-v10 页名", () => {
   expect(pageTitle("settings", "standard", "custom")).toBe("交付设置");
 });
 
-test("A-21-5 / A-22-3 / A-23-5 / A-24-4：前置按钮“X →”去前置工序页", async () => {
+test("A-21-5 / A-22-3 / A-23-5 / A-24-4：前置按钮去前置工序页（RelLink 胶囊）", async () => {
   await render(<NeedLinks code="BANK-A" items={[["方案会回流", "n4-meet"], ["制度包定稿", "n4-plan"]]} />);
   const a = [...el.querySelectorAll("a")].map((x) => [x.textContent, x.getAttribute("href")]);
-  expect(a).toEqual([["方案会回流 →", "/project/BANK-A/n4-meet"], ["制度包定稿 →", "/project/BANK-A/n4-plan"]]);
+  expect(a).toEqual([["→ 方案会回流", "/project/BANK-A/n4-meet"], ["→ 制度包定稿", "/project/BANK-A/n4-plan"]]);
 });
 
 test("A-20-2 / A-20-5：方案材料审阅右栏（评论与批注、依据、版本、评审签署链）与导出编辑、定稿", async () => {

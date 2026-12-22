@@ -1,16 +1,15 @@
 // issue 2035（v10 对齐第 4 步后半，核对表第 20～28 页）：工序页后半与交付设置共用的小件。
-// NeedLinks：60-v10 页头“前置 →”按钮（方案会回流 →、制度包定稿 → 等），点了去前置工序页；
+// NeedLinks：60-v10 页头前置按钮（方案会回流、制度包定稿等），点了去前置工序页；按 A163 统一用 RelLink 胶囊（“→ 文字”）；
 // PackReview：方案材料页的工作台右栏（评论与批注 / 依据 / 版本 / 评审签署链）+ 导出编辑 / 定稿，数据全部取已有接口；
 // DonutCard：交付设置三页英雄区的“与默认不同 / 用客户模板”环。颜色只用 theme.css 令牌。
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
 import { api } from "../api.js";
 import { useFinal } from "../bench/useFinal.js";
 import { signChain } from "../bench/workbench.js";
 import { fmtTime } from "../localDate.js";
 import { Legend, Ring } from "./charts.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { Drawer, StatusChip } from "./kit.jsx";
+import { Drawer, RelLink, StatusChip } from "./kit.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { ReviewPane } from "./Workbench.jsx";
 
@@ -19,7 +18,7 @@ export function NeedLinks({ code, items }) {
     <div className="row g8 wrap mb8" aria-label="前置">
       <span className="cap">前置</span>
       {items.map(([label, seg]) => (
-        <Link key={seg} className="u-btn sm" to={`/project/${encodeURIComponent(code)}/${seg}`}>{label} →</Link>
+        <RelLink key={seg} to={`/project/${encodeURIComponent(code)}/${seg}`}>{label}</RelLink>
       ))}
     </div>
   );
