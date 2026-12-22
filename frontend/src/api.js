@@ -566,6 +566,7 @@ export const api = {
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
   auditMeta: () => request("/api/audit/meta"),
+  auditTrend: () => request("/api/audit/trend"),
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),

@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
-const state = { rows: [], status: { auto: { at: "2027-01-08T03:00:00Z", ok: true, checked: 120 }, alert: null } };
+const state = { trend: null, rows: [], status: { auto: { at: "2027-01-08T03:00:00Z", ok: true, checked: 120 }, alert: null } };
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
@@ -15,6 +15,7 @@ vi.mock("../api.js", async (orig) => ({
       names: { "project.read": "查看项目", "kb.publish": "发布条目" }, detail_keys: { reason: "原因", length: "长度" },
     }),
     auditStatus: async () => state.status,
+    auditTrend: async () => state.trend,
     auditHeads: async () => [{ at: "2027-01-08T02:00:00Z", stamp: "20270108T020000Z", head_id: 7, head_hash: "c".repeat(64) }],
     audit: async (p) => { calls.push(p); return state.rows; },
     auditExport: async () => ({}),
@@ -64,4 +65,21 @@ test("日期换算与详情兜底", () => {
   const r = range("2027-01-01", "2027-01-01");
   expect(new Date(r.until) - new Date(r.since)).toBe(86400000);
   expect(detailText("not json", {})).toBe("not json");
+});
+
+test("#2009 近 7 天事件按类别：四类图例带合计，机密级命中写结论句", async () => {
+  const days = ["01-02", "01-03", "01-04", "01-05", "01-06", "01-07", "01-08"];
+  state.trend = { days, series: [
+    { key: "auth", label: "登录与权限", values: [1, 0, 0, 0, 0, 0, 2] },
+    { key: "llm", label: "网关调用", values: [0, 0, 0, 0, 0, 5, 0] },
+    { key: "guard", label: "机密级命中", values: [0, 0, 2, 1, 0, 3, 0] },
+    { key: "rules", label: "规则与删除", values: [0, 0, 0, 0, 0, 0, 1] },
+  ] };
+  const e = await render();
+  const p = e.querySelector('[aria-label="近 7 天事件"]');
+  expect(p.textContent).toContain("按类别");
+  expect(p.textContent).toContain("登录与权限 3");
+  expect(p.textContent).toContain("机密级命中 6 次");
+  expect(p.querySelectorAll("rect").length).toBe(7);
+  state.trend = null;
 });

@@ -9,6 +9,9 @@ GET /api/audit/export  按当前筛选导出 CSV（字段同列表，详情只�
 GET /api/audit/status  最近一次自动校验（worker 每小时）与未解除的校验失败（红条；同时给业务负责人推任务卡）
 GET /api/audit/heads   最近几次备份记下的链头，页面下拉选一个自动比对
 
+六期 #2009（60-v10 auditlog）：GET /api/audit/trend 近 7 天事件按类别（登录与权限、网关调用、机密级命中、规则与删除），
+北京时间逐日计数，只给计数。
+
 六期 D37（#1142，负责人选 A）：GET /api/audit/chain-status 给业务负责人的只读入口（审计员也可），
 只回哈希链状态与失败条目摘要（同 /audit/status，不含记录原文）；（#1236 只读页 /audit/chain 下线，前端暂无调用方，失败卡在“我的任务”里自带摘要）。
 """
@@ -97,6 +100,32 @@ def query_audit(
     if before_id:
         stmt = stmt.where(AuditLog.id < before_id)
     return db.scalars(stmt.order_by(AuditLog.id.desc()).limit(limit)).all()
+
+
+# (键, 中文, 条件)：登录与权限含越权被拒；规则与删除含规则提议/审批、知识规则变更、资料删除与数据处置。
+def _trend_cats() -> list[tuple[str, str, object]]:
+    from sqlalchemy import or_
+
+    from .admin import guard_hit
+
+    a = AuditLog.action
+    return [
+        ("auth", "登录与权限", or_(a.startswith("auth."), a.startswith("user."), AuditLog.result == "denied")),
+        ("llm", "网关调用", a.startswith("llm.")),
+        ("guard", "机密级命中", (AuditLog.result == "blocked") & guard_hit()),
+        ("rules", "规则与删除", or_(a.startswith("config."), a.startswith("kb.rule_"),
+                                a.startswith("project.deletion."), a.startswith("disposal."))),
+    ]
+
+
+@router.get("/audit/trend")
+def trend(db: Session = Depends(get_db)) -> dict:
+    from .admin import BJ, _daily, bj_week
+
+    starts = bj_week()
+    return {"days": [(d + BJ).strftime("%m-%d") for d in starts],
+            "series": [{"key": k, "label": label, "values": _daily(db, AuditLog.at, starts, cond)}
+                       for k, label, cond in _trend_cats()]}
 
 
 @router.get("/audit/meta")
