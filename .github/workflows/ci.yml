@@ -586,7 +586,8 @@ jobs:
       - name: Python 依赖漏洞扫描（pip-audit）
         run: |
           pip install pip-audit==2.7.3
-          pip-audit -r backend/requirements-dev.txt
+          # 2026-12-22 忽略 pillow GHSA-rr9w-vmjp-9cg9：上游尚无修复版本（13.0.0 为最新）；漏洞仅在 ImageMath 除法/取模，平台不使用 ImageMath、不解析外部上传图片；修复版本发布后升级并删掉此忽略（#1965 跟进单）
+          pip-audit -r backend/requirements-dev.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       - name: Python 代码静态检查（bandit，中危及以上即失败）
         run: |
