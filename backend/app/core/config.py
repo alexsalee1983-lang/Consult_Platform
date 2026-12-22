@@ -147,6 +147,10 @@ class Settings(BaseSettings):
     # 六期 G3（#1239，总成第六节第 7 步）：知识审核两家模型各审一遍（第二家避开第一家的家族），两家都通过才自动发布；
     # 一家通过一家存疑出裁决卡（知识专家“我的任务”里归“裁决冲突”）。关掉回到单模型审核。
     kb_dual_review: bool = True
+    # #1927 后台任务分道：这些种类走长任务道（worker 单独一个线程领取），其余走日常道，长任务占槽时日常任务照常执行；
+    # 长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试、不续租）。
+    job_long_kinds: str = "eval_gate.run,kb.batch_eval,kb.trial_calibration"
+    job_long_timeout_seconds: int = 7200
     # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
     kb_collector_screen: bool = True

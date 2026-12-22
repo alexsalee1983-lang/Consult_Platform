@@ -5,7 +5,9 @@
   并更新本地文件 /tmp/worker.alive 的时间（容器健康检查用，不依赖 Redis）；长任务执行期间心跳照常续（#1031）。
 - 启动后先等 STARTUP_GRACE_SECONDS 秒（环境变量 WORKER_STARTUP_GRACE，默认 120）再做每日、每周、复查扫描，
   它们排的长任务（如 kb.trial_calibration）不占启动后第一个任务窗口，用户任务先领（#1031）。
-- 收到 SIGTERM / SIGINT 时做完当前任务再退出。
+- #1927 分道：主循环只领日常道（jobs.LANE_SHORT），另起长任务道线程只领 JOB_LONG_KINDS 里的长任务（评测门、批次评测等），
+  长任务占槽时入库、知识审核等日常任务照常执行；长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒由 jobs 判失败、释放槽位。
+- 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
 - 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
@@ -26,6 +28,7 @@ import signal
 import socket
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from .core import audit, metrics
@@ -46,6 +49,7 @@ ASSIGN_SECONDS = 300        # 知识待审按专长派卡落库（#902）
 HEARTBEAT_TTL = 30
 HEARTBEAT_INTERVAL = 10    # 心跳线程间隔，小于 TTL 的一半
 STARTUP_GRACE_SECONDS = int(os.environ.get("WORKER_STARTUP_GRACE", "120"))  # 启动后多久再做每日/每周/复查扫描
+LANE_STOP_WAIT = 5          # 退出时等长任务道线程的秒数
 HEARTBEAT_PREFIX = "worker:heartbeat:"
 ALIVE_FILE = Path(os.environ.get("WORKER_ALIVE_FILE", "/tmp/worker.alive"))  # nosec B108  容器内存活标记，不含数据
 
@@ -89,6 +93,29 @@ def start_heartbeat(r, wid: str, interval: float = HEARTBEAT_INTERVAL) -> thread
 
     threading.Thread(target=_loop, name="worker-heartbeat", daemon=True).start()
     return stop
+
+
+def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], None] | None = None) -> None:
+    """一条任务道的领取循环（#1927）：领到就执行，领不到就等 POLL_SECONDS 秒；stop() 为真时做完当前任务退出。"""
+    while not stop():
+        try:
+            with SessionLocal() as db:
+                status = jobs.run_once(db, wid, lane=lane)
+        except Exception as e:  # noqa: BLE001  数据库暂时不可用等：记类型，稍后重试
+            log.warning("%s 道领取或执行任务出错：%s", lane, type(e).__name__)
+            time.sleep(POLL_SECONDS)
+            continue
+        if status is None:
+            (idle or (lambda: time.sleep(POLL_SECONDS)))()
+        else:
+            log.info("%s 道任务完成，状态 %s", lane, status)
+
+
+def start_long_lane(wid: str) -> threading.Thread:
+    t = threading.Thread(target=lane_loop, args=(jobs.LANE_LONG, f"{wid}-long", lambda: _stop),
+                         name="worker-long-lane", daemon=True)
+    t.start()
+    return t
 
 
 def online_workers() -> int:
@@ -461,6 +488,7 @@ def main() -> None:
     log.info("worker %s 启动，任务种类：%s", wid, ", ".join(jobs.registered()))
     metrics.start_server(get_settings().metrics_port)
     hb_stop = start_heartbeat(r, wid)
+    long_lane = start_long_lane(wid)
     last_scan = None
     last_tasks = 0.0
     last_release = 0.0
@@ -502,7 +530,7 @@ def main() -> None:
             _scan_auto_renew()
         try:
             with SessionLocal() as db:
-                status = jobs.run_once(db, wid)
+                status = jobs.run_once(db, wid, lane=jobs.LANE_SHORT)
         except Exception as e:  # noqa: BLE001  数据库暂时不可用等：记类型，稍后重试
             log.warning("领取或执行任务出错：%s", type(e).__name__)
             time.sleep(POLL_SECONDS)
@@ -511,6 +539,7 @@ def main() -> None:
             _wait(r)
         else:
             log.info("任务完成，状态 %s", status)
+    long_lane.join(LANE_STOP_WAIT)
     hb_stop.set()
     if r is not None:
         try:
