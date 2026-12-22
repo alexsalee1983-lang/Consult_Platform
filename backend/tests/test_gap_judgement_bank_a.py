@@ -20,6 +20,7 @@ from .test_deliverables import _new_project
 
 VC = Path(__file__).resolve().parents[2] / "knowledge" / "virtual-clients"
 CASES = [("SOC", "BANK-A"), ("DSM", "BANK-A"), ("ISO", "GRID-B"), ("NSG", "MFG-C"), ("IRE", "MFG-C")]
+MIN_FINDINGS = {"SOC": 18, "DSM": 12, "ISO": 12, "NSG": 12, "IRE": 12}
 CARD_LABELS = {"不符合", "部分符合"}
 D4_HEADER = ("| 控制项编号 | 能力域 | 要求要点 | 现状 | 证据编号 | 符合性初判 | 业务影响 | 影响 | 可能性 | 依据 | 整改方向 | 需补证据 |\n"
              "|---|---|---|---|---|---|---|---|---|---|---|---|\n")
@@ -91,7 +92,7 @@ def test_material_is_virtual_and_clean(case):
     assert _src(data["product"], data["client"]) == src
     assert not guard.check(text).blocked, guard.check(text)
     assert quality.qualification_hits(text) == 0 and "测评" not in str(data) and "认证" not in str(data)
-    assert 10 <= len(data["findings"]) <= 22
+    assert MIN_FINDINGS[data["product"]] <= len(data["findings"]) <= 22
     controls = {f["control"] for f in data["findings"]}
     assert len(controls) == len(data["findings"])           # 一个控制项一条发现
     catalog = yaml.safe_load((src.parents[2] / "controls" / "v0.yaml").read_text(encoding="utf-8"))
@@ -120,7 +121,7 @@ def test_needs_review_and_cards(proj, data):
     assert [k["fid"] for k in v["cards"]] == d4
     assert all(k["current"] and k["gap"] and k["direction"] and k["impact"] for k in v["cards"])
     text = str(v) + str(allv)
-    assert quality.qualification_hits(text) == 0 and "测评" not in str(data) and "认证" not in str(data)
+    assert quality.qualification_hits(text) == 0 and "测评" not in text and "认证" not in text
 
 
 def test_actions(proj, data):
