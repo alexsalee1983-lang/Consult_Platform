@@ -108,7 +108,7 @@ test("驾驶舱商务与付款：按关口分组，未映射的付款节点单�
   stub.gates = async () => VIEW("ready");
   const c = await mount(<DeliveryBrief code="BANK-A" />);
   const s = c.querySelector('section[aria-label="交付管理摘要"]');
-  await act(async () => [...s.querySelectorAll('[role="tab"]')][1].click());
+  await act(async () => [...s.querySelectorAll('[aria-label="交付管理小页签"] button')][1].click());
   const rows = [...s.querySelectorAll("tbody tr")].map((r) => [...r.cells].map((x) => x.textContent));
   expect(rows).toEqual([
     ["合同金额", "48 万元 · 立项后只读", "—"],

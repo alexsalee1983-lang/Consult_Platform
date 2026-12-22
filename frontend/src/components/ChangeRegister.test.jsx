@@ -28,6 +28,7 @@ async function setVal(node, v) {
   });
 }
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
+const exact = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent === t);
 const SUMMARY = { counts: { draft: 1 }, contract_duration: 116, duration_effective: 2, duration_pending: 10, baseline: 1,
   conclusion: "已生效变更累计工期 +2 天", series: [{ reg_code: "BG-01", date: "2027-01-05", duration_days: 2, cum: 2 }] };
 const ITEMS = [
@@ -44,11 +45,11 @@ const stubAll = (items = ITEMS) => {
   stub.clientFiles = async () => ({ exports: [] });
 };
 
-test("登记册一份表（issue 1333 按 54-v4）：编号、内容、类型、来源、对照基线、影响、状态；判定并入状态列", async () => {
+test("登记册一份表（issue 1333 按 54-v4；issue 2033 按 60-v10 补 登记 / 工期影响 / 交付件影响 / 判定列）", async () => {
   stubAll();
   const c = await render();
   const t = c.querySelector('table[aria-label="变更登记表"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "对照基线", "影响（Agent 评估）", "状态"]);
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "登记", "内容", "类型", "来源", "对照基线", "工期影响", "交付件影响", "影响（Agent 评估）", "状态", "判定"]);
   const rows = [...t.querySelectorAll("tbody tr")];
   expect(rows[0].textContent).toContain("范围内调整");
   expect(rows[1].textContent).toContain("工期 +10 天");
@@ -57,10 +58,10 @@ test("登记册一份表（issue 1333 按 54-v4）：编号、内容、类型、
   expect(rows[1].textContent).toContain("超出合同");
   expect(rows[1].textContent).toContain("建议：正式变更");
   expect(rows[1].textContent).toContain("待项目经理评估");
-  expect(rows[1].querySelectorAll("td")[4].textContent).toBe("超出（范围基线 v1 不含）");
-  expect(rows[0].querySelectorAll("td")[4].textContent).toBe("合同未约定具体日期");
-  expect(rows[2].querySelectorAll("td")[4].textContent).toBe("—");               // 旧数据没有对照结论时显示破折号
-  expect(rows[2].querySelectorAll("td")[6].textContent).toContain("正式变更");
+  expect(rows[1].querySelectorAll("td")[5].textContent).toBe("超出（范围基线 v1 不含）");
+  expect(rows[0].querySelectorAll("td")[5].textContent).toBe("合同未约定具体日期");
+  expect(rows[2].querySelectorAll("td")[5].textContent).toBe("—");               // 旧数据没有对照结论时显示破折号
+  expect(rows[2].querySelectorAll("td")[9].textContent).toContain("正式变更");
   expect(rows[2].textContent).toContain("会议纪要");          // 没有来源页时显示登记来源
   expect(t.parentElement.className).toBe("tbl-wrap");
   expect(c.textContent).toContain("范围基线 v1");
@@ -69,7 +70,7 @@ test("登记册一份表（issue 1333 按 54-v4）：编号、内容、类型、
 test("AC-docs-12 三选一判定：超出合同的不能判范围内调整；选定后走 decide 接口带意见", async () => {
   stubAll();
   const c = await render();
-  await act(async () => btn(c, "去判定").click());
+  await act(async () => exact(c, "判定").click());
   const dlg = c.querySelector("dialog");
   expect(dlg.getAttribute("aria-label")).toBe("变更判定 · BG-02");
   const opts = [...dlg.querySelectorAll('[role="radio"]')];
@@ -86,7 +87,7 @@ test("AC-docs-12 三选一判定：超出合同的不能判范围内调整；选
 test("AC-docs-12 没有判定权的成员只看到“待项目经理判定”和原因；待签认的项目经理可点客户已签回", async () => {
   stubAll([{ ...ITEMS[1], allowed_actions: [], blocked_reason: "只有项目经理能判定" }, ITEMS[2]]);
   const c = await render();
-  expect(btn(c, "去判定")).toBeUndefined();
+  expect(exact(c, "判定")).toBeUndefined();
   expect(c.textContent).toContain("待项目经理判定 · 只有项目经理能判定");
   await act(async () => btn(c, "登记签回").click());
   const dlg = c.querySelector('dialog[aria-label="登记签回 · BG-03"]');

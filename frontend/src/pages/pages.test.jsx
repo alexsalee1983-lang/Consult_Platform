@@ -336,7 +336,7 @@ test("交付件总表（A33 输出包）：类型取组件格式，组件编号�
   const t = c.querySelector('table[aria-label="交付件总表"]');
   expect(c.innerHTML).not.toContain("D1-C0");
   expect([...c.querySelectorAll(".mono")].map((m) => m.textContent)).not.toContain("D1");
-  expect(t.querySelector("tbody tr td:nth-child(2)").textContent).toBe("Word · PPT");
+  expect(t.querySelector("tbody tr td:nth-child(6)").textContent).toBe("Word · PPT");   // issue 2033：前面加了 所在节点 / 起草 / 复核 / 签署
   await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包 · 启动").click());
   expect(stub.exportStage).toHaveBeenCalledWith("BANK-A", "启动");
   expect(c.textContent).toContain("已导出 BANK-A-启动阶段包.zip");

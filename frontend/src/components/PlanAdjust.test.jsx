@@ -174,7 +174,8 @@ test("issue 2002 子工序可跳转、今日线带日期、结论一句；后端
   stub.planAdjust = () => Promise.resolve(WITH_ST);
   await render();
   const sub = el.querySelector('[data-sub="s2:1"]');
-  expect(sub.getAttribute("role")).toBe("link");
+  expect(sub.tagName.toLowerCase()).toBe("a");   // issue 2033：子工序是真链接
+  expect(sub.getAttribute("href")).toBe("/project/BANK-A/n2-run?tab=collect");
   expect(sub.getAttribute("data-to")).toBe("/project/BANK-A/n2-run?tab=collect");
   expect(el.querySelector("[data-today]").textContent).toBe("今天 02-01");
   expect(el.querySelector('[aria-label="泳道结论"]').textContent).toBe("结论：中期材料待你审 3 处；回收还差 9 项");

@@ -9,6 +9,17 @@ import { adjustHref, workdaysBetween } from "./PlanAdjust.jsx";
 const ACT_NAMES = { date: "改日期", merge: "合并", skip: "跳过", restore: "恢复默认" };
 const md = (d) => (d ? d.slice(5) : "待定");
 
+// issue 2033（60-v10 交付管理 › 计划 › 客户会议表）：会议 | 计划日 | 预读件 | 关口 | 状态（预读件、关口按会名对应，加的会为“—”）
+const MEET_META = [[/启动/, "启动会 PPT、范围与计划确认单", "①"], [/中期/, "事实确认表（会前一周预读）、差距分析报告", "②"],
+  [/方案|评审/, "取舍决策卡、目标方案", "可选"], [/结项|验收/, "结项 PPT、交付件清单", "③"]];
+export const meetMeta = (name) => MEET_META.find(([re]) => re.test(name || "")) || [null, "—", "—"];
+const ST = { done: ["已开", "c-g"], late: ["顺延", "c-a"] };
+export function meetState(m) {
+  if (m.arrangement === "merged" || m.arrangement === "skipped") return [arrangeText(m), "c-n"];
+  const [t, c] = ST[m.status] || ["计划", "c-n"];
+  return [m.slip_days > 0 ? `${t} · 顺延 ${m.slip_days} 天` : t, c];
+}
+
 export function arrangeText(m) {
   if (m.arrangement === "merged") return `与${m.merged_into}合并`;
   if (m.arrangement === "skipped") return "跳过";
@@ -48,14 +59,18 @@ export default function ClientMeetings({ code }) {
     && (edit.action !== "date" || edit.date) && (edit.action !== "merge" || edit.into);
   return (
     <section className="pnl pad" aria-label="客户会议">
-      <div className="row wrap"><b>客户会议</b><span className="sub ml6">项目级 · {d.can_edit ? "项目经理可改，写一句理由" : "你是只读"}</span></div>
+      <div className="row wrap"><h3 className="h2">客户会议表</h3><span className="sub ml6">日期以此为准，会议页与日程读这里 · 项目级 · {d.can_edit ? "项目经理可改，写一句理由" : "你是只读"}</span></div>
       <div className="tbl-wrap">
         <table className="tbl">
-        <thead><tr><th>会议</th><th>安排</th><th>理由</th>{d.can_edit && <th />}</tr></thead>
+        <thead><tr><th>会议</th><th>计划日</th><th>预读件</th><th>关口</th><th>状态</th><th>安排</th><th>理由</th>{d.can_edit && <th />}</tr></thead>
         <tbody>
           {d.items.map((m) => (
             <tr key={m.name}>
               <td>{m.name}{m.custom && <span className="u-chip ml6">加的会</span>}</td>
+              <td className="mono">{md(m.date)}</td>
+              <td className="sub">{meetMeta(m.name)[1]}</td>
+              <td>{meetMeta(m.name)[2]}</td>
+              <td><span className={`u-chip ${meetState(m)[1]}`}>{meetState(m)[0]}</span></td>
               <td>{arrangeText(m)}</td>
               <td className="sub">{m.reason}</td>
               {d.can_edit && (

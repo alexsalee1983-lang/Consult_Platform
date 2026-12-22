@@ -4,11 +4,29 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { burnLines, COCKPIT_TABS, dayKpi, GATE_TONE, maintainSeg, payByGate, payNodes, payments } from "../delivery.js";
 import { Forecast } from "./PmLine.jsx";
+import { mmdd, nodeDates } from "../cockpit/home.js";
 import { Loading, LoadFail, useFails } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
 
-export default function DeliveryBrief({ code }) {
+// issue 2033（60-v10 驾驶舱 › 交付管理 › 计划）：关口表——关口 | 会议 | 计划 | 预测；计划日取主计划会议里程碑，预测取关口状态
+const GATE_NODE = { 1: "n1", 2: "n3", 3: "n5", "opt-n4": "n4" };
+function GateTable({ rows, dates }) {
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl" aria-label="关口预测">
+        <thead><tr><th>关口</th><th>会议</th><th>计划</th><th>预测</th></tr></thead>
+        <tbody>{rows.map((g) => (
+          <tr key={g.id}><td>{g.name.split(" · ")[0]}</td><td>{g.after} · {g.name.split(" · ")[1] || ""}{g.optional ? "（可选）" : ""}</td>
+            <td className="mono">{mmdd(dates[GATE_NODE[g.id]]) || "未排期"}</td>
+            <td><StatusChip tone={GATE_TONE[g.status]}>{g.status_name}</StatusChip></td></tr>))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function DeliveryBrief({ code, depth }) {
   const [tab, setTab] = useState("plan");
   const [pm, setPm] = useState(null);
   const [intake, setIntake] = useState(null);
@@ -36,18 +54,20 @@ export default function DeliveryBrief({ code }) {
   const burn = burnLines(pm?.plan, kpi);
   return (
     <section className="pnl pad" aria-label="交付管理摘要">
-      <div className="sb"><span className="row"><b>⑧ 交付管理</b><span className="u-chip c-n">只读</span></span>
+      <div className="sb"><span className="row"><h3 className="h2">交付管理</h3><span className="u-chip c-n">只读</span></span>
         <span className="row">{tab === "risk" && <RelLink to={`${base}/exc`}>异常处理</RelLink>}<RelLink to={`${base}/${maintainSeg(tab)}`}>维护</RelLink></span></div>
-      <div className="u-tabs" role="tablist">
+      {/* issue 2033（60-v10 .mini-tabs）：卡内小页签用按钮组，不占页面页签条 */}
+      <div className="row g6" aria-label="交付管理小页签">
         {COCKPIT_TABS.map(([k, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>
+          <button key={k} type="button" aria-pressed={tab === k} className={`u-btn sm${tab === k ? " pri" : " ghost"}`} onClick={() => setTab(k)}>{n}</button>
         ))}
       </div>
       {failed.length > 0 && <LoadFail what={failed.map((k) => ({ pm: "计划", intake: "合同要点", chg: "变更" })[k]).join("、")} onRetry={() => setTick((t) => t + 1)} />}
       {!pm ? !bad.pm && <Loading inline /> : (
-        <div role="tabpanel">
+        <div aria-label={COCKPIT_TABS.find(([k]) => k === tab)[1]}>
           {tab === "plan" && (
             <>
+              {byGate && <GateTable rows={byGate.rows} dates={nodeDates(pm.plan, depth)} />}
               {kpi && (
                 <div className="row g12">
                   <span><span className="kpi">{kpi.est}</span><span className="sub"> 人日（报价估算）</span></span>
@@ -58,6 +78,7 @@ export default function DeliveryBrief({ code }) {
               <div className="sub">第 {pm.plan.week} 周 · {pm.plan.phase}阶段 · 预计结束 {fin.predicted || "未排期"}
                 {fin.planned && fin.predicted && fin.predicted > fin.planned ? `（计划 ${fin.planned}，顺延）` : ""}</div>
               {burn ? <Burn b={burn} kpi={kpi} /> : <Forecast plan={pm.plan} />}
+              <div className="row mt6"><span className="f1" /><RelLink to={`${base}/plan`}>看计划</RelLink></div>
             </>
           )}
           {tab === "biz" && (

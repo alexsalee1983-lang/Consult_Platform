@@ -73,11 +73,11 @@ function Lanes({ d }) {
           const s = r.sub, a = s.start || r.parent.start, e = s.end || r.parent.end;
           const go = () => s.to && nav(s.to);
           return (
-            <g key={r.key} data-sub={r.key} data-st={s.state} role="link" tabIndex={0} aria-label={`${s.name}${LANE_STATE[s.state] ? ` · ${LANE_STATE[s.state]}` : ""}`}
-              data-to={s.to} className="ptr" onClick={go} onKeyDown={(ev) => { if (ev.key === "Enter") go(); }}>
+            <a key={r.key} href={s.to || undefined} data-sub={r.key} data-st={s.state} aria-label={`${s.name}${LANE_STATE[s.state] ? ` · ${LANE_STATE[s.state]}` : ""}`}
+              data-to={s.to} className="ptr" onClick={(ev) => { ev.preventDefault(); go(); }}>{/* issue 2033（v10 drawSwim）：子工序是真链接，点段进节点 */}
               <text className="lane-tx lane-subtx" x="16" y={yy + 12}>{s.name}</text>
               <rect className={`lane-cur lane-sub ls-${s.state}`} x={x(a)} y={yy + 4} width={wd(a, e)} height="9" rx="2" />
-            </g>
+            </a>
           );
         }
         const { seg: b, c, st, subs, on } = r;
@@ -225,10 +225,10 @@ export default function PlanAdjust({ code }) {
   const w = d?.warning;
   return (
     <section className="pnl pad mt8" aria-label="进度泳道">
-      <div className="row g8"><b>进度泳道</b>
+      <div className="row g8"><h3 className="h2">进度泳道</h3>
         {d && <span className="sub">计划 v{d.version} · 实条为当前计划，虚框为基线 · 有要你做的段自动展开，其余收起；收起不记忆</span>}
         <span className="f1" />
-        {d?.baseline.length > 0 && <button className="u-btn sm" onClick={() => go({})}>调整计划</button>}
+        {d && <button className="u-btn sm" disabled={!d.baseline.length} title={d.baseline.length ? undefined : "主计划还没有带日期的里程碑"} onClick={() => go({})}>调整计划</button>}
       </div>
       {fail && <LoadFail what="进度泳道" onRetry={load} />}
       {w && (

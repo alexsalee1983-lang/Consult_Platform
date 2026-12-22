@@ -2,6 +2,7 @@
 // 模板页与交付件页都能打开报告、问卷、访谈提纲三类预览。接口打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
@@ -16,7 +17,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 async function render(node) {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(node); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter>{node}</MemoryRouter>); });
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });

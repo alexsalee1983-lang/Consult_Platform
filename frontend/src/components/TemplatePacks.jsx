@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading, LoadFail } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
+import RelLink from "./RelLink.jsx";
 
 const LEVEL_TONE = { 签: "danger", 审: "warn", 看: "info" };
 
@@ -122,13 +123,14 @@ export function PackSamples({ p }) {
   const used = p.template_pack;
   return (
     <section className="pnl pad" aria-label="模板与样例">
-      <div className="sb"><b className="sm">模板与样例</b><span className="sub">项目只记版本号，不存副本</span></div>
+      <div className="sb"><h3 className="h2">模板与样例</h3><RelLink to="/settings/rules?tab=tpl">公司模板</RelLink></div>
       <div className="sub">
         {used ? <>本项目套用 <b>{used.product} 模板包 {used.version}</b>（立项时的生效版）</> : "本项目立项时没有套用产品模板包"}
       </div>
       <div className="row g6 mt6">
-        {packs.map((x) => (
-          <button key={x.product} type="button" className={`u-btn sm${used?.product === x.product ? " pri" : ""}`}
+        {used && <button type="button" className="u-btn sm pri" onClick={() => setOpen(open === used.product ? "" : used.product)}>预览模板包</button>}
+        {packs.filter((x) => x.product !== used?.product).map((x) => (
+          <button key={x.product} type="button" className="u-btn sm ghost"
             onClick={() => setOpen(open === x.product ? "" : x.product)}>{x.product} 包 {x.current?.version || ""}</button>
         ))}
       </div>

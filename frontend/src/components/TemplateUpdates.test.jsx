@@ -31,12 +31,12 @@ const LOCKED = { ...ITEM, code: "D1", title: "启动会材料", locked: true, lo
 const click = (b) => act(async () => { b.click(); await new Promise((r) => setTimeout(r, 0)); });
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 
-test("没有新版不显示；有新版出角标，点开差异，项目经理按新版重套后角标消失、标“需更新”", async () => {
+test("有新版出角标，点开差异，项目经理按新版重套后角标消失、标“需更新”", async () => {
   let called = "";
   stub.templateUpdates = async () => ({ latest: 2, can_rebase: true, client_template: false, items: [ITEM] });
   stub.rebaseTemplate = async (_, d) => { called = d; return { latest: 2, can_rebase: true, items: [], rebased: [{ code: "D4", from: 1, to: 2, marked: 1 }] }; };
   const c = await render();
-  const sec = c.querySelector('[aria-label="模板新版"]');
+  const sec = c.querySelector('[aria-label="模板版本"]');
   expect(sec.textContent).toContain("有新版 v2");
   expect(sec.querySelector(".dot.a")).not.toBeNull();
   await click(btn(c, "有新版 v2"));
@@ -65,10 +65,13 @@ test("已外发 / 已签只提示，没有重套按钮；成员只读", async ()
   expect(c.textContent).toContain("只有本项目的项目经理能按新版重套");
 });
 
-test("没有可提示项整块不显示；组件无硬编码颜色", async () => {
+test("没有可提示项：模板版本块常驻（issue 2033 v10），一行说明都是生效版；组件无硬编码颜色", async () => {
   stub.templateUpdates = async () => ({ latest: 2, can_rebase: true, items: [] });
   const c = await render();
-  expect(c.querySelector('[aria-label="模板新版"]')).toBeNull();
+  const sec = c.querySelector('[aria-label="模板版本"]');
+  expect(sec.querySelector("h3").textContent).toBe("模板版本");
+  expect([...sec.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "所用模板", "版本", ""]);
+  expect(sec.textContent).toContain("所用模板都是生效版");
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "TemplateUpdates.jsx"), "utf-8");
   expect(src).not.toMatch(/["'`:]\s*#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
 });
