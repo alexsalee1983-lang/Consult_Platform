@@ -94,6 +94,7 @@ export default function SlidesPage({ code, seg }) {
   const at = sp.get("tab") || "ppt";               // A244：决策卡“预判问答”入口直达本工作台预判问答页签
   const deck = useReviewDeck(code, c.bench === "plan");   // A246：评审 PPT 工作台（目录、来源、批注交给外壳）
   useEffect(() => {
+    setGone(null);   // issue 1957：切项目时重置 404 状态
     Promise.resolve().then(() => api.members(code)).then((m) => setMembers(Array.isArray(m) ? m : [])).catch((e) => { if (e?.status === 404) setGone(e); setMembers([]); });
   }, [code]);
   const run = async (fn, ok = "") => {
