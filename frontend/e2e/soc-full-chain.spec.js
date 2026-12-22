@@ -4,6 +4,8 @@
 // 账号（复用 e2e/accounts.js 与 #1855 种子账号，不改库授角色）：
 //   业务负责人：TEST_ACCOUNT_LEAD_*，没配时用后端种子账号同名变量 TEST_LEAD_USERNAME / _PASSWORD / _TOTP_SECRET
 //   第二位业务负责人（处置终确认，发起人不能自己终确认）：TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*，必需，缺了直接报错（不记缺口）
+//   issue 2029：立项后在 交付设置 › 团队与转交 把第二位业务负责人加为项目经理；交付件正文由业务负责人手填，
+//   写签分离（quality.section_conflicts）要另一位项目经理逐章“复核通过”后，业务负责人才能签。第二位只登录一次，全程复用。
 // 没配业务负责人整份 skip（CI compose 冒烟只配顾问账号，所以 CI 里不跑；测试机攒批跑）。
 //
 // 判定：每页打开是硬断言（不被弹回、无错误态、无 5xx、有标题）；页内动作走不通记“缺口”并用 expect.soft 判失败（已无已知缺口豁免，新缺口另开 issue），
@@ -34,6 +36,17 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
   const page = await browser.newPage();
   page.on("pageerror", (e) => gaps.push({ step: "未捕获异常", reason: String(e).slice(0, 200) }));
   await login(page, LEAD, expect);
+  let page2 = null;   // 第二位业务负责人：只登录一次（TOTP 每步只能用一次），复核与终确认共用
+  const lead2Page = async () => {
+    if (!page2) { page2 = await browser.newPage(); await login(page2, LEAD2, expect); }
+    return page2;
+  };
+  // 交付件签署状态（门禁、写签分离、可复核的章按请求人身份算）
+  const signoff = async (d, pg = page) => {
+    const r = await pg.request.get(`/api/projects/${encodeURIComponent(CODE)}/deliverables/${d}/signoff`);
+    if (!r.ok()) throw new Error(`${d} 签署状态接口 ${r.status()}`);
+    return r.json();
+  };
 
   const btn = (name, root = page) => root.getByRole("button", { name, exact: true });
   const okDialog = async () => page.locator("dialog[open] .confirm-ok").click();
@@ -151,12 +164,27 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         }
       });
       await open(P("p0-team"));
+      await act("团队：把第二位业务负责人加为项目经理", async () => {
+        await open(P("settings", "?tab=team"));
+        const box = page.getByRole("region", { name: "项目成员" });
+        const listed = box.locator("ul.lst").first().getByText(LEAD2.user, { exact: true });
+        if (await listed.count()) return;
+        await box.getByLabel(/筛选同事/).fill(LEAD2.user);
+        const pick = box.getByRole("list", { name: "可添加的同事" }).getByRole("listitem").filter({ hasText: LEAD2.user }).getByRole("checkbox");
+        await expect(pick, `可添加的同事里没有 ${LEAD2.user}`).toHaveCount(1, { timeout: 10000 });
+        await pick.check();
+        await box.getByLabel("新成员的项目身份").selectOption("manager");
+        await click(box.getByRole("button", { name: "添加选中的 1 人为项目经理", exact: true }), "添加为项目经理");
+        await noAlert("添加项目经理");
+        await expect(listed, "添加后成员列表里没有第二位业务负责人").toBeVisible({ timeout: 10000 });
+      });
       await open(P("p0-kb"));
     });
 
-    // 交付件：手写大纲 → 提交签署 → 签署 → 导出（写签分离时签署灰，记缺口）
+    // 交付件：手写大纲 → 逐章写正文 → 质量评审（模拟模型出“通过”）→ 提交签署 → 第二位项目经理逐章复核 → 签署 → 导出
     const deliverable = async (seg, d, name) => {
-      await open(P(seg, `?d=${d}`));
+      const route = P(seg, `?d=${d}`);
+      await open(route);
       await act(`${name} 写大纲`, async () => {
         const outline = btn("写大纲");
         if (!(await outline.count())) return;   // 已有章节（Agent 已起草）
@@ -164,13 +192,58 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await page.getByLabel("章节标题").fill("一、范围与目标\n二、现状与差距\n三、整改建议");
         await click(btn("保存大纲"), "保存大纲");
       });
+      await act(`${name} 写正文`, async () => {
+        const toc = page.locator('section[aria-label="目录"] .toc button');
+        const n = await toc.count();
+        for (let i = 0; i < n; i += 1) {
+          const item = toc.nth(i);
+          if (!(await item.getByText("无正文", { exact: true }).count())) continue;
+          await item.click();
+          await click(btn("写正文"), `第 ${i + 1} 章 写正文`);
+          const ed = page.getByLabel("章节正文编辑");
+          await ed.click();
+          await ed.fill(`本章为虚拟项目演示正文（第 ${i + 1} 章）：按约定范围梳理现状与差距，提出整改建议。`);
+          await click(btn("保存为新版本"), `第 ${i + 1} 章 保存为新版本`);
+          await noAlert(`第 ${i + 1} 章保存`);
+          await expect(item.getByText("无正文", { exact: true }), `第 ${i + 1} 章保存后仍无正文`).toHaveCount(0, { timeout: 15000 });
+        }
+      });
+      await act(`${name} 质量评审`, async () => {
+        const s0 = await signoff(d);
+        if (s0.status !== "drafting" || s0.gate) return;
+        if ((s0.reasons || []).some((r) => /还没有完成的质量评审|重新评审/.test(r))) {
+          await click(btn("重新核对").first(), "重新核对（发起质量评审）");
+          await noAlert("发起质量评审");
+        }
+        await expect.poll(async () => { const s = await signoff(d); return s.gate ? "通过" : (s.reasons || []).join("；"); },
+          { message: `${name} 质量评审后门禁仍不通过`, timeout: 180000, intervals: [3000] }).toBe("通过");
+        await open(route);
+      });
       await act(`${name} 提交签署`, async () => {
-        if (await btn("签署").count()) return;
+        const s = await signoff(d);
+        if (s.status !== "drafting" || s.merged) return;   // 已提交 / 已签，或走核对并签署（D3）
         await click(btn("提交签署"), "提交签署");
         await noAlert("提交签署");
       });
+      await act(`${name} 第二位项目经理复核`, async () => {
+        const p2 = await lead2Page();
+        const total = ((await signoff(d, p2)).reviewable || []).length;
+        if (!total) return;
+        await p2.goto(route);
+        await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        const todo = p2.getByRole("region", { name: "现在要你做" });
+        for (let i = 0; i < total; i += 1) {
+          await click(btn("看修订痕迹", todo).first(), "看修订痕迹");
+          await click(btn("复核通过", todo), "复核通过");
+          await expect.poll(async () => ((await signoff(d, p2)).reviewable || []).length, { message: "复核后仍待复核", timeout: 15000 })
+            .toBe(total - i - 1);
+        }
+        await open(route);
+      });
       await act(`${name} 签署`, async () => {
-        await click(btn("签署"), "签署");
+        const s = await signoff(d);
+        if (s.status === "signed") return;
+        await click(btn(s.merged ? "核对并签署" : "签署"), "签署");
         await okDialog();
         await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         await noAlert("签署");
@@ -324,21 +397,16 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
       await act("终确认删除（第二位业务负责人）", async () => {
         if (!started) throw new Error("前一步未发起，跳过终确认");
-        const p2 = await browser.newPage();
-        try {
-          await login(p2, LEAD2, expect);
-          await p2.goto("/projects?tab=deletions");
-          await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-          const card = p2.getByRole("region", { name: /^删除申请 / }).filter({ hasText: CODE }).first();
-          await card.getByRole("button", { name: "查看", exact: true }).click();
-          await card.getByLabel(/经验回流情况/).selectOption({ index: 1 });
-          await card.getByLabel("项目代号").fill(CODE);
-          await card.getByLabel("确认声明").check();
-          await card.getByRole("button", { name: "终确认删除", exact: true }).click();
-          await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-        } finally {
-          await p2.close();
-        }
+        const p2 = await lead2Page();
+        await p2.goto("/projects?tab=deletions");
+        await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        const card = p2.getByRole("region", { name: /^删除申请 / }).filter({ hasText: CODE }).first();
+        await card.getByRole("button", { name: "查看", exact: true }).click();
+        await card.getByLabel(/经验回流情况/).selectOption({ index: 1 });
+        await card.getByLabel("项目代号").fill(CODE);
+        await card.getByLabel("确认声明").check();
+        await card.getByRole("button", { name: "终确认删除", exact: true }).click();
+        await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         await open(P("n5-close", "?tab=dispose"));
         await expect(page.getByText(/已删除/).first(), "处置完成后应显示“已删除”").toBeVisible({ timeout: 15000 });
       });
@@ -349,5 +417,6 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     console.log(`SOC 全链 ${CODE}：动作通过 ${rows.filter((r) => r.ok).length}，缺口 ${gaps.length} → ${OUT}`);
     for (const g of gaps) console.log(`  · ${g.step}｜${g.route || ""}｜${g.reason}`);
     await page.close();
+    if (page2) await page2.close();
   }
 });
