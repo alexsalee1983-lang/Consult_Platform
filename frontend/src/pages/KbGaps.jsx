@@ -89,7 +89,7 @@ function Kpis({ k }) {
 function Flow({ f }) {
   return (
     <section className="pnl pad" aria-label="缺口流向">
-      <b>缺口去哪了</b> <span className="sub">— 多数自动补，琥珀色才要人</span>
+      <h3 className="h3">流向</h3> <span className="sub">缺口从哪来 → 卡在哪；多数自动补，琥珀色才要人</span>
       <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
         className="ch-main">
         <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
@@ -136,7 +136,7 @@ function Trend({ trend }) {
   const g = trendGeometry(trend);
   return (
     <section className="pnl pad" aria-label="可写率趋势">
-      <b>可写率</b> <span className="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 {g.target}%{trend?.eta ? `，预计 ${trend.eta} 达标` : ""}</span>
+      <h3 className="h3">可写率累积线</h3> <span className="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 {g.target}%{trend?.eta ? `，预计 ${trend.eta} 达标` : ""}</span>
       {g.last ? (
         <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="ch-main">
           <line x1="20" y1={g.targetY} x2="430" y2={g.targetY} stroke="var(--tx3)" strokeDasharray="3 4" />
@@ -275,7 +275,21 @@ export function sourcesLink(r) {
 }
 
 // 六期 A200：知识管理员可勾选多条“来源确认”一次确认或不采纳（接口本来就收多条）；#1689 萃取题、征集卡可批量转派 / 退回
-function GapRows({ rows, onDone, admin, label = "卡在人身上" }) {
+// 六期 #2036（v10 fixLabel）：行按钮按“谁来做什么”写动作；待认可 → 认可；萃取题/征集 → 补经验；本体变更 → 看差异；
+// 管理员定义需求 → 需求定义；手动下载 → 去投料；Agent 在补 → 看进度；其余 → 看
+export function gapFixLabel(r, { pending = false, admin = false } = {}) {
+  if (pending) return "认可";
+  if (ASSIGNED.has(r.fix)) return "补经验";
+  if (r.fix === "本体变更") return "看差异";
+  if (admin && (r.fix === "项目沉淀" || r.fix === "Agent 起草")) return "需求定义";
+  if (r.fix === "手动下载") return "去投料";
+  if (r.fix === "采集" || r.fix === "Agent 起草") return "看进度";
+  return "看";
+}
+const FEED_FIX = new Set(["萃取题", "征集", "手动下载"]);   // v10“等投料”：要人投料或回答的缺口
+const BAR_BTNS = ["确认", "退回", "归档", "转派"];
+
+function GapRows({ rows, onDone, admin, label = "卡在人身上", pending = false }) {
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -318,25 +332,34 @@ function GapRows({ rows, onDone, admin, label = "卡在人身上" }) {
         <BatchPeople ids={peopleIds} busy={busy} act={act} />
       </BatchBar>
     )}
+    {admin && !sel.count && (
+      <div className="row g6 wrap mb8" aria-label="批量条">
+        <span className="sub">已选 <b>0</b> 条；勾选后可批量处理</span>
+        {BAR_BTNS.map((t) => <button key={t} type="button" className="u-btn sm" disabled title="先勾选要处理的缺口">{t}</button>)}
+      </div>
+    )}
     <div className="tbl-wrap">
       <table className="tbl" aria-label={label}>
-        <thead><tr>{batch && <th className="pick"><PickAll sel={sel} label="全选可批量处理的" /></th>}<th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
+        <thead><tr>{batch && <th className="pick"><PickAll sel={sel} label="全选可批量处理的" /></th>}<th>编号</th><th>缺口 · 怎么来的</th><th>域 · 层</th><th>状态</th><th>来源</th><th>卡在</th><th>补法</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
             <Fragment key={r.id}>
               <tr>
                 {batch && <td className="pick">{pickable(r) && <PickOne sel={sel} k={r.id} label={`选择缺口 ${r.id}`} />}</td>}
-                <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
-                <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}{gapStatusText(r) && <span className="sub" data-testid="gap-status"> · {gapStatusText(r)}</span>}</td>
+                <td className="mono">{r.id}</td>
+                <td>{r.what.length ? r.what.join("、") : r.key}{r.how && <div className="sub">{r.how}</div>}</td>
+                <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b>{r.layer && <span className="sub"> · {r.layer}</span>}</td>
+                <td>{gapStatusText(r) ? <span data-testid="gap-status">{` · ${gapStatusText(r)}`}</span> : "—"}</td>
+                <td>{r.origin_label || "—"}</td>
+                <td className={r.waited_days >= 7 ? "tx-r" : undefined}>{r.who}<div className="sub">{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</div></td>
                 <td><span className="u-chip c-a">{r.fix}</span></td>
-                <td>{r.who}</td>
-                <td className={r.waited_days >= 7 ? "tx-r" : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
                 <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
                 <td>{unlockText(r)}</td>
-                <td>{r.layer === "依据" && <><RelLink to={sourcesLink(r)}>去补</RelLink>{" "}</>}<button type="button" className="u-btn sm" aria-expanded={open === r.id}
+                <td>{r.layer === "依据" && <><RelLink to={sourcesLink(r)}>去补</RelLink>{" "}</>}<button type="button" className="u-btn sm pri" aria-expanded={open === r.id}
+                  onClick={() => setOpen(open === r.id ? null : r.id)}>{gapFixLabel(r, { pending, admin })}</button>{" "}<button type="button" className="u-btn sm" aria-expanded={open === r.id}
                   onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "收起" : "去处理"}</button></td>
               </tr>
-              {open === r.id && <GapAct r={r} span={batch ? 9 : 8} onDone={() => { setOpen(null); onDone(); }} />}
+              {open === r.id && <GapAct r={r} span={batch ? 11 : 10} onDone={() => { setOpen(null); onDone(); }} />}
             </Fragment>
           ))}
         </tbody>
@@ -531,8 +554,29 @@ export default function KbGaps() {
   }
   const cell = params.get("cell");
   const focus = Number(params.get("gap")) || 0;   // 总成 6.8 A1：准备度卡“去补齐”带 ?gap=编号 只看那一条
-  const all = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
-  const pending = d && !kind ? d.pending_rows || [] : [];   // AC-gap-04：待认可单列，不算卡在人身上
+  const wait = params.get("wait") || "";   // #2036 v10 筛选芯片：feed = 等投料，approve = 待认可（只看后补清单）
+  const rev = d ? (kind === "rev" ? d.rows.filter((r) => REVIEW_FIX.has(r.fix)) : d.rows) : [];
+  const all = wait === "approve" ? [] : wait === "feed" ? rev.filter((r) => FEED_FIX.has(r.fix)) : rev;
+  const pendAll = d?.pending_rows || [];
+  const pending = d && !kind && (!wait || wait === "approve") ? pendAll : [];   // AC-gap-04：待认可单列，不算卡在人身上
+  const cnt = d?.counts || {};
+  const chips = d ? [   // v10 筛选芯片（带数）；counts 缺字段时按本页清单推算，本体变更数待后端 counts.onto
+    ["mine", "与我相关", cnt.mine ?? (mine ? rev.length : rev.filter((r) => r.who === user?.username).length)],
+    ["all", "全部", cnt.all ?? rev.length + pendAll.length],
+    ["person", "卡在人身上", cnt.person ?? rev.length],
+    ["approve", "待认可", cnt.approve ?? pendAll.length],
+    ["onto", "本体变更", cnt.onto ?? 0],
+    ["feed", "等投料", cnt.feed ?? rev.filter((r) => FEED_FIX.has(r.fix)).length],
+  ] : [];
+  const chipOn = { mine, all: !mine && !wait && !kind && params.get("scope") === "all", person: !wait && !kind && !(params.get("scope") === "all"), approve: wait === "approve", onto: kind === "onto", feed: wait === "feed" };
+  const pickChip = (id) => {
+    const next = new URLSearchParams(params);
+    for (const k of ["p", "wait", "kind", "scope"]) next.delete(k);
+    if (id === "all") next.set("scope", "all");
+    else if (id === "approve" || id === "feed") next.set("wait", id);
+    else if (id === "onto") next.set("kind", "onto");
+    setParams(next, { replace: false });
+  };
   const search = params.get("q") || "";
   const rows = focus ? [...all, ...pending].filter((r) => r.id === focus) : gapSearch(all, search);
   const pg = gapPage(rows, params.get("p"));
@@ -541,7 +585,9 @@ export default function KbGaps() {
 
   return (
     <>
-      <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
+      <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐">
+        <RelLink to="/kb/health">健康总览</RelLink>
+      </PageHeader>
       <KbPending page="gaps" />
       {!d ? <Loading error={error} /> : (
         <>
@@ -569,13 +615,11 @@ export default function KbGaps() {
                 <button key={k.id || "human"} type="button" role="tab" aria-selected={kind === k.id}
                   className={`u-btn sm${kind === k.id ? " on" : ""}`} onClick={() => update("kind", k.id, true)}>{k.label}</button>
               ))}
-              {expert && !isKnowledgeAdmin(user) && (
-                <>
-                  <span className="sub ml10">范围</span>
-                  <button type="button" className={`u-btn sm${mine ? " on" : ""}`} aria-pressed={mine} onClick={() => update("scope", "")}>与我相关</button>
-                  <button type="button" className={`u-btn sm${!mine ? " on" : ""}`} aria-pressed={!mine} onClick={() => update("scope", "all")}>全部</button>
-                </>
-              )}
+              <span className="sub ml10">筛选</span>
+              {chips.map(([id, label, n]) => (
+                <button key={id} type="button" className={`u-btn sm${chipOn[id] ? " on" : ""}`} aria-pressed={!!chipOn[id]}
+                  onClick={() => pickChip(id)}>{label} {n}</button>
+              ))}
               {cell && <><span className="u-chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="u-btn sm" onClick={() => update("cell", "")}>清除</button></>}
               {focus > 0 && <><span className="u-chip c-a">只看缺口 #{focus}</span><button type="button" className="u-btn sm" onClick={() => update("gap", "")}>清除</button></>}
             </div>
@@ -596,17 +640,15 @@ export default function KbGaps() {
                   </div>
                 )}
                 <GapRows rows={pg.rows} admin={isKnowledgeAdmin(user)} onDone={() => setN((x) => x + 1)} />
-                {pg.pages > 1 && (
-                  <div className="row g6 mt6" aria-label="分页">
-                    <button type="button" className="u-btn sm" disabled={pg.page <= 1} onClick={() => update("p", String(pg.page - 1), true)}>上一页</button>
-                    <span className="sub">第 {pg.page} / {pg.pages} 页 · 共 {rows.length} 个</span>
-                    <button type="button" className="u-btn sm" disabled={pg.page >= pg.pages} onClick={() => update("p", String(pg.page + 1), true)}>下一页</button>
-                  </div>
-                )}
+                <div className="row g6 mt6" aria-label="分页">
+                  <button type="button" className="u-btn sm" disabled={pg.page <= 1} onClick={() => update("p", String(pg.page - 1), true)}>上一页</button>
+                  <span className="sub">第 {pg.page} / {pg.pages} 页 · 共 {rows.length} 个</span>
+                  <button type="button" className="u-btn sm" disabled={pg.page >= pg.pages} onClick={() => update("p", String(pg.page + 1), true)}>下一页</button>
+                </div>
                 {!focus && pending.length > 0 && (
                   <>
                     <div className="my8"><b>待认可（后补清单，不阻塞）{pending.length} 个</b> <span className="sub">— 已发布、计勉强，不挡写稿；专家认可后转可写，不算卡在人身上</span></div>
-                    <GapRows rows={pending} label="待认可（后补清单，不阻塞）" onDone={() => setN((x) => x + 1)} />
+                    <GapRows rows={pending} pending label="待认可（后补清单，不阻塞）" onDone={() => setN((x) => x + 1)} />
                   </>
                 )}
                 {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理</div>}

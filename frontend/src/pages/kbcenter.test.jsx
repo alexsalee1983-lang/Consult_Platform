@@ -46,7 +46,7 @@ test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口�
 test("A141：知识专家看知识健康只剩健康总览（A191 加回月度计划页签）；旧库存统计、使用与反馈页签跳到知识全景", async () => {
   roles = ["knowledge_expert"];
   const c = await render(<KbHealth />, "/kb/health");
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"])   // A191：月度计划页签接回;
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"])   // A191：月度计划页签接回;
   expect(c.textContent).not.toContain("贡献统计");
 });
 
@@ -131,7 +131,7 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   Object.assign(stub, { kbHealthOverview: ov });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"]);   // A141 后只剩健康总览；A191 月度计划页签接回
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);   // A141 后只剩健康总览；A191 月度计划页签接回
   const big = c.querySelector('[aria-label="可写率"]').textContent;
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
@@ -321,7 +321,7 @@ test("A191 第五节 #9：月度计划作为健康总览页签接回，只给能
   const plan = vi.fn(() => new Promise(() => {}));
   Object.assign(stub, { kbHealthOverview: () => new Promise(() => {}), kbMonthPlan: plan, kbRevisionMonthly: plan });
   const c = await render(<KbHealth />, "/kb/health?tab=plan");
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"]);
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);
   expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("月度计划");
   expect(plan).toHaveBeenCalledTimes(2);
   act(() => root.unmount()); el.remove();

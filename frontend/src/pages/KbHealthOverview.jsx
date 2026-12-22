@@ -77,9 +77,13 @@ function RateRing({ name, rate, color, size }) {
 
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
-  if (pts.length < 2) return null;
+  if (pts.length < 2) {
+    // v10 总览有“30 天趋势”区块：点不够也留区块，写空态（字段由后端补：trend.points[{date, rate}] 至少 2 个）
+    return <div aria-label="30 天走势" className="kb-trend30"><h3 className="h2">30 天趋势</h3><div className="sub">待后端补字段：趋势点不足 2 个</div></div>;
+  }
   return (
     <div aria-label="30 天走势" className="kb-trend30">
+      <h3 className="h2">30 天趋势</h3>
       <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
       <Spark values={pts.map((p) => p.rate)} h={48} tier="card" label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
     </div>
@@ -96,7 +100,7 @@ function DomainRadar({ d }) {
   });
   return (
     <section className="pnl pad" aria-label="各域可写率">
-      <b>各域可写率</b> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
+      <h3 className="h2">各域可写率</h3> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
       <div className="row jcc">
         <Radar items={items} size={CHART_H.main} pad={50} warn={d.trend?.target ?? 70} label={`${row.product} 各域可写率`} />
       </div>
@@ -107,7 +111,7 @@ function DomainRadar({ d }) {
 function ProductBars({ cells }) {
   return (
     <section className="pnl pad" aria-label="逐产品可写率">
-      <b>逐产品可写率</b>
+      <h3 className="h2">逐产品可写率</h3>
       {cells.map((r) => (
         <div key={r.product} className="mt8">
           <div className="sb"><span>{r.product}</span><span className="mono">{r.rate == null ? "—" : `${r.rate}%`}</span></div>
@@ -203,6 +207,17 @@ function CellDrawer({ title, c, onClose, fill }) {
         </div>
       )}
     </Drawer>
+  );
+}
+
+// v10 health 待办卡的动作：认可（缺口待认可）、定义（需求定义）、拍板（待负责人的取舍卡，在我的任务）
+function PageActs({ undefinedCells }) {
+  return (
+    <section className="pnl pad row g8 wrap" aria-label="本页待办动作">
+      <Link className="u-btn sm" to="/kb/gaps?kind=rev">认可</Link><span className="sub">缺口待认可</span>
+      <Link className="u-btn sm" to="/kb/gaps">定义</Link><span className="sub">需求定义 · 未定义 {undefinedCells} 格</span>
+      <Link className="u-btn sm" to="/my-tasks">拍板</Link><span className="sub">待负责人的取舍卡</span>
+    </section>
   );
 }
 
@@ -392,6 +407,7 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
         <Trend trend={d.trend} />
       </section>
+      {fill && <PageActs undefinedCells={undefinedCells} />}
       {fill && gaps && <GapFlow g={gaps} undefinedCells={undefinedCells} />}
       {fill && sideFail.gaps && <LoadFail what="缺口去向" onRetry={() => setRetry((n) => n + 1)} />}
       {!d.cells.length && (
@@ -400,6 +416,7 @@ export default function KbHealthOverview({ fill = false }) {
         </EmptyState>
       )}
       <section className="pnl pad" aria-label="热力图">
+        <h3 className="h2">四态 · 域 × 层</h3>
         <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
