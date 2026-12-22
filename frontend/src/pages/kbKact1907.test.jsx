@@ -44,7 +44,8 @@ const PACKS = [
   { code: "PK-0002", batch: "2026-W51", gaps: 1, urls: 1, status: "rejected", status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z" },
 ];
 const DETAIL = { code: "PK-0002", batch: "2026-W51", gap_ids: [7], urls: ["https://kact.example.gov/x/a.html"], status: "rejected",
-  status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z", returned_at: "2026-12-20T02:00:00Z", redispatched: "" };
+  status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z", returned_at: "2026-12-20T02:00:00Z", redispatched: "",
+  check: { ok: false, reason: "整包拒收：白名单外网址 1 处", categories: [{ key: "offlist", label: "白名单外网址", count: 1 }] } };
 const ALARMS = [{ id: 5, label: "入库数为 0", count: 2, batches: ["abc123"] }, { id: 6, label: "正文率低", count: 1, batches: ["def456"] }];
 function sources() {
   Object.assign(stub, { kbSources: () => Promise.resolve([]), kbReturns: () => Promise.resolve([]),
@@ -87,6 +88,7 @@ test("AC-kact-15 知识运营下发包行点开 → 下发包详情（网址、�
   expect(dlg.querySelector('[aria-label="包内网址"]').textContent).toContain("https://kact.example.gov/x/a.html");
   expect(dlg.textContent).toContain("整包拒收 · 1 处问题");
   expect(dlg.textContent).toContain("ab12cd34");
+  expect(dlg.querySelector('[aria-label="核对命中"]').textContent).toBe("整包拒收：白名单外网址 1 处");   // issue 1983：只给类别与计数
   expect(dlg.textContent).toContain("重新导出下发包");
   expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);   // 只读，没有写操作
   await act(async () => { dlg.querySelector('[aria-label="关闭"]').click(); });

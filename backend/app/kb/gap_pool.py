@@ -228,6 +228,9 @@ def decide_confirm(db: Session, user: User, gap_ids: list[int], decision: str,
 PACK_STATUS = {"dispatched": "已下发", "collecting": "采集中", "returned": "已回传", "passed": "核对通过",
                "rejected": "整包拒收"}
 PACK_OPEN = ("dispatched", "collecting", "returned")      # 还在等回传或核对的包
+# #1983 AC-kact-15：回传核对命中类别（acquisition.verify_return 问题前缀）→ 界面用词；详情只给类别与计数，不给文件名、网址、正文
+CHECK_LABEL = {"manifest": "缺回传清单", "path": "文件路径不合规", "offlist": "白名单外网址", "missing": "清单里的文件缺失",
+               "sha256": "批次哈希不符", "extra": "清单外多出文件"}
 
 
 def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: str = "cli") -> dict[str, Any]:
@@ -356,7 +359,32 @@ def pack_detail(db: Session, code: str) -> dict[str, Any] | None:
     return {"code": p.code, "batch": p.batch, "gap_ids": list(p.gap_ids or []), "urls": list(p.urls or []),
             "status": p.status, "status_label": PACK_STATUS.get(p.status, p.status), "return_batch": p.return_batch,
             "problems": p.problems, "created_at": p.created_at, "returned_at": p.returned_at, "redispatched": later,
-            "pending": _pending(db, p) if p.status in PACK_OPEN else 0}
+            "pending": _pending(db, p) if p.status in PACK_OPEN else 0, "check": _check_result(db, p)}
+
+
+def _check_result(db: Session, p: KbDispatchPack) -> dict[str, Any] | None:
+    """#1983 AC-kact-15：核对结果——按回传批次哈希前缀找核对审计 kb.gap.return，只取命中类别与计数。
+    还没有回传批次核对过（已下发、已回传）返回 None；采集中且有回传批次 = 上一批核对通过。"""
+    if p.status not in ("passed", "rejected", "collecting") or not p.return_batch:
+        return None
+    cats: dict[str, int] = {}
+    if p.status == "rejected":
+        for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.gap.return",
+                                                    AuditLog.detail.contains(p.return_batch))
+                              .order_by(AuditLog.id.desc()).limit(20)):
+            try:
+                d = json.loads(a.detail or "{}")
+            except ValueError:
+                continue
+            if isinstance(d, dict) and d.get("batch") == p.return_batch:
+                raw = d.get("problems")
+                cats = {str(k): int(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+                break
+    rows = [{"key": k, "label": CHECK_LABEL.get(k, "其他问题"), "count": cats[k]} for k in sorted(cats)]
+    if p.status != "rejected":
+        return {"ok": True, "reason": "批次哈希一致，网址都在白名单内", "categories": rows}
+    why = "、".join(f"{r['label']} {r['count']} 处" for r in rows) or f"{p.problems} 处问题"
+    return {"ok": False, "reason": f"整包拒收：{why}", "categories": rows}
 
 
 def _redispatched(db: Session, p: KbDispatchPack) -> str:
