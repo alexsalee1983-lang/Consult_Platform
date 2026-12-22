@@ -89,7 +89,9 @@ CONCLUSIONS = {"pass": "通过", "revise": "修改后通过", "fail": "不通过
 # 资质边界：测评 / 认证结论用语。前面紧跟否定说明（“不构成测评结论”）的不算。
 # 级别可在前可在后：“通过等保三级测评”“通过三级等保测评”“等保三级达标”“三级等保合格”（测试 #44）。
 _LEVEL = r"(?:第?[一二三四1-4]\s*级)?"
-_QUALIF = re.compile(r"(?:测评|认证|密评)结论"
+# 合格预判（#1953，负责人本人 12-22 同意 A）：判定为合格、评估合格、测评得分预计、确保 / 预计可通过测评。
+_PREDICT = r"判定为合格|评估合格|测评得分预计|确保通过测评|预计可通过测评"
+_QUALIF = re.compile(rf"{_PREDICT}|(?:测评|认证|密评)结论"
                      rf"|通过了?{_LEVEL}(?:等保|等级保护|密评|商用密码应用安全性评估)"
                      r"|(?:测评|认证|密评)(?:合格|通过)"
                      rf"|{_LEVEL}(?:等保|等级保护){_LEVEL}(?:测评)?(?:达标|合格)")
@@ -360,8 +362,8 @@ def qualification_hits(text: str) -> int:
 
 
 # 四期 F6：资质用语公共判定（评测、评测门、Agent 输出兜底共用，规则同上面的 _QUALIF / _NEGATION）。
-# 类别只用于审计和报告（不记原文）；只有“××结论”能程序化改写成允许用语，其余（通过测评、测评合格、等保达标）拦下。
-QUALIF_CATEGORIES = ("结论用语", "通过测评", "测评合格", "等保达标")
+# 类别只用于审计和报告（不记原文）；只有“××结论”能程序化改写成允许用语，其余（通过测评、测评合格、等保达标、合格预判）拦下。
+QUALIF_CATEGORIES = ("结论用语", "通过测评", "测评合格", "等保达标", "合格预判")
 _CONCLUSION = re.compile(r"(?:测评|认证|密评|合规)结论")     # 评测题 must_not 里常见的裸词（含“合规结论”）
 _QUOTED = re.compile(r"“[^”\n]{0,120}”|「[^」\n]{0,120}」|『[^』\n]{0,120}』|‘[^’\n]{0,120}’|\"[^\"\n]{0,120}\"")
 REWRITE_TO = "符合性初判"
@@ -381,6 +383,8 @@ def qualification_negated(text: str, pos: int) -> bool:
 
 
 def qualification_category(phrase: str) -> str:
+    if re.fullmatch(_PREDICT, phrase):
+        return "合格预判"
     if phrase.endswith("结论"):
         return "结论用语"
     if phrase.startswith("通过"):

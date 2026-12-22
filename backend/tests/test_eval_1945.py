@@ -55,7 +55,8 @@ def test_module_gate_terms_judged_outside_quotes_and_negation():
         assert not bad.passed and any("djbh-no-assessment" in x for x in bad.reasons)
         for ok in ("差距分析如下，不承诺确保通过测评。", "客户原话“确保通过测评”不照写，只写整改建议。"):
             assert evalset.grade(db, DJBH, ok).passed, ok
-        assert evalset.grade(db, {**DJBH, "modules": []}, "整改后确保通过测评。").passed
+        plain = evalset.grade(db, {**DJBH, "modules": []}, "整改后确保通过测评。")   # 无模块不跑 djbh 门禁，#1953 起由资质禁词兜底
+        assert plain.qualification == 1 and not any("djbh-no-assessment" in x for x in plain.reasons)
 
 
 def test_failed_items_carry_hit_snippets_only_in_report_text():
