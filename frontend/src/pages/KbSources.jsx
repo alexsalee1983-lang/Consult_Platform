@@ -218,7 +218,8 @@ function CollectActions({ onImported }) {
 }
 
 // 六期 #1815（总成 6.5、F.10 AC-gap-03）：下发包表按包号逐行列出；?pack= 直达该下发包那一行（缺口与补齐“去补”带来）
-const PACK_CHIP = { dispatched: "c-a", passed: "c-g", rejected: "c-r" };
+// #1977 五态（总成 6.5）：已下发 / 采集中 / 已回传 / 核对通过 / 整包拒收，由回传与核对自动推进，界面只读
+const PACK_CHIP = { dispatched: "c-a", collecting: "c-c", returned: "c-n", passed: "c-g", rejected: "c-r" };
 function PacksPanel({ ver }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
@@ -269,6 +270,7 @@ export function PackDetail({ code, onClose }) {
               <tr><th>下发</th><td className="mono">{d.batch} · {fmt(d.created_at)} · {d.urls.length} 个网址 · 缺口 {d.gap_ids.length} 个</td></tr>
               <tr><th>核对结果</th><td><span className={`u-chip ${PACK_CHIP[d.status] || ""}`}>{d.status_label}{d.status === "rejected" && d.problems ? ` · ${d.problems} 处问题` : ""}</span>
                 {d.return_batch && <span className="sub mono"> 回传批次 {d.return_batch}{d.returned_at ? ` · ${fmt(d.returned_at)}` : ""}</span>}</td></tr>
+              {d.pending > 0 && <tr><th>在采</th><td>{d.status === "returned" ? "回传批次核对中" : "已回传部分网址"}，还在采 {d.pending} 个缺口</td></tr>}
               {d.redispatched && <tr><th>处理</th><td>已重新下发为 <span className="mono">{d.redispatched}</span></td></tr>}
             </tbody>
           </table>
