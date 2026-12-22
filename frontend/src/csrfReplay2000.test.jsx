@@ -39,12 +39,12 @@ test("send()：修改类请求同样刷新令牌重放一次", async () => {
 
 test("仍失败或换了账号：不重放，提示登录状态已变化", async () => {
   setCsrfToken("old", "u1");
-  let calls = server({ user: "u2", token: "new" });   // 别的标签页登录了另一个账号
+  const calls = server({ user: "u2", token: "new" });   // 别的标签页登录了另一个账号
   await expect(sendMessage(7, "你好", () => {})).rejects.toThrow("登录状态已变化，请刷新页面后重试");
   expect(calls.filter((c) => c.url.includes("/messages"))).toHaveLength(1);
   vi.unstubAllGlobals();
   setCsrfToken("same", "u1");
-  calls = server({ user: "u1", token: "same" });
+  server({ user: "u1", token: "same" });
   vi.mocked(fetch).mockImplementation(async (url) => (url === "/api/auth/me" ? json(200, { username: "u1", csrf_token: "same" }) : CSRF403()));
   await expect(sendMessage(7, "你好", () => {})).rejects.toThrow("登录状态已变化");
 });
