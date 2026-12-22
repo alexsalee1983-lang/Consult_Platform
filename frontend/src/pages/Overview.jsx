@@ -346,10 +346,10 @@ export default function Overview({ code, focus }) {
         <section className="pnl pad" aria-label="团队">
           <div className="row g8"><h3 className="h2">团队</h3><span className="sub">只读摘要</span><span className="f1" /><RelLink to={`${base}/settings?tab=team`}>维护</RelLink></div>
           {members?.length > 0 ? (
-            <div className="tbl-wrap mt6">
+            <div className="mt6"><div className="tbl-wrap">
               <table className="tbl"><tbody>{members.map((m) => (
                 <tr key={m.username}><td>{m.display_name || m.username}</td><td className="sub">{m.project_role === "manager" ? "项目经理" : "顾问"}</td></tr>))}</tbody></table>
-            </div>
+            </div></div>
           ) : members && <div className="sub mt6">还没有项目成员</div>}
         </section>
       </div>{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
