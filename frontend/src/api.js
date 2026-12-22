@@ -863,7 +863,9 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   // #1403：同页共用一次请求；{ brief: true } 只要条目与计数（不带卡内明细），左栏、抽屉、驾驶舱、返回条用
-  myTasks: (o) => (o?.brief ? briefMyTasks() : request("/api/my-tasks")),
+  // issue 1999：我的任务页分页取（brief + offset/limit，计数照旧按全部）
+  myTasks: (o) => (o?.limit ? request(`/api/my-tasks?brief=true&offset=${o.offset || 0}&limit=${o.limit}`)
+    : o?.brief ? briefMyTasks() : request("/api/my-tasks")),
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   notifications: () => request("/api/notifications"),            // 六期 A198 通知中心：推送给本人的卡与未读数
   readNotifications: (keys) => request("/api/notifications/read", { method: "POST", body: JSON.stringify(keys ? { keys } : {}) }),

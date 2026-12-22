@@ -50,7 +50,7 @@ test("点卡打开抽屉，列出例外类别、条目和批次，条目链到�
   const c = await render();
   expect(c.textContent).toContain("入库例外 3 项待处理");
   expect(c.querySelector('dialog[aria-label="入库例外"]')).toBeNull();
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await act(async () => { c.querySelector('button.tk[title="去查看"]').click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="入库例外"]');
   expect(dlg.textContent).toContain("核验失败");
@@ -66,7 +66,7 @@ test("读取失败在抽屉里报错", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   stub.kbIngestExceptions = () => Promise.reject(new Error("网络中断"));
   const c = await render();
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await act(async () => { c.querySelector('button.tk[title="去查看"]').click(); });
   await tick();
   expect(c.querySelector('dialog[aria-label="入库例外"]').textContent).toContain("网络中断");
 });
@@ -77,7 +77,7 @@ test("入库出错的批次显示说明，可重新提交（issue 1860）", asyn
   const sent = [];
   stub.kbIngestRetry = (b) => { sent.push(b); return Promise.resolve({ job_id: 1 }); };
   const c = await render();
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await act(async () => { c.querySelector('button.tk[title="去查看"]').click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="入库例外"]');
   expect(dlg.textContent).toContain("409：条目已被投毒事件 #7 冻结");
@@ -94,7 +94,7 @@ test("AC-kact-16：逐条补来源 / 撤回 / 放行，处理后该行显示结�
   const sent = [];
   stub.kbIngestResolve = (id, body) => { sent.push([id, body]); return Promise.resolve({ status: "published" }); };
   const c = await render();
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await act(async () => { c.querySelector('button.tk[title="去查看"]').click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="入库例外"]');
   const row = (doc) => [...dlg.querySelectorAll("tr")].find((tr) => tr.textContent.includes(doc));

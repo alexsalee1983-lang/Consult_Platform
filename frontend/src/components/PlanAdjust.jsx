@@ -4,12 +4,12 @@
 // 没超合同只改当前计划；超合同自动登记变更并出客户确认文本。已改期会议出新版通知文本，平台只出文本、不发送。
 // 深链：?adjust=1&from=YYYY-MM-DD&reason=client&days=N（日程页拖出段窗口、会议改期、回收顺延时带起点跳来）。
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail } from "./common.jsx";
 
 export const STEPS = ["选原因与起点", "两个方案", "看影响", "确认"];
-const W = 600, ROW = 22, LEFT = 64;
+const W = 600, ROW = 22, LEFT = 96;
 
 const day = (s) => Date.parse(`${s}T00:00:00Z`) / 86400000;
 const md = (s) => (s ? s.slice(5) : "—");
@@ -34,26 +34,72 @@ export function laneScale(base, cur) {
   return (s) => LEFT + (day(s) - lo) * k;
 }
 
+// issue 2002（60-v10 drawSwim）：段状态着色（待客户空心框）；mine/client 段默认展开、其余收起；点段标签 ▾/▸ 切换，只存组件状态不记忆。
+export const LANE_STATE = { done: "已完成", mine: "待你处理", draft: "起草中", client: "待客户", wait: "等前置" };
+export const autoOpen = (st) => st === "mine" || st === "client";
+// 泳道行：段行后跟展开的子工序行；open 是用户点过的覆盖（段 key → 是否展开）
+export function laneRows(d, open = {}) {
+  const rows = [];
+  d.baseline.forEach((b) => {
+    const c = d.current.find((s) => s.key === b.key) || b;
+    const subs = c.subs || b.subs || [];
+    const st = c.state || b.state || "";
+    const on = subs.length > 0 && (b.key in open ? open[b.key] : autoOpen(st));
+    rows.push({ seg: b, c, st, subs, on });
+    if (on) subs.forEach((x, i) => rows.push({ sub: x, parent: c, i, key: `${b.key}:${i}` }));
+  });
+  return rows;
+}
+const SUB = 18;
+
 function Lanes({ d }) {
+  const [open, setOpen] = useState({});
+  const nav = useNavigate();
   if (!d.baseline.length) return <div className="sub">主计划还没有带日期的里程碑，先在交付设置里排好计划</div>;
   const x = laneScale(d.baseline, d.current);
   const unit = x("1970-01-02") - x("1970-01-01");             // 一天的宽度：段尾画到当天结束
-  const h = d.baseline.length * ROW + 8;
+  const rows = laneRows(d, open);
+  let y = 4;
+  const ys = rows.map((r) => { const v = y; y += r.seg ? ROW : SUB; return v; });
+  const h = y + 18;
   const tx = x(d.today);
+  const wd = (a, b) => Math.max(x(b) + unit - x(a), 2);
+  const flip = (k, cur) => setOpen((o) => ({ ...o, [k]: !cur }));
   return (
     <svg className="lanes" viewBox={`0 0 ${W} ${h}`} role="img" aria-label="进度泳道">
-      {d.baseline.map((b, i) => {
-        const c = d.current.find((s) => s.key === b.key) || b;
-        const y = 4 + i * ROW;
+      {rows.map((r, k) => {
+        const yy = ys[k];
+        if (r.sub) {
+          const s = r.sub, a = s.start || r.parent.start, e = s.end || r.parent.end;
+          const go = () => s.to && nav(s.to);
+          return (
+            <g key={r.key} data-sub={r.key} data-st={s.state} role="link" tabIndex={0} aria-label={`${s.name}${LANE_STATE[s.state] ? ` · ${LANE_STATE[s.state]}` : ""}`}
+              data-to={s.to} className="ptr" onClick={go} onKeyDown={(ev) => { if (ev.key === "Enter") go(); }}>
+              <text className="lane-tx lane-subtx" x="16" y={yy + 12}>{s.name}</text>
+              <rect className={`lane-cur lane-sub ls-${s.state}`} x={x(a)} y={yy + 4} width={wd(a, e)} height="9" rx="2" />
+            </g>
+          );
+        }
+        const { seg: b, c, st, subs, on } = r;
         return (
-          <g key={b.key} data-seg={b.key}>
-            <text className="lane-tx" x="4" y={y + 14}>{b.name}</text>
-            <rect className="lane-cur" data-cur x={x(c.start)} y={y + 4} width={Math.max(x(c.end) + unit - x(c.start), 2)} height="12" rx="2" />
-            <rect className="lane-base" data-base x={x(b.start)} y={y + 2} width={Math.max(x(b.end) + unit - x(b.start), 2)} height="16" rx="2" />
+          <g key={b.key} data-seg={b.key} data-st={st || undefined} data-open={subs.length ? String(on) : undefined}>
+            {subs.length > 0
+              ? <text className="lane-tx ptr" x="4" y={yy + 14} role="button" tabIndex={0} aria-expanded={on} aria-label={`${b.name}（${on ? "收起" : "展开"}子工序）`}
+                onClick={() => flip(b.key, on)} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip(b.key, on); } }}>{on ? "▾ " : "▸ "}{b.name}</text>
+              : <text className="lane-tx" x="4" y={yy + 14}>{b.name}</text>}
+            <rect className={`lane-cur${st ? ` ls-${st}` : ""}`} data-cur x={x(c.start)} y={yy + 4} width={wd(c.start, c.end)} height="12" rx="2">
+              {LANE_STATE[st] && <title>{LANE_STATE[st]}</title>}
+            </rect>
+            <rect className="lane-base" data-base x={x(b.start)} y={yy + 2} width={wd(b.start, b.end)} height="16" rx="2" />
           </g>
         );
       })}
-      {tx >= LEFT && tx <= W && <line className="lane-today" x1={tx} x2={tx} y1="0" y2={h} />}
+      {tx >= LEFT && tx <= W && (
+        <g data-today>
+          <line className="lane-today" x1={tx} x2={tx} y1="0" y2={h - 14} />
+          <text className="lane-tx lane-todaytx" x={tx} y={h - 3} textAnchor="middle">今天 {md(d.today)}</text>
+        </g>
+      )}
     </svg>
   );
 }
@@ -180,7 +226,7 @@ export default function PlanAdjust({ code }) {
   return (
     <section className="pnl pad mt8" aria-label="进度泳道">
       <div className="row g8"><b>进度泳道</b>
-        {d && <span className="sub">计划 v{d.version} · 实条为当前计划，虚框为基线</span>}
+        {d && <span className="sub">计划 v{d.version} · 实条为当前计划，虚框为基线 · 有要你做的段自动展开，其余收起；收起不记忆</span>}
         <span className="f1" />
         {d?.baseline.length > 0 && <button className="u-btn sm" onClick={() => go({})}>调整计划</button>}
       </div>
@@ -192,6 +238,7 @@ export default function PlanAdjust({ code }) {
         </div>
       )}
       {d && <div className="mt6"><Lanes d={d} /></div>}
+      {d?.chartnote && <div className="chartnote" aria-label="泳道结论"><b>结论：</b>{d.chartnote}</div>}
       {d && open && d.baseline.length > 0 && <Wizard key={sp.toString()} code={code} d={d} init={init} onClose={close} onDone={load} />}
     </section>
   );

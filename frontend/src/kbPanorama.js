@@ -53,3 +53,23 @@ export function domainChapters(overview, dkey) {
   const sum = (k) => rows.reduce((s, c) => s + (c[k] || 0), 0);
   return { writable: sum("writable"), weak: sum("weak"), blocked: sum("blocked") };
 }
+
+// #2004（60-v10 kpano 热力图结论句）：四层合计最厚 / 最薄，样例层为 0 的域；只说数量，不说能不能写
+export function panoConclusion(domains, layers) {
+  const four = (layers || []).filter((l) => l !== "行业参考");
+  if (!domains?.length || !four.length) return "";
+  const sum = four.map((l) => [l, domains.reduce((s, d) => s + (d.cells?.[l] || 0), 0)]);
+  if (!sum.some(([, n]) => n)) return "";
+  const sorted = [...sum].sort((a, b) => b[1] - a[1]);
+  const thin = sorted.slice(-2).map(([l]) => `${l}层`).join("与");
+  const last = four.at(-1);
+  const zero = domains.filter((d) => !(d.cells?.[last] || 0)).map((d) => d.name);
+  return `${sorted[0][0]}层最厚（${sorted[0][1]} 条），${thin}偏薄`
+    + (zero.length ? `；${zero.slice(0, 3).join("、")}${zero.length > 3 ? ` 等 ${zero.length} 个域` : ""}${last}层为 0` : "")
+    + "。点域名进域详情。";
+}
+
+// #2004（60-v10 kdom 缺口表）：缺口板里属于本域的未补缺口（cell 形如 产品:域）
+export function domainGaps(rows, dkey) {
+  return (rows || []).filter((r) => typeof r.cell === "string" && r.cell.split(":")[1] === dkey);
+}

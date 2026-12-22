@@ -50,7 +50,7 @@ test("专家：点卡打开抽屉看提纲，贴转写稿上传后重算收卡",
   const sent = [];
   stub.interviewTranscript = (id, text) => { sent.push([id, text]); tasks = []; return Promise.resolve({}); };
   const c = await render();
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "上传转写稿").click(); });
+  await act(async () => { c.querySelector('button.tk[title="上传转写稿"]').click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="萃取访谈"]');
   expect(dlg.textContent).toContain("公司通常怎么做");

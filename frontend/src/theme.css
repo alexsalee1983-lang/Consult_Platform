@@ -766,7 +766,25 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .todo .tier .min { margin-left: auto; font-weight: var(--fw-r); letter-spacing: 0; }
 .u-seg > button svg { width: 13px; height: 13px; }
 .u-seg > button em { font-style: normal; color: var(--tx3); }
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--sp-3); align-items: start; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+/* issue 1999（60-v10 data-page="tasks"）：问候与筛选行跨整行；任务卡紧凑单行、整卡可点，悬停上浮 */
+@media (max-width: 1366px) { .home-grid { grid-template-columns: minmax(0, 1fr) 260px; } }
+.home-grid > .greet, .home-grid > .qa { grid-column: 1 / -1; }
+.qa { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.qa .more { margin-left: auto; font-size: var(--fs-6); color: var(--tx3); }
+.rail5 { gap: 18px; }
+.tk-lst > li { padding: 0; border: 0; }
+.tk { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: var(--sp-3); align-items: center; width: 100%; padding: 9px 10px; border-radius: var(--r-2); border: 1px solid transparent; background: transparent; color: var(--tx); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .2s, background .2s, border-color .2s; }
+.tk:hover, .tk:focus-visible { transform: translateY(-2px); background: var(--s2); border-color: var(--ln2); box-shadow: 0 8px 20px var(--shadow); }
+.tk.off { cursor: default; } .tk.off:hover { transform: none; box-shadow: none; }
+.tk .ico { width: 30px; height: 30px; border-radius: var(--r-1); background: var(--s2); border: 1px solid var(--ln); display: grid; place-items: center; color: var(--tx2); }
+.tk .mw0 { display: flex; flex-direction: column; min-width: 0; }
+.tk .tt { font-size: var(--fs-5); font-weight: var(--fw-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: var(--sp-2); }
+.tk .tt .u-chip { height: 18px; font-size: var(--fs-6); }
+.tk .mt2 { font-size: var(--fs-6); color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk .due { font-size: var(--fs-6); color: var(--tx3); white-space: nowrap; }
+.tk .due.r { color: var(--crim); }
+.tk .arr { color: var(--tx3); display: grid; }
 @media (max-width: 960px) { .home-grid { grid-template-columns: 1fr; } }
 .mtg { display: grid; grid-template-columns: 46px 1fr; gap: 10px; align-items: center; }
 .mtg-d { text-align: center; border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 3px 0; line-height: 1.15; }
@@ -778,7 +796,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .cf-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; color: var(--tx); text-decoration: none; padding: var(--sp-1) 0; }
 .cf-row:hover .sub { color: var(--tx2); }
 .lst > li[data-task] { transition: background var(--dur), border-color var(--dur); }
-@media (prefers-reduced-motion: reduce) { .greet, .breath, .tierbox .wk-arc, .lst > li[data-task] { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .greet, .breath, .tierbox .wk-arc, .lst > li[data-task], .tk { animation: none !important; transition: none !important; } }
 
 /* 六期 A181：全平台风格统一的公共组件（设计稿 55-v3 D 页签），已全站替换旧按钮、标签、页签类并删除其定义（issue 1406），只改样式。
    颜色沿用既有 .c-* 语义类，与 .u-chip 组合（紫仍只表示严格保护）；选中态一律亮白（--tx），琥珀只表示“要你动手”，一屏最多一个 .u-btn.pri。 */
@@ -943,6 +961,14 @@ svg.lanes { display: block; width: 100%; height: auto; }
 .lane-base { fill: none; stroke: var(--tx3); stroke-dasharray: 4 3; }
 .lane-today { stroke: var(--amber); stroke-width: 1.5; }
 .lane-tx { fill: var(--tx2); font-size: var(--fs-6); }
+/* issue 2002（60-v10 drawSwim）：泳道段按状态着色，待客户空心框；子工序行细条、可点 */
+.lane-cur.ls-done { fill: var(--ok); }
+.lane-cur.ls-mine { fill: var(--amber); }
+.lane-cur.ls-draft { fill: var(--cyan); }
+.lane-cur.ls-wait { fill: var(--tx3); fill-opacity: .35; }
+.lane-cur.ls-client { fill: none; stroke: var(--cyan); stroke-width: 1.5; }
+.lane-subtx { fill: var(--tx3); }
+.lane-todaytx { fill: var(--amber); }
 /* issue 1528（A229）：工作台外壳——三栏 目录 / 编辑区 / 审阅；来源色带青 = 上游，需更新琥珀 = 要你动手 */
 .wb-body { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px; gap: var(--sp-3); align-items: start; margin-top: var(--sp-2); }
 .wb-p { padding: var(--sp-1) var(--sp-2); border-left: 3px solid transparent; line-height: 1.8; }

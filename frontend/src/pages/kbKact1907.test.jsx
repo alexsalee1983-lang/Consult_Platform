@@ -61,7 +61,7 @@ test("AC-kact-06 我的任务“下发包整包拒收”卡点进来到 #kopsk �
     kinds: { kb_pack: { name: "下发包整包拒收", count: 1 } }, quota: 10, pending: 1, minutes: 5, auto_done: 0, member_projects: 0, week: null });
   const c = await render("/my-tasks");
   expect(c.textContent).toContain("下发包 PK-0002 整包拒收");
-  const go = [...c.querySelectorAll("a, button")].find((b) => b.textContent === "看包");
+  const go = c.querySelector('a.tk[title="看包"]');
   await act(async () => { go.click(); });
   await tick();
   expect(where()).toBe("/kb/sources?pack=PK-0002");

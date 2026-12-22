@@ -72,7 +72,7 @@ export function findFocus(tasks, focus) {
 // 从“去处理”出去时记下是哪张卡；办完（这张卡从清单里消失）自动回我的任务。只存在本标签页的会话存储里，不含正文
 const BACK = "cp.taskBack";
 export function startTask(t, store = globalThis.sessionStorage) {
-  try { store?.setItem(BACK, JSON.stringify({ key: taskKey(t), kind: t.kind, ref_id: t.ref_id })); } catch { /* 存不了就不回 */ }
+  try { store?.setItem(BACK, JSON.stringify({ key: taskKey(t), kind: t.kind, ref_id: t.ref_id, returnable: !!t.returnable })); } catch { /* 存不了就不回 */ }
 }
 export function taskBack(store = globalThis.sessionStorage) {
   try { return JSON.parse(store?.getItem(BACK) || "null"); } catch { return null; }
@@ -108,22 +108,21 @@ export function layerCount(tasks) {
   return out;
 }
 
-// 本周完成环：现有接口不给“本人本周已办完”计数（不加后端），前端按周记下本周在本页出现过的卡键，
-// 现已不在清单里的算办完。只存卡键（类别:引用号），不存标题正文；换周清零。
-export function weekTally(prev, tasks, key) {
-  const now = filterTasks(tasks).map((t) => `${t.kind}:${t.ref_id}`);
-  const seen = prev?.week === key ? [...prev.seen] : [];
-  for (const k of now) if (!seen.includes(k)) seen.push(k);
-  const kept = seen.slice(-500);
-  const open = new Set(now);
-  return { week: key, seen: kept, done: kept.filter((k) => !open.has(k)).length, total: kept.length };
-}
-const TALLY = "cp.weekTally";
-export function loadTally(store = globalThis.localStorage) {
-  try { return JSON.parse(store?.getItem(TALLY) || "null"); } catch { return null; }
-}
-export function saveTally(t, store = globalThis.localStorage) {
-  try { store?.setItem(TALLY, JSON.stringify({ week: t.week, seen: t.seen })); } catch { /* 存不了就只显示本次 */ }
+// issue 1999（60-v10 我的任务）：计数一律取后端全量（分页后本地只有一页）。后端分页计数（issue 1998）给
+// counts.today / week / later / overdue / done_this_week；未上线时 today / week / later 退回 layers 计数，
+// 逾期退回已载入卡，本周已完成没有真数时为 null（界面不显示，不在本地猜）。
+export function pageCounts(d, tasks = d?.tasks || []) {
+  const c = d?.counts || {};
+  const lay = (k) => d?.layers?.[k]?.count;
+  const pick = (...xs) => xs.find((x) => typeof x === "number");
+  const local = layerCount(tasks);
+  const done = pick(c.done_this_week, d?.done_this_week);
+  return {
+    today: pick(c.today, lay("today"), local.today), week: pick(c.week, lay("week"), local.week),
+    later: pick(c.later, lay("wait"), local.wait),
+    overdue: pick(c.overdue, d?.overdue_count, filterTasks(tasks).filter((t) => t.overdue).length),
+    done: done ?? null,
+  };
 }
 
 // 按项目的待我确认：签署与确认类、带项目代号的卡，按项目归并；标题去重，最多列 3 个

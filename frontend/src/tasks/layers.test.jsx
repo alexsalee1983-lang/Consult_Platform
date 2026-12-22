@@ -47,21 +47,22 @@ test("三层按急缓、层内按四类顺序排（57-v3：同一个“待办”
   const todo = c.querySelector('section.pnl[aria-label="待办"]');
   expect(c.querySelectorAll("section[data-layer]")).toHaveLength(0);
   const layers = [...todo.querySelectorAll("[data-layer]")];
-  expect(layers.map((s) => s.querySelector(".tier").textContent)).toEqual([expect.stringContaining("今天必须"),
-    expect.stringContaining("本周"), expect.stringContaining("可以等")]);
+  // issue 1999（60-v10）：层名“今天 / 本周”，“以后再说”没有卡时不出
+  expect(layers.map((s) => s.querySelector(".tier").textContent)).toEqual([expect.stringContaining("今天"), expect.stringContaining("本周")]);
   expect(layers[0].textContent.indexOf("D4 现状评估报告")).toBeLessThan(layers[0].textContent.indexOf("投毒事件"));
   expect(layers[0].textContent).toContain("投毒事件");
-  expect(layers[2].textContent).toContain("这一层没有待办");
+  expect(todo.querySelector('[data-layer="wait"]')).toBeNull();
 });
 
-test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识卡固定 5 项、排序值在 title", async () => {
+test("卡片带项目 / 知识标签，点“知识”只看知识卡；紧凑单行不列卡内 5 项（进处理页看），排序值在 title", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   const c = await render();
   const cards = () => [...c.querySelectorAll('li[aria-label="任务卡"]')];
   expect(cards()).toHaveLength(3);
   expect(cards()[0].textContent).toContain("项目");
   const kb = cards().find((li) => li.textContent.includes("告警分级"));
-  expect([...kb.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["做什么", "为什么", "初稿", "预计耗时", "截止"]);
+  expect(kb.querySelectorAll("dt")).toHaveLength(0);
+  expect(kb.querySelector(".tk .tt").textContent).toContain("知识");
   expect(kb.querySelector('[title^="排序值 24"]')).not.toBeNull();   // 六期 F2：排序值收进 title，不在卡面
   const seg = c.querySelector('[role=group][aria-label="项目 / 知识"]');
   await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识")).click());

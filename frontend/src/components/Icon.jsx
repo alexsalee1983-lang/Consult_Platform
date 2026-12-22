@@ -32,6 +32,7 @@ export const ICONS = {
   approve: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,                         // 审批认可
   exc: <><path d="M12 4 21 19.5H3z" /><path d="M12 10v4.2M12 17v.1" /></>,                                                     // 例外与处置
   fill: <><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" /><path d="M14 3.5v5h5M12 11.5v5M9.5 14h5" /></>, // 补资料
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,                                                                                  // 任务卡进处理页（issue 1999）
 };
 
 const FALLBACK = <circle cx="12" cy="12" r="4" />;   // 未知图标名：画一个小圆点，不留空白
