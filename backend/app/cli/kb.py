@@ -990,7 +990,7 @@ def kb_source_publish(args: argparse.Namespace) -> int:
     if dry:                                                    # issue 1986：回扫先出按原因的计数
         n = {k: sum(getattr(d, k) for d in r.docs) for k in ("published", "agent", "manual", "recollect", "unchanged")}
         print(f"dry-run（未改库）：自动发布 {n['published']}，交 Agent 补全 {n['agent']}，转人工 {n['manual']}，"
-              f"退回重采 {n['recollect']}，无变化 {n['unchanged']}")
+              f"退回重采 {n['recollect']}，无变化 {n['unchanged']}，疑似改标题整份跳过 {r.routes().get('renamed', 0)} 份")
         reasons: dict[str, int] = {}
         for d in r.docs:
             if d.manual:

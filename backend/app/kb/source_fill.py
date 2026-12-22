@@ -79,9 +79,12 @@ def _doc(data: dict) -> sources.Doc:
     return d
 
 
+def payload(operator: str, d: sources.Doc, path: Path, failed: list[str], batch: str = "") -> dict:
+    return {"doc": _doc_json(d), "path": str(path), "operator": operator, "failed": failed, "batch": batch}
+
+
 def enqueue(db: Session, operator: str, d: sources.Doc, path: Path, failed: list[str], batch: str = "") -> int | None:
-    return jobs.enqueue(db, JOB, {"doc": _doc_json(d), "path": str(path), "operator": operator, "failed": failed,
-                                  "batch": batch}, created_by=operator, max_attempts=3)
+    return jobs.enqueue(db, JOB, payload(operator, d, path, failed, batch), created_by=operator, max_attempts=3)
 
 
 def prior(db: Session, d: sources.Doc) -> sources.Doc:
@@ -130,8 +133,29 @@ def date_forms(x: date) -> list[str]:
             f"{y}/{m}/{d}", f"{cy}年{_cn(m)}月{_cn(d)}日", f"{cy.replace('〇', '零')}年{_cn(m)}月{_cn(d)}日"]
 
 
+_CODE_STD = re.compile(r"[A-Za-z].*\d+[-—–:]\d{4}$")
+
+
+def plausible_code(value: str) -> bool:
+    """文号形态（PR 1989 初审）：去空白后至少 5 个字、含数字，且以“号”结尾（发文字号、令号）或是带年份的标准号。"""
+    n = _norm(value)
+    return (len(n) >= 5 and bool(re.search(r"[\d〇一二三四五六七八九十]", n))
+            and (n.endswith("号") or bool(_CODE_STD.search(n))))
+
+
 def in_text(value: str, text: str) -> bool:
-    return bool(value.strip()) and _norm(value) in _norm(text)
+    """去空白、统一括号后逐字出现在原文里，且两头不与原文的数字或字母连着（“-201”不算命中“-2019”）。"""
+    v, t = _norm(value), _norm(text)
+    if not v:
+        return False
+    i = t.find(v)
+    while i >= 0:
+        before, after = t[i - 1:i], t[i + len(v):i + len(v) + 1]
+        if not (before.isascii() and before.isalnum() and v[0].isascii() and v[0].isalnum()) and not (
+                after.isascii() and after.isalnum() and v[-1].isascii() and v[-1].isalnum()):
+            return True
+        i = t.find(v, i + 1)
+    return False
 
 
 def date_in_text(x: date, text: str) -> bool:
@@ -177,7 +201,7 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
         stuck.append("agent")
     code = str(reply.get("code") or "").strip()[:100]
     if "code" in failed:
-        if in_text(code, text):
+        if plausible_code(code) and in_text(code, text):
             filled["code"] = code
         else:
             stuck.append("code")
@@ -213,8 +237,9 @@ def _versions(db: Session, entries: list[sources.Entry]) -> list[tuple[sources.E
     return out
 
 
-def run(db: Session, payload: dict) -> dict:
-    """一份原件的 Agent 补全与程序复核；返回计数（published / manual / sampled / skipped）。"""
+def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: list[int] | None = None) -> dict:
+    """一份原件的 Agent 补全与程序复核；返回计数（published / manual / sampled / skipped）。
+    ids / sample_ids：入库流水线（batch）同步调用时收集本份发布、抽中的版本，随本批一起评测、退化整批撤回、评测过了再排抽检。"""
     d, failed = _doc(payload["doc"]), [k for k in payload.get("failed", []) if k in sources.VERIFY_RULES]
     counts = {"published": 0, "manual": 0, "sampled": 0, "skipped": 0}
     path = Path(payload["path"])
@@ -293,7 +318,11 @@ def run(db: Session, payload: dict) -> dict:
             if secrets.SystemRandom().random() < rate:
                 v.sample_state = "pending"
                 counts["sampled"] += 1
+                if sample_ids is not None:
+                    sample_ids.append(v.id)
             db.commit()
+            if ids is not None:
+                ids.append(v.id)
             if candidate.enabled() and not payload.get("batch"):
                 candidate.stage(db, v, REVIEWER)
             else:

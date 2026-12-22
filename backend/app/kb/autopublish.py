@@ -315,6 +315,8 @@ def _recollect(db: Session, entries: list) -> int:
         r.decision, r.comment, v.status = "reject", RECOLLECT_REASON, "rejected"
         n += 1
     db.commit()
+    if n:
+        audit.record(db, actor=PLATFORM, action="kb.recollect", result="allowed", rule="sha256", rejected=n)
     return n
 
 
@@ -348,12 +350,15 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
     agent_off = source_fill.available(db)
     published: list[KbVersion] = []
     partial: list[KbVersion] = []          # 有条款被退回的那几份里自动发布的，抽检比例更高
+    fill_ids: list[int] = []               # 入库流水线里 Agent 补全后发布的（issue 1986）
+    fill_samples: list[int] = []
     for d in docs:
         out = DocOutcome(file=d.file, title=d.title)
         report.docs.append(out)
         f = src_dir / d.file
         if not f.is_file():
-            out.message, out.failed = "文件不存在", ["complete"]
+            out.message, out.failed, out.route = "文件不存在", ["complete"], "manual"
+            out.manual = int(dry_run)          # dry-run 回扫按份计入转人工（切不了条，没有条数）
             continue
         data = f.read_bytes()
         d = source_fill.prior(db, d)                 # 同一原件上次 Agent 补全并核过的元数据（issue 1986）
@@ -361,6 +366,7 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
             entries, rejected, out.message = sources.split_doc(d, data)
         except parse.ParseError as e:
             out.message, out.failed, out.route = str(e), ["complete"], "manual"
+            out.manual = int(dry_run)
             continue
         out.failed = sources.verify(d, data, entries, rejected)
         out.rejected = len(rejected)
@@ -368,6 +374,7 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
         if old:
             out.message = (f"条款正文与库里的“{old}”逐条相同，疑似清单改了标题（条目编号随标题变），整份跳过；"
                            "请把标题改回原样，或先下线旧条目再发布")
+            out.route = "renamed"              # dry-run 回扫单列“疑似改标题、整份跳过”
             continue
         out.route = _route(d, out.failed, agent_off)
         if out.route == "auto" and report.suspended:
@@ -399,19 +406,23 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
                     out.agent += 1
                 else:
                     out.manual += 1
-        if out.agent:
+        if out.agent and batch:          # 入库流水线：同步补全，发布的随本批评测（PR 1989 初审：不绕过评测关口）
+            got = source_fill.run(db, source_fill.payload(user.username, d, f, out.failed, batch), fill_ids, fill_samples)
+            out.published, out.manual, out.agent = out.published + got["published"], out.manual + got["manual"], 0
+            out.message = f"知识审核 Agent 补全：发布 {got['published']}，转人工 {got['manual']}"
+        elif out.agent:
             source_fill.enqueue(db, user.username, d, f, out.failed, batch)
     if dry_run:
         return report
     pick = _pick_samples(db, published, partial)
     report.sampled = [v.item.doc_id for v in pick]
-    report.sample_ids = [v.id for v in pick]
+    report.sample_ids = [v.id for v in pick] + fill_samples
     if pick and sample:
         from . import agent_sample        # 六期 #1173：开启时依据原文的抽检交知识审核 Agent（拿不准转人工）
 
         agent_sample.enqueue(db, user.username, report.sample_ids)
     published += partial
-    report.version_ids = [v.id for v in published]
+    report.version_ids = [v.id for v in published] + fill_ids
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
                  suspended=bool(report.suspended), manual_reasons=report.manual_reasons(),

@@ -210,3 +210,78 @@ def test_cli_dry_run_counts_and_backfill(tmp_path, capsys):
     assert "待补排" in out and "dry-run：未排队" in out
     assert cli.main(["kb-agent-backfill"]) == 0
     assert "已补排" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("code", ["9", "号", "第9号", "令第9", "示范令", "22239"])
+def test_short_or_shapeless_code_not_accepted(code):
+    """复核：Agent 回很短或不像文号的 code，即使原文逐字出现也不算补全（PR 1989 初审必改 1）。"""
+    from app.kb import sources
+
+    d = sources.Doc(file="a.txt", title="示范条例")
+    _, filled, stuck = source_fill.check(d, ["code"], {**GOOD, "code": code}, LAW + "GB/T 22239-2019")
+    assert "code" in stuck and "code" not in filled
+
+
+def test_code_shape_and_boundary():
+    assert source_fill.plausible_code("示范令第9号") and source_fill.plausible_code("GB/T 22239-2019")
+    assert source_fill.plausible_code("国务院令第745号") and source_fill.plausible_code("JR/T 0071-2020")
+    assert not source_fill.plausible_code("GB/T 22239")
+    assert source_fill.in_text("GB/T 22239-2019", "依据 GB/T 22239-2019 制定")
+    assert not source_fill.in_text("GB/T 2223-2019", "GB/T 12223-2019")             # 前面还连着数字：不算
+    assert not source_fill.in_text("GB/T 22239-201", "GB/T 22239-2019")              # 后面还连着数字：不算
+
+
+def _ingest(db, op, manifest, src, monkeypatch, acc: float):
+    from app.kb import agent_sample, ingest_run
+
+    monkeypatch.setattr(ingest_run, "evaluate", lambda db, user, q: acc)
+    monkeypatch.setattr(ingest_run, "previous_accuracy", lambda db: None)
+    monkeypatch.setattr(agent_sample, "enqueue", lambda db, by, ids: 1)
+    monkeypatch.setattr(get_settings(), "kb_eval_min_accuracy", 0.9)
+    q = manifest.parent / "q.yaml"
+    q.write_text("[]", encoding="utf-8")
+    return ingest_run.publish(db, op, manifest, src, uuid.uuid4().hex[:6], questions=q)
+
+
+def test_ingest_batch_fill_published_only_through_eval(tmp_path, monkeypatch):
+    """入库流水线里 Agent 补全通过的随本批一起评测：评测过了才算发布（PR 1989 初审必改 2）。"""
+    _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    with SessionLocal() as db:
+        r = _ingest(db, _op(db), manifest, src, monkeypatch, 0.95)
+        assert (r.status, r.published, r.manual) == ("published", 3, 0)
+        assert {(v.status, v.auto_review, v.batch_key) for v in _versions(db, title)} == {
+            ("published", "agent", r.batch)}
+        assert not db.scalar(select(Job).where(Job.kind == source_fill.JOB, Job.payload.contains(title)))
+
+
+def test_ingest_batch_fill_rolled_back_when_eval_degrades(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    with SessionLocal() as db:
+        r = _ingest(db, _op(db), manifest, src, monkeypatch, 0.5)
+        assert r.status == "rolled_back"
+        db.expire_all()
+        assert {v.status for v in _versions(db, title)} == {"in_review"}
+
+
+def test_dry_run_counts_missing_and_unparsable_files(tmp_path):
+    manifest, src, _ = _batch(tmp_path)
+    manifest.write_text(manifest.read_text(encoding="utf-8") + "gone.txt,示范缺件条例,,现行,https://www.example.gov.cn/8,已下载,\n",
+                        encoding="utf-8")
+    with SessionLocal() as db:
+        r = autopublish.run(db, _op(db), manifest, src, dry_run=True)
+        gone = r.docs[1]
+        assert (gone.route, gone.manual, gone.failed) == ("manual", 1, ["complete"])
+
+
+def test_recollect_is_audited(tmp_path):
+    manifest, src, title = _batch(tmp_path, code="示范令第9号", url="")
+    with SessionLocal() as db:
+        op = _op(db)
+        autopublish.run(db, op, manifest, src)
+        manifest.write_text(manifest.read_text(encoding="utf-8").rsplit(",", 1)[0] + "," + "0" * 64 + "\n",
+                            encoding="utf-8")
+        autopublish.run(db, op, manifest, src)
+        log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.recollect").order_by(AuditLog.id.desc()))
+        assert log is not None and '"rejected": 3' in log.detail and title not in log.detail
