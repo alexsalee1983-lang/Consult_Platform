@@ -8,10 +8,15 @@
 - 总成附录 F.3：用模型的任务（@handler(..., model=True)）在网关判“模型不可用”时不算失败，按 1、2、4、8、16 分钟、
   之后每 30 分钟排队重试，最长 24 小时；超时转失败（last_error=OUTAGE_EXPIRED，发起人收例外卡“重新提交 / 改为手写”）；
   恢复后 release_waiting() 把等待中的一起放出，按入队先后执行。
+- #1927 分道：配置 JOB_LONG_KINDS 里的长任务（评测门、批次评测等）走长任务道（LANE_LONG），其余走日常道（LANE_SHORT），
+  worker 各道独立领取，长任务占槽时入库、知识审核等日常任务照常执行；同一任务仍靠 SKIP LOCKED 与租期不重复领。
+  长任务在执行线程里跑，超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试）；
+  长任务的租期 = 时限 + LONG_LEASE_MARGIN，运行中不被别的 worker 重领，也不无限续租。
 - payload 只放编号、对象键等引用（最多 4KB），不放客户原文；last_error 只记错误类型和 JobError 的说明，不记异常原文。
 """
 from __future__ import annotations
 
+import ctypes
 import functools
 import inspect
 import json
@@ -41,10 +46,17 @@ OUTAGE_HANDWRITE = "已改为手写"                  # 发起人在例外卡上
 OUTAGE_STEPS = (60, 120, 240, 480, 960)           # 秒：1、2、4、8、16 分钟
 OUTAGE_EVERY = 1800                              # 之后每 30 分钟
 OUTAGE_MAX = 24 * 3600
+LANE_LONG, LANE_SHORT = "long", "short"           # #1927 任务道
+LONG_LEASE_MARGIN = 300                           # 长任务租期比时限多出的秒数（时限到了由本 worker 自己判失败）
+TIMEOUT_GRACE = 10                                # 超时后等处理器线程收尾的秒数
 MODEL_KINDS: set[str] = set()                    # 用模型的任务种类（Agent 起草与重写、notes.anchor / points、import.match、提示栏、问答）
 
 _handlers: dict[str, Callable[[dict, JobContext], None]] = {}
 _claim_lock = threading.Lock()   # SQLite（单元测试）没有 SKIP LOCKED，进程内串行领取
+
+
+class JobTimeout(Exception):
+    """长任务超过时限：注入处理器线程使其结束（#1927）。"""
 
 
 class JobError(Exception):
@@ -131,15 +143,38 @@ def enqueue(db: Session, kind: str, payload: dict | None = None, *, created_by: 
     return job.id
 
 
+def long_kinds() -> set[str]:
+    """走长任务道的种类（配置 JOB_LONG_KINDS，逗号分隔）。"""
+    from ..core.config import get_settings
+
+    return {k.strip() for k in get_settings().job_long_kinds.split(",") if k.strip()}
+
+
+def long_timeout() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_long_timeout_seconds), 1)
+
+
 def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
-          kinds: Sequence[str] | None = None) -> Job | None:
-    """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类。"""
+          kinds: Sequence[str] | None = None, lane: str | None = None) -> Job | None:
+    """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类；
+    lane=LANE_LONG 只领长任务（租期按时限放长），LANE_SHORT 只领其余种类，None 不分道。"""
     now = utcnow()
     due = or_(and_(Job.status == QUEUED, Job.run_after <= now),
               and_(Job.status == RUNNING, Job.locked_until < now))
     q = select(Job).where(due).order_by(Job.run_after, Job.id).limit(1)
     if kinds:
         q = q.where(Job.kind.in_(list(kinds)))
+    if lane is not None:
+        longs = sorted(long_kinds())
+        if lane == LANE_LONG:
+            if not longs:
+                return None
+            q = q.where(Job.kind.in_(longs))
+            lease_seconds = max(lease_seconds, long_timeout() + LONG_LEASE_MARGIN)
+        elif longs:
+            q = q.where(Job.kind.not_in(longs))
     postgres = db.get_bind().dialect.name == "postgresql"
     if postgres:
         q = q.with_for_update(skip_locked=True)
@@ -270,6 +305,28 @@ def _finish(db: Session, job: Job, status: str, error: str = "") -> None:
     db.commit()
 
 
+def _call_with_timeout(fn: Callable[[dict, JobContext], None], payload: dict, ctx: JobContext, timeout: int) -> None:
+    """在执行线程里跑处理器，超过 timeout 秒向它注入 JobTimeout 并抛出（#1927）。处理器卡在不可中断的调用里时，
+    最多再等 TIMEOUT_GRACE 秒就放弃等待，任务照样判失败、释放槽位（处理器必须可重复执行，孤立线程的写入不改任务状态）。"""
+    box: dict[str, BaseException] = {}
+
+    def target() -> None:
+        try:
+            fn(payload, ctx)
+        except BaseException as e:  # noqa: BLE001  交回调用线程处理
+            box["error"] = e
+
+    t = threading.Thread(target=target, name=f"job-{ctx.job_id}", daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident or 0), ctypes.py_object(JobTimeout))
+        t.join(TIMEOUT_GRACE)
+        raise JobTimeout()
+    if "error" in box:
+        raise box["error"]
+
+
 def run(db: Session, job: Job) -> str:
     """执行一条已领取的任务，返回最终状态（done / queued 等待重试 / failed）。"""
     kind, start = job.kind, time.perf_counter()
@@ -289,13 +346,21 @@ def _run(db: Session, job: Job) -> str:
     try:
         if fn is None:
             raise JobError(f"没有处理器：{job.kind}", retry=False)
-        fn(json.loads(job.payload or "{}"), ctx)
+        payload = json.loads(job.payload or "{}")
+        if job.kind in long_kinds():
+            _call_with_timeout(fn, payload, ctx, long_timeout())
+        else:
+            fn(payload, ctx)
     except Exception as e:  # noqa: BLE001
         db.rollback()
-        if model and _model_down(e):
+        if isinstance(e, JobTimeout):            # 超时即失败，不重试、不续租
+            e = JobError(f"超过 {long_timeout()} 秒未完成，已结束", retry=False)
+            error = f"JobTimeout: {e}"
+        elif model and _model_down(e):
             return _outage(db, job)
+        else:
+            error = f"{type(e).__name__}: {e}" if isinstance(e, JobError) else type(e).__name__
         retry = getattr(e, "retry", True)
-        error = f"{type(e).__name__}: {e}" if isinstance(e, JobError) else type(e).__name__
         if retry and job.attempts < job.max_attempts:
             job.status = QUEUED
             job.locked_until = None
@@ -314,8 +379,8 @@ def _run(db: Session, job: Job) -> str:
 
 
 def run_once(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
-             kinds: Sequence[str] | None = None) -> str | None:
-    job = claim(db, worker_id, lease_seconds, kinds)
+             kinds: Sequence[str] | None = None, lane: str | None = None) -> str | None:
+    job = claim(db, worker_id, lease_seconds, kinds, lane)
     return run(db, job) if job else None
 
 
