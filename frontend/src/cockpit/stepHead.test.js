@@ -14,8 +14,8 @@ test("页头三格从团队表取值：成员起草、项目经理复核与签�
   assert.equal(r.note, "前置完成后自动进 许晴 的“我的任务”");
   assert.equal(raci("n3-meet", MS).input, "许晴、周宁（会上记录）");
   assert.equal(raci("n1-meet", MS).sign, "客户 · 授权书与确认单签回（关口①）");
-  assert.equal(raci("p0-team", MS).review, "—（团队表本身）");
-  assert.equal(raci("p0-kb", MS).input, "自动预检");
+  assert.equal(raci("p0-team", MS), null);   // issue 2013：立项三页并入项目全景，不再是工序页
+  assert.equal(raci("p0-facts", MS).sign, "林舟 · 关口 0 放行");
   assert.equal(raci("docs", MS), null);   // 交付管理不是工序页
   assert.equal(raci("n3-report", []).sign, "项目经理（待配）签署 · 客户确认");   // 没配人也不空
 });

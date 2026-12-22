@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     push_heartbeat_seconds: float = 15.0  # 推送通道心跳（秒），同时复核会话是否还在
     push_stream_seconds: float = 300.0  # 一条推送连接最长保持（秒），到时断开由浏览器自动重连
     tasks_store_ttl_seconds: int = 600  # 六期 A195：“我的任务”待办表兜底时长（秒），超过即重算；worker 也按它定时全量刷新
+    tasks_read_stale: bool = True       # #1998：读请求遇到过期的来源不当场重算，先给旧数据（标“刷新中”）并排 tasks.refresh；从没算过的来源仍当场算
+    tasks_summary_cache_seconds: int = 60  # #1998：排序结果按人缓存的最长秒数（依赖表版本号变了即失效；提醒阶段等随时间变的按它兜底）
 
     # 向量服务（OpenAI 兼容 /embeddings），同样只经网关调用。决策记录 2026-11-08：公司模型平台的 embedding
     # 接口就绪前，用 CPU 上的小型中文向量模型（docker compose 的 embed 服务）；就绪后只改这里并重新向量化。

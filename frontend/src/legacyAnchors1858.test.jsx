@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
 const SESS = { sessions: [{ id: 3, seq: 3, points_pending: 2 }, { id: 4, seq: 4, points_pending: 0 }] };
 vi.mock("./api.js", async (orig) => ({ ...(await orig()), api: new Proxy({ research: { sessions: async () => SESS } }, { get: (t, k) => t[k] || (() => new Promise(() => {})) }) }));
-const { StepRoute } = await import("./App.jsx");
+const { LegacyDeliverables, StepRoute } = await import("./App.jsx");
 const { NotFound } = await import("./auth.jsx");
 const { perfBuffer, resetPerf } = await import("./speed.js");
 const { mount, unmount } = await import("./testUtils.jsx");
@@ -49,4 +49,23 @@ test("表外旧地址统一 404，带回首页链接", async () => {
   expect(c.textContent).toContain("找不到这个页面");
   expect([...c.querySelectorAll("a")].some((a) => a.textContent === "回首页")).toBe(true);
   expect(perfBuffer()).toEqual([]);
+});
+
+// issue 2013（总成 9.2 / F.12）：立项三页并入项目全景、旧侧栏“交付件”入口下线，旧书签兼容跳转并各记一次埋点
+test("立项三页旧地址：合同 → 全景·合同包（带新建项目参数），预检 → 全景·知识准备度，团队 → 交付设置·团队与转交", async () => {
+  expect(await jump("p0-contract?new=1")).toBe("/project/BANK-A/p0-facts?view=contract&new=1");
+  unmount();
+  expect(await jump("p0-kb")).toBe("/project/BANK-A/p0-facts?view=kb");
+  unmount();
+  expect(await jump("p0-team?tab=cu")).toBe("/project/BANK-A/settings?tab=team");
+  expect(perfBuffer().map((r) => [r.page, r.action])).toEqual([["/project/:code/p0-contract", "legacy.p0-contract"],
+    ["/project/:code/p0-kb", "legacy.p0-kb"], ["/project/:code/p0-team", "legacy.p0-team"]]);
+});
+
+test("旧侧栏交付件入口 /deliverables → 交付管理 › 交付件，保留查询参数，记一次埋点", async () => {
+  const c = await mount(<Routes><Route path="/project/:code/deliverables" element={<LegacyDeliverables />} /><Route path="/project/:code/:to" element={<Where />} /></Routes>,
+    { path: "/project/BANK-A/deliverables?openAdvisor=1" });
+  await vi.waitFor(() => expect(c.querySelector('[data-page="where"]')).not.toBeNull(), { timeout: 5000 });
+  expect(c.querySelector('[data-page="where"]').textContent).toBe("/project/BANK-A/docs?openAdvisor=1");
+  expect(perfBuffer()).toEqual([{ page: "/project/:code/deliverables", action: "legacy.deliverables", ms: 0 }]);
 });

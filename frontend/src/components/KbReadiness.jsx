@@ -52,7 +52,7 @@ function Timeline({ points }) {
 export default function KbReadiness({ code, pre, user: userProp }) {
   const auth = useAuth();
   const user = userProp || auth?.user;
-  const link = `/project/${encodeURIComponent(code)}/p0-kb`;
+  const link = `/project/${encodeURIComponent(code)}/p0-facts?view=kb`;   // issue 2013：预检并入项目全景
   if (!pre) return <section className="pnl pad mb8" aria-label="知识准备度"><div className="cap">知识准备度</div><div className="sub mt8">正在取数…</div></section>;
   if (!pre.defined) {
     return (
