@@ -67,7 +67,7 @@ test("日期换算与详情兜底", () => {
   expect(detailText("not json", {})).toBe("not json");
 });
 
-test("#2009 近 7 天事件按类别：四类图例带合计，机密级命中写结论句", async () => {
+test("六期 2009 近 7 天事件按类别：四类图例带合计，机密级命中写结论句", async () => {
   const days = ["01-02", "01-03", "01-04", "01-05", "01-06", "01-07", "01-08"];
   state.trend = { days, series: [
     { key: "auth", label: "登录与权限", values: [1, 0, 0, 0, 0, 0, 2] },

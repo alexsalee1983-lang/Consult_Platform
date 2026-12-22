@@ -31,7 +31,7 @@ async function render(node, path = "/") {
 }
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); refresh.mockClear(); });
 
-test("#2009 设置页按 60-v10 个人设置：各角色都不再有“平台设置”区块（保留期在账户区、资料删除在我的项目，总成 2.3）", async () => {
+test("六期 2009 设置页按 60-v10 个人设置：各角色都不再有“平台设置”区块（保留期在账户区、资料删除在我的项目，总成 2.3）", async () => {
   for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
     roles = r;
     const c = await render(<Settings />, "/settings");
@@ -111,7 +111,7 @@ test("单1199余项：偏好没取到时个人设置给“没取到 · 重试”
   expect(refresh).toHaveBeenCalledTimes(1);
 });
 
-test("#2009 个人设置对齐 60-v10：有“界面密度”标准/紧凑开关，全平台一个，切换写 <html data-density>", async () => {
+test("六期 2009 个人设置对齐 60-v10：有“界面密度”标准/紧凑开关，全平台一个，切换写 <html data-density>", async () => {
   prefs = PREFS;
   localStorage.clear();
   const c = await render(<Settings />);
