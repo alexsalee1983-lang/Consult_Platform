@@ -166,3 +166,47 @@ def test_program_checks():
     assert not source_fill.fillable(sources.Doc(file="a", title="x", status="repealed"), ["timely"])
     _, filled, stuck = source_fill.check(d, ["timely"], {**GOOD, "effective": "2099-01-01"}, "自2099年1月1日起施行")
     assert stuck == ["timely"] and "effective" not in filled
+
+
+@pytest.mark.parametrize("reply", [{**GOOD, "status": "repealed"}, {**GOOD, "effective": "不是日期"}, "不是 JSON"])
+def test_repealed_or_bad_reply_goes_to_manual(tmp_path, reply):
+    m = _model(GOOD)
+    if isinstance(reply, str):
+        m.reply = reply
+    else:
+        m.reply = json.dumps(reply, ensure_ascii=False)
+    manifest, src, title = _batch(tmp_path)
+    with SessionLocal() as db:
+        autopublish.run(db, _op(db), manifest, src)
+        source_fill.run(db, _job_payload(db))
+        assert {v.status for v in _versions(db, title)} == {"in_review"} or reply == {**GOOD, "effective": "不是日期"}
+
+
+def test_model_error_goes_to_manual(tmp_path):
+    gateway.set_transport(httpx.MockTransport(lambda r: httpx.Response(500, json={})))
+    manifest, src, title = _batch(tmp_path)
+    with SessionLocal() as db:
+        autopublish.run(db, _op(db), manifest, src)
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        assert {v.status for v in _versions(db, title)} == {"in_review"}
+
+
+def test_cli_dry_run_counts_and_backfill(tmp_path, capsys):
+    from app import cli
+
+    _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    with SessionLocal() as db:
+        op = _op(db)
+        name = op.username
+    base = ["kb-source-publish", str(manifest), "--dir", str(src), "--as", name]
+    assert cli.main(base + ["--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "交 Agent 补全 3" in out and "转人工按规则（条）：无" in out
+    with SessionLocal() as db:
+        assert not _versions(db, title)
+    assert cli.main(["kb-agent-backfill", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "待补排" in out and "dry-run：未排队" in out
+    assert cli.main(["kb-agent-backfill"]) == 0
+    assert "已补排" in capsys.readouterr().out
