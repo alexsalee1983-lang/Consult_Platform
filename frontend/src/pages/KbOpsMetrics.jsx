@@ -77,7 +77,8 @@ export default function KbOpsMetrics() {
   }, [reload]);
   if (!s) return <Loading error={error} what={error ? "运营指标" : ""} onRetry={() => { setError(null); setReload((n) => n + 1); }} />;
   const total = Object.values(s.by_source || {}).reduce((a, b) => a + b, 0);
-  const guard = s.guard_spot;   // 专家抽检上线后由后端给出 { checked, failed }
+  // #1960：后端 guard_spot 与自动发布暂停门禁同源（sample_stats），{ checked, failed, platform, agent }；无样本按暂无数据
+  const guard = s.guard_spot?.checked ? s.guard_spot : null;
   return (
     <>
       <PageHeader cap="知识 · 运营" title="运营指标" desc="近 30 天的入库、审核与检索计数；能不能写看健康总览" />
@@ -94,6 +95,7 @@ export default function KbOpsMetrics() {
             <>
               <div className="kpi-v">{pct(guard.failed, guard.checked)}</div>
               <div className="sub">抽检 {guard.checked} 条，不通过 {guard.failed} 条</div>
+              <div className="sub">平台核验 {guard.platform?.checked ?? 0} · Agent 审核 {guard.agent?.checked ?? 0}</div>
             </>
           ) : (
             <><div className="kpi-v">—</div><div className="sub">暂无数据：自动发布后的专家抽检开始派卡后在这里显示。</div></>
