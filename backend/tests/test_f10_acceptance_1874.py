@@ -392,6 +392,16 @@ def test_ac_kdeliv_08_presign_expert_review_card_lands_in_workbench() -> None:
 
         why = quality.expert_refusal(db, None, None, u, roles=set())  # type: ignore[arg-type]
         assert why is not None and why[1] == 403
+    # 6.8 第 5 条（#1974 收紧）：审阅依据只有两档——标准保护看项目证据，严格保护只看摘要卡版本
+    # （端到端见 test_strict_expert_review：占位符正文、无原文入口、非成员 404、审计不记原文）
+    from app.api.quality import SignOffState
+
+    assert SignOffState.model_fields["review_basis"].default == "evidence"
+    import inspect
+
+    from app.api import quality as qapi
+
+    assert '"summary_cards" if p.tier == "strict" else "evidence"' in inspect.getsource(qapi._state)
 
 
 def test_ac_kchain_18_misdirected_company_template_becomes_candidate(mem) -> None:  # noqa: F811
