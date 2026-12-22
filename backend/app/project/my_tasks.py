@@ -1064,7 +1064,7 @@ def _src_auth_signback(c: Ctx) -> list[Task]:
     for p, due in signback_reminders(db, managed, today):
         code = codes[p.id]
         tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
-                          link=f"/project/{code}/p0-contract",
+                          link=f"/project/{code}/p0-facts?view=contract",
                           title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
                           impact=1.0, situation="客户资料入口在授权书签回前关闭",
                           impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",

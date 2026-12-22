@@ -6,6 +6,7 @@
 // 缺口三去向（我来补 / 问客户 / 不需要，“不需要”必填理由）；预分类 A 内部能定 / B 已定需告知 / C 要客户定由后端程序规则给。
 // issue 1529：“信息源地图”视图（五条同步规则、13 类主数据、干系人部门与停用）；改字段值前先看影响（有影响才要再点确认）。
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { offerUndo } from "../undo.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
@@ -13,6 +14,9 @@ import { RelLink, StatusChip } from "../components/kit.jsx";
 import { Legend } from "../components/charts.jsx";
 import GateChecklist from "../components/GateChecklist.jsx";
 import KbReadiness from "../components/KbReadiness.jsx";
+import KbPrecheck from "../components/KbPrecheck.jsx";
+import Intake from "../components/Intake.jsx";
+import ProjectProfile from "../components/ProjectProfile.jsx";
 import { ImpactTable, SourceMapPanel } from "../components/SourceMap.jsx";
 import { stepName } from "../cockpit/navTree.js";
 import { head, useProject } from "./ProjectPages.jsx";
@@ -136,7 +140,7 @@ function FieldCard({ code, f, cls, locked, onSaved }) {
       </div>
       {f.readonly ? (
         <>
-          <div className="sub mt8">{f.value || "合同未写明"}{f.source_type === "contract" && <> · <RelLink to={`${base(code)}/p0-contract`}>看原文</RelLink></>}</div>
+          <div className="sub mt8">{f.value || "合同未写明"}{f.source_type === "contract" && <> · <RelLink to={`${base(code)}/p0-facts?view=contract`}>看原文</RelLink></>}</div>
           {gapish && !locked && <div className="row g6 mt8"><GapChoices f={f} busy={busy} save={save} cls={cls} /></div>}
         </>
       ) : (
@@ -191,7 +195,7 @@ function Inconsistencies({ code, items, onDone }) {
   );
 }
 
-function TeamSummary({ code, members }) {
+export function TeamSummary({ code, members }) {
   return (
     <section className="pnl pad" aria-label="团队摘要">
       <div className="sb"><span className="cap">团队摘要</span><RelLink to={`${base(code)}/settings?tab=team`}>维护 →</RelLink></div>
@@ -204,6 +208,10 @@ function TeamSummary({ code, members }) {
     </section>
   );
 }
+
+// issue 2013（总成 9.2“立项三页 → 项目全景一页”）：原 立项 › 合同（要点卡、授权台账、项目画像，新建项目第 2～4 步）、立项 › 预检（逐章知识准备度）
+// 并成本页两个视图；团队只读摘要在右栏，维护只在 交付设置 › 团队与转交
+export const VIEWS = [["fields", "字段卡"], ["sources", "信息源地图"], ["contract", "合同包"], ["kb", "知识准备度"]];
 
 export function ProjectFactsPage({ code }) {
   const { p, error, load } = useProject(code);
@@ -219,7 +227,9 @@ export function ProjectFactsPage({ code }) {
   const [members, setMembers] = useState(null);
   const [bad, setBad] = useState(false);
   const [dim, setDim] = useState("");
-  const [view, setView] = useState("fields");
+  const [q, setQ] = useSearchParams();
+  const view = VIEWS.some(([k]) => k === q.get("view")) ? q.get("view") : "fields";   // 视图进地址：旧合同、预检地址兼容跳到这里
+  const setView = (k) => setQ((cur) => { const n = new URLSearchParams(cur); if (k === "fields") n.delete("view"); else n.set("view", k); n.delete("new"); return n; }, { replace: true });
   const [smap, setSmap] = useState(null);
   const reload = useCallback(() => {
     setBad(false);
@@ -259,12 +269,18 @@ export function ProjectFactsPage({ code }) {
               {exp.ok && <div className="sub mt6" role="status">{exp.ok}</div>}
               {exp.err && <div className="err mt6" role="alert">{exp.err}</div>}
               <div className="u-seg mt8" role="group" aria-label="视图">
-                <button type="button" className={view === "fields" ? "on" : ""} aria-pressed={view === "fields"} onClick={() => setView("fields")}>字段卡</button>
-                <button type="button" className={view === "sources" ? "on" : ""} aria-pressed={view === "sources"} onClick={() => setView("sources")}>信息源地图</button>
+                {VIEWS.map(([k, n]) => <button key={k} type="button" className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => setView(k)}>{n}</button>)}
               </div>
             </div>
           </section>
           {view === "sources" && <div className="fx-wide"><SourceMapPanel code={code} data={smap} onChanged={reload} /></div>}
+          {view === "contract" && (
+            <div className="fx-wide" aria-label="合同包">
+              <Intake code={p.code} step={q.get("new") ? 2 : 0} onChange={() => { load(); reload(); }} />
+              <ProjectProfile code={p.code} />
+            </div>
+          )}
+          {view === "kb" && <div className="fx-wide"><KbPrecheck code={p.code} /></div>}
           {view === "fields" && <>
           <nav className="fx-l pnl pad" aria-label="9 维度目录">
             <ul className="lst">

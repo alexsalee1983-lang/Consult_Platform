@@ -2,15 +2,17 @@
 // A237（总成 5.13）：演示旧锚点 p59-* 同样兼容跳转一个版本；LEGACY_SEGS 进左栏路由表，否则落 404
 // issue 1858（总成 F.12）：补 p59-onsite（无页签 → 总览）与场次“会后”段（seg=after）；命中记一次埋点。
 // 旧锚点别名与埋点保留到下一基线后删除；表外旧地址一律落统一 404（App.jsx NotFound，带回首页）
+// issue 2013（总成 9.2“立项三页 → 项目全景一页”）：合同、预检并入项目全景的视图，团队只在 交付设置 › 团队与转交 维护
 const OLD = { "n2-back": "n2-run?tab=collect", "n2-verify": "n2-run?tab=sess&kind=tech", "p59-schedule": "n2-prep?tab=cal",
-  "p59-collect": "n2-run?tab=collect", "p59-tech": "n2-run?tab=sess&kind=tech", "p59-assistant": "n2-run?tab=sess&view=fill" };
+  "p59-collect": "n2-run?tab=collect", "p59-tech": "n2-run?tab=sess&kind=tech", "p59-assistant": "n2-run?tab=sess&view=fill",
+  "p0-contract": "p0-facts?view=contract", "p0-team": "settings?tab=team", "p0-kb": "p0-facts?view=kb" };
 const OLD_TABS = { survey: "sess&view=fill", rec: "sess", obs: "sess", daily: "sess" };
 export const LEGACY_SEGS = [...Object.keys(OLD), "p59-onsite"];
 const projBase = (code) => `/project/${encodeURIComponent(code)}`;
 
 export function legacyOnsite(code, seg, search = "") {
   const p = projBase(code), b = `${p}/n2-run`;
-  if (OLD[seg]) return `${p}/${OLD[seg]}`;
+  if (OLD[seg]) return `${p}/${OLD[seg]}${seg === "p0-contract" && new URLSearchParams(search).get("new") ? "&new=1" : ""}`;   // 新建项目第 2～4 步
   const t = new URLSearchParams(search).get("tab");
   if (OLD_TABS[t]) return `${b}?tab=${OLD_TABS[t]}`;
   if (seg === "p59-onsite") return t ? `${b}${search.startsWith("?") ? search : `?${search}`}` : `${b}?tab=ov`;

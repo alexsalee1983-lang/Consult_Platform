@@ -26,7 +26,7 @@ from . import customizations, depth, freeze, meeting_returns, meetings, my_tasks
 
 # 与前端 frontend/src/cockpit/navTree.js 的 NODES 一致（路由段即子项键）
 STD: list[tuple[str, str, list[tuple[str, str]]]] = [
-    ("n0", "立项", [("p0-contract", "合同"), ("p0-team", "团队"), ("p0-kb", "预检")]),
+    ("n0", "立项", [("p0-facts", "全景")]),   # issue 2013（总成 9.2）：立项三页并入项目全景
     ("n1", "启动会", [("n1-mat", "材料"), ("n1-meet", "会议")]),
     ("n2", "现场访谈", [("n2-prep", "调研准备"), ("n2-run", "现场调研")]),   # A237（总成 5.13）：回收、技术验证是现场调研的页签
     ("n3", "中期汇报", [("n3-facts", "事实"), ("n3-report", "报告"), ("n3-slides", "材料"), ("n3-meet", "会议")]),
@@ -40,12 +40,13 @@ STEP_DELIV = {"n1-mat": ("D1",), "n2-prep": ("D2",), "n3-facts": ("D3",), "n3-re
               "n4-plan": ("D5", "D6", "D7"), "n5-slides": ("D8",)}
 GATE = {"n0": -1, "n1": 0, "n2": 1, "n3": 2, "n3m": 2, "n4": 3, "n5": 4}   # 节点所在阶段（PHASES 下标）
 MEET_KIND = {seg: kind for kind, seg in meetings.PAGES.items() if seg != "n2-run"}
-PM_SEGS = {"p0-contract", "p0-team", "p0-kb", "n1-meet", "n3-meet", "n4-meet", "n5-meet", "n5-close", "mm"}
+PM_SEGS = {"p0-facts", "n1-meet", "n3-meet", "n4-meet", "n5-meet", "n5-close", "mm"}
 STATES = ("blocked", "drafting", "review", "client", "done")
 
 
 # A237：调研段收成两项后旧地址兼容一个版本（前端 onsiteLegacy.LEGACY_SEGS 跳转），卡片计数算到现场调研
-OLD_SEGS = {"n2-back": "n2-run", "n2-verify": "n2-run"}
+OLD_SEGS = {"n2-back": "n2-run", "n2-verify": "n2-run",
+            "p0-contract": "p0-facts", "p0-team": "p0-facts", "p0-kb": "p0-facts"}   # issue 2013：立项三页旧地址
 
 
 def deliv_seg(code: str) -> str:
