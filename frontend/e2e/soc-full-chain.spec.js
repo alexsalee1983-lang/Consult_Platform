@@ -3,11 +3,11 @@
 //
 // 账号（复用 e2e/accounts.js 与 #1855 种子账号，不改库授角色）：
 //   业务负责人：TEST_ACCOUNT_LEAD_*，没配时用后端种子账号同名变量 TEST_LEAD_USERNAME / _PASSWORD / _TOTP_SECRET
-//   第二位业务负责人（处置终确认，发起人不能自己终确认）：TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*，没配则该步记为已知缺口（issue 1934）
+//   第二位业务负责人（处置终确认，发起人不能自己终确认）：TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*，必需，缺了直接报错（不记缺口）
 // 没配业务负责人整份 skip（CI compose 冒烟只配顾问账号，所以 CI 里不跑；测试机攒批跑）。
 //
-// 判定：每页打开是硬断言（不被弹回、无错误态、无 5xx、有标题）；页内动作走不通记“缺口”——已登记缺陷单的记为已知（注释里的 issue），
-// 不判失败；未登记的用 expect.soft 判失败但继续往下走，一次跑完列出全部缺口。结果落 e2e/out/soc-full-chain.json（已 gitignore）。
+// 判定：每页打开是硬断言（不被弹回、无错误态、无 5xx、有标题）；页内动作走不通记“缺口”并用 expect.soft 判失败（已无已知缺口豁免，新缺口另开 issue），
+// 继续往下走，一次跑完列出全部缺口。结果落 e2e/out/soc-full-chain.json（已 gitignore）。
 // 运行：npx playwright test e2e/soc-full-chain.spec.js --workers=1
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,14 +26,9 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain
 const TODAY = new Date().toISOString().slice(0, 10);
 const P = (seg, q = "") => `/project/${encodeURIComponent(CODE)}/${seg}${q}`;
 
-// 已知缺口（逐条开了缺陷单，修好后这些步骤自然走通，不用改本文件）
-const KNOWN = {
-  disposalProof: "issue 1933：收尾·归档“登记签字页”凭证类型没有数据处置确认书，归档凑不齐 2/2，发起资料删除一直灰",
-  secondLead: "issue 1934：处置终确认须另一位业务负责人，种子账号只有一位（缺 TEST_LEAD2_* 一类的第二位种子账号）",
-};
-
 test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 → 处置完成", async ({ browser }) => {
   test.skip(!LEAD, "未配置业务负责人账号（TEST_ACCOUNT_LEAD_* 或 TEST_LEAD_*），跳过");
+  if (!LEAD2) throw new Error("未配置第二位业务负责人账号（TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*），处置终确认无法执行");
   test.setTimeout(45 * 60 * 1000);
   const rows = [], gaps = [];
   const page = await browser.newPage();
@@ -59,15 +54,15 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     await expect(page.getByRole("heading", { level: 1 }).first(), `${route} 没有标题`).toBeVisible();
     rows.push({ route, ms: Date.now() - t0 });
   };
-  // 页内动作：走不通记缺口；known 为已登记缺陷的说明
-  const act = async (step, fn, known = "") => {
+  // 页内动作：走不通记缺口并判失败（expect.soft，继续往下走）
+  const act = async (step, fn) => {
     try {
       await fn();
       rows.push({ step, ok: true });
     } catch (e) {
       const reason = String(e.message || e).split("\n")[0].slice(0, 300);
-      gaps.push({ step, route: new URL(page.url()).pathname + new URL(page.url()).search, reason, known });
-      if (!known) expect.soft(false, `${step} 走不通：${reason}`).toBe(true);
+      gaps.push({ step, route: new URL(page.url()).pathname + new URL(page.url()).search, reason });
+      expect.soft(false, `${step} 走不通：${reason}`).toBe(true);
     }
   };
   // 按钮在且可点才点；不在或灰着抛出原因（act 记缺口）
@@ -278,7 +273,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await noAlert("确认处置清单");
       });
     });
-    const proof = async (kind, label, known = "") => act(`登记签字页·${label}`, async () => {
+    const proof = async (kind, label) => act(`登记签字页·${label}`, async () => {
       const box = page.getByLabel("客户签字凭证");
       const sel = box.getByLabel("凭证类型");
       await expect(sel.locator(`option[value="${kind}"]`), `凭证类型没有“${label}”`).toHaveCount(1, { timeout: 5000 });
@@ -288,12 +283,12 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
       await click(btn("登记签字页", box), "登记签字页");
       await noAlert(`登记${label}`);
-    }, known);
+    });
     await test.step("收尾 › 归档：生成归档包、登记验收单与处置确认书签字页", async () => {
       await open(P("n5-close", "?tab=archive"));
       await act("生成归档包", () => click(btn("生成归档包"), "生成归档包"));
       await proof("acceptance", "验收单");
-      await proof("disposal", "数据处置确认书", KNOWN.disposalProof);
+      await proof("disposal", "数据处置确认书");
     });
     await test.step("处置完成：项目经理发起资料删除 → 另一位业务负责人终确认", async () => {
       await open(P("n5-close", "?tab=dispose"));
@@ -305,10 +300,9 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await click(btn("发起"), "发起");
         await noAlert("发起资料删除");
         started = true;
-      }, KNOWN.disposalProof);
+      });
       await act("终确认删除（第二位业务负责人）", async () => {
         if (!started) throw new Error("前一步未发起，跳过终确认");
-        if (!LEAD2) throw new Error("未配置第二位业务负责人账号 TEST_ACCOUNT_LEAD2_*");
         const p2 = await browser.newPage();
         try {
           await login(p2, LEAD2, expect);
@@ -326,14 +320,13 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         }
         await open(P("n5-close", "?tab=dispose"));
         await expect(page.getByText(/已删除/).first(), "处置完成后应显示“已删除”").toBeVisible({ timeout: 15000 });
-      }, KNOWN.secondLead);
+      });
     });
   } finally {
     mkdirSync(dirname(OUT), { recursive: true });
     writeFileSync(OUT, JSON.stringify({ generated_at: new Date().toISOString(), project: CODE, rows, gaps }, null, 2));
-    const known = gaps.filter((g) => g.known).length;
-    console.log(`SOC 全链 ${CODE}：动作通过 ${rows.filter((r) => r.ok).length}，缺口 ${gaps.length}（已登记 ${known}）→ ${OUT}`);
-    for (const g of gaps) console.log(`  · ${g.step}｜${g.route || ""}｜${g.reason}${g.known ? `｜${g.known}` : ""}`);
+    console.log(`SOC 全链 ${CODE}：动作通过 ${rows.filter((r) => r.ok).length}，缺口 ${gaps.length} → ${OUT}`);
+    for (const g of gaps) console.log(`  · ${g.step}｜${g.route || ""}｜${g.reason}`);
     await page.close();
   }
 });
