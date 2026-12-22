@@ -14,6 +14,10 @@ python -m app.cli kb-source-publish <清单.csv> --dir <资料目录> --as <知�
 - 暂停（停止规则，三期 B20）：最近 20 次抽检攒满 20 个样本后，不通过比例超过 KB_SAMPLE_FAIL_MAX（默认 10%）即暂停；
   不满 20 个时只在“凑满 20 个也必超上限”（不通过数已超过 上限 × 20）时提前暂停，免得一两次抽检就把自动发布停掉。
   KB_SRC_AUTO_PUBLISH=false 也暂停。暂停时整批转人工审核；知识专家可以对任何自动发布的版本补抽检，问题率降下来后自动恢复。
+- 暂停与恢复的卡（issue 1976，总成 6.5 第 8 步）：watch_pause 在每次抽检出结论和每批开跑时比对停止规则，
+  按抽检暂停时给知识管理员出一张例外卡（复用入库报警卡 kb_alarms，同类只一张，再判只更新快照）：类别、近 20 条抽检样本的
+  编号与结论、Agent 抽检意见摘要（计数与问题摘要，不含条款正文）；回到阈值内平台自动关卡、另出一张“已恢复”通知卡，
+  知识管理员点“已处理”关。审计 kb.autopublish_pause / kb.autopublish_resume 只记类别与计数。
 - 清单改了标题：条目编号由标题算出，标题一改就成了新编号；若这份的条款正文与库里另一份公开资料的现行条款逐条相同，
   判为改名，整份跳过并提示（把标题改回原样，或先下线旧条目），不重复入库。
 - 与现行版本相同的跳过；已有未完成的草稿或待审版本时，内容和原件一致的接着处理，不一致的提示先处理它。
@@ -38,7 +42,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
-from ..models import KbItem, KbReview, KbVersion, User
+from ..models import KbAlarm, KbItem, KbReview, KbVersion, User
 from . import candidate, importer, parse, sources
 from . import review as rv
 
@@ -48,6 +52,10 @@ RECENT_SAMPLES = 20
 SAMPLE_DECISIONS = {"pass": "approve", "fail": "reject"}
 SUPERSEDE_REASON = "来源信息补全后重跑"
 AUTO_REVIEWERS = ("platform", "agent:")      # 平台核验、合规自动关、迁移核验（platform:*）和 Agent（agent:*）
+PAUSE_CARDS = {PLATFORM: "pause_platform", AGENT: "pause_agent"}      # issue 1976：kb_alarms.kind（≤16 字）
+RESUME_CARDS = {PLATFORM: "resume_platform", AGENT: "resume_agent"}
+KIND_LABELS = {PLATFORM: "平台核验", AGENT: "知识审核 Agent"}
+NOTE_MAX = 60
 
 
 @dataclass
@@ -119,17 +127,23 @@ def stop_rule(checked: int, failed: int, fail_max: float) -> bool:
     return failed > fail_max * RECENT_SAMPLES
 
 
-def sample_stats(db: Session, kind: str = PLATFORM) -> dict:
-    """某类自动发布（platform 平台核验 / agent 知识审核 Agent）最近 RECENT_SAMPLES 次抽检的结果和是否暂停。"""
+def _window(db: Session, kind: str) -> list:
+    """最近 RECENT_SAMPLES 次抽检（新的在前）：版本编号、条目编号、结论。"""
     # #1675：supersede_pending 作废的旧版（内容已被新版取代）不再占窗口；人工驳回的失败样本照算，门禁不放松
     superseded = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.reviewer == PLATFORM,
                                             KbReview.review_role == PLATFORM, KbReview.decision == "reject",
                                             KbReview.comment == SUPERSEDE_REASON).exists())
-    rows = db.scalars(select(KbVersion.sample_state)
-                      .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")),
-                             or_(KbVersion.status != "rejected", ~superseded))
-                      .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES)).all()
-    failed = sum(1 for s in rows if s == "failed")
+    return list(db.execute(select(KbVersion.id, KbItem.doc_id, KbVersion.sample_state)
+                           .join(KbItem, KbItem.id == KbVersion.item_id)
+                           .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")),
+                                  or_(KbVersion.status != "rejected", ~superseded))
+                           .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES)).all())
+
+
+def sample_stats(db: Session, kind: str = PLATFORM) -> dict:
+    """某类自动发布（platform 平台核验 / agent 知识审核 Agent）最近 RECENT_SAMPLES 次抽检的结果和是否暂停。"""
+    rows = _window(db, kind)
+    failed = sum(1 for r in rows if r.sample_state == "failed")
     pending = db.scalar(select(KbVersion.id).where(KbVersion.auto_review == kind,
                                                    KbVersion.sample_state == "pending").limit(1)) is not None
     limit = get_settings().kb_sample_fail_max
@@ -150,6 +164,59 @@ def suspended(db: Session, kind: str = PLATFORM) -> str:
     from . import compare                   # 每批入库后的对比评测未达标，也暂停（二期 B1 补充）
 
     return compare.gate_reason(db)
+
+
+def _card(db: Session, kind: str, s: dict) -> dict:
+    """暂停卡快照：近 20 条抽检样本的编号与结论、Agent 抽检意见摘要（各结论计数 + 不通过的问题摘要），不含条款正文。"""
+    from .agent_sample import ROLE
+
+    rows = _window(db, kind)
+    agent: dict = {"passed": 0, "failed": 0, "unsure": 0, "notes": []}
+    for r in db.scalars(select(KbReview).where(KbReview.version_id.in_([x.id for x in rows]),
+                                               KbReview.review_role == ROLE).order_by(KbReview.id.desc())):
+        f = r.findings or {}
+        verdict = str(f.get("verdict", "unsure"))
+        agent[verdict if verdict in ("passed", "failed") else "unsure"] += 1
+        note = str(f.get("note", "")).strip()
+        if verdict == "failed" and note:
+            agent["notes"].append(note[:NOTE_MAX])
+    agent["notes"] = agent["notes"][:5]
+    return {"label": KIND_LABELS[kind], "checked": s["checked"], "failed": s["failed"], "fail_max": s["fail_max"],
+            "samples": [{"doc_id": r.doc_id, "state": r.sample_state} for r in rows], "agent": agent}
+
+
+def watch_pause(db: Session, kind: str, actor: str = PLATFORM) -> str:
+    """issue 1976：按停止规则开关暂停卡。新暂停出一张例外卡（已有就只更新快照），回到阈值内自动关卡并出“已恢复”通知卡。
+    返回 paused / resumed / 空串（状态没变）。审计只记类别与计数。"""
+    if kind not in PAUSE_CARDS:
+        return ""
+    s = sample_stats(db, kind)
+    now = utcnow()
+    card = db.scalar(select(KbAlarm).where(KbAlarm.status == "open", KbAlarm.kind == PAUSE_CARDS[kind]).limit(1))
+    if s["suspended"]:
+        snap = _card(db, kind, s)
+        if card is not None:
+            card.counts, card.updated_at = snap, now
+            db.commit()
+            return ""
+        db.add(KbAlarm(kind=PAUSE_CARDS[kind], status="open", count=1, batches=[], counts=snap,
+                       created_at=now, updated_at=now))
+        for n in db.scalars(select(KbAlarm).where(KbAlarm.status == "open", KbAlarm.kind == RESUME_CARDS[kind])):
+            n.status, n.resolved_by, n.resolved_at, n.updated_at = "resolved", PLATFORM, now, now
+        db.commit()
+        audit.record(db, actor=actor, action="kb.autopublish_pause", result="allowed", kind=kind,
+                     checked=s["checked"], failed=s["failed"])
+        return "paused"
+    if card is None:
+        return ""
+    card.status, card.resolved_by, card.resolved_at, card.updated_at = "resolved", PLATFORM, now, now
+    db.add(KbAlarm(kind=RESUME_CARDS[kind], status="open", count=1, batches=[], created_at=now, updated_at=now,
+                   counts={"label": KIND_LABELS[kind], "checked": s["checked"], "failed": s["failed"],
+                           "fail_max": s["fail_max"], "paused_at": card.created_at.isoformat() if card.created_at else ""}))
+    db.commit()
+    audit.record(db, actor=actor, action="kb.autopublish_resume", result="allowed", kind=kind,
+                 checked=s["checked"], failed=s["failed"])
+    return "resumed"
 
 
 def _target(db: Session, user: User, e) -> tuple[KbVersion | None, str]:
@@ -209,6 +276,7 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
     """batch：入库流水线的批次号（直接发布、记批次）；sample=False 时只标抽中、不排 Agent 抽检（由流水线评测通过后再排）。"""
     rv.require_knowledge(db, user)
     docs, skipped = sources.read_manifest(manifest.read_bytes())
+    watch_pause(db, PLATFORM)
     report = PublishReport(skipped=skipped, suspended=suspended(db))
     published: list[KbVersion] = []
     partial: list[KbVersion] = []          # 有条款被退回的那几份里自动发布的，抽检比例更高
@@ -416,6 +484,8 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
     db.commit()
     audit.record(db, actor=user.username, action="kb.sample", result="allowed", doc_id=v.item.doc_id,
                  version=v.version, decision=decision, sample=sample, recheck=recheck, candidate=shadow)
+    if sample and v.auto_review in PAUSE_CARDS:      # issue 1976：结论一出就比对停止规则，暂停出卡 / 达标恢复
+        watch_pause(db, v.auto_review, user.username)
     if shadow and decision == "fail":                # 候选抽检不通过：不晋级，退回人工审核
         candidate.return_to_review(db, v, user.username, "sample_failed")
     from . import ingest_run
