@@ -129,6 +129,16 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         }
       });
+      // 有“来不及补”的章时关口 0 须业务负责人在取舍卡上拍板才放行（gate0.py 规则②）：先去知识预检拍板，没有取舍卡就跳过
+      await act("知识取舍拍板", async () => {
+        await open(P("p0-kb"));
+        const card = page.locator('section[aria-label="知识取舍"]');
+        if (!(await card.count())) return;
+        const opts = card.locator("button.u-btn");
+        if (await opts.count()) { await opts.first().click(); await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {}); }
+        await noAlert("知识取舍拍板");
+        await open(P("p0-facts"));
+      });
       await act("关口 0 放行", () => click(btn("放行"), "关口 0 放行"));
       await open(P("p0-team"));
       await open(P("p0-kb"));

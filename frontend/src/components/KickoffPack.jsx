@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { Loading, ProjectLoading } from "./common.jsx";
-import { StatusChip } from "./kit.jsx";
+import { PageHeader, StatusChip } from "./kit.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, WbEntry } from "./SlidesPage.jsx";
 import Workbench from "./Workbench.jsx";
@@ -156,6 +156,7 @@ export default function KickoffPack({ code }) {
 
   return (
     <section className="desk" aria-label="启动会材料">
+      <PageHeader title="材料" />
       {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
       {msg && <div className="note-amber" role="alert">{msg}</div>}
       <Workbench title="启动材料" tabs={benchTabs("kick", render)} state={d.export?.ready ? "done" : "drafting"} reopen="version"
