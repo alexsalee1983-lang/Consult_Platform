@@ -41,6 +41,9 @@ vi.mock("../api.js", async (orig) => ({
     kbItemsBatch: async (ids, action, extra) => { batchCalls.push({ ids, action, ...extra }); return { done: ids, skipped: [] }; },
     kbGapAssignees: async () => ({ people: [{ username: "vx_exp", name: "虚拟专家", roles: ["知识专家"] }] }),
     kbItemRelations: async () => ({ doc_id: "KB-000001", relations: [], hidden: 0 }),
+    kbGapBoard: async () => ({ rows: [
+      { id: 7, need: "条目", layer: "样例", what: ["SOC.MET.05.a"], cell: "SOC:MON", fix: "投料", who: "vx_exp", need_by: "2027-01-20" },
+      { id: 8, need: "条目", layer: "实践", what: [], cell: "SOC:GOV", fix: "萃取题", who: "", need_by: null }] }),
     kbPanoramaFind: async () => ({ hits: [{ kind: "clause", control: "SOC.MET.05", name: "告警分级与研判", domain: "MON", label: "GB/T 22239 8.1.5.4" }] }),
   },
 }));
@@ -227,4 +230,34 @@ test("issue 1821 两阶段：全景数据未到时标题与“待你处理”先
     expect(el.querySelector("table[aria-label='知识全景矩阵']")).not.toBeNull();
     expect(el.querySelector("section[aria-label='待你处理']")).not.toBeNull();
   } finally { panoGate = null; }
+});
+
+test("issue 2004（60-v10 kpano）：热力图下写结论句（最厚 / 偏薄层、样例层为 0 的域），右栏有“行业参考”面板", async () => {
+  await render();
+  const c = el.querySelector("[data-testid='pano-conclusion']").textContent;
+  expect(c).toContain("依据层最厚（28 条）");
+  expect(c).toContain("偏薄");
+  expect(c).toContain("治理与战略、安全监测与运营样例层为 0");
+  const ref = el.querySelector("section[aria-label='行业参考']");
+  expect(ref.textContent).toContain("2 条");
+  expect(ref.textContent).toContain("只作写法参照，不计可写");
+});
+
+test("issue 2004（60-v10 kdom）：域详情出关键数、各层结论句与本域缺口表（与缺口与补齐同源）；顾问不出缺口", async () => {
+  roles = ["project_lead"];
+  await render("/kb/panorama?domain=MON");
+  const k = el.querySelector("[aria-label='本域关键数']").textContent;
+  expect(k).toContain("25");
+  expect(k).toContain("1 · 9");
+  expect(k).toContain("未补缺口");
+  expect(el.querySelector("[data-testid='dom-conclusion']").textContent).toContain("依据层最厚（3 条）");
+  const g = el.querySelector("section[aria-label='本域缺口']");
+  expect(g.textContent).toContain("SOC.MET.05.a");
+  expect(g.textContent).not.toContain("萃取题");   // 别的域的缺口不进来
+  expect(g.querySelector("a").getAttribute("href")).toBe("/kb/gaps?cell=SOC%3AMON");
+  act(() => root.unmount()); el.remove(); root = undefined;
+  roles = ["consultant"];
+  await render("/kb/panorama?domain=MON");
+  expect(el.querySelector("[aria-label='本域关键数']").textContent).not.toContain("未补缺口");
+  expect(el.querySelector("section[aria-label='本域缺口']")).toBeNull();
 });

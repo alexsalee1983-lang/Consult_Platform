@@ -8,7 +8,7 @@ import RelLink from "../components/RelLink.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
 import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
-import { domainChapters, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import { domainChapters, domainGaps, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoConclusion, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
 import KbProduct from "./KbProduct.jsx";
 import { CHART_H, Legend, Ring as Donut } from "../components/charts.jsx";
@@ -99,6 +99,13 @@ function Side({ data }) {
           <div className="sub">零引用 {data.reuse.zero} 条{data.reuse.zero ? "（180 天零引用进归档候选）" : ""}</div>
         </section>
       )}
+      {data.layers.includes(REF) && (
+        <section className="pnl pad" aria-label="行业参考">
+          <div className="cap">行业参考</div>
+          <div className="sb"><span>条目</span><span className="mono">{data.domains.reduce((s, d) => s + (d.cells[REF] || 0), 0)} 条</span></div>
+          <div className="sb"><span>用途</span><span>只作写法参照，不计可写</span></div>
+        </section>
+      )}
       <section className="pnl pad" aria-label="90 天增长">
         <div className="cap">90 天增长 — 条目累计</div>
         <svg width="100%" height={CHART_H.card} viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
@@ -178,6 +185,7 @@ function Matrix({ data, onDomain }) {
   const gaps = canSee(user, "gaps");
   const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
   const maxRef = Math.max(1, ...data.domains.map((d) => d.cells[REF]));
+  const conclusion = panoConclusion(data.domains, data.layers);
   return (
     <section className="pnl pad">
       <div className="cap">12 个统一控制域 × 4 个知识层 · 条数 — 格子颜色深浅 = 条数，只表数量不表好坏；能不能写：每格“→ 看缺口”</div>
@@ -203,6 +211,7 @@ function Matrix({ data, onDomain }) {
         </tbody>
       </table>
       </div>
+      {conclusion && <div className="sub" data-testid="pano-conclusion"><b>结论：</b>{conclusion}</div>}
       <div className="sub">{data.view === "product" ? "产品视图只算该产品用到的控制项，没用到的域灰显。" : "点行进入该域。"}行业参考列虚线框：{NO_BASIS}。</div>
     </section>
   );
@@ -224,6 +233,9 @@ function DomainCharts({ d, dkey, layers, hq }) {
     { label: "勉强", value: ch.weak, color: "var(--amber)" }, { label: "不能写", value: ch.blocked, color: "var(--crim)" }];
   const rows = domainLayers(d.controls, layers);
   const max = Math.max(1, ...rows.map((r) => r.n));
+  const four = rows.filter((r) => r.layer !== REF);
+  const by = [...four].sort((a, b) => b.n - a.n);
+  const layerNote = by.length > 1 && by[0].n ? `${by[0].layer}层最厚（${by[0].n} 条），${by.at(-1).layer}层最薄（${by.at(-1).n} 条）；能不能写看控制项状态。` : "";
   return (
     <div className="row g12 wrap">
       <section className="pnl pad row g14" aria-label="本域章节状态">
@@ -243,9 +255,62 @@ function DomainCharts({ d, dkey, layers, hq }) {
             <div className="hbar"><i className="bg-c" style={{ "--w": (r.n * 100) / max }} /></div>
           </div>
         ))}
+        {layerNote && <div className="sub mt8" data-testid="dom-conclusion"><b>结论：</b>{layerNote}</div>}
       </section>
     </div>
   );
+}
+
+// #2004（60-v10 kdom）：域详情关键数——条目、控制项 · 检查点、用到的产品、本域未补缺口（缺口只给能看缺口页的角色）
+function DomainKpis({ d, gaps }) {
+  return (
+    <div className="kpis" aria-label="本域关键数">
+      <div className="pnl pad"><div className="kpi-v">{d.items}</div><div className="sub">条目</div></div>
+      <div className="pnl pad"><div className="kpi-v">{d.controls.length} · {d.checkpoints}</div><div className="sub">控制项 · 检查点</div></div>
+      <div className="pnl pad"><div className="kpi-v">{d.products.length}</div><div className="sub">用到的产品{d.products.length ? ` · ${d.products.join(" · ")}` : ""}</div></div>
+      {gaps !== undefined && <div className="pnl pad"><div className="kpi-v">{gaps ? gaps.length : "—"}</div>
+        <div className="sub">未补缺口{gaps?.length ? ` · 卡在人身上 ${gaps.filter((g) => g.who).length}` : ""}</div></div>}
+    </div>
+  );
+}
+
+// #2004（60-v10 kdom 缺口表）：本域未补缺口，状态与“缺口与补齐”同源（同一缺口板接口），行进缺口与补齐该格
+function DomainGaps({ gaps, dkey }) {
+  if (gaps === undefined) return null;
+  return (
+    <section className="pnl pad" aria-label="本域缺口">
+      <div className="cap">缺口 — 本域未补 · 状态与“缺口与补齐”同源</div>
+      {gaps === null && <div className="sub">缺口暂时取不到，<RelLink to="/kb/gaps">去缺口与补齐</RelLink></div>}
+      {gaps && !gaps.length && <EmptyState title="本域没有未补缺口">新缺口由健康总览重算或项目起草时自动产生。</EmptyState>}
+      {gaps?.length > 0 && (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>缺什么</th><th>层</th><th>怎么补</th><th>等谁</th><th>要用日期</th><th /></tr></thead>
+            <tbody>
+              {gaps.map((g) => (
+                <tr key={g.id}><td>{g.need}{g.what?.length ? <span className="sub mono"> {g.what.join(" ")}</span> : null}</td><td>{g.layer || "—"}</td>
+                  <td>{g.fix || "—"}</td><td>{g.who || "Agent"}</td><td className="mono">{g.need_by || "—"}</td>
+                  <td><RelLink to={`/kb/gaps?cell=${encodeURIComponent(g.cell || `:${dkey}`)}`}>看缺口</RelLink></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function useDomainGaps(dkey) {
+  const { user } = useAuth() || {};   // 产品页（?page=product）先于登录态渲染时 useAuth 可能为空
+  const can = canSee(user, "gaps");
+  const [gaps, setGaps] = useState(undefined);
+  useEffect(() => {
+    let live = true;
+    setGaps(undefined);
+    if (can && dkey) Promise.resolve().then(() => api.kbGapBoard()).then((b) => live && setGaps(domainGaps(b?.rows, dkey))).catch(() => live && setGaps(null));
+    return () => { live = false; };
+  }, [can, dkey]);
+  return gaps;
 }
 
 function DomainView({ d, dkey, onControl }) {
@@ -438,6 +503,7 @@ export default function KbPanorama() {
   const dkey = params.get("domain"), cid = params.get("control"), doc = params.get("item");
   const query = { view, product, industry, region, asOf: mode === "asof" ? asOf : "" };
   const qs = panoramaQuery(query);
+  const dgaps = useDomainGaps(cid || doc ? null : dkey);
 
   const productPage = view === "product" && product && params.get("page") === "product";   // #1751 产品页（总成 6.6）
   useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage, reload]);
@@ -540,9 +606,11 @@ export default function KbPanorama() {
         <div className="col g12">
           {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
           {level === 0 && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
+          {level === 1 && domain && <DomainKpis d={domain} gaps={dgaps} />}
           {level === 1 && domain && <DomainCharts d={domain} dkey={dkey} layers={data.layers}
             hq={{ ...(view === "product" && product ? { product } : {}), ...(industry ? { industry } : {}), ...(region ? { region } : {}) }} />}
           {level === 1 && domain && <DomainView d={domain} dkey={dkey} onControl={(c) => go({ domain: dkey, control: c })} />}
+          {level === 1 && domain && <DomainGaps gaps={dgaps} dkey={dkey} />}
           {level === 2 && control && <ControlView c={control} dkey={dkey} />}
           {level === 3 && <ItemView doc={doc} />}
         </div>
