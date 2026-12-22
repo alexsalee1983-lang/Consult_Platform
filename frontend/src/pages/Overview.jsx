@@ -247,7 +247,7 @@ export default function Overview({ code, focus }) {
           <div className="sub" aria-label="知识取舍">
             {pre.tradeoff && pre.decision?.state === "pending" && <span className={pre.tradeoff.late ? "tx-r" : "tx-a"}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
             {pre.decision?.state === "decided" && <>知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」 </>}
-            <RelLink to={`${base}/p0-kb`}>立项 › 预检</RelLink>
+            <RelLink to={`${base}/p0-facts?view=kb`}>项目全景 › 知识准备度</RelLink>
           </div>
         )}
       </section>

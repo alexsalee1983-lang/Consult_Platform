@@ -25,7 +25,7 @@ const { default: MeetingTabs } = await import("../components/MeetingTabs.jsx");
 const { default: Survey } = await import("../components/Survey.jsx");
 const { default: Sidebar } = await import("../components/Sidebar.jsx");
 const { default: AdvisorDrawer } = await import("../components/AdvisorDrawer.jsx");
-const { DeliverableHome, StepRoute } = await import("../App.jsx");
+const { StepRoute } = await import("../App.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -152,45 +152,7 @@ test("回到来源页时带 openAdvisor 状态，顾问抽屉自动打开", asyn
 });
 
 function Where() { const { pathname, search } = useLocation(); return <div data-testid="where">{pathname + search}</div>; }
-async function renderHome() {
-  return render(<Routes><Route path="/project/:code/output" element={<DeliverableHome />} /><Route path="*" element={<Where />} /></Routes>,
-    "/project/BANK-A/output");
-}
-
-test("DeliverableHome：顾问优先打开 drafting 的交付件", async () => {
-  stub.project = async () => PROJECT;
-  stub.members = async () => [{ username: "li", project_role: "member" }];
-  const c = await renderHome();
-  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n2-prep?d=D2");
-});
-
-test("DeliverableHome：项目经理优先打开待签署的", async () => {
-  stub.project = async () => PROJECT;
-  stub.members = async () => [{ username: "li", project_role: "manager" }];
-  const c = await renderHome();
-  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n1-mat?d=D1");
-});
-
-test("DeliverableHome：没有交付件时留在 /output 给空态，不跳 /projects", async () => {
-  stub.project = async () => ({ ...PROJECT, deliverables: [] });
-  stub.members = async () => [];
-  const c = await renderHome();
-  expect(c.textContent).toContain("这个项目还没有交付件");
-  expect(c.querySelector('[data-testid="where"]')).toBeNull();
-});
-
-test("DeliverableHome：取项目失败留在 /output 显示错误与重试；404 给回我的项目", async () => {
-  stub.project = fail(500);
-  stub.members = async () => [];
-  const c = await renderHome();
-  expect(c.textContent).toContain("加载失败");
-  expect(byText(c, "重试")).toBeTruthy();
-  expect(c.querySelector('[data-testid="where"]')).toBeNull();
-  act(() => root.unmount()); el.remove();
-  stub.project = fail(404);
-  const c2 = await renderHome();
-  expect(c2.textContent).toContain("项目不存在或你不是成员");
-});
+// issue 2013：DeliverableHome（旧侧栏“交付件”入口）下线，/deliverables 兼容跳 交付管理 › 交付件，见 legacyAnchors1858.test.jsx
 
 // #1236（负责人 12-11 Q8 老页面一律下线）：旧地址转到新位置，保留 ?from= 等参数
 async function renderAt(path, routes) {

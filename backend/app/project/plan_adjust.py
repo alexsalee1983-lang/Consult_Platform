@@ -264,12 +264,86 @@ def _seg_out(segs: list[delay_plan.Segment]) -> list[dict[str, str]]:
     return [{"key": s.key, "name": s.name, "start": s.start.isoformat(), "end": s.end.isoformat()} for s in segs]
 
 
+# issue #2001（60-v10 驾驶舱进度泳道）：节点状态（node_states，按当前用户）→ 泳道 5 态
+LANE = ("mine", "client", "done", "wait", "draft")
+_LANE_OF = {"done": "done", "client": "client", "drafting": "draft", "blocked": "wait", "review": "wait"}
+_LANE_WORD = {"mine": "待你处理", "client": "等客户", "draft": "起草中"}
+
+
+def _sub_state(step: dict[str, Any]) -> str:
+    return "mine" if step["mine"] else _LANE_OF.get(step["state"], "wait")
+
+
+def _seg_state(subs: list[dict[str, Any]], i: int | None, phase: int) -> str:
+    """段状态：有要你做的 → mine；否则等客户 → client；全定稿 → done；有起草中 → draft；其余等待。没有子工序按阶段。"""
+    sts = {s["state"] for s in subs}
+    for k in ("mine", "client"):
+        if k in sts:
+            return k
+    if sts:
+        return "done" if sts == {"done"} else "draft" if "draft" in sts else "wait"
+    if i is None:
+        return "wait"
+    return "done" if i < phase else "draft" if i == phase else "wait"
+
+
+def _lanes(db: Session, user: User, p: Project, segs: list[delay_plan.Segment]
+           ) -> tuple[list[dict[str, Any]], str]:
+    """当前计划各段补 state 与 subs（子工序：名称、状态、跳转），另出一句泳道结论。
+
+    节点挂段：节点所在阶段（node_states.GATE，立项算启动）落到阶段序号不小于它的第一段，都没有落最后一段；
+    段名认不出阶段的不挂节点。子工序没有单独日期，前端画父段区间。只给名称、状态和计数，不含正文。
+    """
+    from . import node_states, stages
+
+    ns = node_states.build(db, p, user)
+    idx = [stages.phase_index(s.name) for s in segs]
+    known = [(k, i) for k, i in enumerate(idx) if i is not None]
+    subs: list[list[dict[str, Any]]] = [[] for _ in segs]
+    counts: list[dict[str, int]] = [{} for _ in segs]
+    for n in ns["nodes"]:
+        if not known:
+            break
+        gate = max(node_states.GATE.get(n["id"], 0), 0)
+        k = next((k for k, i in known if i >= gate), known[-1][0])
+        for st in n["steps"]:
+            lane = _sub_state(st)
+            subs[k].append({"name": st["label"], "state": lane, "node": n["name"],
+                            "to": f"/project/{p.code}/{st['seg']}"})
+            c = counts[k]
+            c["mine"] = c.get("mine", 0) + st["mine"]
+            c["client"] = c.get("client", 0) + st["client"]
+    out = []
+    for k, s in enumerate(segs):
+        out.append({"key": s.key, "name": s.name, "start": s.start.isoformat(), "end": s.end.isoformat(),
+                    "state": _seg_state(subs[k], idx[k], p.phase), "subs": subs[k]})
+    return out, _chartnote(out, counts)
+
+
+def _chartnote(lanes: list[dict[str, Any]], counts: list[dict[str, int]]) -> str:
+    """泳道结论（程序生成，前端加“结论：”前缀）：要你做的段 → 等客户的段 → 都没有时说明下一段。"""
+    parts = []
+    for key in ("mine", "client"):
+        for ln, c in zip(lanes, counts):
+            if ln["state"] == key:
+                names = "、".join(s["name"] for s in ln["subs"] if s["state"] == key)
+                n = c.get(key, 0)
+                parts.append(f"{ln['name']}{names and '（' + names + '）'}{_LANE_WORD[key]}" + (f" {n} 项" if n else ""))
+    if parts:
+        return "；".join(parts) + "。点泳道进节点。"
+    if lanes and all(ln["state"] == "done" for ln in lanes):
+        return "各段均已完成。"
+    nxt = next((ln for ln in lanes if ln["state"] != "done"), None)
+    return f"暂无要你做的段，{nxt['name']}{_LANE_WORD.get(nxt['state'], '等待前置')}。" if nxt else "暂无要你做的段。"
+
+
 def state(db: Session, user: User, p: Project, today: date | None = None) -> dict[str, Any]:
-    """进度泳道：基线（虚影）与当前计划各段、可能延期预警、能否调整。"""
+    """进度泳道：基线（虚影）与当前计划各段（含段状态与子工序）、泳道结论、可能延期预警、能否调整。"""
     today = today or date.today()
     m = membership(db, p.id, user.id)
     base = baseline(db, p)
-    return {"baseline": _seg_out(base), "current": _seg_out(current(db, p)) if base else [],
+    lanes, note = _lanes(db, user, p, current(db, p)) if base else ([], "")
+    return {"baseline": _seg_out(base), "current": lanes, "chartnote": note,
             "today": today.isoformat(), "warning": warning(db, p, today) if base else None,
             "version": plan_mandays.current_version(db, p), "reasons": REASONS, "choices": CHOICES,
             "can_edit": m is not None and m.project_role == PROJECT_MANAGER}

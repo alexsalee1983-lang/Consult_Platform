@@ -520,7 +520,7 @@ export function PrepPage({ code }) {
       <div className="row mt8">
         <RelLink to={`${b}/n2-run`}>现场调研</RelLink>
         <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（资料、纪要与观察）</RelLink>
-        <RelLink to={`${b}/p0-contract`}>立项 › 合同（要点卡与授权台账）</RelLink>
+        <RelLink to={`${b}/p0-facts?view=contract`}>项目全景 › 合同包（要点卡与授权台账）</RelLink>
       </div>
     </>
   );
