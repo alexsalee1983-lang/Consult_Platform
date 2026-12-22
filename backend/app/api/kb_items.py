@@ -683,8 +683,14 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
                                                        AuditLog.result == "allowed", AuditLog.at >= month_ago)).all()
     zero = sum(1 for d in searches if '"results": 0' in (d or ""))
     from ..kb import feedback as kb_feedback
-    from ..kb import auto_renew, kbmap
+    from ..kb import auto_renew, autopublish, kbmap
     from ..services import calibration
+
+    # #1960：护栏抽检不通过率与自动发布暂停门禁同源（autopublish.sample_stats，各类最近窗口、pending 与 #1675
+    # 作废旧版不计），platform 平台核验 + agent 知识审核 Agent 合计并给分项；只出计数
+    spot = {k: autopublish.sample_stats(db, k) for k in (autopublish.PLATFORM, autopublish.AGENT)}
+    guard_spot = {"checked": sum(x["checked"] for x in spot.values()), "failed": sum(x["failed"] for x in spot.values()),
+                  **{k: {"checked": x["checked"], "failed": x["failed"]} for k, x in spot.items()}}
 
     out = {
         **kbmap.overview(db, [(item, v) for item, v in rows], month_ago),
@@ -692,6 +698,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
         "archive": cite_archive.summary(db),       # 六期 B80：180 天零引用归档候选与已归档数（不判红绿）
         "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
         "renew": auto_renew.summary(db),            # #1188 D27：近 30 天到期续期 / 转复核计数（运营指标“保鲜”）
+        "guard_spot": guard_spot,                  # #1960：运营指标“护栏抽检不通过率”
         "published": len(rows),
         "by_source": by_source,
         "coverage": coverage,

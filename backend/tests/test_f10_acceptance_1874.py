@@ -174,6 +174,27 @@ def test_ac_kchain_12_pause_rule_last_20_over_10pct_and_auto_resume() -> None:
     assert autopublish.stop_rule(5, 2, limit) is False          # 不满 20、凑满未必超：不提前停
     assert autopublish.stop_rule(5, 3, limit) is True           # 不通过 3 > 上限 × 20 = 2：提前停
     assert autopublish.stop_rule(20, 1, limit) is False         # 新样本挤出旧失败，窗口达标即恢复
+    # issue 1976：暂停给知识管理员出一张例外卡（不重复出），达标平台自动关卡并出“已恢复”通知卡
+    from app.models import KbAlarm
+    kind = autopublish.AGENT
+    with SessionLocal() as db:
+        for a in db.scalars(select(KbAlarm).where(KbAlarm.kind.in_([autopublish.PAUSE_CARDS[kind],
+                                                                    autopublish.RESUME_CARDS[kind]]))):
+            db.delete(a)
+        db.commit()
+    for s in ["failed"] * 3 + ["passed"] * 17:
+        _version(status="published", auto_review=kind, sample_state=s)
+    with SessionLocal() as db:
+        assert autopublish.suspended(db, kind) and autopublish.watch_pause(db, kind) == "paused"
+        assert autopublish.watch_pause(db, kind) == ""
+        assert len(db.scalars(select(KbAlarm).where(KbAlarm.status == "open",
+                                                    KbAlarm.kind == autopublish.PAUSE_CARDS[kind])).all()) == 1
+    for _ in range(2):
+        _version(status="published", auto_review=kind, sample_state="passed")
+    with SessionLocal() as db:
+        assert autopublish.suspended(db, kind) == "" and autopublish.watch_pause(db, kind) == "resumed"
+        assert db.scalar(select(KbAlarm).where(KbAlarm.status == "open",
+                                               KbAlarm.kind == autopublish.RESUME_CARDS[kind])) is not None
 
 
 # ---- 6.5 例外去向 ----
@@ -371,6 +392,16 @@ def test_ac_kdeliv_08_presign_expert_review_card_lands_in_workbench() -> None:
 
         why = quality.expert_refusal(db, None, None, u, roles=set())  # type: ignore[arg-type]
         assert why is not None and why[1] == 403
+    # 6.8 第 5 条（#1974 收紧）：审阅依据只有两档——标准保护看项目证据，严格保护只看摘要卡版本
+    # （端到端见 test_strict_expert_review：占位符正文、无原文入口、非成员 404、审计不记原文）
+    from app.api.quality import SignOffState
+
+    assert SignOffState.model_fields["review_basis"].default == "evidence"
+    import inspect
+
+    from app.api import quality as qapi
+
+    assert '"summary_cards" if p.tier == "strict" else "evidence"' in inspect.getsource(qapi._state)
 
 
 def test_ac_kchain_18_misdirected_company_template_becomes_candidate(mem) -> None:  # noqa: F811

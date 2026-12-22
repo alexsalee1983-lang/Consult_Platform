@@ -140,3 +140,25 @@ test("AC-fresh-03：运营指标取数出错显示“运营指标：这部分没
   await click(c, "重试");
   expect(c.querySelector('[aria-label="到期复核"]')).not.toBeNull();
 });
+
+test("issue 1960：护栏抽检不通过率按后端 guard_spot 显示比例与平台 / Agent 分项", async () => {
+  stub.kbOpsMetrics = () => Promise.resolve({ ...RENEW0, guard_spot: { checked: 20, failed: 1, platform: { checked: 15, failed: 1 }, agent: { checked: 5, failed: 0 } } });
+  stub.kbHealthOverview = () => Promise.resolve({});
+  const c = await render(<KbOpsMetrics />);
+  await tick();
+  const g = c.querySelector('[aria-label="护栏抽检"]').textContent;
+  expect(g).toContain("5%");
+  expect(g).toContain("抽检 20 条，不通过 1 条");
+  expect(g).toContain("平台核验 15 · Agent 审核 5");
+});
+
+test("issue 1960：护栏抽检无样本（checked=0）显示“—”与说明，不出 NaN", async () => {
+  stub.kbOpsMetrics = () => Promise.resolve({ ...RENEW0, guard_spot: { checked: 0, failed: 0, platform: { checked: 0, failed: 0 }, agent: { checked: 0, failed: 0 } } });
+  stub.kbHealthOverview = () => Promise.resolve({});
+  const c = await render(<KbOpsMetrics />);
+  await tick();
+  const g = c.querySelector('[aria-label="护栏抽检"]').textContent;
+  expect(g).toContain("—");
+  expect(g).toContain("暂无数据");
+  expect(g).not.toMatch(/NaN|undefined/);
+});

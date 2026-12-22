@@ -15,6 +15,7 @@
   按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
   本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
+- 每 KB_INGEST_SCAN_SECONDS 秒（默认 900，启动宽限期后先做一次）扫 KB_INGEST_DIR，有新回传批次就排 kb.ingest_run（app/kb/ingest_run.py，#1928 回传即排）。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 同一节奏扫描有效期到期的知识条目，无异常自动续期、有异常转复核（app/kb/auto_renew.py，六期 B81）。
 - 每 WEEKLY_SECONDS 秒（启动宽限期后先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
@@ -274,6 +275,18 @@ def _scan_tasks() -> None:
         log.warning("待办表扫描出错：%s", type(e).__name__)
 
 
+def _scan_ingest() -> None:
+    """#1928 回传即排：KB_INGEST_DIR 有新回传批次就排 kb.ingest_run（日常道；已有没做完的不重复排，
+    处理过的批次含出错进例外清单的不再自动排，重新提交走例外清单）。"""
+    try:
+        with SessionLocal() as db:
+            job = ingest_run.enqueue_due(db)
+        if job:
+            log.info("见到新回传批次，排入库任务 %d", job)
+    except Exception as e:  # noqa: BLE001
+        log.warning("入库扫描出错：%s", type(e).__name__)
+
+
 def _verify_audit() -> None:
     """每小时校验一次审计哈希链，结果进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）。
     六期 A152：结果也记一条 audit.verify（操作人 platform），审计页显示“最近自动校验”；
@@ -308,7 +321,6 @@ def _daily() -> None:
             made = ops.disable_inactive(db)
             candidate.enqueue(db)          # 候选影子期晋级（三期 B24①），已有没做完的不重复排
             revision_monthly.enqueue_due(db)   # 六期 B51：本月还没汇总就排一次人改动回流月度汇总
-            ingest_run.enqueue_due(db)         # #1222：KB_INGEST_DIR 有新回传批次就排入库流水线
         if made:
             log.info("停用长期未登录的账号 %d 个", len(made))
     except Exception as e:  # noqa: BLE001
@@ -498,6 +510,8 @@ def main() -> None:
     last_weekly = start - WEEKLY_SECONDS + STARTUP_GRACE_SECONDS
     last_recheck = start - RECHECK_SECONDS + STARTUP_GRACE_SECONDS
     last_assign = start - ASSIGN_SECONDS + STARTUP_GRACE_SECONDS
+    ingest_every = get_settings().kb_ingest_scan_seconds
+    last_ingest = start - ingest_every + STARTUP_GRACE_SECONDS
     while not _stop:
         if last_scan is None or time.monotonic() - last_scan >= SCAN_SECONDS:
             last_scan = time.monotonic()
@@ -518,6 +532,9 @@ def main() -> None:
         if time.monotonic() - last_assign >= ASSIGN_SECONDS:
             last_assign = time.monotonic()
             _scan_assign()
+        if time.monotonic() - last_ingest >= ingest_every:
+            last_ingest = time.monotonic()
+            _scan_ingest()
         if time.monotonic() - last_daily >= DAILY_SECONDS:
             last_daily = time.monotonic()
             _daily()

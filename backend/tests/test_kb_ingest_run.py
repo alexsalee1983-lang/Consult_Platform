@@ -612,3 +612,51 @@ def test_resolve_publish_crash_rolls_back_approve(tmp_path, monkeypatch):
     with SessionLocal() as db:
         assert ingest_run.resolve(db, db.get(KbVersion, vid), "admin1", "source", source="示范来源") == "published"
         assert approves(db) == base + 1
+
+
+def test_worker_scan_enqueues_new_return_within_cycle(tmp_path, monkeypatch):
+    """#1928：回传即排——worker 周期扫描（不等每日）见到新批次就排 kb.ingest_run，走日常道；
+    已有没做完的不重复排；处理过的批次（含出错进例外清单的）不再自动排。"""
+    from app import worker
+    from app.services import jobs
+
+    s = get_settings()
+    root = tmp_path / "returns"
+    (root / "2026-12-22").mkdir(parents=True)
+    (root / "2026-12-22" / "manifest.json").write_text(json.dumps({"files": []}))
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    monkeypatch.setattr(s, "kb_ingest_user", "someone")
+    assert s.kb_ingest_scan_seconds == 900                             # 默认 15 分钟
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind == ingest_run.JOB)):
+            j.status = "done"
+        db.commit()
+
+    def queued() -> list[Job]:
+        with SessionLocal() as db:
+            return list(db.scalars(select(Job).where(Job.kind == ingest_run.JOB, Job.status == jobs.QUEUED)))
+
+    worker._scan_ingest()
+    assert len(queued()) == 1
+    assert ingest_run.JOB not in jobs.long_kinds()                     # 走日常道
+    worker._scan_ingest()
+    assert len(queued()) == 1                                          # 已有没做完的不重复排
+
+    from app.kb import gap_loop
+    batch = ingest_run.batch_id(gap_loop.batch_ref(root / "2026-12-22"))
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind == ingest_run.JOB)):
+            j.status = "failed"
+        ingest_run._record(db, "someone", ingest_run.IngestResult(batch=batch, status="error", reason="X"))
+        db.commit()
+    worker._scan_ingest()
+    assert queued() == []                                              # 出错批次进例外清单，不自动重试
+
+
+def test_daily_no_longer_enqueues_ingest():
+    """#1928：入库排队从每日任务移到周期扫描。"""
+    import inspect
+
+    from app import worker
+
+    assert "ingest_run" not in inspect.getsource(worker._daily)
