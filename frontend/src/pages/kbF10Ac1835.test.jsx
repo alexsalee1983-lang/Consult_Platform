@@ -141,7 +141,7 @@ test("AC-fresh-03：运营指标取数出错显示“运营指标：这部分没
   expect(c.querySelector('[aria-label="到期复核"]')).not.toBeNull();
 });
 
-test("#1960：护栏抽检不通过率按后端 guard_spot 显示比例与平台 / Agent 分项", async () => {
+test("issue 1960：护栏抽检不通过率按后端 guard_spot 显示比例与平台 / Agent 分项", async () => {
   stub.kbOpsMetrics = () => Promise.resolve({ ...RENEW0, guard_spot: { checked: 20, failed: 1, platform: { checked: 15, failed: 1 }, agent: { checked: 5, failed: 0 } } });
   stub.kbHealthOverview = () => Promise.resolve({});
   const c = await render(<KbOpsMetrics />);
@@ -152,7 +152,7 @@ test("#1960：护栏抽检不通过率按后端 guard_spot 显示比例与平台
   expect(g).toContain("平台核验 15 · Agent 审核 5");
 });
 
-test("#1960：护栏抽检无样本（checked=0）显示“—”与说明，不出 NaN", async () => {
+test("issue 1960：护栏抽检无样本（checked=0）显示“—”与说明，不出 NaN", async () => {
   stub.kbOpsMetrics = () => Promise.resolve({ ...RENEW0, guard_spot: { checked: 0, failed: 0, platform: { checked: 0, failed: 0 }, agent: { checked: 0, failed: 0 } } });
   stub.kbHealthOverview = () => Promise.resolve({});
   const c = await render(<KbOpsMetrics />);
