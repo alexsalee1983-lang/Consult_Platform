@@ -14,7 +14,9 @@ const fresh = (over = {}) => ({
   list: [{ id: 7, kind: "kickoff", status: "open" }],
   meeting: { id: 7, kind: "kickoff", kind_name: "启动会", status: "open",
     items: [item(1, "A", "组织范围", { result: "confirm" }), item(2, "B", "现场窗口", { result: "pending" }), item(3, "A", "信用卡中心")] },
-  prev: null, plans: [], reflow: null, ...over,
+  prev: null, plans: [], reflow: { rows: [
+    { id: 1, text: "组织范围", category: "A", category_name: "范围", disp: "确认", tags: [], dest: "项目全景" },
+    { id: 2, text: "现场窗口", category: "B", category_name: "周期", disp: "待定", tags: [], dest: "离线确认表" }] }, ...over,
 });
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
@@ -29,9 +31,9 @@ vi.mock("../api.js", async (orig) => ({
       return Object.assign(it, { result, value });
     },
     meetingNote: async (code, mid, text, tag) => { calls.push(["note", text, tag]); return item(9, "W", "会上记录", { result: "note", value: text, tags: [tag] }); },
-    meetingItemTag: async (code, mid, iid, body) => { calls.push(["tag", iid, body]); return { id: iid, ...body }; },
-    meetingReflow: async () => { if (!state.reflow) throw Object.assign(new Error("未找到"), { status: 404 }); return state.reflow; },
-    meetingReflowCommit: async (code, mid, rows) => { calls.push(["commit", rows]); return { submitted_at: "12-16 10:00" }; },
+    meetingItemTag: async (code, mid, iid, body) => { calls.push(["tag", iid, body]); if (state.tagErr) throw state.tagErr; return { id: iid, ...body }; },
+    meetingReflow: async () => { if (state.reflowErr) throw state.reflowErr; return state.reflow; },
+    meetingReflowCommit: async (code, mid, rows) => { calls.push(["commit", rows]); if (state.commitErr) throw state.commitErr; return { submitted_at: "12-16 10:00" }; },
     meetingPreview: async () => ({ effects: [], unmarked: 0, drafts: 0 }),
     meetingMinutesState: async () => ({ status: "", error: "" }),
   },
@@ -100,7 +102,7 @@ test("回流预览：去向修改后一键提交，只调一次接口", async ()
   state = fresh({ meeting: { ...fresh().meeting, status: "confirmed" } });
   await render();
   const pv = el.querySelector('[aria-label="回流预览"]');
-  expect(pv.textContent).toContain("按程序规则预览");
+  expect(pv.textContent).not.toContain("按程序规则预览");
   const sel = pv.querySelector('[aria-label="去向：现场窗口"]');
   expect(sel.value).toBe("离线确认表");
   await act(async () => { sel.value = "我的任务"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -110,6 +112,47 @@ test("回流预览：去向修改后一键提交，只调一次接口", async ()
   expect(commits.length).toBe(1);
   expect(commits[0][1]).toEqual([{ id: 1, dest: "项目全景" }, { id: 2, dest: "我的任务" }]);
   expect(pv.textContent).toContain("已提交");
+});
+
+test("回流预览：取数 500 显示出错态与重试，不假预览，重试成功出表", async () => {
+  state = fresh({ meeting: { ...fresh().meeting, status: "confirmed" }, reflowErr: Object.assign(new Error("服务器错误"), { status: 500 }) });
+  await render();
+  expect(el.querySelector('[aria-label="回流预览"]')).toBeNull();
+  expect(el.textContent).toContain("回流预览：这部分没取到");
+  expect(el.textContent).not.toContain("按程序规则预览");
+  state.reflowErr = null;
+  await act(async () => { btn("重试").click(); });
+  await act(async () => {});
+  expect(el.querySelector('[aria-label="回流预览"] table')).toBeTruthy();
+});
+
+test("回流预览：取数 404 走统一 404 出口", async () => {
+  state = fresh({ meeting: { ...fresh().meeting, status: "confirmed" }, reflowErr: Object.assign(new Error("未找到"), { status: 404 }) });
+  await render();
+  expect(el.querySelector('[aria-label="项目不存在"]')).toBeTruthy();
+});
+
+test("回流预览：提交 404/500 显示后端错误，不出现“尚未上线”", async () => {
+  for (const status of [404, 500]) {
+    state = fresh({ meeting: { ...fresh().meeting, status: "confirmed" }, commitErr: Object.assign(new Error(`整批未写入 ${status}`), { status }) });
+    await render();
+    const pv = el.querySelector('[aria-label="回流预览"]');
+    await act(async () => { btn("提交回流", pv).click(); });
+    await act(async () => { btn("确认提交", pv).click(); });
+    expect(pv.textContent).toContain(`整批未写入 ${status}`);
+    expect(pv.textContent).not.toContain("尚未上线");
+    act(() => root.unmount()); el.remove(); root = el = undefined;
+  }
+});
+
+test("速记标签保存 404：显示“保存失败”，条目标签不变", async () => {
+  state = fresh({ tagErr: Object.assign(new Error(""), { status: 404 }) });
+  await render();
+  await act(async () => { btn("记录台", el.querySelector('[aria-label="会议模式"]')).click(); });
+  const desk = el.querySelector('[aria-label="会上记录台"]');
+  await act(async () => { desk.dispatchEvent(new KeyboardEvent("keydown", { key: "4", bubbles: true })); });
+  expect(el.textContent).toContain("保存失败");
+  expect(state.meeting.items[2].as_change).toBeUndefined();
 });
 
 test("二次汇报：标“第 2 次”并出修订对照", async () => {

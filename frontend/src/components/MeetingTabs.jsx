@@ -541,10 +541,8 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       setM((cur) => ({ ...cur, items: cur.items.map((x) => (x.id === it.id ? { ...x, ...body, ...(r?.id ? r : {}) } : x)) }));
       return true;
     } catch (e) {
-      if (e.status !== 404) { setErr(e.message || "保存失败"); return false; }
-      // A222 未上线：先在本页记为变更，提交回流时一并带上
-      setM((cur) => ({ ...cur, items: cur.items.map((x) => (x.id === it.id ? { ...x, ...body } : x)) }));
-      return true;
+      setErr(e.message || "保存失败");
+      return false;
     }
   };
   const onAdd = async (text, target) => {
