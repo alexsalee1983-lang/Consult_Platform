@@ -1,0 +1,339 @@
+// 六期 issue 1930（收口第 3 道，docs/项目交付开发计划.md 第四节）：SOC 虚拟项目 立项 → 各工序页 → 交付件导出 → 收尾四步 → 处置完成，
+// 浏览器全链回归。只用虚拟客户 BANK-A 的新代号（BANK-A-xxxxxx，每次新建），模拟模型（compose --profile mock-llm），不接真实模型。
+//
+// 账号（复用 e2e/accounts.js 与 #1855 种子账号，不改库授角色）：
+//   业务负责人：TEST_ACCOUNT_LEAD_*，没配时用后端种子账号同名变量 TEST_LEAD_USERNAME / _PASSWORD / _TOTP_SECRET
+//   第二位业务负责人（处置终确认，发起人不能自己终确认）：TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*，没配则该步记为已知缺口（issue 1934）
+// 没配业务负责人整份 skip（CI compose 冒烟只配顾问账号，所以 CI 里不跑；测试机攒批跑）。
+//
+// 判定：每页打开是硬断言（不被弹回、无错误态、无 5xx、有标题）；页内动作走不通记“缺口”——已登记缺陷单的记为已知（注释里的 issue），
+// 不判失败；未登记的用 expect.soft 判失败但继续往下走，一次跑完列出全部缺口。结果落 e2e/out/soc-full-chain.json（已 gitignore）。
+// 运行：npx playwright test e2e/soc-full-chain.spec.js --workers=1
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+import { account, login } from "./accounts.js";
+import { errorState } from "./sop/cases.js";
+
+const env = process.env;
+const seedEnv = (k) => ({ [`TEST_ACCOUNT_${k}_USERNAME`]: env[`TEST_${k}_USERNAME`], [`TEST_ACCOUNT_${k}_PASSWORD`]: env[`TEST_${k}_PASSWORD`],
+  [`TEST_ACCOUNT_${k}_TOTP_SECRET`]: env[`TEST_${k}_TOTP_SECRET`] });
+const LEAD = account("LEAD") || account("LEAD", seedEnv("LEAD"));
+const LEAD2 = account("LEAD2") || account("LEAD2", seedEnv("LEAD2"));
+const CODE = env.E2E_SOC_CODE || `BANK-A-${Date.now().toString(36).slice(-6).toUpperCase()}`;   // 项目代号上限 15 字
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain.json");
+const TODAY = new Date().toISOString().slice(0, 10);
+const P = (seg, q = "") => `/project/${encodeURIComponent(CODE)}/${seg}${q}`;
+
+// 已知缺口（逐条开了缺陷单，修好后这些步骤自然走通，不用改本文件）
+const KNOWN = {
+  disposalProof: "issue 1933：收尾·归档“登记签字页”凭证类型没有数据处置确认书，归档凑不齐 2/2，发起资料删除一直灰",
+  secondLead: "issue 1934：处置终确认须另一位业务负责人，种子账号只有一位（缺 TEST_LEAD2_* 一类的第二位种子账号）",
+};
+
+test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 → 处置完成", async ({ browser }) => {
+  test.skip(!LEAD, "未配置业务负责人账号（TEST_ACCOUNT_LEAD_* 或 TEST_LEAD_*），跳过");
+  test.setTimeout(45 * 60 * 1000);
+  const rows = [], gaps = [];
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => gaps.push({ step: "未捕获异常", reason: String(e).slice(0, 200) }));
+  await login(page, LEAD, expect);
+
+  const btn = (name, root = page) => root.getByRole("button", { name, exact: true });
+  const okDialog = async () => page.locator("dialog[open] .confirm-ok").click();
+  // 打开一页：硬断言
+  const open = async (route) => {
+    const bad = [];
+    const onResp = (r) => r.url().includes("/api/") && r.status() >= 500 && bad.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    page.on("response", onResp);
+    const t0 = Date.now();
+    await page.goto(route);
+    await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+    page.off("response", onResp);
+    const path = new URL(page.url()).pathname;
+    expect(path, `${route} 被弹回`).not.toMatch(/^\/login/);
+    expect(path, `${route} 被兜底路由弹回`).not.toBe("/");
+    await expect(errorState(page), `${route} 出现错误态`).toHaveCount(0);
+    expect(bad, `${route} 接口 5xx`).toEqual([]);
+    await expect(page.getByRole("heading", { level: 1 }).first(), `${route} 没有标题`).toBeVisible();
+    rows.push({ route, ms: Date.now() - t0 });
+  };
+  // 页内动作：走不通记缺口；known 为已登记缺陷的说明
+  const act = async (step, fn, known = "") => {
+    try {
+      await fn();
+      rows.push({ step, ok: true });
+    } catch (e) {
+      const reason = String(e.message || e).split("\n")[0].slice(0, 300);
+      gaps.push({ step, route: new URL(page.url()).pathname + new URL(page.url()).search, reason, known });
+      if (!known) expect.soft(false, `${step} 走不通：${reason}`).toBe(true);
+    }
+  };
+  // 按钮在且可点才点；不在或灰着抛出原因（act 记缺口）
+  const click = async (locator, what) => {
+    await expect(locator, `${what} 不在页面上`).toBeVisible({ timeout: 10000 });
+    await expect(locator, `${what} 灰着（前置条件未满足）`).toBeEnabled({ timeout: 10000 });
+    await locator.click();
+    await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  };
+  const noAlert = async (what) => {
+    const a = page.getByRole("alert");
+    if (await a.count()) throw new Error(`${what} 报错：${(await a.first().innerText()).slice(0, 120)}`);
+  };
+
+  try {
+    // ── n0 立项 ──
+    await test.step("立项：新建项目（SOC · 标准保护 · 银行/金融）", async () => {
+      await open("/projects?new=1");
+      const form = page.getByRole("region", { name: "新建项目" });
+      await form.getByLabel(/项目代号/).fill(CODE);
+      const prod = form.getByLabel("服务产品");
+      const soc = await prod.locator("option").filter({ hasText: /^SOC · / }).first().getAttribute("value");
+      await prod.selectOption(soc);
+      await form.getByLabel(/^标准保护/).check();
+      await form.locator("select").and(form.getByLabel("行业")).selectOption("银行/金融");   // 模块勾选“行业监管专项”也含“行业”，限定 select
+      await btn("创建并进入项目", form).click();
+      await expect(page).toHaveURL(new RegExp(`/project/${CODE}/p0-contract`), { timeout: 20000 });
+    });
+
+    await test.step("立项 › 合同：手填要点卡、核对完成、登记授权、锁定", async () => {
+      await open(P("p0-contract"));
+      await act("合同要点卡手填", async () => {
+        const blank = btn("没有文件，手填");
+        if (await blank.count()) await blank.click();
+        const card = page.getByRole("table").filter({ has: page.locator("textarea") }).first();
+        for (const t of await card.locator("textarea").all()) if (!(await t.inputValue())) await t.fill("演示：按虚拟项目约定 [推断]");
+        for (const s of await card.locator("select").all()) {
+          const v = await s.locator("option").evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+          if (v.length && !(await s.inputValue())) await s.selectOption(v[0]);
+        }
+        await click(btn("核对完成"), "核对完成");
+        await noAlert("核对完成");
+      });
+      await act("登记授权", async () => {
+        await page.getByLabel("签署日期").fill(TODAY);
+        await click(btn("登记"), "登记");
+        await noAlert("登记授权");
+      });
+      await act("核对完成并锁定", async () => {
+        await open(P("p0-contract"));
+        await click(btn("核对完成并锁定"), "核对完成并锁定");
+        await noAlert("锁定");
+      });
+    });
+
+    await test.step("立项 › 全景 / 团队 / 预检", async () => {
+      await open(P("p0-facts"));
+      await act("全景缺口逐项“不需要”", async () => {
+        for (let i = 0; i < 20 && await btn("不需要").count(); i += 1) {
+          await btn("不需要").first().click();
+          await page.locator("dialog[open] textarea").fill("虚拟项目演示不涉及");
+          await okDialog();
+          await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        }
+      });
+      await act("关口 0 放行", () => click(btn("放行"), "关口 0 放行"));
+      await open(P("p0-team"));
+      await open(P("p0-kb"));
+    });
+
+    // 交付件：手写大纲 → 提交签署 → 签署 → 导出（写签分离时签署灰，记缺口）
+    const deliverable = async (seg, d, name) => {
+      await open(P(seg, `?d=${d}`));
+      await act(`${name} 写大纲`, async () => {
+        const outline = btn("写大纲");
+        if (!(await outline.count())) return;   // 已有章节（Agent 已起草）
+        await outline.click();
+        await page.getByLabel("章节标题").fill("一、范围与目标\n二、现状与差距\n三、整改建议");
+        await click(btn("保存大纲"), "保存大纲");
+      });
+      await act(`${name} 提交签署`, async () => {
+        if (await btn("签署").count()) return;
+        await click(btn("提交签署"), "提交签署");
+        await noAlert("提交签署");
+      });
+      await act(`${name} 签署`, async () => {
+        await click(btn("签署"), "签署");
+        await okDialog();
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await noAlert("签署");
+      });
+      await act(`${name} 导出`, async () => {
+        await click(btn("导出").first(), "导出");
+        const dlg = page.getByRole("dialog", { name: /^导出：/ });
+        const dl = page.waitForEvent("download", { timeout: 30000 });
+        await click(btn("导出", dlg), "导出对话框·导出");
+        await dl;
+      });
+    };
+    // 会议页：开始会议 → 请您确认逐条“确认” → 回收“确认并刷新下游” → 关口放行（有关口的会）
+    const meeting = async (seg, name, gate) => {
+      await open(P(seg));
+      await act(`${name} 开始会议`, async () => {
+        const start = btn("开始会议");
+        if (await start.count()) await click(start.first(), "开始会议");
+      });
+      await act(`${name} 请您确认逐条确认`, async () => {
+        const ask = page.getByRole("list", { name: "请您确认" });
+        if (!(await ask.count())) return;
+        for (const b of await btn("确认", ask).all()) if (await b.isEnabled()) await b.click();
+      });
+      await act(`${name} 回收确认并刷新下游`, async () => {
+        const tab = page.getByRole("tab", { name: /回收/ });
+        if (await tab.count()) await tab.first().click();
+        await click(btn("确认并刷新下游"), "确认并刷新下游");
+      });
+      if (gate) await act(`${name} 关口放行`, () => click(btn("放行"), `${name} 关口放行`));
+    };
+
+    // ── n1 启动会 ──
+    await test.step("启动会：材料（D1）、会议", async () => {
+      await open(P("n1-mat"));
+      await deliverable("n1-mat", "D1", "D1 启动材料");
+      await meeting("n1-meet", "启动会", true);
+    });
+    // ── n2 现场访谈 ──
+    await test.step("现场访谈：调研准备（D2）、现场调研回收关口", async () => {
+      await open(P("n2-prep"));
+      await deliverable("n2-prep", "D2", "D2 调研准备");
+      await open(P("n2-run"));
+      await act("现场调研 回收完成关口放行", async () => {
+        const tab = page.getByRole("tab", { name: "回收与汇总" });
+        if (await tab.count()) await tab.click();
+        await click(btn("放行（回收完成）"), "放行（回收完成）");
+        await okDialog();
+      });
+    });
+    // ── n3 中期汇报 ──
+    await test.step("中期汇报：事实（D3）、报告（D4 含客户确认）、材料、会议", async () => {
+      await open(P("n3-facts"));
+      await act("事实清单 逐条确认", async () => {
+        const role = page.getByLabel("确认人角色");
+        if (await role.count()) await role.first().fill("客户安全负责人（虚拟）");
+        for (const b of (await btn("确认").all()).slice(0, 50)) if (await b.isEnabled()) await b.click();
+      });
+      await deliverable("n3-facts", "D3", "D3 事实清单");
+      await open(P("n3-report"));
+      await deliverable("n3-report", "D4", "D4 差距分析报告");
+      await act("D4 登记客户确认", async () => {
+        const more = page.getByText("更多资料");
+        if (await more.count()) await more.first().click();
+        const ack = page.getByRole("region", { name: "客户确认记录" });
+        await ack.getByLabel("确认人角色").fill("客户安全负责人（虚拟）");
+        await ack.getByLabel("确认日期").fill(TODAY);
+        await ack.getByLabel("确认范围").fill("全文");
+        await ack.getByLabel("客户确认文件").setInputFiles({ name: "客户确认-虚拟.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+        await click(btn("登记客户确认", ack), "登记客户确认");
+        await noAlert("登记客户确认");
+      });
+      await open(P("n3-slides"));
+      await meeting("n3-meet", "中期汇报会", true);
+    });
+    // ── n4 方案评审 ──
+    await test.step("方案评审：方案与制度（D5～D7）、材料、会议", async () => {
+      await open(P("n4-plan"));
+      for (const [d, name] of [["D5", "D5 目标方案"], ["D6", "D6 制度包"], ["D7", "D7 路线图"]]) await deliverable("n4-plan", d, name);
+      await open(P("n4-slides"));
+      await meeting("n4-meet", "方案评审会", false);
+    });
+    // ── n5 结项汇报 ──
+    await test.step("结项汇报：材料（D8）、会议", async () => {
+      await open(P("n5-slides"));
+      await deliverable("n5-slides", "D8", "D8 结项汇报");
+      await meeting("n5-meet", "结项汇报会", true);
+    });
+    // ── 交付管理 ──
+    await test.step("交付管理四页签、交付设置", async () => {
+      for (const seg of ["docs", "plan", "change", "exc", "settings"]) await open(P(seg));
+    });
+
+    // ── 收尾四步 ──
+    await test.step("收尾 › 验收：登记验收日", async () => {
+      await open(P("n5-close", "?tab=dispose"));
+      await act("登记验收", async () => {
+        await click(btn("登记验收"), "登记验收");
+        await page.getByLabel("验收日").fill(TODAY);
+        await click(btn("保存"), "保存验收日");
+        await noAlert("登记验收");
+      });
+      await open(P("n5-close", "?tab=accept"));
+    });
+    await test.step("收尾 › 复盘：本项目无可沉淀", async () => {
+      await open(P("n5-close", "?tab=retro"));
+      await act("复盘无可沉淀", async () => {
+        await click(btn("本项目无可沉淀"), "本项目无可沉淀");
+        await page.getByLabel(/本项目无可沉淀的理由/).fill("虚拟演示项目，无可沉淀经验");
+        await click(btn("确认无可沉淀"), "确认无可沉淀");
+        await noAlert("复盘");
+      });
+    });
+    await test.step("收尾 › 处置：确认处置清单、导出处置确认书", async () => {
+      await open(P("n5-close", "?tab=dispose"));
+      await act("确认处置清单", async () => {
+        await click(btn("确认处置清单"), "确认处置清单");
+        await page.getByLabel("项目代号", { exact: true }).first().fill(CODE);   // 同时只开一个代号确认框
+        await page.getByLabel("确认声明", { exact: true }).first().check();
+        await click(btn("确认").last(), "确认处置清单·确认");
+        await noAlert("确认处置清单");
+      });
+    });
+    const proof = async (kind, label, known = "") => act(`登记签字页·${label}`, async () => {
+      const box = page.getByLabel("客户签字凭证");
+      const sel = box.getByLabel("凭证类型");
+      await expect(sel.locator(`option[value="${kind}"]`), `凭证类型没有“${label}”`).toHaveCount(1, { timeout: 5000 });
+      await sel.selectOption(kind);
+      await box.getByLabel("签字日期").fill(TODAY);
+      await box.getByLabel("页数").fill("1");
+      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+      await click(btn("登记签字页", box), "登记签字页");
+      await noAlert(`登记${label}`);
+    }, known);
+    await test.step("收尾 › 归档：生成归档包、登记验收单与处置确认书签字页", async () => {
+      await open(P("n5-close", "?tab=archive"));
+      await act("生成归档包", () => click(btn("生成归档包"), "生成归档包"));
+      await proof("acceptance", "验收单");
+      await proof("disposal", "数据处置确认书", KNOWN.disposalProof);
+    });
+    await test.step("处置完成：项目经理发起资料删除 → 另一位业务负责人终确认", async () => {
+      await open(P("n5-close", "?tab=dispose"));
+      let started = false;
+      await act("发起资料删除", async () => {
+        await click(btn("发起资料删除"), "发起资料删除");
+        await page.getByLabel("项目代号", { exact: true }).first().fill(CODE);
+        await page.getByLabel("确认声明", { exact: true }).first().check();
+        await click(btn("发起"), "发起");
+        await noAlert("发起资料删除");
+        started = true;
+      }, KNOWN.disposalProof);
+      await act("终确认删除（第二位业务负责人）", async () => {
+        if (!started) throw new Error("前一步未发起，跳过终确认");
+        if (!LEAD2) throw new Error("未配置第二位业务负责人账号 TEST_ACCOUNT_LEAD2_*");
+        const p2 = await browser.newPage();
+        try {
+          await login(p2, LEAD2, expect);
+          await p2.goto("/projects?tab=deletions");
+          await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+          const card = p2.getByRole("region", { name: /^删除申请 / }).filter({ hasText: CODE }).first();
+          await card.getByRole("button", { name: "查看", exact: true }).click();
+          await card.getByLabel(/经验回流情况/).selectOption({ index: 1 });
+          await card.getByLabel("项目代号").fill(CODE);
+          await card.getByLabel("确认声明").check();
+          await card.getByRole("button", { name: "终确认删除", exact: true }).click();
+          await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        } finally {
+          await p2.close();
+        }
+        await open(P("n5-close", "?tab=dispose"));
+        await expect(page.getByText(/已删除/).first(), "处置完成后应显示“已删除”").toBeVisible({ timeout: 15000 });
+      }, KNOWN.secondLead);
+    });
+  } finally {
+    mkdirSync(dirname(OUT), { recursive: true });
+    writeFileSync(OUT, JSON.stringify({ generated_at: new Date().toISOString(), project: CODE, rows, gaps }, null, 2));
+    const known = gaps.filter((g) => g.known).length;
+    console.log(`SOC 全链 ${CODE}：动作通过 ${rows.filter((r) => r.ok).length}，缺口 ${gaps.length}（已登记 ${known}）→ ${OUT}`);
+    for (const g of gaps) console.log(`  · ${g.step}｜${g.route || ""}｜${g.reason}${g.known ? `｜${g.known}` : ""}`);
+    await page.close();
+  }
+});
