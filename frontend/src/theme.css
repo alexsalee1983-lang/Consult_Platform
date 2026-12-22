@@ -1044,3 +1044,4 @@ button.dist-st[aria-pressed="true"] { background: var(--s3); border-color: var(-
 /* issue 1741：只读示例（附录 F.2 “看示例（BANK-A）”）——水印压在示例内容上，不挡点击 */
 .sample-box { position: relative; display: flex; flex-direction: column; gap: var(--sp-2); }
 .sample-mark { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-18deg); font-size: var(--fs-d1); font-weight: var(--fw-b); letter-spacing: .4em; color: var(--ln2); opacity: .5; pointer-events: none; user-select: none; z-index: 1; }
+.gt-go { cursor: pointer; }   /* issue 2007 项目总览甘特：成员项目行可点进驾驶舱 */
