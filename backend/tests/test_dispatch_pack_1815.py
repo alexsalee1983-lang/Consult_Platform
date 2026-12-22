@@ -2,7 +2,7 @@
 
 - 导出下发包登记一行：包号 PK-0001、批次（ISO 周）、包含缺口、网址数；下发包本身格式不变（只有 format、tasks）。
 - 同一周同一组网址重复导出沿用原包号；没有网址不登记。
-- 回传核对通过 → 核对通过并记回传批次哈希前缀；核对不过 → 整包拒收、记问题数。
+- 回传核对通过 → 核对通过（包内还有缺口没回传为采集中，#1977）并记回传批次哈希前缀；核对不过 → 整包拒收、记问题数。
 - 缺口与补齐依据层缺口带 package（最近一个包含它的包号）；GET /api/kb/sources/packs 逐行列出，只限知识侧。
 """
 import hashlib
@@ -94,7 +94,8 @@ def test_return_settles_pack_passed_or_rejected(clean, tmp_path, monkeypatch):
         report, _ = gap_pool.import_return(db, _batch(tmp_path, clean + "a.html"), actor="t")
         assert report.ok, report.problems
         top = gap_pool.packs(db)[0]
-    assert (top["code"], top["status_label"], top["problems"]) == (code2, "核对通过", 0) and top["return_batch"]
+    # #1977：包内还有 b 没回传 → 采集中（核对通过要等包内缺口都有结果，见 test_pack_states_1977）
+    assert (top["code"], top["status_label"], top["problems"]) == (code2, "采集中", 0) and top["return_batch"]
 
 
 def test_basis_gap_row_carries_package(clean):

@@ -1,27 +1,20 @@
-"""#1983（#1883 第 1 项，总成 6.5 链路 A、AC-kact-15）：下发包五态与下发包详情的核对结果。只用虚拟网址与示范来源。
+"""#1983（#1883 第 1 项，AC-kact-15）：下发包详情的核对结果——命中类别与计数。只用虚拟网址与示范来源。
 
-- 五态：已下发（导出登记）→ 采集中（知识管理员标“已交采集机”）→ 已回传（回传批次到达、核对前）→ 核对通过 / 整包拒收。
-- 不点“已交采集机”也不卡：回传到达时已下发、采集中的包都转已回传。
-- 详情核对结果只有命中类别与计数（批次哈希不符、白名单外网址……），不含正文、不含文件内容。
+五态推进已由 #1977 完成（见 test_pack_states_1977）；这里只验详情里的核对结果：
+批次哈希核对、白名单外拒收原因只给类别与计数，不含正文、不含白名单外网址。
 """
 import hashlib
-import io
 import json
 import secrets
-import zipfile
 from pathlib import Path
 
 import pytest
 from sqlalchemy import delete, select
 
 from app.core.db import SessionLocal
-from app.core.permissions import CONSULTANT, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT
-from app.kb import gap_loop, gap_pool, gap_return
-from app.main import app
-from app.models import AuditLog, KbDispatchPack, KbGap, KbSource
-from app.services import jobs, storage
+from app.kb import gap_loop, gap_pool
+from app.models import KbDispatchPack, KbGap, KbSource
 
-from .conftest import create_user, logged_in_client
 
 HOST = "https://pk5.example.gov"
 
@@ -61,45 +54,12 @@ def _status(code: str) -> str:
         return db.scalar(select(KbDispatchPack.status).where(KbDispatchPack.code == code)) or ""
 
 
-def test_five_states_labels_match_terms():
-    assert list(gap_pool.PACK_STATUS.values()) == ["已下发", "采集中", "已回传", "核对通过", "整包拒收"]
-
-
-def test_claim_moves_dispatched_to_collecting_admin_only(base):
-    with SessionLocal() as db:
-        code = gap_pool.dispatch_with_pack(db, actor="t")[1]
-    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
-    expert = logged_in_client(app, create_user((KNOWLEDGE_EXPERT,)))
-    try:
-        assert expert.post(f"/api/kb/sources/packs/{code}/claim").status_code == 403
-        assert admin.post("/api/kb/sources/packs/PK-9999/claim").status_code == 404
-        r = admin.post(f"/api/kb/sources/packs/{code}/claim")
-        assert r.status_code == 200 and r.json()["status_label"] == "采集中"
-        assert admin.post(f"/api/kb/sources/packs/{code}/claim").status_code == 409      # 只有已下发的能标
-        assert admin.get(f"/api/kb/sources/packs/{code}").json()["status_label"] == "采集中"
-        with SessionLocal() as db:
-            a = db.scalars(select(AuditLog).where(AuditLog.action == "kb.gap.pack_claim")
-                           .order_by(AuditLog.id.desc())).first()
-            assert a is not None and code in a.detail and HOST not in a.detail          # 审计不记网址
-        with SessionLocal() as db:                                                       # 采集中再导出同组网址沿用原包号
-            assert gap_pool.dispatch_with_pack(db, actor="t")[1] == code
-    finally:
-        admin.__exit__(None, None, None)
-        expert.__exit__(None, None, None)
-
-
-@pytest.mark.parametrize("claimed", [False, True])
-def test_return_arrival_marks_returned_then_passed(base, tmp_path, monkeypatch, claimed):
+def test_passed_detail_says_hash_ok(base, tmp_path, monkeypatch):
     monkeypatch.setattr(gap_loop, "expand_listings", lambda *a, **k: 0)
     with SessionLocal() as db:
         code = gap_pool.dispatch_with_pack(db, actor="t")[1]
-        if claimed:
-            gap_pool.claim_pack(db, code, actor="t")
         batch = _batch(tmp_path, base + "a.html")
-        assert gap_pool.mark_returned(db, gap_pool._manifest_urls(batch)) == [code]
-    assert _status(code) == "returned"
-    with SessionLocal() as db:
-        assert gap_pool.pack_detail(db, code)["status_label"] == "已回传"
+        assert gap_pool.pack_detail(db, code)["check"] is None          # 没回传核对过不给核对结果
         report, _ = gap_pool.import_return(db, batch, actor="t")
         assert report.ok
         d = gap_pool.pack_detail(db, code)
@@ -124,32 +84,3 @@ def test_rejected_detail_gives_categories_not_content(base, tmp_path, monkeypatc
     assert "白名单外网址 1 处" in d["check"]["reason"]
     text = json.dumps(d, ensure_ascii=False, default=str)
     assert "SECRET-BODY" not in text and "evil.example.com" not in text
-
-
-def test_upload_marks_returned_before_job(base, tmp_path, monkeypatch):
-    monkeypatch.setattr(storage, "enabled", lambda: True)
-    monkeypatch.setattr(storage, "put", lambda *a, **k: None)
-    monkeypatch.setattr(jobs, "enqueue", lambda *a, **k: 1)
-    with SessionLocal() as db:
-        code = gap_pool.dispatch_with_pack(db, actor="t")[1]
-    b = _batch(tmp_path, base + "a.html")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        for f in b.iterdir():
-            z.write(f, f.name)
-    admin_u = create_user((KNOWLEDGE_ADMIN,))
-    with SessionLocal() as db:
-        from app.models import User
-        user = db.scalar(select(User).where(User.username == admin_u[0]))
-        gap_return.upload(db, user, buf.getvalue())
-    assert _status(code) == "returned"
-
-
-def test_consultant_cannot_claim(base):
-    with SessionLocal() as db:
-        code = gap_pool.dispatch_with_pack(db, actor="t")[1]
-    c = logged_in_client(app, create_user((CONSULTANT,)))
-    try:
-        assert c.post(f"/api/kb/sources/packs/{code}/claim").status_code == 403
-    finally:
-        c.__exit__(None, None, None)

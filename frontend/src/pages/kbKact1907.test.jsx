@@ -88,8 +88,8 @@ test("AC-kact-15 知识运营下发包行点开 → 下发包详情（网址、�
   expect(dlg.querySelector('[aria-label="包内网址"]').textContent).toContain("https://kact.example.gov/x/a.html");
   expect(dlg.textContent).toContain("整包拒收 · 1 处问题");
   expect(dlg.textContent).toContain("ab12cd34");
+  expect(dlg.querySelector('[aria-label="核对命中"]').textContent).toBe("整包拒收：白名单外网址 1 处");   // issue 1983：只给类别与计数
   expect(dlg.textContent).toContain("重新导出下发包");
-  expect(dlg.querySelector('[aria-label="核对命中"]').textContent).toContain("白名单外网址 1 处");
   expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);   // 只读，没有写操作
   await act(async () => { dlg.querySelector('[aria-label="关闭"]').click(); });
   expect(c.querySelector("dialog")).toBeNull();
@@ -133,22 +133,23 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
   expect(listed().length).toBe(4);
 });
 
-test("issue 1983 下发包五态：已下发的包详情里知识管理员标“已交采集机” → 采集中；表里五态各有颜色", async () => {
-  const sent = { code: "PK-0003", batch: "2026-W51", gap_ids: [8, 9], urls: ["https://kact.example.gov/x/b.html"], status: "dispatched",
-    status_label: "已下发", return_batch: "", problems: 0, created_at: "2026-12-20T02:00:00Z", returned_at: null, redispatched: "", check: null };
+test("issue 1977 下发包五态：采集中、已回传有各自的标色，采集中详情写还在采几个缺口（只读）", async () => {
   sources();
-  stub.kbPack = vi.fn(() => Promise.resolve(sent));
-  stub.kbPackClaim = vi.fn(() => Promise.resolve({ ...sent, status: "collecting", status_label: "采集中" }));
+  stub.kbPacks = () => Promise.resolve([
+    { ...PACKS[0], code: "PK-0003", status: "collecting", status_label: "采集中", problems: 0 },
+    { ...PACKS[0], code: "PK-0004", status: "returned", status_label: "已回传", problems: 0, return_batch: "" }]);
+  stub.kbPack = vi.fn(() => Promise.resolve({ ...DETAIL, code: "PK-0003", status: "collecting", status_label: "采集中",
+    problems: 0, pending: 1, redispatched: "" }));
   const c = await render("/kb/sources");
+  const chips = [...c.querySelectorAll('[aria-label="下发包"] tbody .u-chip')];
+  expect(chips.map((s) => s.textContent)).toEqual(["采集中", "已回传"]);
+  expect(chips[0].className).toContain("c-c");
+  expect(chips[1].className).toContain("c-n");
   const row = [...c.querySelectorAll('[aria-label="下发包"] tbody tr')].find((r) => r.cells[0].textContent === "PK-0003");
   await act(async () => { row.click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="下发包 · PK-0003"]');
-  expect(dlg.textContent).toContain("核对前");
-  const btn = [...dlg.querySelectorAll("button")].find((b) => b.textContent === "已交采集机");
-  await act(async () => { btn.click(); });
-  await tick();
-  expect(stub.kbPackClaim).toHaveBeenCalledWith("PK-0003");
-  expect(dlg.textContent).toContain("采集中");
+  expect(dlg.textContent).toContain("还在采 1 个缺口");
+  expect(dlg.textContent).not.toContain("重新导出下发包");
   expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);
 });
