@@ -35,14 +35,15 @@ def test_segments_have_state_and_subs(proj):  # noqa: F811
             assert x["state"] in plan_adjust.LANE and x["name"]
             assert x["to"].startswith(f"/project/{code}/")
     # 立项与启动会挂“启动”，现场访谈挂“调研”，中期挂“分析”，方案评审与结项（阶段在计划里没有）落最后一段
-    assert [x["to"].rsplit("/", 1)[1] for x in cur["启动"]["subs"]][:5] == [
-        "p0-contract", "p0-team", "p0-kb", "n1-mat", "n1-meet"]
+    # issue 2013：立项三页并入项目全景 p0-facts
+    assert [x["to"].rsplit("/", 1)[1] for x in cur["启动"]["subs"]][:3] == [
+        "p0-facts", "n1-mat", "n1-meet"]
     assert {x["name"] for x in cur["调研"]["subs"]} == {"调研准备", "现场调研"}
     assert "n3-report" in {x["to"].rsplit("/", 1)[1] for x in cur["分析"]["subs"]}
     assert "n5-close" in {x["to"].rsplit("/", 1)[1] for x in cur["验收"]["subs"]}
     assert cur["调研"]["state"] == "wait"                         # 阶段未到 → 等前置
     st = {x["to"].rsplit("/", 1)[1]: x["state"] for x in cur["启动"]["subs"]}
-    assert st["p0-team"] == "done" and st["n1-mat"] == "draft"    # 立项已过；当前阶段交付件未开始 → 起草中
+    assert st["p0-facts"] == "done" and st["n1-mat"] == "draft"    # 立项已过；当前阶段交付件未开始 → 起草中
     assert isinstance(b["chartnote"], str) and b["chartnote"]
 
 
