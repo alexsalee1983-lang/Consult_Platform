@@ -103,11 +103,12 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await form.getByLabel(/^标准保护/).check();
       await form.locator("select").and(form.getByLabel("行业")).selectOption("银行/金融");   // 模块勾选“行业监管专项”也含“行业”，限定 select
       await btn("创建并进入项目", form).click();
-      await expect(page).toHaveURL(new RegExp(`/project/${CODE}/p0-contract`), { timeout: 20000 });
+      // issue 2013：立项三页并入项目全景，新建后落到 全景 › 合同包（第 2 步）
+      await expect(page).toHaveURL(new RegExp(`/project/${CODE}/p0-facts[?]view=contract&new=1`), { timeout: 20000 });
     });
 
     await test.step("立项 › 合同：手填要点卡、核对完成、登记授权、锁定", async () => {
-      await open(P("p0-contract"));
+      await open(P("p0-facts", "?view=contract"));
       await act("合同要点卡手填", async () => {
         const blank = btn("没有文件，手填");
         if (await blank.count()) await blank.click();
@@ -126,8 +127,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await noAlert("登记授权");
       });
       await act("核对完成并锁定", async () => {
-        await open(P("p0-contract"));
-        await click(btn("核对完成并锁定"), "核对完成并锁定");
+        await open(P("p0-facts", "?view=contract"));
+        const lock = btn("核对完成并锁定");   // issue 2013 后合同包不再单独锁定（启动会确认单签回即锁定范围基线），按钮在才点
+        if (!(await lock.count())) return;
+        await click(lock, "核对完成并锁定");
         await noAlert("锁定");
       });
     });
@@ -145,7 +148,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
       // 有“来不及补”的章时关口 0 须业务负责人在取舍卡上拍板才放行（gate0.py 规则②）：先去知识预检拍板，没有取舍卡就跳过
       await act("知识取舍拍板", async () => {
-        await open(P("p0-kb"));
+        await open(P("p0-facts", "?view=kb"));
         const card = page.locator('section[aria-label="知识取舍"]');
         if (!(await card.count())) return;
         const opts = card.locator("button.u-btn");
@@ -163,7 +166,12 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           throw new Error(`${e.message}｜未满足：${unmet || "无（allowed_actions=" + JSON.stringify(g.allowed_actions) + " " + (g.blocked_reason || "") + "）"}`, { cause: e });
         }
       });
-      await open(P("p0-team"));
+      await act("旧地址兼容跳转（p0-contract / p0-team / p0-kb）", async () => {
+        for (const [old, to] of [["p0-contract", "p0-facts?view=contract"], ["p0-team", "settings?tab=team"], ["p0-kb", "p0-facts?view=kb"]]) {
+          await page.goto(P(old));
+          await expect(page, `${old} 没跳到 ${to}`).toHaveURL(new RegExp(`/project/${CODE}/${to.replace("?", "[?]")}`), { timeout: 10000 });
+        }
+      });
       await act("团队：把第二位业务负责人加为项目经理", async () => {
         await open(P("settings", "?tab=team"));
         const box = page.getByRole("region", { name: "项目成员" });
@@ -178,7 +186,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await noAlert("添加项目经理");
         await expect(listed, "添加后成员列表里没有第二位业务负责人").toBeVisible({ timeout: 10000 });
       });
-      await open(P("p0-kb"));
+      await open(P("p0-facts", "?view=kb"));
     });
 
     // 交付件：手写大纲 → 逐章写正文 → 质量评审（模拟模型出“通过”）→ 提交签署 → 第二位项目经理逐章复核 → 签署 → 导出
