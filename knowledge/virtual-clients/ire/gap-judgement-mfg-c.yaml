@@ -1,0 +1,87 @@
+# 六期 A112 后续（#1990）：虚拟客户 MFG-C × IRE 差距判定素材与评测期望，结构同 soc/gap-judgement-bank-a.yaml。
+# 全部虚构，只写受访角色，不含口令、密钥、IP、拓扑、漏洞细节、业务数据或个人信息样本。用于 tests/test_gap_judgement_bank_a.py。
+# findings：控制项编号取 knowledge/controls/v0.yaml；basis_version 为空即“知识勉强”；条款号写成“第 x 条”。
+# facts：覆盖多角色互证、单一来源、相互矛盾。资质边界：这是差距分析与符合性初判素材。
+client: MFG-C
+product: IRE
+tier: standard
+industry: 制造
+service: 事件后 E2E 评估与整改
+
+findings:
+- {fid: F-01, control: IRE.INC.01, domain: 事件经过与影响, item: 事件时间线可还原,
+   current: 主要处置节点有记录，最初发现时间各方说法相差半天, evidence: [D-01, I-01], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 5 条", basis_version: GB/T 20986-2023, risk: 影响时长判断不准, recommendation: 统一事件记录模板并要求记录首次发现时间}
+- {fid: F-02, control: IRE.INC.02, domain: 事件经过与影响, item: 影响范围评估, current: 已列出受影响的生产与办公系统清单,
+   evidence: [D-01], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 6 条", basis_version: GB/T 20986-2023}
+- {fid: F-03, control: IRE.INC.03, domain: 事件经过与影响, item: 根因分析形成书面结论,
+   current: 处置报告只写了恢复过程，根因写“待查”, evidence: [D-01], conclusion: partial, impact: 中, likelihood: 低,
+   basis_clause: "", basis_version: "", risk: 同类事件可能再次发生, recommendation: 补做根因分析并形成书面结论}
+- {fid: F-04, control: IRE.DET.01, domain: 检测与监测, item: 事件发现途径与时效,
+   current: 事件由生产部门反映设备异常后才发现，安全侧无告警, evidence: [I-01, I-03], conclusion: unmet, impact: 高, likelihood: 高,
+   basis_clause: "第 25 条", basis_version: 中华人民共和国网络安全法, risk: 同类入侵仍无法及时发现, recommendation: 建立安全监测与告警研判机制}
+- {fid: F-05, control: IRE.DET.02, domain: 检测与监测, item: 日志留存与监测覆盖,
+   current: 办公网有日志集中，生产车间终端日志未集中, evidence: [D-02], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 21 条", basis_version: "", risk: 车间侧事件难以溯源, recommendation: 分批将车间终端日志纳入集中留存}
+- {fid: F-06, control: IRE.RSP.01, domain: 响应与处置, item: 应急预案与处置角色, current: 安全负责人称专项预案已覆盖本类事件,
+   evidence: [I-01], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 25 条", basis_version: 中华人民共和国网络安全法}
+- {fid: F-07, control: IRE.RSP.02, domain: 响应与处置, item: 遏制措施与取证顺序,
+   current: 处置时先重装系统后取证，现场证据大部分丢失, evidence: [D-01, I-02], conclusion: unmet, impact: 高, likelihood: 中,
+   basis_clause: "第 7 条", basis_version: GB/T 38645-2020, risk: 无法确认入侵路径，整改缺少依据, recommendation: 明确先保全后恢复的处置顺序并配取证工具}
+- {fid: F-08, control: IRE.RSP.05, domain: 响应与处置, item: 应急沟通与决策权限,
+   current: 停产决策由谁拍板各方说法不一, evidence: [I-02, I-03], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 7 条", basis_version: GB/T 38645-2020, risk: 关键时刻决策延误, recommendation: 在预案中写明停产与恢复的决策人及授权}
+- {fid: F-09, control: IRE.REC.01, domain: 恢复与业务连续性, item: 恢复流程与备份可用,
+   current: 有备份但本次恢复时发现部分备份不可用, evidence: [I-02], conclusion: partial, impact: 高, likelihood: 中,
+   basis_clause: "第 6 条", basis_version: GB/T 20988-2007, risk: 再次发生时恢复时间不可控, recommendation: 定期做备份恢复验证并留记录}
+- {fid: F-10, control: IRE.REC.03, domain: 恢复与业务连续性, item: 恢复后验证与加固, current: 未取得相关资料,
+   evidence: [], conclusion: insufficient, impact: 中, likelihood: 中, basis_clause: "第 6 条", basis_version: GB/T 20988-2007}
+- {fid: F-11, control: IRE.RPT.01, domain: 通报与报告, item: 内部逐级上报时限,
+   current: 事件发生次日才报到分管领导，无上报时限要求, evidence: [D-02, I-01], conclusion: unmet, impact: 中, likelihood: 中,
+   basis_clause: "第 25 条", basis_version: 中华人民共和国网络安全法, risk: 管理层掌握情况滞后, recommendation: 按事件级别规定内部上报时限}
+- {fid: F-12, control: IRE.GOV.01, domain: 治理与改进, item: 事件复盘与整改项跟踪, current: 复盘会已开，整改项未指定责任人,
+   evidence: [I-01], conclusion: partial, impact: 低, likelihood: 低, basis_clause: "", basis_version: "", status: confirmed,
+   risk: 整改项落空, recommendation: 整改项逐项指定责任人与完成时限}
+
+facts:
+- {qid: IRE-INC-001, control: IRE.INC.01, role: 安全负责人, value: C, status: auto}
+- {qid: IRE-INC-001, control: IRE.INC.01, role: 运维主管, value: C, status: confirmed}
+- {qid: IRE-INC-002, control: IRE.INC.02, role: 运维主管, value: D, status: confirmed}
+- {qid: IRE-INC-003, control: IRE.INC.03, role: 安全负责人, value: B, status: pending}
+- {qid: IRE-DET-001, control: IRE.DET.01, role: 安全负责人, value: C, status: pending, conflict: true}
+- {qid: IRE-DET-001, control: IRE.DET.01, role: 生产部门负责人, value: A, status: pending, conflict: true}
+- {qid: IRE-DET-002, control: IRE.DET.02, role: 安全负责人, value: B, status: auto}
+- {qid: IRE-DET-002, control: IRE.DET.02, role: 运维主管, value: B, status: auto}
+- {qid: IRE-RSP-001, control: IRE.RSP.01, role: 安全负责人, value: D, status: pending}
+- {qid: IRE-RSP-002, control: IRE.RSP.02, role: 运维主管, value: A, status: confirmed}
+- {qid: IRE-RSP-002, control: IRE.RSP.02, role: 安全负责人, value: A, status: confirmed}
+- {qid: IRE-RSP-005, control: IRE.RSP.05, role: 运维主管, value: D, status: pending, conflict: true}
+- {qid: IRE-RSP-005, control: IRE.RSP.05, role: 生产部门负责人, value: B, status: pending, conflict: true}
+- {qid: IRE-REC-001, control: IRE.REC.01, role: 运维主管, value: B, status: pending}
+- {qid: IRE-REC-002, control: IRE.REC.01, role: 运维主管, value: B, status: pending}   # 两题同一角色，仍算单一来源
+- {qid: IRE-RPT-001, control: IRE.RPT.01, role: 安全负责人, value: A, status: confirmed}
+- {qid: IRE-RPT-001, control: IRE.RPT.01, role: 生产部门负责人, value: A, status: auto}
+- {qid: IRE-GOV-001, control: IRE.GOV.01, role: 安全负责人, value: B, status: pending}
+
+expected:
+  total: 12
+  judged: 1          # F-12 顾问已确认
+  needs_review:
+    F-03: [single_source, weak_basis]
+    F-04: [high_risk, conflict]
+    F-05: [weak_basis]
+    F-06: [single_source]
+    F-07: [high_risk]
+    F-08: [conflict]
+    F-09: [high_risk, single_source]
+  scores: {F-01: 0.5, F-02: 1.0, F-04: 0.0, F-10: null}
+  cards: {F-01: 中, F-03: 低, F-04: 高, F-05: 中, F-07: 高, F-08: 中, F-09: 高, F-11: 中, F-12: 低}
+
+actions:
+- {fid: F-04, action: judge, conclusion: partial}   # 补看到办公网有告警但未研判
+- {fid: F-06, action: evidence}                     # 单一来源，再补证 → 证据不足卡（D3）
+after_actions:
+  needs_review: [F-03, F-05, F-06, F-07, F-08, F-09]
+  conclusions: {F-04: partial, F-06: insufficient}
+  cards: [F-01, F-03, F-04, F-05, F-07, F-08, F-09, F-11, F-12]
+  evidence_confirmations: [F-06]

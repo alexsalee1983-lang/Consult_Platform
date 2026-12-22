@@ -84,3 +84,50 @@ def test_rejected_detail_gives_categories_not_content(base, tmp_path, monkeypatc
     assert "白名单外网址 1 处" in d["check"]["reason"]
     text = json.dumps(d, ensure_ascii=False, default=str)
     assert "SECRET-BODY" not in text and "evil.example.com" not in text
+
+
+def test_cli_exception_rejects_pack_and_audits_counts(base, tmp_path, monkeypatch):
+    """#1992：命令行路径核对中途异常，包不留在已回传，转整包拒收，审计只记类别与计数。"""
+    from app.models import AuditLog
+    with SessionLocal() as db:
+        code = gap_pool.dispatch_with_pack(db, actor="t")[1]
+        b = _batch(tmp_path, base + "a.html")
+
+        def boom(*a, **k):
+            raise RuntimeError("SECRET-BODY")
+        monkeypatch.setattr(gap_pool.acq, "verify_return", boom)
+        with pytest.raises(RuntimeError):
+            gap_pool.import_return(db, b, actor="t")
+    assert _status(code) == "rejected"
+    with SessionLocal() as db:
+        rows = list(db.scalars(select(AuditLog).where(AuditLog.action == "kb.gap.return")))
+    assert rows and "SECRET-BODY" not in str(rows[-1].detail)
+
+
+def test_upload_job_exception_rejects_pack(base, tmp_path, monkeypatch):
+    """#1992：回传后台任务异常，已回传的包转整包拒收（出例外卡），不一直停在已回传。"""
+    import io
+    import zipfile
+
+    from app.kb import gap_return
+    from app.models import User
+    with SessionLocal() as db:
+        code = gap_pool.dispatch_with_pack(db, actor="t")[1]
+        gap_pool.mark_returned(db, {base + "a.html"})
+        assert _status(code) == "returned"
+        rejected_before = len(gap_pool.rejected_open(db))
+    buf = io.BytesIO()
+    b = _batch(tmp_path, base + "a.html")
+    with zipfile.ZipFile(buf, "w") as z:
+        for f in b.iterdir():
+            z.write(f, f.name)
+    monkeypatch.setattr(gap_return.storage, "get", lambda area, key: buf.getvalue())
+    monkeypatch.setattr(gap_return, "_check_zip", lambda d: None)
+    monkeypatch.setattr(gap_return.ingest_run, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
+    with SessionLocal() as db:
+        name = db.scalar(select(User.username).limit(1))
+    with pytest.raises(RuntimeError):
+        gap_return._job({"user": name, "key": "k"}, None)
+    assert _status(code) == "rejected"
+    with SessionLocal() as db:
+        assert len(gap_pool.rejected_open(db)) == rejected_before + 1
