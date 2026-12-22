@@ -144,7 +144,7 @@ export function MaterialLedger({ code }) {
       </section>
       <div className="row mt8" aria-label="相关">
         <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（本阶段）</RelLink>
-        <RelLink to={`${b}/p0-contract`}>合同要点卡</RelLink>
+        <RelLink to={`${b}/p0-facts?view=contract`}>合同要点卡</RelLink>
         <RelLink to={`${b}/n1-meet`}>授权书（关口①）</RelLink>
         <RelLink to={`${b}/settings?tab=team`}>客户通讯录（维护）</RelLink>
         <RelLink to={`${b}/settings?tab=custom`}>四层定制</RelLink>
