@@ -136,3 +136,15 @@ test("单1199余项：偏好没取到时个人设置给“没取到 · 重试”
   await act(async () => retry.click());
   expect(refresh).toHaveBeenCalledTimes(1);
 });
+
+test("#2009 个人设置对齐 60-v10：有“界面密度”标准/紧凑开关，全平台一个，切换写 <html data-density>", async () => {
+  prefs = PREFS;
+  localStorage.clear();
+  const c = await render(<Settings />);
+  const g = c.querySelector('[aria-label="界面密度"]');
+  expect(g).not.toBeNull();
+  expect([...g.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["标准", "紧凑"]);
+  await act(async () => { [...g.querySelectorAll("button")].find((b) => b.textContent === "紧凑").click(); });
+  expect(document.documentElement.dataset.density).toBe("compact");
+  expect(localStorage.getItem("cp.density")).toBe("compact");
+});

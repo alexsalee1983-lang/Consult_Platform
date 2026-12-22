@@ -161,12 +161,18 @@ export function NoPermission({ title, children, label = "无权限" }) {
   const { user } = useAuth() || {};
   const { pathname } = useLocation();
   const home = homePath(user);
+  return <ErrorPage code="403" label={label} title={title} home={home !== pathname ? home : null}>{children}</ErrorPage>;
+}
+
+// issue 2009（60-v10 404/403 屏）：整页居中大号代码 + 标题 + 一句说明 + 主按钮“回首页”
+function ErrorPage({ code, label, title, home, children }) {
   return (
-    <section className="pnl pad" aria-label={label}>
-      <h1 className="h1">{title}</h1>
-      <div className="sub">
-        {children}
-        {home !== pathname && <>{children ? " " : ""}<Link to={home}>回首页</Link></>}
+    <section className="errp" aria-label={label}>
+      <div>
+        <div className="code">{code}</div>
+        <h1 className="h1">{title}</h1>
+        {children ? <p>{children}</p> : null}
+        {home && <Link to={home} className="u-btn pri">回首页</Link>}
       </div>
     </section>
   );
@@ -219,12 +225,8 @@ export function RequireBusiness({ children }) {
 // 六期 A189（N-08）：未知地址出 404，不再静默回首页
 export function NotFound() {
   const { user } = useAuth() || {};   // issue 1858：表外旧地址单测不挂登录上下文也能渲染
-  return (
-    <section className="pnl pad" aria-label="找不到页面">
-      <h1 className="h1">找不到这个页面</h1>
-      <div className="sub">地址可能拼错了，或者页面已经下线。 <Link to={homePath(user)}>回首页</Link></div>
-    </section>
-  );
+  // issue 2009：文案按 v10，不区分“项目不存在”和“不是成员”，不泄露项目是否存在（红线 6）
+  return <ErrorPage code="404" label="找不到页面" title="找不到这个页面" home={homePath(user)}>项目不存在，或你不是这个项目的成员。</ErrorPage>;
 }
 
 export const PASSWORD_PATH = "/account/password";

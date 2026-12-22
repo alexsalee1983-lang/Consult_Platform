@@ -37,7 +37,7 @@ test("viewQuery 只取本页筛选、顺序稳定；applyView 只替换本页筛
   assert.equal(applyView(p, ["role", "status", "q"], "q=abc&evil=1").toString(), "focus=7&q=abc");
 });
 
-test("密度：只认 compact，其余一律舒适", () => {
+test("密度：只认 compact，其余一律标准", () => {
   const s = mem();
   assert.equal(loadDensity(s), "cozy");
   assert.equal(saveDensity("compact", s), "compact");

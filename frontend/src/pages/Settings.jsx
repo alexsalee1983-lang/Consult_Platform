@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
 import { LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip } from "../components/kit.jsx";
+import { DensityToggle } from "../components/ListTools.jsx";
 import ProxyPeriod from "../components/ProxyPeriod.jsx";
 
 // 六期 A88 设置（平台整体设计总成决定 5）：个人设置人人可改；平台设置按角色显示，复用原有页面，路由与后端权限不变。
@@ -75,6 +76,10 @@ function Prefs() {
           <span className="sub">登录后先打开这一页</span>
         </label>
       )}
+      <div className="row g6">
+        <span className="tx">界面密度</span><DensityToggle label="界面密度" />
+        <span className="sub">只改表格与清单的行距，记在本机，全平台一个开关</span>
+      </div>
       {msg && <span className="sub" role="status">{msg}</span>}
     </>
   );
