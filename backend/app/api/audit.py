@@ -113,7 +113,7 @@ def _trend_cats() -> list[tuple[str, str, object]]:
         ("auth", "登录与权限", or_(a.startswith("auth."), a.startswith("user."), AuditLog.result == "denied")),
         ("llm", "网关调用", a.startswith("llm.")),
         ("guard", "机密级命中", (AuditLog.result == "blocked") & guard_hit()),
-        ("rules", "规则与删除", or_(a.startswith("config."), a.startswith("kb.rule_"),
+        ("rules", "规则与删除", or_(a.startswith("config."), a.like("kb.rule%"),
                                 a.startswith("project.deletion."), a.startswith("disposal."))),
     ]
 
