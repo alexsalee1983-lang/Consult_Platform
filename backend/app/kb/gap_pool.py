@@ -222,7 +222,12 @@ def decide_confirm(db: Session, user: User, gap_ids: list[int], decision: str,
     return {"decided": len(rows), "source": code}
 
 
-PACK_STATUS = {"dispatched": "已下发", "passed": "核对通过", "rejected": "整包拒收"}
+# #1977（总成 6.5 链路 A 前半段）：五态按链路顺序，全部由回传与核对自动推进，没有人工按钮。
+# 已下发（导出登记）→ 已回传（上传回传批次、后台核对中）→ 核对不过：整包拒收；核对通过且包内缺口都有了结果：核对通过；
+# 核对通过但包内还有缺口没回传：采集中（下一批回传后再判）。
+PACK_STATUS = {"dispatched": "已下发", "collecting": "采集中", "returned": "已回传", "passed": "核对通过",
+               "rejected": "整包拒收"}
+PACK_OPEN = ("dispatched", "collecting", "returned")      # 还在等回传或核对的包
 
 
 def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: str = "cli") -> dict[str, Any]:
@@ -270,16 +275,46 @@ def _register_pack(db: Session, urls: list[str], gap_ids: list[int], actor: str)
     return p.code
 
 
+def _pending(db: Session, p: KbDispatchPack) -> int:
+    """包内还在等采集机回传的缺口数（还开着、还是直接采集）；采到、转人工、暂无来源的都不算。"""
+    ids = [int(g) for g in p.gap_ids or []]
+    if not ids:
+        return 0
+    return len(list(db.scalars(select(KbGap.id).where(KbGap.id.in_(ids), KbGap.status == "open",
+                                                       KbGap.plan == "direct"))))
+
+
+def mark_returned(db: Session, urls: set[str]) -> list[str]:
+    """#1977：收到回传批次（核对还没跑）→ 网址对上的在途包标已回传。返回包号。"""
+    done: list[str] = []
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status.in_(("dispatched", "collecting")))
+                        .order_by(KbDispatchPack.id)) if urls else []:
+        if urls & set(p.urls or []):
+            p.status = "returned"
+            done.append(p.code)
+    db.commit()
+    return done
+
+
+def revert_returned(db: Session, urls: set[str]) -> None:
+    """#1977：回传批次没进核对（已处理过、跳过）→ 已回传的包退回原状态：回传过一批的采集中，否则已下发。"""
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status == "returned")) if urls else []:
+        if urls & set(p.urls or []):
+            p.status = "collecting" if p.return_batch else "dispatched"
+    db.commit()
+
+
 def _settle_packs(db: Session, urls: set[str], ok: bool, ref: str, problems: int) -> list[str]:
-    """回传核对后按网址对上已下发的包：通过 → 核对通过，不通过 → 整包拒收；记回传批次哈希前缀。返回包号。"""
+    """回传核对后按网址对上在途的包：不通过 → 整包拒收；通过 → 包内缺口都有了结果核对通过，否则采集中；
+    记回传批次哈希前缀。返回包号。"""
     if not urls:
         return []
     done: list[str] = []
     now = utcnow()
-    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status == "dispatched")
+    for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status.in_(PACK_OPEN))
                         .order_by(KbDispatchPack.id)):
         if urls & set(p.urls or []):
-            p.status = "passed" if ok else "rejected"
+            p.status = ("collecting" if _pending(db, p) else "passed") if ok else "rejected"
             p.return_batch, p.problems, p.returned_at = ref[:64], (0 if ok else problems), now
             done.append(p.code)
     db.commit()
@@ -320,7 +355,8 @@ def pack_detail(db: Session, code: str) -> dict[str, Any] | None:
     later = _redispatched(db, p)
     return {"code": p.code, "batch": p.batch, "gap_ids": list(p.gap_ids or []), "urls": list(p.urls or []),
             "status": p.status, "status_label": PACK_STATUS.get(p.status, p.status), "return_batch": p.return_batch,
-            "problems": p.problems, "created_at": p.created_at, "returned_at": p.returned_at, "redispatched": later}
+            "problems": p.problems, "created_at": p.created_at, "returned_at": p.returned_at, "redispatched": later,
+            "pending": _pending(db, p) if p.status in PACK_OPEN else 0}
 
 
 def _redispatched(db: Session, p: KbDispatchPack) -> str:
@@ -342,6 +378,7 @@ def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.
     """回传批次核对；通过的按 manifest 里的网址关闭对应缺口（collected）。返回（核对结果，关闭数）。"""
     from . import gap_loop                      # 四期 B41：栏目页两级取正文（避免循环导入）
 
+    mark_returned(db, _manifest_urls(batch))   # #1977：命令行、定时扫描入口同样经过已回传（上传入口在 gap_return.upload 先标）
     report = acq.verify_return(batch, whitelist(db))
     try:
         ref = gap_loop.batch_ref(batch)         # #978：批次哈希前缀，来源与采集页“最近采集批次”用

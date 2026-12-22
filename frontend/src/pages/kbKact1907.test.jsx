@@ -130,3 +130,24 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
   expect(el.querySelector('[aria-label="分页"]').textContent).toContain("第 2 / 2 页 · 共 54 个");
   expect(listed().length).toBe(4);
 });
+
+test("issue 1977 下发包五态：采集中、已回传有各自的标色，采集中详情写还在采几个缺口（只读）", async () => {
+  sources();
+  stub.kbPacks = () => Promise.resolve([
+    { ...PACKS[0], code: "PK-0003", status: "collecting", status_label: "采集中", problems: 0 },
+    { ...PACKS[0], code: "PK-0004", status: "returned", status_label: "已回传", problems: 0, return_batch: "" }]);
+  stub.kbPack = vi.fn(() => Promise.resolve({ ...DETAIL, code: "PK-0003", status: "collecting", status_label: "采集中",
+    problems: 0, pending: 1, redispatched: "" }));
+  const c = await render("/kb/sources");
+  const chips = [...c.querySelectorAll('[aria-label="下发包"] tbody .u-chip')];
+  expect(chips.map((s) => s.textContent)).toEqual(["采集中", "已回传"]);
+  expect(chips[0].className).toContain("c-c");
+  expect(chips[1].className).toContain("c-n");
+  const row = [...c.querySelectorAll('[aria-label="下发包"] tbody tr')].find((r) => r.cells[0].textContent === "PK-0003");
+  await act(async () => { row.click(); });
+  await tick();
+  const dlg = c.querySelector('dialog[aria-label="下发包 · PK-0003"]');
+  expect(dlg.textContent).toContain("还在采 1 个缺口");
+  expect(dlg.textContent).not.toContain("重新导出下发包");
+  expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);
+});
