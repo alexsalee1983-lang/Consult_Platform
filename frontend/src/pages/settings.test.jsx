@@ -17,7 +17,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs, refresh }),
 }));
 
-const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
+const { default: Settings } = await import("./Settings.jsx");
 const { systemPagesFor } = await import("./SystemHub.jsx");
 const { default: Sidebar } = await import("../components/Sidebar.jsx");
 
@@ -30,42 +30,16 @@ async function render(node, path = "/") {
   return el;
 }
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); refresh.mockClear(); });
-const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
-test("A88 平台设置按角色显示", () => {
-  expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["knowledge_expert"])).toEqual([]);
-  expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
-  expect(labels(["sys_admin"])).toEqual(["保留期"]);   // 其余在“平台管理”页签
-  // #1092 走查：保留期登记在 结项汇报 › 收尾（原“设置 · 验收与保留期”已挪走）
-  const keep = platformSettingsFor({ roles: ["project_lead"] }).find((p) => p.label === "保留期");
-  expect(keep.desc).toContain("结项汇报 › 收尾");
-  expect(keep.desc).not.toContain("设置 · 验收与保留期");
-});
-
-test("A88 设置页：个人设置人人有修改口令；顾问没有平台设置", async () => {
-  const c = await render(<Settings />, "/settings");
-  const personal = c.querySelector('[aria-label="个人设置"]');
-  expect(personal.querySelector('a[href="/account/password"]').textContent).toContain("修改口令");
-  expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
-});
-
-test("P20 设置页：系统管理员只剩保留期只读，用户、模型、运行配置在平台管理", async () => {
-  roles = ["sys_admin"];
-  const c = await render(<Settings />, "/settings");
-  const pf = c.querySelector('[aria-label="平台设置"]');
-  expect(pf.querySelectorAll("a").length).toBe(0);
-  expect(pf.textContent).toContain("只读");
-});
-
-test("A88 设置页：咨询业务负责人看到保留期只读说明，资料删除单独链接（六期 A151）", async () => {
-  roles = ["consultant", "project_lead"];
-  const c = await render(<Settings />, "/settings");
-  const pf = c.querySelector('[aria-label="平台设置"]');
-  const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-  expect(links).toEqual([["资料删除", "/projects?tab=deletions"]]);   // 保留期不再落到删除队列
-  expect(pf.textContent).toContain("保留期只读");
+test("#2009 设置页按 60-v10 个人设置：各角色都不再有“平台设置”区块（保留期在账户区、资料删除在我的项目，总成 2.3）", async () => {
+  for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
+    roles = r;
+    const c = await render(<Settings />, "/settings");
+    expect(c.querySelector('[aria-label="个人设置"] a[href="/account/password"]').textContent).toContain("修改口令");
+    expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
+    expect(c.textContent).not.toContain("资料删除");
+    act(() => root.unmount()); el.remove();
+  }
 });
 
 test("A142 系统块不再列用户、模型、运行层，系统管理员只有平台管理一项", () => {

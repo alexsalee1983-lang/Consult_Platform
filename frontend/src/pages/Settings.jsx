@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
+import { PASSWORD_PATH, useAuth } from "../auth.jsx";
 import { LoadFail } from "../components/common.jsx";
-import { PageHeader, StatusChip } from "../components/kit.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { DensityToggle } from "../components/ListTools.jsx";
 import ProxyPeriod from "../components/ProxyPeriod.jsx";
 
@@ -12,25 +12,12 @@ export const PERSONAL_SETTINGS = [
   { to: PASSWORD_PATH, label: "修改口令", desc: "口令有效期与复杂度按平台口令策略" },
 ];
 
-const lead = (u) => hasRole(u, "project_lead");
-// to 为空表示只读说明（该角色没有对应页面的权限）
-export const PLATFORM_SETTINGS = [
-  // #968（54-v4 第 4 条）：系统管理员的用户、模型、运行配置在左栏“系统 › 平台管理”四页签，设置里不再重复
-  // 规则与阈值移到账户区（54-v4 定稿，#917），不在设置页列
-  // 六期 A151（走查 LD24）：保留期只读说明，不再落到删除队列；删除队列单独一项
-  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“结项汇报 › 收尾”登记；到期前 30 天提醒，到期由平台发起删除申请",
-    show: (u) => lead(u) || isSysAdmin(u) },
-  { to: "/projects?tab=deletions", label: "资料删除", desc: "删除确认队列与删除记录导出", show: lead },
-];
-
-export function platformSettingsFor(user) {
-  return PLATFORM_SETTINGS.filter((p) => p.show(user)).map((p) => ({ ...p, to: p.link ? p.link(user) : p.to }));
-}
+// #2009（60-v10 个人设置 me）：原“平台设置”区块删去——保留期在底部账户区（跳 规则与阈值 › 交付规则，总成 2.3），资料删除在“我的项目”，设置页不再重复
 
 function Item({ p }) {
   return (
     <li className="sb">
-      {p.to ? <Link to={p.to} className="tx">{p.label}</Link> : <span className="row g6">{p.label}<StatusChip>只读</StatusChip></span>}
+      <Link to={p.to} className="tx">{p.label}</Link>
       <span className="sub">{p.desc}</span>
     </li>
   );
@@ -86,22 +73,14 @@ function Prefs() {
 }
 
 export default function Settings() {
-  const { user } = useAuth();
-  const platform = platformSettingsFor(user);
   return (
     <>
-      <PageHeader cap="设置 · 所有人" title="设置" desc="账户与平台：个人设置人人可改，只影响自己；平台设置按角色显示" />
+      <PageHeader cap="设置 · 所有人" title="设置" desc="个人设置人人可改，只影响自己" />
       <section className="pnl pad" aria-label="个人设置">
         <h2 className="h2">个人设置</h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
         <div className="col g12 mt12"><Prefs /><ProxyPeriod /></div>
       </section>
-      {platform.length > 0 && (
-        <section className="pnl pad" aria-label="平台设置">
-          <h2 className="h2">平台设置</h2>
-          <ul className="lst">{platform.map((p) => <Item key={p.label} p={p} />)}</ul>
-        </section>
-      )}
     </>
   );
 }
