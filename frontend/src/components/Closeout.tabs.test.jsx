@@ -79,7 +79,7 @@ test("issue 1334 整页模式（异常处理）仍是“结项清单”分节", 
   expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["验收对照", "复盘与沉淀", "归档", "数据处置"]);
 });
 
-test("issue 1334 复盘页签：① 计划 vs 实际数字卡 + 回访空态（#2012 人日卡与对比线下线），登记回访只传评分与固定要点", async () => {
+test("issue 1334 复盘页签：① 计划 vs 实际数字卡 + 回访空态（issue 2012 人日卡与对比线下线），登记回访只传评分与固定要点", async () => {
   stub.revisit = vi.fn(async () => ({}));
   const c = await setup("retro");
   expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["复盘与沉淀"]);
