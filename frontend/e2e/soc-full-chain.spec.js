@@ -122,7 +122,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await open(P("p0-facts"));
       await act("全景缺口逐项“不需要”", async () => {
         const pending = page.locator('button[aria-pressed="false"]').filter({ hasText: /^不需要$/ });
-        for (let i = 0; i < 20 && await pending.count(); i += 1) {
+        for (let i = 0; i < 200 && await pending.count(); i += 1) {   // SOC 全景缺口可能多于 20 项，上限放宽
           await pending.first().click();
           await page.locator('input[aria-label$="不需要的理由"]').fill("虚拟项目演示不涉及");
           await btn("确定").click();
@@ -139,7 +139,16 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await noAlert("知识取舍拍板");
         await open(P("p0-facts"));
       });
-      await act("关口 0 放行", () => click(btn("放行"), "关口 0 放行"));
+      await act("关口 0 放行", async () => {
+        await open(P("p0-facts"));
+        try { await click(btn("放行"), "关口 0 放行"); } catch (e) {
+          // 灰着时把后端清单未满足项带进缺口原因，免得下一轮再猜
+          const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/gate0`);
+          const g = r.ok() ? await r.json() : {};
+          const unmet = (g.checks || []).filter((c) => !c.met).map((c) => `${c.label}：${c.detail}`).join("；");
+          throw new Error(`${e.message}｜未满足：${unmet || "无（allowed_actions=" + JSON.stringify(g.allowed_actions) + " " + (g.blocked_reason || "") + "）"}`);
+        }
+      });
       await open(P("p0-team"));
       await open(P("p0-kb"));
     });
