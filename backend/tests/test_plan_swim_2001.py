@@ -35,8 +35,9 @@ def test_segments_have_state_and_subs(proj):  # noqa: F811
             assert x["state"] in plan_adjust.LANE and x["name"]
             assert x["to"].startswith(f"/project/{code}/")
     # 立项与启动会挂“启动”，现场访谈挂“调研”，中期挂“分析”，方案评审与结项（阶段在计划里没有）落最后一段
+    # issue 2013：立项三页并入项目全景 p0-facts
     assert [x["to"].rsplit("/", 1)[1] for x in cur["启动"]["subs"]][:3] == [
-        "p0-facts", "n1-mat", "n1-meet"]  # 立项三页已并入项目全景（issue 2013）
+        "p0-facts", "n1-mat", "n1-meet"]
     assert {x["name"] for x in cur["调研"]["subs"]} == {"调研准备", "现场调研"}
     assert "n3-report" in {x["to"].rsplit("/", 1)[1] for x in cur["分析"]["subs"]}
     assert "n5-close" in {x["to"].rsplit("/", 1)[1] for x in cur["验收"]["subs"]}
