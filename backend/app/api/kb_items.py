@@ -697,8 +697,8 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
         "feedback": kb_feedback.health(db),        # 四期 A17：顾问反馈进知识健康
         "archive": cite_archive.summary(db),       # 六期 B80：180 天零引用归档候选与已归档数（不判红绿）
         "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
-        "renew": auto_renew.summary(db),
-        "guard_spot": guard_spot,                  # #1960：运营指标“护栏抽检不通过率”            # #1188 D27：近 30 天到期续期 / 转复核计数（运营指标“保鲜”）
+        "renew": auto_renew.summary(db),            # #1188 D27：近 30 天到期续期 / 转复核计数（运营指标“保鲜”）
+        "guard_spot": guard_spot,                  # #1960：运营指标“护栏抽检不通过率”
         "published": len(rows),
         "by_source": by_source,
         "coverage": coverage,
