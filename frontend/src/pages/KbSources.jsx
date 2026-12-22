@@ -283,6 +283,7 @@ export function PackDetail({ code, onClose }) {
               <tr><th>下发</th><td className="mono">{d.batch} · {fmt(d.created_at)} · {d.urls.length} 个网址 · 缺口 {d.gap_ids.length} 个</td></tr>
               <tr><th>核对结果</th><td><span className={`u-chip ${PACK_CHIP[d.status] || ""}`}>{d.status_label}{d.status === "rejected" && d.problems ? ` · ${d.problems} 处问题` : ""}</span>
                 {d.return_batch && <span className="sub mono"> 回传批次 {d.return_batch}{d.returned_at ? ` · ${fmt(d.returned_at)}` : ""}</span>}</td></tr>
+              {d.check && <tr><th>命中</th><td aria-label="核对命中">{d.check.reason}</td></tr>}
               {d.pending > 0 && <tr><th>在采</th><td>{d.status === "returned" ? "回传批次核对中" : "已回传部分网址"}，还在采 {d.pending} 个缺口</td></tr>}
               {d.redispatched && <tr><th>处理</th><td>已重新下发为 <span className="mono">{d.redispatched}</span></td></tr>}
             </tbody>
