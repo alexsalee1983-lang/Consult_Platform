@@ -66,7 +66,7 @@ test("从任务卡进入认可页：只显示这一张，面包屑回我的任�
   const submit = [...c.querySelectorAll("button")].find((b) => b.textContent === "提交");
   await act(async () => { submit.click(); });
   await tick();
-  expect(c.textContent).toContain("待处理");     // 已回到我的任务
+  expect(c.querySelector('[aria-label="待办计数"]')).not.toBeNull();     // 已回到我的任务
   expect(c.textContent).toContain("已收 1 张");   // A156：回来提示已收
 });
 
@@ -74,7 +74,7 @@ test("A156：直接打开专家工作台（不带任务卡）回我的任务，�
   stub.benchCards = vi.fn(() => Promise.resolve(BENCH));
   stub.myTasks = () => Promise.resolve(MINE);
   const c = await render("/kb/bench");
-  expect(c.textContent).toContain("待处理");
+  expect(c.querySelector('[aria-label="待办计数"]')).not.toBeNull();
   expect(c.querySelectorAll("section[aria-label^='条目']").length).toBe(0);
   expect(stub.benchCards).not.toHaveBeenCalled();
 });
