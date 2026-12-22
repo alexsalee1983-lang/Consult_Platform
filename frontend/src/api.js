@@ -4,11 +4,30 @@ import { CONFLICT_EVENT, conflictOf } from "./undo.js";
 import { proxyHeader } from "./proxy.js";
 
 let csrfToken = "";
+let csrfUser = "";   // #2000：令牌属于哪个账号；刷新令牌时换了人就不重放
 // 401 处理（六期 A184）：返回 Promise<boolean>，true = 弹层重新登录成功，调用方重放原请求一次；页面不卸载
 let onUnauthorized = async () => false;
 
-export function setCsrfToken(token) {
+export function setCsrfToken(token, username = "") {
   csrfToken = token || "";
+  csrfUser = token ? username || "" : "";
+}
+
+// #2000：别的标签页重新登录 / 改口令后服务端会话令牌已换，本页内存令牌过期，修改类请求得 403“CSRF”。
+// 取回服务端当前令牌（不走缓存），同一账号且令牌确有变化才返回 true，调用方重放一次。
+const CSRF_STALE = "登录状态已变化，请刷新页面后重试";
+const csrfRejected = (status, data) => status === 403 && /CSRF/.test(String(data?.detail ?? data ?? ""));
+async function refreshCsrf() {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" });
+    const me = res.ok ? await res.json() : null;
+    if (!me?.csrf_token || me.csrf_token === csrfToken) return false;
+    if (csrfUser && me.username !== csrfUser) return false;   // 别的账号登录了：不能以他人身份重放
+    setCsrfToken(me.csrf_token, me.username);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function setUnauthorizedHandler(fn) {
@@ -207,6 +226,10 @@ async function send(path, options = {}) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
       return send(path, { ...options, replayed: true });
     }
+    if (csrfRejected(res.status, data) && !options.csrfReplayed) {
+      if (await refreshCsrf()) return send(path, { ...options, csrfReplayed: true });
+      throw new ApiError(403, CSRF_STALE);
+    }
     const cf = conflictOf(method, headers, res.status, data?.detail ?? data);   // issue 1731：保存冲突出冲突条，不覆盖对方
     if (cf) globalThis.window?.dispatchEvent?.(new CustomEvent(CONFLICT_EVENT, { detail: cf }));
     throw new ApiError(res.status, data?.detail ?? data);
@@ -254,17 +277,17 @@ export function assistSection(code, dcode, seq, body, onDelta, signal) {
   return streamPost(`${dpath(code, dcode)}/sections/${seq}/assist`, body, onDelta, undefined, signal);
 }
 
-async function streamPost(url, body, onDelta, onTool, signal, replayed = false) {
-  const res = await fetch(url, {
-    method: "POST",
-    signal,
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-    body: JSON.stringify(body),
-  });
+async function streamPost(url, body, onDelta, onTool, signal, replayed = false, csrfReplayed = false) {
+  const headers = { "Content-Type": "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;   // #2000：令牌为空不发空头，与 send() 一致
+  const res = await fetch(url, { method: "POST", signal, credentials: "same-origin", headers, body: JSON.stringify(body) });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    if (res.status === 401 && !replayed && await onUnauthorized()) return streamPost(url, body, onDelta, onTool, signal, true);
+    if (res.status === 401 && !replayed && await onUnauthorized()) return streamPost(url, body, onDelta, onTool, signal, true, csrfReplayed);
+    if (csrfRejected(res.status, data) && !csrfReplayed) {
+      if (await refreshCsrf()) return streamPost(url, body, onDelta, onTool, signal, replayed, true);
+      throw new ApiError(403, CSRF_STALE);
+    }
     throw new ApiError(res.status, data?.detail ?? data);
   }
   const reader = res.body.getReader();
