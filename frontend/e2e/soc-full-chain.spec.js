@@ -302,11 +302,17 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await p2.goto(route);
         await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         const todo = p2.getByRole("region", { name: "现在要你做" });
-        for (let i = 0; i < total; i += 1) {
-          await click(btn("看修订痕迹", todo).first(), "看修订痕迹");
-          await click(btn("复核通过", todo), "复核通过");
+        // 第 10 轮：复核完一章后先等“现在要你做”的待复核行刷新，再点下一章，免得点到刚复核完那章的旧行（展开后又消失）
+        for (let left = total; left > 0; left -= 1) {
+          await expect(btn("看修订痕迹", todo), `待复核行没刷新（应剩 ${left} 章）`).toHaveCount(left, { timeout: 15000 });
+          await btn("看修订痕迹", todo).first().click();
+          const box = todo.locator('[aria-label^="复核第 "]');
+          await expect(box, "点“看修订痕迹”后没展开复核区").toHaveCount(1, { timeout: 10000 });
+          const pass = box.getByRole("button", { name: "复核通过", exact: true });
+          await expect(pass, "复核通过 灰着（修订痕迹没加载出来）").toBeEnabled({ timeout: 15000 });
+          await pass.click();
           await expect.poll(async () => ((await signoff(d, p2)).reviewable || []).length, { message: "复核后仍待复核", timeout: 15000 })
-            .toBe(total - i - 1);
+            .toBe(left - 1);
         }
         await open(route);
       });
@@ -383,11 +389,16 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const panel = page.locator('[aria-label="导入面板"]');
         const file = "范围确认单-虚拟.pdf";
         await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+        // 第 10 轮：文件名含“范围确认单”时后端直接认出签回件（client_docs.SIGN_NAMES），不进“未对位”；两条路都接
         const type = panel.getByLabel(`${file} 的类型`);
-        await expect(type, "签字页没有进“未对位”清单").toBeVisible({ timeout: 20000 });
-        await type.selectOption("signback");
-        await panel.getByLabel(`${file} 的凭证类型`).selectOption("scope");
         const form = panel.locator(`[aria-label="${file} 登记签字凭证"]`);
+        const bad = panel.getByRole("alert");
+        await expect(form.or(type).or(bad).first(), "签字页导入后既没认出签回件也没进“未对位”").toBeVisible({ timeout: 20000 });
+        if (await bad.count()) throw new Error(`签字页导入报错：${(await bad.first().innerText()).slice(0, 120)}`);
+        if (!(await form.count())) {
+          await type.selectOption("signback");
+          await panel.getByLabel(`${file} 的凭证类型`).selectOption("scope");
+        }
         await form.getByLabel("签字日期").fill(TODAY);
         await form.getByLabel("页数").fill("1");
         await click(form.getByRole("button", { name: "登记签字凭证", exact: true }), "登记签字凭证");
