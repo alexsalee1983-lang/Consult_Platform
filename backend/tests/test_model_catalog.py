@@ -204,6 +204,20 @@ def test_example_catalog_is_valid(monkeypatch):
     assert plan.models[0].family == "glm" and "minimax-standard-model" not in [m.id for m in plan.models]
 
 
+def test_review_family_status_warns_without_second_family(monkeypatch):
+    """issue 2055（负责人 12-23）：健康检查 review_family 在只有一个家族时告警“缺第二家族”，两家族为 ok。"""
+    s = get_settings()
+    monkeypatch.setattr(s, "llm_model_catalog", json.dumps({"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"}]}))
+    assert model_catalog.review_family_status() == model_catalog.SECOND_FAMILY_MISSING
+    monkeypatch.setattr(s, "llm_model_catalog", json.dumps({"models": [
+        {"id": "ds-s", "family": "deepseek", "tier": "standard"}, {"id": "glm-s", "family": "glm", "tier": "standard"}]}))
+    assert model_catalog.review_family_status() == "ok"
+    monkeypatch.setattr(s, "llm_model_catalog", "")
+    for k in ("llm_model_reasoning", "llm_model_standard", "llm_model_light"):
+        monkeypatch.setattr(s, k, "deepseek-v4.1-flash")
+    assert "缺第二家族" in model_catalog.review_family_status()
+
+
 # ---- 单个模型自带接口地址与密钥（第二家族在另一家模型平台）----
 
 def test_model_with_own_base_url_and_key_env(monkeypatch):

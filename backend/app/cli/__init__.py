@@ -61,6 +61,7 @@ from .ops import (  # noqa: F401
     indicators_cmd,
     _head_hash,
     backup_record,
+    kb_snapshot_record,
     kb_sync_record,
     _git_hash,
     verify_audit,
@@ -95,6 +96,7 @@ from .kb import (  # noqa: F401
     kb_ref_backfill,
     kb_sample_agent,
     kb_agent_backfill,
+    kb_evidence_fill_backfill,
     kb_source_fill_backfill,
     kb_agent_review_rerun,
     kb_source_split,
@@ -382,6 +384,12 @@ def main(argv: list[str] | None = None) -> int:
     ksf.add_argument("--dry-run", action="store_true",
                      help="本进程核、逐批打印进度，只按原因打印计数，不排队；有原件出错时退出码 1")
     ksf.set_defaults(func=kb_source_fill_backfill)
+    kef = sub.add_parser("kb-evidence-fill-backfill",
+                         help="非 SRC 在审依据补全回扫（issue 2055）：依据为空、用途 / 输入 / 步骤没答的在审条目各排 kb.evidence_fill"
+                              "（不含 GLD / TPL / POL）")
+    kef.add_argument("--limit", type=int, default=None, help="最多排几条")
+    kef.add_argument("--dry-run", action="store_true", help="只按原因打印计数，不排队")
+    kef.set_defaults(func=kb_evidence_fill_backfill)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")
     krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
@@ -488,14 +496,20 @@ def main(argv: list[str] | None = None) -> int:
     br.set_defaults(func=backup_record)
     ksr = sub.add_parser("kb-sync-record", help="资料仓同步失败 / 分叉自动对齐 / 恢复时记审计（由 scripts/kb_acquire_sync.sh 调用，#1856）")
     ksr.add_argument("--state", choices=["ok", "realign", "fail"], required=True)
-    ksr.add_argument("--stage", choices=["", "fetch", "merge", "save", "reset", "push"], default="")
+    ksr.add_argument("--stage", choices=["", "fetch", "merge", "save", "reset", "push", "import"], default="")
     ksr.add_argument("--ahead", type=int, default=0)
     ksr.add_argument("--behind", type=int, default=0)
     ksr.add_argument("--dirty", type=int, default=0)
     ksr.add_argument("--head", default="", type=_git_hash)
     ksr.add_argument("--upstream", default="", type=_git_hash)
     ksr.add_argument("--saved", default="", help="另存目录名（时间-哈希前缀）")
+    ksr.add_argument("--batch", default="", help="回传批次号（阶段 import，#2100）")
     ksr.set_defaults(func=kb_sync_record)
+    ksn = sub.add_parser("kb-snapshot-record", help="知识快照成功 / 失败时记审计（由 scripts/kb_snapshot.sh 调用，#2095）")
+    ksn.add_argument("--state", choices=["ok", "fail"], required=True)
+    ksn.add_argument("--stage", choices=["", "export", "copy", "push"], default="")
+    ksn.add_argument("--count", type=int, default=0)
+    ksn.set_defaults(func=kb_snapshot_record)
     args = p.parse_args(argv)
     if args.func in (catalog_check, product_check, product_new, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）
         return args.func(args)

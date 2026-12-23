@@ -9,6 +9,8 @@
   照旧在用户页标出；被停用的由系统管理员在用户页“启用”恢复，启用后重新计时（users.enabled_at）。INACTIVE_ACCOUNT_DAYS=0 关闭。
 - #1856 资料仓同步：scripts/kb_acquire_sync.sh 出问题时记 kb.sync.* 审计，指标 cp_kb_sync_last_timestamp_seconds，
   失败未恢复、分叉自动对齐后 1 小时内告警。
+- #2095 知识快照：scripts/kb_snapshot.sh 每次成功 / 失败记 kb.snapshot.* 审计，指标 cp_kb_snapshot_last_timestamp_seconds，
+  失败未恢复、超过 26 小时没有成功快照告警（脚本另外每次失败都调 KB_SNAPSHOT_ALERT_CMD 发统筹群）。
 - O8 备份时效：后端指标 cp_backup_last_success_timestamp_seconds 取最近一条 backup.create 审计的时间，超过 26 小时告警。
 
 都只记计数和时间，不记任何业务内容。
@@ -84,6 +86,15 @@ def kb_sync_last(db: Session) -> dict[str, datetime | None]:
     """#1856：资料仓同步各状态（kb.sync.ok / realign / fail 审计）最近一次的时间；从没记过为 None。"""
     return {s: aware(db.scalar(select(AuditLog.at).where(AuditLog.action == f"kb.sync.{s}")
                                .order_by(AuditLog.id.desc()).limit(1))) for s in KB_SYNC_STATES}
+
+
+KB_SNAPSHOT_STATES = ("ok", "fail")
+
+
+def kb_snapshot_last(db: Session) -> dict[str, datetime | None]:
+    """#2095：知识快照各状态（kb.snapshot.ok / fail 审计）最近一次的时间；从没记过为 None。"""
+    return {s: aware(db.scalar(select(AuditLog.at).where(AuditLog.action == f"kb.snapshot.{s}")
+                               .order_by(AuditLog.id.desc()).limit(1))) for s in KB_SNAPSHOT_STATES}
 
 
 BACKUP_STALE_HOURS = 26                                # 与 O8 告警同一门槛（每日 02:00 备份，留 2 小时余量）

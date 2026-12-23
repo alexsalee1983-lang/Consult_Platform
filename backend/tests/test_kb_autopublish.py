@@ -341,3 +341,38 @@ def test_sample_stats_excludes_superseded(tmp_path, monkeypatch):
         db.commit()
         s = autopublish.sample_stats(db)
         assert (s["checked"], s["failed"]) == (3, 1)
+
+
+def test_retired_item_skipped_rest_imported(tmp_path, monkeypatch, capsys):
+    """#2100：回传批次里有一份的条目已下线 → 这份记“已下线跳过”（审计只记条目编号），同批其余照常入库，命令返回 0。"""
+    from app import cli
+
+    op = _users()[0]
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_src", 0.0)
+    manifest, src, titles = _batch(tmp_path, [("old.txt", LAW, {})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+        old = _versions(db, titles["old.txt"])
+        for v in old:
+            v.item.retired = True
+        doc_ids = {v.item.doc_id for v in old}
+        db.commit()
+    (src / "old.txt").write_text((src / "old.txt").read_text(encoding="utf-8").replace("管理制度", "管理制度和应急预案"),
+                                 encoding="utf-8")                          # 要修订已下线条目
+    lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+    lines[1] = lines[1].rsplit(",", 1)[0] + "," + hashlib.sha256((src / "old.txt").read_bytes()).hexdigest() + "\n"
+    fresh = f"示范条例{uuid.uuid4().hex[:6]}"
+    data = LAW.replace("第一条 ", f"第一条 （{fresh}）", 1).encode()
+    (src / "new.txt").write_bytes(data)
+    lines.append(f"new.txt,{fresh},示范令第1号,现行,https://www.example.gov.cn/1,已下载,{hashlib.sha256(data).hexdigest()}\n")
+    manifest.write_text("".join(lines), encoding="utf-8")
+    rc = cli.main(["kb-source-publish", str(manifest), "--dir", str(src), "--as", op.username])
+    out = capsys.readouterr().out
+    assert rc == 0 and "已下线跳过 1" in out and "无变化 2" in out    # 只有改了内容的那条要修订
+    with SessionLocal() as db:
+        assert [v.status for v in _versions(db, fresh)] == ["published"] * 3
+        assert len(_versions(db, titles["old.txt"])) == 3                      # 已下线条目不建新版本
+        rows = list(db.scalars(select(AuditLog).where(AuditLog.action == "kb.import_retired_skip")
+                               .order_by(AuditLog.id.desc()).limit(1)))
+        assert {json.loads(r.detail)["doc_id"] for r in rows} <= doc_ids
+        assert all("管理制度" not in r.detail for r in rows)

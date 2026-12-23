@@ -14,6 +14,7 @@
 #   KB_SYNC_STATE 已导入批次记录（默认 $HOME/.kb_acquire_sync.done；题库指纹记在同名 .qbank 文件）
 #   KB_SYNC_HOST  下发包文件名里的主机标识（默认 hostname -s）
 #   KB_IMPORT_DIRS  资料仓里要自动导入的条目目录（相对 KB_REPO，空格分隔；默认空 = 不自动导入），指纹记在 $STATE.items
+#   KB_SYNC_FAIL_MAX  #2100：同一回传批次连续失败几次告警并暂停重试（默认 3；记录在 $STATE.fail）
 #   KB_SYNC_STALL_DIR  #1856：资料仓分叉 / 工作区有改动时另存本地提交和改动的目录（默认 $HOME/kb_acquire_sync.stall）
 # #1856：资料仓在部署机上只读只拉取（scripts/kb_repo_sync.sh）：拉取失败记审计 kb.sync.fail 并告警；本地领先或工作区脏时
 #   另存 bundle 再对齐到上游、记 kb.sync.realign 并告警，同步照常继续；下发包不在工作区提交，直接在上游最新提交上生成推送。
@@ -64,18 +65,9 @@ else
   echo "本周无直接采集任务"
 fi
 
-# 回传：新批次逐个导入；失败的不记已完成，下轮重试并在日志里留原因
+# 回传：新批次逐个导入；失败的不记已完成，下轮重试；同一批连续失败满 KB_SYNC_FAIL_MAX 次告警并暂停重试（#2100）
 shopt -s nullglob
-for m in "$KB_REPO"/sources/returns/*/manifest.json; do
-  id="$(basename "$(dirname "$m")")"
-  grep -qxF "$id" "$STATE" && continue
-  if cli kb-acquire-import "$KB_CONTAINER_ROOT/sources/returns/$id" --auto-manifest --as "$KB_IMPORT_AS"; then
-    echo "$id" >> "$STATE"
-    echo "回传批次 $id 已导入"
-  else
-    echo "回传批次 $id 导入失败，下轮重试"
-  fi
-done
+kb_returns_import "$KB_REPO" "$STATE" "$KB_CONTAINER_ROOT" "$KB_IMPORT_AS"
 # 调研题库：题库文件指纹变了才导入；导入失败不记指纹，下轮重试
 QB=("$KB_REPO"/question_bank/*.yaml)
 if [ "${#QB[@]}" -gt 0 ]; then

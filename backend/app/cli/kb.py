@@ -486,6 +486,24 @@ def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
     return source_fill._queue(db, r, "cli", args.limit, True)
 
 
+def kb_evidence_fill_backfill(args: argparse.Namespace) -> int:
+    """issue 2055 非 SRC 在审回扫：已有 Agent 审核意见、依据为空或用途 / 输入 / 步骤没答的条目各排一个 kb.evidence_fill；
+    --dry-run 按原因打印计数。"""
+    from ..kb import evidence_fill, source_fill
+
+    with SessionLocal() as db:
+        r = evidence_fill.backfill(db, operator="cli", limit=args.limit, dry_run=args.dry_run)
+        paused = source_fill.available(db)
+    print(f"会交 Agent 补依据 {len(r.queue)} 条；要补："
+          + ("、".join(f"{evidence_fill.NEED_LABELS[k]} {n}" for k, n in sorted(r.needs.items())) or "无"))
+    print("不适用（条）：" + ("、".join(f"{evidence_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
+                          or "无"))
+    if paused:
+        print(f"自动发布暂停：{paused}，补全通过的也转人工")
+    print("dry-run：未排队" if args.dry_run else f"已排队 {len(r.queue)} 条")
+    return 0
+
+
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
     """积压重跑（四期试用缺陷，负责人 2026-11-25 同意）：待审版本里，规则预判上线前知识审核 Agent 判
     “不重复、不冲突”没过的，各排一次 kb.agent_review（rerun）。--dry-run 只按规则预判类别打印计数，不排队。
@@ -1109,6 +1127,7 @@ def kb_source_publish(args: argparse.Namespace) -> int:
     for d in r.docs:
         print(f"{d.title}：自动发布 {d.published}，转人工 {d.manual}，无变化 {d.unchanged}"
               + (f"，交 Agent 补全 {d.agent}" if d.agent else "")
+              + (f"，已下线跳过 {d.retired}" if d.retired else "")
               + (f"，退回 {d.rejected}（不入库）" if d.rejected else "") + (f"；{d.message}" if d.message else ""))
         if d.failed:
             print("  核验未通过：" + "；".join(sources.VERIFY_RULES[k] for k in d.failed))
@@ -1123,7 +1142,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
     if isinstance(getattr(args, "counts", None), dict):         # 采集回传导入（B41⑥）要入库数
         args.counts["stored"] = sum(d.published + d.manual + d.agent + d.unchanged for d in r.docs)  # 无变化的已在库里
     print(f"合计：自动发布 {sum(d.published for d in r.docs)}，交 Agent 补全 {sum(d.agent for d in r.docs)}，转人工 {sum(d.manual for d in r.docs)}；"
-          f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）")
+          f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）"
+          + (f"；已下线跳过 {n_ret} 条（条目已下线，不再修订）" if (n_ret := sum(d.retired for d in r.docs)) else ""))
     if reasons := r.manual_reasons():      # #1749：按原因计数，转人工的照旧先经依据原文程序初审
         print("转人工原因：" + "；".join(f"{sources.VERIFY_RULES[k]} {n} 份" for k, n in reasons.items()))
     if args.report:
