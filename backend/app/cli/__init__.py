@@ -96,6 +96,7 @@ from .kb import (  # noqa: F401
     kb_ref_backfill,
     kb_sample_agent,
     kb_agent_backfill,
+    kb_evidence_fill_backfill,
     kb_source_fill_backfill,
     kb_agent_review_rerun,
     kb_source_split,
@@ -382,6 +383,12 @@ def main(argv: list[str] | None = None) -> int:
     ksf.add_argument("--limit", type=int, default=None, help="最多排几份")
     ksf.add_argument("--dry-run", action="store_true", help="只按原因打印计数，不排队")
     ksf.set_defaults(func=kb_source_fill_backfill)
+    kef = sub.add_parser("kb-evidence-fill-backfill",
+                         help="非 SRC 在审依据补全回扫（issue 2055）：依据为空、用途 / 输入 / 步骤没答的在审条目各排 kb.evidence_fill"
+                              "（不含 GLD / TPL / POL）")
+    kef.add_argument("--limit", type=int, default=None, help="最多排几条")
+    kef.add_argument("--dry-run", action="store_true", help="只按原因打印计数，不排队")
+    kef.set_defaults(func=kb_evidence_fill_backfill)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")
     krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")

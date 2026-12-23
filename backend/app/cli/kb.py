@@ -429,6 +429,24 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_evidence_fill_backfill(args: argparse.Namespace) -> int:
+    """issue 2055 非 SRC 在审回扫：已有 Agent 审核意见、依据为空或用途 / 输入 / 步骤没答的条目各排一个 kb.evidence_fill；
+    --dry-run 按原因打印计数。"""
+    from ..kb import evidence_fill, source_fill
+
+    with SessionLocal() as db:
+        r = evidence_fill.backfill(db, operator="cli", limit=args.limit, dry_run=args.dry_run)
+        paused = source_fill.available(db)
+    print(f"会交 Agent 补依据 {len(r.queue)} 条；要补："
+          + ("、".join(f"{evidence_fill.NEED_LABELS[k]} {n}" for k, n in sorted(r.needs.items())) or "无"))
+    print("不适用（条）：" + ("、".join(f"{evidence_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
+                          or "无"))
+    if paused:
+        print(f"自动发布暂停：{paused}，补全通过的也转人工")
+    print("dry-run：未排队" if args.dry_run else f"已排队 {len(r.queue)} 条")
+    return 0
+
+
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
     """积压重跑（四期试用缺陷，负责人 2026-11-25 同意）：待审版本里，规则预判上线前知识审核 Agent 判
     “不重复、不冲突”没过的，各排一次 kb.agent_review（rerun）。--dry-run 只按规则预判类别打印计数，不排队。
