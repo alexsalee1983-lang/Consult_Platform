@@ -15,7 +15,7 @@ import KbPending from "../components/KbPending.jsx";
 // （知识专家、知识管理员、业务负责人）；KbRuleCards.jsx 零引用已删除。
 // 六期 A141：库存统计（KbMap）、使用与反馈（KbUsage）两个页签由知识全景（/kb/panorama）替代，旧 ?tab=stock / usage 跳过去。
 export const HEALTH_TABS = [
-  { id: "ready", label: "健康总览" },
+  { id: "ready", label: "总览" },
   { id: "plan", label: "月度计划", fillOnly: true },
 ];
 const MOVED = ["stock", "usage"];

@@ -34,7 +34,7 @@ from ..core.permissions import (
 from ..models import Confirmation, Deliverable, Project, ProjectMember, User
 from ..project import ask_now, bulk, closeout, configs, field_matrix, freeze, key_persons, loops, multifile
 from ..project import confirmations as conf_svc
-from ..project import consistency
+from ..project import consistency, docs_export
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
 from ..project import health5, member_events, practice, retention, stages
@@ -119,8 +119,10 @@ def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(c
     detail.deliverables = sorted(detail.deliverables, key=lambda d: _dnum(d.code))    # D10 排在 D9 后面
     drops = cust_svc.dropped(db, p)                                              # 五期 A57
     rows = {d.code: d for d in p.deliverables}
+    who = docs_export.people(db, p)                                              # issue 2048
     for d in detail.deliverables:
         d.dropped = d.code in drops
+        d.drafter, d.reviewer, d.signer = who[d.code]["drafter"], who[d.code]["reviewer"], who[d.code]["signer"]
         m = rows[d.code]
         d.stale = any(s.stale_reason for s in m.sections)                       # issue 1880（AC-docs-07）
         if quality_svc.resign_due(m):

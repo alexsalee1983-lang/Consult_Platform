@@ -132,7 +132,7 @@ test("知识专家默认“与我相关”，可切全部", async () => {
   const c = await render(<KbGaps />);
   expect(board).toHaveBeenLastCalledWith({ mine: 1 });
   expect(c.textContent).toContain("与我相关、卡在人身上的 2 个");
-  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "全部").click());
+  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部 ")).click());
   expect(board).toHaveBeenLastCalledWith({});
 });
 
@@ -303,7 +303,7 @@ test("A200：业务负责人看不到批量勾选列", async () => {
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
   const c = await render(<KbGaps />);
   expect(c.querySelector('[aria-label="全选可批量处理的"]')).toBeNull();
-  expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("格子");
+  expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("编号");
 });
 
 // ---- issue 1788：总成附录 F.10 示范三（AC-gap-*）；AC-gap-01 的卡片渲染在 kbPending.test.jsx ----

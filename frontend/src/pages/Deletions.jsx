@@ -39,6 +39,16 @@ function Record({ rec }) {
   );
 }
 
+// 六期 2009（60-v10）：范围计数后一句结论；法定须保留底稿按份数单列，不随删除
+function ScopeNote({ counts }) {
+  const held = counts?.statutory_held || 0;
+  return (
+    <div className="sub" aria-label="范围计数结论"><b>结论：</b>
+      {held ? `以上全部在删除范围内；法定须保留底稿 ${held} 份按清单单列，不随删除。` : "以上全部在删除范围内；没有标注法定须保留的底稿。"}
+    </div>
+  );
+}
+
 // 六期 A166：发起与终确认都要输入项目代号并勾确认声明
 export function DeclareInputs({ code, value, setValue, declared, setDeclared, text }) {
   return (
@@ -95,12 +105,14 @@ function Detail({ id, onChange, readOnly }) {
         <>
           <div className="sub">待业务负责人终确认。将删除：</div>
           <Counts counts={d.pending_counts} />
+          <ScopeNote counts={d.pending_counts} />
         </>
       )}
       {d.status === "pending" && !readOnly && (
         <>
           <div className="sub">确认后平台删除以下内容（不可恢复）。已签署的交付件也会删除，客户需要的版本请提前导出。</div>
           <Counts counts={d.pending_counts} />
+          <ScopeNote counts={d.pending_counts} />
           <label className="sub">经验回流情况（必选，不影响删除）
             <select className="inp" value={flowback} disabled={!d.flowback_allowed} onChange={(e) => setFlowback(e.target.value)}>
               <option value="">请选择</option>

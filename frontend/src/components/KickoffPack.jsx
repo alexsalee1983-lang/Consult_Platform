@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { Loading, ProjectLoading } from "./common.jsx";
-import { PageHeader, StatusChip } from "./kit.jsx";
+import { Drawer, PageHeader, StatusChip } from "./kit.jsx";
+import ImportPanel from "./ImportPanel.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, WbEntry } from "./SlidesPage.jsx";
 import Workbench from "./Workbench.jsx";
@@ -30,6 +31,33 @@ const TEMPLATE = [
   ["15-16", "数据保护承诺、下一步", "固定文本"],
 ];   // 后端可单件下载的两件；PPT 在 D1 页预览导出，资料清单随 A107 版式接入
 
+// issue 2034（60-v10 p59-kickoff-pack）：确认事项分布图——A～G 每类一根条，会上定（绿）/ 会后定（琥珀），数据即本页清单
+const PS = 12;   // 待确认事项每页 12 项（上一页 / 下一页）
+export function ConfirmChart({ rows }) {
+  const cats = [];
+  rows.forEach((r) => {
+    const c = cats.find((x) => x.k === r.category) || (cats.push({ k: r.category, name: r.category_name, on: 0, after: 0 }), cats.at(-1));
+    c[r.where === "after" ? "after" : "on"] += 1;
+  });
+  const max = Math.max(1, ...cats.map((c) => c.on + c.after));
+  const W = 360, rowH = 20, X0 = 96, len = W - X0 - 30;
+  return (
+    <svg width={W} height={cats.length * rowH + 4} viewBox={`0 0 ${W} ${cats.length * rowH + 4}`} role="img" aria-label={`确认事项分布 · ${rows.length} 项`}>
+      {cats.map((c, i) => {
+        const y = i * rowH + 2, a = (c.on / max) * len, b = (c.after / max) * len;
+        return (
+          <g key={c.k}>
+            <text x="0" y={y + 13} fontSize="11" fill="var(--tx2)">{c.k} {c.name}</text>
+            <rect x={X0} y={y + 3} width={a} height="12" rx="2" fill="var(--ok)"><title>{`会上定 ${c.on}`}</title></rect>
+            <rect x={X0 + a} y={y + 3} width={b} height="12" rx="2" fill="var(--amber)"><title>{`会后定 ${c.after}`}</title></rect>
+            <text x={X0 + a + b + 4} y={y + 13} fontSize="11" fill="var(--tx2)">{c.on + c.after}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 export default function KickoffPack({ code }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
@@ -39,6 +67,18 @@ export default function KickoffPack({ code }) {
   const [members, setMembers] = useState([]);
   const navigate = useNavigate();
   const [all, setAll] = useState(false);
+  const [pg, setPg] = useState(0);
+  const [sign, setSign] = useState(false);       // issue 2034：登记签回（同一个导入面板，签回件按隐藏编号登记凭证）
+  const [res, setRes] = useState({});            // issue 2034：会上结果（启动会各项的确认结果，按事项键取）
+  useEffect(() => {
+    let live = true;
+    Promise.resolve().then(() => api.meetings(code))
+      .then((r) => (r?.items || []).filter((x) => x.kind === "kickoff").sort((a, b) => b.id - a.id)[0])
+      .then((k) => (k ? api.meeting(code, k.id) : null))
+      .then((m) => { if (live && m?.items) setRes(Object.fromEntries(m.items.filter((i) => i.key).map((i) => [i.key, i]))); })
+      .catch(() => {});   // 可忽略：取不到启动会只是“会上结果”列显示“会前”，不影响清单
+    return () => { live = false; };
+  }, [code]);
   useEffect(() => {
     api.kickoffPack(code).then(setD).catch((e) => setError(e?.status === 404 ? e : (e.message || "加载失败")));
     api.members(code).then((m) => setMembers(Array.isArray(m) ? m : [])).catch(() => setMembers([]));
@@ -62,6 +102,14 @@ export default function KickoffPack({ code }) {
   const failed = gates.filter((g) => !g.ok);
   const d1 = delivTo(code, "D1");
   const diff = d.confirm.filter(differs);
+  const shown = all ? d.confirm : diff;
+  const page = Math.min(pg, Math.max(0, Math.ceil(shown.length / PS) - 1));
+  const result = (r) => {
+    const x = res[r.key];
+    if (!x) return <span className="sub">会前</span>;
+    if (!x.result) return <span className="sub">未点</span>;
+    return <>{x.result_name || x.result}{x.result === "change" && x.value && `：${x.value}`}</>;
+  };
 
   // 一页签一份文件：旧页面的四件卡、模板、请您确认清单与“待你处理”各搬进对应页签
   const card = (k) => {
@@ -85,14 +133,14 @@ export default function KickoffPack({ code }) {
           <section className="pnl pad" aria-label="请您确认清单">
             <div className="sb">
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
-              <button type="button" className="u-btn sm" onClick={() => setAll(!all)}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
+              <button type="button" className="u-btn sm" onClick={() => { setAll(!all); setPg(0); }}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
             </div>
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。与基线不同含会后确认项、改过在哪确认的项与待补项。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}A～G 共 {d.confirm.length} 项 · 会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>在哪确认</th><th>来源</th></tr></thead>
+              <thead><tr><th>类</th><th>确认事项</th><th>建议答案</th><th>定于</th><th>会上结果</th><th>来源</th></tr></thead>
               <tbody>
-                {(all ? d.confirm : diff).map((r) => (
+                {shown.slice(page * PS, page * PS + PS).map((r) => (
                   <tr key={r.key}>
                     <td>{r.category} {r.category_name}</td>
                     <td>{r.label}</td>
@@ -103,12 +151,19 @@ export default function KickoffPack({ code }) {
                       {r.why && <div className="sub">{r.why}</div>}
                       {r.default_where && r.where !== r.default_where && <div className="sub">已改（基线默认{WHERE[r.default_where][0]}）</div>}
                     </td>
+                    <td>{result(r)}</td>
                     <td>{r.source === MISSING ? <StatusChip tone="warn">待补</StatusChip> : <span className="sub">{r.source}</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             </div>
+            {shown.length > 0 && (
+              <div className="row g8 mt6 sub" aria-label="清单分页">第 {page * PS + 1}–{Math.min(shown.length, page * PS + PS)} 项 / 共 {shown.length} 项
+                <button type="button" className="u-btn sm" disabled={!page} onClick={() => setPg(page - 1)}>上一页</button>
+                <button type="button" className="u-btn sm" disabled={(page + 1) * PS >= shown.length} onClick={() => setPg(page + 1)}>下一页</button>
+              </div>
+            )}
           </section>
         <aside className="pnl pad" aria-label="待你处理">
           <div className="cap">只放待你处理</div>
@@ -161,6 +216,18 @@ export default function KickoffPack({ code }) {
       {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
       {msg && <div className="note-amber" role="alert">{msg}</div>}
       <ReadyBar d={d} tabs={benchTabs("kick")} />{/* issue 2008：材料就绪条（60-v10 p59-kickoff-pack） */}
+      <div className="pnl hero mb8" aria-label="确认事项分布">
+        <ConfirmChart rows={d.confirm} />
+        <div>
+          <div className="cap">确认事项分布 · 会上定 {d.confirm.filter((r) => r.where !== "after").length} · 会后定 {d.confirm.filter((r) => r.where === "after").length}</div>
+          <div className="sub mt6">确认单、授权书客户签回后在这里登记签回，满足关口 ①。</div>
+          <div className="row g8 mt8">
+            <button type="button" className="u-btn sm" onClick={() => setSign(true)}>登记签回</button>
+            {d.export?.ready && <button type="button" className="u-btn sm" disabled title="启动包已签署定稿；要改先点“重开”">定稿</button>}
+          </div>
+        </div>
+      </div>
+      {sign && <Drawer title="登记签回" onClose={() => setSign(false)}><ImportPanel code={code} /></Drawer>}
       <Workbench title="启动材料" tabs={benchTabs("kick", render)} state={d.export?.ready ? "done" : "drafting"} reopen="version"
         members={members} drafter="Agent" changeTo={`/project/${code}/change`}
         guide={{ text: "会前：过一遍待确认事项（默认只看与基线不同的项），存疑会前补上；内部评审签字后会上投屏讲，会后留档才导出（自动登记）：用“导出编辑”导出全部（PPT + Word + Excel），会后在回流页逐项确认。" }}

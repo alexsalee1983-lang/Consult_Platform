@@ -259,7 +259,7 @@ function strictStub(cards, consents = [{ id: 1, revoked: false, signed_on: "2026
 
 test("AC-strict-01 五步进度：①～⑤ 顺序，已完成在前、当前一步、其后等前一步", async () => {
   strictStub([card("S-01"), card("S-02")]);
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   const names = [...c.querySelectorAll('[aria-label="五步进度"] [role="listitem"] b')].map((b) => b.textContent);
   expect(names).toEqual(["① 现场记录", "② 客户同意与逐份审签", "③ 上传摘要卡", "④ 占位符写稿", "⑤ 现场换回真名"]);
   expect(states(c)).toEqual(["done", "done", "done", "mine", "wait"]);
@@ -268,21 +268,21 @@ test("AC-strict-01 五步进度：①～⑤ 顺序，已完成在前、当前一
 
 test("AC-strict-02 有卡未经对接人审签：停在第 ② 步，后续不进入", async () => {
   strictStub([card("S-01"), card("S-02", { client_reviewed_on: null, client_sign_ref: "" })]);
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   expect(states(c)).toEqual(["done", "mine", "wait", "wait", "wait"]);
   expect(c.textContent).toContain("待审签");
 });
 
 test("AC-strict-03 没登记客户书面同意：第 ② 步写明未登记，③ 起不进入", async () => {
   strictStub([card("S-01")], []);
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   expect(states(c)).toEqual(["done", "mine", "wait", "wait", "wait"]);
   expect(c.textContent).toContain("还没有登记客户书面同意");
 });
 
 test("AC-strict-04 提示条：只见占位符〔部门 1〕〔系统 1〕，真名只在现场，真名版不回平台", async () => {
   strictStub([card("S-01")]);
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   const note = c.querySelector('[aria-label="严格保护说明"]').textContent;
   expect(note).toContain("〔部门 1〕〔系统 1〕");
   expect(note).toContain("真名只在现场加密对照表里");
@@ -292,7 +292,7 @@ test("AC-strict-04 提示条：只见占位符〔部门 1〕〔系统 1〕，真
 
 test("AC-strict-05 不回流与保留期：不萃取、不进黄金样例、不产生模板候选；结项后 6 个月删除同标准保护", async () => {
   strictStub([card("S-01")]);
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   const t = c.querySelector('[aria-label="不回流与保留期"]').textContent;
   for (const s of ["结项经验萃取不做", "黄金样例不进", "模板与产品基线候选不产生", "被其他项目内容预填不被预填"]) expect(t).toContain(s);
   expect(t).toContain("结项后 6 个月删除，与标准保护相同");
@@ -300,12 +300,12 @@ test("AC-strict-05 不回流与保留期：不萃取、不进黄金样例、不�
 
 test("AC-strict-06 空态：还没有摘要卡；标准档项目 BANK-A 不显示五步", async () => {
   strictStub([]);
-  let c = await mount(<StrictPage code="GRID-B" />);
+  let c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   expect(c.textContent).toContain("还没有上传摘要卡");
   expect(states(c)[0]).toBe("mine");
   unmount();
   strictStub([], [], { ...GRID, code: "BANK-A", tier: "standard" });
-  c = await mount(<StrictPage code="BANK-A" />);
+  c = await mount(<StrictPage code="BANK-A" />, { path: "/" });
   expect(c.textContent).toContain("本项目是标准保护");
   expect(states(c)).toEqual([]);
 });
@@ -315,7 +315,7 @@ test("AC-strict-07 加载与出错：取数失败显示“严格保护：这部�
   stub.project = async () => { if (fail) throw new Error("404"); return GRID; };
   stub.consents = async () => [];
   stub.summaryCards = async () => [];
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   expect(c.textContent).toContain("严格保护：这部分没取到");
   fail = false;
   await click(byText(c, "重试"));
@@ -325,7 +325,7 @@ test("AC-strict-07 加载与出错：取数失败显示“严格保护：这部�
 
 test("AC-strict-10 一致性：③ 已上传张数 = 摘要卡审签表行数（撤下的卡不计）", async () => {
   strictStub([card("S-01"), card("S-02"), card("S-03", { withdrawn: true })]);
-  const c = await mount(<StrictPage code="GRID-B" />);
+  const c = await mount(<StrictPage code="GRID-B" />, { path: "/" });
   const rows = c.querySelectorAll('[aria-label="摘要卡审签"] tbody tr').length;
   expect(rows).toBe(2);
   expect(c.textContent).toContain(`已上传 ${rows} 张`);

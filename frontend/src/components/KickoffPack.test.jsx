@@ -100,11 +100,11 @@ test("issue 1231 / 1528：工作台页签按 v7（待确认事项 … 预判问�
   expect(item.textContent).toContain("会出测评结论吗？");
 });
 
-test("issue 1335 请您确认清单：在哪确认列（会上 / 会后 + 理由）与计数", async () => {
+test("issue 1335 请您确认清单：在哪确认列（v10 表头“定于”）（会上 / 会后 + 理由）与计数", async () => {
   stub.kickoffPack = async () => pack();
   const c = await render(<KickoffPack code="BANK-A" />);
   const sec = c.querySelector("[aria-label='请您确认清单']");
-  expect([...sec.querySelectorAll("th")].map((t) => t.textContent)).toContain("在哪确认");
+  expect([...sec.querySelectorAll("th")].map((t) => t.textContent)).toContain("定于");
   expect(sec.textContent).toContain("会上确认 2 · 会后确认 1");
   const row = [...sec.querySelectorAll("tr")].find((r) => r.textContent.includes("高层汇报对象"));
   expect(row.textContent).toContain("会后");

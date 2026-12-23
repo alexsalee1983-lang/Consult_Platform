@@ -27,7 +27,7 @@ const DATA = () => ({
 });
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
-  api: { kbProduct: async (code) => { asked.push(code); return DATA(); }, kbPanorama: async () => { throw new Error("产品页不应拉全景"); } },
+  api: { kbProduct: async (code) => { asked.push(code); return DATA(); }, kbPanorama: async () => ({ options: { products: [{ code: "SOC", name: "SOC 运营体系设计" }, { code: "IRE", name: "IRE 事件响应" }] } }) },
 }));
 const { default: KbPanorama } = await import("./KbPanorama.jsx");
 
@@ -63,14 +63,16 @@ test("顾问：页头三指标、无基线候选；六个页签每行带层；�
   await tab("交付件结构");
   expect(el.textContent).toContain("公司格式骨架 + 产品基线 + 行业包");
   expect(el.querySelector("[aria-label='黄金样例']").textContent).toContain("示例报告 · BANK-A（虚拟）");
-  // 页内按钮只有页签：没有后端落点的按钮不放（2.11）
-  expect([...el.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab")).toBe(true);
+  // 页内按钮只有页签和产品切换项（2036 A-30-4）：没有后端落点的按钮不放（2.11）
+  expect([...el.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab" || b.closest(".u-seg"))).toBe(true);
+  expect([...el.querySelectorAll(".u-seg button")].map((b) => b.textContent)).toEqual(["SOC 运营体系设计", "IRE 事件响应"]);
   for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
 });
 
 test("知识管理员：待审基线候选 N 链到 版本与审批", async () => {
   admin = true;
   await render();
-  const a = [...el.querySelectorAll("a")].find((x) => x.textContent.includes("待审基线候选 3 · 版本与审批"));
+  expect(el.textContent).toContain("待审基线候选 3");
+  const a = [...el.querySelectorAll("a")].find((x) => x.textContent === "→ 去版本与审批");
   expect(a.getAttribute("href")).toBe("/settings/rules?tab=ver");
 });

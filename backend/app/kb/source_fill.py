@@ -40,7 +40,8 @@ JOB = "kb.source_fill"
 FILLABLE = ("code", "timely", "ocr_confidence")
 STUCK = {"agent": "Agent 不可用或拿不准", "code": "文号或标准号原文里找不到", "timely": "施行日期或现行状态核不过",
          "ocr_confidence": "文字识别件 Agent 也读不清", "confidential": "原件含机密级内容，未发送给模型",
-         "boundary": "条款含测评 / 认证结论用语", "verify": "补全后程序复核仍未通过", "changed": "原件与待审版本不一致"}
+         "boundary": "条款含测评 / 认证结论用语", "verify": "补全后程序复核仍未通过", "changed": "原件与待审版本不一致",
+         "paused": "Agent 已补全，因自动发布暂停转人工"}
 HEAD_CHARS = 6_000
 TAIL_CHARS = 2_000
 COPY = ("title", "summary", "applicability", "source_detail", "ref_document", "ref_version", "ref_status", "ref_code",
@@ -283,7 +284,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                     targets = [(entries[e.key], v) for e, v in targets if e.key in entries]
     paused = "" if stuck else available(db)
     if paused:
-        stuck, done = ["agent"], done + [f"自动发布已暂停（{paused}）"]
+        stuck, done = ["paused"], done + [f"自动发布已暂停（{paused}）"]
     if filled:
         done.append("补全并在原文定位：" + "、".join(filled))
     findings = {"source_fill": {"filled": filled, "stuck": stuck, "done": done, "rules": failed,
@@ -350,3 +351,84 @@ def backlog(db: Session) -> list[KbVersion]:
 @jobs.handler(JOB, with_db=True, model=True)
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
     run(db, payload)
+
+
+# ---- SRC 积压回扫（issue 2027）：不重跑清单入库，按清单找在审、没有补全记录的版本排 kb.source_fill ----
+
+SKIP_REASONS = {"missing": "原件文件不存在", "parse": "原件解析失败", "no_review": "没有在审版本",
+                "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全）",
+                "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
+                "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”"}
+
+
+@dataclasses.dataclass
+class Backfill:
+    queue: list[tuple[sources.Doc, Path, list[str], int]] = dataclasses.field(default_factory=list)
+    done: int = 0                                  # 已有补全记录的在审版本条数
+    reasons: dict[str, int] = dataclasses.field(default_factory=dict)   # 不交 Agent 的份数，按原因
+
+    def skip(self, key: str) -> None:
+        self.reasons[key] = self.reasons.get(key, 0) + 1
+
+
+def _reason(d: sources.Doc, failed: list[str]) -> str:
+    if not failed:
+        return "passed"
+    for k in ("sha256", "official_source", "complete", "continuous"):
+        if k in failed:
+            return k
+    return "status"
+
+
+def src_backlog(db: Session, manifest: Path, src_dir: Path) -> Backfill:
+    """只读：清单里每份原件按 kb-source-publish 同一口径（prior 回填 → 切条 → sources.verify）核一遍，
+    在审版本里有没有 agent_fill 记录的、核验没过的规则全在 FILLABLE（且清单写现行）的才进 queue。"""
+    out = Backfill()
+    docs, _ = sources.read_manifest(manifest.read_bytes())
+    for d in docs:
+        f = src_dir / d.file
+        if not f.is_file():
+            out.skip("missing")
+            continue
+        data = f.read_bytes()
+        d = prior(db, d)
+        try:
+            entries, rejected, _ = sources.split_doc(d, data)
+        except parse.ParseError:
+            out.skip("parse")
+            continue
+        pending = 0
+        filled = 0
+        for e in entries:
+            item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
+            v = None if item is None else db.scalar(select(KbVersion).where(KbVersion.item_id == item.id)
+                                                    .order_by(KbVersion.version.desc()).limit(1))
+            if v is None or v.status != "in_review":
+                continue
+            has = db.scalar(select(KbReview.id).where(KbReview.version_id == v.id, KbReview.review_role == ROLE)
+                            .limit(1)) is not None
+            filled, pending = filled + has, pending + (not has)
+        out.done += filled
+        if not pending:
+            out.skip("done" if filled else "no_review")
+            continue
+        failed = sources.verify(d, data, entries, rejected)
+        if fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256):
+            out.queue.append((d, f, failed, pending))
+        else:
+            out.skip(_reason(d, failed))
+    return out
+
+
+def src_backfill(db: Session, manifest: Path, src_dir: Path, operator: str, limit: int | None = None,
+                 dry_run: bool = False) -> Backfill:
+    """每份原件排一个 kb.source_fill；暂停期间照排，补全通过也转人工（run 里写明）。"""
+    r = src_backlog(db, manifest, src_dir)
+    if limit is not None:
+        r.queue = r.queue[:max(limit, 0)]
+    if not dry_run:
+        for d, f, failed, _ in r.queue:
+            enqueue(db, operator, d, f, failed)
+        audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
+                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons)
+    return r

@@ -6,6 +6,8 @@ import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { Legend, Ring } from "../components/charts.jsx";
 import { levelBoxes, rootCauses, stepProgress } from "../indicatorsBoard.js";
 import KbPoison from "./KbPoison.jsx";
+import { StepChain } from "../components/V10Charts.jsx";
+import { POISON_STEPS } from "../kbGapCopy.js";
 import { onEnter, PageHeader } from "../components/kit.jsx";
 import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
@@ -31,7 +33,28 @@ function Steps({ inc }) {
   );
 }
 
-function Board({ items }) {
+// #2037（60-v10 qevents）：最急的一件未关闭事件单独成卡（P1 > P2 > P3，同级取遏制最早到期），八步链 + 下一步按钮
+const RANK = { P1: 0, P2: 1, P3: 2 };
+export function focusIncident(items = []) {
+  const open = items.filter((i) => i.status !== "closed");
+  return open.sort((a, b) => (RANK[a.level] ?? 3) - (RANK[b.level] ?? 3) || String(a.created_at).localeCompare(String(b.created_at)))[0] || null;
+}
+const STATE = { d: "d", c: "c", late: "r" };
+function Focus({ inc, onOpen }) {
+  const prog = stepProgress(inc);
+  const label = STEPS[prog.findIndex((k) => k === "c" || k === "late")]?.label;
+  return (
+    <div className="pnl pad" aria-label="当前事件">
+      <div className="sb"><h3 className="h2">{[inc.no || `#${inc.id}`, inc.level || "未分级", inc.category_label || CATEGORIES[inc.category] || inc.category].join(" · ")}</h3>
+        <span className="u-chip c-a">{statusLabel(inc.status)}</span></div>
+      <StepChain label="八步处置进度" steps={prog.map((k, i) => ({ label: STEPS[i].label, state: STATE[k] || "" }))} />
+      <div className="row mt6"><span className="sub">{dueText(inc)}</span><span className="sp" />
+        <button type="button" className="u-btn pri sm" onClick={() => onOpen(inc.id)}>{label === "根因" ? "确认根因" : label ? `去${label}` : "查看"}</button></div>
+    </div>
+  );
+}
+
+function Board({ items, onOpen }) {
   const boxes = levelBoxes(items);
   const rc = rootCauses(items);
   const parts = rc.parts.map((p, i) => ({ ...p, color: p.label === "根因待定" ? RC_COLORS[4] : RC_COLORS[i] }));
@@ -45,14 +68,13 @@ function Board({ items }) {
         </div>
       ))}
       <div className="pnl pad" aria-label="近 90 天根因">
-        <b>近 90 天根因</b> <span className="sub">— {rc.total} 起</span>
-        {rc.total ? (
-          <div className="row g12 mt6">
-            <Ring parts={parts} size={96} center={rc.total} label="近 90 天根因分布" />
-            <Legend parts={parts} />
-          </div>
-        ) : <div className="sub">近 90 天没有登记事件</div>}
+        <div className="row g6"><h3 className="h2">根因</h3><span className="sub">近 90 天 · {rc.total} 件</span></div>
+        <div className="row g12 mt6">
+          <Ring parts={parts} size={96} center={rc.total} label="近 90 天根因分布" />
+          {rc.total ? <Legend parts={parts} /> : <div className="sub">近 90 天没有登记事件</div>}
+        </div>
       </div>
+      {focusIncident(items) && <Focus inc={focusIncident(items)} onOpen={onOpen} />}
     </div>
   );
 }
@@ -271,7 +293,7 @@ function Incidents({ initialId }) {
   return (
     <>
       <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日；遏制超时标红并进“我的任务”。处置记录只追加。</div>
-      {data && <Board items={data.items} />}
+      {data && <Board items={data.items} onOpen={setSel} />}
       <Summary s={data?.summary} />
       <div className="row wrap">
         {STATUS_FILTER.map(([v, label]) => (
@@ -333,7 +355,15 @@ export default function QualityIncidents() {
         <button type="button" role="tab" aria-selected={tab === "poison"} className={tab === "poison" ? "on" : undefined}
           onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="u-chip c-a ml6">{poisonOpen}</span>}</button>
       </div>
-      {tab === "poison" ? <KbPoison embedded /> : <Incidents initialId={Number(params.get("id")) || null} />}
+      {tab === "poison" ? (
+        <>
+          <section className="pnl pad" aria-label="投毒处置五步">
+            <h3 className="h2">投毒处置 · 5 步</h3>
+            <StepChain label="投毒处置五步" steps={POISON_STEPS.map((x) => ({ label: x.label }))} />
+          </section>
+          <KbPoison embedded />
+        </>
+      ) : <Incidents initialId={Number(params.get("id")) || null} />}
     </div>
   );
 }

@@ -11,13 +11,15 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import { COLLECT_SUBS, CollectDigest, CollectGate, CollectHero, Ledger, SubTabs, useCollectSummary } from "../components/CollectSummary.jsx";   // issue 1505 E4 回收与汇总
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
+import ImportRefresh from "../components/ImportRefresh.jsx";   // issue 2034（60-v10 p59-import）导入刷新页签
 import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
-import { ResearchOverview, SessionsTab } from "../components/OnsiteResearch.jsx";   // 六期 v3.5 5.15（#1587）场次两段、取证矩阵、收工确认
+import { OnsiteActs, ResearchOverview, SessionsTab } from "../components/OnsiteResearch.jsx";   // 六期 v3.5 5.15（#1587）场次两段、取证矩阵、收工确认
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
+import MidPack from "../components/MidPack.jsx";   // issue 2034（60-v10 p59-mid-pack）中期材料外壳
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
 import StrictCards from "../components/StrictCards.jsx";
-import { stepName } from "../cockpit/navTree.js";
+import { pageTitle } from "../cockpit/navTree.js";
 import { ONSITE_TABS } from "../research.js";
 import Deliverable from "./Deliverable.jsx";
 import { head, useProject } from "./ProjectPages.jsx";
@@ -257,7 +259,8 @@ export function OnsiteRunPage({ code }) {
   const reload = () => { load(); loadEvs(); };
   return (
     <>
-      {head(p, stepName("n2-run", p.depth) || "现场调研")}
+      {head(p, pageTitle("n2-run", p.depth) || "现场调研")}
+      <OnsiteActs code={p.code} onTab={setTab} />
       <Tabs label="现场调研页签" tab={tab} onTab={setTab} tabs={ONSITE_TABS} />
       {tab === "ov" && (
         <>
@@ -318,19 +321,24 @@ function ExpertReview({ code, dcode, onOpen }) {
 // 中期汇报 › 报告：差距分析报告一个交付件三侧面
 export function ReportPage({ code }) {
   const { p, error, load } = useProject(code);
-  const [tab, setTab] = useTab(["wb", "judge", "expert"]);
+  const [tab, setTab] = useTab(["wb", "judge", "expert", "import"]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const d = (p.deliverables || []).find((x) => x.code === REPORT_CODE && !x.dropped);
   const b = base(p.code);
   return (
     <>
-      {head(p, stepName("n3-report", p.depth) || "报告")}
+      {head(p, pageTitle("n3-report", p.depth, tab === "import" ? "import" : ""))}
       {!d ? (
         <EmptyState title="本项目没有这份报告">本产品不出差距分析 / 现状评估报告，或已由项目经理去掉。<Link to={`${b}/docs`}>看交付件清单</Link></EmptyState>
       ) : (
         <>
-          <Tabs label="报告页签" tab={tab} onTab={setTab} tabs={[["wb", "工作台"], ["judge", "判定例外"], ["expert", "专家审阅"]]} />
-          {tab === "wb" && <Deliverable code={p.code} dcode={d.code} />}
+          <Tabs label="报告页签" tab={tab} onTab={setTab} tabs={[["wb", "工作台"], ["judge", "判定例外"], ["expert", "专家审阅"], ["import", "导入刷新"]]} />
+          {tab === "wb" && (
+            <>
+              <MidPack p={p} dcode={d.code} />
+              <div id="mid-report" className="mt8"><Deliverable code={p.code} dcode={d.code} /></div>
+            </>
+          )}
           {tab === "judge" && (
             <>
               <div className="pnl pad sub" role="note">程序已对全部评估项初判，这里只看需你看的例外；事实错了回 中期汇报 › 事实 改，报告受影响段落自动重算。</div>
@@ -340,6 +348,7 @@ export function ReportPage({ code }) {
             </>
           )}
           {tab === "expert" && <ExpertReview code={p.code} dcode={d.code} onOpen={() => setTab("wb")} />}
+          {tab === "import" && <ImportRefresh code={p.code} />}
         </>
       )}
       <div className="row mt8">
