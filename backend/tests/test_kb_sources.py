@@ -684,3 +684,37 @@ def test_web_residue_dropped_in_any_mode():
     assert ps[-1].text == "本法自2030年1月1日起施行。"
     keep = ["打印本页面的说明见第三条。"]          # 句子里提到的不删
     assert sources._drop_web_residue(keep) == keep
+
+
+def test_notice_inline_date_and_unsigned_last_item_kept():
+    """#2060：大项内单独成行的日期不当落款（其后大项不丢）；末项正文无句号不被当落款单位回删。"""
+    text = ("示范通知\n一、检查范围\n检查期间如下：\n2030年3月1日\n请各单位配合。\n"
+            "二、报送要求\n各单位须于月底前报送\n示范管理办公室\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, rejected, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and "请各单位配合" in texts[0] and "2030年3月1日" in texts[0]
+    assert texts[1].endswith("各单位须于月底前报送")
+    assert "示范管理办公室" not in texts[1] and "2030年1月5日" not in texts[1]
+    assert "continuous" not in sources.verify(d, text.encode(), entries, rejected)
+
+
+def test_notice_last_item_ending_with_org_suffix_without_stop_kept():
+    """#2060：末项正文以“部/组”等单位后缀结尾且无句号，但前一行有落款单位时，只回删落款单位。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部\n"
+            "二、报送要求\n报送对象为安全小组\n示范管理办公室\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, _, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and texts[0].endswith("各业务部")
+    assert texts[1].endswith("安全小组") and "示范管理办公室" not in texts[1]
+
+
+def test_notice_last_item_org_suffix_directly_before_date_kept():
+    """#2060：末项唯一正文行以“组”结尾、无句号、后面直接接日期（无落款单位行），整行保留。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部\n"
+            "二、报送要求\n报送对象为安全小组\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, _, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and texts[1].endswith("安全小组")
