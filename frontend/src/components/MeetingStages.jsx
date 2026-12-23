@@ -66,7 +66,28 @@ export function moveItem(rows, i, d) {
   return out;
 }
 
-// 分工：三项各选一位本项目成员，保存后写进会前清单
+// 分工：三项各选一位本项目成员，保存后写进会前清单；issue 2034（60-v10 参会与分工）：表头“我方 | 分工”，读不到时按三项分工只读显示
+function RolesTable({ prep, roles, onPick }) {
+  const name = (u) => prep?.members?.find((x) => x.username === u)?.name || u || "（未定）";
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl mt6" aria-label="我方分工">
+        <thead><tr><th>我方</th><th>分工</th></tr></thead>
+        <tbody>{ROLE_KEYS.map(([k, n]) => (
+          <tr key={k}>
+            <td>{onPick ? (
+              <select className="inp" value={roles[k] || ""} aria-label={`分工：${n}`} onChange={(e) => onPick(k, e.target.value)}>
+                <option value="">（未定）</option>
+                {prep.members.map((x) => <option key={x.username} value={x.username}>{x.name}</option>)}
+              </select>
+            ) : <span className="sub">{name(roles?.[k])}</span>}</td>
+            <td>{n}</td>
+          </tr>))}</tbody>
+      </table>
+    </div>
+  );
+}
+
 function RolesPanel({ code, kind, prep, onSaved }) {
   const [roles, setRoles] = useState(prep.roles);
   const [msg, setMsg] = useState("");
@@ -77,15 +98,7 @@ function RolesPanel({ code, kind, prep, onSaved }) {
   };
   return (
     <div aria-label="分工">
-      {ROLE_KEYS.map(([k, n]) => (
-        <label key={k} className="row g8 mt6">
-          <span className="sub w-s">{n}</span>
-          <select className="inp f1" value={roles[k] || ""} aria-label={`分工：${n}`} onChange={(e) => setRoles({ ...roles, [k]: e.target.value })}>
-            <option value="">（未定）</option>
-            {prep.members.map((x) => <option key={x.username} value={x.username}>{x.name}</option>)}
-          </select>
-        </label>
-      ))}
+      <RolesTable prep={prep} roles={roles} onPick={(k, v) => setRoles({ ...roles, [k]: v })} />
       <div className="row g8 mt6">
         <button type="button" className="u-btn sm pri" onClick={save}>确定分工</button>
         {msg && <span className="sub" role="status">{msg}</span>}
@@ -132,7 +145,66 @@ function AgendaEditor({ code, kind, prep, onSaved }) {
 }
 
 // 会前：议程（由模板 / 本场待确认事项生成）、参会与分工、预读件勾选、复制通知文本、预判问答只读
-export function MeetingPrep({ code, title, m, light, date, onStart, children }) {
+// issue 2034（60-v10 会前）：议程结构图——每个议题一段，段宽按本场待确认事项数（还没开会按模板等分），只示结构不写示意数字
+export function AgendaChart({ agenda }) {
+  const W = 560, H = 44, gap = 3;
+  const w = agenda.map((a) => Math.max(1, Number((/待确认 (\d+) 项/.exec(a) || [])[1]) || 1));
+  const sum = w.reduce((s, x) => s + x, 0);
+  let x = 0;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`议程结构 · ${agenda.length} 个议题`} className="mt6">
+      {agenda.map((a, i) => {
+        const len = (w[i] / sum) * (W - gap * (agenda.length - 1));
+        const el = (
+          <g key={`${i}-${a}`}>
+            <rect x={x} y="4" width={len} height="22" rx="3" fill={i % 2 ? "var(--cyan)" : "var(--ok)"} opacity="0.75"><title>{a}</title></rect>
+            <text x={x + len / 2} y="40" textAnchor="middle" fontSize="11" fill="var(--tx2)">{i + 1}</text>
+          </g>
+        );
+        x += len + gap;
+        return el;
+      })}
+    </svg>
+  );
+}
+
+// issue 2034（60-v10 p59Offline）：离线录入两种形态——会上打印记录表（导出接口待后端）、会后离线确认表（已确认的会里仍待定的项）
+export function OfflineDialog({ code, m, onClose }) {
+  const [msg, setMsg] = useState("");
+  const pending = (m?.items || []).filter((i) => i.result === "pending").length;
+  const canConfirm = !!m && m.status !== "open" && pending > 0;
+  const run = async () => {
+    setMsg("");
+    try { await api.meetingOfflineExcel(code, m.id); setMsg("已导出离线确认表（xlsx，带隐藏编号）"); }
+    catch (e) { setMsg(e.message || "导出失败"); }
+  };
+  return (
+    <dialog open className="confirm-dlg pnl pad" aria-label="离线录入" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <h2 className="h2">离线录入 · 两种形态</h2>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>形态</th><th>怎么用</th><th>怎么回来</th></tr></thead>
+          <tbody>
+            <tr><td>打印记录表</td><td>xlsx 带隐藏编号，现场不能联网时打印手写</td><td>页头“导入”统一导入，按编号对位</td></tr>
+            <tr><td>会后离线确认表</td><td>只装会上没定的（待定）项，客户书面确认后签回</td><td>“回收”页签导入后逐项应用</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="sub mt8">打印记录表导出接口待上线，现场先用记录台在线记；全部会议通用。</div>
+      {msg && <div className="sub mt6" role="status">{msg}</div>}
+      <div className="row je mt8">
+        <button type="button" className="u-btn" onClick={onClose}>关闭</button>
+        <button type="button" className="u-btn" disabled title="打印记录表导出接口待上线">导出记录表</button>
+        <button type="button" className="u-btn pri" disabled={!canConfirm} title={canConfirm ? "" : "会议确认后、仍有待定项时才有离线确认表"} onClick={run}>导出离线确认表</button>
+      </div>
+    </dialog>
+  );
+}
+
+// 会议 PPT：中期汇报会、方案评审会有导出接口；启动会、结项汇报会的 PPT 在对应材料页导出
+const PPT = { 中期汇报会: (code) => api.midtermPpt(code), 方案评审会: (code) => api.exportPlanReview(code) };
+
+export function MeetingPrep({ code, title, m, light, date, onStart, onOffline, children }) {
   const kind = PREP_KIND[title];
   const [prep, setPrep] = useState(null);
   const loadPrep = useCallback(() => {
@@ -152,6 +224,11 @@ export function MeetingPrep({ code, title, m, light, date, onStart, children }) 
     try { await navigator.clipboard.writeText(text); setMsg("通知文本已复制；平台不发邮件，请自行发送"); }
     catch { setMsg("复制失败：请手动选中上面的文本复制"); }
   };
+  const ppt = async () => {
+    setMsg("");
+    if (!PPT[title]) { setMsg(`${title} PPT 在${title === "结项汇报会" ? "结项材料" : "启动材料"}页导出；导出后在会上放映，记录台只在我方笔记本上`); return; }
+    try { await PPT[title](code); setMsg("会议 PPT 已导出；记录台只在我方笔记本上"); } catch (e) { setMsg(e.message || "导出失败"); }
+  };
   const flip = (p) => setPicked((cur) => { const n = new Set(cur); if (n.has(p)) n.delete(p); else n.add(p); return n; });
   return (
     <div aria-label="会前">
@@ -162,15 +239,16 @@ export function MeetingPrep({ code, title, m, light, date, onStart, children }) 
       )}
       <div className="row g12 wrap ai-s mt8">
         <div className="pnl pad f1" aria-label={light ? "议题" : "议程"}>
-          <div className="sb"><b>{light ? "议题" : "议程"}</b><span className="sub">{light ? "来自我的任务、回收台账与风险" : "由会议模板与本场待确认事项生成"}</span></div>
+          <div className="sb"><h3 className="h3">{light ? "议题" : "议程"}</h3><span className="sub">{light ? "来自我的任务、回收台账与风险" : "由会议模板与本场待确认事项生成"}</span></div>
           {light && prep ? <AgendaEditor key={prep.at || "draft"} code={code} kind={kind} prep={prep} onSaved={setPrep} />
             : <ol className="mt6 lh19">{agenda.map((a) => <li key={a}>{a}</li>)}</ol>}
+          {!light && <AgendaChart agenda={agenda} />}
         </div>
         {!light && (
           <div className="pnl pad f1" aria-label="参会与分工">
-            <div className="sb"><b>参会与分工</b><span className="sub">{date || "会期待定"}</span></div>
+            <div className="sb"><h3 className="h3">参会与分工</h3><span className="sub">{date || "会期待定"}</span></div>
             {prep ? <RolesPanel code={code} kind={kind} prep={prep} onSaved={setPrep} />
-              : <div className="sub mt6">分工读取中；读不到时稍后刷新再定。</div>}
+              : <><RolesTable roles={{}} /><div className="sub mt6">分工读取中；读不到时稍后刷新再定。</div></>}
             {pre.length > 0 && <div className="sub mt8">预读件</div>}
             {pre.map((p) => (
               <label key={p} className="row g6"><input type="checkbox" checked={picked.has(p)} onChange={() => flip(p)} />{p}</label>
@@ -178,6 +256,8 @@ export function MeetingPrep({ code, title, m, light, date, onStart, children }) 
             <pre className="mt8 notice-txt" aria-label="通知文本">{text}</pre>
             <div className="row g8 mt6">
               <button type="button" className="u-btn sm" onClick={copy}>复制通知文本</button>
+              <button type="button" className="u-btn sm" onClick={() => (onOffline ? onOffline() : setMsg("会上离线记录表导出接口待上线，现场先用记录台在线记"))}>导出离线记录表</button>
+              <button type="button" className="u-btn sm" onClick={ppt}>导出会议 PPT</button>
               {msg && <span className="sub" role="status">{msg}</span>}
             </div>
             <div className="sub mt8">预判问答只读：由报告与客户沟通工作台产出，这里不另起草。</div>
@@ -275,6 +355,7 @@ export function MeetingRecorder({ m, notes, locked, onMark, onNote, onTag, onExp
   );
 }
 
+const RF_PS = 10;   // issue 2034：回流预览每页 10 条（60-v10 rf-pg 分页）
 // 会后 · 回流预览：每条去向可改，一键提交（一次提交、一个事务，任一去处失败整批回滚）；待定默认进离线确认表
 export function ReflowPreview({ code, m, onDone }) {
   const [rows, setRows] = useState(null);
@@ -283,6 +364,7 @@ export function ReflowPreview({ code, m, onDone }) {
   const [submitted, setSubmitted] = useState(m.reflow_at || "");
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState("");
+  const [pg, setPg] = useState(0);
   useEffect(() => {
     let live = true;
     setFail(null);
@@ -307,16 +389,16 @@ export function ReflowPreview({ code, m, onDone }) {
   };
   return (
     <div className="pnl pad mb12" aria-label="回流预览">
-      <div className="sb"><b>回流预览</b><span className="sub">{Object.entries(cnt).map(([k, n]) => `${k} ${n}`).join(" · ") || "共 0 条"}</span></div>
+      <div className="sb"><h3 className="h3">回流预览</h3><span className="sub">{Object.entries(cnt).map(([k, n]) => `${k} ${n}`).join(" · ") || "共 0 条"}</span></div>
       <div className="sub mt6 mb8">Agent 只给建议去向，每条都可以改；会上已确认的直接写进项目全景并记入纪要，待定进离线确认表。</div>
       {!rows.length ? <EmptyState title="会上还没记任何条目">在“会上 · 记录台”逐条处置或速记后再回来看。</EmptyState> : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>序</th><th>会上记的</th><th>类别</th><th>记为</th><th>去向（可改）</th></tr></thead>
             <tbody>
-              {rows.map((r, n) => (
+              {rows.slice(pg * RF_PS, pg * RF_PS + RF_PS).map((r, n) => (
                 <tr key={r.id} data-row={r.id}>
-                  <td>{n + 1}</td>
+                  <td>{pg * RF_PS + n + 1}</td>
                   <td>{r.text}{r.value && <div className="sub">改为：{r.value}</div>}</td>
                   <td>{r.category ? `${r.category} ${r.category_name}` : <span className="sub">速记</span>}</td>
                   <td>{r.disp && <StatusChip tone={DTONE[r.disp]}>{r.disp}</StatusChip>}{(r.tags || []).map((t) => <StatusChip key={t} tone="meeting">{t}</StatusChip>)}</td>
@@ -329,6 +411,12 @@ export function ReflowPreview({ code, m, onDone }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div className="row g8 mt6 sub" aria-label="回流分页">第 {pg * RF_PS + 1}–{Math.min(rows.length, pg * RF_PS + RF_PS)} 条 / 共 {rows.length} 条
+          <button type="button" className="u-btn sm" disabled={!pg} onClick={() => setPg(pg - 1)}>上一页</button>
+          <button type="button" className="u-btn sm" disabled={(pg + 1) * RF_PS >= rows.length} onClick={() => setPg(pg + 1)}>下一页</button>
         </div>
       )}
       <div className="row g8 mt8">

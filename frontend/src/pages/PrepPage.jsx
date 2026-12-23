@@ -22,7 +22,7 @@ import { useProject } from "./ProjectPages.jsx";
 import Workbench from "../components/Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
 import { useFinal } from "../bench/useFinal.js";
-import { delivTo } from "../cockpit/navTree.js";
+import { delivTo, pageTitle } from "../cockpit/navTree.js";
 import { fmtTime } from "../localDate.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
@@ -464,8 +464,9 @@ function OfflinePack({ code, strict }) {
 // 旧四页签与页头离线包搬入：日程 = 信息源地图页签，离线包 = 发放；导出编辑 = 导出离线包（访谈计划与提纲 Word）；定稿去调研包签字。
 // A242（总成 5.13.2）：日程搬入“日程”页签，发放页签加三渠道计数、发放表、部门卡与流水线，离线包留在发放页签下部。
 // 老链接 ?tab=survey / outline / obsl / sched / pack 仍直达对应页签，v10 锚点 map / q / guide / cal / dist 同样直达；不带 ?tab 停在问卷（访谈前先对齐问卷）。
-const OLD_TAB = { survey: "survey", outline: "outline", obsl: "observe", observe: "observe", sched: "cal", cal: "cal", matrix: "matrix", pack: "send", send: "send",
-  map: "matrix", q: "survey", guide: "outline", dist: "send" };
+// issue 2034（v10 对齐）：访谈提纲、观察清单合成“提纲与观察表”一个页签（v10 guide），旧 ?tab=outline / obsl / observe 兼容跳到它。
+const OLD_TAB = { survey: "survey", outline: "guide", obsl: "guide", observe: "guide", sched: "cal", cal: "cal", matrix: "matrix", pack: "send", send: "send",
+  map: "matrix", q: "survey", guide: "guide", dist: "send" };
 
 function Dist({ code, base: b, strict }) {
   const outline = useLoad(useCallback(() => api.interviewOutline(code), [code]));
@@ -499,15 +500,19 @@ export function PrepPage({ code }) {
         <SurveyAlign code={p.code} strict={strict} />
       </>
     );
-    if (k === "outline") return <InterviewPlan code={p.code} view="outline" />;
-    if (k === "observe") return <ObsChecklist code={p.code} />;
+    if (k === "guide") return (
+      <>
+        <InterviewPlan code={p.code} view="outline" />
+        <div className="mt12"><ObsChecklist code={p.code} /></div>
+      </>
+    );
     if (k === "send") return <Dist code={p.code} base={b} strict={strict} />;
     return null;
   };
   return (
     <>
-      <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`访谈准备 · ${p.service}`}
-        desc="这次现场怎么问、怎么看：信息源地图 → 问卷对齐 → 提纲 → 观察清单 → 日程 → 发放" />
+      <PageHeader cap={`${p.code} · ${p.industry} · ${p.service} · 阶段 ${p.phase_name}`} title={pageTitle("n2-prep", p.depth)}
+        desc="这次现场怎么问、怎么看：信息源地图 → 问卷 → 提纲与观察表 → 日程 → 发放" />
       {msg.ok && <div className="sub ok-msg mb8" role="status">{msg.ok}</div>}
       {msg.err && <div className="err sub mb8" role="alert">{msg.err}</div>}
       <Workbench title={BENCHES.survey.title} tabs={benchTabs("survey", render)} at={OLD_TAB[params.get("tab")] || "survey"}

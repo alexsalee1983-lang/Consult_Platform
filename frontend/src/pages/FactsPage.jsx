@@ -24,7 +24,7 @@ export function sourceParts(list) {
     .map((k) => ({ label: SOURCE[k] || "未注明", value: n[k], color: SOURCE_COLOR[k] || "var(--s3)", pct: Math.round((n[k] / total) * 100) }));
 }
 const CHANNEL = { prefill: "资料预填", self: "自评", onsite: "现场", discussion: "座谈", self_assess: "自评", revise: "事实清单更正" };
-const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
+export const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
 const NO_DOMAIN = "未分域";
 const SURVEY = new Set(["self", "self_assess"]), TALK = new Set(["onsite", "discussion"]);
 
@@ -33,7 +33,7 @@ export const level = (f) => (f.credibility >= 3 ? "高" : f.credibility === 2 ? 
 export const fno = (f) => `F-${String(f.id).padStart(2, "0")}`;
 const needsYou = (f) => f.fact_status === "pending" || f.fact_status === "evidence" || f.conflict;
 const domainOf = (f) => f.domain || NO_DOMAIN;
-const current = (facts) => (facts || []).filter((f) => f.kind === "closed" && f.fact_status !== "superseded" && f.fact_status !== "prefill");
+export const current = (facts) => (facts || []).filter((f) => f.kind === "closed" && f.fact_status !== "superseded" && f.fact_status !== "prefill");
 
 // 来源引用：同题的问卷 × n、访谈 × n、资料证据编号、事实清单更正
 export function sourceRefs(f, all) {

@@ -17,7 +17,7 @@ import MeetingGate from "../components/MeetingGate.jsx";
 import { VoteBars } from "../components/StepHero.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { notifyTodos, outputCounts } from "../cockpit/view.js";
-import { stepName } from "../cockpit/navTree.js";
+import { pageTitle, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { ModelDownBar } from "../components/ModelDown.jsx";
@@ -100,7 +100,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   const cfg = MEETINGS[seg] || MEETINGS["n1-meet"];
   return (
     <>
-      {head(p, stepName(seg, p.depth) || cfg.title)}
+      {head(p, pageTitle(seg, p.depth) || cfg.title)}{/* issue 2034：页头用 60-v10 页名（启动会、中期会） */}
       {seg === "n4-meet" && <VoteBars code={p.code} />}{/* issue 2008：取舍表决条（60-v10 p59-plan-mtg） */}
       <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} light={cfg.kind === "monthly"} onChanged={() => { load(); notifyTodos(); }} />
       {cfg.gate && <MeetingGate key={`g-${seg}`} code={p.code} gid={cfg.gate} />}

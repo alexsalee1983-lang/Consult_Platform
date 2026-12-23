@@ -162,10 +162,10 @@ test("issue 1373 交付件总表：交付件、对外文件两表同一组列（
   stub.clientFiles = async () => ({ kinds: [{ kind: "weekly", name: "周报", format: "docx" }, { kind: "acceptance", name: "验收单", format: "docx" }],
     exports: [{ kind: "weekly", version: 2, at: "2027-01-10T08:00:00" }] });
   const c = await MANAGE("/project/BANK-A/docs");
-  const COLS = ["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"];
-  for (const lab of ["交付件总表", "对外文件"]) {
-    expect([...c.querySelectorAll(`table[aria-label="${lab}"] th`)].map((x) => x.textContent)).toEqual(COLS);
-  }
+  // issue 2033（60-v10）：“客户手里”改称“外发 / 签回”；交付件总表另加 所在节点 / 起草 / 复核 / 签署
+  const COLS = ["交付件", "视图", "状态", "当前版本", "外发 / 签回", "下一步"];
+  expect([...c.querySelectorAll('table[aria-label="对外文件"] th')].map((x) => x.textContent)).toEqual(COLS);
+  expect([...c.querySelectorAll('table[aria-label="交付件总表"] th')].map((x) => x.textContent)).toEqual([COLS[0], "所在节点", "起草", "复核", "签署", ...COLS.slice(1)]);
   const rows = [...c.querySelectorAll('table[aria-label="对外文件"] tbody tr')].map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent));
   expect(rows[0].slice(3)).toEqual(["v2", "v2 · 2027-01-10", "—"]);
   expect(rows[1].slice(3, 5)).toEqual(["—", "未发"]);
