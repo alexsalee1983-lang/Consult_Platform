@@ -64,7 +64,7 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
   stub.conversations = async () => [];
   const created = [];
   stub.createConversation = async (code, page) => { created.push([code, page]); return { id: 11, agent_code: "consult-coordinator", messages: [] }; };
-  await render("/project/BANK-A/n3-facts");
+  await render("/project/BANK-A/n3-report?part=facts");
   await click(byText("顾问对话"));
   expect(created).toEqual([]);
   await click(byText("待我处理（1）"));
@@ -79,8 +79,8 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { el.querySelector("form.composer").requestSubmit(); });
-  expect(created).toEqual([["BANK-A", "中期汇报 · 事实"]]);                      // 不选 Agent：只带当前页，平台路由
-  expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "中期汇报 · 事实" });
+  expect(created).toEqual([["BANK-A", "中期汇报 · 材料"]]);                      // 不选 Agent：只带当前页，平台路由
+  expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "中期汇报 · 材料" });
 });
 
 async function type(text) {

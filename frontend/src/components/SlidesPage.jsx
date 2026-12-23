@@ -153,10 +153,10 @@ export default function SlidesPage({ code, seg }) {
         <SlidesQa code={code} stage={c.stage} title={c.title} card={sp.get("card")} />
       </div>
     );
-    if (k === "facts") return <GoCard label="事实清单" text="事实清单在“中期汇报 › 事实”逐条核对，来源只写到部门。" to={`${b}/n3-facts`} link="中期汇报 › 事实" />;
-    if (k === "facts_confirm") return <GoCard label="事实确认表" text="客户版事实确认表从事实清单导出，客户回填后导入刷新。" to={`${b}/n3-facts`} link="中期汇报 › 事实（导出客户版）" />;
+    if (k === "facts") return <GoCard label="事实清单" text="事实清单在“中期材料 › 事实清单”逐条核对，来源只写到部门。" to={`${b}/n3-report?part=facts`} link="中期材料 › 事实清单" />;
+    if (k === "facts_confirm") return <GoCard label="事实确认表" text="客户版事实确认表从事实清单导出，客户回填后导入刷新。" to={`${b}/n3-report?part=facts`} link="中期材料 › 事实清单（导出客户版）" />;
     if (k === "report") return <WbEntry code={code} dcode="D4" what="差距报告" />;
-    if (k === "tradeoff") return <div className="desk"><Suspense fallback={<Loading />}><Tradeoffs code={code} qaTo={(id) => `${b}/n4-slides?tab=qa&card=${id}`} /></Suspense><RelLink to={`${b}/n4-plan`}>方案与制度 · 关键方向</RelLink></div>;
+    if (k === "tradeoff") return <div className="desk"><Suspense fallback={<Loading />}><Tradeoffs code={code} qaTo={(id) => `${b}/n4-plan?part=slides&tab=qa&card=${id}`} /></Suspense><RelLink to={`${b}/n4-plan`}>方案与制度 · 关键方向</RelLink></div>;
     if (k === "target") return <WbEntry code={code} dcode="D5" what="目标方案" />;
     if (k === "roadmap") return <PlanRoadmap code={code} />;
     if (k === "policy") return <PolicyPack code={code} />;

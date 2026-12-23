@@ -102,6 +102,7 @@ def test_review_counts_match_my_tasks(proj):
 
 def test_signed_waits_client_then_done(proj):
     c, code = proj
+    _deliv(code, "D3", status="signed")                         # issue 2024：事实清单与报告同在中期材料一页
     _deliv(code, "D4", status="signed")                         # 签署后要客户确认的件，未收到确认 → 待客户
     st = _steps(_get(c, code))
     assert st["n3-report"]["state"] == "client" and st["n3-report"]["client"] >= 1
@@ -159,3 +160,21 @@ def test_a237_client_survey_chase_counts_on_run(monkeypatch):
         {"source": "关口 1", "what": "授权"},
     ]})
     assert node_states._client(None, None) == {"n2-run": 1, "n1-meet": 1}  # type: ignore[arg-type]
+
+
+def test_2024_mid_plan_packs_one_page():
+    """issue 2024（60-v10 NAV）：中期段只留 中期材料 + 中期会，方案段只留 方案材料 + 方案会，与前端 navTree 一致；
+    事实清单归中期材料（事实清单页签），旧子项地址的卡算到并入的那一页。"""
+    for d in ("standard", "deep"):
+        n3 = next(n for n in node_states.NODES[d] if n[0] == "n3")
+        n4 = next(n for n in node_states.NODES[d] if n[0] == "n4")
+        assert n3[2] == [("n3-report", "材料"), ("n3-meet", "会议")]
+        assert n4[2] == [("n4-plan", "材料"), ("n4-meet", "会议")]
+    assert node_states.deliv_seg("D3") == node_states.deliv_seg("D4") == "n3-report"
+    assert node_states.deliv_to("D3") == "n3-report?part=facts&d=D3"
+    assert node_states.deliv_to("D4") == "n3-report?tab=wb"
+    assert node_states.deliv_to("D6") == "n4-plan?d=D6"
+    f = node_states.seg_of_link
+    assert f("/project/BANK-A/n3-facts?d=D3", "BANK-A") == "n3-report"
+    assert f("/project/BANK-A/n3-slides", "BANK-A") == "n3-report"
+    assert f("/project/BANK-A/n4-slides?tab=qa", "BANK-A") == "n4-plan"

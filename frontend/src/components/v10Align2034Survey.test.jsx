@@ -185,7 +185,7 @@ test("A-16-4：总览按钮与去向——认 / 改 / 删、全部认（N）、�
   expect(hrefOf(c, "去确认")).toBe("/project/BANK-A/n2-run?tab=sess&view=points");
   expect(hrefOf(c, "回收页签")).toBe("/project/BANK-A/n2-run?tab=collect");
   expect(hrefOf(c, "调研准备 › 日程")).toBe("/project/BANK-A/n2-prep?tab=cal");
-  expect(hrefOf(shut, "中期材料 › 事实清单")).toBe("/project/BANK-A/n3-report?tab=facts");
+  expect(hrefOf(shut, "中期材料 › 事实清单")).toBe("/project/BANK-A/n3-report?part=facts");
   expect([...c.querySelectorAll('[aria-label="场次完成"] a')].map((a) => a.getAttribute("href"))).toContain("/project/BANK-A/n2-run?tab=sess");
   await click(btn(c, "生成催办文本"));
   expect(loc.pathname + loc.search).toBe("/project/BANK-A/n2-run?tab=collect&v=ledger&f=over");

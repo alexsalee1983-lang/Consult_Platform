@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, NotFound, PASSWORD_PATH, RequireAuth, RequireBusiness, RequirePage, useAuth } from "./auth.jsx";
 import { Loading, NetBanner } from "./components/common.jsx";
@@ -18,7 +18,7 @@ import TopIcons from "./components/TopIcons.jsx";
 import NotifyCenter from "./components/NotifyCenter.jsx";
 import { useHashScroll } from "./hashScroll.js";   // 六期 A187 #锚点滚动
 import { startPerfSender, track, usePageTiming } from "./speed.js";   // 六期 A250 0.1s 分层目标
-import { delivStep, delivTo, DM_TABS, MANAGE, NODES } from "./cockpit/navTree.js";
+import { delivStep, delivTo, DM_TABS, MANAGE, NODES, PACK_PARTS, pageTitle, partTo } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import { afterHref, LEGACY_SEGS, legacyAction, legacyAfterSid, legacyOnsite } from "./onsiteLegacy.js";   // issue 1595 旧路由并入现场调研
 
@@ -145,8 +145,7 @@ function AfterJump({ code, sid }) {
 }
 const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
   Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = legacyOnsiteRoute("n2-run", OnsiteRunPage),
-  PlanPolicy = withCode(PlanPolicyPage),
-  Report = withCode(ReportPage), Facts = withCode(FactsPage), ProjectFacts = withCode(ProjectFactsPage);   // 六期 A129 方案与制度（关键方向条）
+  ProjectFacts = withCode(ProjectFactsPage);
 
 // #1146：其余四个会议节点同一个会议页，按工序取各自的回流
 const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);
@@ -154,10 +153,27 @@ const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].ma
 // #1146：中期汇报、方案评审、结项汇报三个材料页同一个组件，按工序取来源与导出
 // 六期 A250 渲染块拆分：材料页按需加载，不进主包（段名与 SlidesPage.jsx 的 SLIDES 键一致）
 const SlidesPage = lazyPage(() => import("./components/SlidesPage.jsx"));
-const SLIDE_PAGES = Object.fromEntries(["n3-slides", "n4-slides", "n5-slides"].map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
+const SLIDE_PAGES = { "n5-slides": withCode((props) => <SlidesPage {...props} seg="n5-slides" />) };
+// issue 2024（60-v10 p59-mid-pack / p59-plan-pack）：中期材料、方案材料各一页，原子项成页内页签（?part=）；旧地址 n3-facts / n3-slides / n4-slides 见 onsiteLegacy.js
+function PackPage({ code, seg, parts }) {
+  const [q] = useSearchParams();
+  const part = PACK_PARTS[seg].some(([k]) => k && k === q.get("part")) ? q.get("part") : "";
+  const Part = parts[part];
+  return (
+    <>
+      <nav className="u-tabs" aria-label={`${pageTitle(seg)}页签`}>{/* 同 Delivery.jsx Tabs；那个文件按需加载，这里不引 */}
+        {PACK_PARTS[seg].map(([k, n]) => <Link key={k} to={partTo(code, seg, k)} className={k === part ? "on" : undefined} aria-current={k === part ? "page" : undefined}>{n}</Link>)}
+      </nav>
+      <Part code={code} />
+    </>
+  );
+}
+const MidSlides = (props) => <SlidesPage {...props} seg="n3-slides" />, PlanSlides = (props) => <SlidesPage {...props} seg="n4-slides" />;
+const MidMaterials = withCode(({ code }) => <PackPage code={code} seg="n3-report" parts={{ facts: FactsPage, "": ReportPage, slides: MidSlides }} />);
+const PlanMaterials = withCode(({ code }) => <PackPage code={code} seg="n4-plan" parts={{ "": PlanPolicyPage, slides: PlanSlides }} />);
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-export const STEP_PAGES = { "p0-facts": ProjectFacts, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, ...Object.fromEntries(LEGACY_SEGS.map((s) => [s, legacyOnsiteRoute(s)])), "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, strict: withCode(StrictPage), ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+export const STEP_PAGES = { "p0-facts": ProjectFacts, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, ...Object.fromEntries(LEGACY_SEGS.map((s) => [s, legacyOnsiteRoute(s)])), "n3-report": MidMaterials, "n4-plan": PlanMaterials, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, strict: withCode(StrictPage), ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 export const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), "strict", ...DM_TABS.map((m) => m[0]), ...LEGACY_SEGS])];   // A237：旧调研地址留在路由表里兼容跳转
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
