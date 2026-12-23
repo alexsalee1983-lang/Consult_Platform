@@ -33,9 +33,9 @@ test("A139 左栏五块：我的任务、我的项目、知识中心 4 项、系
   stub.health = async () => ({ status: "ok", checks: {} });
   const c = await render(<Sidebar />);
   const ls = links(c, 'nav[aria-label="交付导航"] a');
-  expect(ls.map(([t]) => t.replace(/\d+$/, ""))).toEqual(["我的任务", "我的项目", "知识全景", "健康总览", "缺口与补齐", "投料箱", "指标看板", "质量事件"]);
+  expect(ls.map(([t]) => t.replace(/\d+$/, ""))).toEqual(["我的任务", "项目列表", "项目总览", "资料删除", "知识全景", "健康总览", "缺口与补齐", "投料箱", "指标看板", "质量事件"]);
   const caps = [...c.querySelectorAll('nav[aria-label="交付导航"] .cap')].map((x) => x.textContent);
-  expect(caps).toEqual(["知识中心", "系统"]);
+  expect(caps).toEqual(["我的项目", "知识中心", "系统"]);   // issue 2071：60-v10 左栏“我的项目”分组三项
   const acct = c.querySelector('[aria-label="账户"]');
   expect(acct.textContent).toContain("李工");
   expect(acct.textContent).toContain("业务负责人");
@@ -67,6 +67,8 @@ test("A136 账户菜单：头部姓名角色、帮助与快捷键、退出登录
   const keys = c.querySelector('[aria-label="快捷键"]');
   expect(keys.textContent).toContain("Esc");
   expect(keys.textContent).toContain("顾问对话");
+  // issue 2071：练习项目入口在帮助页，帮助展开里给“帮助页”链接
+  expect([...menu.querySelectorAll("a")].find((x) => x.textContent.includes("帮助页")).getAttribute("href")).toBe("/help");
 });
 
 test("A139 非业务负责人看不到系统块的指标看板、质量事件", async () => {

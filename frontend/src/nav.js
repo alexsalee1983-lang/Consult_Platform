@@ -5,7 +5,7 @@ import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS, kbOpsHome } from "./systemTabs.js"
 import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
 
-// 五块：我的任务 / 我的项目（只有一项，不展开）/ 知识中心 4 项 / 系统（按角色）；第五块账户区见 accountItems
+// 五块：我的任务 / 我的项目（项目列表，业务负责人另有项目总览、资料删除）/ 知识中心 4 项 / 系统（按角色）；第五块账户区见 accountItems
 // 谁能看到哪一项统一查 visibility.js（六期 A170，54-v4）；知识全景见 KbPanorama（A141）
 // #1198：页签页的左栏项带 match（各页签地址），进第二个及以后页签时左栏仍高亮；qualityOpen 是质量事件未关闭数（总成 v2 角标）
 const tabPaths = (tabs) => [...new Set(tabs.map((t) => t.to))];
@@ -27,7 +27,12 @@ export function navGroups(user, todo, qualityOpen = 0) {
   return [
     canSee(user, "tasks") && { key: "task", name: "我的任务", icon: "task", items: [{ to: "/my-tasks", icon: "task", label: "我的任务", badge: todo?.push || 0,
       hint: todo?.digest ? `其余 ${todo.digest} 件进每日汇总（08:30）` : "" }] },
-    canSee(user, "projects") && { key: "proj", name: "我的项目", icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
+    // issue 2071（负责人 12-23，60-v10 左栏）：我的项目三项入口 项目列表 / 项目总览 / 资料删除（后两项业务负责人），推翻 A139/A140 收进页签
+    canSee(user, "projects") && { key: "proj", name: "我的项目", cap: true, icon: "proj", items: [
+      { to: "/projects", icon: "proj", label: "项目列表" },
+      canSee(user, "portfolio") && { to: "/portfolio", icon: "gantt", label: "项目总览" },
+      canSee(user, "portfolio") && { to: "/deletions", icon: "trash", label: "资料删除" },
+    ].filter(Boolean) },
     kb.length > 0 && { key: "kb", name: "知识中心", cap: true, icon: "book", items: kb },
     sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "server", items: sys },
   ].filter(Boolean);

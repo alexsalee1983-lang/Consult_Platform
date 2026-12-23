@@ -55,6 +55,9 @@ const KbPoison = lazyPage(() => import("./pages/KbPoison.jsx"));
 const Overview = lazyPage(() => import("./pages/Overview.jsx"));
 const Password = lazyPage(() => import("./pages/Password.jsx"));
 const Projects = lazyPage(() => import("./pages/Projects.jsx"));
+const PortfolioPage = lazyPage(() => import("./pages/Projects.jsx"), "PortfolioPage");   // issue 2071：60-v10 左栏三项入口
+const DeletionsPage = lazyPage(() => import("./pages/Projects.jsx"), "DeletionsPage");
+const Help = lazyPage(() => import("./pages/Help.jsx"));                                  // issue 2071：练习项目入口移到帮助页
 const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
 const ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 报告；issue 1595 现场调研（回收、验证并入）
@@ -226,6 +229,9 @@ export default function App() {
         <Route element={<Business />}>
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/projects" element={<Projects />} />
+          <Route path="/portfolio" element={<RequirePage page="portfolio"><PortfolioPage /></RequirePage>} />
+          <Route path="/deletions" element={<RequirePage page="portfolio"><DeletionsPage /></RequirePage>} />{/* 业务负责人终确认；审计员只读在 /audit/deletions */}
+          <Route path="/help" element={<Help />} />
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
             {STEP_SEGS.map((seg) => <Route key={seg} path={seg} element={<StepRoute seg={seg} />} />)}
