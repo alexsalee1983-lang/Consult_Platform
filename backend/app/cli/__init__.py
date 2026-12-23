@@ -371,8 +371,9 @@ def main(argv: list[str] | None = None) -> int:
     kab.set_defaults(func=kb_agent_backfill)
     ksf = sub.add_parser("kb-source-fill-backfill",
                          help="SRC 积压回扫（issue 2027）：按清单找在审、没有补全记录的依据原文，每份排 kb.source_fill，不重新入库")
-    ksf.add_argument("manifest", help="下载清单")
-    ksf.add_argument("--dir", required=True, help="原件目录")
+    ksf.add_argument("manifest", nargs="?", default="",
+                     help="下载清单；不给时按库内在审 SRC 回扫（#2059），到 --dir 下所有清单里按名称、原网址找原件")
+    ksf.add_argument("--dir", required=True, help="原件目录；不给清单时是下载目录根（如 /srv/knowledge/downloads）")
     ksf.add_argument("--limit", type=int, default=None, help="最多排几份")
     ksf.add_argument("--dry-run", action="store_true", help="只按原因打印计数，不排队")
     ksf.set_defaults(func=kb_source_fill_backfill)

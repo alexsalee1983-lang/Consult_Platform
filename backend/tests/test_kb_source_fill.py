@@ -376,3 +376,91 @@ def test_cli_src_backfill_dry_run_and_limit(tmp_path, monkeypatch, capsys):
     assert "已排队 1 份" in capsys.readouterr().out
     with SessionLocal() as db:
         assert _fill_jobs(db, title) == 1
+
+
+# ---- #2059：库内在审 SRC 回扫（不依赖指定清单）；文号逐字核对放宽写法差异 ----
+
+def test_src_backfill_from_db_finds_manifest_anywhere_under_root(tmp_path, monkeypatch):
+    """不给清单：库内在审 SRC 按依据文件名归份，到下载目录下任一清单里找原件（清单与原件可分放）排补全；
+    找不到清单的单列条数。"""
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    (root / "sub").mkdir(parents=True)
+    manifest, src, title = _manual_backlog(root / "sub", monkeypatch, url=f"https://www.example.gov.cn/{uuid.uuid4().hex}")
+    (root / "other.csv").write_text("随便,不是清单\n1,2\n", encoding="utf-8")    # 读不成清单的 csv 跳过
+
+    def mine(r):
+        return [(d.title, failed, n) for d, _, failed, n in r.queue if d.title == title]
+
+    with SessionLocal() as db:
+        assert mine(source_fill.src_backlog_db(db, root)) == [(title, ["code"], 3)]
+    # 清单名称改过：按来源说明里的原网址（一对一）找到，仍按库里的名称切条
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace(title, title + "（修订）"), encoding="utf-8")
+    with SessionLocal() as db:
+        assert mine(source_fill.src_backlog_db(db, root)) == [(title, ["code"], 3)]
+    manifest.unlink()
+    with SessionLocal() as db:
+        r = source_fill.src_backlog_db(db, root)
+        assert not mine(r) and r.left.get("no_manifest", 0) >= 3
+
+
+def test_cli_src_backfill_without_manifest(tmp_path, monkeypatch, capsys):
+    from app import cli
+
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    root.mkdir()
+    _, _, title = _manual_backlog(root, monkeypatch)
+    assert cli.main(["kb-source-fill-backfill", "--dir", str(root), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "库内在审 SRC 不交 Agent（条）" in out and "dry-run：未排队" in out
+    assert cli.main(["kb-source-fill-backfill", "--dir", str(root)]) == 0
+    with SessionLocal() as db:
+        assert _fill_jobs(db, title) == 1
+        assert source_fill.run(db, _job_payload(db))["published"] == 3
+
+
+@pytest.mark.parametrize("code,text", [
+    ("GB/T 22239-2019", "ＧＢ／Ｔ　２２２３９－２０１９"),                 # 全角
+    ("GB/T 22239-2019", "GB/T 22239―2019"),                               # 横线写法
+    ("GB/T 22239-2019", "GB/T 22239-2019\n1 范围"),                        # 换行后紧跟数字：不算连着
+    ("GB/T 22239—2019", "GB/T 22239-2019"),
+    ("示范办发〔2021〕12号", "示范办发﹝2021﹞12号"),                       # 小六角括号
+    ("示范办发[2021]12号", "示范办发（2021）12 号"),
+    ("示范令第91号", "（示范令第九十一号）"),                               # 中文数字令号
+    ("示范令第九十一号", "示范令第91号"),
+])
+def test_code_writing_variants_accepted(code, text):
+    from app.kb import sources
+
+    d = sources.Doc(file="a.txt", title="示范条例")
+    _, filled, stuck = source_fill.check(d, ["code"], {**GOOD, "code": code}, text)
+    assert "code" not in stuck and filled["code"] == code
+
+
+def test_code_still_strict_on_other_numbers():
+    assert not source_fill.in_text("示范令第92号", "示范令第九十一号")
+    assert not source_fill.in_text("GB/T 22239-2018", "ＧＢ／Ｔ　２２２３９－２０１９")
+
+
+def test_code_falls_back_to_program_extract():
+    """Agent 抄错或没抄，程序按采集清单同一规则（doc_code）从原文开头抽到的标准号逐字核过也算补全。"""
+    from app.kb import sources
+
+    d = sources.Doc(file="a.txt", title="示范技术要求")
+    text = "示范技术要求\nGB/T 98765—2020\n1 范围\n"
+    _, filled, stuck = source_fill.check(d, ["code"], {**GOOD, "code": ""}, text)
+    assert "code" not in stuck and filled["code"] == "GB/T 98765-2020"
+
+
+def test_law_without_order_no_gets_version():
+    """法律原件不载主席令号（#1288）：取通过 / 修正日期作版本，复核视同文号已补。"""
+    from app.kb import sources
+
+    title = "中华人民共和国示范法"
+    text = (f"{title}\n（2016年11月7日第十二届全国人民代表大会常务委员会第二十四次会议通过　"
+            "2021年6月10日第十三届全国人民代表大会常务委员会第二十九次会议修正）\n第一条 为了示范，制定本法。\n")
+    d = sources.Doc(file="a.txt", title=title)
+    out, filled, stuck = source_fill.check(d, ["code"], {**GOOD, "code": ""}, text)
+    assert "code" not in stuck and filled["version"] == "2016-11-07通过，2021-06-10修正"
+    assert out.version == filled["version"] and sources._law_versioned(out)

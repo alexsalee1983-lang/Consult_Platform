@@ -381,14 +381,14 @@ def kb_agent_backfill(args: argparse.Namespace) -> int:
 
 
 def kb_source_fill_backfill(args: argparse.Namespace) -> int:
-    """issue 2027 SRC 积压回扫：不重跑清单入库，在审、没有补全记录、核验没过的规则全是 Agent 能补的原件
+    """issue 2027 SRC 积压回扫（不给清单时按库内在审 SRC 回扫，#2059）：不重跑清单入库，在审、没有补全记录、核验没过的规则全是 Agent 能补的原件
     每份排一个 kb.source_fill；--dry-run 按原因打印计数。"""
     from pathlib import Path
 
     from ..kb import source_fill
 
-    manifest, src = Path(args.manifest), Path(args.dir)
-    if not manifest.is_file() or not src.is_dir():
+    manifest, src = (Path(args.manifest) if args.manifest else None), Path(args.dir)
+    if (manifest is not None and not manifest.is_file()) or not src.is_dir():
         print("清单文件或资料目录不存在", file=sys.stderr)
         return 1
     with SessionLocal() as db:
@@ -397,6 +397,9 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条")
     print("不适用（份）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
                           or "无"))
+    if manifest is None:
+        print("库内在审 SRC 不交 Agent（条）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}"
+                                                    for k, n in sorted(r.left.items())) or "无"))
     if paused:
         print(f"自动发布暂停：{paused}，Agent 补全通过的也转人工")
     if args.dry_run:
