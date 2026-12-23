@@ -28,6 +28,8 @@ import { MaterialLedger } from "../components/DocsBoard.jsx";
 import { AdjustPlan, ClientSide, SignActions } from "../components/PlanMandays.jsx";
 import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, PLAN_TABS, planTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
+import { pageTitle } from "../cockpit/navTree.js";
+import { DonutCard } from "../components/V10Tail.jsx";   // issue 2035
 import { LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { delivParts } from "../cockpit/home.js";
 
@@ -241,8 +243,13 @@ function CustomDiff({ p }) {
   // issue 1530：合同要求交周报的，在这里开“调研周报”交付件（默认关）；开了就出现在上表，恢复默认即关
   const weeklyOn = items.some((x) => x.action === "open" && x.status === "active");
   const openWeekly = () => api.openResearchWeekly(code).then(() => { setMsg("已开调研周报（留痕），交付件总表里可见"); load(); }, (e) => setMsg(e?.message || "没有开成"));
+  const nDiff = rows.length + thDiff.length;
   return (
     <>
+      <DonutCard cap="只显示与公司默认不同的项" center={nDiff} label={`与默认不同 ${nDiff} 项`}
+        parts={[{ label: "与默认不同", value: nDiff, color: "var(--amber)" }, { label: "待确认", value: pending, color: "var(--s3)" }]}>
+        <div className="sub mt6">其余沿用 规则与阈值 › 交付规则；数据保护等级只在此处显示，改动经变更登记册。</div>
+      </DonutCard>
       <section className="pnl pad" aria-label="与默认不同的项">
         <div className="sb"><span className="row"><b>与默认不同的项</b><span className="u-chip c-n">{rows.length + thDiff.length}</span></span>
           <span className="sub">其余与产品默认一致，不列出</span>
@@ -250,26 +257,28 @@ function CustomDiff({ p }) {
         {rows.length + thDiff.length ? (
           <div className="tbl-wrap">
             <table className="tbl">
-            <thead><tr><th>项</th><th>本项目</th><th>默认</th><th>谁改 · 理由</th><th></th></tr></thead>
+            <thead><tr><th>项</th><th>公司默认</th><th>本项目</th><th>理由</th><th>改动人</th></tr></thead>{/* issue 2035：列按 60-v10 settings-custom */}
             <tbody>{rows.map((x) => (
               <tr key={x.id}>
                 <td>{x.kind_name}{x.section_title ? ` · ${x.section_title}` : ""}</td>
-                <td><b>{x.text}</b>{x.one_time ? <span className="sub">（一次性）</span> : null}</td>
                 <td className="sub">产品默认{x.layer ? `（本条按“${x.layer}”生效）` : ""}</td>
-                <td>{[x.decided_by, x.reason].filter(Boolean).join(" · ") || "—"}</td>
-                <td>{edit && x.status === "active" ? <button className="u-btn sm" onClick={() => restore(x)}>恢复默认</button> : null}</td>
+                <td><b>{x.text}</b>{x.one_time ? <span className="sub">（一次性）</span> : null}</td>
+                <td>{x.reason || "—"}</td>
+                <td>{x.decided_by || "—"}{edit && x.status === "active" ? <> <button className="u-btn sm" onClick={() => restore(x)}>恢复默认</button></> : null}</td>
               </tr>))}
             {thDiff.map((t) => (
               <tr key={t.key}>
                 <td>{t.name}</td>
-                <td><b>{Math.round(t.value * 100)}%</b></td>
                 <td className="sub">默认 {Math.round(t.default * 100)}%</td>
-                <td>{t.set_by || "—"}</td>
-                <td>{edit ? <button className="u-btn sm" onClick={() => setCov(Math.round(t.default * 100))}>恢复默认</button> : null}</td>
+                <td><b>{Math.round(t.value * 100)}%</b></td>
+                <td>—</td>
+                <td>{t.set_by || "—"}{edit ? <> <button className="u-btn sm" onClick={() => setCov(Math.round(t.default * 100))}>恢复默认</button></> : null}</td>
               </tr>))}
             </tbody>
           </table></div>
         ) : <div className="sub">本项目全部沿用产品默认。</div>}
+        {edit && <div className="row mt6"><span className="f1" /><button type="button" className="u-btn sm"
+          onClick={() => setMsg("新增定制：在对应工序页或下面的阈值处改，改动自动进这张表（留痕）；范围、交付件清单走变更登记册")}>新增定制</button></div>}
         {msg && <div className="sub" role="status">{msg}</div>}
       </section>
       {edit && th.some((t) => t.key === "coverage_min") && <CoverageSet t={th.find((t) => t.key === "coverage_min")} onSave={setCov} />}
@@ -398,6 +407,15 @@ function OutFormat({ p }) {
         </div>
       </div>
       {msg && <div className="sub" role="status">{msg}</div>}
+      <section className="mt8" aria-label="密级与术语">{/* issue 2035（60-v10 settings-format） */}
+        <h3 className="h3">密级与术语</h3>
+        <ul className="lst">{[
+          ["密级", pending || ct.level || "按数据档位自动标注"],
+          ["术语对照", pending || (t ? `${t.term} 条${t.sample.length ? `（如 ${t.sample.slice(0, 2).join("、")}）` : ""}` : "从启动包、调研事实清单自动建")],
+          ["客户叫法", f.term_map.length ? `${f.term_map.length} 条` : "还没有"],
+          ["项目口径", pending || (t ? `关键数字 ${t.number} 条，起草时注入` : "—")],
+        ].map(([k, v]) => <li key={k} className="sb"><span className="sub">{k}</span><span>{v}</span></li>)}</ul>
+      </section>
       <div className="sub">客户指定模板在下面上传；客户级设置属客户资料，随项目删除。</div>
     </section>
   );
@@ -414,7 +432,7 @@ export function DeliverySettingsPage({ code }) {
       <Tabs label="交付设置页签" items={SETTING_TABS} on={tab} to={(k) => `${base(code)}/settings?tab=${k}`} />
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
-          {head(p, "交付设置")}
+          {head(p, pageTitle("settings", p.depth, tab === "team" ? "team" : ""))}{/* issue 2035：团队与转交页用 60-v10 页名 */}
           <div className="sub">团队与转交（主数据唯一维护处）· 定制（只显示与默认不同的项）· 对外格式 · {can(p, "manage") ? "可改，改动留痕 v+1" : "你是只读"}</div>
           {fresh && (
             <div className="pnl pad" role="status" aria-label="立项后下一步">
@@ -425,7 +443,7 @@ export function DeliverySettingsPage({ code }) {
             <>
               <div className="sub">团队成员在这里增减与转交，这里是项目主数据唯一维护处；驾驶舱只读并链到这里。有未完成任务的人先转交再移除。</div>
               <TeamTimeline code={p.code} />
-              <Members code={p.code} />
+              <Members code={p.code} title="我方成员" />
               <Handover code={p.code} />
               <KeyPersons code={p.code} />
               <FieldMatrix code={p.code} />

@@ -114,7 +114,7 @@ test("程序排程：默认节奏取决策卡，先出原 / 新对照与例外�
   };
   stub.roadmapRestore = () => Promise.resolve(TABLE);
   await render(<RoadmapTable code="BANK-A" />);
-  await click("排程");
+  await click("Agent 排程");
   const tpl = el.querySelector("[aria-label='程序排程'] select");
   expect(tpl.value).toBe("三阶段");
   act(() => {
