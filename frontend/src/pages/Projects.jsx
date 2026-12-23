@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { api, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -9,10 +9,11 @@ import { kbLineLink } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import NewProject from "../components/NewProject.jsx";
-import Practice from "../components/Practice.jsx";
 import Deletions from "./Deletions.jsx";
 import Portfolio from "./Portfolio.jsx";
 import { weekday, weekMeetings } from "./portfolioView.js";
+import { legacyProjectsTab } from "../onsiteLegacy.js";
+import { track } from "../speed.js";
 
 const LIGHT_CLS = { ok: "l-ok", y: "l-y", r: "l-r", g: "l-g" };
 const md = (d) => (d ? d.slice(5) : "");
@@ -164,27 +165,37 @@ function ProjectList({ tabs }) {
         {shown.map((p) => <ProjectCard key={p.code} p={p} h={health[p.code] || null} />)}
         <div className="sub p-1">严格保护项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
-      <Practice />
     </>
   );
 }
 
-// 六期 A140 → issue 2007（60-v10）：我的项目三页签 项目列表 / 项目总览 / 资料删除，页签在页头下面；
-// 项目总览、资料删除只给业务负责人（团队负载在项目总览里）
-export default function Projects() {
+// 六期 A140 → issue 2007 → issue 2071（负责人 12-23，60-v10 左栏三项入口）：项目列表 /projects、项目总览 /portfolio、资料删除 /deletions
+// 各是一页（左栏各一项），页头下的三页签只是互相跳转的链接；项目总览、资料删除只给业务负责人（团队负载在项目总览里）。
+// 旧书签 /projects?tab=overview|deletions 经 onsiteLegacy.js 跳到新页并记一次埋点。
+const TABS = [["list", "/projects", "项目列表"], ["overview", "/portfolio", "项目总览"], ["deletions", "/deletions", "资料删除"]];
+function ProjectTabs({ on }) {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
   const lead = hasRole(user, "project_lead");
-  const q = params.get("tab");
-  const tab = lead && (q === "overview" || q === "deletions") ? q : "list";
-  const go = (t) => setParams(t === "list" ? {} : { tab: t });
-  const tabs = (
+  return (
     <div className="u-tabs" role="tablist">
-      {[["list", "项目列表"], lead && ["overview", "项目总览"], lead && ["deletions", "资料删除"]].filter(Boolean).map(([k, v]) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(k)}>{v}</button>))}
+      {TABS.filter(([k]) => lead || k === "list").map(([k, to, v]) => (
+        <Link key={k} to={to} role="tab" aria-selected={on === k} className={on === k ? "on" : ""}>{v}</Link>))}
     </div>
   );
-  if (tab === "overview") return <Portfolio tabs={tabs} />;
-  if (tab === "deletions") return <><PageHeader cap="我的项目 · 业务负责人" title="资料删除" />{tabs}<Deletions embedded /></>;
-  return <ProjectList tabs={tabs} />;
+}
+
+export function PortfolioPage() {
+  return <Portfolio tabs={<ProjectTabs on="overview" />} />;
+}
+
+export function DeletionsPage() {
+  return <><PageHeader cap="我的项目 · 业务负责人" title="资料删除" /><ProjectTabs on="deletions" /><Deletions embedded /></>;
+}
+
+export default function Projects() {
+  const { search } = useLocation();
+  const old = legacyProjectsTab(search);
+  useEffect(() => { if (old) track("/projects", old.action, 0); }, [old?.action]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (old) return <Navigate to={old.to} replace />;
+  return <ProjectList tabs={<ProjectTabs on="list" />} />;
 }

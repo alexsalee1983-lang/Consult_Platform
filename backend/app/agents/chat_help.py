@@ -66,7 +66,7 @@ def why_blocked(db: Session, user: User, project: Project, dcode: str = "") -> d
                            [("gate1_missing", f"关口 1 进入条件未齐：{'、'.join(missing)}")]))
     req = deletion.open_request(db, project.id)
     if req is not None:
-        other.append(_item("发起删除申请", "/projects?tab=deletions",
+        other.append(_item("发起删除申请", "/deletions",
                            [("deletion_open", f"本项目已有未结束的删除申请（{req.status}，应完成日期 {req.due_by}）")]))
     return {"project": project.code, "role": "项目经理" if manager else "项目成员",
             "deliverables": items, "other": other, "note": NOTE}

@@ -52,7 +52,7 @@ test("?project= 只看本项目，可清除；逾期卡标“逾期”", async (
   expect(c.querySelectorAll('[aria-label="任务卡"]').length).toBe(2);
 });
 
-test("?focus= 定位并高亮那张卡（折叠的也展开出来）", async () => {
+test("?focus= 定位并高亮那张卡（issue 2071 起不再折叠，照常列出）", async () => {
   stub.myTasks = () => Promise.resolve(MINE([t("confirmation", 1, "BANK-A"), t("confirmation", 2, "BANK-A", { folded: true })]));
   const c = await render("/my-tasks?focus=confirmation:2");
   const card = c.querySelector('[data-task="confirmation:2"]');
@@ -124,7 +124,7 @@ test("取舍卡不预选；选定记下后给落实入口；?trade= 找不到卡
   await tick();
   expect(decided).toEqual([[4, "add"]]);
   const go = [...document.querySelectorAll("a")].find((a) => a.textContent === "去组合看板借调专家");
-  expect(go.getAttribute("href")).toBe("/projects?tab=overview");
+  expect(go.getAttribute("href")).toBe("/portfolio");
   act(() => root.unmount()); el.remove();
   stub.myTasks = () => Promise.resolve(MINE([]));
   const c2 = await render("/my-tasks?trade=4");

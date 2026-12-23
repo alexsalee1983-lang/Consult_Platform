@@ -24,14 +24,14 @@ vi.mock("../api.js", async (orig) => ({
     kbLine: () => new Promise(() => {}),
   },
 }));
-const { default: Projects } = await import("../pages/Projects.jsx");
+const { default: Projects, PortfolioPage } = await import("../pages/Projects.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; teamLoad.mockClear(); });
-const render = async (url = "/projects") => {
+const render = async (url = "/projects", Page = Projects) => {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><Projects /></MemoryRouter>); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><Page /></MemoryRouter>); });
 };
 
 test("负责人在项目总览页签看到团队负载：估算口径、超常值标红并给分派建议；项目列表不再显示", async () => {
@@ -39,7 +39,7 @@ test("负责人在项目总览页签看到团队负载：估算口径、超常�
   await render();
   expect(el.querySelector('[aria-label="团队负载"]')).toBeNull();
   act(() => root.unmount()); el.remove();
-  await render("/projects?tab=overview");
+  await render("/portfolio", PortfolioPage);   // issue 2071：项目总览单独一页
   const panel = el.querySelector('[aria-label="团队负载"]');
   expect(panel).not.toBeNull();
   expect(panel.textContent).toContain("按平台内记录估算，以本人确认数为准");

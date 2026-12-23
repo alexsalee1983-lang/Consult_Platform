@@ -129,15 +129,23 @@ describe("P08 顶部全局图标条", () => {
   });
 });
 
-// 六期 A140：项目总览、删除记录并入“我的项目”页签，非负责人只有项目列表（A193：旧地址 /portfolio、/deletions 已下线）
-describe("项目总览与删除记录（我的项目页签）", () => {
-  test.each([["/projects?tab=overview"], ["/projects?tab=deletions"]])("负责人 %s 有项目总览页签", async (path) => {
+// 六期 A140 → issue 2071（负责人 12-23，60-v10 左栏三项入口）：项目总览 /portfolio、资料删除 /deletions 各一页，只给业务负责人；
+// 旧书签 /projects?tab=overview|deletions 跳新页
+describe("项目总览与资料删除（60-v10 左栏三项入口）", () => {
+  test.each([["/portfolio", "项目总览"], ["/deletions", "资料删除"]])("负责人 %s 打开即 %s，页签高亮", async (path, name) => {
     const c = await open("ld", path);
     expect(where).toBe(path);
-    expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toContain("项目总览");
+    for (let i = 0; i < 200 && !c.querySelector('[role="tab"][aria-selected="true"]'); i++) await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(c.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe(name);
   });
-  test.each([["gw", "/projects?tab=overview"], ["gw", "/projects?tab=deletions"], ["ex", "/projects?tab=overview"], ["km", "/projects?tab=deletions"]])("%s 打开 %s：看不到项目总览", async (role, path) => {
+  test.each([["/projects?tab=overview", "/portfolio"], ["/projects?tab=deletions&id=3", "/deletions?id=3"], ["/projects?tab=overview&focus=early:BANK-A", "/my-tasks"]])("旧书签 %s 跳 %s", async (path, to) => {
+    await open("ld", path);
+    for (let i = 0; i < 200 && where === path; i++) await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(where).toBe(to);
+  });
+  test.each([["gw", "/portfolio"], ["gw", "/deletions"], ["ex", "/portfolio"], ["km", "/deletions"]])("%s 打开 %s：没有权限", async (role, path) => {
     const c = await open(role, path);
+    for (let i = 0; i < 200 && !c.querySelector("main")?.textContent; i++) await act(() => new Promise((r) => setTimeout(r, 10)));
     expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).not.toContain("项目总览");
   });
 });
@@ -145,7 +153,7 @@ describe("项目总览与删除记录（我的项目页签）", () => {
 // A193：旧地址兼容跳转全部下线（站内链接已改新址，后端待办链接实时生成、不落库），旧书签出 404 带回首页
 describe("旧地址下线（A193）", () => {
   test.each([
-    "/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage", "/portfolio", "/deletions", "/advisor", "/chat/BANK-A",
+    "/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage", "/advisor", "/chat/BANK-A",
     "/kb/review", "/kb/bench", "/kb/signoff", "/kb/rules", "/kb/ops", "/settings/templates", "/audit/chain", "/admin/storage",
     "/project/BANK-A/output", "/project/BANK-A/input", "/project/BANK-A/deliverables/D3",
   ])("%s 出 404", async (path) => {
@@ -208,8 +216,8 @@ describe("A189 404 与无权限出口", () => {
     const hits = FILES.filter(([f, s]) => f !== "auth.jsx" && /aria-label="无(业务)?权限"/.test(s)).map(([f]) => f);
     expect(hits).toEqual([]);
   });
-  test("站内链接不再用已下线旧址 /portfolio、/deletions、/audit/chain", () => {
-    const hits = FILES.filter(([f]) => f !== "App.jsx").filter(([, s]) => /["'`]\/(portfolio|deletions|audit\/chain)["'`?]/.test(s)).map(([f]) => f);
+  test("站内链接不再用已下线旧址 /audit/chain（/portfolio、/deletions 由 issue 2071 按 60-v10 重新启用）", () => {
+    const hits = FILES.filter(([f]) => f !== "App.jsx").filter(([, s]) => /["'`]\/(audit\/chain)["'`?]/.test(s)).map(([f]) => f);
     expect(hits).toEqual([]);
   });
 });

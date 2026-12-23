@@ -36,7 +36,7 @@ const T = (over) => [
 const mine = (tasks) => ({ tasks, kinds: {}, quota: 10, folded: 0, pending: tasks.length, minutes: 30, auto_done: 0,
   member_projects: 1, layers: {}, groups: {}, domains: {} });
 
-test("有逾期时顶部冒泡层显示，计数正确，“去处理”指向对应页", async () => {
+test("有逾期时顶部冒泡层显示，计数正确，整行点击指向对应页", async () => {
   stub.myTasks = () => Promise.resolve(mine(T(true)));
   const c = await render();
   const b = c.querySelector('[aria-label="逾期冒泡"]');
@@ -45,10 +45,10 @@ test("有逾期时顶部冒泡层显示，计数正确，“去处理”指向�
   const items = [...b.querySelectorAll("li")];
   expect(items).toHaveLength(2);
   expect(items[0].textContent).toContain("会议行动项：补数据资产清单");
-  const hrefs = items.map((li) => li.querySelector("a").getAttribute("href"));
+  const hrefs = items.map((li) => li.querySelector("a").getAttribute("href"));   // issue 2071：整行点击
   expect(hrefs[0]).toContain("/projects/BANK-A/meetings");
   expect(hrefs[1]).toContain("/projects/BANK-A/deliverables/2");
-  expect(items[0].querySelector("a").textContent).toBe("去处理");
+  expect(items[0].querySelector("a").textContent).toContain("会议行动项：补数据资产清单");
   // 冒泡层在待办面板之前（置顶）
   const todo = c.querySelector('section[aria-label="待办"]');
   expect(b.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

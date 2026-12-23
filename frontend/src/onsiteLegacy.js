@@ -42,3 +42,18 @@ export function legacyAction(seg, search = "") {
   const t = new URLSearchParams(search).get("tab");
   return OLD_TABS[t] ? `legacy.${seg}.${t}` : null;
 }
+
+// issue 2071（负责人 12-23“按建议”，60-v10 左栏三项入口）：项目总览、资料删除从 /projects 页签拆成单独一页（推翻 A139/A140 页签做法）；
+// 旧书签 /projects?tab=overview|deletions 兼容跳转一个基线，命中记一次埋点（同 issue 2013）。
+// 旧任务卡落点 ?focus=early:代号 / kb:代号 已迁到 我的任务›审批与认可，跳我的任务（按类型筛审批与认可）。
+export function legacyProjectsTab(search = "") {
+  const q = new URLSearchParams(search);
+  const tab = q.get("tab");
+  if (tab !== "overview" && tab !== "deletions") return null;
+  q.delete("tab");
+  const f = q.get("focus") || "";
+  if (tab === "overview" && /^(early|kb):/.test(f)) return { to: "/my-tasks", action: `legacy.projects.${f.startsWith("kb:") ? "kb" : "early"}` };
+  const rest = q.toString();
+  const to = tab === "overview" ? "/portfolio" : "/deletions";
+  return { to: rest ? `${to}?${rest}` : to, action: `legacy.projects.${tab}` };
+}
