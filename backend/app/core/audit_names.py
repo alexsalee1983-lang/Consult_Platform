@@ -94,6 +94,7 @@ NAMES: dict[str, str] = {
     "deliverable.review_tier_raise": "审阅分级升级", "deliverable.review_bulk_pass": "审级批量通过", "deliverable.review_pass": "审级逐条通过", "deliverable.finalize": "定稿（按审阅级）",
     "disposal.confirm": "确认数据处置", "disposal.export": "导出数据处置确认书",
     "eval_gate.run": "运行回归评测", "eval_gate.verdict": "回归评测结论",
+    "eval_gate.case": "回归评测逐题进度", "eval_gate.resumed": "回归评测续跑",
     "evidence.injection": "证据注入检测",
     "f4.extraction.answer": "萃取题作答", "f4.extraction.run": "运行经验萃取", "f4.extraction.skip": "跳过萃取题",
     "f4.extraction_week": "经验萃取周汇总", "f4.revision_mining": "改稿挖掘",

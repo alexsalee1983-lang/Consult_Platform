@@ -389,7 +389,12 @@ _ORG = re.compile(r"(局|部|委|办|厅|院|会|司|中心|公司|银行|集团
 
 def _item_follows(rest: list[str], n: int) -> bool:
     """后文是否还有第 n 个大项（有则前面的日期行属正文）。"""
-    return any((m := _ITEM.match(ln)) and cn_int(m.group(1)) == n for ln in rest)
+    for ln in rest:
+        if _ATT_LIST.match(ln) or ((h := _ATT_HEAD.match(ln)) and h.group(1) and not h.group(2)):
+            return False        # 到附件起点截断，附件里的“二、”不算正文
+        if (m := _ITEM.match(ln)) and cn_int(m.group(1)) == n:
+            return True
+    return False
 
 
 def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str]]]]:
@@ -411,10 +416,11 @@ def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str
             is_date = bool(_CN_DATE.match(ln)) and not _item_follows(lines[i + 1:], n_items + 1)
             if started and (_ATT_LIST.match(ln) or is_date):
                 if is_date:
-                    for _ in range(1):      # 日期前的落款单位（一行；短行、不以标点结尾、名称像单位）
+                    for k in range(3):      # 日期前的落款单位（联合发文最多 3 行；短行、不以标点结尾、名称像单位）
                         if (len(body) >= 2 and len(body[-1]) <= 30 and not body[-1].endswith(_END)
                                 and not _ITEM.match(body[-1]) and not _ITEM.match(body[-2])
-                                and _ORG.search(body[-1])):
+                                and _ORG.search(body[-1])
+                                and (k == 0 or (len(body[-1]) <= 12 and not re.search("[为于按应须将对的和与及，,]", body[-1])))):
                             body.pop()
                         else:
                             break
