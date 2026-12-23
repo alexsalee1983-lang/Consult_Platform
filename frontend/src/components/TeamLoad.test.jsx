@@ -1,4 +1,4 @@
-// 六期 D36 团队负载面板：负责人在我的项目页底部看到；顾问看不到也不请求接口。只用虚拟人员。
+// 六期 D36 团队负载面板：负责人在项目总览页签看到（issue 2007 按 60-v10 从项目列表挪过去）；顾问看不到也不请求接口。只用虚拟人员。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -18,6 +18,9 @@ vi.mock("../api.js", async (orig) => ({
   api: {
     projects: async () => [],
     teamLoad,
+    portfolio: async () => [{ code: "BANK-A", product_name: "差距分析", tier: "standard", retention_state: "active", deleted: false, is_member: true, radar: [] }],
+    earlyStarts: async () => [],
+    kbTradeoffs: async () => [],
     kbLine: () => new Promise(() => {}),
   },
 }));
@@ -26,14 +29,17 @@ const { default: Projects } = await import("../pages/Projects.jsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; teamLoad.mockClear(); });
-const render = async () => {
+const render = async (url = "/projects") => {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={["/projects"]}><Projects /></MemoryRouter>); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><Projects /></MemoryRouter>); });
 };
 
-test("负责人在我的项目页底部看到团队负载：估算口径、超常值标红并给分派建议", async () => {
+test("负责人在项目总览页签看到团队负载：估算口径、超常值标红并给分派建议；项目列表不再显示", async () => {
   auth = { user: { username: "lead1", roles: ["consultant", "project_lead"] } };
   await render();
+  expect(el.querySelector('[aria-label="团队负载"]')).toBeNull();
+  act(() => root.unmount()); el.remove();
+  await render("/projects?tab=overview");
   const panel = el.querySelector('[aria-label="团队负载"]');
   expect(panel).not.toBeNull();
   expect(panel.textContent).toContain("按平台内记录估算，以本人确认数为准");
