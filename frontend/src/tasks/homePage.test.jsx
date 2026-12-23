@@ -78,7 +78,7 @@ test("排版对齐 60-v10：问候与筛选行在栅格内跨整行，待办面�
   const grid = c.querySelector(".home-grid");
   expect([...grid.children].slice(0, 2).map((x) => x.className)).toEqual(["greet", "qa"]);
   const qa = grid.querySelector(":scope > .qa");
-  expect([...qa.querySelectorAll(".u-seg")].map((x) => x.getAttribute("aria-label"))).toEqual(["项目 / 知识", "按类型筛选"]);
+  expect([...qa.querySelectorAll(".u-seg")].map((x) => x.getAttribute("aria-label"))).toEqual(["按类型筛选", "按项目筛选"]);
   expect(qa.querySelector('[aria-label="按类型筛选"] button svg')).not.toBeNull();
   expect(qa.textContent).toContain("其余进每日汇总（08:30）");
   expect(c.querySelector('section.pnl[aria-label="待办"] > .hd')).toBeNull();

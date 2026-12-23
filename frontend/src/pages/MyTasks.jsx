@@ -13,7 +13,7 @@ import TodaySessions from "../components/TodaySessions.jsx";
 import TaskReturn from "../components/TaskReturn.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 import { proxyTag, setActing, signBlocked } from "../proxy.js";
-import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
+import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, filterTasks, findFocus, fromTasks, GROUPS, layerSections, scopeOptions, startTask, taskKey,
   toggleFilter, confirmByProject, dayLabel, greeting, isoDay, nextMeetings, pageCounts } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
@@ -611,6 +611,12 @@ export default function MyTasks() {
     api.locateTask(kind, Number.parseInt(ref, 10) || 0).then(setWhere).catch(() => setWhere({ state: "none" }));
   }, [d, focus, hit]);
   const drop = (k) => { const q = new URLSearchParams(params); q.delete(k); setParams(q, { replace: true }); };
+  const pickProject = (code) => {                 // issue 2032：按项目切换走 ?project=（取全量，免得该项目的卡在后面的页）
+    if (code === project) return;
+    const q = new URLSearchParams(params);
+    if (code) q.set("project", code); else q.delete("project");
+    setParams(q, { replace: true });
+  };
   if (!d && error) {
     return (
       <div className="col g12">
@@ -659,21 +665,28 @@ export default function MyTasks() {
       {scope === "group" ? <GroupQueue /> : <div className="home-grid">
       <Greet user={user} counts={counts} now={now} />
       <div className="qa" aria-label="筛选">
-        <div className="u-seg" role="group" aria-label="项目 / 知识">
-          {DOMAINS.map(([k, label]) => (
-            <button key={k || "all"} type="button" className={domain === k ? "on" : undefined} aria-pressed={domain === k}
-              onClick={() => { flip(); setDomain(k); setGroup(""); }}>
-              {label} <em>{k ? domainCount[k] || 0 : server ? d.total : all.length}</em>
-            </button>
-          ))}
-        </div>
         <div className="u-seg" role="group" aria-label="按类型筛选">
+          <button type="button" className={!group ? "on" : undefined} aria-pressed={!group} onClick={() => { flip(); setGroup(""); }}>
+            全部 <em>{server && !domain ? d.total : inDomain.length}</em>
+          </button>
           {GROUPS.map(([k, label]) => (
             <button key={k} type="button" className={group === k ? "on" : undefined} aria-pressed={group === k}
               onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
               <Icon name={GROUP_ICON[k]} />{label} <em>{groupCount[k] || 0}</em>
             </button>
           ))}
+        </div>
+        <div className="u-seg" role="group" aria-label="按项目筛选">
+          {scopeOptions(d.tasks).map(([k, label]) => {
+            const on = k === "kb" ? domain === "knowledge" && !project : k ? project === k : !project && !domain;
+            const n = k === "kb" ? (server ? domainCount.knowledge || 0 : filterTasks(d.tasks, "knowledge").length) : k ? byProject(d.tasks, k).length : server ? d.total : filterTasks(d.tasks).length;
+            return (
+              <button key={k || "all"} type="button" className={on ? "on" : undefined} aria-pressed={on}
+                onClick={() => { flip(); setDomain(k === "kb" ? "knowledge" : ""); setGroup(""); pickProject(k === "kb" ? "" : k); }}>
+                {label} <em>{n}</em>
+              </button>
+            );
+          })}
         </div>
         {hasRole(user, "knowledge_expert") && <>
           {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
