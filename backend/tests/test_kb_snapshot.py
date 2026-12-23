@@ -138,3 +138,23 @@ def test_kb_snapshot_record_audit_and_metric() -> None:
     text = generate_latest(metrics.REGISTRY).decode()
     assert 'cp_kb_snapshot_last_timestamp_seconds{state="ok"}' in text
     assert 'cp_kb_snapshot_last_timestamp_seconds{state="fail"}' in text
+
+
+@needs_git
+def test_snapshot_alert_has_no_error_text(tmp_path: Path) -> None:
+    env = _setup(tmp_path)
+    r = _run(env, STUB_FAIL="export")
+    assert r.returncode == 2
+    assert "没有这个账号" in r.stderr   # 原因细节只进本地日志
+    alert = _lines(tmp_path / "alerts.txt")[-1]
+    assert "没有这个账号" not in alert and "阶段 export" in alert
+
+
+@needs_git
+@pytest.mark.parametrize("sub", ["../evil", "a/../../b", "/abs/path", ".."])
+def test_snapshot_rejects_unsafe_subdir(tmp_path: Path, sub: str) -> None:
+    env = _setup(tmp_path)
+    r = _run(env, KB_SNAPSHOT_SUBDIR=sub)
+    assert r.returncode == 2
+    assert "阶段 config" in _lines(tmp_path / "alerts.txt")[-1]
+    assert "exports/trial-snapshot/manifest.json" not in _origin_files(tmp_path)
