@@ -75,10 +75,10 @@ function RateRing({ name, rate, color, size }) {
     parts={rate == null ? [] : [{ label: name, value: v, color }, { label: "余", value: 100 - v, color: "var(--s3)" }]} />;
 }
 
-// #2040 四态 · 域 × 层：后端 cells[].layers[域] = {层: writable / weak / blocked}
+// #2040 四态 · 域 × 层：格子详情 /api/kb/health/cell 的 layers = {层: writable / weak / blocked}（不进总览首屏，G12 字节预算）
 const LAYER_STATE = { writable: "可写", weak: "勉强", blocked: "不能写" };
 export const layerText = (m) => (m && Object.keys(m).length
-  ? ` · 按层：${Object.entries(m).map(([k, v]) => `${k}${LAYER_STATE[v] || v}`).join("、")}` : "");
+  ? `按层：${Object.entries(m).map(([k, v]) => `${k}${LAYER_STATE[v] || v}`).join("、")}` : "");
 
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
@@ -144,6 +144,7 @@ function CellBrief({ title, c, onClose }) {
     <Drawer title={title} onClose={onClose}>
       <div><span className={`legend ${st.cls}`}>{st.label}</span> <span className="sub">（{c.scope}）</span></div>
       <div className="sub">受影响章节：{c.chapters?.length ? c.chapters.join("、") : "无"}</div>
+      {layerText(c.layers) && <div className="sub">{layerText(c.layers)}</div>}
     </Drawer>
   );
 }
@@ -173,6 +174,7 @@ function CellDrawer({ title, c, onClose, fill }) {
         <div key={o.scope} className="sub">{o.scope}：{(CELL_STATES[o.state] || CELL_STATES.undefined).label}{o.note ? `（${o.note}）` : ""}</div>
       ))}
       {c.note && <div className="sub">{c.note}</div>}
+      {layerText(c.layers) && <div className="sub">{layerText(c.layers)}</div>}
       {todo.length > 0 && (
         <section aria-label="要人做的">
           <div className="cap">要人做的（{todo.length} 件，约 {mins} 分钟）</div>
@@ -450,7 +452,7 @@ export default function KbHealthOverview({ fill = false }) {
                       <td key={x.key}>
                         <button type="button" className={`hc ${cs.cls}${why ? " hc-w" : ""}${on ? " sel" : ""}`} aria-pressed={on}
                           aria-label={`${r.product} × ${x.name} ${cs.label}`}
-                          title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}${layerText(r.layers?.[x.key])}`}
+                          title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}`}
                           onClick={() => (fullView ? navigate(gapCellPath(params, cellKey(r.product, x.key)))
                             : update("cell", cellKey(r.product, x.key)))}>
                           <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}

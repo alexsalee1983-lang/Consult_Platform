@@ -569,8 +569,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                 continue
             heat[p][d.key] = {"status": c["status"], **{s: c[s] for s in STATES},
                               "chapters": {k: c["chapters"].get(k, 0) for k in CHAPTER[:3]},
-                              "reasons": {k: c["reasons"][k] for k in REASONS if c["reasons"].get(k)},
-                              "layers": dict(c.get("layers") or {})}
+                              "reasons": {k: c["reasons"][k] for k in REASONS if c["reasons"].get(k)}}
     days = eng.rules.fabricated_days
     fab = _fabricated(db, days)
     basis_rate = round(100 * basis_ok / basis_all) if basis_all else None
@@ -605,8 +604,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                         "product": product.upper() if product else "全部"},
             # A191（#1433）：domain_rates 给健康总览雷达，按格 可写章节 / 影响章节，前端不另算
             "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()},
-                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}, "view_kind": kinds[p],
-                       "layers": {k: v.get("layers", {}) for k, v in heat[p].items() if v.get("status") != "grey"}}
+                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}, "view_kind": kinds[p]}
                       for p, r in zip(prods, rows, strict=True)],
             # O8：所选视角为能力的产品，同一份槽位再按能力项展开一行（格子形状同 cells.domains）
             "views": [{"product": p, "view_kind": kinds[p],
@@ -701,9 +699,10 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
     region = region_code(region)
     if product not in eng.demands:
         return None
-    out = []
+    out, layers = [], {}
     for i, j in [eng.combo(industry, region)]:
         r = eng.run(product, i, j)
+        layers = (r["cells"].get(domain) or {}).get("layers", {})
         chs = []
         for ch in r["chapter_list"]:
             slots = [s for s in ch["slots"] if eng.domain_of(s["checkpoint"]) == domain]
@@ -713,7 +712,8 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
         out.append({"industry": i, "jurisdiction": j, "chapters": chs})
     name = next((d.name for d in eng.onto.domains if d.key == domain), "")
     return {"product": product, "domain": domain, "domain_name": name, "rules_version": eng.rules.version,
-            "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
+            # #2040 v10 四态 · 域 × 层：该格按知识层的状态（writable / weak / blocked）；不放总览首屏（G12 字节预算）
+            "layers": layers, "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
 
 
 SLOT_LAYER = meta.LAYER_KEYS

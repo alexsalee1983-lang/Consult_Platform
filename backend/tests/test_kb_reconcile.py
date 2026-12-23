@@ -314,10 +314,12 @@ def test_repo_config_runs_and_overview_shape():
     assert ov["cells"][0]["product"] == "SOC" and set(ov["cells"][0]["domains"]) == set(ov["heat"]["SOC"])
     assert "中国大陆" in ov["filters"]["regions"] and ov["applied"]["region"] == "中国大陆"
     assert set(ov["trend"]) == {"points", "eta", "target", "slowing", "fill_month"} and "outlook" in ov["trend_v33"]
-    # #2040 四态 · 域 × 层：已定义格带按层状态，灰格不列
-    defined = {k for k, c in ov["heat"]["SOC"].items() if c["status"] != "grey"}
-    assert set(ov["cells"][0]["layers"]) == defined
-    assert all(set(v.values()) <= {"writable", "weak", "blocked"} for v in ov["cells"][0]["layers"].values())
+    # #2040 四态 · 域 × 层：按层状态放格子详情（/api/kb/health/cell），不进总览首屏（G12 字节预算）
+    assert "layers" not in ov["cells"][0]
+    dom = next(k for k, c in ov["heat"]["SOC"].items() if c["status"] != "grey")
+    with SessionLocal() as db:
+        lay = rc.cell(db, "SOC", dom, industry="银行", region="CN")["layers"]
+    assert lay and set(lay.values()) <= {"writable", "weak", "blocked"}
 
 
 def test_2040_trend_defined_rate_and_month_fill():

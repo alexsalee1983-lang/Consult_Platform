@@ -127,6 +127,6 @@ test("工作项 2040：例外清单批量条：选中版本例外后“确认”
 
 test("工作项 2040：四态 · 域 × 层：格子提示按层列出可写 / 勉强 / 不能写", async () => {
   const { layerText } = await import("./KbHealthOverview.jsx");
-  expect(layerText({ 依据: "writable", 实践: "blocked" })).toBe(" · 按层：依据可写、实践不能写");
+  expect(layerText({ 依据: "writable", 实践: "blocked" })).toBe("按层：依据可写、实践不能写");
   expect(layerText(undefined)).toBe("");
 });
