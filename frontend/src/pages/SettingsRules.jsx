@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
-import CompanyTemplates from "../components/CompanyTemplates.jsx";
-import { useSearchParams } from "react-router";
+import CompanyTemplates, { TemplateCandidates } from "../components/CompanyTemplates.jsx";
+import TemplatePacks from "../components/TemplatePacks.jsx";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { NoPermission, useAuth } from "../auth.jsx";
@@ -8,6 +9,7 @@ import { Loading, LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
 import { REASON_MAX, canDecide } from "../runtimeConfig.js";
+import { HeatGrid, MiniBars, StepChain } from "../components/V10Charts.jsx";
 
 // 六期 C2（#917，平台整体设计总成 3.3、建议 1、2；54-v4 定稿）：账户区 › 规则与阈值，五个页签：
 // 产品与模块配置 / 交付规则 / 知识规则 / 公司模板 / 版本与审批。项目经理只读、知识管理员提议、业务负责人审批。
@@ -38,7 +40,7 @@ function Changes({ items }) {
   ));
 }
 
-function ApprovalCards({ me, focus, onDone }) {
+function ApprovalCards({ me, focus, onDone, next }) {
   const [cards, setCards] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -79,9 +81,9 @@ function ApprovalCards({ me, focus, onDone }) {
               <div className="sub">理由：{c.reason}　发起人：{c.requested_by}</div>
               <div className="row g6">
                 <button type="button" className="u-btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
-                  onClick={() => decide(c.id, true)}>批准</button>
+                  onClick={() => decide(c.id, true)}>{c.kind === "rules" && next ? `批准 ${next}` : "批准"}</button>
                 <button type="button" className="u-btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
-                  onClick={() => decide(c.id, false)}>驳回</button>
+                  onClick={() => decide(c.id, false)}>退回</button>
               </div>
             </li>
           );
@@ -124,7 +126,10 @@ function FieldList({ products, propose }) {
   }
   return (
     <section className="pnl pad mt12" aria-label="全景字段清单">
-      <div className="row g6 wrap mb8"><b>全景字段清单 · 产品 × 9 维度</b><span className="sub">格内数字 = 字段数，悬停看字段名</span></div>
+      <div className="row g6 wrap mb8"><h3 className="h2">全景字段清单 · 产品 × 9 维度</h3><span className="sub">格内数字 = 字段数，悬停看字段名</span></div>
+      <HeatGrid label="全景字段清单热力格" cols={dims.map((d) => d.name)}
+        rows={products.filter((p) => p.facts?.length).map((p) => ({ label: p.name, cells: dims.map((d) => p.facts.find((x) => x.key === d.key)?.count ?? null) }))} />
+      <div className="sub mt6"><b>结论：</b>{products.filter((p) => p.facts?.length).map((p) => `${p.name} ${p.facts_total} 个字段`).join("，")}；字段清单改动走版本与审批。</div>
       <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>产品</th>{dims.map((d) => <th key={d.key}>{d.name}</th>)}<th>合计</th></tr></thead>
@@ -169,14 +174,15 @@ function Baselines({ products }) {
   const items = (b) => (b.items == null ? "随题库生成" : b.required != null ? `${b.items} 项（必需 ${b.required}）` : `${b.items} 题以内`);
   return (
     <section className="pnl pad mt12" aria-label="产品基线">
-      <div className="row g6 wrap mb8"><b>产品基线</b><span className="sub">问卷、资料清单、观察清单</span></div>
+      <div className="row g6 wrap mb8"><h3 className="h2">产品基线</h3><span className="sub">问卷、资料清单、观察清单 · 基线候选 {rows.filter((b) => b.candidate).length} → <Link className="lnk" to="/settings/rules?tab=ver">版本与审批</Link></span></div>
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>基线</th><th>产品</th><th>版本</th><th>条目</th><th>流程</th></tr></thead>
+        <thead><tr><th>基线</th><th>产品</th><th>版本</th><th>候选</th><th>条目</th><th>流程</th></tr></thead>
         <tbody>
           {rows.map((b) => (
             <tr key={`${b.product.code}-${b.kind}`}>
               <td>{b.kind}</td><td>{b.product.name}</td><td className="mono">{show(b.version)}</td>
+              <td>{b.candidate ? <StatusChip tone="warn">{b.candidate}</StatusChip> : "—"}</td>
               <td>{items(b)}</td><td>{b.flow}</td>
             </tr>
           ))}
@@ -250,6 +256,8 @@ const DELIVERY = [
   ["节点编号", "顾问界面不显示；导出件、审计、依据清单保留", false],
 ];
 
+const SIGN_CHAIN = ["起草", "项目经理复核", "知识专家审阅", "签署"];
+
 const DELIVERY_NOTES = {
   "delivery.task_timeout.remind_workdays": "确认卡、知识待办、萃取题未处理满这些工作日标“已提醒”",
   "delivery.task_timeout.escalate_days": "未处理满这些天升级项目经理 / 业务负责人；须大于提醒工作日数",
@@ -288,7 +296,7 @@ function DeliveryNumbers({ items, propose, onDone }) {
     <section className="pnl pad mt8" aria-label="交付规则数值项">
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>项</th><th>现值</th><th>说明</th>{propose && <th>改为</th>}</tr></thead>
+        <thead><tr><th>项</th><th>值</th><th>说明</th>{propose && <th>改为</th>}</tr></thead>
         <tbody>
           {items.map((it) => (
             <tr key={it.key}>
@@ -343,6 +351,11 @@ function Delivery({ view, onDone }) {
     }
   }
   return (
+    <>
+    <section className="pnl pad hero mb8" aria-label="默认签署链">
+      <div className="f1"><StepChain label="默认签署链" steps={SIGN_CHAIN.map((label) => ({ label, state: "d" }))} /></div>
+      <div><div className="cap">默认签署链</div><p className="sub mt6">签署人从团队表取；签署人换人后，未签文件由新签署人重新确认。</p></div>
+    </section>
     <section className="pnl pad" aria-label="交付规则">
       <div className="tbl-wrap">
       <table className="tbl">
@@ -378,6 +391,7 @@ function Delivery({ view, onDone }) {
       <DeliveryNumbers items={numbers} propose={!!view?.can_propose} onDone={onDone} />
       <TierDefaults view={view} onDone={onDone} />
     </section>
+    </>
   );
 }
 
@@ -515,6 +529,67 @@ function Template() {
   );
 }
 
+// 知识规则固定项（60-v10 rules-kb；改动走红线流程，不在本页提议）
+const KB_FIXED = [
+  ["统计抽样", "缺陷上限 10%，置信 80%；评测退化整批回滚，不设候选观察期"],
+  ["抽检分层", "依据原文由知识审核 Agent 抽检，拿不准转人工，10% 留专家校准；方法层、实践层人工抽检"],
+  ["专家认可范围", "只认可公司做法、黄金样例、非公开来源基准数据"],
+  ["专家容量", "每人每周 16 小时，超出转“排不上，需取舍”卡给业务负责人"],
+  ["去标识抽检原件", "最长保留 7 天"],
+  ["待挂载池", "60 天内匹配缺口自动挂"],
+];
+
+// 自动发布护栏：最近 20 个抽检样本的不通过率（%），超 10% 暂停该类自动发布。后端字段 guard_samples 未到时只画底线（后端字段 #2043）
+function KbGuard({ samples }) {
+  const xs = (samples || []).slice(-20).map((x) => ({ label: x.batch || x.label || "", value: x.fail_pct ?? x.value ?? 0 }));
+  const over = xs.filter((x) => x.value > 10).length;
+  return (
+    <section className="pnl pad mb8" aria-label="自动发布护栏">
+      <div className="row g6 wrap mb8"><h3 className="h2">自动发布护栏 · 最近 20 个样本</h3><span className="sub">不通过率超 10% 暂停该类自动发布</span></div>
+      <MiniBars label="自动发布护栏不通过率" values={xs} line={10} unit="%" />
+      <div className="sub mt6"><b>结论：</b>{!samples ? "待后端补护栏样本字段" : !xs.length ? "还没有抽检样本" : over ? `${over} 个样本超过暂停线，该类已暂停自动发布` : `近 ${xs.length} 个样本都在暂停线以下`}。</div>
+    </section>
+  );
+}
+
+// 规则集版本：已生效的 r# 依次排开，当前版标琥珀；回退走同一审批
+function RulesetVersions({ view }) {
+  const done = (view.history || []).filter((h) => h.status === "applied").map((h) => h.ruleset).reverse().slice(-5);
+  const steps = [...new Set([view.file_version, ...done])].filter(Boolean).map((label) => ({ label, state: label === view.version ? "c" : "d" }));
+  if (!steps.some((x) => x.label === view.version) && view.version) steps.push({ label: view.version, state: "c" });
+  return (
+    <section className="pnl pad mb8" aria-label="规则集版本">
+      <div className="row g6 wrap mb8"><h3 className="h2">规则集版本</h3><span className="sub">回退走同一审批</span></div>
+      <StepChain label="规则集版本" steps={steps} />
+    </section>
+  );
+}
+
+// 待审批：一行一项改动（提议 | 项 | 旧值 | 新值 | 理由 | 提议人）；知识管理员可新建提议，业务负责人在下方审批卡批
+function Pending({ view, onNew }) {
+  const rows = (view.pending || []).flatMap((p) => p.items.map((i, k) => ({ p, i, k })));
+  const next = `r${(parseInt(String(view.version || "r0").replace(/\D/g, ""), 10) || 0) + 1}`;
+  return (
+    <section className="pnl pad mb8" aria-label="待审批">
+      <div className="row g6 wrap mb8"><h3 className="h2">待审批</h3><span className="sp" />
+        {onNew && <button type="button" className="u-btn sm" onClick={onNew}>新建提议</button>}</div>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>提议</th><th>项</th><th>旧值</th><th>新值</th><th>理由</th><th>提议人</th></tr></thead>
+        <tbody>
+          {rows.map(({ p, i, k }) => (
+            <tr key={`${p.id}-${k}`}><td className="mono">{k === 0 ? next : ""}</td><td>{i.label}</td><td className="mono">{show(i.old_value)}</td>
+              <td className="mono">{i.value === null ? "恢复文件值" : show(i.value)}</td><td>{k === 0 ? p.reason : ""}</td><td>{k === 0 ? p.requested_by : ""}</td></tr>
+          ))}
+          {!rows.length && <tr><td colSpan={6} className="sub">没有待审批的提议</td></tr>}
+        </tbody>
+      </table>
+      </div>
+      <div className="sub mt6">每次改动填理由进审计，只记项名、新旧值、版本、理由哈希、操作人；批准前旧值生效。</div>
+    </section>
+  );
+}
+
 const TABS = [["prod", "产品与模块配置"], ["dlv", "交付规则"], ["kb", "知识规则"], ["tpl", "公司模板"], ["ver", "版本与审批"]];
 const MODE = { approve: ["审批", "info"], propose: ["提议", "info"], readonly: ["只读", "muted"] };
 
@@ -571,6 +646,15 @@ export default function SettingsRules() {
 
   const kb = view && (
     <>
+      <KbGuard samples={view.guard_samples} />
+      <section className="pnl pad mb8" aria-label="知识规则固定项">
+        <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>项</th><th>值</th></tr></thead>
+          <tbody>{KB_FIXED.map(([k, v]) => <tr key={k}><td>{k}</td><td>{v}</td></tr>)}</tbody>
+        </table>
+        </div>
+      </section>
       <section className="pnl pad" aria-label="规则项">
         <div className="sub">改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
         <div className="tbl-wrap">
@@ -609,18 +693,13 @@ export default function SettingsRules() {
 
   const ver = view && (
     <>
-      {view.can_approve && <ApprovalCards me={user?.username || ""} focus={focus} onDone={load} />}
-      {view.pending.length > 0 && (
-        <section className="pnl pad" aria-label="待审批的提议">
-          <h2 className="h2">提议中（{view.pending.length}）</h2>
-          <ul className="lst">
-            {view.pending.map((p) => (
-              <li key={p.id} className="sb"><Changes items={p.items} />
-                <span className="sub">{p.requested_by} · 理由：{p.reason}</span></li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <RulesetVersions view={view} />
+      <TemplateCandidates />
+      <Pending view={view}
+        onNew={propose ? () => { const q = new URLSearchParams(params); q.set("tab", "kb"); setParams(q); } : null} />
+      {view.can_approve && <ApprovalCards me={user?.username || ""} focus={focus} onDone={load}
+        next={`r${(parseInt(String(view.version || "r0").replace(/\D/g, ""), 10) || 0) + 1}`} />}
+      <TemplatePacks part="versions" />
       <section className="pnl pad" aria-label="版本历史">
         <h2 className="h2">版本历史</h2>
         {view.history.length === 0 && <div className="sub">还没有页面改动，规则取文件值（{view.file_version}）</div>}
@@ -661,7 +740,7 @@ export default function SettingsRules() {
     : { prod: <Products propose={!!view?.can_propose} />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
-      <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title="规则与阈值"
+      <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title={tab === "tpl" ? "公司模板库" : "规则与阈值"}
         desc="产品与模块配置、交付规则、知识规则、公司模板合在一页 · 知识管理员提议 → 业务负责人审批 · 项目经理只读">
         {view && <StatusChip tone="info">规则集 {view.version}</StatusChip>}
         {mode && <StatusChip tone={mode[1]}>{mode[0]}</StatusChip>}

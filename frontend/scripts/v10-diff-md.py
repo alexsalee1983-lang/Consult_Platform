@@ -148,7 +148,10 @@ for pg, lst in by_page.items():
         roles = v["roles"]
         app, note, denied = app_views(pg, tab, roles)
         if denied and not any(i[1] == f"{pg} 身份" for i in items[pg]):
-            add(pg, "A", f"{pg} 身份", "、".join(RN[r] for r in denied) + " 可进入", "平台拒绝访问或抽取失败", "核对页面权限与演示身份表，开放或写明理由")
+            if note:  # #2037：v10 该页不限身份（账户区规则页等），比对时借用全部身份；平台按页面权限表拒绝的身份不算缺，记 D 待负责人确认
+                add(pg, "D", f"{pg} 身份", "v10 未限身份（借用 " + "、".join(RN[r] for r in denied) + " 比对）", "平台按页面权限表不开放", "按三权分立保持不开放，待负责人确认")
+            else:
+                add(pg, "A", f"{pg} 身份", "、".join(RN[r] for r in denied) + " 可进入", "平台拒绝访问或抽取失败", "核对页面权限与演示身份表，开放或写明理由")
         if app is None:
             if not denied and not any(i[1] == f"{pg} 整页" for i in items[pg]):
                 add(pg, "A", f"{pg} 整页", "页面存在", note or "平台无落点", "补页面或落点")
