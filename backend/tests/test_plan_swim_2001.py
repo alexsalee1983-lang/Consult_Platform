@@ -59,6 +59,7 @@ def test_mine_segment_and_chartnote(proj):  # noqa: F811
 
 def test_client_and_done_states(proj):  # noqa: F811
     code, member, _ = proj
+    _deliv(code, "D3", "signed")                                 # issue 2024：事实清单与报告同在中期材料一页
     _deliv(code, "D4", "signed")                                 # 签署后等客户确认 → 待客户
     b = _get(member, code)
     ana = next(s for s in b["current"] if s["name"] == "分析")

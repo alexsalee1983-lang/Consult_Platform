@@ -15,7 +15,7 @@ test("登录 → 我的项目 → 驾驶舱", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(String(e)));
 
   await page.goto("/projects");
-  await expect(page.getByRole("heading", { name: "我的项目" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "项目列表", level: 1 })).toBeVisible();
   await page.locator('a.pjn[href="/project/BANK-A"]').click();   // 项目卡片
   await expect(page.getByRole("heading", { level: 1 })).toContainText("驾驶舱");
   await page.waitForTimeout(3000);   // 等驾驶舱各面板的接口都回来

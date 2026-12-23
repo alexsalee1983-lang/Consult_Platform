@@ -159,7 +159,10 @@ export default function PmLine({ code, part = "all" }) {
       </div>
       {part === "plan" && (
         <>
-          <Panel title="计划" n={`第 ${plan.week} 周 · ${plan.phase}阶段 · 来源 ${plan.source}`}><Gantt plan={plan} /></Panel>
+          <section className="pnl pad" aria-label="甘特与关口预测">{/* issue 2033（60-v10 交付管理 › 计划） */}
+            <div className="row"><h3 className="h2">甘特与关口预测</h3><span className="sub ml-a">第 {plan.week} 周 · {plan.phase}阶段 · 来源 {plan.source}</span></div>
+            <Gantt plan={plan} />
+          </section>
           <div className="kpis">
             <section className="pnl pad" aria-label="关口预测"><span className="cap">关口预测</span>
               {plan.milestones.filter((m) => m.predicted).map((m) => (
@@ -171,7 +174,7 @@ export default function PmLine({ code, part = "all" }) {
               {!issues.items.length && <div className="sub">没有问题与风险</div>}
             </section>
             <section className="pnl pad" aria-label="工时"><span className="cap">工时</span>
-              <div className="sub">不统计（Q12）；人日已下线（六期 A207）</div>
+              <div className="sub">不统计（Q12）</div>
             </section>
           </div>
         </>

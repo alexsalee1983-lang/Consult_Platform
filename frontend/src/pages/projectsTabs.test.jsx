@@ -12,10 +12,13 @@ const row = (code, is_member) => ({
 });
 const ONE = [{ code: "BANK-A", service: "差距分析", tier: "standard", industry: "银行", week: 1, total_weeks: 8, phase: 1, phase_name: "启动", next_milestone: "启动会" }];
 let projs = ONE;
+let health = {};
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
     projects: async () => projs,
+    projectsHealth: async () => health,
+    teamLoad: async () => ({ rows: [], normal: { projects: 3, reviews: 3 } }),
     confirmations: async () => [],
     portfolio: async () => [row("BANK-A", true), row("GRID-B", false)],
     earlyStarts: async () => [],
@@ -51,10 +54,12 @@ test("issue 910 走查：我的项目页头副标题按 54-v4", async () => {
   expect(el.querySelector(".sub").textContent).toBe("只列你参与的项目；点进去落到驾驶舱（会议时间线）");
 });
 
-test("负责人两页签：项目列表（默认）/ 项目总览", async () => {
+test("负责人三页签（60-v10）：项目列表（默认）/ 项目总览 / 资料删除；页头没有重复的“项目总览”按钮", async () => {
   auth = { user: { username: "l1", roles: ["project_lead"] } };
   await render("/projects");
-  expect(names(tabs())).toEqual(["项目列表", "项目总览"]);
+  expect(names(tabs())).toEqual(["项目列表", "项目总览", "资料删除"]);
+  expect([...el.querySelectorAll("a.u-btn")].some((a) => a.textContent === "项目总览")).toBe(false);
+  expect(el.querySelector("h1").textContent).toBe("项目列表");
   expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
 });
 
@@ -70,16 +75,16 @@ test("项目总览：非成员项目置灰且不可点击，成员项目可进�
   expect(bank.querySelector("a")?.getAttribute("href")).toBe("/project/BANK-A");
 });
 
-test("?tab=overview 直接打开总览；?tab=deletions 打开总览里的资料删除记录子页签", async () => {
+test("?tab=overview 直接打开总览；?tab=deletions 打开资料删除页签", async () => {
   auth = { user: { username: "l1", roles: ["project_lead"] } };
   await render("/projects?tab=overview");
   expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
   expect(el.textContent).toContain("GRID-B");
   act(() => root.unmount()); el.remove();
   await render("/projects?tab=deletions");
-  expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
+  expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
   expect(el.textContent).toContain("没有删除申请");
-  expect(el.textContent).toContain("资料删除记录");
+  expect(el.querySelector("h1").textContent).toBe("资料删除");
 });
 
 // 总成附录 C“我的项目 · 项目卡、筛选：筛选写地址”（收口第 2 道复核 issue 1897）
@@ -117,4 +122,28 @@ test("地址里的阶段值不在选项内：忽略，不筛掉项目", async ()
   projs = [ONE[0], { ...ONE[0], code: "GRID-B", phase_name: "调研" }];
   await render("/projects?phase=乱写");
   expect(el.querySelectorAll("article.pjc").length).toBe(2);
+});
+
+// issue 2007（60-v10 projects）：页头“保存视图”、顶部“本周客户会”只列本周的下一场会，严格保护标出
+test("项目列表：页头有保存视图；本周客户会按日期列出本周的会，链到会议页", async () => {
+  auth = { user: { username: "c1", roles: ["consultant"] } };
+  const { iso } = await import("./portfolioView.js");
+  const today = iso(new Date());
+  const far = "2099-01-05";
+  projs = [ONE[0], { ...ONE[0], code: "GRID-B", tier: "strict" }, { ...ONE[0], code: "MFG-C" }];
+  const H = (m) => ({ lights: [], issues: [], next_meeting: m });
+  health = { "BANK-A": H({ date: today, name: "中期会", page: "n4-mid-mtg" }),
+    "GRID-B": H({ date: today, name: "现场", page: "n2-onsite" }),
+    "MFG-C": H({ date: far, name: "启动会", page: "n1-kick" }) };
+  await render("/projects");
+  const head = el.querySelector('[aria-label="保存视图"]');
+  expect(head).not.toBeNull();
+  expect(el.querySelectorAll('[aria-label="保存视图"]').length).toBe(1);
+  const wk = el.querySelector('[aria-label="本周客户会"]');
+  const links = [...wk.querySelectorAll("a")];
+  expect(links.map((a) => a.getAttribute("href"))).toEqual(["/project/BANK-A/n4-mid-mtg", "/project/GRID-B/n2-onsite"]);
+  expect(links[1].textContent).toContain("严格保护");
+  expect(wk.textContent).not.toContain("MFG-C");
+  expect(el.querySelector('[aria-label="团队负载"]')).toBeNull();
+  health = {};
 });

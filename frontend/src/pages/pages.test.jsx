@@ -71,7 +71,7 @@ const PJ_HEALTH = {
     { axis: "范围", light: "y", score: 60, why: "1 条待判定、0 条待签认", link: "change" },
     { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" },
     { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-    { axis: "投入", light: "g", score: 50, why: "人日未变", link: "plan" },
+    { axis: "投入", light: "g", score: 50, why: "工期未变", link: "plan" },
   ],
   issues: [
     { group: "客户", items: [{ light: "r", text: "资料：R-15 第三方共享协议清单，01-05 到期（已逾期）", link: "plan" }, { light: "y", text: "2 条事实待客户补证", link: "n3-facts" }] },
@@ -177,7 +177,7 @@ const PM_PLAN = { plan: { start: "2026-12-07", week: 5, today: "2027-01-08", lat
     { stage: "分析", what: "中期汇报", predicted: "2027-01-14" }] }, summary: { finish: {}, change_candidates: 0, risks: 0, issues: 0 }, issues: { items: [] }, change_orders: { items: [] } };
 const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" }, { axis: "范围", light: "y", score: 60, why: "1 条待判定", link: "change" },
   { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" }, { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-  { axis: "投入", light: "ok", score: 90, why: "人日未变", link: "plan" }], thresholds_note: "阈值待专家复核",
+  { axis: "投入", light: "ok", score: 90, why: "工期未变", link: "plan" }], thresholds_note: "阈值待专家复核",
   issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
     { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
 
@@ -245,7 +245,7 @@ test("确认卡深链：⌖ 带 focus=card 直接在抽屉打开，Esc 关闭", 
   stubOverview();
   const c = await render(<Overview code="BANK-A" focus="card:7" />);
   expect(c.querySelector('dialog[aria-label="确认卡"]')?.textContent).toContain("组织与人员矛盾");
-  expect(c.querySelector('dialog a[href="/project/BANK-A/n3-facts"]')).toBeTruthy();
+  expect(c.querySelector('dialog a[href="/project/BANK-A/n3-report?part=facts"]')).toBeTruthy();
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(c.querySelector("dialog")).toBeNull();
 });
@@ -276,13 +276,13 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
   expect(nodes.map((b) => b.textContent.replace("▸", ""))).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = [...rail.querySelectorAll('[aria-label="工序"] .kids a')];
-  expect(kids).toHaveLength(15);   // issue 1595：调研段只 调研准备 / 现场调研；issue 2013：立项只剩项目全景
+  expect(kids).toHaveLength(12);   // issue 1595：调研段只 调研准备 / 现场调研；issue 2013：立项只剩项目全景；issue 2024：中期、方案段各只剩 材料 / 会议
   expect(kids.every((a) => [...a.textContent].length <= 5)).toBe(true);
   expect(kids.every((a) => !/[①-⑳]|D\d/.test(a.textContent))).toBe(true);   // 不显示节点编号与内部编号
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯
   expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
-  expect([lamp("p0-facts"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
+  expect([lamp("p0-facts"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-report"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
   // issue 1223：只展开一个节点——交付件页不在工序里，展开项目当前节点（调研 → 现场访谈）；点别的节点换成它，再点收起
   expect(nodes.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "true", "false", "false", "false"]);
   await act(async () => nodes[3].click());
@@ -307,7 +307,7 @@ test("issue 1223 项目栏：节点后带会议日期（从主计划来），切
   stub.panorama = async () => PANO;
   stub.pm = async () => PM_PLAN;
   const c = await render(
-    <Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/n3-facts");
+    <Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/n3-report?part=facts");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pjt").textContent).toBe("深度 · 严格保护");
@@ -336,7 +336,7 @@ test("交付件总表（A33 输出包）：类型取组件格式，组件编号�
   const t = c.querySelector('table[aria-label="交付件总表"]');
   expect(c.innerHTML).not.toContain("D1-C0");
   expect([...c.querySelectorAll(".mono")].map((m) => m.textContent)).not.toContain("D1");
-  expect(t.querySelector("tbody tr td:nth-child(2)").textContent).toBe("Word · PPT");
+  expect(t.querySelector("tbody tr td:nth-child(6)").textContent).toBe("Word · PPT");   // issue 2033：前面加了 所在节点 / 起草 / 复核 / 签署
   await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包 · 启动").click());
   expect(stub.exportStage).toHaveBeenCalledWith("BANK-A", "启动");
   expect(c.textContent).toContain("已导出 BANK-A-启动阶段包.zip");

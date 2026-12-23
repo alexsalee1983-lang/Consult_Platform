@@ -37,14 +37,13 @@ export function intakeSummary(ups) {
 
 function IntakeSummary({ ups }) {
   const s = intakeSummary(ups);
-  if (!s.total) return null;
   const parts = [{ label: "已发布", value: s.published, color: "var(--ok)" },
     { label: "处理中", value: s.busy, color: "var(--cyan)" },
     { label: "退回", value: s.rejected, color: "var(--crim)" }];
   return (
     <section className="pnl pad mb8 row g14" aria-label="进展汇总">
       <Ring parts={parts} size={CHART_H.card} center={String(s.total)} label={`我投的 ${s.total} 份`} />
-      <div><div className="cap">进展汇总 · 只读</div><Legend parts={parts} /></div>
+      <div><div className="cap">进展汇总 · 只读</div><Legend parts={parts} />{!s.total && <div className="sub">{/* 环图旁说明，非空态 */}暂无投料份数</div>}</div>
     </section>
   );
 }

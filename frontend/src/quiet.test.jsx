@@ -146,6 +146,7 @@ test("通知中心列表按同类合并显示，点合并项把组内未读一�
   });
   await render();
   await act(async () => el.querySelector(".ntf-b").click());
+  expect(el.querySelector(".ntf-h").textContent).toContain("要你动手的才提醒");   // #2009 60-v10 通知抽屉副文案
   const li = el.querySelectorAll(".ntf-l li");
   expect(li).toHaveLength(1);
   expect(li[0].textContent).toContain("新增 2 张");

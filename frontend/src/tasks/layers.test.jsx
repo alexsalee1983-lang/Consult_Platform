@@ -64,13 +64,36 @@ test("卡片带项目 / 知识标签，点“知识”只看知识卡；紧凑�
   expect(kb.querySelectorAll("dt")).toHaveLength(0);
   expect(kb.querySelector(".tk .tt").textContent).toContain("知识");
   expect(kb.querySelector('[title^="排序值 24"]')).not.toBeNull();   // 六期 F2：排序值收进 title，不在卡面
-  const seg = c.querySelector('[role=group][aria-label="项目 / 知识"]');
-  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识")).click());
+  const seg = c.querySelector('[role=group][aria-label="按项目筛选"]');
+  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识中心")).click());
   expect(cards()).toHaveLength(2);
   expect(c.textContent).not.toContain("D4 现状评估报告");
   const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
-  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批认可")).click());
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批与认可")).click());
   expect(cards()).toHaveLength(1);
+});
+
+// issue 2032（60-v10 tasks A-4-1）：类型条带“全部”、用“审批与认可”；第二条按项目：全部项目 / 各项目代号 / 知识中心
+test("60-v10 切换项：全部 + 四类；全部项目 + 项目代号 + 知识中心，点项目代号只看该项目", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const names = (lab) => [...c.querySelector(`[role=group][aria-label="${lab}"]`).querySelectorAll("button")].map((b) => b.textContent.replace(/\s*\d+$/, ""));
+  expect(names("按类型筛选")).toEqual(["全部", "签署与确认", "审批与认可", "例外与处置", "补资料"]);
+  expect(names("按项目筛选")).toEqual(["全部项目", "BANK-A", "知识中心"]);
+  const seg = c.querySelector('[role=group][aria-label="按项目筛选"]');
+  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("BANK-A")).click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect([...c.querySelectorAll('li[aria-label="任务卡"]')].map((li) => li.textContent.includes("D4 现状评估报告"))).toEqual([true]);
+  const seg2 = c.querySelector('[role=group][aria-label="按项目筛选"]');
+  expect(seg2.querySelector('[aria-pressed="true"]').textContent).toContain("BANK-A");
+  await act(async () => [...seg2.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部项目")).click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
+  const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("签署与确认")).click());
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(1);
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部")).click());
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
 });
 
 test("A84 补充：超出每人上限的知识卡只给一行“另有 X 条已排队”", async () => {

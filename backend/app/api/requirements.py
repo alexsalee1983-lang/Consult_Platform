@@ -67,7 +67,7 @@ def change_orders(code: str, db: Session = Depends(get_db), user: User = Depends
     signed = svc.signed_map(db, p)
     return {"items": [{**svc.change_order_out(o, base), **svc.change_order_actions(o, blocked),
                        "signed": signed.get(str(o.id))}
-                      for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p, mandays=False),
+                      for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p),
             "signers": svc.signers()}
 
 

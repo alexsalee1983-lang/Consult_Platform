@@ -95,7 +95,7 @@ test("入库批次：用页头组件，只看结果，失败批次可重跑，�
     kbBatchStart: start,
   });
   await show(<KbBatches />);
-  expect(el.querySelector("h1").textContent).toBe("入库批次");
+  expect(el.querySelector("h1").textContent).toBe("知识运营");
   expect(el.textContent).not.toMatch(/#41|worker|kb-import|kb-eval|--submit/);
   const rerun = [...el.querySelectorAll("button")].find((b) => b.textContent === "重跑");
   await act(async () => { rerun.click(); });

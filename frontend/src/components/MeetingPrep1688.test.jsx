@@ -57,7 +57,8 @@ test("月度例会议题：草稿从台账与风险拼，取消一条、调换�
   const box = c.querySelector('[aria-label="议题确认"]');
   expect(box.textContent).toContain("草稿：按台账与风险拼出");
   expect(box.textContent).toContain("变更登记册");
-  expect(c.querySelector('[aria-label="参会与分工"]')).toBeNull();
+  expect(c.querySelector('[aria-label="参会与分工"]')).not.toBeNull();   // issue 2035：60-v10 p59-monthly 月度例会也有参会与分工
+  expect(c.textContent).not.toContain("导出会议 PPT");
   await act(async () => box.querySelector('input[aria-label="上会：回收逾期：R-73"]').click());
   await act(async () => box.querySelector('button[aria-label="上移：变更 BG-02（待项目经理确认）"]').click());
   await act(async () => btn(box, "确认议题").click());

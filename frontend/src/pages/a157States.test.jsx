@@ -162,7 +162,7 @@ async function renderAt(path, routes) {
 test("工作项 1236：任务卡的 docs?d= 落错页时转到所属工序页；差距分析报告走报告页工作台页签", async () => {
   const route = <Route path="/project/:code/docs" element={<StepRoute seg="docs" />} />;
   let c = await renderAt("/project/BANK-A/docs?d=D3&from=tasks", route);
-  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-facts?d=D3&from=tasks");
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-report?part=facts&d=D3&from=tasks");
   act(() => root.unmount()); el.remove();
   c = await renderAt("/project/BANK-A/docs?d=D4", route);
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-report?tab=wb");

@@ -1,37 +1,10 @@
 import { radarPoints } from "../closeoutTeam.js";
 
-// issue 1531（A231，v7 p59-wrapup 复盘与沉淀图）：计划与实际对比线（人日累积）、签字前改动率趋势（返工）、客户回访雷达。
+// issue 1531（A231，v7 p59-wrapup 复盘与沉淀图）：签字前改动率趋势（返工）、客户回访雷达（#2012 人日累积线下线）。
 // 只用结项清单 retro_summary 与回访记录已有的数，缺数据的图不画；颜色只用 theme.css 令牌。
 const W = 300;
 const H = 150;
 const P = 28;
-
-export function PlanLine({ md }) {
-  if (!md || !(md.base > 0)) return null;
-  const weeks = Math.max(1, md.weeks || 12);
-  const actual = Array.isArray(md.actual) ? md.actual : [];
-  const top = Math.max(md.base + (md.changes || 0), ...actual, 1);
-  const x = (w) => P + (w / weeks) * (W - P - 8);
-  const y = (v) => H - P + 8 - (v / top) * (H - P - 8);
-  const line = (total) => `${x(0)},${y(0)} ${x(weeks)},${y(total)}`;
-  return (
-    <section className="pnl pad mw0 f1" aria-label="计划与实际对比线">
-      <span className="cap">计划与实际（人日累积）</span>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
-        <line x1={P} y1={y(0)} x2={W - 8} y2={y(0)} stroke="var(--ln2)" />
-        <polyline points={line(md.base)} fill="none" stroke="var(--tx3)" strokeDasharray="4 3" data-k="plan" />
-        {md.changes > 0 && <polyline points={line(md.base + md.changes)} fill="none" stroke="var(--amber)" strokeDasharray="2 2" data-k="contract" />}
-        {actual.length > 0 && (
-          <polyline points={actual.map((v, i) => `${x(i + 1)},${y(v)}`).join(" ")} fill="none" stroke="var(--cyan)" strokeWidth={2} data-k="actual" />
-        )}
-        <text x={W - 8} y={y(md.base) - 4} textAnchor="end" fill="var(--tx3)" fontSize="10">计划 {md.base}</text>
-        <text x={P} y={H - 4} fill="var(--tx3)" fontSize="10">第 0 周</text>
-        <text x={W - 8} y={H - 4} textAnchor="end" fill="var(--tx3)" fontSize="10">第 {weeks} 周</text>
-      </svg>
-      <div className="sub">{actual.length ? "实线为实际人日" : "实际人日确认接入后画实线"}{md.changes > 0 ? `；含已生效变更 +${md.changes}` : ""}</div>
-    </section>
-  );
-}
 
 export function EditTrend({ er }) {
   const xs = er?.deliverables || [];
@@ -87,11 +60,10 @@ export function RevisitRadar({ rv }) {
 }
 
 export default function RetroCharts({ summary, revisit }) {
-  const any = summary?.mandays?.base > 0 || summary?.edit_rate?.deliverables?.length || revisit?.record;
+  const any = summary?.edit_rate?.deliverables?.length || revisit?.record;
   if (!any) return null;
   return (
     <section className="row g8 wrap mt8" aria-label="复盘图">
-      <PlanLine md={summary?.mandays} />
       <EditTrend er={summary?.edit_rate} />
       <RevisitRadar rv={revisit} />
     </section>

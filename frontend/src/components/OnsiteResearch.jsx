@@ -3,7 +3,7 @@
 // 数据只取后端 /research/*（#1585）；挂点、要点整理由后端经网关排队，本页不调模型。审计、权限、收尾只给主问都由后端判。
 // 严格保护项目后端不收速记文字：输入框只记标签与检查点。
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { track } from "../speed.js";
 import { useAuth } from "../auth.jsx";
@@ -20,6 +20,8 @@ import { CARD_KEYS, CELL_LOOK, KIND_BADGE, NOTE_TAGS, ROW_TONE, collapseIntervie
   hotkeyTag, inputKey, pointSessionHref, recKey, SAMPLE_MATRIX, segmentsOf } from "../research.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
+// issue 2034（v10 p59-onsite）：取证矩阵域分组行显示域名（v10 演示口径；不认识的前缀只显示编码）
+const DOMAIN_NAME = { ORG: "组织与职责", CLS: "分类分级", PRC: "处理活动", RSK: "风险评估", SHR: "对外提供", PI: "个人信息" };
 const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
 
 function useLoad(fn, deps) {
@@ -130,10 +132,13 @@ export function EvidenceMatrix({ code }) {
   if (!d) return <Loading what="取证矩阵" />;
   // 附录 F.2 空态：一句“这页做什么”+ 第一步 + 看示例（BANK-A，只读静态数据，不调后端、不进计数）
   if (!d.rows.length) return (
+    <section className="pnl pad" aria-label="取证矩阵">
+    <h2 className="h2">取证矩阵</h2>
     <EmptyState title="还没有检查点进入取证矩阵"
       action={<div className="row"><RelLink to={`${base(code)}/n2-prep`}>去调研准备 →</RelLink>
         <SampleEntry what="取证矩阵"><MatrixView d={SAMPLE_MATRIX} readOnly /></SampleEntry></div>}>
-      这页按检查点 × 来源看取证进度。先在 调研准备 定好调研范围，开第一场访谈或收回问卷后这里按检查点 × 来源出格子。</EmptyState>);
+      这页按检查点 × 来源看取证进度。先在 调研准备 定好调研范围，开第一场访谈或收回问卷后这里按检查点 × 来源出格子。</EmptyState>
+    </section>);
   return <MatrixView d={d} code={code} asks={asks} onChange={() => { load(); loadAsks(); }} />;
 }
 
@@ -165,7 +170,7 @@ function MatrixView({ d, code, asks, onChange, readOnly = false }) {
             <tbody>
               {groups.map(({ g, rows: rs }) => [
                 <tr key={`g-${g}`}><td colSpan={v.columns.length + 2}>
-                  <button type="button" className="btn-plain" aria-expanded={!fold[g]} onClick={() => setFold({ ...fold, [g]: !fold[g] })}>{fold[g] ? "▸" : "▾"} {g}</button>
+                  <button type="button" className="btn-plain" aria-expanded={!fold[g]} onClick={() => setFold({ ...fold, [g]: !fold[g] })}>{fold[g] ? "▸" : "▾"} {g}{DOMAIN_NAME[g] ? ` ${DOMAIN_NAME[g]}` : ""}</button>
                   <span className="sub"> {rs.length} 个检查点</span></td></tr>,
                 ...(fold[g] ? [] : rs.map((r) => (
                   <tr key={r.checkpoint}>
@@ -703,18 +708,103 @@ export function SessionsTab({ code, tier }) {
   );
 }
 
-// 总览顶部：待你处理（收工确认）+ 主图取证矩阵 + 右侧今日进度摘要
+// 页头动作（v10 ACTS.onsite，三个页签都在）：导出填写表 = 资料清单填写表（Excel，带隐藏编号）；催办逾期 = 起草催收（审后在回收页签登记已发）；
+// 打开离线记录页 = 去场次页签，按场下载离线记录表（导入只在回收页签）
+export function OnsiteActs({ code, onTab }) {
+  const [msg, setMsg] = useState({});
+  const run = (fn, ok) => Promise.resolve().then(fn).then(() => setMsg({ ok })).catch((e) => setMsg({ err: e?.message || "没有完成，请重试" }));
+  return (
+    <div className="row g8 mb8" aria-label="现场调研动作">
+      <button type="button" className="u-btn sm" onClick={() => run(() => api.clientMaterialsXlsx(code), "已下载资料清单填写表（Excel，带隐藏编号），导回在回收页签")}>导出填写表</button>
+      <button type="button" className="u-btn sm" onClick={() => run(() => api.chaseMaterials(code), "已起草逾期催收，到回收页签审过后登记已发（平台不外发）")}>催办逾期</button>
+      <button type="button" className="u-btn sm" title="离线记录表按场次下载，填好后在回收页签导入" onClick={() => onTab("sess")}>打开离线记录页</button>
+      {msg.ok && <span className="sub ok-msg" role="status">{msg.ok}</span>}
+      {msg.err && <span className="err sub" role="alert">{msg.err}</span>}
+    </div>
+  );
+}
+
+// 总览 · 场次完成（v10 p59OvSess）：按日期列各场，已回录（已确认）计数；改期在调研准备 › 日程
+export function SessionsDone({ code }) {
+  const [d, err, load] = useLoad(() => api.research.sessions(code), [code]);
+  const list = d?.sessions || [];
+  const done = list.filter((x) => x.status === "confirmed").length;
+  const groups = groupSessions(list, "date");
+  return (
+    <section className="pnl pad f1 mw0" aria-label="场次完成">
+      <div className="row"><h2 className="h2">场次完成</h2>{d && <span className="sub">{done} / {list.length} 已回录</span>}</div>
+      {err ? <LoadFail what="场次" onRetry={load} /> : !d ? <Loading what="场次" /> : !list.length ? <div className="sub">还没有场次。</div> : (
+        <ul className="lst">{groups.map((g) => (
+          <li key={g.key}><span className="mono">{g.label}</span> {g.items.map((x) => `场次 ${x.seq}${x.dept ? ` ${x.dept}` : ""}${x.status === "confirmed" ? "" : `（${x.status_name || "未回录"}）`}`).join(" · ")}</li>))}
+        </ul>)}
+      <div className="sub mt6">场次改期在 <RelLink to={`${base(code)}/n2-prep?tab=cal`}>调研准备 › 日程</RelLink>；逐场详情看 <RelLink to={`${base(code)}/n2-run?tab=sess`}>场次</RelLink>。</div>
+    </section>
+  );
+}
+
+// 总览 · 今日收工确认（v10 p59Shut）：表 标签 | 要点 | 检查点 | 认 / 改 / 删，全部认（N）；矛盾的去场次收工确认并排处理；认过的进事实清单草稿
+export function ShutConfirm({ code, d, onChange }) {
+  const [edit, setEdit] = useState(null), [text, setText] = useState(""), [msg, setMsg] = useState("");
+  const navigate = useNavigate();
+  const run = async (fn) => { setMsg(""); try { await fn(); onChange(); } catch (e) { setMsg(`没保存上 · ${e?.message || "请重试"}`); } };
+  const act = (p, body) => run(() => api.research.point(code, p.id, { rev: p.rev, ...body }));
+  const rows = (d?.groups || []).flatMap((g) => g.points.map((p) => ({ ...p, cp: g.checkpoint })));
+  return (
+    <section className="pnl pad f1 mw0" aria-label="今日收工确认">
+      <div className="row"><h2 className="h2">今日收工确认</h2><span className="sub">要点待确认 {d?.pending ?? "—"}</span></div>
+      {msg && <div className="sub" role="alert">{msg}</div>}
+      {!d ? <div className="sub">收尾后程序把速记整理成要点，整理完会出现在这里。</div> : !rows.length ? <div className="sub">今天没有待确认的要点。</div> : (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="今日要点">
+            <thead><tr><th align="left">标签</th><th align="left">要点</th><th align="left">检查点</th><th /></tr></thead>
+            <tbody>{rows.map((p) => (
+              <tr key={p.id}>
+                <td><StatusChip tone={p.evidence_state === "conflict" ? "danger" : p.evidence_state === "said" ? "info" : "ok"}>{p.evidence_state_name}</StatusChip></td>
+                <td>{edit === p.id ? <input aria-label="改要点" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} /> : p.statement}</td>
+                <td className="mono">{p.cp || "未挂点"}</td>
+                <td>{p.evidence_state === "conflict"
+                  ? <button type="button" className="u-btn sm" title="矛盾要点在场次收工确认里并排处理" onClick={() => navigate(`${base(code)}/n2-run?tab=sess&view=points`)}>去确认</button>
+                  : edit === p.id
+                    ? <><button type="button" className="u-btn pri sm" disabled={!text.trim()} onClick={() => { setEdit(null); act(p, { action: "edit", statement: text }); }}>改并认</button>
+                      <button type="button" className="u-btn sm" onClick={() => setEdit(null)}>取消</button></>
+                    : <><button type="button" className="u-btn pri sm" onClick={() => act(p, { action: "confirm" })}>认</button>
+                      <button type="button" className="u-btn sm" onClick={() => { setEdit(p.id); setText(p.statement); }}>改</button>
+                      <button type="button" className="u-btn sm" onClick={() => act(p, { action: "delete" })}>删</button></>}</td>
+              </tr>))}
+            </tbody>
+          </table>
+        </div>)}
+      <div className="row mt8">
+        {d?.pending > 0 && <button type="button" className="u-btn pri sm" title="只认高把握的要点" onClick={() => run(() => api.research.confirmAll(code, null))}>全部认（{d.pending}）</button>}
+        <span className="sub">认过的进事实清单草稿 · <RelLink to={`${base(code)}/n3-report?part=facts`}>中期材料 › 事实清单</RelLink></span>
+      </div>
+    </section>
+  );
+}
+
+// 总览：待你处理（收工确认、逾期催办）+ 主图取证矩阵 + 场次完成 / 今日收工确认 + 右侧今日进度摘要
 export function ResearchOverview({ code }) {
-  const [d] = useLoad(() => api.research.points(code, null, "draft").catch(() => null), [code]);
+  const [d, , load] = useLoad(() => api.research.points(code, null, "draft").catch(() => null), [code]);
+  const navigate = useNavigate();
+  const b = `${base(code)}/n2-run`;
   return (
     <>
-      {d?.pending > 0 && (
-        <div className="pnl pad" role="note" aria-label="待你处理">
-          今日要点待确认 {d.pending} · <RelLink to={`${base(code)}/n2-run?tab=sess&view=points`}>收工确认 →</RelLink>
-        </div>)}
+      <div className="pnl pad row g8" role="note" aria-label="待你处理">
+        <span>今日要点待确认 {d?.pending ?? 0}</span>
+        <RelLink to={`${b}?tab=sess&view=points`}>去确认</RelLink>
+        <span className="sub">|</span>
+        <span>回收逾期的资料</span>
+        <button type="button" className="u-btn sm" title="到回收台账逾期行逐条生成通知文本（平台不外发）" onClick={() => navigate(`${b}?tab=collect&v=ledger&f=over`)}>生成催办文本</button>
+        <span className="f1" />
+        <RelLink to={`${b}?tab=collect`}>回收页签</RelLink>
+      </div>
       <div className="row mt8">
         <div className="f1"><EvidenceMatrix code={code} /></div>
         <DailySummaryCard code={code} />
+      </div>
+      <div className="row g14 mt8">
+        <SessionsDone code={code} />
+        <ShutConfirm code={code} d={d} onChange={load} />
       </div>
     </>
   );

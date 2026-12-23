@@ -82,7 +82,7 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
   expect(d.open).toBe(false);
   expect(d.textContent).toContain("自动化验收");
   expect(c.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);      // 颜色只用令牌
-  const tab = [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "近 90 天");
+  const tab = [...c.querySelectorAll('.u-seg button')].find((b) => b.textContent === "90 天");
   await act(async () => tab.click());
   expect(stub.indicators).toHaveBeenLastCalledWith(90);
 });
@@ -96,8 +96,8 @@ test("质量事件：分级计数带遏制倒计时、根因环形、八步进�
   expect(stub.qualityIncidents).toHaveBeenCalledWith("", "");
   const p1 = c.querySelector('[data-level="P1"]');
   expect(p1.textContent).toMatch(/1P1 未关闭遏制剩 1 小时 (19|20) 分/);
-  expect(c.textContent).toContain("近 90 天根因");
-  expect(c.textContent).toContain("2 起");
+  expect(c.textContent).toContain("根因近 90 天");
+  expect(c.textContent).toContain("2 件");
   const row = [...c.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("QE-0108-01"));
   expect(c.textContent).not.toMatch(/#2\d/);                 // 54-v4 P17：编号统一 QE-月日-序号
   expect([...row.querySelectorAll("[data-step]")].map((x) => x.dataset.step).join(","))

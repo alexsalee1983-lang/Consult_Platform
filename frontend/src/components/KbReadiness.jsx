@@ -53,10 +53,10 @@ export default function KbReadiness({ code, pre, user: userProp }) {
   const auth = useAuth();
   const user = userProp || auth?.user;
   const link = `/project/${encodeURIComponent(code)}/p0-facts?view=kb`;   // issue 2013：预检并入项目全景
-  if (!pre) return <section className="pnl pad mb8" aria-label="知识准备度"><div className="cap">知识准备度</div><div className="sub mt8">正在取数…</div></section>;
+  if (!pre) return <section className="pnl pad mb8" aria-label="知识准备度"><h3 className="cap">知识准备度</h3><div className="sub mt8">正在取数…</div></section>;
   if (!pre.defined) {
     return (
-      <section className="pnl pad mb8" aria-label="知识准备度"><div className="cap">知识准备度</div>
+      <section className="pnl pad mb8" aria-label="知识准备度"><h3 className="cap">知识准备度</h3>
         <div className="sub mt8">本产品还没有定义章节知识需求，不计缺口。</div></section>
     );
   }
@@ -64,7 +64,7 @@ export default function KbReadiness({ code, pre, user: userProp }) {
   const cards = handCards(pre);
   return (
     <section className="pnl pad mb8" aria-label="知识准备度">
-      <div className="sb"><span className="cap">知识准备度</span><RelLink to={link}>逐章看 →</RelLink></div>
+      <div className="sb"><h3 className="cap">知识准备度</h3><RelLink to={link}>逐章看 →</RelLink></div>
       <div className="row g6 sub mt8">
         {Object.entries(HEAT).map(([k, [c, n]]) => (
           <span key={k} className="row g6"><svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={c} /></svg>{n}</span>

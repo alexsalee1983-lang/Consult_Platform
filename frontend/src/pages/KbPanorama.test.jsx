@@ -21,7 +21,8 @@ const PANO = (withUnmounted) => ({
   coverage: [{ key: "MLPS", label: "等保 2.0", rate: 92, controls: 5, clauses: 40 }, { key: "ISO", label: "ISO 27001", rate: 78, controls: 4, clauses: 20 }],
   types: [{ label: "依据原文", n: 20 }, { label: "行业参考要点", n: 2 }],
   growth: [{ date: "2026-09-08", n: 10 }, { date: "2026-12-07", n: 30 }],
-  reuse: { top: [{ doc_id: "KB-000009", title: "虚拟告警分级模板", citations: 37, last_cited: "2026-12-07" }], zero: 3 },
+  reuse: { top: [{ doc_id: "KB-000009", title: "虚拟告警分级模板", citations: 37, last_cited: "2026-12-07" }], zero: 3,
+    cited_30d: 1284, reuse_rate: 63, top10_share: 48 },
   options: { products: [{ code: "SOC", name: "SOC 评估" }], industries: ["银行"], regions: { CN: "中国大陆" } },
 });
 vi.mock("../api.js", async (orig) => ({
@@ -30,7 +31,7 @@ vi.mock("../api.js", async (orig) => ({
     kbPanorama: async (q) => { calls.push(q); if (panoGate) await panoGate; return PANO(roles.some((r) => r !== "consultant")); },
     kbPanoramaDomain: async () => ({ key: "MON", name: "安全监测与运营", items: 25, checkpoints: 9, products: ["SOC"],
       controls: [{ id: "SOC.MET.05", name: "告警分级与研判", products: ["SOC", "IRE"], checkpoints: 3, citations: 12,
-        clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 依据: 3, 方法: 2, 实践: 1, 样例: 0, 行业参考: 0 } }] }),
+        clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 依据: 3, 方法: 2, 实践: 1, 样例: 0, 行业参考: 0 }, state: "勉强" }] }),
     kbPanoramaControl: async () => ({ id: "SOC.MET.05", name: "告警分级与研判", domain: "MON", total: 1,
       checkpoints: [{ id: "SOC.MET.05.a", objective: "分级标准已书面化" }],
       items: [{ doc_id: "KB-000001", title: "虚拟告警分级锚定", layer: "方法", level: "公司实践", version: 3, review_date: "2027-06-01", citations: 4 }] }),
@@ -132,7 +133,7 @@ test("工作项 1432 从全局搜索直达条目详情（?item=）", async () =>
 
 test("对照某日：切换后请求带 as_of；反查按条款号找到控制项", async () => {
   await render();
-  await clickText("[role=tab]", "对照某日");
+  await clickText(".u-seg button", "对照某日");
   const input = el.querySelector("input[type=date]");
   await act(async () => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -164,7 +165,7 @@ test("A187：视图、产品、行业、对照日期从地址还原（刷新/复
   expect(el.querySelector("select[aria-label='行业']").value).toBe("银行");
   await clickText("button[role=tab]", "统一本体");
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
-  await clickText("button[role=tab]", "现状");
+  await clickText(".u-seg button", "现状");
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
 });
 
@@ -260,4 +261,18 @@ test("issue 2004（60-v10 kdom）：域详情出关键数、各层结论句与�
   await render("/kb/panorama?domain=MON");
   expect(el.querySelector("[aria-label='本域关键数']").textContent).not.toContain("未补缺口");
   expect(el.querySelector("section[aria-label='本域缺口']")).toBeNull();
+});
+
+test("issue 2005：引用与复用三数（有效引用 / 复用率 / 集中度），域详情控制项状态列取后端 state", async () => {
+  await render();
+  const kv = el.querySelector("[aria-label='引用三数']").textContent;
+  expect(kv).toContain("有效引用1,284 次 / 30 天");
+  expect(kv).toContain("复用率63%");
+  expect(kv).toContain("前 10% 条目占 48% 引用");
+  act(() => root.unmount()); el.remove();
+  await render("/kb/panorama?domain=MON");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const row = [...el.querySelectorAll("tr")].find((t) => t.textContent.includes("SOC.MET.05"));
+  expect(row.querySelector(".u-chip").textContent).toBe("勉强");
+  expect(el.textContent).not.toContain("待后端补字段");
 });

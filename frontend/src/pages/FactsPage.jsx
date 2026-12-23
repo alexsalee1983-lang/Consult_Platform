@@ -1,4 +1,4 @@
-// 六期 #1180：中期汇报 › 事实 = 事实清单工作台（总成 5.3，示意 54-v4 `#n3-facts`），替换四期分析页。
+// 六期 #1180：中期材料 › 事实清单 = 事实清单工作台（总成 5.3，示意 54-v4 `#n3-facts`），替换四期分析页。
 // 差距判定的唯一输入：问卷、访谈、观察、资料 → 事实。左栏按控制域分大纲，中间事实表（F 编号、来源引用、置信、改 / 确认 / 标缺证），
 // 右栏审阅 / 依据 / 版本三页签。待你确认清零后提交“确认并开始判定”进 报告 › 判定例外（程序自动初判）；缺证不挡提交，报告写缺证说明。
 // #1186 补齐 54-v4：工作台外壳（版本、导入离线修改、导入客户批注、导出——D3 客户确认版 Excel），条件清单，
@@ -24,7 +24,7 @@ export function sourceParts(list) {
     .map((k) => ({ label: SOURCE[k] || "未注明", value: n[k], color: SOURCE_COLOR[k] || "var(--s3)", pct: Math.round((n[k] / total) * 100) }));
 }
 const CHANNEL = { prefill: "资料预填", self: "自评", onsite: "现场", discussion: "座谈", self_assess: "自评", revise: "事实清单更正" };
-const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
+export const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
 const NO_DOMAIN = "未分域";
 const SURVEY = new Set(["self", "self_assess"]), TALK = new Set(["onsite", "discussion"]);
 
@@ -33,7 +33,7 @@ export const level = (f) => (f.credibility >= 3 ? "高" : f.credibility === 2 ? 
 export const fno = (f) => `F-${String(f.id).padStart(2, "0")}`;
 const needsYou = (f) => f.fact_status === "pending" || f.fact_status === "evidence" || f.conflict;
 const domainOf = (f) => f.domain || NO_DOMAIN;
-const current = (facts) => (facts || []).filter((f) => f.kind === "closed" && f.fact_status !== "superseded" && f.fact_status !== "prefill");
+export const current = (facts) => (facts || []).filter((f) => f.kind === "closed" && f.fact_status !== "superseded" && f.fact_status !== "prefill");
 
 // 来源引用：同题的问卷 × n、访谈 × n、资料证据编号、事实清单更正
 export function sourceRefs(f, all) {
@@ -376,7 +376,7 @@ export function FactsPage({ code }) {
           : <Link className="u-btn pri" to={`${b}/n3-report?tab=judge`}>确认并开始判定</Link>}
       </div>
       <div className="row mt8">
-        <RelLink to={`${b}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
+        <RelLink to={`${b}/n3-report?tab=judge`}>中期材料 › 差距报告 › 判定例外</RelLink>
         <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（缺证来源、访谈后待确认）</RelLink>
       </div>
     </>

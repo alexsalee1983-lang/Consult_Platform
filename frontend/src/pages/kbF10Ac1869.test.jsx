@@ -67,7 +67,7 @@ test("AC-kfeed-04：没有投料、不缺时写“还没有投料”“暂时不
   await render(<KbIntake />);
   expect(el.textContent).toContain("还没有投料");
   expect(el.textContent).toContain("暂时不缺");
-  expect(el.querySelector('[aria-label="进展汇总"]')).toBeNull();
+  expect(el.querySelector('[aria-label="进展汇总"]').textContent).toContain("暂无投料份数");
   expect(el.textContent).not.toMatch(BAD);
 });
 
