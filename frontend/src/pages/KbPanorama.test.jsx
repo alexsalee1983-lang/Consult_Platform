@@ -132,7 +132,7 @@ test("工作项 1432 从全局搜索直达条目详情（?item=）", async () =>
 
 test("对照某日：切换后请求带 as_of；反查按条款号找到控制项", async () => {
   await render();
-  await clickText("[role=tab]", "对照某日");
+  await clickText(".u-seg button", "对照某日");
   const input = el.querySelector("input[type=date]");
   await act(async () => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -164,7 +164,7 @@ test("A187：视图、产品、行业、对照日期从地址还原（刷新/复
   expect(el.querySelector("select[aria-label='行业']").value).toBe("银行");
   await clickText("button[role=tab]", "统一本体");
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
-  await clickText("button[role=tab]", "现状");
+  await clickText(".u-seg button", "现状");
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
 });
 

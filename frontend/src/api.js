@@ -589,6 +589,7 @@ export const api = {
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
   auditMeta: () => request("/api/audit/meta"),
+  auditTrend: () => request("/api/audit/trend"),
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),
@@ -975,6 +976,7 @@ export const api = {
   kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
+  kbItemList: (q = {}) => request(`/api/kb/items?${new URLSearchParams(q)}`),   // 2036 知识全景条目列表（只读，后端最多 500 条）
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),

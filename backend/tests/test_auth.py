@@ -129,6 +129,7 @@ PROTECTED = [
     ("GET", "/api/audit/meta"),
     ("GET", "/api/audit/export"),
     ("GET", "/api/audit/status"),
+    ("GET", "/api/audit/trend"),                                    # 六期 #2009 近 7 天事件按类别
     ("GET", "/api/audit/heads"),
     ("GET", "/api/audit/chain-status"),
     ("GET", "/api/audit/deletions"),
@@ -477,6 +478,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings/启动会"),
+    ("POST", "/api/projects/BANK-A/client-meetings/export"),        # issue 2048 导出客户会议表
+    ("POST", "/api/projects/BANK-A/docs/export"),                   # issue 2048 导出交付件总表
     ("GET", "/api/projects/BANK-A/handovers"),
     ("POST", "/api/projects/BANK-A/handovers"),
     ("POST", "/api/projects/BANK-A/handovers/1/confirm"),

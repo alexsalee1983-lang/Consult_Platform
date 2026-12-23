@@ -699,6 +699,7 @@ MATRIX = [
     (("GET", "/api/audit/meta", None),                  (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/export", None),                (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/status", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/trend", None),                 (403, 403, 403, 200, 403)),   # 六期 #2009
     (("GET", "/api/audit/heads", None),                 (403, 403, 403, 200, 403)),
     # D37：哈希链状态只读入口给咨询业务负责人和审计员（业务负责人 200 在 test_audit_page 里测）
     (("GET", "/api/audit/chain-status", None),          (403, 403, 403, 200, 403)),
