@@ -74,6 +74,7 @@ class DocOutcome:
     route: str = ""          # auto / agent / manual / recollect（dry-run 也给）
     rejected: int = 0        # 机密级检测退回、不入库的条款数
     unchanged: int = 0
+    retired: int = 0         # #2100：条目已下线、跳过不修订的条数
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     message: str = ""
@@ -257,6 +258,8 @@ def _target(db: Session, user: User, e) -> tuple[KbVersion | None, str]:
         return db.get(KbVersion, r.version_id), ""
     if r.action == "unchanged":
         return None, "unchanged"
+    if r.action == "skipped" and r.message == importer.RETIRED_SKIP:
+        return None, "retired"
     if r.action == "skipped":
         item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
         latest = item.versions[-1] if item is not None and item.versions else None
@@ -407,6 +410,8 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
             if v is None:
                 if why == "unchanged":
                     out.unchanged += 1
+                elif why == "retired":
+                    out.retired += 1
                 else:
                     out.skipped.append(why)
                 continue
@@ -441,7 +446,8 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
                  suspended=bool(report.suspended), manual_reasons=report.manual_reasons(),
-                 agent=sum(d.agent for d in report.docs), recollect=sum(d.recollect for d in report.docs))
+                 agent=sum(d.agent for d in report.docs), recollect=sum(d.recollect for d in report.docs),
+                 retired=sum(d.retired for d in report.docs))
     return report
 
 

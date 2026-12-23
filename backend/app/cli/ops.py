@@ -149,8 +149,11 @@ def kb_sync_record(args: argparse.Namespace) -> int:
     if args.saved and not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{1,12}", args.saved):
         print("--saved 格式为 20261220T000000Z-<哈希前 12 位>", file=sys.stderr)
         return 1
+    if args.batch and not re.fullmatch(r"[0-9A-Za-z._-]{1,64}", args.batch):
+        print("--batch 只能是回传批次号（字母、数字、.-_，≤64 字）", file=sys.stderr)
+        return 1
     action, result = KB_SYNC_ACTIONS[args.state]
-    detail = {k: getattr(args, k) for k in ("stage", "ahead", "behind", "dirty", "head", "upstream", "saved")
+    detail = {k: getattr(args, k) for k in ("stage", "ahead", "behind", "dirty", "head", "upstream", "saved", "batch")
               if getattr(args, k)}
     with SessionLocal() as db:
         audit.record(db, actor="platform", action=action, result=result, **detail)

@@ -43,6 +43,10 @@ def same(v: KbVersion, e: Entry) -> bool:
         c.ref_status, c.ref_code, c.ref_replaced_by, c.ref_replaces, c.ref_amends, c.repeal_date)         and (c.effective_date is None or c.effective_date == v.effective_date)
 
 
+RETIRED_SKIP = "条目已下线，跳过"
+RETIRED_SKIP_ACTION = "kb.import_retired_skip"      # 审计只记条目编号与类别，不记原文
+
+
 def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_baseline: bool = False) -> ImportResult:
     r = ImportResult(file="", key=e.key)
     if ai_baseline:
@@ -59,6 +63,11 @@ def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_bas
         v.item.import_key = e.key
         db.commit()
         r.action = "created"
+    elif item.retired:                     # #2100：已下线条目不再修订，跳过（调用方据此计“已下线跳过”），不改条目级标签
+        r.doc_id, r.action, r.message = item.doc_id, "skipped", RETIRED_SKIP
+        audit.record(db, actor=user.username, action=RETIRED_SKIP_ACTION, result="allowed", doc_id=item.doc_id,
+                     reason="retired")
+        return r
     else:
         r.doc_id = item.doc_id
         tags_changed = list(item.tags or []) != list(e.meta.tags)

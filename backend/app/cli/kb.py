@@ -1052,6 +1052,7 @@ def kb_source_publish(args: argparse.Namespace) -> int:
     for d in r.docs:
         print(f"{d.title}：自动发布 {d.published}，转人工 {d.manual}，无变化 {d.unchanged}"
               + (f"，交 Agent 补全 {d.agent}" if d.agent else "")
+              + (f"，已下线跳过 {d.retired}" if d.retired else "")
               + (f"，退回 {d.rejected}（不入库）" if d.rejected else "") + (f"；{d.message}" if d.message else ""))
         if d.failed:
             print("  核验未通过：" + "；".join(sources.VERIFY_RULES[k] for k in d.failed))
@@ -1066,7 +1067,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
     if isinstance(getattr(args, "counts", None), dict):         # 采集回传导入（B41⑥）要入库数
         args.counts["stored"] = sum(d.published + d.manual + d.agent + d.unchanged for d in r.docs)  # 无变化的已在库里
     print(f"合计：自动发布 {sum(d.published for d in r.docs)}，交 Agent 补全 {sum(d.agent for d in r.docs)}，转人工 {sum(d.manual for d in r.docs)}；"
-          f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）")
+          f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）"
+          + (f"；已下线跳过 {n_ret} 条（条目已下线，不再修订）" if (n_ret := sum(d.retired for d in r.docs)) else ""))
     if reasons := r.manual_reasons():      # #1749：按原因计数，转人工的照旧先经依据原文程序初审
         print("转人工原因：" + "；".join(f"{sources.VERIFY_RULES[k]} {n} 份" for k, n in reasons.items()))
     if args.report:
