@@ -75,6 +75,11 @@ function RateRing({ name, rate, color, size }) {
     parts={rate == null ? [] : [{ label: name, value: v, color }, { label: "余", value: 100 - v, color: "var(--s3)" }]} />;
 }
 
+// #2040 四态 · 域 × 层：后端 cells[].layers[域] = {层: writable / weak / blocked}
+const LAYER_STATE = { writable: "可写", weak: "勉强", blocked: "不能写" };
+export const layerText = (m) => (m && Object.keys(m).length
+  ? ` · 按层：${Object.entries(m).map(([k, v]) => `${k}${LAYER_STATE[v] || v}`).join("、")}` : "");
+
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
   if (pts.length < 2) {
@@ -86,6 +91,15 @@ function Trend30({ trend }) {
       <h3 className="h2">30 天趋势</h3>
       <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
       <Spark values={pts.map((p) => p.rate)} h={48} tier="card" label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
+      {/* #2040 v10 另两条：需求已定义率、本月补齐进度（当月至该日补齐的缺口数） */}
+      {pts.some((p) => p.defined_rate != null) && <>
+        <div className="sub mt6">需求已定义率</div>
+        <Spark values={pts.map((p) => p.defined_rate ?? 0)} h={32} tier="card" label={`30 天需求已定义率 ${pts.map((p) => p.defined_rate ?? "—").join("、")}`} />
+      </>}
+      {pts.some((p) => p.fill != null) && <>
+        <div className="sub mt6">本月补齐进度{trend.fill_month != null ? ` · 本月已补齐 ${trend.fill_month} 个缺口` : ""}</div>
+        <Spark values={pts.map((p) => p.fill ?? 0)} h={32} tier="card" label={`30 天本月补齐 ${pts.map((p) => p.fill ?? 0).join("、")}`} />
+      </>}
     </div>
   );
 }
@@ -436,7 +450,7 @@ export default function KbHealthOverview({ fill = false }) {
                       <td key={x.key}>
                         <button type="button" className={`hc ${cs.cls}${why ? " hc-w" : ""}${on ? " sel" : ""}`} aria-pressed={on}
                           aria-label={`${r.product} × ${x.name} ${cs.label}`}
-                          title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}`}
+                          title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}${layerText(r.layers?.[x.key])}`}
                           onClick={() => (fullView ? navigate(gapCellPath(params, cellKey(r.product, x.key)))
                             : update("cell", cellKey(r.product, x.key)))}>
                           <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}

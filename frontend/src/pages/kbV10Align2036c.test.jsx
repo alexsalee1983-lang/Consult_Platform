@@ -86,3 +86,47 @@ test("A-35 知识运营：标题、区块、例外清单表头与按钮", async 
   for (const t of ["处理", "看包", "评估", "确认", "退回", "归档", "转派", "上一页", "下一页", "处理例外", "回滚"]) expect(b).toContain(t);
   for (const k of ["例外", "下发包异常", "投毒", "未处理", "全部"]) expect(b.some((t) => new RegExp(`^${k} \\d+$`).test(t)), b.join("|")).toBe(true);
 });
+
+test("#2040 例外清单按后端 group 分组：整批拒收归下发包异常，显示编号与 Agent 建议", async () => {
+  Object.assign(stub, {
+    kbBatchSources: () => Promise.resolve({ dirs: [], questions: [] }),
+    kbBatches: () => Promise.resolve([]),
+    kbIngestExceptions: () => Promise.resolve({ items: [
+      { id: "B-PK-9", done: false, group: "pack", agent_advice: "核对下发包与白名单后重新投料", kind: "batch_rejected", label: "整批拒收", batch: "PK-9" },
+    ] }),
+  });
+  const c = await render(<KbBatches />, "/kb/batches");
+  const b = btns(c);
+  expect(b).toContain("下发包异常 1");
+  expect(b).toContain("例外 0");
+  expect(c.textContent).toContain("B-PK-9");
+  expect(c.textContent).toContain("核对下发包与白名单后重新投料");
+});
+
+test("#2040 例外清单批量条：选中版本例外后“确认”调批量接口并重载清单，归档 / 转派仍置灰", async () => {
+  const calls = [];
+  let items = [{ id: "V7", version_id: 7, done: false, group: "exc", agent_advice: "补来源后发布", kind: "verify_failed", label: "核验失败", doc_id: "D-1", version: 1 }];
+  Object.assign(stub, {
+    kbBatchSources: () => Promise.resolve({ dirs: [], questions: [] }),
+    kbBatches: () => Promise.resolve([]),
+    kbIngestExceptions: () => Promise.resolve({ items }),
+    kbIngestBatch: (body) => { calls.push(body); items = []; return Promise.resolve({ done: ["V7"], skipped: [] }); },
+  });
+  const c = await render(<KbBatches />, "/kb/batches");
+  const btn = (t) => [...c.querySelectorAll("button")].find((x) => x.textContent === t);
+  expect(btn("确认").disabled).toBe(true);
+  await act(async () => { c.querySelector('input[aria-label="选择例外 V7"]').click(); });
+  expect(btn("确认").disabled).toBe(false);
+  expect(btn("归档").disabled).toBe(true);
+  expect(btn("转派").disabled).toBe(true);
+  await act(async () => { btn("确认").click(); });
+  expect(calls).toEqual([{ action: "confirm", ids: ["V7"] }]);
+  expect(c.textContent).toContain("已确认 1 条");
+  expect(c.textContent).not.toContain("D-1 v1");
+});
+
+test("#2040 四态 · 域 × 层：格子提示按层列出可写 / 勉强 / 不能写", async () => {
+  const { layerText } = await import("./KbHealthOverview.jsx");
+  expect(layerText({ 依据: "writable", 实践: "blocked" })).toBe(" · 按层：依据可写、实践不能写");
+  expect(layerText(undefined)).toBe("");
+});

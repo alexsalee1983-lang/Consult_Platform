@@ -148,6 +148,24 @@ class Batch:
     error: str = ""
     rollback: bool = False           # 能回滚：页面导入、已完成、本批有新建条目
     rolled_back: bool = False        # 已回滚（未撤销）
+    regression_label: str = ""       # #2040 回归评测：评测批次写本次结果，其余批次写其后第一次评测的结果或“未跑回归”
+
+
+def _eval_label(c: dict) -> str:
+    acc = c.get("accuracy_with_kb") if c.get("compare") else c.get("accuracy")
+    pct = f" · {round(float(acc) * 100)}%" if isinstance(acc, (int, float)) else ""
+    return ("达标" if c.get("passed") else "未达标") + pct
+
+
+def regression_labels(rows: list[Batch]) -> None:
+    """#2040：按创建时间给每个批次标回归评测结果（只读计数，不跑评测）。"""
+    evals = sorted((b for b in rows if b.kind == "eval" and b.status == "done"), key=lambda b: b.created_at)
+    for b in rows:
+        if b.kind == "eval":
+            b.regression_label = _eval_label(b.counts) if b.status == "done" else ""
+            continue
+        nxt = next((e for e in evals if e.created_at >= b.created_at), None)
+        b.regression_label = f"回归{_eval_label(nxt.counts)}" if nxt else "未跑回归"
 
 
 def _detail(row: AuditLog) -> dict:
