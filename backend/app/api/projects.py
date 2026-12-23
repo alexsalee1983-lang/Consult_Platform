@@ -37,7 +37,7 @@ from ..project import confirmations as conf_svc
 from ..project import consistency, docs_export
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
-from ..project import health5, member_events, practice, retention, stages
+from ..project import client_meetings, health5, member_events, pm_line, practice, retention, stages
 from ..project import quality as quality_svc
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
@@ -102,8 +102,15 @@ def projects_health(db: Session = Depends(get_db), user: User = Depends(current_
                       .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
     stages.prefetch_plan_sections(db, rows)          # A251：主计划只读 D1 正文，只取 D1 章节
     configs.prefetch(db, [p.id for p in rows])
+    today = date.today()
+    out: dict[str, dict] = {}
     with bulk.scope(db, [p.id for p in rows]):
-        return {p.code: health5.card(db, p) for p in rows}
+        for p in rows:            # #2017：另给本周全部客户会（一项目一周两场都列），复用健康卡的主计划
+            h, pl = health5.card_plan(db, p, today)
+            h["week_meetings"] = [{"date": m["date"], "name": m["name"]}
+                                  for m in pm_line.in_week(client_meetings.live(db, p, today, pl), today)]
+            out[p.code] = h
+    return out
 
 
 @router.get("/projects/{code}", response_model=ProjectDetail)

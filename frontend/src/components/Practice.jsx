@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 
 // 六期 issue 1251：练习项目（54-v4 PRACTICE，项目交付整体框架十七节第 16 项）——我的项目底部。
-// 每人一份虚拟 BANK-A 副本，预置到“中期汇报前”；8 步引导直达项目内页面；可重置；不计入组合、人日、指标。
+// 每人一份虚拟 BANK-A 副本，预置到“中期汇报前”；8 步引导直达项目内页面；可重置；不计入组合、指标。
 // 勾选进度只存在浏览器本地（不写库），重置时一并清空。
 const KEY = (code) => `practice-steps:${code}`;
 const load = (code) => { try { return JSON.parse(localStorage.getItem(KEY(code)) || "[]"); } catch { return []; } };
@@ -48,7 +48,7 @@ export default function Practice() {
     <section aria-label="练习项目" className="pnl mt14 bd-cy">
       <div className="row wrap">
         <b>{st.label}</b>
-        <span className="u-chip c-n">不计入组合、人日、指标</span>
+        <span className="u-chip c-n">不计入组合、指标</span>
         <span className="f1" />
         {st.code
           ? <>

@@ -1,8 +1,8 @@
 // 六期 A171 驾驶舱 ⑧ 交付管理（设计基线 54-v4 PMBLK54，负责人 12-08 定）：三页签摘要（计划｜商务与付款｜风险与变更），
-// 只读、不放编辑控件；“维护 →”去交付管理对应页签（计划去计划，商务和风险经变更登记）；风险页签另跳异常处理（issue 1229）。与交付管理页四页签并存。
+// 只读、不放编辑控件；计划页签只看关口预测（#2012 总成 9.2 人日全部下线：报价估算与累计人日线去掉）；“维护 →”去交付管理对应页签（计划去计划，商务和风险经变更登记）；风险页签另跳异常处理（issue 1229）。与交付管理页四页签并存。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { burnLines, COCKPIT_TABS, dayKpi, GATE_TONE, maintainSeg, payByGate, payNodes, payments } from "../delivery.js";
+import { COCKPIT_TABS, GATE_TONE, maintainSeg, payByGate, payNodes, payments } from "../delivery.js";
 import { Forecast } from "./PmLine.jsx";
 import { mmdd, nodeDates } from "../cockpit/home.js";
 import { Loading, LoadFail, useFails } from "./common.jsx";
@@ -50,8 +50,6 @@ export default function DeliveryBrief({ code, depth }) {
   const nodes = payNodes(pay);
   const byGate = payByGate(gates);
   const amount = intake?.card?.fields?.amount?.value;
-  const kpi = dayKpi(intake?.quote, chg);
-  const burn = burnLines(pm?.plan, kpi);
   return (
     <section className="pnl pad" aria-label="交付管理摘要">
       <div className="sb"><span className="row"><h3 className="h2">交付管理</h3><span className="u-chip c-n">只读</span></span>
@@ -68,16 +66,9 @@ export default function DeliveryBrief({ code, depth }) {
           {tab === "plan" && (
             <>
               {byGate && <GateTable rows={byGate.rows} dates={nodeDates(pm.plan, depth)} />}
-              {kpi && (
-                <div className="row g12">
-                  <span><span className="kpi">{kpi.est}</span><span className="sub"> 人日（报价估算）</span></span>
-                  <span className="sub">变更已生效 {kpi.eff >= 0 ? "+" : ""}{kpi.eff} · 待定 {kpi.pend >= 0 ? "+" : ""}{kpi.pend} · 预测 {kpi.predicted}
-                    {kpi.over > 0 ? `（超 ${kpi.over}）` : ""}</span>
-                </div>
-              )}
               <div className="sub">第 {pm.plan.week} 周 · {pm.plan.phase}阶段 · 预计结束 {fin.predicted || "未排期"}
                 {fin.planned && fin.predicted && fin.predicted > fin.planned ? `（计划 ${fin.planned}，顺延）` : ""}</div>
-              {burn ? <Burn b={burn} kpi={kpi} /> : <Forecast plan={pm.plan} />}
+              <Forecast plan={pm.plan} />
               <div className="row mt6"><span className="f1" /><RelLink to={`${base}/plan`}>看计划</RelLink></div>
             </>
           )}
@@ -121,36 +112,5 @@ export default function DeliveryBrief({ code, depth }) {
         </div>
       )}
     </section>
-  );
-}
-
-// 累计人日线（54-v4 BURN）：计划虚线 0→估算、估算参考线、今天、预测虚线（超出用 crim）。实际（已确认）线待 #1229 人日后端。
-const BW = 520, BH = 170, PADL = 34, PADB = 22;
-function Burn({ b, kpi }) {
-  const ymax = Math.max(kpi.est, kpi.predicted) * 1.15 || 1;
-  const x = (w) => PADL + (w / b.weeks) * (BW - PADL - 8);
-  const y = (v) => BH - PADB - (v / ymax) * (BH - PADB - 8);
-  const ln = (pts) => pts.map(([w, v]) => `${x(w)},${y(v)}`).join(" ");
-  const tone = kpi.over > 0 ? "var(--crim)" : "var(--cyan)";
-  const step = Math.max(1, Math.ceil(b.weeks / 10));
-  return (
-    <figure className="m0" aria-label="累计人日">
-      <svg viewBox={`0 0 ${BW} ${BH}`} width="100%" role="img">
-        <line x1={PADL} x2={BW - 8} y1={BH - PADB} y2={BH - PADB} stroke="var(--ln2)" />
-        {Array.from({ length: b.weeks + 1 }, (_, w) => w).filter((w) => w > 0 && w % step === 0).map((w) => (
-          <text key={w} x={x(w)} y={BH - 6} fill="var(--tx3)" fontSize="10" textAnchor="middle">W{w}</text>))}
-        <line x1={PADL} x2={BW - 8} y1={y(kpi.est)} y2={y(kpi.est)} stroke="var(--tx3)" strokeDasharray="2 4" />
-        <text x={PADL - 4} y={y(kpi.est) + 3} fill="var(--tx3)" fontSize="10" textAnchor="end">{kpi.est}</text>
-        <line x1={x(b.today)} x2={x(b.today)} y1={8} y2={BH - PADB} stroke="var(--tx2)" strokeDasharray="3 3" />
-        <text x={x(b.today)} y={12} fill="var(--tx2)" fontSize="10" textAnchor="middle">今天</text>
-        <polyline points={ln(b.plan)} fill="none" stroke="var(--tx3)" strokeDasharray="5 4" strokeWidth="1.5" />
-        <polyline points={ln(b.forecast)} fill="none" stroke={tone} strokeDasharray="5 4" strokeWidth="2" />
-        <circle cx={x(b.weeks)} cy={y(kpi.predicted)} r={3.5} fill={tone}><title>{`预测 ${kpi.predicted} 人日`}</title></circle>
-      </svg>
-      <figcaption className="row sub wrap g12">
-        <span>灰虚线 计划</span><span className="tx-c" style={{ "--c": tone }}>预测 {kpi.predicted}</span><span>点线 估算 {kpi.est} 人日</span>
-        <span>实际（已确认）人日待按人记录后补线</span>
-      </figcaption>
-    </figure>
   );
 }

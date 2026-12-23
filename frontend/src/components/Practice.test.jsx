@@ -26,12 +26,12 @@ const PAGES = ["", "n2-prep", "n2-run", "n2-run?tab=collect", "n3-report", "exc"
 const STATE = (code) => ({ code, label: "练习项目 · BANK-A（虚拟客户副本）", preset: "中期汇报前",
   steps: NAMES.map((name, i) => ({ n: i + 1, name, page: PAGES[i] })) });
 
-test("自检：标题、不计入组合人日指标、重置与进入练习、8 步引导直达项目页", async () => {
+test("自检：标题、不计入组合与指标、重置与进入练习、8 步引导直达项目页", async () => {
   stub.practice = () => Promise.resolve(STATE("PRACTICE-7"));
   const n = await render();
   const box = n.querySelector('[aria-label="练习项目"]');
   expect(box.textContent).toContain("练习项目 · BANK-A（虚拟客户副本）");
-  expect(box.textContent).toContain("不计入组合、人日、指标");
+  expect(box.textContent).toContain("不计入组合、指标");
   expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toContain("重置");
   const enter = [...box.querySelectorAll("a")].find((a) => a.textContent === "进入练习");
   expect(enter.getAttribute("href")).toBe("/project/PRACTICE-7");
