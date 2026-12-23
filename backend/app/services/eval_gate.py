@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import SessionLocal, utcnow
+from ..core.db import SessionLocal, aware, utcnow
 from ..models import AuditLog, Job, User
 from . import config_registry, jobs
 
@@ -128,8 +128,9 @@ def _extend_lease(job_id: int | None) -> None:
         return
     with SessionLocal() as s:
         job = s.get(Job, job_id)
-        if job is not None and job.status == jobs.RUNNING:
-            job.locked_until = utcnow() + timedelta(seconds=LEASE_SECONDS)
+        if job is not None and job.status == jobs.RUNNING:   # #2110：只往后延，不把长任务道的租期缩短成 LEASE_SECONDS
+            new = utcnow() + timedelta(seconds=LEASE_SECONDS)
+            job.locked_until = max(aware(job.locked_until), new) if job.locked_until else new
             s.commit()
 
 
@@ -254,6 +255,7 @@ def measure(db: Session, user: User, job_id: int | None = None) -> Metrics:
     else:
         if late():
             raise Paused(done(), total)
+        _extend_lease(job_id)
         questions = evaluate.load_questions(kb_questions_path())
         kb = evaluate.run(db, user, questions)
         kb_accuracy = kb.accuracy

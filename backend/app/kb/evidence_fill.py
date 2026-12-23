@@ -12,7 +12,9 @@
   审核意见里写 Agent 做了什么、卡在哪一步（findings.evidence_fill）。
 - 来源网址：补完仍没有白名单网址的，记 findings.evidence_fill.source_url="missing"，例外清单单列“补依据后缺白名单来源网址”。
 - 积压回扫（backlog / backfill，CLI kb-evidence-fill-backfill）：在审、已有 Agent 审核记录、还没补过的版本，按上面口径各排一个
-  kb.evidence_fill；--dry-run 按原因计数。
+  kb.evidence_fill；已有排队中或执行中的同版本任务的不再排（#2110，单列“已在队列”）；--dry-run 按原因计数。
+- 吞吐（#2110）：kb.evidence_fill 默认走批量道（JOB_BULK_KINDS），worker 按 JOB_BULK_WORKERS 开几个线程并发领取，
+  不占日常道；重复排队用 CLI jobs-dedup 清理。
 - 审计 kb.evidence_fill / kb.evidence_fill_backfill 只记编号、版本、要补的键、计数、卡住的步骤，不记原文和标题。
 """
 from __future__ import annotations
@@ -302,7 +304,7 @@ def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
 SKIP_REASONS = {"expert": "专家类（GLD / TPL / POL）由知识专家拍板", "no_review": "没有 Agent 审核记录（先跑 kb-review-backfill）",
                 "done": "已补过", "approved": "Agent 已判通过", "rules": "程序规则未过且补依据补不上（机密级、资质用语）",
                 "verdict": "收录判定为不收或合并为印证", "agent": "Agent 当时没给出结论", "other": "存疑原因不是依据或类型问题",
-                "not_eligible": "不在第二级自动发布范围"}
+                "not_eligible": "不在第二级自动发布范围", "queued": "已在队列（排队中或执行中，#2110 不重复排）"}
 
 
 @dataclass
@@ -332,12 +334,16 @@ def _reason(v: KbVersion, findings: dict) -> str:
 def backlog(db: Session) -> Backfill:
     """只读：在审的非 SRC 版本里，有 Agent 审核记录（flag）、还没补过、按 needs 口径要补的进 queue，依据类优先（basis_first）。"""
     out, priority = Backfill(), {}
+    active = jobs.active_values(db, JOB, "version_id")          # #2110：已排队、执行中的版本还没写 findings，不重复排
     rows = db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
                       .where(KbVersion.status == "in_review", KbItem.doc_type != "SRC", KbItem.retired.is_(False))
                       .order_by(KbVersion.id))
     for v in rows:
         if v.item.doc_type in EXPERT_TYPES:
             out.skip("expert")
+            continue
+        if v.id in active:
+            out.skip("queued")
             continue
         r = _agent_review(v)
         findings = r.findings or {} if r is not None else {}

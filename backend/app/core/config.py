@@ -154,6 +154,10 @@ class Settings(BaseSettings):
     # 长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试、不续租）。
     job_long_kinds: str = "eval_gate.run,kb.batch_eval,kb.trial_calibration"
     job_long_timeout_seconds: int = 7200
+    # #2110 批量道：这些批量回扫种类（单条几分钟模型调用）由 worker 另开 JOB_BULK_WORKERS 个线程并发领取，不堵日常道；
+    # 并发数按私有化模型可用并发调（同时受 LLM_MAX_CONCURRENCY 限制），0 = 不开批量道、仍走日常道。
+    job_bulk_kinds: str = "kb.evidence_fill"
+    job_bulk_workers: int = 3
     # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
     kb_collector_screen: bool = True

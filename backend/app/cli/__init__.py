@@ -71,6 +71,7 @@ from .ops import (  # noqa: F401
     product_check,
     product_new,
     jobs_status,
+    jobs_dedup,
     selfcheck,
     kb_split,
     kb_reembed,
@@ -202,6 +203,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="汇总维度，逗号分隔：username / project_code / model")
     us.set_defaults(func=usage_report)
     sub.add_parser("jobs", help="后台任务状态").set_defaults(func=jobs_status)
+    jd = sub.add_parser("jobs-dedup", help="#2110：重复排队清理，每个对象只留一条排队中的任务，其余取消并审计（只改任务状态）")
+    jd.add_argument("--kind", default="kb.evidence_fill", help="任务种类")
+    jd.add_argument("--key", default="version_id", help="payload 里标识对象的键")
+    jd.add_argument("--dry-run", action="store_true", help="只打印计数，不改动")
+    jd.set_defaults(func=jobs_dedup)
     sub.add_parser("catalog-check", help="校验服务产品、模块与行业包配置（products/、modules/、industries/）").set_defaults(func=catalog_check)
     pc = sub.add_parser("product-check", help="产品就绪自检：逐项列出还缺什么（不带代号查全部；必需项不过退出码 1）")
     pc.add_argument("code", nargs="?", default="")

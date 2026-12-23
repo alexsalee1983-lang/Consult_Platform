@@ -441,6 +441,7 @@ def kb_evidence_fill_backfill(args: argparse.Namespace) -> int:
           + ("、".join(f"{evidence_fill.NEED_LABELS[k]} {n}" for k, n in sorted(r.needs.items())) or "无"))
     print("不适用（条）：" + ("、".join(f"{evidence_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
                           or "无"))
+    print(f"已在队列（排队中或执行中，不重复排）：{r.reasons.get('queued', 0)} 条")
     if paused:
         print(f"自动发布暂停：{paused}，补全通过的也转人工")
     print("dry-run：未排队" if args.dry_run else f"已排队 {len(r.queue)} 条")

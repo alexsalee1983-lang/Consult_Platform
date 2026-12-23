@@ -253,6 +253,28 @@ def test_backfill_dry_run_limit_and_job(lib, models, monkeypatch):  # noqa: F811
         assert v.id not in evidence_fill.backlog(db).queue
 
 
+def test_backfill_twice_does_not_requeue(lib, models, monkeypatch):  # noqa: F811
+    """#2110：已排队、执行中的版本还没写 findings，重跑回扫不再排；dry-run 单列“已在队列”。"""
+    (author, _expert, _admin), law = lib
+    with SessionLocal() as db:
+        _clause(db, law)
+        models(NO_BASIS, NO_BASIS)
+        monkeypatch.setattr(evidence_fill, "needs", lambda *a: [])
+        v = _new(db, db.merge(author), law)
+        assert agent_review.run(db, v).status == "manual"
+        monkeypatch.setattr(evidence_fill, "needs", lambda *a: ["evidence"])
+
+        def count() -> int:
+            return sum(1 for j in db.scalars(select(Job).where(Job.kind == "kb.evidence_fill", Job.status == "queued"))
+                       if json.loads(j.payload).get("version_id") == v.id)
+
+        assert v.id in evidence_fill.backfill(db, "cli").queue and count() == 1
+        r = evidence_fill.backfill(db, "cli")
+        assert v.id not in r.queue and count() == 1 and r.reasons.get("queued", 0) >= 1
+        dry = evidence_fill.backfill(db, "cli", dry_run=True)
+        assert v.id not in dry.queue and dry.reasons.get("queued", 0) >= 1
+
+
 def test_source_url_missing_listed_in_exceptions(lib, models):  # noqa: F811
     """示范法原件没有登记白名单网址：补依据后仍缺，例外清单单列。"""
     (author, _expert, _admin), law = lib

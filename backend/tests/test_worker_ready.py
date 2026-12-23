@@ -52,6 +52,7 @@ def test_startup_defers_scan_jobs_until_grace(monkeypatch) -> None:
     monkeypatch.setattr(worker.metrics, "start_server", lambda port: None)
     monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid, lane=None: calls.append(f"run_once:{lane}"))
     monkeypatch.setattr(worker, "start_long_lane", lambda wid: _Ev())   # #1927 长任务道线程另测（test_job_lanes）
+    monkeypatch.setattr(worker, "start_bulk_lanes", lambda wid: [])   # #2110 批量道线程另测（test_jobs_2110）
     monkeypatch.setattr(worker, "start_heartbeat", lambda r, wid, interval=0: _Ev())
     monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 120)
 
@@ -82,6 +83,7 @@ def test_ingest_scan_runs_every_interval(monkeypatch) -> None:
     monkeypatch.setattr(worker.metrics, "start_server", lambda port: None)
     monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid, lane=None: "done")
     monkeypatch.setattr(worker, "start_long_lane", lambda wid: _Ev())
+    monkeypatch.setattr(worker, "start_bulk_lanes", lambda wid: [])   # #2110 批量道线程另测（test_jobs_2110）
     monkeypatch.setattr(worker, "start_heartbeat", lambda r, wid, interval=0: _Ev())
     monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 0)
     monkeypatch.setattr(worker.get_settings(), "kb_ingest_scan_seconds", 900)
