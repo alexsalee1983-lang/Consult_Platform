@@ -324,3 +324,40 @@ def test_candidates_prefer_cited_document(lib, monkeypatch):  # noqa: F811
         monkeypatch.setattr(search, "search", fake)
         out = evidence_fill.candidates(db, v)
         assert [c["doc_id"] for c in out] == [src.doc_id] and seen[0][1] == (law,)
+
+
+def test_job_records_outcome_and_stats_flag_idle(lib, models, monkeypatch, capsys):  # noqa: F811
+    """#2110（#1722 P 补充）：每条 kb.evidence_fill 做完记去向（published / sampled / paused / manual / stuck / skipped），
+    kb-evidence-fill-stats 按去向计数；做完了却一条没发布（全部暂停、转人工或空跑）判空转，返回 1。"""
+    import argparse
+
+    from app.cli import kb as cli_kb
+
+    (author, _expert, _admin), law = lib
+    monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", False)
+    with SessionLocal() as db:
+        src = _clause(db, law)
+        models(NO_BASIS, NO_BASIS)
+        monkeypatch.setattr(evidence_fill, "needs", lambda *a: [])
+        v = _new(db, db.merge(author), law)
+        assert agent_review.run(db, v).status == "manual"
+        monkeypatch.undo()
+        for k, val in {"kb_agent_auto_publish": False, "llm_max_retries": 0,
+                       "llm_model_catalog": CATALOG, "llm_base_url": "http://model.internal/v1"}.items():
+            monkeypatch.setattr(get_settings(), k, val)
+        models(_fill(src.doc_id), FULL, FULL)
+        before = evidence_fill.stats(db, hours=24)
+        jobs._handlers["kb.evidence_fill"]({"version_id": v.id}, None)
+        jobs._handlers["kb.evidence_fill"]({"version_id": v.id}, None)      # 第二遍：已补过，空跑
+        log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.evidence_fill_done")
+                         .order_by(AuditLog.id.desc()).limit(2)).all()
+        assert [json.loads(x.detail)["outcome"] for x in log] == ["skipped", "paused"]
+        assert all(v.title not in x.detail for x in log)                   # 不记原文
+        after = evidence_fill.stats(db, hours=24)
+        delta = {k: after[k] - before.get(k, 0) for k in after}
+        assert delta["paused"] == 1 and delta["skipped"] == 1 and delta["published"] == delta["sampled"] == 0
+        assert evidence_fill.idle(delta) and not evidence_fill.idle({**delta, "published": 1})
+        monkeypatch.setattr(evidence_fill, "stats", lambda db, hours=24: delta)
+    assert cli_kb.kb_evidence_fill_stats(argparse.Namespace(hours=24)) == 1
+    out = capsys.readouterr().out
+    assert "空转" in out and "暂停" in out

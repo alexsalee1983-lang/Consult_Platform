@@ -429,6 +429,23 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_evidence_fill_stats(args: argparse.Namespace) -> int:
+    """#2110：近 N 小时 kb.evidence_fill 做完的去向计数；做完了却一条没发布判空转，返回 1 供看门狗告警。"""
+    from ..kb import evidence_fill, source_fill
+
+    with SessionLocal() as db:
+        s = evidence_fill.stats(db, hours=args.hours)
+        paused = source_fill.available(db)
+    print(f"近 {args.hours} 小时补依据做完 {sum(s.values())} 条：" + "、".join(
+        f"{evidence_fill.OUTCOMES.get(k, k)} {n}" for k, n in s.items() if n))
+    if paused:
+        print(f"自动发布暂停：{paused}")
+    if evidence_fill.idle(s):
+        print("告警：空转——做完的条目一条没发布（暂停、转人工或空跑），先查自动发布暂停原因")
+        return 1
+    return 0
+
+
 def kb_evidence_fill_backfill(args: argparse.Namespace) -> int:
     """issue 2055 非 SRC 在审回扫：已有 Agent 审核意见、依据为空或用途 / 输入 / 步骤没答的条目各排一个 kb.evidence_fill；
     --dry-run 按原因打印计数。"""
