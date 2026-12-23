@@ -160,8 +160,9 @@ def check(db: Session, v: KbVersion) -> str:
         model, family = out.model, out.family
         if out.demo:
             verdict, note = "unsure", "未接入模型（演示模式）"
-        elif out.degraded or not out.family or not v.model_family or out.family == v.model_family:
-            # #2055：起草或抽检模型家族缺失也拿不准，不当成独立复核
+        elif (out.degraded or not out.family or (v.model and not v.model_family)
+              or (v.model_family and out.family == v.model_family)):
+            # #2055：抽检家族缺失、或模型起草却没记家族，都拿不准，不当成独立复核（程序切分的依据原文无起草模型，不受影响）
             verdict, note = "unsure", "抽检模型与起草模型同家族或家族缺失，独立性不足，转人工抽检"
             findings = {"model_family": out.family, "degraded": True}
         else:
