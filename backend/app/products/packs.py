@@ -80,7 +80,8 @@ def _pack_out(data: dict[str, Any]) -> dict[str, Any]:
             "current": _version_out(cur) if cur else None,
             "versions": [_version_out(v) for v in data.get("versions") or []],
             "files": [{"key": str(f["key"]), "title": str(f.get("title", "")), "level": str(f.get("level", "")),
-                       "kind": str(f.get("kind", "")), "kind_name": KIND_NAMES.get(str(f.get("kind", "")), "")}
+                       "kind": str(f.get("kind", "")), "kind_name": KIND_NAMES.get(str(f.get("kind", "")), ""),
+                       "source": str(f.get("source", "")), "purpose": str(f.get("purpose", ""))}   # #2040 样例来源、用途（可选）
                       for f in data.get("files") or []]}
 
 

@@ -75,6 +75,11 @@ function RateRing({ name, rate, color, size }) {
     parts={rate == null ? [] : [{ label: name, value: v, color }, { label: "余", value: 100 - v, color: "var(--s3)" }]} />;
 }
 
+// #2040 四态 · 域 × 层：格子详情 /api/kb/health/cell 的 layers = {层: writable / weak / blocked}（不进总览首屏，G12 字节预算）
+const LAYER_STATE = { writable: "可写", weak: "勉强", blocked: "不能写" };
+export const layerText = (m) => (m && Object.keys(m).length
+  ? `按层：${Object.entries(m).map(([k, v]) => `${k}${LAYER_STATE[v] || v}`).join("、")}` : "");
+
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
   if (pts.length < 2) {
@@ -86,6 +91,15 @@ function Trend30({ trend }) {
       <h3 className="h2">30 天趋势</h3>
       <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
       <Spark values={pts.map((p) => p.rate)} h={48} tier="card" label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
+      {/* #2040 v10 另两条：需求已定义率、本月补齐进度（当月至该日补齐的缺口数） */}
+      {pts.some((p) => p.defined_rate != null) && <>
+        <div className="sub mt6">需求已定义率</div>
+        <Spark values={pts.map((p) => p.defined_rate ?? 0)} h={32} tier="card" label={`30 天需求已定义率 ${pts.map((p) => p.defined_rate ?? "—").join("、")}`} />
+      </>}
+      {pts.some((p) => p.fill != null) && <>
+        <div className="sub mt6">本月补齐进度{trend.fill_month != null ? ` · 本月已补齐 ${trend.fill_month} 个缺口` : ""}</div>
+        <Spark values={pts.map((p) => p.fill ?? 0)} h={32} tier="card" label={`30 天本月补齐 ${pts.map((p) => p.fill ?? 0).join("、")}`} />
+      </>}
     </div>
   );
 }
@@ -130,6 +144,7 @@ function CellBrief({ title, c, onClose }) {
     <Drawer title={title} onClose={onClose}>
       <div><span className={`legend ${st.cls}`}>{st.label}</span> <span className="sub">（{c.scope}）</span></div>
       <div className="sub">受影响章节：{c.chapters?.length ? c.chapters.join("、") : "无"}</div>
+      {layerText(c.layers) && <div className="sub">{layerText(c.layers)}</div>}
     </Drawer>
   );
 }
@@ -159,6 +174,7 @@ function CellDrawer({ title, c, onClose, fill }) {
         <div key={o.scope} className="sub">{o.scope}：{(CELL_STATES[o.state] || CELL_STATES.undefined).label}{o.note ? `（${o.note}）` : ""}</div>
       ))}
       {c.note && <div className="sub">{c.note}</div>}
+      {layerText(c.layers) && <div className="sub">{layerText(c.layers)}</div>}
       {todo.length > 0 && (
         <section aria-label="要人做的">
           <div className="cap">要人做的（{todo.length} 件，约 {mins} 分钟）</div>

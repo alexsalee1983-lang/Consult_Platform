@@ -107,6 +107,7 @@ def test_tabs_layers_and_samples():
     assert "产品基线" in layers and "公司格式骨架" in layers and any(x.startswith("行业包 · ") for x in layers)
     assert [d["code"] for d in tabs["outputs"]] == [d.code for d in config.catalog().products["SOC"].deliverables]
     assert body["samples"] and all("示例" in s["title"] for s in body["samples"])
+    assert all(s["source"].startswith("产品模板包") and s["purpose"] for s in body["samples"])   # #2040 来源、用途
 
 
 def test_unknown_product_404():

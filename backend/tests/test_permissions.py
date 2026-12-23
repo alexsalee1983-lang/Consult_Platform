@@ -813,6 +813,7 @@ MATRIX = [
     (("GET", "/api/kb/ingest/exceptions", None),        (403, 403, 403, 403, 403)),   # 例外清单（#1222），同上
     (("POST", "/api/kb/ingest/exceptions/retry", {"batch": "G-x"}), (403, 403, 403, 403, 403)),   # #1860 重新提交，只限知识管理员
     (("POST", "/api/kb/ingest/exceptions/1/resolve", {"decision": "release"}), (403, 403, 403, 403, 403)),   # AC-kact-16 逐条处理，只限知识管理员
+    (("POST", "/api/kb/ingest/exceptions/batch", {"action": "confirm", "ids": ["V1"]}), (403, 403, 403, 403, 403)),   # #2040 批量确认 / 退回，只限知识管理员
     (("GET", "/api/kb/batches", None),                  (403, 403, 403, 403, 403)),   # 知识批次（三期 B18），只限知识管理员
     (("GET", "/api/kb/batches/sources", None),          (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches", {"kind": "import", "path": "x"}), (403, 403, 403, 403, 403)),
