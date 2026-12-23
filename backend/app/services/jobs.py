@@ -53,6 +53,7 @@ OUTAGE_STEPS = (60, 120, 240, 480, 960)           # 秒：1、2、4、8、16 分
 OUTAGE_EVERY = 1800                              # 之后每 30 分钟
 OUTAGE_MAX = 24 * 3600
 LANE_LONG, LANE_SHORT, LANE_BULK = "long", "short", "bulk"   # #1927 任务道；#2110 批量道
+LANE_FILL = "fill"                                # #2106 知识补全道：JOB_FILL_KINDS 由 JOB_FILL_WORKERS 个线程并行领取
 LEASE_EXPIRED = "LeaseExpired: 租期已过仍未完成且已用满重试次数，不再重领"
 CANCELLED = "Cancelled: 重复排队，已取消"
 LONG_LEASE_MARGIN = 300                           # 长任务租期比时限多出的秒数（时限到了由本 worker 自己判失败）
@@ -158,6 +159,21 @@ def long_kinds() -> set[str]:
     return {k.strip() for k in get_settings().job_long_kinds.split(",") if k.strip()}
 
 
+def fill_workers() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_fill_workers), 0)
+
+
+def fill_kinds() -> set[str]:
+    """#2106：走知识补全道的种类；JOB_FILL_WORKERS=0 时为空（回到日常道），长任务道的种类不重复归入。"""
+    from ..core.config import get_settings
+
+    if not fill_workers():
+        return set()
+    return {k.strip() for k in get_settings().job_fill_kinds.split(",") if k.strip()} - long_kinds()
+
+
 def long_timeout() -> int:
     from ..core.config import get_settings
 
@@ -240,7 +256,7 @@ def dedup_queued(db: Session, kind: str, key: str, *, actor: str, dry_run: bool 
 def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
           kinds: Sequence[str] | None = None, lane: str | None = None) -> Job | None:
     """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类；
-    lane=LANE_LONG 只领长任务（租期按时限放长），LANE_BULK 只领批量道种类，LANE_SHORT 只领其余种类，None 不分道。
+    lane=LANE_LONG 只领长任务（租期按时限放长），LANE_FILL 只领知识补全道种类（#2106），LANE_BULK 只领批量道种类，LANE_SHORT 只领其余种类，None 不分道。
     租期已过且已用满重试次数的 running 任务先判失败（reap_expired，#2110），不再重领。"""
     reap_expired(db, kinds)
     now = utcnow()
@@ -257,12 +273,17 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
                 return None
             q = q.where(Job.kind.in_(longs))
             lease_seconds = max(lease_seconds, long_timeout() + LONG_LEASE_MARGIN)
+        elif lane == LANE_FILL:
+            fills = sorted(fill_kinds())
+            if not fills:
+                return None
+            q = q.where(Job.kind.in_(fills))
         elif lane == LANE_BULK:
             bulk = sorted(bulk_kinds())
             if not bulk:
                 return None
             q = q.where(Job.kind.in_(bulk))
-        elif other := sorted(set(longs) | bulk_kinds()):
+        elif other := sorted(set(longs) | bulk_kinds() | fill_kinds()):
             q = q.where(Job.kind.not_in(other))
     postgres = db.get_bind().dialect.name == "postgresql"
     if postgres:

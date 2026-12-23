@@ -154,6 +154,11 @@ class Settings(BaseSettings):
     # 长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试、不续租）。
     job_long_kinds: str = "eval_gate.run,kb.batch_eval,kb.trial_calibration"
     job_long_timeout_seconds: int = 7200
+    # #2106 知识补全道：这些种类（Agent 从原件补全 SRC 元数据）由 worker 另起 JOB_FILL_WORKERS 个线程并行领取，
+    # 不占日常道；单线程约 20 份/小时，默认 10 个约 200 份/小时、24 小时可消化 4419 条在审 SRC；同时在途的模型调用仍受
+    # LLM_MAX_CONCURRENCY 约束（知识后台优先级最低），自动发布照常受抽检与暂停约束。设 0 回到日常道串行。
+    job_fill_kinds: str = "kb.source_fill"
+    job_fill_workers: int = 10
     # #2110 批量道：这些批量回扫种类（单条几分钟模型调用）由 worker 另开 JOB_BULK_WORKERS 个线程并发领取，不堵日常道；
     # 并发数按私有化模型可用并发调（同时受 LLM_MAX_CONCURRENCY 限制），0 = 不开批量道、仍走日常道。
     job_bulk_kinds: str = "kb.evidence_fill"

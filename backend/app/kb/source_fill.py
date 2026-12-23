@@ -19,6 +19,8 @@ from __future__ import annotations
 import csv
 import dataclasses
 import hashlib
+import json
+import logging
 import re
 import secrets
 import unicodedata
@@ -31,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..models import KbItem, KbReview, KbVersion
+from ..models import Job, KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
 from . import autopublish, candidate, doc_code, parse, sources
 from . import review as rv
@@ -40,8 +42,12 @@ AGENT = "kb-reviewer"
 REVIEWER = f"agent:{AGENT}"
 ROLE = "agent_fill"
 JOB = "kb.source_fill"
+BACKFILL_JOB = "kb.source_fill_backfill"         # #2106：回扫在 worker 后台跑，CLI 只排队
+DB_CHUNK = 20                                    # #2106：库内回扫每个后台任务核几份原件，排完续排下一段
+log = logging.getLogger(__name__)
 FILLABLE = ("code", "timely", "ocr_confidence")
-STUCK = {"agent": "Agent 不可用或拿不准", "code": "文号或标准号原文里找不到", "timely": "施行日期或现行状态核不过",
+STUCK = {"agent": "Agent 不可用或拿不准", "no_file": "原件在 worker 里不存在（路径映射不一致）",
+         "no_target": "切出的条目对不上在审版本", "code": "文号或标准号原文里找不到", "timely": "施行日期或现行状态核不过",
          "ocr_confidence": "文字识别件 Agent 也读不清", "confidential": "原件含机密级内容，未发送给模型",
          "boundary": "条款含测评 / 认证结论用语", "verify": "补全后程序复核仍未通过", "changed": "原件与待审版本不一致",
          "paused": "Agent 已补全，因自动发布暂停转人工"}
@@ -297,6 +303,17 @@ def _versions(db: Session, entries: list[sources.Entry]) -> list[tuple[sources.E
     return out
 
 
+def _skip(db: Session, d: sources.Doc, path: Path, failed: list[str], counts: dict, reason: str) -> dict:
+    """#2106：原件在 worker 里不存在（no_file）、切出的条目对不上在审版本（no_target）也记一条审计，只记哈希不记原文。"""
+    counts["skipped"], counts["reason"] = 1, reason
+    log.warning("kb.source_fill 跳过：%s", reason)
+    audit.record(db, actor=REVIEWER, action="kb.source_fill", result="allowed",
+                 title_hash=hashlib.sha256(d.title.encode()).hexdigest()[:16],
+                 path_hash=hashlib.sha256(str(path).encode()).hexdigest()[:16], rules=failed, filled=[],
+                 stuck=[reason], model="", published=0, manual=0, sampled=0, skipped=1)
+    return counts
+
+
 def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: list[int] | None = None) -> dict:
     """一份原件的 Agent 补全与程序复核；返回计数（published / manual / sampled / skipped）。
     ids / sample_ids：入库流水线（batch）同步调用时收集本份发布、抽中的版本，随本批一起评测、退化整批撤回、评测过了再排抽检。"""
@@ -304,14 +321,12 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     counts = {"published": 0, "manual": 0, "sampled": 0, "skipped": 0}
     path = Path(payload["path"])
     if not path.is_file():
-        counts["skipped"] = 1
-        return counts
+        return _skip(db, d, path, failed, counts, "no_file")
     data = path.read_bytes()
     entries, _, _ = sources.split_doc(d, data)
     targets = _versions(db, entries)
     if not targets:
-        counts["skipped"] = 1
-        return counts
+        return _skip(db, d, path, failed, counts, "no_target")
     text = _text(d, data)
     done: list[str] = []
     filled: dict[str, str] = {}
@@ -423,7 +438,8 @@ SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原
                 "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全）",
                 "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
                 "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
-                "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出"}
+                "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出",
+                "error": "解析或核对出错（错误类型见 worker 日志）", "queued": "已在补全队列里（排过还没跑完）"}
 
 
 @dataclasses.dataclass
@@ -432,6 +448,7 @@ class Backfill:
     done: int = 0                                  # 已有补全记录的在审版本条数
     reasons: dict[str, int] = dataclasses.field(default_factory=dict)   # 不交 Agent 的份数，按原因
     left: dict[str, int] = dataclasses.field(default_factory=dict)      # 库内回扫（#2059）：不交 Agent 的在审条数，按原因
+    cursor: str = ""                               # #2106 库内分段回扫：还有下一段时是本段最后一份的名称
 
     def skip(self, key: str, n: int = 1) -> None:
         self.reasons[key] = self.reasons.get(key, 0) + n
@@ -499,15 +516,49 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
         out.skip(_reason(d, failed))
 
 
-def src_backlog(db: Session, manifest: Path, src_dir: Path, retry_code: bool = False) -> Backfill:
+def _judge_safe(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool = False) -> None:
+    """#2106：一份原件解析或核对抛了意外异常（pdfminer 等）记“出错”，回扫照常往下走；日志只记错误类型。"""
+    try:
+        _judge(db, out, d, f, retry_code)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        log.warning("SRC 积压回扫核对一份原件出错：%s", type(e).__name__)
+        out.skip("error")
+
+
+def src_backlog(db: Session, manifest: Path, src_dir: Path, retry_code: bool = False,
+                limit: int | None = None) -> Backfill:
     """只读：清单里每份原件按 kb-source-publish 同一口径核一遍（_judge），
     在审版本里有没有 agent_fill 记录的、核验没过的规则全在 FILLABLE（且清单写现行）的才进 queue。
-    retry_code：只有旧文号卡点记录（_stale_code）的版本也算没补过。"""
+    retry_code：只有旧文号卡点记录（_stale_code）的版本也算没补过。
+    #2106：先按库里在审 SRC 的依据文件名预筛，没有待补全在审版本的原件不解析（免得整份文字识别），
+    limit：排够这么多份就停止往下核（--limit 前置到扫描）。"""
     out = Backfill()
     docs, _ = sources.read_manifest(manifest.read_bytes())
+    pending, filled = _title_counts(db, retry_code)
     for d in docs:
-        _judge(db, out, d, src_dir / d.file, retry_code)
+        if limit is not None and len(out.queue) >= max(limit, 0):
+            break
+        t = d.title[:200]
+        if t not in pending:
+            out.done += filled.get(t, 0)
+            out.skip("done" if t in filled else "no_review")
+            continue
+        _judge_safe(db, out, d, src_dir / d.file, retry_code)
     return out
+
+
+def _title_counts(db: Session, retry_code: bool = False) -> tuple[dict[str, int], dict[str, int]]:
+    """在审 SRC 版本按依据文件名：(没有补全记录的条数, 已有补全记录的条数)。"""
+    filled_ids = {vid for vid, f in db.execute(select(KbReview.version_id, KbReview.findings)
+                                               .where(KbReview.review_role == ROLE))
+                  if not (retry_code and _stale_code(f))}
+    pending: dict[str, int] = defaultdict(int)
+    filled: dict[str, int] = defaultdict(int)
+    for vid, t in db.execute(select(KbVersion.id, KbVersion.ref_document).join(KbItem, KbItem.id == KbVersion.item_id)
+                             .where(KbVersion.status == "in_review", KbItem.doc_type == "SRC")):
+        (filled if vid in filled_ids else pending)[(t or "")[:200]] += 1
+    return dict(pending), dict(filled)
 
 
 _URL = re.compile(r"https?://\S+")
@@ -556,10 +607,12 @@ def _pick(cands: list[Cand]) -> tuple[sources.Doc, Path]:
     return d, Path(d.file)                         # 哪都找不到：交 _judge 记“原件文件不存在”
 
 
-def src_backlog_db(db: Session, root: Path, retry_code: bool = False) -> Backfill:
+def src_backlog_db(db: Session, root: Path, retry_code: bool = False, after: str | None = None,
+                   size: int | None = None) -> Backfill:
     """#2059：不依赖指定清单，从库里出发——在审、没有 agent_fill 记录的 SRC 版本按依据文件名（ref_document）归份，
     到下载目录下所有清单里按名称、再按来源说明里的原网址找原件，再按 _judge 同一口径核。
-    找不到清单的记“清单里找不到这份原件”，left 按原因记条数，便于判断积压卡在哪。"""
+    找不到清单的记“清单里找不到这份原件”，left 按原因记条数，便于判断积压卡在哪。
+    #2106 分段：按名称排序，只看名称大于 after 的，最多 size 份；后面还有时 cursor 记本段最后一份的名称。"""
     out = Backfill()
     filled_ids = {vid for vid, f in db.execute(select(KbReview.version_id, KbReview.findings)
                                                .where(KbReview.review_role == ROLE))
@@ -575,7 +628,12 @@ def src_backlog_db(db: Session, root: Path, retry_code: bool = False) -> Backfil
     for us in urls.values():
         for u in us:
             owners[u] += 1
-    for title, vs in groups.items():
+    titles = sorted(t for t in groups if after is None or t > after)
+    if size is not None and len(titles) > size:
+        titles = titles[:size]
+        out.cursor = titles[-1]
+    for title in titles:
+        vs = groups[title]
         cands = by_title.get(title[:200]) or []
         if not cands and len(urls[title]) == 1:
             # 按原网址找只在一对一时用：库里只有这一份用这个网址、清单里这个网址也只对应一个名称
@@ -591,7 +649,7 @@ def src_backlog_db(db: Session, root: Path, retry_code: bool = False) -> Backfil
         if d.title[:200] != title:                 # 按原网址找到、清单名称改过：按库里的名称切，key 才对得上
             d = dataclasses.replace(d, title=title)
         before = dict(out.reasons)
-        _judge(db, out, d, f, retry_code)
+        _judge_safe(db, out, d, f, retry_code)
         for k, n in out.reasons.items():
             if n != before.get(k, 0):
                 out.left[k] = out.left.get(k, 0) + len(vs)
@@ -602,36 +660,107 @@ def ingest_backlog(db: Session, root: Path, retry_code: bool = False) -> Backfil
     """#2065：入库流水线（kb-ingest-run）的清单 CSV 只写在临时目录，下载目录里没有。按 KB_INGEST_DIR 下每个回传批次
     （manifest.json + 原件）用 gap_pool.publish_manifest 同一口径重建清单（不再跑采集初筛：被初筛丢掉的没有在审版本，
     自然计入“没有在审版本”），再走 src_backlog；原件就留在批次目录里，白名单、sha256 照样核。"""
-    import tempfile
-
-    from . import gap_pool
-    from .acquisition import RETURN_MANIFEST
-
     out = Backfill()
-    for bd in sorted(p for p in root.iterdir() if p.is_dir() and (p / RETURN_MANIFEST).is_file()):
-        try:
-            text, unmatched = gap_pool.publish_manifest(db, bd, screen=False)
-        except (ValueError, KeyError, TypeError, OSError):
-            out.skip("batch")
-            continue
-        if unmatched:
-            out.skip("unregistered", len(unmatched))
-        with tempfile.TemporaryDirectory() as tmp:
-            m = Path(tmp) / "manifest.csv"
-            m.write_text(text, encoding="utf-8")
-            out.merge(src_backlog(db, m, bd, retry_code))
+    for bd in ingest_batches(root):
+        out.merge(ingest_batch(db, bd, retry_code))
     return out
 
 
-def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: bool) -> Backfill:
+def ingest_batches(root: Path) -> list[Path]:
+    from .acquisition import RETURN_MANIFEST
+
+    return sorted(p for p in root.iterdir() if p.is_dir() and (p / RETURN_MANIFEST).is_file())
+
+
+def ingest_batch(db: Session, bd: Path, retry_code: bool = False, limit: int | None = None) -> Backfill:
+    """一个回传批次（#2106：每个批次一个后台回扫任务）。"""
+    import tempfile
+
+    from . import gap_pool
+
+    out = Backfill()
+    try:
+        text, unmatched = gap_pool.publish_manifest(db, bd, screen=False)
+    except (ValueError, KeyError, TypeError, OSError):
+        out.skip("batch")
+        return out
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        log.warning("SRC 积压回扫重建批次清单出错：%s", type(e).__name__)
+        out.skip("error")
+        return out
+    if unmatched:
+        out.skip("unregistered", len(unmatched))
+    with tempfile.TemporaryDirectory() as tmp:
+        m = Path(tmp) / "manifest.csv"
+        m.write_text(text, encoding="utf-8")
+        out.merge(src_backlog(db, m, bd, retry_code, limit))
+    return out
+
+
+def pending_titles(db: Session) -> set[str]:
+    """#2106：排队中、执行中的 kb.source_fill 的原件名称；回扫重跑、任务重试都不重复排。"""
+    out = set()
+    for p in db.scalars(select(Job.payload).where(Job.kind == JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING)))):
+        try:
+            out.add(str((json.loads(p).get("doc") or {}).get("title") or ""))
+        except (ValueError, AttributeError):
+            continue
+    return out
+
+
+def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: bool, scope: str = "") -> Backfill:
+    if r.queue:
+        busy = pending_titles(db)
+        keep = [q for q in r.queue if q[0].title not in busy]
+        if len(keep) < len(r.queue):
+            r.skip("queued", len(r.queue) - len(keep))
+        r.queue = keep
+    if r.queue:                                    # #2106：原件在本进程（worker）里不存在的不排，计“原件文件不存在”
+        keep = [q for q in r.queue if Path(q[1]).is_file()]
+        if len(keep) < len(r.queue):
+            r.skip("missing", len(r.queue) - len(keep))
+            log.warning("SRC 积压回扫：%d 份原件在 worker 里不存在，未排补全", len(r.queue) - len(keep))
+        r.queue = keep
     if limit is not None:
         r.queue = r.queue[:max(limit, 0)]
     if not dry_run:
         for d, f, failed, _ in r.queue:
             enqueue(db, operator, d, f, failed)
+        if r.reasons.get("error"):
+            log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
-                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left)
+                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope)
     return r
+
+
+def backfill_payload(mode: str, operator: str, *, path: str = "", src_dir: str = "", limit: int | None = None,
+                     retry_code: bool = False, after: str | None = None) -> dict:
+    """mode：ingest（path=一个回传批次目录）、manifest（path=清单，src_dir=原件目录）、db（src_dir=下载目录根，after=游标）。"""
+    return {"mode": mode, "path": path, "dir": src_dir, "operator": operator, "limit": limit,
+            "retry_code": retry_code, "after": after}
+
+
+def enqueue_backfill(db: Session, payload: dict) -> int | None:
+    return jobs.enqueue(db, BACKFILL_JOB, payload, created_by=payload["operator"], max_attempts=2)
+
+
+@jobs.handler(BACKFILL_JOB, with_db=True)
+def _backfill_job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> None:
+    """#2106：一个回传批次 / 一份清单 / 库内一段，核完即排 kb.source_fill 并记一条审计；库内回扫有下一段就续排。"""
+    mode, op, retry = payload.get("mode"), payload.get("operator") or "cli", bool(payload.get("retry_code"))
+    limit = payload.get("limit")
+    if mode == "ingest":
+        bd = Path(payload["path"])
+        _queue(db, ingest_batch(db, bd, retry, limit), op, limit, False, scope=f"批次 {bd.name}")
+    elif mode == "manifest":
+        _queue(db, src_backlog(db, Path(payload["path"]), Path(payload["dir"]), retry, limit), op, limit, False,
+               scope="清单")
+    else:
+        r = src_backlog_db(db, Path(payload["dir"]), retry, after=payload.get("after"), size=DB_CHUNK)
+        _queue(db, r, op, limit, False, scope="库内回扫")
+        if r.cursor:
+            enqueue_backfill(db, {**payload, "after": r.cursor})
 
 
 def src_backfill(db: Session, manifest: Path | None, src_dir: Path, operator: str, limit: int | None = None,
