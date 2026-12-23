@@ -777,6 +777,11 @@ MATRIX = [
     # 六期 #1432 全局搜索：业务角色可用，结果只含本人项目（不越权断言在 test_global_search）
     (("GET", "/api/search?q=BANK", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
+    # #2073（#2010 第 1 项拍板 A，按 v10）：月度计划页签所有登录业务角色只读；调优先级仍只限知识管理员
+    (("GET", "/api/kb/health/month-plan", None),        (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/health/month-plan/outcome", None), (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/health/revision-monthly", None),  (200, 200, 403, 403, 403)),
+    (("POST", "/api/kb/health/month-plan/priority", {"gap_id": 1, "rank": 1, "reason": "先补这格"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家

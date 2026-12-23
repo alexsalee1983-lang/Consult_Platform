@@ -34,11 +34,11 @@ const STATS = { published: 3, in_review: 0, drafts: 0, review_due: 0, review_due
 const META = { industries: ["银行"], stages: ["通用"], doc_types: {}, products: {} };
 const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 
-test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口、库存统计页签", async () => {
+test("顾问看知识健康：总览 + 月度计划（#2073 按 v10 只读放开），没有覆盖与缺口、库存统计页签", async () => {
   const due = vi.fn(() => Promise.resolve([]));
   Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: due });
   const c = await render(<KbHealth />, "/kb/health?tab=cover");
-  expect(texts(c, "[role=tab]")).toEqual([]);
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);
   expect(due).not.toHaveBeenCalled();
   expect(c.textContent).not.toContain("贡献统计");
 });
@@ -318,7 +318,7 @@ test("A191 perf：试写校准、缺口去向与对账并发取，不等对账�
   expect(board).toHaveBeenCalledTimes(1);
 });
 
-test("A191 第五节 #9：月度计划作为健康总览页签接回，只给能处理的角色；顾问不出页签", async () => {
+test("A191 第五节 #9 / #2073（按 v10）：月度计划页签所有人可见只读；顾问也出页签", async () => {
   roles = ["knowledge_admin"];
   const plan = vi.fn(() => new Promise(() => {}));
   Object.assign(stub, { kbHealthOverview: () => new Promise(() => {}), kbMonthPlan: plan, kbRevisionMonthly: plan });
@@ -330,8 +330,9 @@ test("A191 第五节 #9：月度计划作为健康总览页签接回，只给能
   roles = ["consultant"];
   plan.mockClear();
   const c2 = await render(<KbHealth />, "/kb/health?tab=plan");
-  expect(texts(c2, "[role=tab]")).toEqual([]);
-  expect(plan).not.toHaveBeenCalled();
+  expect(texts(c2, "[role=tab]")).toEqual(["总览", "月度计划"]);
+  expect(c2.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("月度计划");
+  expect(plan).toHaveBeenCalledTimes(2);
 });
 
 test("六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {
