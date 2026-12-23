@@ -406,6 +406,19 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_basis_fill_backfill(args: argparse.Namespace) -> int:
+    """issue 2055 非 SRC 在审积压回扫：初审只因依据为空 / 类型问题没答退回、还没补过的版本各排一个 kb.basis_fill；
+    --dry-run 按原因打印计数。"""
+    from ..kb import basis_fill
+
+    with SessionLocal() as db:
+        queue, why = basis_fill.backfill(db, "cli", limit=args.limit, dry_run=args.dry_run)
+    print(f"会交 Agent 补依据 {len(queue)} 条")
+    print("不补（条）：" + ("、".join(f"{basis_fill.SKIP[k]} {n}" for k, n in sorted(why.items())) or "无"))
+    print("dry-run：未排队" if args.dry_run else f"已排队 {len(queue)} 条")
+    return 0
+
+
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
     """积压重跑（四期试用缺陷，负责人 2026-11-25 同意）：待审版本里，规则预判上线前知识审核 Agent 判
     “不重复、不冲突”没过的，各排一次 kb.agent_review（rerun）。--dry-run 只按规则预判类别打印计数，不排队。

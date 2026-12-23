@@ -27,6 +27,7 @@
 """
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 from dataclasses import dataclass, field
@@ -40,9 +41,11 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import KbItem, KbReview, KbVersion
 from ..services import gateway, guard, jobs
-from . import autopublish, candidate, citations, compliance_auto, conflict_rules, meta, precedence
+from . import autopublish, basis_fill, candidate, citations, compliance_auto, conflict_rules, meta, precedence
 from . import intake_criteria as ic
 from . import review as rv
+
+log = logging.getLogger(__name__)
 
 AGENT = "kb-reviewer"
 REVIEWER = f"agent:{AGENT}"
@@ -284,18 +287,30 @@ def _dual(db: Session, v: KbVersion, cites: list[citations.Citation], pre: confl
     status, note, second, _pv, model = _agent(db, v, cites, pre, avoid=(fam,) if fam else ())
     a, b = _side("ok", first, first_model), _side(status, second, model)
     dual = {"first": a, "second": b, "conflict": False, "checks_diff": [],
-            "independent": bool(fam and b["family"] and fam != b["family"])}
+            "independent": independent(fam, b["family"], bool(second.get("degraded")))}
     if status != "ok":
         return {**first, "conclusion": "存疑", "dual": dual,
                 "dual_note": f"第二家模型未给出结论（{note}），转人工审核"}
+    if not dual["independent"]:              # #2055：家族缺失或相同不算独立复核，报警并转人工
+        log.warning("kb.dual_review 第二审不独立：版本 %s 第一家=%s 第二家=%s", v.id, fam or "缺失", b["family"] or "缺失")
     c1, c2 = first.get("checks", {}), second.get("checks", {})
     dual["checks_diff"] = [k for k in CHECKS if c1.get(k, {}).get("pass") != c2.get(k, {}).get("pass")]
     dual["conflict"] = a["passed"] != b["passed"]
     checks = {k: c2[k] if c1[k]["pass"] and not c2[k]["pass"] else c1[k] for k in CHECKS}   # _clean 保证七项齐全
     issues = first.get("issues", []) + [{**i, "by": "second"} for i in second.get("issues", [])]
     conclusion = "通过" if first.get("conclusion") == second.get("conclusion") == "通过" else "存疑"
+    note = ("两家模型结论冲突，已出裁决卡" if dual["conflict"] else
+            "" if dual["independent"] else NOT_INDEPENDENT)
     return {**first, "checks": checks, "issues": issues[:40], "conclusion": conclusion, "dual": dual,
-            **({"dual_note": "两家模型结论冲突，已出裁决卡"} if dual["conflict"] else {})}
+            **({"dual_note": note} if note else {})}
+
+
+NOT_INDEPENDENT = "第二审与第一审模型家族相同或家族缺失，不算独立复核，转人工审核"
+
+
+def independent(first_family: str, second_family: str, degraded: bool = False) -> bool:
+    """#2055（12-10 分层抽检口径）：第二审、抽检要用与前一方不同的模型家族；任一家族缺失或网关降级到同家族都不算独立。"""
+    return bool(first_family and second_family and first_family != second_family and not degraded)
 
 
 def _hetero(findings: dict) -> dict:
@@ -323,10 +338,12 @@ def expert_passed(findings: dict) -> bool:
             and not any(i["severity"] in ("阻断", "重要") for i in findings.get("issues", [])))
 
 
-def agent_passed(findings: dict) -> bool:
+def agent_passed(findings: dict, independent: bool = True) -> bool:
+    """independent=False 只看意见本身（收录判定用）；默认还要求双审独立（#2055，自动发布、出卡用）。"""
     dual = findings.get("dual")
-    if isinstance(dual, dict) and (dual.get("conflict") or dual.get("second", {}).get("status") != "ok"):
-        return False                                    # G3：两家冲突或第二家没给结论，都不算通过
+    if isinstance(dual, dict) and (dual.get("conflict") or dual.get("second", {}).get("status") != "ok"
+                                   or (independent and dual.get("independent") is False)):
+        return False                                    # G3：两家冲突、第二家没给结论、不独立（#2055），都不算通过
     if findings.get("relaxed"):
         return expert_passed(findings)
     return (findings.get("conclusion") == "通过"
@@ -344,10 +361,12 @@ def sample_rate(db: Session) -> float:
     return calibration.adjust(db, "review", min(1.0, rate))     # 五期 B32：按知识审核类的专家校准结论调
 
 
-def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
+def run(db: Session, v: KbVersion, rerun: bool = False, refill: bool = False) -> Outcome:
+    """refill：#2055 Agent 补完依据后的复审（覆盖初审那条记录，不再触发补依据）。"""
     if v.status != "in_review" or not (eligible(v) or advisory(v)):
         return Outcome("skipped", note="不在待审状态或不适用")
-    if any(r.review_role == ROLE for r in v.reviews) and not (rerun and conflict_rules.rerun_due(v)):
+    if (any(r.review_role == ROLE for r in v.reviews) and not refill
+            and not (rerun and conflict_rules.rerun_due(v))):
         return Outcome("skipped", note="已审过")
     tidied = False
     if expert_input(v):
@@ -370,10 +389,12 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
             findings["note"] = (findings["note"] + "；" if findings["note"] else "") + "已自动整理格式"
     live = get_settings().kb_intake_verdict_live
     decision = ic.decide(findings.get("intake", {}), v.item.doc_type, v.item.knowledge_kind, rules_failed=failed,
-                         checks_passed=status == "ok" and agent_passed(findings), live=live)
+                         checks_passed=status == "ok" and agent_passed(findings, independent=False), live=live)
     findings["verdict"] = decision.to_json()
     if advisory(v):
         return _advise(db, v, failed, status, findings, prompt_version, model, decision)
+    if not refill and basis_fill.needed(v, findings, decision, failed):
+        return _to_basis_fill(db, v, failed, status, findings, decision, prompt_version, model, rerun)
     if decision.verdict == "merge" and (pr := _merge_precedence(db, v, findings)):
         findings["precedence"] = pr                     # B69：本条按选优次序优于印证对象，不退回，转人工定主条目
     elif live and status == "ok" and decision.verdict != "include":
@@ -414,11 +435,29 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
     return out
 
 
+def _to_basis_fill(db: Session, v: KbVersion, failed: list[str], status: str, findings: dict, decision: ic.Decision,
+                   prompt_version: str, model: str, rerun: bool) -> Outcome:
+    """#2055：只缺依据 / 类型问题没答，先排 kb.basis_fill 交 Agent 补，不直接转人工或退回。"""
+    findings["note"] = (findings["note"] + "；" if findings["note"] else "") + "已交 Agent 补依据，补完自动复审"
+    _save(db, v, decision="flag",
+          comment=(f"知识审核 Agent：收录判定“{decision.label}”（{'、'.join(decision.reasons[:4])}），"
+                   "已交 Agent 补依据，补完自动复审")[:1000], findings=findings)
+    db.commit()
+    basis_fill.enqueue(db, v, AGENT)
+    db.refresh(v)
+    audit.record(db, actor=AGENT, action="kb.agent_review", result="allowed", doc_id=v.item.doc_id,
+                 version=v.version, outcome="basis_fill", verdict=decision.verdict, rules_failed=failed, agent=AGENT,
+                 agent_status=status, prompt_version=prompt_version, model=model,
+                 issues=len(findings.get("issues", [])), rerun=rerun, **_hetero(findings), **_dual_audit(findings))
+    return Outcome("manual", rules_failed=failed, agent=status, note="basis_fill")
+
+
 def _dual_audit(findings: dict) -> dict:
     d = findings.get("dual")
     if not isinstance(d, dict):
         return {}
-    return {"dual_conflict": d["conflict"], "second_model": d["second"]["model"], "second_status": d["second"]["status"]}
+    return {"dual_conflict": d["conflict"], "second_model": d["second"]["model"], "second_status": d["second"]["status"],
+            "dual_independent": bool(d.get("independent"))}
 
 
 def _merge_precedence(db: Session, v: KbVersion, findings: dict) -> dict | None:
@@ -490,7 +529,7 @@ def _advise(db: Session, v: KbVersion, failed: list[str], status: str, findings:
     """第三级：只把程序规则和 Agent 的意见记在审核页，不发布、不抽检；由一位知识专家（不能是作者）拍板。
     五期 A94 初审（公开资料）：同样只记意见，另要收录判定为“收录”才算未见问题；记完照第二级走合规自动关。"""
     level3 = rv.level3(v)
-    clean = (not failed and status == "ok" and agent_passed(findings)
+    clean = (not failed and status == "ok" and agent_passed(findings, independent=False)
              and (level3 or decision is None or decision.verdict == "include"))
     findings["level"] = 3 if level3 else "prereview"
     head = "知识审核 Agent（第三级，只出意见）：" if level3 else "知识审核 Agent 初审（只出意见）："

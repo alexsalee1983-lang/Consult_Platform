@@ -18,6 +18,10 @@ from app.services import gateway
 from .conftest import create_user
 
 LAW = "第一条 为了保障示范审核安全，制定本法。\n第二条 运营者应当每年开展一次风险评估。\n"
+# #2055：双审第二家须与第一家不同家族才算独立复核，夹具按三家模型目录配（起草、第一审、第二审各不同）
+FAMILIES = json.dumps({"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"},
+                                  {"id": "glm-s", "family": "glm", "tier": "standard"},
+                                  {"id": "qw-s", "family": "qwen", "tier": "standard"}]})
 PASS = {"checks": {k: {"pass": True, "reason": "与原文一致"} for k in agent_review.CHECKS}, "issues": [],
         "conclusion": "通过"}
 
@@ -28,7 +32,7 @@ class _Model:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/models"):
-            return httpx.Response(200, json={"data": [{"id": "deepseek-v4.1-flash"}]})
+            return httpx.Response(200, json={"data": [{"id": i} for i in ("ds-s", "glm-s", "qw-s")]})
         self.requests.append(json.loads(request.content))
         return httpx.Response(200, json={"choices": [{"message": {"content": self.reply}}], "usage": {}})
 
@@ -40,6 +44,7 @@ def model(monkeypatch):
     def use(reply: dict) -> _Model:
         m = _Model(reply)
         monkeypatch.setattr(get_settings(), "llm_base_url", "http://model.internal/v1")
+        monkeypatch.setattr(get_settings(), "llm_model_catalog", FAMILIES)
         gateway.set_transport(httpx.MockTransport(m.handler))
         return m
     yield use
@@ -218,6 +223,7 @@ def test_same_family_degraded_review_is_always_sampled(lib, model, monkeypatch):
     (author, expert, admin), law = lib
     m = model(PASS)
     monkeypatch.setattr(get_settings(), "kb_sample_rate_agent", 0.0)
+    monkeypatch.setattr(get_settings(), "kb_dual_review", False)     # 单审降级口径；双审同家族不独立见 test_kb_basis_fill_2055
     monkeypatch.setattr(get_settings(), "llm_model_catalog",
                         json.dumps({"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"}]}))
     with SessionLocal() as db:
@@ -252,7 +258,8 @@ def test_kb_version_records_generator_family_and_review_avoids_it(lib, model, mo
     m = model(PASS)
     monkeypatch.setattr(get_settings(), "llm_model_catalog", json.dumps(
         {"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"},
-                    {"id": "glm-s", "family": "glm", "tier": "standard"}]}))
+                    {"id": "glm-s", "family": "glm", "tier": "standard"},
+                    {"id": "qw-s", "family": "qwen", "tier": "standard"}]}))   # #2055：双审第二家要第三家族
     with SessionLocal() as db:
         v = _submitted(db, db.merge(author), law, BODY, model="glm-s")
         assert (v.model, v.model_family) == ("glm-s", "glm")
