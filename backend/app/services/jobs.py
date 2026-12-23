@@ -47,6 +47,7 @@ OUTAGE_STEPS = (60, 120, 240, 480, 960)           # 秒：1、2、4、8、16 分
 OUTAGE_EVERY = 1800                              # 之后每 30 分钟
 OUTAGE_MAX = 24 * 3600
 LANE_LONG, LANE_SHORT = "long", "short"           # #1927 任务道
+LANE_FILL = "fill"                                # #2106 知识补全道：JOB_FILL_KINDS 由 JOB_FILL_WORKERS 个线程并行领取
 LONG_LEASE_MARGIN = 300                           # 长任务租期比时限多出的秒数（时限到了由本 worker 自己判失败）
 TIMEOUT_GRACE = 10                                # 超时后等处理器线程收尾的秒数
 MODEL_KINDS: set[str] = set()                    # 用模型的任务种类（Agent 起草与重写、notes.anchor / points、import.match、提示栏、问答）
@@ -150,6 +151,21 @@ def long_kinds() -> set[str]:
     return {k.strip() for k in get_settings().job_long_kinds.split(",") if k.strip()}
 
 
+def fill_workers() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_fill_workers), 0)
+
+
+def fill_kinds() -> set[str]:
+    """#2106：走知识补全道的种类；JOB_FILL_WORKERS=0 时为空（回到日常道），长任务道的种类不重复归入。"""
+    from ..core.config import get_settings
+
+    if not fill_workers():
+        return set()
+    return {k.strip() for k in get_settings().job_fill_kinds.split(",") if k.strip()} - long_kinds()
+
+
 def long_timeout() -> int:
     from ..core.config import get_settings
 
@@ -159,7 +175,7 @@ def long_timeout() -> int:
 def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
           kinds: Sequence[str] | None = None, lane: str | None = None) -> Job | None:
     """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类；
-    lane=LANE_LONG 只领长任务（租期按时限放长），LANE_SHORT 只领其余种类，None 不分道。"""
+    lane=LANE_LONG 只领长任务（租期按时限放长），LANE_FILL 只领知识补全道种类（#2106），LANE_SHORT 只领其余种类，None 不分道。"""
     now = utcnow()
     due = or_(and_(Job.status == QUEUED, Job.run_after <= now),
               and_(Job.status == RUNNING, Job.locked_until < now))
@@ -173,8 +189,13 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
                 return None
             q = q.where(Job.kind.in_(longs))
             lease_seconds = max(lease_seconds, long_timeout() + LONG_LEASE_MARGIN)
-        elif longs:
-            q = q.where(Job.kind.not_in(longs))
+        elif lane == LANE_FILL:
+            fills = sorted(fill_kinds())
+            if not fills:
+                return None
+            q = q.where(Job.kind.in_(fills))
+        elif longs or fill_kinds():
+            q = q.where(Job.kind.not_in(longs + sorted(fill_kinds())))
     postgres = db.get_bind().dialect.name == "postgresql"
     if postgres:
         q = q.with_for_update(skip_locked=True)

@@ -154,6 +154,11 @@ class Settings(BaseSettings):
     # 长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试、不续租）。
     job_long_kinds: str = "eval_gate.run,kb.batch_eval,kb.trial_calibration"
     job_long_timeout_seconds: int = 7200
+    # #2106 知识补全道：这些种类（Agent 从原件补全 SRC 元数据）由 worker 另起 JOB_FILL_WORKERS 个线程并行领取，
+    # 不占日常道；单线程约 20 份/小时，默认 8 个按 24 小时消化 4419 条在审 SRC 估；同时在途的模型调用仍受
+    # LLM_MAX_CONCURRENCY 约束（知识后台优先级最低），自动发布照常受抽检与暂停约束。设 0 回到日常道串行。
+    job_fill_kinds: str = "kb.source_fill"
+    job_fill_workers: int = 8
     # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
     kb_collector_screen: bool = True

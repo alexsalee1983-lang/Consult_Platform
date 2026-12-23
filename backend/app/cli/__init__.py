@@ -378,8 +378,9 @@ def main(argv: list[str] | None = None) -> int:
                      help="#2065：回扫入库流水线批次，按回传批次目录重建清单；不给目录用 KB_INGEST_DIR")
     ksf.add_argument("--retry-code", action="store_true",
                      help="#2065：只有旧文号卡点记录（没细分原因）的在审版本再排一次补全")
-    ksf.add_argument("--limit", type=int, default=None, help="最多排几份")
-    ksf.add_argument("--dry-run", action="store_true", help="只按原因打印计数，不排队")
+    ksf.add_argument("--limit", type=int, default=None, help="每个回扫任务最多排几份（--dry-run 时按总数）")
+    ksf.add_argument("--dry-run", action="store_true",
+                     help="本进程核、逐批打印进度，只按原因打印计数，不排队；有原件出错时退出码 1")
     ksf.set_defaults(func=kb_source_fill_backfill)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")

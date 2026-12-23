@@ -384,7 +384,8 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     """issue 2027 SRC 积压回扫：不重跑清单入库，在审、没有补全记录、核验没过的规则全是 Agent 能补的原件
     每份排一个 kb.source_fill；--dry-run 按原因打印计数。
     #2065：--ingest 按 KB_INGEST_DIR（或给的目录）下的回传批次重建清单回扫流水线入库的；每次先打印在审 SRC 按入库路径的分布。
-    #2059：清单和 --ingest 都不给时按库内在审 SRC 回扫，到 --dir（下载目录根）下所有清单里按名称、原网址找原件。"""
+    #2059：清单和 --ingest 都不给时按库内在审 SRC 回扫，到 --dir（下载目录根）下所有清单里按名称、原网址找原件。
+    #2106：不带 --dry-run 时只排后台回扫任务 kb.source_fill_backfill 即返回；--dry-run 本进程核、逐批打印进度，出错非零退出。"""
     from pathlib import Path
 
     from ..core.config import get_settings
@@ -404,29 +405,85 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
         return 1
     with SessionLocal() as db:
         o = source_fill.origins(db)
-        print("在审 SRC 按入库路径（条）：" + "、".join(f"{v} {o[k]}" for k, v in source_fill.ORIGINS.items()))
+        print("在审 SRC 按入库路径（条）：" + "、".join(f"{v} {o[k]}" for k, v in source_fill.ORIGINS.items()),
+              flush=True)
         if o["stuck"]:
             print("已有补全记录的卡点（条）：" + "、".join(
-                f"{source_fill.stuck_label(k)} {n}" for k, n in sorted(o["stuck"].items())))
-        kw = {"operator": "cli", "limit": args.limit, "dry_run": args.dry_run, "retry_code": args.retry_code}
-        if ingest is not None:
-            r = source_fill.ingest_backfill(db, Path(ingest), **kw)
-        else:
-            r = source_fill.src_backfill(db, Path(args.manifest) if args.manifest else None, Path(args.dir), **kw)
+                f"{source_fill.stuck_label(k)} {n}" for k, n in sorted(o["stuck"].items())), flush=True)
         paused = source_fill.available(db)
+        if paused:
+            print(f"自动发布暂停：{paused}，Agent 补全通过的也转人工")
+        if not args.dry_run:
+            return _source_fill_backfill_enqueue(db, args, ingest)
+        try:
+            r = _source_fill_backfill_dry(db, args, ingest)
+        except Exception as e:  # noqa: BLE001  #2106：不再无声结束，错误类型上 stderr、非零退出
+            print(f"回扫出错：{type(e).__name__}", file=sys.stderr)
+            return 1
     print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条")
     print("不适用（份）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
                           or "无"))
     if ingest is None and not args.manifest:
         print("库内在审 SRC 不交 Agent（条）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}"
                                                     for k, n in sorted(r.left.items())) or "无"))
-    if paused:
-        print(f"自动发布暂停：{paused}，Agent 补全通过的也转人工")
-    if args.dry_run:
-        print("dry-run：未排队")
-        return 0
-    print(f"已排队 {len(r.queue)} 份")
+    print("dry-run：未排队")
+    if r.reasons.get("error"):
+        print(f"告警：{r.reasons['error']} 份原件解析或核对出错（错误类型见上方日志）", file=sys.stderr)
+        return 1
     return 0
+
+
+def _source_fill_backfill_enqueue(db, args: argparse.Namespace, ingest: str | None) -> int:
+    """#2106：大目录同步解析会被杀、无声结束——改为排后台回扫任务即返回（每个回传批次一个；库内回扫按名称分段续排），
+    worker 逐批核对、排 kb.source_fill，每批一条审计 kb.source_fill_backfill。"""
+    from pathlib import Path
+
+    from ..kb import source_fill
+
+    kw = {"limit": args.limit, "retry_code": args.retry_code}
+    if ingest is not None:
+        payloads = [source_fill.backfill_payload("ingest", "cli", path=str(bd), **kw)
+                    for bd in source_fill.ingest_batches(Path(ingest).resolve())]
+    elif args.manifest:
+        payloads = [source_fill.backfill_payload("manifest", "cli", path=str(Path(args.manifest).resolve()),
+                                                 src_dir=str(Path(args.dir).resolve()), **kw)]
+    else:
+        payloads = [source_fill.backfill_payload("db", "cli", src_dir=str(Path(args.dir).resolve()), **kw)]
+    for p in payloads:
+        source_fill.enqueue_backfill(db, p)
+    print(f"已排队回扫任务 {len(payloads)} 个（{source_fill.BACKFILL_JOB}）：worker 后台逐批核对原件、排 "
+          f"{source_fill.JOB}；进度看审计 {source_fill.BACKFILL_JOB}（每批一条）与 {source_fill.JOB} 任务数"
+          + ("；--limit 按每个回扫任务计" if args.limit is not None else ""))
+    return 0
+
+
+def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
+    """dry-run 仍在本进程里核，但逐批打印进度（flush），出错计数不中断。"""
+    from pathlib import Path
+
+    from ..kb import source_fill
+
+    r = source_fill.Backfill()
+    if ingest is not None:
+        batches = source_fill.ingest_batches(Path(ingest))
+        for i, bd in enumerate(batches, 1):
+            b = source_fill.ingest_batch(db, bd, args.retry_code)
+            print(f"批次 {i}/{len(batches)} {bd.name}：会交 {len(b.queue)} 份，不适用 {sum(b.reasons.values())} 份",
+                  flush=True)
+            r.merge(b)
+    elif args.manifest:
+        r = source_fill.src_backlog(db, Path(args.manifest), Path(args.dir), args.retry_code)
+    else:
+        after, i = None, 0
+        while True:
+            i += 1
+            b = source_fill.src_backlog_db(db, Path(args.dir), args.retry_code, after=after, size=source_fill.DB_CHUNK)
+            print(f"第 {i} 段：会交 {len(b.queue)} 份，不适用 {sum(b.reasons.values())} 份", flush=True)
+            r.merge(b)
+            if not b.cursor:
+                break
+            after = b.cursor
+    return source_fill._queue(db, r, "cli", args.limit, True)
 
 
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
