@@ -173,6 +173,7 @@ export default function Overview({ code, focus }) {
       <div className="oneline mt8" aria-label="知识与客户资料">
         {kbLine ? <KbLine line={kbLine} /> : <span className="sub">知识与客户资料…</span>}
         {precheckText(pre) && <span className="sub" title={pre.need_by_note}>{precheckText(pre)}</span>}
+        <RelLink to={`${base}/p0-facts?view=kb`}>知识准备度</RelLink>{/* issue 2033（60-v10 .oneline）：知识准备度在项目全景 */}
         <RelLink to={`${base}/n2-run?tab=collect`}>回收台账</RelLink>
         <span className="sep">|</span>
         <Link className="ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
@@ -339,7 +340,19 @@ export default function Overview({ code, focus }) {
         </section>
       </div>
 
-      <div className="mt8"><DeliveryBrief code={p.code} /></div>{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
+      <div className="ck2 mt8">
+        <DeliveryBrief code={p.code} depth={depth} />
+        {/* issue 2033（60-v10 驾驶舱 › 团队）：我方团队只读摘要，维护在 交付设置 › 团队与转交 */}
+        <section className="pnl pad" aria-label="团队">
+          <div className="row g8"><h3 className="h2">团队</h3><span className="sub">只读摘要</span><span className="f1" /><RelLink to={`${base}/settings?tab=team`}>维护</RelLink></div>
+          {members?.length > 0 ? (
+            <div className="mt6"><div className="tbl-wrap">
+              <table className="tbl"><tbody>{members.map((m) => (
+                <tr key={m.username}><td>{m.display_name || m.username}</td><td className="sub">{m.project_role === "manager" ? "项目经理" : "顾问"}</td></tr>))}</tbody></table>
+            </div></div>
+          ) : members && <div className="sub mt6">还没有项目成员</div>}
+        </section>
+      </div>{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
 
       {drawer === "timeline" && (
         <Drawer title="动态时间线" onClose={close}><Timeline code={p.code} title="项目动态" eager /></Drawer>

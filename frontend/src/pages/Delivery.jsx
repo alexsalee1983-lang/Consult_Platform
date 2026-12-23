@@ -28,6 +28,8 @@ import { MaterialLedger } from "../components/DocsBoard.jsx";
 import { AdjustPlan, ClientSide, SignActions } from "../components/PlanMandays.jsx";
 import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, PLAN_TABS, planTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
+import { LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
+import { delivParts } from "../cockpit/home.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -43,12 +45,12 @@ export function Tabs({ label, items, on, to }) {
   );
 }
 
-const TITLE = Object.fromEntries(MANAGE_TABS);
 
 // issue 1229（54-v4 P.exc）：当前异常在上，自动触发两类（迟签、Agent 不可用）不用发起；五种情况的规则收进说明
 function CurrentExc({ code }) {
   const [pm, setPm] = useState(null);
   const [health, setHealth] = useState(null);
+  const [hl, setHl] = useState(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -56,25 +58,51 @@ function CurrentExc({ code }) {
     setFailed(false);
     api.pm(code).then((d) => live && setPm(d), () => live && setFailed(true));
     Promise.resolve().then(() => api.health()).then((d) => live && setHealth(d), () => live && setHealth({ checks: {} }));
+    // 可忽略：五维雷达取不到只少一张图，当前异常表照常
+    Promise.resolve().then(() => api.projectHealth(code)).then((d) => live && setHl(d), () => {});
     return () => { live = false; };
   }, [code, tick]);
   if (failed) return <LoadFail what="本项目当前异常" onRetry={() => setTick((x) => x + 1)} />;
   if (!pm || !health) return <Loading />;
   const rows = currentExc(pm.chase, health);
-  const late = rows.filter((x) => x.kind === "late" || x.kind === "refused").length;
+  const sign = rows.filter((x) => x.kind === "late" || x.kind === "refused");
   const down = agentDown(health);
+  const over = (pm.chase?.items || []).filter((x) => x.overdue && !["签字", "确认", "拒签"].includes(x.kind));
+  const maxLate = Math.max(0, ...over.map((x) => x.late_days || 0));
+  const chip = (on, t, off) => <span className={`u-chip ${on ? "c-r" : "c-g"}`}>{on ? t : off}</span>;
   return (
-    <>
+    <div className="ck2">
+      {/* issue 2033（60-v10 交付管理 › 异常处理）：左五维雷达、右当前异常表（异常 | 触发 | 去向 | 状态） */}
+      <section className="pnl pad" aria-label="五维健康">
+        {hl?.lights ? <Radar items={hl.lights} size={200} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} /> : <div className="sub">五维健康正在计算…</div>}
+        {hl?.lights && <div className="chartnote"><b>结论：</b>{hl.lights.filter((x) => x.light !== "ok").map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、") || "五维都正常"}</div>}
+      </section>
       <section className="pnl pad" aria-label="本项目当前异常">
-        <div className="row"><b>本项目当前异常</b>{rows.length > 0 && <span className="u-chip c-r">{rows.length}</span>}</div>
-        {rows.length ? (
-          <ul className="lst">{rows.map((x, i) => (
+        <div className="row g8"><h3 className="h2">当前异常</h3>{rows.length + (over.length ? 1 : 0) > 0 && <span className="u-chip c-r">{rows.length + (over.length ? 1 : 0)}</span>}
+          <span className="sub">拒签、迟签、Agent 不可用自动触发</span></div>
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="当前异常表">
+            <thead><tr><th>异常</th><th>触发</th><th>去向</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td>回收逾期</td><td className="sub">{over.length ? over.map((x) => `${x.what}（${x.late_days || 0} 天）`).join("、") : "—"}</td>
+                <td>{over.length ? <Link to={`/my-tasks?project=${encodeURIComponent(code)}`}>我的任务 · 五灯“客户”</Link> : "—"}</td>
+                <td>{chip(over.length, `最长逾期 ${maxLate} 天`, "无")}</td></tr>
+              <tr><td>拒签 / 迟签</td><td className="sub">{sign.length ? sign.map((x) => x.title).join("、") : "—"}</td>
+                <td className="sub">{sign.length ? "按原因分流到批注、变更或改期" : "—"}</td><td>{chip(sign.length, `${sign.length} 份`, "无")}</td></tr>
+              <tr><td>Agent 不可用</td><td className="sub">{down ? "网关健康检查失败" : "—"}</td><td className="sub">{down ? "工作台照常，Agent 项标“未检查”" : "只记录"}</td>
+                <td>{chip(down, "不可用", "正常")}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        {!rows.length && !over.length && <div className="sub mt6">当前无异常</div>}
+        {sign.length > 0 && (
+          <ul className="lst mt6">{sign.map((x, i) => (
             <li key={i}><b>{x.title}</b> <span className="u-chip c-n">自动触发</span><div className="sub">{x.detail}</div>
               {x.level && <div className="sub">{x.level}</div>}
               {x.code && <SignActions code={code} dcode={x.code} onDone={() => setTick((n) => n + 1)} />}
             </li>))}
           </ul>
-        ) : <div className="sub">当前无异常</div>}
+        )}
       </section>
       <section className="pnl pad" aria-label="自动触发">
         <div className="row"><b>自动触发</b><span className="sub">不用发起；出现时自动进“我的任务 · 例外与处置”和驾驶舱五灯</span></div>
@@ -82,13 +110,36 @@ function CurrentExc({ code }) {
           <table className="tbl">
           <thead><tr><th>情况</th><th>触发</th><th>本项目</th></tr></thead>
           <tbody>
-            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{late ? <span className="u-chip c-r">拒签 / 迟签 {late}</span> : <span className="u-chip c-n">无</span>}</td></tr>
+            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{sign.length ? <span className="u-chip c-r">拒签 / 迟签 {sign.length}</span> : <span className="u-chip c-n">无</span>}</td></tr>
             <tr><td>Agent 不可用</td><td>网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”</td><td>{down ? <span className="u-chip c-r">不可用</span> : <span className="u-chip c-n">正常</span>}</td></tr>
           </tbody>
         </table></div>
       </section>
-    </>
+    </div>
   );
+}
+
+// issue 2033（60-v10 交付管理 › 交付件 英雄区）：交付件状态环 + 图例 + 一句结论
+function DocsHero({ p }) {
+  const ds = (p.deliverables || []).filter((d) => !d.dropped);
+  const parts = delivParts(ds);
+  const signed = ds.filter((d) => d.status === "signed").length;
+  return (
+    <section className="pnl pad row g12" aria-label="交付件状态">
+      <Ring parts={parts} center={ds.length} label={`交付件状态：共 ${ds.length} 份`} />
+      <div className="mw0"><Legend parts={parts} />
+        <div className="chartnote"><b>结论：</b>共 {ds.length} 份交付件，已签署 {signed} 份{ds.length - signed ? `，还有 ${ds.length - signed} 份未签` : ""}。</div></div>
+    </section>
+  );
+}
+
+// issue 2033：页头操作。导出接口待线 1（总表、会议表 xlsx，自动登记），上线前按钮置灰说明
+const PENDING_EXPORT = "导出接口待上线（线 1 后端）";
+function HeadActs({ tab, onAdd }) {
+  if (tab === "docs") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm" disabled title={PENDING_EXPORT}>导出总表</button></div>;
+  if (tab === "plan") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm" disabled title={PENDING_EXPORT}>导出会议表</button></div>;
+  if (tab === "change") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
+  return null;
 }
 
 const EXC_RULES = [
@@ -125,18 +176,20 @@ export function DeliveryManagePage({ code }) {
   const pn = planTab(params.get("pn"));   // issue 1229：计划 › 主计划与周报 / 人日 / 客户侧安排
   const [planKey, setPlanKey] = useState(0);
   const { p, error, load } = useProject(code);
-  const [dispute, setDispute] = useState(0);   // D15：页顶“记录结论异议”展开下面的表单
+  const [dispute, setDispute] = useState(0);
+  const [add, setAdd] = useState(0);   // issue 2033：页头“登记变更”打开登记册的登记框   // D15：页顶“记录结论异议”展开下面的表单
   return (
     <>
       <Crumb code={code} name="交付管理" />
       <Tabs label="交付管理页签" items={MANAGE_TABS} on={tab} to={(k) => `${base(code)}/${k}`} />
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
-          {head(p, tab === "change" ? "变更登记册" : TITLE[tab])}
+          {head(p, "交付管理")}{/* issue 2033：v10 四页签同一标题“交付管理”，页签说明在哪一页 */}
+          <HeadActs tab={tab} onAdd={() => setAdd((n) => n + 1)} />
           {tab === "docs" && (
             <>
               <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
-              {dc === "ledger" ? <MaterialLedger code={code} /> : <><TemplateUpdates code={code} /><OutputPage code={code} bare /><PackSamples p={p} /></>}
+              {dc === "ledger" ? <MaterialLedger code={code} /> : <><DocsHero p={p} /><OutputPage code={code} bare /><div className="ck2"><TemplateUpdates code={code} /><PackSamples p={p} /></div></>}
             </>
           )}
           {tab === "plan" && (
@@ -147,7 +200,7 @@ export function DeliveryManagePage({ code }) {
               {pn === "cust" && <ClientSide code={code} edit={can(p, "manage")} />}
             </>
           )}
-          {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
+          {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} addSignal={add} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
