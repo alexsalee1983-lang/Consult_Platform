@@ -35,6 +35,7 @@ class BatchOut(BaseModel):
     error: str
     rollback: bool = False
     rolled_back: bool = False
+    regression_label: str = ""
 
 
 class SourcesOut(BaseModel):
@@ -65,7 +66,9 @@ def _require_admin(db: Session, user: User) -> None:
 @router.get("/batches", response_model=list[BatchOut])
 def list_batches(db: Session = Depends(get_db), user: User = Depends(current_user)):
     _require_admin(db, user)
-    return [BatchOut.model_validate(b, from_attributes=True) for b in batches.list_batches(db)]
+    rows = batches.list_batches(db)
+    batches.regression_labels(rows)
+    return [BatchOut.model_validate(b, from_attributes=True) for b in rows]
 
 
 @router.get("/batches/sources", response_model=SourcesOut)

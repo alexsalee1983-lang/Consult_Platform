@@ -1,4 +1,4 @@
-// issue 2034（v10 对齐第 4 步，60-v10 p59-mid-pack）：中期汇报 › 报告 的“中期材料”外壳，放在差距报告工作台之上。
+// issue 2034（v10 对齐第 4 步，60-v10 p59-mid-pack）：中期材料 › 差距报告 的“中期材料”外壳，放在差距报告工作台之上。
 // 英雄区：领域 × 来源热图（红框 = 本格有冲突）+ 置信度环 + 四个数；待我处理三行（事实清单逐条确认、差距报告去审、汇报 PPT 去改页）；
 // 事实清单表（事实｜领域｜来源｜置信｜处理，20 条一页）；右栏复用工作台的 评论与批注 / 依据 / 版本 / 评审签署链；
 // 项目级汇总三张表（问卷触发、访谈要点按部门聚合、观察结果）取回收与汇总的程序聚合。数据全部来自已有接口，前端不自造判定。
@@ -184,7 +184,7 @@ export default function MidPack({ p, dcode }) {
   const review = {
     comments: comments.slice(0, 6).map((x) => ({ who: x.source_name || "评审", text: `${x.seq != null ? `第 ${x.seq} 章 · ` : ""}${x.text}` })),
     basis: [
-      { label: `事实清单 · ${list.length} 条`, to: `${b}/n3-facts` },
+      { label: `事实清单 · ${list.length} 条`, to: `${b}/n3-report?part=facts` },
       ...(d ? [{ label: `证据引用 ${t.evidence || 0} 处` }, { label: `知识条目 ${t.knowledge || 0} 处` }, { label: `推断 ${t.inferred || 0} 处` }] : []),
       ...(t.unresolved ? [{ label: `来源未落实 ${t.unresolved} 处` }] : []),
     ],
@@ -229,13 +229,13 @@ export default function MidPack({ p, dcode }) {
           )}
         </div>
         <ul className="lst">
-          <li className="sb wrap"><span>事实清单 · {mine ? `低置信与冲突 ${mine} 条待你确认` : "没有待你确认的事实"}</span><RelLink to={`${b}/n3-facts`}>逐条确认</RelLink></li>
+          <li className="sb wrap"><span>事实清单 · {mine ? `低置信与冲突 ${mine} 条待你确认` : "没有待你确认的事实"}</span><RelLink to={`${b}/n3-report?part=facts`}>逐条确认</RelLink></li>
           <li className="sb wrap">
             <span>差距报告 · {stale ? `第 ${stale.seq} 章 ${stale.title}：${stale.stale}` : secs.length ? "各章待内部评审" : "还没有章节"}</span>
             <button type="button" className="u-btn sm" disabled={goSec == null} title={goSec == null ? "差距报告还没有章节" : undefined} onClick={toReport}>
               去审 {goSec != null ? `第 ${goSec} 章` : ""}</button>
           </li>
-          <li className="sb wrap"><span>汇报 PPT · 第 {DOMAIN_PAGE} 页“分领域差距”随差距报告各域结论更新</span><RelLink to={`${b}/n3-slides`}>去改第 {DOMAIN_PAGE} 页</RelLink></li>
+          <li className="sb wrap"><span>汇报 PPT · 第 {DOMAIN_PAGE} 页“分领域差距”随差距报告各域结论更新</span><RelLink to={`${b}/n3-report?part=slides`}>去改第 {DOMAIN_PAGE} 页</RelLink></li>
         </ul>
         {msg && <div className="sub mt6" role="status">{msg}</div>}
       </div>

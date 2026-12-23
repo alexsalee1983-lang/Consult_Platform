@@ -90,7 +90,7 @@ test("待你做件数与左栏待办数、全景总数同源；需求页已删�
   stub.myTasks = async () => ({ tasks: [{ project_code: "BANK-A", kind: "confirmation", ref_id: 1 }, { project_code: "BANK-A", kind: "selfeval", ref_id: 2, overdue: true }, { project_code: "GRID-B", kind: "confirmation", ref_id: 3 }, { project_code: "BANK-A", kind: "poison", ref_id: 4, blocked: true }] });
   const c = await render(<><ProjectRail code="BANK-A" /><OutputPage code="BANK-A" /></>, "/project/BANK-A/n3-report");
   const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));
-  expect([lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
+  expect([lamps["n2-prep"], lamps["n3-report"]]).toEqual(["y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
   expect(lamps["n1-meet"]).not.toBe("y");
   expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱2");   // A188：左栏待办数只取我的任务（本项目、本人可处理）
 });

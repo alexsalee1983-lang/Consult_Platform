@@ -12,7 +12,7 @@ export const WALK = {
   "p59-team": `${P}/settings?tab=team`, "settings-custom": `${P}/settings?tab=custom`, "settings-format": `${P}/settings?tab=fmt`,
   "p59-templates": "/settings/rules?tab=tpl", strict: `${P}/strict`,
   home: P, docs: `${P}/docs`, plan: `${P}/plan`, change: `${P}/change`, exc: `${P}/exc`,
-  tasks: "/my-tasks", projects: "/projects", portfolio: "/projects?tab=overview", deletions: "/projects?tab=deletions",
+  tasks: "/my-tasks", projects: "/projects", portfolio: "/portfolio", deletions: "/deletions",
   kpano: "/kb/panorama", kprod: "/kb/panorama?view=product&product=SOC&page=product", kdom: "/kb/panorama?domain=MON",
   health: "/kb/health", gap: "/kb/gaps", intake: "/kb/intake", kopsk: "/kb/batches",
   me: "/settings", "rules-prod": "/settings/rules?tab=prod", "rules-deliv": "/settings/rules?tab=dlv",

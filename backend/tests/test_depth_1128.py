@@ -135,7 +135,7 @@ def test_tradeoff_card_goes_to_lead_not_manager(blocked):
     with SessionLocal() as db:
         lt = [t for t in mt.collect(db, _uid(other_lead[0]), routed=True) if t.kind == "kb_tradeoff"]
         mine = [t for t in lt if t.project_code == code]
-        assert len(mine) == 1 and mine[0].link == f"/projects?tab=overview&focus=kb:{code}" and mine[0].action == "去决定"
+        assert len(mine) == 1 and mine[0].link == f"/my-tasks?focus=kb_tradeoff:{mine[0].ref_id}" and mt.GROUP_OF["kb_tradeoff"] == "approve" and mine[0].action == "去决定"
         assert "意见" in mine[0].situation
         assert not [t for t in mt.collect(db, _uid(mgr[0]), routed=True) if t.kind == "kb_tradeoff"]
     with logged_in_client(app, other_lead) as c:

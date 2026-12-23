@@ -18,8 +18,10 @@ def test_retired_routes_gone_for_members():
 
 
 def test_backend_links_use_live_addresses():
-    """待办、对话帮助生成的站内链接不再指向已下线的旧地址（前端兼容跳转已删）。"""
-    old = re.compile(r"""["'](/deletions|/portfolio|/kb/review|/kb/bench|/kb/signoff|/chat/|/advisor)[?"'{]"""
+    """待办、对话帮助生成的站内链接不再指向已下线的旧地址（前端兼容跳转已删）。
+
+    /deletions、/portfolio 按 60-v10 左栏三项重新成为正式页（issue 2071），不再算旧地址。"""
+    old = re.compile(r"""["'](/kb/review|/kb/bench|/kb/signoff|/chat/|/advisor)[?"'{]"""
                      r"""|\{base\}/(input|output|analysis|kickoff|requirements|pm|survey)\b|/deliverables/\{""")
     hits = []
     for f in APP.rglob("*.py"):
