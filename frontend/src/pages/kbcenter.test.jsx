@@ -182,7 +182,8 @@ test("K3（54-v4 health）：页名健康总览、无月度计划 / 回流汇总
   expect(g.textContent).toContain("等人做 3（知识管理员 1 · 陈岩 2）");
   expect(g.textContent).toContain("平台在补 3");
   expect(g.textContent).toContain("需求未定义 2 格");
-  expect(texts(g, '[aria-label="卡点"] .row')).toEqual(["9 天来源确认 · 知识管理员SOC:GOV", "2 天萃取题 · 陈岩SOC:MON"]);
+  expect(g.querySelector('[aria-label="卡点"]')).toBeNull();   // #2073：v10 与总成都无“卡点”，删
+  expect(g.textContent).not.toContain("卡点");
   expect(g.querySelector("a").getAttribute("href")).toBe("/kb/gaps");
 });
 
@@ -246,7 +247,7 @@ test("54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节�
   expect(d.textContent).not.toMatch(/平台在补|BANK-A|原因|GRID-B/);
 });
 
-test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
+test("六期 A64 抽屉（地址带 cell 开）：三态与原因、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
   roles = ["knowledge_admin"];
   const cell = vi.fn(() => Promise.resolve(CELL));
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: cell });
@@ -257,7 +258,8 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的
   expect(d.textContent).toContain("不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
   expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
   expect(d.textContent).toContain("电力 · 中国大陆：勉强（GRID-B 业务机会）");
-  expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
+  expect(d.querySelector('[aria-label="要人做的"]')).toBeNull();   // #2073：v10 与总成都无“要人做的”，删
+  expect(d.textContent).not.toMatch(/要人做的|约 \d+ 分钟/);
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
   expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);
   expect(texts(d, '[aria-label="依据条款清单"] li')[1]).toBe("条款乙缺 · 没有");

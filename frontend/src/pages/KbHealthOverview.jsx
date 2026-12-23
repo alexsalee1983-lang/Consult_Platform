@@ -26,7 +26,8 @@ const TONE_LIGHT = { ok: "ok", amber: "y", crim: "r" };
 // 数字全取接口（domain_rates 由后端按格 可写章节 / 影响章节 给），页面不另算。
 // 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
 // K3（#1228，54-v4 health）：依据层可用率（门槛 = 横幅线 95%）改为常驻指标，与可写率、需求已定义率并列；
-// 补“缺口去向”块（与缺口与补齐同一份数据 /api/kb/gaps/board）：等人做 / 平台在补 + 卡点前 3，只给能去处理的人看。
+// 补“缺口去向”块（与缺口与补齐同一份数据 /api/kb/gaps/board）：等人做 / 平台在补，只给能去处理的人看。
+// #2073（#2010 负责人 12-23 按建议，严格按 v10）：v10 与总成都无“卡点”“要人做的”，从缺口去向与格子抽屉删。
 const FILTER_KEYS = ["industry", "region", "product"];
 
 
@@ -138,8 +139,6 @@ function CellDrawer({ title, c, onClose, fill }) {
   if (!c) return <Drawer title={title} onClose={onClose}><Loading /></Drawer>;
   const st = CELL_STATES[c.state] || CELL_STATES.undefined;
   const reasons = reasonText(c.reasons);
-  const todo = c.todo || [];
-  const mins = todo.reduce((n, t) => n + (t.minutes || 0), 0);
   const basis = c.basis;
   const lack = basis ? basis.items.filter((x) => x.state !== "ok") : [];
   const upcoming = lack.filter((x) => x.effective);
@@ -159,19 +158,6 @@ function CellDrawer({ title, c, onClose, fill }) {
         <div key={o.scope} className="sub">{o.scope}：{(CELL_STATES[o.state] || CELL_STATES.undefined).label}{o.note ? `（${o.note}）` : ""}</div>
       ))}
       {c.note && <div className="sub">{c.note}</div>}
-      {todo.length > 0 && (
-        <section aria-label="要人做的">
-          <div className="cap">要人做的（{todo.length} 件，约 {mins} 分钟）</div>
-          <ul className="lst">
-            {todo.map((t) => (
-              <li key={`${t.action}-${t.what}`} className="sb">
-                <span><b>{t.action}</b> {t.what}</span>
-                <span className="sub">{t.who} · {t.minutes} 分{fill && t.fill && FILL_LINKS[t.fill] && <> · <Link to={FILL_LINKS[t.fill].to}>去做</Link></>}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {c.platform_filling && <div className="sub tx-c">平台在补 {c.platform_filling.count} 项，预计 {c.platform_filling.eta} 前完成，不用管</div>}
       {basis && (
         <details>
@@ -228,7 +214,6 @@ function GapFlow({ g, undefinedCells }) {
   const all = human + platform || 1;
   const byWho = Object.entries((g.rows || []).reduce((m, r) => ({ ...m, [r.who]: (m[r.who] || 0) + 1 }), {}))
     .map(([k, n]) => `${k} ${n}`).join(" · ");
-  const stuck = [...(g.rows || [])].filter((r) => r.waited_days > 0).sort((a, b) => b.waited_days - a.waited_days).slice(0, 3);
   return (
     <section className="pnl pad" aria-label="缺口去向">
       <div className="sb wrap g8">
@@ -236,26 +221,15 @@ function GapFlow({ g, undefinedCells }) {
         <span className="sub">未关闭 {f.pool ?? human + platform} 项 · 与“缺口与补齐”同一份数据</span>
         <RelLink to="/kb/gaps">看补齐方案</RelLink>
       </div>
-      <div className="grid2">
-        <div>
-          <div className="kb-split" aria-label="去向占比">
-            <span className="bg-a" style={{ "--w": (human * 100) / all }} />
-            <span className="bg-c" style={{ "--w": (platform * 100) / all }} />
-          </div>
-          <div className="row sub g10 wrap mt8">
-            <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
-            <span className="legend tx-c">平台在补 {platform}</span>
-            <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
-          </div>
+      <div>
+        <div className="kb-split" aria-label="去向占比">
+          <span className="bg-a" style={{ "--w": (human * 100) / all }} />
+          <span className="bg-c" style={{ "--w": (platform * 100) / all }} />
         </div>
-        <div aria-label="卡点">
-          <div className="cap">卡点</div>
-          {stuck.length ? stuck.map((r) => (
-            <div key={r.id} className="row g8 sub">
-              <b className="mono tx-a">{r.waited_days} 天</b>
-              <span>{r.fix} · {r.who}</span><span className="mono">{r.cell || r.key}</span>
-            </div>
-          )) : <EmptyState title="没有卡住的缺口">新缺口会先由平台自动补，补不了的才排到人。</EmptyState>}
+        <div className="row sub g10 wrap mt8">
+          <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
+          <span className="legend tx-c">平台在补 {platform}</span>
+          <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
         </div>
       </div>
     </section>

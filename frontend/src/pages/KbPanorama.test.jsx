@@ -90,12 +90,12 @@ test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（�
   expect(a.getAttribute("href")).toBe("/kb/gaps");
 });
 
-test("下钻：点域进控制项，点控制项见检查点与条目标题（不含正文）", async () => {
+test("下钻：点域行就地展开控制项（#2073 手风琴），点控制项见检查点与条目标题（不含正文）", async () => {
   await render();
   await clickText("tbody tr", "安全监测与运营");
   expect(el.textContent).toContain("SOC.MET.05");
   expect(el.textContent).toContain("8.1.5.4");
-  await clickText("tbody tr", "告警分级与研判");
+  await clickText("tbody a", "告警分级与研判");
   expect(el.textContent).toContain("分级标准已书面化");
   expect(el.textContent).toContain("KB-000001");
   expect(el.textContent).toContain("虚拟告警分级锚定");
@@ -260,4 +260,31 @@ test("issue 2004（60-v10 kdom）：域详情出关键数、各层结论句与�
   await render("/kb/panorama?domain=MON");
   expect(el.querySelector("[aria-label='本域关键数']").textContent).not.toContain("未补缺口");
   expect(el.querySelector("section[aria-label='本域缺口']")).toBeNull();
+});
+
+test("issue 2073（#2010 拍板）：热力图一次只展开一个领域（手风琴），展开处有“进入该域”；再点收起", async () => {
+  await render();
+  const open = () => [...el.querySelectorAll("[aria-label$='展开']")].map((x) => x.getAttribute("aria-label"));
+  expect(open()).toEqual([]);
+  await clickText("tbody tr", "治理与战略");
+  expect(open()).toEqual(["治理与战略 展开"]);
+  await clickText("tbody tr", "安全监测与运营");
+  expect(open()).toEqual(["安全监测与运营 展开"]);
+  const rows = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody tr[aria-expanded]")];
+  expect(rows.map((r) => r.getAttribute("aria-expanded"))).toEqual(["false", "true"]);
+  const x = el.querySelector("[aria-label='安全监测与运营 展开']");
+  expect([...x.querySelectorAll("a")].find((a) => a.textContent.includes("进入该域")).getAttribute("href")).toBe("/kb/panorama?domain=MON");
+  await clickText("tbody tr", "安全监测与运营");
+  expect(open()).toEqual([]);
+  expect(el.querySelector("table[aria-label='知识全景矩阵']")).not.toBeNull();   // 展开不离开全景
+});
+
+test("issue 2073（#2010 拍板，严格按 v10）：右栏不再有“按类型构成”“90 天增长”；条目详情的条目关系保留（总成 6.1 / AC-kpano-09）", async () => {
+  await render();
+  expect(el.querySelector("[aria-label='按类型构成']")).toBeNull();
+  expect(el.querySelector("[aria-label='90 天增长']")).toBeNull();
+  expect(el.textContent).not.toMatch(/按类型构成|90 天增长|条目累计/);
+  expect(el.querySelector("[aria-label='标准映射覆盖']")).not.toBeNull();
+  await render("/kb/panorama?domain=MON&control=SOC.MET.05&item=KB-000001");
+  expect(el.querySelector("[aria-label='条目关系']")).not.toBeNull();
 });
