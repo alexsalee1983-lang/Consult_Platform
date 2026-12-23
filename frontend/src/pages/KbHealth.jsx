@@ -13,10 +13,11 @@ import KbPending from "../components/KbPending.jsx";
 // K3（#1228，54-v4 health）：页名“健康总览”；月度计划、回流学习汇总、规则卡计数三块 54 没有，从本页拿掉
 // （卡在“我的任务”处理）。A191（全面优化方案第五节 #9）：月度计划（KbHealthPlan.jsx）作为页签接回，只给能处理的角色
 // （知识专家、知识管理员、业务负责人）；KbRuleCards.jsx 零引用已删除。
+// #2073（#2010 第 1 项拍板 A，按 60-v10）：月度计划页签放开为所有登录用户只读；调优先级仍只给知识管理员（后端 can_adjust）。
 // 六期 A141：库存统计（KbMap）、使用与反馈（KbUsage）两个页签由知识全景（/kb/panorama）替代，旧 ?tab=stock / usage 跳过去。
 export const HEALTH_TABS = [
   { id: "ready", label: "总览" },
-  { id: "plan", label: "月度计划", fillOnly: true },
+  { id: "plan", label: "月度计划" },
 ];
 const MOVED = ["stock", "usage"];
 
@@ -25,7 +26,7 @@ export default function KbHealth() {
   const knowledge = isKnowledge(user);
   const [params, setParams] = useSearchParams();
   const fill = knowledge || hasRole(user, "project_lead");
-  const tabs = HEALTH_TABS.filter((t) => fill || !t.fillOnly);
+  const tabs = HEALTH_TABS;
   const tab = tabs.find((t) => t.id === params.get("tab"))?.id || "ready";
   if (MOVED.includes(params.get("tab"))) return <Navigate to="/kb/panorama" replace />;
   // 六期 A138（54-v4 F01/F02）：旧待挂载池入口 ?pool=1 改道到缺口与补齐的“待挂载池”类别

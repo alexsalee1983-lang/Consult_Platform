@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { canSee } from "../visibility.js";
@@ -8,7 +8,7 @@ import RelLink from "../components/RelLink.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
 import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
-import { domainChapters, domainGaps, domainLayers, gapsLink, healthLink, linePoints, NO_BASIS, panoConclusion, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import { domainChapters, domainGaps, domainLayers, gapsLink, healthLink, NO_BASIS, panoConclusion, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
 import KbProduct from "./KbProduct.jsx";
 import { CHART_H, Legend, Ring as Donut } from "../components/charts.jsx";
@@ -16,7 +16,9 @@ import { SampleEntry } from "../components/SampleView.jsx";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
 // 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
-// 统一本体 / 各产品视图；行业、地区筛选；按控制项、条目编号、标准条款号反查；右侧映射覆盖、类型构成、90 天累计。
+// 统一本体 / 各产品视图；行业、地区筛选；按控制项、条目编号、标准条款号反查；右侧映射覆盖、引用与复用、行业参考。
+// #2073（#2010 负责人 12-23 按建议，严格按 v10）：删 v10 与总成都无的“按类型构成”“90 天增长”；热力图一次只展开一个领域（手风琴），
+// 展开处列本域控制项与“进入该域 →”（领域页照旧，域名仍是真链接）；条目关系在条目详情里（总成 6.1 / AC-kpano-09）保留。
 // 下钻 控制域 → 控制项 → 检查点与条目，到条目标题为止。替代原知识地图（KbMap）与使用统计（KbUsage），旧地址跳到这里。
 // 未挂载数只有负责人、专家、管理员拿得到（后端不给顾问该字段）；每行“→ 看缺口”所有角色都有：
 // 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
@@ -66,8 +68,6 @@ function Side({ data }) {
     setParams((cur) => { const n = new URLSearchParams(cur); n.set("f", "ref"); n.delete("p"); return n; }, { replace: true });
     document.querySelector("[aria-label='条目列表区']")?.scrollIntoView?.({ block: "start" });
   };
-  const maxType = Math.max(1, ...data.types.map((t) => t.n));
-  const last = data.growth.at(-1);
   return (
     <div className="col g12">
       <section className="pnl pad" aria-label="标准映射覆盖">
@@ -75,16 +75,6 @@ function Side({ data }) {
         <div className="sub">覆盖 — 视图内控制项已对应到条款的比例</div>
         {data.coverage.map((c) => <Ring key={c.key} label={c.label} rate={c.rate} sub={`${c.controls} 个控制项 · ${c.clauses} 条条款`} />)}
         <div className="sub">映射只用于差距分析定位依据。</div>
-      </section>
-      <section className="pnl pad" aria-label="按类型构成">
-        <div className="cap">按类型构成</div>
-        {data.types.map((t) => (
-          <div key={t.label} className="sb">
-            <span className="mw-96">{t.label}</span>
-            <span className="hbar f1"><i className="bg-c" style={{ "--w": (t.n * 100) / maxType }} /></span>
-            <span className="mono">{t.n}</span>
-          </div>
-        ))}
       </section>
       <section className="pnl pad" aria-label="引用 · 复用">
         <h3 className="cap">引用与复用</h3>
@@ -121,13 +111,6 @@ function Side({ data }) {
           <button type="button" className="u-btn sm mt8" onClick={onlyRef}>只看行业参考</button>
         </section>
       )}
-      <section className="pnl pad" aria-label="90 天增长">
-        <div className="cap">90 天增长 — 条目累计</div>
-        <svg width="100%" height={CHART_H.card} viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
-          <polyline points={linePoints(data.growth, 200, 46)} fill="none" stroke="var(--cyan)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="sb sub"><span>{data.growth[0]?.date.slice(5)}</span><span>{last?.date.slice(5)} · {last?.n} 条</span></div>
-      </section>
     </div>
   );
 }
@@ -194,8 +177,40 @@ function Relations({ doc }) {
   );
 }
 
-function Matrix({ data, onDomain }) {
+// #2073：展开行——本域控制项（编号、名称、对应条款）+ 进入该域；取不到只写一行
+function DomainPeek({ dkey, name, qs, cols }) {
   const href = useHref();
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    setD(null); setErr(null);
+    api.kbPanoramaDomain(dkey, qs).then(setD).catch(setErr);
+  }, [dkey, qs]);
+  return (
+    <tr aria-label={`${name} 展开`}>
+      <td colSpan={cols}>
+        {err ? <div className="sub" role="note">本域控制项暂时取不到：{err.message || "请稍后刷新"}</div>
+          : !d ? <Loading inline />
+          : d.controls.length ? (
+            <ul className="lst">
+              {d.controls.map((c) => (
+                <li key={c.id} className="sb">
+                  <span><span className="mono">{c.id}</span> <Link to={href({ domain: dkey, control: c.id })}>{c.name}</Link></span>
+                  <span className="sub mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0]).filter(Boolean).join(" · ") || "—"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState title="该域还没有控制项">控制项挂到本体后在这里列出；先进入该域看条目。</EmptyState>}
+        <RelLink to={href({ domain: dkey })}>进入该域</RelLink>
+      </td>
+    </tr>
+  );
+}
+
+function Matrix({ data, qs }) {
+  const href = useHref();
+  const [open, setOpen] = useState(null);   // #2073 手风琴：一次只展开一个领域
+  const toggle = (k) => setOpen((o) => (o === k ? null : k));
   const { user } = useAuth();
   const gaps = canSee(user, "gaps");
   const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
@@ -214,20 +229,22 @@ function Matrix({ data, onDomain }) {
           </tr>
         </thead>
         <tbody>
-          {data.domains.map((d, i) => (
-            <tr key={d.key} onClick={() => onDomain(d.key)} tabIndex={0} onKeyDown={onEnter(() => onDomain(d.key))} className={d.in_view === 0 ? "rowsel dim" : "rowsel"}>
+          {data.domains.map((d, i) => (<Fragment key={d.key}>
+            <tr onClick={() => toggle(d.key)} tabIndex={0} onKeyDown={onEnter(() => toggle(d.key))} aria-expanded={open === d.key}
+              className={d.in_view === 0 ? "rowsel dim" : "rowsel"}>
               <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> <Link to={href({ domain: d.key })} onClick={stop}>{d.name}</Link></td>
               <td className="mono">{d.controls} · {d.checkpoints}</td>
               {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF}
                 to={(gaps ? gapsLink : healthLink)(data.view, data.product, d.key)} />)}
               <td className="mono">+{d.new_30d}</td>
             </tr>
-          ))}
+            {open === d.key && <DomainPeek dkey={d.key} name={d.name} qs={qs} cols={data.layers.length + 3} />}
+          </Fragment>))}
         </tbody>
       </table>
       </div>
       {conclusion && <div className="sub" data-testid="pano-conclusion"><b>结论：</b>{conclusion}</div>}
-      <div className="sub">{data.view === "product" ? "产品视图只算该产品用到的控制项，没用到的域灰显。" : "点行进入该域。"}行业参考列虚线框：{NO_BASIS}。</div>
+      <div className="sub">{data.view === "product" ? "产品视图只算该产品用到的控制项，没用到的域灰显。" : "点行展开该域（一次只展开一个）。"}行业参考列虚线框：{NO_BASIS}。</div>
     </section>
   );
 }
@@ -770,7 +787,7 @@ export default function KbPanorama() {
 
       <div className="grid-side g12">
         <div className="col g12">
-          {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
+          {level === 0 && <Matrix data={data} qs={qs} />}
           {level === 0 && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
           {level === 0 && <EntryList items={items} domNames={domNames} />}
           {level === 1 && domain && <DomainKpis d={domain} gaps={dgaps} />}
