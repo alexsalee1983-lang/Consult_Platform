@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Confirmation, Project, User
-from app.project import configs, practice
+from app.project import configs, confirmations, practice
 from app.services import indicators
 
 from .conftest import create_user, logged_in_client
@@ -17,6 +17,12 @@ LEAD = ("consultant", "project_lead")
 def _uid(name: str) -> int:
     with SessionLocal() as db:
         return db.scalar(select(User.id).where(User.username == name))
+
+
+def _preset_open(c, code: str) -> int:
+    """三张待确认卡 + 两张 D4 客户批注。调研样例在题库已导入时还会多出低置信确认（取决于同片其他测试是否导入了题库），不计。"""
+    kinds = {k for k, _, _ in practice._CARDS} | {confirmations.FEEDBACK_KIND}
+    return sum(x["kind"] in kinds for x in c.get(f"/api/projects/{code}/confirmations?status=open").json())
 
 
 def test_reset_creates_preset_copy_and_lists_8_steps():
@@ -34,7 +40,7 @@ def test_reset_creates_preset_copy_and_lists_8_steps():
         st = {x["code"]: x["status"] for x in d["deliverables"]}
         # issue 1282：D4 已签署、待客户确认（迟签 +7 天样例）；三张待确认卡 + 两张 D4 客户批注
         assert (st["D1"], st["D2"], st["D3"], st["D4"]) == ("signed", "signed", "review", "signed")
-        assert d["open_confirmations"] == 5
+        assert _preset_open(c, code) == 5
         assert code not in [p["code"] for p in c.get("/api/projects").json()]   # 不进项目卡片列表，只在练习块进入
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
@@ -47,13 +53,14 @@ def test_reset_wipes_changes_and_keeps_code():
     u = create_user(("consultant",))
     with logged_in_client(app, u) as c:
         code = c.post("/api/practice/reset").json()["code"]
-        cid = c.get(f"/api/projects/{code}/confirmations?status=open").json()[0]["id"]
+        cid = next(x["id"] for x in c.get(f"/api/projects/{code}/confirmations?status=open").json()
+                   if x["kind"] == confirmations.FEEDBACK_KIND)
         with SessionLocal() as db:
             db.get(Confirmation, cid).status = "resolved"
             db.commit()
-        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 4
+        assert _preset_open(c, code) == 4
         assert c.post("/api/practice/reset").json()["code"] == code
-        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 5       # 回到初始数据
+        assert _preset_open(c, code) == 5       # 回到初始数据
     with SessionLocal() as db:
         old = db.scalars(select(Project).where(Project.code.like(f"{code}~%"))).all()
         assert len(old) == 1 and old[0].deleted_at is not None                       # 旧副本改名留痕
