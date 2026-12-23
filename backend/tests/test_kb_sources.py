@@ -697,3 +697,14 @@ def test_notice_inline_date_and_unsigned_last_item_kept():
     assert texts[1].endswith("各单位须于月底前报送")
     assert "示范管理办公室" not in texts[1] and "2030年1月5日" not in texts[1]
     assert "continuous" not in sources.verify(d, text.encode(), entries, rejected)
+
+
+def test_notice_last_item_ending_with_org_suffix_without_stop_kept():
+    """#2060：末项正文以“部/组”等单位后缀结尾且无句号，但前一行有落款单位时，只回删落款单位。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部\n"
+            "二、报送要求\n报送对象为安全小组\n示范管理办公室\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, _, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and texts[0].endswith("各业务部")
+    assert texts[1].endswith("安全小组") and "示范管理办公室" not in texts[1]

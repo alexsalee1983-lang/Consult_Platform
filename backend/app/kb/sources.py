@@ -392,14 +392,6 @@ def _item_follows(rest: list[str], n: int) -> bool:
     return any((m := _ITEM.match(ln)) and cn_int(m.group(1)) == n for ln in rest)
 
 
-_ORG = re.compile(r"(局|部|委|办|厅|院|会|司|中心|公司|银行|集团|处|室|所|组|校|站)\s*(（[^）]*）)?$")
-
-
-def _item_follows(rest: list[str], n: int) -> bool:
-    """后文是否还有第 n 个大项（有则前面的日期行属正文）。"""
-    return any((m := _ITEM.match(ln)) and cn_int(m.group(1)) == n for ln in rest)
-
-
 def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str]]]]:
     """通知正文（到附件清单、落款日期或附件为止，去掉日期前的落款单位）和各附件 [(附件号, 行)]。
     正文里只认单独一行的“附件1”为附件起点（“附件2所列单位”是正文），落款之后“附件：××”也算。"""
@@ -419,8 +411,9 @@ def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str
             is_date = bool(_CN_DATE.match(ln)) and not _item_follows(lines[i + 1:], n_items + 1)
             if started and (_ATT_LIST.match(ln) or is_date):
                 if is_date:
-                    for _ in range(3):      # 日期前的落款单位（短行、不以标点结尾、名称像单位）
-                        if body and len(body[-1]) <= 30 and not body[-1].endswith(_END)                                 and not _ITEM.match(body[-1]) and _ORG.search(body[-1]):
+                    for _ in range(1):      # 日期前的落款单位（一行；短行、不以标点结尾、名称像单位）
+                        if (body and len(body[-1]) <= 30 and not body[-1].endswith(_END)
+                                and not _ITEM.match(body[-1]) and _ORG.search(body[-1])):
                             body.pop()
                         else:
                             break
