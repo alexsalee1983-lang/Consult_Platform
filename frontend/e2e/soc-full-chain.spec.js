@@ -523,7 +523,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await act("终确认删除（第二位业务负责人）", async () => {
         if (!started) throw new Error("前一步未发起，跳过终确认");
         const p2 = await lead2Page();
-        await p2.goto("/projects?tab=deletions");
+        await p2.goto("/deletions");   // issue 2071：资料删除单独一页
         await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         const card = p2.getByRole("region", { name: /^删除申请 / }).filter({ hasText: CODE }).first();
         await card.getByRole("button", { name: "查看", exact: true }).click();

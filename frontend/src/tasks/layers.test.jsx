@@ -96,10 +96,10 @@ test("60-v10 切换项：全部 + 四类；全部项目 + 项目代号 + 知识�
   expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
 });
 
-test("A84 补充：超出每人上限的知识卡只给一行“另有 X 条已排队”", async () => {
+test("issue 2071（60-v10 无）：超出每人上限的知识卡排队照旧，但界面不再显示“已排队”一行", async () => {
   stub.myTasks = () => Promise.resolve({ ...MINE, queued: 4756 });
   const c = await render();
-  expect(c.querySelector('[aria-label="已排队"]').textContent).toContain("另有 4756 条知识任务已排队，由平台按序派发");
+  expect(c.querySelector('[aria-label="已排队"]')).toBeNull();
   expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
 });
 

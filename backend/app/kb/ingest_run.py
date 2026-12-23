@@ -55,6 +55,11 @@ EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROL
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
                    "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常"}
 REJECTED_DAYS = 30
+# #2040 v10 例外清单：分组（exc 例外 / pack 下发包异常 / poison 投毒）与 Agent 建议（默认按建议处理）
+EXCEPTION_GROUPS = {"batch_rejected": "pack"}
+AGENT_ADVICE = {"verify_failed": "补来源后发布", "unsure": "抽检复核后放行", ROLLED_BACK: "确认撤回，不再入库",
+                WITHDRAWN: "确认撤回，不再入库", "batch_rejected": "核对下发包与白名单后重新投料",
+                "batch_error": "重新提交本批次", "expire_flag": "核对实施 / 废止日期后放行"}
 
 
 class IngestError(ValueError):
@@ -324,7 +329,22 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
                                                AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):
         out.append({"kind": "batch_rejected", "label": EXCEPTION_KINDS["batch_rejected"],
                     "batch": str(_detail(a).get("batch", "")), "at": a.at.isoformat() if a.at else ""})
-    return out + error_batches(db)
+    return _marked(out + error_batches(db))
+
+
+def _marked(rows: list[dict]) -> list[dict]:
+    """#2040：每项补编号 id（版本例外 V+版本号，批次例外 B+批次名 / 时间）、done（清单只列未处理的，恒为 False）、
+    group 分组与 agent_advice。编号只用版本号与批次名，不含原文。"""
+    seen: set[str] = set()
+    for r in rows:
+        base = f"V{r['version_id']}" if r.get("version_id") else f"B-{r.get('batch') or r.get('at', '')}"
+        rid, n = base, 1
+        while rid in seen:
+            n += 1
+            rid = f"{base}-{n}"
+        seen.add(rid)
+        r.update(id=rid, done=False, group=EXCEPTION_GROUPS.get(r["kind"], "exc"), agent_advice=AGENT_ADVICE.get(r["kind"], ""))
+    return rows
 
 
 RESOLVE_DECISIONS = {"source": "补来源", "withdraw": "撤回", "release": "放行"}

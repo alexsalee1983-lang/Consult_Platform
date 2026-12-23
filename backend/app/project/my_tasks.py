@@ -188,7 +188,8 @@ KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_
 # 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
 LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
-GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
+GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign",
+            "early_start": "approve", "kb_tradeoff": "approve",   # issue 2071：总成 5.x 我的任务›审批与认可
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
@@ -1597,7 +1598,7 @@ def _src_lead_cards(c: Ctx) -> list[Task]:
     for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.status == "pending")
                         .options(selectinload(ProjectDeletion.project))):
         tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除终确认：{d.project.code}", project_code=d.project.code,
-                          link=f"/projects?tab=deletions&id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),
+                          link=f"/deletions?id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),
                           blocked="你是发起人，需另一位业务负责人确认" if d.requested_by == me else ""))
     from ..services import rule_set                # 六期 C2：负责人审批卡（规则与阈值、运行层敏感项）
 
@@ -1618,7 +1619,7 @@ def _src_early_start(c: Ctx) -> list[Task]:
             continue                                # 已确认、只是合同超期的，在组合看板提示，不再出确认卡
         tasks.append(Task(kind="early_start", ref_id=x["id"], project_code=x["code"],
                           title=f"{x['code']} 合同未签先行启动，第 {x['days']} 天待确认",
-                          link=f"/projects?tab=overview&focus=early:{x['code']}", impact=1.0 + bool(x["overdue"]),
+                          link=f"/my-tasks?focus=early_start:{x['id']}", impact=1.0 + bool(x["overdue"]),
                           urgent=True, late=bool(x["overdue"]), situation="合同未签，已投入人力",
                           impact_text="确认前项目不收客户资料；不签约则已投工时无法收回（商务风险）"))
     return tasks
@@ -1632,7 +1633,7 @@ def _src_kb_tradeoff(c: Ctx) -> list[Task]:
     for x in depth.pending(db, user):
         tasks.append(Task(kind="kb_tradeoff", ref_id=x["id"], project_code=x["code"],
                           title=f"{x['code']} {x['blocked']} 章知识不能写，是否等补齐",
-                          link=f"/projects?tab=overview&focus=kb:{x['code']}", impact=1.0 + bool(x["late"]),
+                          link=f"/my-tasks?focus=kb_tradeoff:{x['id']}", impact=1.0 + bool(x["late"]),
                           late=bool(x["late"]), created_ts=_ts(datetime.fromisoformat(x["since"]) if x["since"] else None),
                           situation="预计补齐" + (f"日期 {x['expected_by']}" if x["expected_by"] else "日期未排")
                                     + (f"；项目经理补充 {len(x['notes'])} 条意见" if x["notes"] else ""),

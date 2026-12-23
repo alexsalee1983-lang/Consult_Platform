@@ -207,6 +207,12 @@ def test_exceptions_list_and_api(tmp_path, monkeypatch):
         assert ("unsure", target.item.doc_id) in got
         assert ("batch_rejected", rr.batch) in got
         assert all("制定本条例" not in json.dumps(e, ensure_ascii=False) for e in rows)
+        # #2040：编号唯一、未处理、分组与 Agent 建议
+        assert len({e["id"] for e in rows}) == len(rows) and all(e["done"] is False for e in rows)
+        unsure = next(e for e in rows if e["kind"] == "unsure")
+        assert unsure["id"] == f"V{target.id}" and unsure["group"] == "exc" and unsure["agent_advice"]
+        rej_row = next(e for e in rows if e["kind"] == "batch_rejected")
+        assert rej_row["group"] == "pack" and rej_row["id"].startswith("B-")
     from app.main import app
     expert = logged_in_client(app, create_user((KNOWLEDGE_EXPERT,)))
     try:
@@ -490,6 +496,52 @@ def test_ac_kact_16_resolve_exceptions_audit_decision_and_doc_id(tmp_path, monke
     assert got == [("source", docs[titles[0]]), ("withdraw", docs[titles[1]]), ("release", docs[titles[2]]),
                    ("release", unsure_doc)]
     assert all(secret not in (a.detail or "") for a in logs)
+
+
+def test_2040_batch_confirm_return_exceptions(tmp_path, monkeypatch):
+    """#2040 例外清单批量条：确认 = 放行、退回 = 撤回，逐条走 resolve；批次例外与不在清单的跳过并说明，只限知识管理员。"""
+    op, _ = _users()
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    titles = [f"示范条例{uuid.uuid4().hex[:6]}" for _ in range(3)]
+    with SessionLocal() as db:
+        for i, t in enumerate(titles):
+            m, s = _batch(tmp_path / str(i), t, LAW, url="https://www.example.com/1")
+            ingest_run.publish(db, db.merge(op), m, s, f"k2040-{i}", questions=None)
+        ids = [_versions(db, t)[0].id for t in titles]
+        listed = {e["id"] for e in ingest_run.exceptions(db)}
+    assert {f"V{i}" for i in ids} <= listed
+    from app.main import app
+    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    expert = logged_in_client(app, create_user((KNOWLEDGE_EXPERT,)))
+    url = "/api/kb/ingest/exceptions/batch"
+    try:
+        assert expert.post(url, json={"action": "confirm", "ids": [f"V{ids[0]}"]}).status_code == 403
+        assert admin.post(url, json={"action": "archive", "ids": [f"V{ids[0]}"]}).status_code == 422
+        r = admin.post(url, json={"action": "confirm", "ids": [f"V{ids[0]}", f"V{ids[1]}", "B-x"]}).json()
+        assert r["done"] == [f"V{ids[0]}", f"V{ids[1]}"] and [x["id"] for x in r["skipped"]] == ["B-x"]
+        r = admin.post(url, json={"action": "return", "ids": [f"V{ids[2]}", f"V{ids[0]}"]}).json()
+        assert r["done"] == [f"V{ids[2]}"] and r["skipped"][0]["id"] == f"V{ids[0]}"   # 已处理的出清单，跳过
+    finally:
+        admin.close()
+        expert.close()
+    with SessionLocal() as db:
+        assert [db.get(KbVersion, i).status for i in ids] == ["published", "published", "rejected"]
+
+
+def test_2091_batch_ids_limit_and_non_version_skipped():
+    """#2091 批量条边界：ids 超 50 条或为空拒绝（422）；恰 50 条且全非版本编号时全部进 skipped，重复编号只算一次。"""
+    from app.main import app
+    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    url = "/api/kb/ingest/exceptions/batch"
+    try:
+        assert admin.post(url, json={"action": "confirm", "ids": [f"V{i}" for i in range(51)]}).status_code == 422
+        assert admin.post(url, json={"action": "confirm", "ids": []}).status_code == 422
+        r = admin.post(url, json={"action": "return", "ids": [f"B-{i}" for i in range(50)]})
+        assert r.status_code == 200 and r.json()["done"] == [] and len(r.json()["skipped"]) == 50
+        r = admin.post(url, json={"action": "return", "ids": ["B-x", "B-x", "V99999999"]}).json()
+        assert [x["id"] for x in r["skipped"]] == ["B-x", "V99999999"]
+    finally:
+        admin.close()
 
 
 def test_run_pending_isolates_batch_integrity_error(tmp_path, monkeypatch):

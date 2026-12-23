@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core import audit, sessions
+from ..core import audit, metrics, sessions
 from ..services import config_registry, eval_gate, gateway, jobs, ops, owner_gate, runtime_config, usage
 from ..core.auth import current_user, password_expired
 from ..core.config import get_settings
@@ -321,6 +321,8 @@ def status_trend(db: Session = Depends(get_db)) -> dict:
         "llm_calls": _daily(db, LlmUsage.at, starts),
         "guard_blocks": _daily(db, AuditLog.at, starts, AuditLog.result == "blocked", guard),
         "job_failed": _daily(db, Job.finished_at, starts, Job.status == "failed"),
+        "api_p95": metrics.api_p95(),               # #2043：近 24 小时逐时接口 p95（本进程，只有毫秒数）
+        "p95_alert_ms": s.api_p95_alert_ms,
     }
 
 

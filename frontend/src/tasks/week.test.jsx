@@ -38,14 +38,12 @@ const card = (id) => ({ version_id: id, doc_id: `K-${id}`, version: 1, title: `�
   confidence_plain: "中", source_detail: "", questions: [{ id: "keep", kind: "keep", text: "值得收吗" }], template: { name: "做法", slots: [] }, folded: false });
 const BENCH = { cards: [card(7), card(8)], quota: 10, plain: { source_detail: "来源", approved: "已认可" } };
 
-test("知识专家：我的任务右栏显示本周工时（上限、已排）", async () => {
+test("issue 2071（60-v10 无）：知识专家也不显示本周工时栏，工时上限只在后端排队用", async () => {
   roles = ["knowledge_expert"];
   stub.myTasks = () => Promise.resolve({ ...MINE, week: { cap_minutes: 240, planned_minutes: 90 } });
   const c = await render("/my-tasks");
-  const w = c.querySelector('[aria-label="本周工时"]');
-  expect(w.textContent).toContain("4 小时");
-  expect(w.textContent).toContain("1.5 小时");
-  expect(w.textContent).toContain("超出的排队");
+  expect(c.querySelector('[aria-label="本周工时"]')).toBeNull();
+  expect(c.textContent).not.toContain("超出的排队");
 });
 
 test("非知识专家：没有本周工时栏", async () => {

@@ -74,25 +74,26 @@ test("A95/A139 侧栏按总成 2.1 角色表：审批队列、专家工作台不
   // 顾问：我的任务、我的项目、知识全景、健康总览（只读，六期 A170）、投料箱；不见缺口与补齐、系统块（A139 取消“运行与审计”中转）
   let ls = await links(["consultant"]);
   expect(gone(ls)).toBe(true);
-  expect(has(ls, "我的任务", "/my-tasks") && has(ls, "我的项目", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
+  expect(has(ls, "我的任务", "/my-tasks") && has(ls, "项目列表", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
   expect(has(ls, "知识全景", "/kb/panorama") && has(ls, "健康总览", "/kb/health")).toBe(true);
   expect(has(ls, "缺口与补齐", "/kb/gaps") || ls.some(([t]) => t.includes("运行与审计"))).toBe(false);
-  // 项目负责人：健康总览、缺口与补齐、指标看板、质量事件；项目总览不再进左栏（A139，A140 做成页内页签）
+  // 项目负责人：健康总览、缺口与补齐、指标看板、质量事件；issue 2071（60-v10）起项目总览、资料删除回到左栏
   ls = await links(["consultant", "project_lead"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
   expect(has(ls, "指标看板", "/indicators") && has(ls, "质量事件", "/quality-incidents")).toBe(true);
-  expect(ls.some(([t]) => /运行与审计|项目总览/.test(t))).toBe(false);
+  expect(ls.some(([t]) => /运行与审计/.test(t))).toBe(false);
+  expect(has(ls, "项目总览", "/portfolio") && has(ls, "资料删除", "/deletions")).toBe(true);
   // 知识专家：我的任务、知识全景、健康总览（只读）、缺口与补齐、投料箱；无项目交付
   ls = await links(["knowledge_expert"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "投料箱", "/kb/intake") && has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
-  expect(has(ls, "我的项目", "/projects")).toBe(false);
+  expect(has(ls, "项目列表", "/projects")).toBe(false);
   // 知识管理员：健康总览、投料箱；无项目交付
   ls = await links(["knowledge_admin"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "健康总览", "/kb/health") && has(ls, "投料箱", "/kb/intake")).toBe(true);
-  expect(has(ls, "我的项目", "/projects")).toBe(false);
+  expect(has(ls, "项目列表", "/projects")).toBe(false);
   // 六期 A141：知识全景全体业务角色可见
   for (const r of [["consultant"], ["project_lead"], ["knowledge_expert"], ["knowledge_admin"]]) {
     expect(has(await links(r), "知识全景", "/kb/panorama"), r[0]).toBe(true);

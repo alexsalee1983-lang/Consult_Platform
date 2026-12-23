@@ -91,7 +91,7 @@ export const stillOpen = (tasks, back) => (tasks || []).some((t) => t.kind === b
 // F2（LD16）：选定后的落实入口（借调与改计划在组合看板，放弃该章到项目里标注）
 export const TRADE_GO = { add: "去组合看板借调专家", delay: "去组合看板改项目计划", drop: "去我的项目标注该章" };
 export function tradeFollowup(choice) {
-  return choice === "drop" ? "/projects" : "/projects?tab=overview";
+  return choice === "drop" ? "/projects" : "/portfolio";   // issue 2071：项目总览单独一页（60-v10 左栏三项）
 }
 
 // 六期 A180（55-v3 首页 C 页签）：首页一行问候 + 今天 / 本周 / 可以等计数 + 本周完成环 + 右侧窄栏（下次会议、按项目的待我确认）

@@ -68,7 +68,7 @@ def people(db: Session, p: Project) -> dict[str, dict[str, str]]:
 
 def _book(head: list[str], rows: list[list[str]], title: str, code: str, kind: str) -> bytes:
     buf = io.BytesIO()
-    wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+    wb = xlsxwriter.Workbook(buf, {"in_memory": True, "strings_to_formulas": False})
     bold = wb.add_format({"bold": True})
     ws = wb.add_worksheet(title)
     ws.write_row(0, 0, head, bold)

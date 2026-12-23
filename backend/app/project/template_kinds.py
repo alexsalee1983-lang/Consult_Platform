@@ -69,6 +69,7 @@ class Var:
     name: str
     source: str
     required: bool = True
+    example: str = ""                                # #2043：变量表“本项目取值”列的示例（虚拟客户），只作展示
 
 
 @dataclass(frozen=True)
@@ -89,14 +90,14 @@ class Kind:
         return tuple(k for k, _, lk in self.sections if lk)
 
 
-V_CLIENT = Var("客户名", "项目全景 · 客户代号")
-V_LEVEL = Var("数据保护等级", "交付设置 · 数据保护等级")
-V_MONTHS = Var("保存期限", "平台保留期（月）")
-V_WAY = Var("处置方式", "数据处置约定")
-V_SCOPE = Var("资料范围", "产品基线 · 资料清单")
-V_MEETING = Var("会议名", "会议")
-V_TIME = Var("时间", "会议")
-V_AUTO = Var(AUTO_VERSION, "平台自动填（所用模板版本）", required=False)
+V_CLIENT = Var("客户名", "项目全景 · 客户代号", example="BANK-A")
+V_LEVEL = Var("数据保护等级", "交付设置 · 数据保护等级", example="标准保护")
+V_MONTHS = Var("保存期限", "平台保留期（月）", example="6")
+V_WAY = Var("处置方式", "数据处置约定", example="删除")
+V_SCOPE = Var("资料范围", "产品基线 · 资料清单", example="制度文件")
+V_MEETING = Var("会议名", "会议", example="启动会")
+V_TIME = Var("时间", "会议", example="2026-11-26 14:00")
+V_AUTO = Var(AUTO_VERSION, "平台自动填（所用模板版本）", required=False, example="v2")
 
 
 def _layout_locked(footer: str) -> tuple[tuple[str, str, bool], ...]:
@@ -125,8 +126,8 @@ KINDS: dict[str, Kind] = {k.key: k for k in (
         ("sign_a", SIGN_BOTH[0], True),
         ("sign_b", SIGN_BOTH[1], True),
     ), note="声明与签字栏锁定；对照表按合同要点卡生成"),
-    Kind("disposal", "数据处置确认书", (V_CLIENT, V_MONTHS, Var("验收日", "保留期 · 验收日"),
-                                     Var("到期删除日", "保留期 · 到期删除日")), (
+    Kind("disposal", "数据处置确认书", (V_CLIENT, V_MONTHS, Var("验收日", "保留期 · 验收日", example="2027-03-12"),
+                                     Var("到期删除日", "保留期 · 到期删除日", example="2027-09-12")), (
         ("title", "{{客户名}} 数据处置确认书", False),
         ("intro", "依据《客户数据授权与告知书》及合同数据处理条款，列出本项目平台留存的客户资料类别、数量与处置方式，"
                   "请双方核对后签字。本确认书只记录数据处置事实。", True),
@@ -368,7 +369,8 @@ def catalog(db: Session) -> dict[str, Any]:
         active = next((x["id"] for x in items if x["status"] == dt.ACTIVE and _kind_of(x) == k.key), None)
         out.append({"kind": k.key, "name": k.name, "outward": k.outward, "clause_change": k.clause_change,
                     "note": k.note, "active": active, "layout": k.layout,
-                    "variables": [{"name": v.name, "source": v.source, "required": v.required} for v in k.variables],
+                    "variables": [{"name": v.name, "source": v.source, "required": v.required, "example": v.example}
+                                  for v in k.variables],
                     "locked": list(k.locked_keys()),
                     "sections": [{"key": key, "text": text, "locked": lk} for key, text, lk in k.sections]})
     return {"kinds": out, "word_name": "公司 Word 母版", "usage": usage(db)}
