@@ -30,8 +30,9 @@ def get_board(product: str | None = Query(None, max_length=16), industry: str | 
               region: str | None = Query(None, max_length=16),
               cell: str | None = Query(None, max_length=48, pattern=r"^[A-Za-z0-9_-]+:[A-Za-z0-9_.-]+$"),
               mine: bool = False, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    me = (user.username, link_pool.scope(db, user))
     return gap_board.board(db, product=product, industry=industry, region=region, cell=cell,
-                           mine=(user.username, link_pool.scope(db, user)) if mine else None)
+                           mine=me if mine else None, me=me)
 
 
 @router.post("/{gap_id}/pass")
