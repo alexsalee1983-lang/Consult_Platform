@@ -285,3 +285,94 @@ def test_recollect_is_audited(tmp_path):
         autopublish.run(db, op, manifest, src)
         log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.recollect").order_by(AuditLog.id.desc()))
         assert log is not None and '"rejected": 3' in log.detail and title not in log.detail
+
+
+def _manual_backlog(tmp_path, monkeypatch, **kw):
+    """#1986 之前（或 Agent 暂停时）核验没过转人工、留在审的 SRC 版本：没有 agent_fill 记录。"""
+    monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", False)
+    manifest, src, title = _batch(tmp_path, **kw)
+    with SessionLocal() as db:
+        d = autopublish.run(db, _op(db), manifest, src).docs[0]
+        assert d.manual == 3 and d.agent == 0
+    monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", True)
+    return manifest, src, title
+
+
+def _fill_jobs(db, title) -> int:
+    return len(list(db.scalars(select(Job).where(Job.kind == source_fill.JOB, Job.payload.contains(title)))))
+
+
+def test_src_backfill_queues_missing_code_then_skips_filled(tmp_path, monkeypatch):
+    """#2027：在审、缺文号的 SRC 版本不重跑清单也排 kb.source_fill；已有 agent_fill 的不再排。"""
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        dry = source_fill.src_backlog(db, manifest, src)
+        assert [(d.title, failed, n) for d, _, failed, n in dry.queue] == [(title, ["code"], 3)]
+        assert _fill_jobs(db, title) == 0
+        r = source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert len(r.queue) == 1 and _fill_jobs(db, title) == 1
+        counts = source_fill.run(db, _job_payload(db))
+        assert counts["published"] == 3
+        again = source_fill.src_backlog(db, manifest, src)
+        assert not again.queue and again.reasons == {"no_review": 1}     # 已发布，不再在审
+
+
+def test_src_backfill_skips_versions_with_fill_record(tmp_path, monkeypatch):
+    _model({**GOOD, "code": "示范令第99号"})                            # 编的文号：转人工，留下 agent_fill=flag
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        r = source_fill.src_backlog(db, manifest, src)
+        assert not r.queue and r.reasons == {"done": 1} and r.done == 3
+
+
+def test_src_backfill_sha_mismatch_not_queued(tmp_path, monkeypatch):
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    manifest.write_text(manifest.read_text(encoding="utf-8").rsplit(",", 1)[0] + "," + "0" * 64 + "\n",
+                        encoding="utf-8")
+    with SessionLocal() as db:
+        r = source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert not r.queue and r.reasons == {"sha256": 1} and _fill_jobs(db, title) == 0
+
+
+def test_src_backfill_not_official_not_queued(tmp_path, monkeypatch):
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch, url="https://example.com/9")
+    with SessionLocal() as db:
+        r = source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert not r.queue and r.reasons == {"official_source": 1} and _fill_jobs(db, title) == 0
+
+
+def test_src_backfill_paused_fill_goes_manual_with_note(tmp_path, monkeypatch):
+    """暂停期间照排，Agent 补全通过也转人工，并写明“Agent 已补全，因暂停转人工”。"""
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", False)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        counts = source_fill.run(db, _job_payload(db))
+        assert counts["published"] == 0 and counts["manual"] == 3
+        flag = _fill(db, _versions(db, title)[0])
+        assert flag.decision == "flag" and "Agent 已补全，因自动发布暂停转人工" in flag.comment
+        assert flag.findings["source_fill"]["filled"]["code"] == "示范令第9号"
+
+
+def test_cli_src_backfill_dry_run_and_limit(tmp_path, monkeypatch, capsys):
+    from app import cli
+
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    base = ["kb-source-fill-backfill", str(manifest), "--dir", str(src)]
+    assert cli.main(base + ["--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "会交 Agent 补全 1 份（3 条）" in out and "已有补全记录 0 条" in out and "dry-run：未排队" in out
+    with SessionLocal() as db:
+        assert _fill_jobs(db, title) == 0
+    assert cli.main(base + ["--limit", "0"]) == 0
+    with SessionLocal() as db:
+        assert _fill_jobs(db, title) == 0
+    assert cli.main(base) == 0
+    assert "已排队 1 份" in capsys.readouterr().out
+    with SessionLocal() as db:
+        assert _fill_jobs(db, title) == 1
