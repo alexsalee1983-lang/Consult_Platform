@@ -70,8 +70,8 @@ test("中期材料：页头标题、区块、四张表头、两个图表、按�
   expect(c.querySelector('svg[aria-label^="置信度环"]')).toBeTruthy();
   for (const b of ["定稿", "逐条确认", "去审", "去改第", "下一页"]) expect(btn(c, b), b).toBeTruthy();   // A-17-5
   expect(btn(c, "去审").textContent).toContain("第 3 章");                               // 需更新的章优先
-  expect(btn(c, "逐条确认").getAttribute("href")).toBe("/project/BANK-A/n3-facts");
-  expect(btn(c, "去改第").getAttribute("href")).toBe("/project/BANK-A/n3-slides");
+  expect(btn(c, "逐条确认").getAttribute("href")).toBe("/project/BANK-A/n3-report?part=facts");
+  expect(btn(c, "去改第").getAttribute("href")).toBe("/project/BANK-A/n3-report?part=slides");
   const txt = c.textContent;
   expect(txt).toContain("日志留存 90 天与 180 天不一致");
   expect(txt).toContain("部门间矛盾");

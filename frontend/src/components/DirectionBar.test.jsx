@@ -58,7 +58,7 @@ test("方向条：每个方向一格，标已定 / 待定 / 需更新，未定�
   expect(d2).toContain("候选 改造现有平台 / 先管住三级以上 / 管理措施先行");
   expect(bar).toContain("方向 1（目标方案、路线图）要按新取舍更新");
   const link = [...c.querySelectorAll("a")].find((a) => a.textContent.includes("待您决定的取舍点"));
-  expect(link.getAttribute("href")).toBe("/project/BANK-A/n4-slides");
+  expect(link.getAttribute("href")).toBe("/project/BANK-A/n4-plan?part=slides");
 });
 
 test("抽屉：看客户约束与候选利弊影响；不选推荐须写理由再选定", async () => {

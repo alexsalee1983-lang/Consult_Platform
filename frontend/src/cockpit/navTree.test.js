@@ -4,15 +4,15 @@ import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, locate, MANAGE, manageOf, NOD
 
 const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
 
-test("工序树：标准档 6 节点 15 子项（issue 1595：调研段只剩 调研准备 / 现场调研）（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会（技术验证改为现场调研的场次类型）", () => {
+test("工序树：标准档 6 节点 12 子项（issue 1595：调研段只剩 调研准备 / 现场调研）（立项含全景），子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会（技术验证改为现场调研的场次类型）", () => {
   const std = NODES.standard;
   assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = std.flatMap((n) => n[2]);
-  assert.equal(kids.length, 15);   // issue 2013：立项三页并入项目全景
+  assert.equal(kids.length, 12);   // issue 2013：立项三页并入项目全景；issue 2024：中期、方案段各并成材料一页
   assert.deepEqual(std[2][2], [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]);
   assert.deepEqual(std[0][2].map((k) => k[1]), ["全景"]);   // 工序 v2 6.1、总成 9.2：立项只剩项目全景一页
   assert.ok(kids.every(([, name]) => [...name].length <= 5));
-  assert.equal(kids.find(([k]) => k === "n4-plan")[1], "方案与制度");
+  assert.equal(kids.find(([k]) => k === "n4-plan")[1], "材料");
   assert.equal(new Set(kids.map((k) => k[0])).size, kids.length);
   assert.deepEqual(Object.keys(NODES), ["standard", "deep"]);   // A193：轻量档不做（#1228 Q2），lite / std 键已删
   assert.ok(NODES.deep.some((n) => n[1] === "月度例会"));
@@ -30,8 +30,7 @@ test("灯：立项已完成；已过关口完成、当前关口进行、有待�
   assert.equal(l["n1-meet"], "ok");
   assert.equal(l["n2-run"], "b");
   assert.equal(l["n2-prep"], "y");
-  assert.equal(l["n3-facts"], "y");
-  assert.equal(l["n3-report"], "g");
+  assert.equal(l["n3-report"], "y");   // issue 2024：分析段待办落中期材料
   assert.equal(stepLights(null, null, null)["p0-facts"], "g");
   assert.equal(stepLights({}, PANO, [{ seg: "requirements" }])["n1-meet"], "ok");   // 需求页已删（issue 924）：要求与变更单在 交付管理 › 变更，不再点亮会议
 });
@@ -51,7 +50,7 @@ test("定位：新路由、旧路由、交付件工作台都落到对应节点�
 });
 
 test("页面标签：节点 › 子项、交付管理 › 页签、交付设置；不出现节点编号", () => {
-  assert.equal(stepName("n3-facts"), "中期汇报 › 事实");
+  assert.equal(stepName("n3-report"), "中期汇报 › 材料");
   assert.equal(stepName("plan"), "交付管理 › 计划");
   assert.equal(stepName("exc"), "交付管理 › 异常处理");
   assert.equal(stepName("settings"), "交付设置");
@@ -73,8 +72,7 @@ test("吸收 PR 929 交付件状态推导：全签完成、阻断、待签署等
   const l = stepLights(p, pano, []);
   assert.equal(l["n1-mat"], "ok");      // D1 已签
   assert.equal(l["n2-prep"], "y");      // D2 待签署
-  assert.equal(l["n3-facts"], "b");     // D3 起草中
-  assert.equal(l["n3-report"], "r");    // D4 全景阻断
+  assert.equal(l["n3-report"], "r");    // D3 起草中、D4 全景阻断：同在中期材料一页（issue 2024），取最要紧
   assert.equal(l["n4-plan"], "b");      // D5/D6 签了、D7 起草中
   assert.equal(l["n5-slides"], "x");    // 产品没有 D8：本项目不做
   const passed = stepLights({ deliverables: [dl("D1", "drafting")] }, { columns: [{ status: "done" }, { status: "cur" }] }, []);
