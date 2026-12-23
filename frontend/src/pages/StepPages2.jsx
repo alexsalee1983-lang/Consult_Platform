@@ -1,4 +1,4 @@
-// 六期 #1147 第二批：现场调研（issue 1595 起 回收、验证并入 n2-run 页签），中期汇报 › 报告（总成 5.3、5.13.3）。
+// 六期 #1147 第二批：现场调研（issue 1595 起 回收、验证并入 n2-run 页签），中期材料 › 差距报告（总成 5.3、5.13.3）。
 // 只复用已有接口与组件，不加接口、不加迁移：
 // 回收与汇总（issue 1505）= hero 四环 + 到货曲线 + 投放区｜页签 台账 / 三类汇总 / 追问清单｜回收完成关口；台账（GET /materials，只看逾期 / 待我确认、按来源 / 按部门，#1647；严格保护为摘要卡）｜纪要与观察；
 // 技术验证抽样 = 按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单（深度交付在回收页签列结果表）；
@@ -275,7 +275,7 @@ export function OnsiteRunPage({ code }) {
           <CollectTab p={p} evs={evs} onChange={reload} />
           <div className="row mt8">
             <RelLink to={`${b}/change`}>交付管理 › 变更登记册（范围类）</RelLink>
-            <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（受回收影响）</RelLink>
+            <RelLink to={`${b}/n3-report?part=facts`}>中期材料 › 事实清单（受回收影响）</RelLink>
             <RelLink to="/my-tasks">我的任务</RelLink>
           </div>
         </>
@@ -318,7 +318,7 @@ function ExpertReview({ code, dcode, onOpen }) {
   );
 }
 
-// 中期汇报 › 报告：差距分析报告一个交付件三侧面
+// 中期材料 › 差距报告：差距分析报告一个交付件三侧面
 export function ReportPage({ code }) {
   const { p, error, load } = useProject(code);
   const [tab, setTab] = useTab(["wb", "judge", "expert", "import"]);
@@ -341,7 +341,7 @@ export function ReportPage({ code }) {
           )}
           {tab === "judge" && (
             <>
-              <div className="pnl pad sub" role="note">程序已对全部评估项初判，这里只看需你看的例外；事实错了回 中期汇报 › 事实 改，报告受影响段落自动重算。</div>
+              <div className="pnl pad sub" role="note">程序已对全部评估项初判，这里只看需你看的例外；事实错了回 中期材料 › 事实清单 改，报告受影响段落自动重算。</div>
               <GapJudgement code={p.code} />
               {/* 六期 #1180：专家判断台（六类判断 + 签署入口）从四期分析页搬来 */}
               <AnalysisDesk code={p.code} />
@@ -352,8 +352,8 @@ export function ReportPage({ code }) {
         </>
       )}
       <div className="row mt8">
-        <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实</RelLink>
-        <RelLink to={`${b}/n3-slides`}>中期汇报 › 材料</RelLink>
+        <RelLink to={`${b}/n3-report?part=facts`}>中期材料 › 事实清单</RelLink>
+        <RelLink to={`${b}/n3-report?part=slides`}>中期材料 › 汇报材料</RelLink>
         <RelLink to="/my-tasks">我的任务（专家审阅）</RelLink>
       </div>
     </>

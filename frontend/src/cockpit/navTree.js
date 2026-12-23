@@ -7,8 +7,9 @@ const STD = [
   ["n0", "立项", [["p0-facts", "全景"]]],   // issue 2013（总成 9.2）：立项三页（合同、团队、预检）并入项目全景一页，旧地址见 onsiteLegacy.js
   ["n1", "启动会", [["n1-mat", "材料"], ["n1-meet", "会议"]]],
   ["n2", "现场访谈", [["n2-prep", "调研准备"], ["n2-run", "现场调研"]]],   // 总成 5.13.1（issue 1595）：回收、技术验证并入现场调研
-  ["n3", "中期汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n3-slides", "材料"], ["n3-meet", "会议"]]],
-  ["n4", "方案评审", [["n4-plan", "方案与制度"], ["n4-slides", "材料"], ["n4-meet", "会议"]]],
+  // issue 2024（60-v10 NAV）：中期段 事实 / 报告 / 材料并成“中期材料”一页内页签，方案段 方案与制度 / 材料并成“方案材料”一页内页签（?part=，见 PACK_PARTS）
+  ["n3", "中期汇报", [["n3-report", "材料"], ["n3-meet", "会议"]]],
+  ["n4", "方案评审", [["n4-plan", "材料"], ["n4-meet", "会议"]]],
   ["n5", "结项汇报", [["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
 ];
 const DEEP = STD.map((n) => [...n]);   // 技术验证是现场调研的场次类型（5.13.3），左栏不再单列
@@ -36,12 +37,18 @@ const ORD = { x: -1, ok: 0, g: 1, b: 2, y: 3, r: 4 };
 // 节点对应的关口（panorama.columns 次序：启动、调研、分析、设计、验收）；n0 立项在建项时就已完成
 const GATE = { n1: 0, n2: 1, n3: 2, n3m: 2, n4: 3, n5: 4 };
 // 驾驶舱待办的环节（cockpitTodos 的 seg）落到哪个子项
-const SEG_STEP = { input: "n2-prep", analysis: "n3-facts", output: "n3-report" };
+const SEG_STEP = { input: "n2-prep", analysis: "n3-report", output: "n3-report" };
 
 // 旧路由（四期交付链）→ 新路由段；旧链接（任务箱、通知里存的）照样能打开。需求页已删（issue 924），待确认的要求与变更单在 交付管理 › 变更
 
 // 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
-export const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
+export const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-report": ["D3", "D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
+// issue 2024：材料页内页签（?part=，空为默认页签）；页签内各页自己的 ?tab= 不冲突
+export const PACK_PARTS = {
+  "n3-report": [["facts", "事实清单"], ["", "差距报告"], ["slides", "汇报材料"]],
+  "n4-plan": [["", "方案与制度"], ["slides", "评审材料"]],
+};
+export const partTo = (code, seg, part) => `/project/${encodeURIComponent(code)}/${seg}${part ? `?part=${part}` : ""}`;
 
 // #1236（负责人 12-11 Q8“老页面一律下线”）：独立交付件页 /deliverables/:dcode 下线。示意 54 v4“编辑都在各工序页的统一工作台里”：
 // 交付件的工作台挂在所属工序页（?d= 交付件），报告页自带工作台页签；不属于任何工序的落 交付管理 › 交付件
@@ -49,7 +56,7 @@ export function delivStep(dcode) {
   return Object.keys(STEP_DELIV).find((s) => STEP_DELIV[s].includes(dcode)) || "docs";
 }
 // 相对项目根的段（含查询）；delivTo 拼完整地址
-export const delivSeg = (dcode) => (dcode === "D4" ? "n3-report?tab=wb" : `${delivStep(dcode)}?d=${encodeURIComponent(dcode)}`);
+export const delivSeg = (dcode) => (dcode === "D4" ? "n3-report?tab=wb" : dcode === "D3" ? "n3-report?part=facts&d=D3" : `${delivStep(dcode)}?d=${encodeURIComponent(dcode)}`);
 export const delivTo = (code, dcode) => `/project/${encodeURIComponent(code)}/${delivSeg(dcode)}`;
 
 // 交付件推导（没有关联交付件时返回 null，走关口）：产品没有 → 本项目不做；全签 → 完成；全景阻断 → 阻断；

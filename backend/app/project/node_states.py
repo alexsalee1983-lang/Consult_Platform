@@ -29,14 +29,15 @@ STD: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("n0", "立项", [("p0-facts", "全景")]),   # issue 2013（总成 9.2）：立项三页并入项目全景
     ("n1", "启动会", [("n1-mat", "材料"), ("n1-meet", "会议")]),
     ("n2", "现场访谈", [("n2-prep", "调研准备"), ("n2-run", "现场调研")]),   # A237（总成 5.13）：回收、技术验证是现场调研的页签
-    ("n3", "中期汇报", [("n3-facts", "事实"), ("n3-report", "报告"), ("n3-slides", "材料"), ("n3-meet", "会议")]),
-    ("n4", "方案评审", [("n4-plan", "方案与制度"), ("n4-slides", "材料"), ("n4-meet", "会议")]),
+    # issue 2024（60-v10 NAV）：事实 / 报告 / 材料并成“中期材料”一页内页签，方案与制度 / 材料并成“方案材料”一页内页签
+    ("n3", "中期汇报", [("n3-report", "材料"), ("n3-meet", "会议")]),
+    ("n4", "方案评审", [("n4-plan", "材料"), ("n4-meet", "会议")]),
     ("n5", "结项汇报", [("n5-slides", "材料"), ("n5-meet", "会议"), ("n5-close", "收尾")]),
 ]
 DEEP = list(STD)
 DEEP.insert(4, ("n3m", "月度例会", [("mm", "例会")]))
 NODES = {"standard": STD, "deep": DEEP}
-STEP_DELIV = {"n1-mat": ("D1",), "n2-prep": ("D2",), "n3-facts": ("D3",), "n3-report": ("D4",),
+STEP_DELIV = {"n1-mat": ("D1",), "n2-prep": ("D2",), "n3-report": ("D3", "D4"),
               "n4-plan": ("D5", "D6", "D7"), "n5-slides": ("D8",)}
 GATE = {"n0": -1, "n1": 0, "n2": 1, "n3": 2, "n3m": 2, "n4": 3, "n5": 4}   # 节点所在阶段（PHASES 下标）
 MEET_KIND = {seg: kind for kind, seg in meetings.PAGES.items() if seg != "n2-run"}
@@ -46,11 +47,21 @@ STATES = ("blocked", "drafting", "review", "client", "done")
 
 # A237：调研段收成两项后旧地址兼容一个版本（前端 onsiteLegacy.LEGACY_SEGS 跳转），卡片计数算到现场调研
 OLD_SEGS = {"n2-back": "n2-run", "n2-verify": "n2-run",
-            "p0-contract": "p0-facts", "p0-team": "p0-facts", "p0-kb": "p0-facts"}   # issue 2013：立项三页旧地址
+            "p0-contract": "p0-facts", "p0-team": "p0-facts", "p0-kb": "p0-facts",   # issue 2013：立项三页旧地址
+            "n3-facts": "n3-report", "n3-slides": "n3-report", "n4-slides": "n4-plan"}   # issue 2024：并成页内页签的旧子项
 
 
 def deliv_seg(code: str) -> str:
     return next((s for s, cs in STEP_DELIV.items() if code in cs), "docs")
+
+
+def deliv_to(code: str) -> str:
+    """交付件工作台相对项目根的地址，与前端 navTree.delivSeg 一致：报告自带工作台页签，事实清单在中期材料的事实清单页签。"""
+    if code == "D4":
+        return "n3-report?tab=wb"
+    if code == "D3":
+        return "n3-report?part=facts&d=D3"
+    return f"{deliv_seg(code)}?d={code}"
 
 
 def seg_of_link(link: str, code: str) -> str:
@@ -107,14 +118,13 @@ def _stale(delivs: dict[str, Deliverable]) -> dict[str, list[dict]]:
         for s in d.sections:
             if s.stale_reason and s.current_version > 0:
                 out.setdefault(seg, []).append({"what": f"《{d.title}》第 {s.seq} 章需更新", "why": s.stale_reason,
-                                                "to": f"{seg}?d={code}" if seg != "n3-report" else "n3-report?tab=wb"})
+                                                "to": deliv_to(code)})
         w = _written(d)
         for up in freeze.UPSTREAM.get(code, ()):
             u = delivs.get(up)
             if w and u is not None and u.updated_at and aware(u.updated_at) > w:
-                useg = deliv_seg(up)
                 out.setdefault(seg, []).append({"what": f"上游《{u.title}》在本稿之后有改动", "why": "上游已变",
-                                                "to": f"{useg}?d={up}" if useg != "n3-report" else "n3-report?tab=wb"})
+                                                "to": deliv_to(up)})
     return out
 
 

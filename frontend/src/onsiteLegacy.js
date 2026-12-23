@@ -6,12 +6,15 @@
 const OLD = { "n2-back": "n2-run?tab=collect", "n2-verify": "n2-run?tab=sess&kind=tech", "p59-schedule": "n2-prep?tab=cal",
   "p59-collect": "n2-run?tab=collect", "p59-tech": "n2-run?tab=sess&kind=tech", "p59-assistant": "n2-run?tab=sess&view=fill",
   "p0-contract": "p0-facts?view=contract", "p0-team": "settings?tab=team", "p0-kb": "p0-facts?view=kb" };
+// issue 2024（60-v10 中期材料 / 方案材料各一页）：旧子项地址跳到页内页签，原查询参数（?d=、?tab=、&card=）照带
+const PACK = { "n3-facts": "n3-report?part=facts", "n3-slides": "n3-report?part=slides", "n4-slides": "n4-plan?part=slides" };
 const OLD_TABS = { survey: "sess&view=fill", rec: "sess", obs: "sess", daily: "sess" };
-export const LEGACY_SEGS = [...Object.keys(OLD), "p59-onsite"];
+export const LEGACY_SEGS = [...Object.keys(OLD), ...Object.keys(PACK), "p59-onsite"];
 const projBase = (code) => `/project/${encodeURIComponent(code)}`;
 
 export function legacyOnsite(code, seg, search = "") {
   const p = projBase(code), b = `${p}/n2-run`;
+  if (PACK[seg]) return `${p}/${PACK[seg]}${search.replace(/^\?/, "") ? `&${search.replace(/^\?/, "")}` : ""}`;
   if (OLD[seg]) return `${p}/${OLD[seg]}${seg === "p0-contract" && new URLSearchParams(search).get("new") ? "&new=1" : ""}`;   // 新建项目第 2～4 步
   const t = new URLSearchParams(search).get("tab");
   if (OLD_TABS[t]) return `${b}?tab=${OLD_TABS[t]}`;
@@ -35,7 +38,7 @@ export function afterHref(code, s) {
 // 埋点动作名：只含旧锚点名（不含原文、查询值），非旧地址返回 null
 export function legacyAction(seg, search = "") {
   if (legacyAfterSid(search) !== null) return "legacy.seg-after";
-  if (OLD[seg] || seg === "p59-onsite") return `legacy.${seg}`;
+  if (OLD[seg] || PACK[seg] || seg === "p59-onsite") return `legacy.${seg}`;
   const t = new URLSearchParams(search).get("tab");
   return OLD_TABS[t] ? `legacy.${seg}.${t}` : null;
 }

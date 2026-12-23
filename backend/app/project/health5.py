@@ -24,7 +24,7 @@ AXES = ("进度", "范围", "证据", "客户", "投入")
 THRESH: dict[str, tuple[float, float]] = {"进度": (1, 8), "范围": (1, 3), "证据": (1, 6), "客户": (1, 2), "投入": (10, 20)}
 SCORE = {"ok": 90, "y": 60, "r": 35, "g": 50}
 ORDER = {"r": 0, "y": 1, "ok": 2, "g": 3}
-LINK = {"进度": "plan", "范围": "change", "证据": "n3-facts", "客户": "plan", "投入": "plan"}
+LINK = {"进度": "plan", "范围": "change", "证据": "n3-report?part=facts", "客户": "plan", "投入": "plan"}
 
 
 def _light(axis: str, v: float) -> str:
@@ -77,8 +77,8 @@ def card_plan(db: Session, p: Project, today: date | None = None) -> tuple[dict[
                + (f"，{x['due'][5:]} 到期" if x["due"] else "") + ("（已逾期）" if x["overdue"] else ""), "link": "plan"}
               for x in ch["items"]]
     if theirs:
-        client.append({"light": "y", "text": f"{len(theirs)} 条事实待客户补证", "link": "n3-facts"})
-    ours = [{"light": "y", "text": f"{len(mine)} 条事实待确认", "link": "n3-facts"}] if mine else []
+        client.append({"light": "y", "text": f"{len(theirs)} 条事实待客户补证", "link": "n3-report?part=facts"})
+    ours = [{"light": "y", "text": f"{len(mine)} 条事实待确认", "link": "n3-report?part=facts"}] if mine else []
     ours += [{"light": "r" if x["kind"] == "risk" else "y", "text": x["text"], "link": "plan"} for x in ov["issues"]["items"]]
     if co["counts"]["candidate"]:
         ours.append({"light": "y", "text": f"变更 {co['counts']['candidate']} 条待判定", "link": "change"})

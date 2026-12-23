@@ -35,7 +35,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
       out.push({ lane: "consultant", impact: 0, ...node, id: `desk:${g?.key || "other"}:${x.key || x.id}`, seg: "analysis",
         ref: x.row === "card" || !x.row ? `card:${x.id}` : undefined,
         type: node ? "card" : "judge", card_type: g?.name || "待确认",
-        title: x.title || x.text || [x.fid, x.item].filter(Boolean).join(" "), target: node?.target || `${base}/n3-facts` });
+        title: x.title || x.text || [x.fid, x.item].filter(Boolean).join(" "), target: node?.target || `${base}/n3-report?part=facts` });
     }
   } else out.push(...pt.filter((n) => n.type === "card").map((n) => ({ ...n, seg: "analysis" })));
   out.push(...pt.filter((n) => n.type === "signoff").map((n) => ({ ...n, seg: "output" })));
