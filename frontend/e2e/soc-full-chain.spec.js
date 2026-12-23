@@ -302,17 +302,26 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await p2.goto(route);
         await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         const todo = p2.getByRole("region", { name: "现在要你做" });
-        // 第 10 轮：复核完一章后先等“现在要你做”的待复核行刷新，再点下一章，免得点到刚复核完那章的旧行（展开后又消失）
+        // 第 13 轮：按章号定位（不用 .first()），点开后等“复核通过”可用再点；点开后被刷新收起就重点，最多 3 次。
+        // 上一章回包晚到收起下一章的竞争已在产品里修掉（issue 2075，Deliverable.jsx SectionReview onChanged 只收起本章）
         for (let left = total; left > 0; left -= 1) {
-          await expect(btn("看修订痕迹", todo), `待复核行没刷新（应剩 ${left} 章）`).toHaveCount(left, { timeout: 15000 });
-          await btn("看修订痕迹", todo).first().click();
-          const box = todo.locator('[aria-label^="复核第 "]');
-          await expect(box, "点“看修订痕迹”后没展开复核区").toHaveCount(1, { timeout: 10000 });
+          const rows = (await signoff(d, p2)).reviewable || [];
+          expect(rows.length, "待复核章数不对").toBe(left);
+          const seq = rows[0].seq;
+          const row = todo.getByRole("listitem").filter({ hasText: `复核第 ${seq} 章（` });
+          const box = todo.locator(`[aria-label="复核第 ${seq} 章"]`);
           const pass = box.getByRole("button", { name: "复核通过", exact: true });
-          await expect(pass, "复核通过 灰着（修订痕迹没加载出来）").toBeEnabled({ timeout: 15000 });
+          let opened = false;
+          for (let k = 0; k < 3 && !opened; k += 1) {
+            await expect(row, `第 ${seq} 章待复核行没出来`).toHaveCount(1, { timeout: 15000 });
+            if (!(await box.count())) await btn("看修订痕迹", row).click();
+            opened = await expect(pass).toBeEnabled({ timeout: 10000 }).then(() => true, () => false);
+          }
+          expect(opened, `第 ${seq} 章 点“看修订痕迹”后复核区没展开或“复核通过”一直灰着`).toBe(true);
           await pass.click();
           await expect.poll(async () => ((await signoff(d, p2)).reviewable || []).length, { message: "复核后仍待复核", timeout: 15000 })
             .toBe(left - 1);
+          await expect(row, `第 ${seq} 章复核后待复核行没消失`).toHaveCount(0, { timeout: 15000 });
         }
         await open(route);
       });
@@ -327,6 +336,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await act(`${name} 导出`, async () => {
         await click(btn("导出").first(), "导出");
         const dlg = page.getByRole("dialog", { name: /^导出：/ });
+        // 第 13 轮：导出前自动检查有提示项时要先勾“已确认 N 项提示”，否则“导出”灰着
+        const ack = dlg.getByRole("checkbox", { name: /^已确认 \d+ 项提示/ });
+        await expect(dlg.getByRole("table", { name: "导出前自动检查" }), "导出前自动检查没出结果").toBeVisible({ timeout: 15000 }).catch(() => {});
+        if (await ack.count()) await ack.check();
         const dl = page.waitForEvent("download", { timeout: 30000 });
         await click(btn("导出", dlg), "导出对话框·导出");
         await dl;
