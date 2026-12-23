@@ -204,7 +204,7 @@ def record_api_ms(ms: float, now: float | None = None) -> None:
     q.append(ms)
 
 
-def _p95(xs: deque[float]) -> int:
+def _p95(xs: list[float]) -> int:
     s = sorted(xs)
     return round(s[max(0, math.ceil(len(s) * 0.95) - 1)])
 
@@ -214,7 +214,8 @@ def api_p95(now: float | None = None) -> list[dict]:
     cur = int((time.time() if now is None else now) // 3600)
     out = []
     for h in range(cur - _KEEP_HOURS + 1, cur + 1):
-        xs = _hourly.get(h)
+        q = _hourly.get(h)
+        xs = list(q) if q else []  # 先复制：中间件在事件循环里 append，这里在线程池读，直接迭代 deque 会报 mutated
         out.append({"hour": time.strftime("%H:00", time.gmtime(h * 3600 + _BJ_SECONDS)),
                     "ms": _p95(xs) if xs else 0, "count": len(xs) if xs else 0})
     return out
