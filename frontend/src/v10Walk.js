@@ -2,10 +2,10 @@
 // 演示页 id → 前端落点（/project/C/ 下为项目内页；查询参数是页签）
 export const P = "/project/C";
 export const WALK = {
-  "p59-overview": `${P}/p0-facts`, "p59-sources": `${P}/p0-facts`,
+  "p59-overview": `${P}/p0-facts`, "p59-sources": `${P}/p0-facts?view=sources`,
   "p59-kickoff-pack": `${P}/n1-mat`, "p59-kickoff-mtg": `${P}/n1-meet`,
   "p59-survey-prep": `${P}/n2-prep`, "p59-onsite": `${P}/n2-run`,
-  "p59-mid-pack": `${P}/n3-report`, "p59-import": `${P}/n3-report?tab=wb`, "p59-mid-mtg": `${P}/n3-meet`,
+  "p59-mid-pack": `${P}/n3-report`, "p59-import": `${P}/n3-report?tab=import`, "p59-mid-mtg": `${P}/n3-meet`,
   "p59-plan-pack": `${P}/n4-plan`, "p59-plan-mtg": `${P}/n4-meet`,
   "p59-close-pack": `${P}/n5-slides`, "p59-close-mtg": `${P}/n5-meet`, "p59-wrapup": `${P}/n5-close`,
   "p59-monthly": `${P}/mm`,
