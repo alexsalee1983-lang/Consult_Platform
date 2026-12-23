@@ -105,3 +105,36 @@ kb_repo_publish() {
   done
   return 1
 }
+
+# #2100：回传批次逐个导入。kb_returns_import <资料仓> <已完成记录> <容器内资料仓根> <入库发起人>
+#   调用方须定义 cli（转给 python -m app.cli）和 kb_sync_record。成功记进已完成记录；失败记进 <已完成记录>.fail
+#   （一行：批次 清单哈希 连续失败次数），连续失败满 KB_SYNC_FAIL_MAX（默认 3）次记 kb.sync.fail（阶段 import）告警一次，
+#   之后暂停重试这一批，不再每轮整批重跑；采集机重传（manifest.json 变了）或删掉 .fail 里这一行就重新导入。
+kb_returns_import() {
+  local repo="$1" state="$2" croot="$3" as="$4" max="${KB_SYNC_FAIL_MAX:-3}" fails="$2.fail" m id sum n
+  touch "$state" "$fails"
+  for m in "$repo"/sources/returns/*/manifest.json; do
+    [ -f "$m" ] || continue
+    id="$(basename "$(dirname "$m")")"
+    grep -qxF "$id" "$state" && continue
+    sum="$(sha256sum "$m" | cut -d' ' -f1)"
+    n="$(awk -v i="$id" -v s="$sum" '$1 == i && $2 == s { print $3 }' "$fails")"
+    n="${n:-0}"
+    if [ "$n" -ge "$max" ]; then
+      echo "回传批次 $id 已连续失败 $n 次（已告警），暂停重试；重传或删 $fails 里这一行后再试"
+      continue
+    fi
+    if cli kb-acquire-import "$croot/sources/returns/$id" --auto-manifest --as "$as"; then
+      echo "$id" >> "$state"
+      n=0
+      echo "回传批次 $id 已导入"
+    else
+      n=$((n + 1))
+      echo "回传批次 $id 导入失败（连续第 $n 次），下轮重试"
+    fi
+    { awk -v i="$id" '$1 != i' "$fails"; [ "$n" -eq 0 ] || echo "$id $sum $n"; } > "$fails.tmp" && mv "$fails.tmp" "$fails"
+    if [ "$n" -ge "$max" ]; then
+      kb_sync_record --state fail --stage import --batch "$id" || true
+    fi
+  done
+}

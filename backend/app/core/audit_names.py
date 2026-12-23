@@ -151,7 +151,7 @@ NAMES: dict[str, str] = {
     "kb.sample": "抽检", "kb.sample_agent": "依据原文 Agent 抽检",
     "kb.search": "知识检索", "kb.sign_calibration": "签字校准", "kb.slot_change": "槽位变更",
     "kb.slot_proposal": "槽位提议", "kb.slot_signoff": "槽位认可", "kb.source.create": "新建来源",
-    "kb.source.status": "来源状态变更", "kb.source.update": "修改来源", "kb.source_publish": "来源发布", "kb.source_fill": "Agent 补全依据原文元数据",
+    "kb.source.status": "来源状态变更", "kb.source.update": "修改来源", "kb.source_publish": "来源发布", "kb.import_retired_skip": "已下线条目跳过导入", "kb.source_fill": "Agent 补全依据原文元数据",
     "kb.source_fill_backfill": "依据原文补全积压回扫",
     "kb.evidence_fill": "Agent 补条目依据", "kb.evidence_fill_backfill": "条目依据补全积压回扫",
     "kb.source_supersede": "来源替代", "kb.split": "拆分条目", "kb.stage_write": "阶段写入", "kb.collector_screen": "采集初筛", "kb.submit": "提交审核",
