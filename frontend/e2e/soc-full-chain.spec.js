@@ -47,6 +47,13 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     if (!r.ok()) throw new Error(`${d} 签署状态接口 ${r.status()}`);
     return r.json();
   };
+  // 交付件本身（改法 edit、状态、章节）：大纲与程序生成按落库的章数硬断言
+  const deliv = async (d) => {
+    const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/deliverables/${d}`);
+    if (!r.ok()) throw new Error(`${d} 交付件接口 ${r.status()}`);
+    return r.json();
+  };
+  const chapters = async (d) => ((await deliv(d)).sections || []).length;
 
   const btn = (name, root = page) => root.getByRole("button", { name, exact: true });
   const okDialog = async () => page.locator("dialog[open] .confirm-ok").click();
@@ -121,10 +128,17 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await click(btn("核对完成"), "核对完成");
         await noAlert("核对完成");
       });
+      // issue 2075：关口 ① 要求必签授权都签回（标准保护 annex3 + annex1），逐类登记，不只登记默认第一类
       await act("登记授权", async () => {
-        await page.getByLabel("签署日期").fill(TODAY);
-        await click(btn("登记"), "登记");
-        await noAlert("登记授权");
+        const kinds = await page.getByLabel("授权类型").locator("option").evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+        if (!kinds.length) throw new Error("授权类型下拉里没有可登记的类型");
+        for (const k of kinds) {
+          await page.getByLabel("授权类型").selectOption(k);
+          await page.getByLabel("授权状态").selectOption("signed");
+          await page.getByLabel("签署日期").fill(TODAY);
+          await click(btn("登记"), `登记授权 ${k}`);
+          await noAlert(`登记授权 ${k}`);
+        }
       });
       await act("核对完成并锁定", async () => {
         await open(P("p0-facts", "?view=contract"));
@@ -193,13 +207,43 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     const deliverable = async (seg, d, name) => {
       const route = P(seg, `?d=${d}`);
       await open(route);
-      await act(`${name} 写大纲`, async () => {
-        const outline = btn("写大纲");
-        if (!(await outline.count())) return;   // 已有章节（Agent 已起草）
-        await outline.click();
-        await page.getByLabel("章节标题").fill("一、范围与目标\n二、现状与差距\n三、整改建议");
-        await click(btn("保存大纲"), "保存大纲");
-      });
+      const info = await deliv(d).catch(() => ({}));
+      if (info.edit === "tool") {
+        // issue 2075：工具类交付件（SOC 的 D2 调研包、D3 事实清单，products/soc.yaml edit: tool）由程序按依据生成、只读，
+        // 页面没有“写大纲 / 写正文”（Deliverable.jsx docClass）；等程序生成，硬断言章节已落库，不静默通过
+        await act(`${name} 程序生成`, async () => {
+          if (d === "D2" && !(await chapters(d))) {
+            // D2 在 D1 签署时生成（d2pack.on_d1_signed）；没生成出来时补填受访人、保存依据触发重新生成
+            const basis = page.getByRole("region", { name: "生成依据" });
+            if (await basis.count()) {
+              for (const t of await basis.locator('input[placeholder="待填"]').all()) if (!(await t.inputValue())) await t.fill("虚拟受访人");
+              await click(btn("保存依据", basis), "保存依据");
+              await noAlert("保存依据");
+            }
+          }
+          const why = async () => {
+            if (d !== "D2") return "D3 由回收完成关口放行后的事实清单 Agent 生成，先看“现场调研 回收完成关口放行”";
+            const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/survey/d2`);
+            const s = r.ok() ? await r.json() : {};
+            return `调研包状态：${s.status || r.status()}；待办：${(s.todo || []).join("；") || "无"}（“生成中”不动多为调研题库没导入：survey-import knowledge/question_bank/*.yaml）`;
+          };
+          try {
+            await expect.poll(() => chapters(d), { timeout: 180000, intervals: [5000] }).toBeGreaterThan(0);
+          } catch (e) {
+            throw new Error(`${name} 程序没有生成章节（status=${(await deliv(d)).status}）｜${await why()}`, { cause: e });
+          }
+          await open(route);
+        });
+      } else {
+        await act(`${name} 写大纲`, async () => {
+          if (await chapters(d)) return;   // 已有章节（Agent 已起草）
+          await click(btn("写大纲"), `${name} 写大纲`);   // issue 2075：按钮不在不再静默记通过
+          await page.getByLabel("章节标题").fill(d === "D4" ? "一、范围与目标\n二、现状与差距\n三、整改建议\n四、监管要求对照" : "一、范围与目标\n二、现状与差距\n三、整改建议");
+          await click(btn("保存大纲"), "保存大纲");
+          await noAlert("保存大纲");
+          await expect.poll(() => chapters(d), { message: `${name} 保存大纲后章节没有落库`, timeout: 15000 }).toBeGreaterThan(0);
+        });
+      }
       await act(`${name} 写正文`, async () => {
         const toc = page.locator('section[aria-label="目录"] .toc button');
         // count() 不等待：大纲刚保存时目录可能还没渲染，先等到至少一章（第 8 轮三章全被静默跳过）
@@ -226,8 +270,23 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           await click(btn("重新核对").first(), "重新核对（发起质量评审）");
           await noAlert("发起质量评审");
         }
-        await expect.poll(async () => { const s = await signoff(d); return s.gate ? "通过" : (s.reasons || []).join("；"); },
-          { message: `${name} 质量评审后门禁仍不通过`, timeout: 180000, intervals: [3000] }).toBe("通过");
+        const gateNow = async () => { const s = await signoff(d); return s.gate ? "通过" : (s.reasons || []).join("；"); };
+        // issue 2075：评审跑完后，可驳回的阻断（评审 Agent 提的、知识⛔不能写的章 kb_blocked）由项目经理写理由驳回
+        // ——产品给的路径（quality.waivable）；平台规则的硬阻断不能驳回，照实记缺口
+        await expect.poll(gateNow, { message: `${name} 质量评审没有跑完`, timeout: 180000, intervals: [3000] }).toMatch(/^通过$|写理由驳回/);
+        if (/写理由驳回/.test(await gateNow())) {
+          await open(route);
+          await click(btn("看阻断问题"), "看阻断问题");
+          const list = page.getByRole("list", { name: "阻断问题" });
+          await expect(list, "阻断问题清单没展开").toBeVisible({ timeout: 10000 });
+          for (let i = 0; i < 20 && await btn("驳回", list).count(); i += 1) {
+            await btn("驳回", list).first().click();
+            await list.getByLabel("驳回理由").fill("虚拟演示项目：测试知识库未补齐本章依据，项目经理确认先交付并记入签署记录");
+            await click(btn("确认驳回", list), "确认驳回");
+            await noAlert("驳回阻断");
+          }
+        }
+        await expect.poll(gateNow, { message: `${name} 质量评审后门禁仍不通过`, timeout: 30000, intervals: [3000] }).toBe("通过");
         await open(route);
       });
       await act(`${name} 提交签署`, async () => {
@@ -279,30 +338,85 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         if (!(await ask.count())) return;
         for (const b of await btn("确认", ask).all()) if (await b.isEnabled()) await b.click();
       });
+      // issue 2075：会议页页签是“会议模式 / 纪要 / 回收 N / 意见”（MeetingTabs.jsx TABS）；已确认的会只显示“已确认”，不再有按钮
       await act(`${name} 回收确认并刷新下游`, async () => {
-        const tab = page.getByRole("tab", { name: /回收/ });
-        if (await tab.count()) await tab.first().click();
-        await click(btn("确认并刷新下游"), "确认并刷新下游");
+        const tab = page.getByRole("tab", { name: /^回收/ });
+        await expect(tab, `${name} 没有“回收”页签（会议没开始或还在会前）`).toHaveCount(1, { timeout: 10000 });
+        await tab.click();
+        const meetBox = page.getByRole("region", { name: /· 会议$/ }).first();
+        if (await meetBox.getByText(/^已确认/).count()) return;
+        const confirm = btn("确认并刷新下游");
+        if (!(await confirm.count())) {
+          const chip = await meetBox.locator(".u-chip").allInnerTexts();
+          throw new Error(`确认并刷新下游 不在页面上｜页面显示：${chip.join("、").slice(0, 120)}`);
+        }
+        if (await confirm.isDisabled()) {
+          const note = page.locator(".note-amber");
+          throw new Error(`确认并刷新下游 灰着｜${(await note.count()) ? (await note.first().innerText()).slice(0, 120) : "待点项未处理完"}`);
+        }
+        await confirm.click();
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await noAlert("确认并刷新下游");
       });
-      if (gate) await act(`${name} 关口放行`, () => click(btn("放行"), `${name} 关口放行`));
+      // 会后关口按钮文案是“通过关口 ①”等（MeetingGate.jsx okText），不是“放行”；走不通把后端未满足项带进原因
+      if (gate) await act(`${name} 关口放行`, async () => {
+        const box = page.locator('[aria-label="会后关口"]');
+        if (await box.getByText("已放行", { exact: true }).count()) return;
+        try { await click(box.getByRole("button", { name: /^通过关口/ }), `${name} 通过关口`); } catch (e) {
+          const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/gates`);
+          const g = ((r.ok() ? await r.json() : {}).gates || []).find((x) => x.meeting === seg) || {};
+          const unmet = (g.checks || []).filter((c) => !c.met).map((c) => `${c.label}：${c.detail}`).join("；");
+          throw new Error(`${e.message}｜未满足：${unmet || g.blocked_reason || "无"}`, { cause: e });
+        }
+        await noAlert(`${name} 关口放行`);
+      });
     };
 
     // ── n1 启动会 ──
     await test.step("启动会：材料（D1）、会议", async () => {
       await open(P("n1-mat"));
       await deliverable("n1-mat", "D1", "D1 启动材料");
+      // issue 2075：关口 ① 要“范围与计划确认单签回”（gates.py checks 1）：在启动材料页“登记签回”传签字页，未对位文件选“签回件 · 范围确认单”
+      await act("启动会 登记范围确认单签回", async () => {
+        await open(P("n1-mat"));
+        await click(btn("登记签回"), "登记签回");
+        const panel = page.locator('[aria-label="导入面板"]');
+        const file = "范围确认单-虚拟.pdf";
+        await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+        const type = panel.getByLabel(`${file} 的类型`);
+        await expect(type, "签字页没有进“未对位”清单").toBeVisible({ timeout: 20000 });
+        await type.selectOption("signback");
+        await panel.getByLabel(`${file} 的凭证类型`).selectOption("scope");
+        const form = panel.locator(`[aria-label="${file} 登记签字凭证"]`);
+        await form.getByLabel("签字日期").fill(TODAY);
+        await form.getByLabel("页数").fill("1");
+        await click(form.getByRole("button", { name: "登记签字凭证", exact: true }), "登记签字凭证");
+        await noAlert("登记范围确认单签回");
+        await expect.poll(async () => {
+          const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/gates`);
+          const g = ((r.ok() ? await r.json() : {}).gates || []).find((x) => x.id === "1") || {};
+          return (g.checks || []).find((c) => c.key === "scope_signed")?.met === true;
+        }, { message: "登记后关口 ① 的“范围与计划确认单签回”仍未满足", timeout: 15000 }).toBe(true);
+      });
       await meeting("n1-meet", "启动会", true);
     });
     // ── n2 现场访谈 ──
     await test.step("现场访谈：调研准备（D2）、现场调研回收关口", async () => {
       await open(P("n2-prep"));
       await deliverable("n2-prep", "D2", "D2 调研准备");
-      await open(P("n2-run"));
+      // issue 2075：现场调研页签是“总览 / 场次 / 回收”（research.js ONSITE_TABS），回收完成关口在 ?tab=collect，默认页签是场次
+      await open(P("n2-run", "?tab=collect"));
       await act("现场调研 回收完成关口放行", async () => {
-        const tab = page.getByRole("tab", { name: "回收与汇总" });
-        if (await tab.count()) await tab.click();
-        await click(btn("放行（回收完成）"), "放行（回收完成）");
+        const box = page.getByRole("region", { name: "回收完成关口" });
+        await expect(box, "回收页签里没有回收完成关口").toBeVisible({ timeout: 15000 });
+        if (await box.getByText("已放行", { exact: true }).count()) return;
+        try { await click(btn("放行（回收完成）", box), "放行（回收完成）"); } catch (e) {
+          const why = box.locator('[aria-label="不能放行原因"]');
+          throw new Error(`${e.message}｜${(await why.count()) ? (await why.innerText()).slice(0, 200) : ""}`, { cause: e });
+        }
         await okDialog();
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await noAlert("回收完成关口放行");
       });
     });
     // ── n3 中期汇报 ──
