@@ -91,7 +91,7 @@ test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（�
   expect(a.getAttribute("href")).toBe("/kb/gaps");
 });
 
-test("下钻：点域行就地展开控制项（#2073 手风琴），点控制项见检查点与条目标题（不含正文）", async () => {
+test("下钻：点域行就地展开控制项（issue 2073 手风琴），点控制项见检查点与条目标题（不含正文）", async () => {
   await render();
   await clickText("tbody tr", "安全监测与运营");
   expect(el.textContent).toContain("SOC.MET.05");
@@ -263,7 +263,7 @@ test("issue 2004（60-v10 kdom）：域详情出关键数、各层结论句与�
   expect(el.querySelector("section[aria-label='本域缺口']")).toBeNull();
 });
 
-test("issue 2073（#2010 拍板）：热力图一次只展开一个领域（手风琴），展开处有“进入该域”；再点收起", async () => {
+test("issue 2073（issue 2010 拍板）：热力图一次只展开一个领域（手风琴），展开处有“进入该域”；再点收起", async () => {
   await render();
   const open = () => [...el.querySelectorAll("[aria-label$='展开']")].map((x) => x.getAttribute("aria-label"));
   expect(open()).toEqual([]);
@@ -280,7 +280,7 @@ test("issue 2073（#2010 拍板）：热力图一次只展开一个领域（手�
   expect(el.querySelector("table[aria-label='知识全景矩阵']")).not.toBeNull();   // 展开不离开全景
 });
 
-test("issue 2073（#2010 拍板，严格按 v10）：右栏不再有“按类型构成”“90 天增长”；条目详情的条目关系保留（总成 6.1 / AC-kpano-09）", async () => {
+test("issue 2073（issue 2010 拍板，严格按 v10）：右栏不再有“按类型构成”“90 天增长”；条目详情的条目关系保留（总成 6.1 / AC-kpano-09）", async () => {
   await render();
   expect(el.querySelector("[aria-label='按类型构成']")).toBeNull();
   expect(el.querySelector("[aria-label='90 天增长']")).toBeNull();
