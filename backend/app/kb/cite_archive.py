@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -38,12 +38,15 @@ class ArchiveError(ServiceError, ValueError):
 class Cite:
     count: int = 0
     last: datetime | None = None
+    times: list[datetime] = field(default_factory=list)   # #2005：每次引用的时间（知识全景近 30 天有效引用）
 
     def hit(self, at: datetime | None) -> None:
         self.count += 1
         at = aware(at)
-        if at is not None and (self.last is None or at > self.last):
-            self.last = at
+        if at is not None:
+            self.times.append(at)
+            if self.last is None or at > self.last:
+                self.last = at
 
 
 def citations(db: Session) -> dict[str, Cite]:
