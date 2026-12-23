@@ -339,10 +339,27 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const start = btn("开始会议");
         if (await start.count()) await click(start.first(), "开始会议");
       });
+      // 第 11 轮：会期排在以后时会议页按日期停在“会前”段，“请您确认”列表不渲染，旧写法静默跳过 → 回收页“还有 26 项未点”。
+      // 改为带 ?tab=live 进“会上”段，逐条点“确认”并等这一条保存后再点下一条，最后硬断言未点 0
       await act(`${name} 请您确认逐条确认`, async () => {
+        if (await page.getByRole("region", { name: /· 会议$/ }).first().getByText(/^已确认/).count()) return;
+        await open(P(seg, "?tab=live"));
         const ask = page.getByRole("list", { name: "请您确认" });
-        if (!(await ask.count())) return;
-        for (const b of await btn("确认", ask).all()) if (await b.isEnabled()) await b.click();
+        await expect(ask, `${name} 会议模式里没有“请您确认”列表`).toBeVisible({ timeout: 15000 });
+        const rows = ask.locator("li[data-item]");
+        const n = await rows.count();
+        // 每条第一个选项即“认可”（启动会“确认”、中期汇报“接受 / 没有”、方案评审“接受”，MeetingTabs.jsx CHOICES / MIDTERM / REVIEW），不弹框
+        const first = (i) => rows.nth(i).locator("span.d-f > button").first();
+        for (let i = 0; i < n; i += 1) {
+          const b = first(i);
+          if (!(await b.count()) || ((await b.getAttribute("class")) || "").split(" ").includes("on")) continue;
+          const saved = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/projects/"), { timeout: 15000 }).catch(() => null);
+          await b.click();
+          await saved;
+          await expect(first(i), `${name} 第 ${i + 1} 条没保存上`).toHaveClass(/(^|\s)on(\s|$)/, { timeout: 10000 });
+        }
+        await noAlert(`${name} 请您确认`);
+        await expect(page.locator('[aria-label="会上进度"]').first(), `${name} 逐条确认后仍有未点项`).toContainText("未点 0", { timeout: 10000 });
       });
       // issue 2075：会议页页签是“会议模式 / 纪要 / 回收 N / 意见”（MeetingTabs.jsx TABS）；已确认的会只显示“已确认”，不再有按钮
       await act(`${name} 回收确认并刷新下游`, async () => {
@@ -387,8 +404,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await open(P("n1-mat"));
         await click(btn("登记签回"), "登记签回");
         const panel = page.locator('[aria-label="导入面板"]');
-        const file = "范围确认单-虚拟.pdf";
-        await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+        // 第 11 轮：只有文件头的假 PDF 后端 pypdf 打不开（422“PDF 无法打开”），凭证没登记；签字页改传 PNG（图片不解析内容，页数按表单）
+        const file = "范围确认单-虚拟.png";
+        const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+        await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "image/png", buffer: png });
         // 第 10 轮：文件名含“范围确认单”时后端直接认出签回件（client_docs.SIGN_NAMES），不进“未对位”；两条路都接
         const type = panel.getByLabel(`${file} 的类型`);
         const form = panel.locator(`[aria-label="${file} 登记签字凭证"]`);
@@ -402,12 +421,18 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await form.getByLabel("签字日期").fill(TODAY);
         await form.getByLabel("页数").fill("1");
         await click(form.getByRole("button", { name: "登记签字凭证", exact: true }), "登记签字凭证");
+        // 登记结果硬等：成功出“已登记签字凭证”，失败出 alert（带后端原因），不再静默
+        const okNote = panel.getByRole("status").filter({ hasText: "已登记签字凭证" });
+        await expect(okNote.or(bad).first(), "登记签字凭证后既没成功提示也没报错").toBeVisible({ timeout: 20000 });
         await noAlert("登记范围确认单签回");
+        let scope = {};
         await expect.poll(async () => {
           const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/gates`);
           const g = ((r.ok() ? await r.json() : {}).gates || []).find((x) => x.id === "1") || {};
-          return (g.checks || []).find((c) => c.key === "scope_signed")?.met === true;
-        }, { message: "登记后关口 ① 的“范围与计划确认单签回”仍未满足", timeout: 15000 }).toBe(true);
+          scope = (g.checks || []).find((c) => c.key === "scope_signed") || {};
+          return scope.met === true;
+        }, { message: "登记后关口 ① 的“范围与计划确认单签回”仍未满足", timeout: 15000 }).toBe(true)
+          .catch((e) => { throw new Error(`${e.message}｜${scope.detail || ""}`, { cause: e }); });
       });
       await meeting("n1-meet", "启动会", true);
     });
