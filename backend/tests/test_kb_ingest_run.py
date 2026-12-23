@@ -528,6 +528,22 @@ def test_2040_batch_confirm_return_exceptions(tmp_path, monkeypatch):
         assert [db.get(KbVersion, i).status for i in ids] == ["published", "published", "rejected"]
 
 
+def test_2091_batch_ids_limit_and_non_version_skipped():
+    """#2091 批量条边界：ids 超 50 条或为空拒绝（422）；恰 50 条且全非版本编号时全部进 skipped，重复编号只算一次。"""
+    from app.main import app
+    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    url = "/api/kb/ingest/exceptions/batch"
+    try:
+        assert admin.post(url, json={"action": "confirm", "ids": [f"V{i}" for i in range(51)]}).status_code == 422
+        assert admin.post(url, json={"action": "confirm", "ids": []}).status_code == 422
+        r = admin.post(url, json={"action": "return", "ids": [f"B-{i}" for i in range(50)]})
+        assert r.status_code == 200 and r.json()["done"] == [] and len(r.json()["skipped"]) == 50
+        r = admin.post(url, json={"action": "return", "ids": ["B-x", "B-x", "V99999999"]}).json()
+        assert [x["id"] for x in r["skipped"]] == ["B-x", "V99999999"]
+    finally:
+        admin.close()
+
+
 def test_run_pending_isolates_batch_integrity_error(tmp_path, monkeypatch):
     """#1941：单批撞唯一约束（IntegrityError）同样按批次隔离：该批记 error 进例外清单，说明只带约束名、不带 SQL 原文，
     会话回滚后照常可用，后面的批次照常发布，整个任务不失败。"""
