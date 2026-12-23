@@ -56,12 +56,12 @@ tests:
       - eval_time: 10m
         alertname: 知识快照超过26小时
         exp_alerts: []
-  - interval: 1h
+  - interval: 1m
     input_series:
       - series: 'cp_kb_snapshot_last_timestamp_seconds{job="backend",state="ok"}'
-        values: '60x30'
+        values: '60x1700'
       - series: 'cp_kb_snapshot_last_timestamp_seconds{job="backend",state="fail"}'
-        values: '0x30'
+        values: '0x1700'
     alert_rule_test:
       - eval_time: 2h
         alertname: 知识快照超过26小时
