@@ -92,6 +92,7 @@ class _StateCollector(Collector):
                 n_open, n_overdue = ops.deletion_counts(db)
                 last = ops.last_backup(db)
                 kb_sync = ops.kb_sync_last(db)
+                kb_snap = ops.kb_snapshot_last(db)
             dels.add_metric([], n_open)
             overdue.add_metric([], n_overdue)
             backup.add_metric([], last.timestamp() if last else 0)
@@ -100,11 +101,17 @@ class _StateCollector(Collector):
                                      labels=["state"])
             for st, t in kb_sync.items():
                 sync.add_metric([st], t.timestamp() if t else 0)
+            snap = GaugeMetricFamily("cp_kb_snapshot_last_timestamp_seconds",
+                                     "知识快照各状态最近一次的时间（kb.snapshot.* 审计，scripts/kb_snapshot.sh；没有为 0）",
+                                     labels=["state"])
+            for st, t in kb_snap.items():
+                snap.add_metric([st], t.timestamp() if t else 0)
             up.add_metric(["database"], 1)
             yield dels
             yield overdue
             yield backup
             yield sync
+            yield snap
         except Exception as e:  # noqa: BLE001  数据库不可用时照样输出其他指标
             log.warning("指标查询数据库状态失败：%s", type(e).__name__)
             up.add_metric(["database"], 0)
