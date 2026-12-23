@@ -192,7 +192,7 @@ NAMES: dict[str, str] = {
     "project.contract_card.save": "保存合同卡", "project.contract_card.upload": "上传合同", "project.contract_minutes": "合同会议纪要",
     "project.create": "立项", "project.practice_reset": "练习项目重置", "project.field_edit": "编辑项目字段", "project.key_person": "维护客户关键人", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
     "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录", "project.deletion.certificate": "导出删除确认书",
-    "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除",
+    "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除", "project.deletion.signed": "登记客户签收",
     "project.client_request": "登记客户要求", "project.client_request.done": "落实客户要求",   # #1237 G2
     "project.tier_change": "改为严格保护", "project.access_summary": "导出访问记录摘要",
     "project.document": "项目资料", "project.document.local_only": "资料仅存本地", "project.early_start.approve": "批准提前开工",
