@@ -718,3 +718,20 @@ def test_notice_last_item_org_suffix_directly_before_date_kept():
     entries, _, _ = sources.split_doc(d, text.encode())
     texts = [e.content.body for e in entries]
     assert len(entries) == 2 and texts[1].endswith("安全小组")
+
+
+def test_notice_date_not_item_when_numbered_line_only_in_attachment():
+    """#2097：落款日期后附件里有“二、”开头的行，不能让日期被当成正文。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部。\n示范管理办公室\n2030年1月5日\n"
+            "附件1\n检查表\n一、基本情况\n二、检查结果\n")
+    body, atts = sources._notice_parts([ln for ln in text.split("\n") if ln])
+    assert body[-1] == "检查范围覆盖各业务部。" and "2030年1月5日" not in body
+    assert len(atts) == 1
+
+
+def test_notice_two_line_joint_signature_both_dropped():
+    """#2097：联合发文两行落款单位都回删；末句正文不误删。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部。\n"
+            "二、报送要求\n报送对象为安全小组\n示范管理办公室\n示范联合中心\n2030年1月5日\n")
+    body, _ = sources._notice_parts([ln for ln in text.split("\n") if ln])
+    assert body[-1] == "报送对象为安全小组"
