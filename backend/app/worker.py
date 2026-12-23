@@ -8,6 +8,7 @@
 - #1927 分道：主循环只领日常道（jobs.LANE_SHORT），另起长任务道线程只领 JOB_LONG_KINDS 里的长任务（评测门、批次评测等），
   长任务占槽时入库、知识审核等日常任务照常执行；长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒由 jobs 判失败、释放槽位。
 - #2106 知识补全道：另起 JOB_FILL_WORKERS 个线程只领 JOB_FILL_KINDS（kb.source_fill），多份原件并行补全，不占日常道。
+- #2110 批量道：另起 JOB_BULK_WORKERS 个线程只领 JOB_BULK_KINDS（kb.evidence_fill 等批量回扫），几百条积压并发消化、不堵日常道。
 - 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
@@ -126,6 +127,17 @@ def start_fill_lanes(wid: str) -> list[threading.Thread]:
     for i in range(jobs.fill_workers() if jobs.fill_kinds() else 0):
         t = threading.Thread(target=lane_loop, args=(jobs.LANE_FILL, f"{wid}-fill{i}", lambda: _stop),
                              name=f"worker-fill-lane-{i}", daemon=True)
+        t.start()
+        out.append(t)
+    return out
+
+
+def start_bulk_lanes(wid: str, n: int | None = None) -> list[threading.Thread]:
+    """#2110 批量道：开 JOB_BULK_WORKERS 个线程并发领批量回扫任务（kb.evidence_fill 等），不占日常道。"""
+    out = []
+    for i in range(jobs.bulk_workers() if n is None else n):
+        t = threading.Thread(target=lane_loop, args=(jobs.LANE_BULK, f"{wid}-bulk{i}", lambda: _stop),
+                             name=f"worker-bulk-lane-{i}", daemon=True)
         t.start()
         out.append(t)
     return out
@@ -514,6 +526,7 @@ def main() -> None:
     hb_stop = start_heartbeat(r, wid)
     long_lane = start_long_lane(wid)
     fill_lanes = start_fill_lanes(wid)
+    bulk_lanes = start_bulk_lanes(wid)
     last_scan = None
     last_tasks = 0.0
     last_release = 0.0
@@ -570,7 +583,7 @@ def main() -> None:
         else:
             log.info("任务完成，状态 %s", status)
     long_lane.join(LANE_STOP_WAIT)
-    for t in fill_lanes:
+    for t in fill_lanes + bulk_lanes:
         t.join(LANE_STOP_WAIT)
     hb_stop.set()
     if r is not None:

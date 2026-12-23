@@ -296,6 +296,17 @@ def jobs_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def jobs_dedup(args: argparse.Namespace) -> int:
+    """#2110：某种类每个对象（payload 里的 --key）只留一条排队中的任务，其余取消并审计；只改 jobs 表状态。"""
+    from ..services import jobs
+
+    with SessionLocal() as db:
+        r = jobs.dedup_queued(db, args.kind, args.key, actor="cli", dry_run=args.dry_run)
+    print(f"{args.kind} 按 {args.key} 去重：保留排队 {r['kept']} 条，" + ("会取消" if args.dry_run else "已取消")
+          + f"重复 {r['cancelled']} 条" + ("（dry-run，未改动）" if args.dry_run else ""))
+    return 0
+
+
 def selfcheck(args: argparse.Namespace) -> int:
     import time
 

@@ -12,19 +12,24 @@
   审核意见里写 Agent 做了什么、卡在哪一步（findings.evidence_fill）。
 - 来源网址：补完仍没有白名单网址的，记 findings.evidence_fill.source_url="missing"，例外清单单列“补依据后缺白名单来源网址”。
 - 积压回扫（backlog / backfill，CLI kb-evidence-fill-backfill）：在审、已有 Agent 审核记录、还没补过的版本，按上面口径各排一个
-  kb.evidence_fill；--dry-run 按原因计数。
+  kb.evidence_fill；已有排队中或执行中的同版本任务的不再排（#2110，单列“已在队列”）；--dry-run 按原因计数。
+- 吞吐（#2110）：kb.evidence_fill 默认走批量道（JOB_BULK_KINDS），worker 按 JOB_BULK_WORKERS 开几个线程并发领取，
+  不占日常道；重复排队用 CLI jobs-dedup 清理。
 - 审计 kb.evidence_fill / kb.evidence_fill_backfill 只记编号、版本、要补的键、计数、卡住的步骤，不记原文和标题。
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..models import KbItem, KbVersion, User
+from ..core.db import utcnow
+from ..models import AuditLog, KbItem, KbVersion, User
 from ..services import gateway, guard, jobs
 from . import compliance_auto, meta, source_fill
 from . import intake_criteria as ic
@@ -283,18 +288,47 @@ def run(db: Session, v: KbVersion) -> str:
         return "skipped"
     rec = attempt(db, v, need)
     if rec.ok:
-        return agent_review.run(db, v, refill=rec).status
+        out = agent_review.run(db, v, refill=rec)
+        if out.status == "published":
+            return "sampled" if out.sampled else "published"
+        return "paused" if out.status == "manual" and rec.stuck == ["paused"] else out.status
     r.findings = {**findings, "evidence_fill": rec.to_json()}
     r.comment = f"{(r.comment or '')[:600]}；{rec.card()}，转人工审核"[:1000]
     db.commit()
-    return "manual"
+    return "stuck"
+
+
+# #2110：每条做完的去向。published / sampled 才算“补完发布”；其余留在 in_review 或没动
+OUTCOMES = {"published": "已发布", "sampled": "已发布进抽检", "paused": "补全通过但自动发布暂停，转人工",
+            "manual": "补全后复审存疑，转人工", "stuck": "补不上，转人工", "rejected": "复审判不收或重复，退回",
+            "skipped": "空跑（不在待审、已补过或无须补）", "missing": "版本已不存在"}
+DONE_ACTION = "kb.evidence_fill_done"
 
 
 @jobs.handler(JOB, with_db=True, model=True)
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
     v = db.get(KbVersion, int(payload["version_id"]))
-    if v is not None:
-        run(db, v)
+    outcome = run(db, v) if v is not None else "missing"
+    audit.record(db, actor="agent:kb-reviewer", action=DONE_ACTION, result="allowed", outcome=outcome,
+                 version_id=int(payload["version_id"]), job_id=ctx.job_id if ctx is not None else 0)
+
+
+def stats(db: Session, hours: int = 24) -> dict[str, int]:
+    """近 hours 小时 kb.evidence_fill 各去向条数（读审计，只有去向代码，不含原文）。"""
+    since = utcnow() - timedelta(hours=hours)
+    out = dict.fromkeys(OUTCOMES, 0)
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == DONE_ACTION, AuditLog.at >= since)):
+        try:
+            k = str(json.loads(detail or "{}").get("outcome", ""))
+        except ValueError:
+            continue
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
+def idle(s: dict[str, int]) -> bool:
+    """空转：做完了条目却一条没发布（全部暂停、转人工、空跑）。"""
+    return sum(s.values()) > 0 and s.get("published", 0) + s.get("sampled", 0) == 0
 
 
 # ---- 积压回扫（issue 2055 第 3 条，照 #2030 kb-source-fill-backfill） ----
@@ -302,7 +336,7 @@ def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
 SKIP_REASONS = {"expert": "专家类（GLD / TPL / POL）由知识专家拍板", "no_review": "没有 Agent 审核记录（先跑 kb-review-backfill）",
                 "done": "已补过", "approved": "Agent 已判通过", "rules": "程序规则未过且补依据补不上（机密级、资质用语）",
                 "verdict": "收录判定为不收或合并为印证", "agent": "Agent 当时没给出结论", "other": "存疑原因不是依据或类型问题",
-                "not_eligible": "不在第二级自动发布范围"}
+                "not_eligible": "不在第二级自动发布范围", "queued": "已在队列（排队中或执行中，#2110 不重复排）"}
 
 
 @dataclass
@@ -332,12 +366,16 @@ def _reason(v: KbVersion, findings: dict) -> str:
 def backlog(db: Session) -> Backfill:
     """只读：在审的非 SRC 版本里，有 Agent 审核记录（flag）、还没补过、按 needs 口径要补的进 queue，依据类优先（basis_first）。"""
     out, priority = Backfill(), {}
+    active = jobs.active_values(db, JOB, "version_id")          # #2110：已排队、执行中的版本还没写 findings，不重复排
     rows = db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
                       .where(KbVersion.status == "in_review", KbItem.doc_type != "SRC", KbItem.retired.is_(False))
                       .order_by(KbVersion.id))
     for v in rows:
         if v.item.doc_type in EXPERT_TYPES:
             out.skip("expert")
+            continue
+        if v.id in active:
+            out.skip("queued")
             continue
         r = _agent_review(v)
         findings = r.findings or {} if r is not None else {}
