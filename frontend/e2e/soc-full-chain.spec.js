@@ -202,6 +202,8 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
       await act(`${name} 写正文`, async () => {
         const toc = page.locator('section[aria-label="目录"] .toc button');
+        // count() 不等待：大纲刚保存时目录可能还没渲染，先等到至少一章（第 8 轮三章全被静默跳过）
+        await expect(toc.first(), `${name} 目录里没有章节`).toBeVisible({ timeout: 15000 });
         const n = await toc.count();
         for (let i = 0; i < n; i += 1) {
           const item = toc.nth(i);
@@ -215,6 +217,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           await noAlert(`第 ${i + 1} 章保存`);
           await expect(item.getByText("无正文", { exact: true }), `第 ${i + 1} 章保存后仍无正文`).toHaveCount(0, { timeout: 15000 });
         }
+        await expect(toc.getByText("无正文", { exact: true }), `${name} 写完后仍有章节无正文`).toHaveCount(0, { timeout: 15000 });
       });
       await act(`${name} 质量评审`, async () => {
         const s0 = await signoff(d);
