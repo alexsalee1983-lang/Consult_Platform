@@ -26,7 +26,8 @@ const TONE_LIGHT = { ok: "ok", amber: "y", crim: "r" };
 // 数字全取接口（domain_rates 由后端按格 可写章节 / 影响章节 给），页面不另算。
 // 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
 // K3（#1228，54-v4 health）：依据层可用率（门槛 = 横幅线 95%）改为常驻指标，与可写率、需求已定义率并列；
-// 补“缺口去向”块（与缺口与补齐同一份数据 /api/kb/gaps/board）：等人做 / 平台在补 + 卡点前 3，只给能去处理的人看。
+// 补“缺口去向”块（与缺口与补齐同一份数据 /api/kb/gaps/board）：等人做 / 平台在补，只给能去处理的人看。
+// #2073（#2010 负责人 12-23 按建议，严格按 v10）：v10 与总成都无“卡点”“要人做的”，从缺口去向与格子抽屉删。
 const FILTER_KEYS = ["industry", "region", "product"];
 
 
@@ -75,13 +76,31 @@ function RateRing({ name, rate, color, size }) {
     parts={rate == null ? [] : [{ label: name, value: v, color }, { label: "余", value: 100 - v, color: "var(--s3)" }]} />;
 }
 
+// #2040 四态 · 域 × 层：格子详情 /api/kb/health/cell 的 layers = {层: writable / weak / blocked}（不进总览首屏，G12 字节预算）
+const LAYER_STATE = { writable: "可写", weak: "勉强", blocked: "不能写" };
+export const layerText = (m) => (m && Object.keys(m).length
+  ? `按层：${Object.entries(m).map(([k, v]) => `${k}${LAYER_STATE[v] || v}`).join("、")}` : "");
+
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
-  if (pts.length < 2) return null;
+  if (pts.length < 2) {
+    // v10 总览有“30 天趋势”区块：点不够也留区块，写空态（字段由后端补：trend.points[{date, rate}] 至少 2 个）
+    return <div aria-label="30 天走势" className="kb-trend30"><h3 className="h2">30 天趋势</h3><div className="sub">待后端补字段：趋势点不足 2 个</div></div>;
+  }
   return (
     <div aria-label="30 天走势" className="kb-trend30">
+      <h3 className="h2">30 天趋势</h3>
       <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
       <Spark values={pts.map((p) => p.rate)} h={48} tier="card" label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
+      {/* #2040 v10 另两条：需求已定义率、本月补齐进度（当月至该日补齐的缺口数） */}
+      {pts.some((p) => p.defined_rate != null) && <>
+        <div className="sub mt6">需求已定义率</div>
+        <Spark values={pts.map((p) => p.defined_rate ?? 0)} h={32} tier="card" label={`30 天需求已定义率 ${pts.map((p) => p.defined_rate ?? "—").join("、")}`} />
+      </>}
+      {pts.some((p) => p.fill != null) && <>
+        <div className="sub mt6">本月补齐进度{trend.fill_month != null ? ` · 本月已补齐 ${trend.fill_month} 个缺口` : ""}</div>
+        <Spark values={pts.map((p) => p.fill ?? 0)} h={32} tier="card" label={`30 天本月补齐 ${pts.map((p) => p.fill ?? 0).join("、")}`} />
+      </>}
     </div>
   );
 }
@@ -96,7 +115,7 @@ function DomainRadar({ d }) {
   });
   return (
     <section className="pnl pad" aria-label="各域可写率">
-      <b>各域可写率</b> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
+      <h3 className="h2">各域可写率</h3> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
       <div className="row jcc">
         <Radar items={items} size={CHART_H.main} pad={50} warn={d.trend?.target ?? 70} label={`${row.product} 各域可写率`} />
       </div>
@@ -107,7 +126,7 @@ function DomainRadar({ d }) {
 function ProductBars({ cells }) {
   return (
     <section className="pnl pad" aria-label="逐产品可写率">
-      <b>逐产品可写率</b>
+      <h3 className="h2">逐产品可写率</h3>
       {cells.map((r) => (
         <div key={r.product} className="mt8">
           <div className="sb"><span>{r.product}</span><span className="mono">{r.rate == null ? "—" : `${r.rate}%`}</span></div>
@@ -126,6 +145,7 @@ function CellBrief({ title, c, onClose }) {
     <Drawer title={title} onClose={onClose}>
       <div><span className={`legend ${st.cls}`}>{st.label}</span> <span className="sub">（{c.scope}）</span></div>
       <div className="sub">受影响章节：{c.chapters?.length ? c.chapters.join("、") : "无"}</div>
+      {layerText(c.layers) && <div className="sub">{layerText(c.layers)}</div>}
     </Drawer>
   );
 }
@@ -134,8 +154,6 @@ function CellDrawer({ title, c, onClose, fill }) {
   if (!c) return <Drawer title={title} onClose={onClose}><Loading /></Drawer>;
   const st = CELL_STATES[c.state] || CELL_STATES.undefined;
   const reasons = reasonText(c.reasons);
-  const todo = c.todo || [];
-  const mins = todo.reduce((n, t) => n + (t.minutes || 0), 0);
   const basis = c.basis;
   const lack = basis ? basis.items.filter((x) => x.state !== "ok") : [];
   const upcoming = lack.filter((x) => x.effective);
@@ -155,19 +173,7 @@ function CellDrawer({ title, c, onClose, fill }) {
         <div key={o.scope} className="sub">{o.scope}：{(CELL_STATES[o.state] || CELL_STATES.undefined).label}{o.note ? `（${o.note}）` : ""}</div>
       ))}
       {c.note && <div className="sub">{c.note}</div>}
-      {todo.length > 0 && (
-        <section aria-label="要人做的">
-          <div className="cap">要人做的（{todo.length} 件，约 {mins} 分钟）</div>
-          <ul className="lst">
-            {todo.map((t) => (
-              <li key={`${t.action}-${t.what}`} className="sb">
-                <span><b>{t.action}</b> {t.what}</span>
-                <span className="sub">{t.who} · {t.minutes} 分{fill && t.fill && FILL_LINKS[t.fill] && <> · <Link to={FILL_LINKS[t.fill].to}>去做</Link></>}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {layerText(c.layers) && <div className="sub">{layerText(c.layers)}</div>}
       {c.platform_filling && <div className="sub tx-c">平台在补 {c.platform_filling.count} 项，预计 {c.platform_filling.eta} 前完成，不用管</div>}
       {basis && (
         <details>
@@ -206,6 +212,17 @@ function CellDrawer({ title, c, onClose, fill }) {
   );
 }
 
+// v10 health 待办卡的动作：认可（缺口待认可）、定义（需求定义）、拍板（待负责人的取舍卡，在我的任务）
+function PageActs({ undefinedCells }) {
+  return (
+    <section className="pnl pad row g8 wrap" aria-label="本页待办动作">
+      <Link className="u-btn sm" to="/kb/gaps?kind=rev">认可</Link><span className="sub">缺口待认可</span>
+      <Link className="u-btn sm" to="/kb/gaps">定义</Link><span className="sub">需求定义 · 未定义 {undefinedCells} 格</span>
+      <Link className="u-btn sm" to="/my-tasks">拍板</Link><span className="sub">待负责人的取舍卡</span>
+    </section>
+  );
+}
+
 function GapFlow({ g, undefinedCells }) {
   const f = g.flow || {};
   const human = f.human || 0;
@@ -213,7 +230,6 @@ function GapFlow({ g, undefinedCells }) {
   const all = human + platform || 1;
   const byWho = Object.entries((g.rows || []).reduce((m, r) => ({ ...m, [r.who]: (m[r.who] || 0) + 1 }), {}))
     .map(([k, n]) => `${k} ${n}`).join(" · ");
-  const stuck = [...(g.rows || [])].filter((r) => r.waited_days > 0).sort((a, b) => b.waited_days - a.waited_days).slice(0, 3);
   return (
     <section className="pnl pad" aria-label="缺口去向">
       <div className="sb wrap g8">
@@ -221,26 +237,15 @@ function GapFlow({ g, undefinedCells }) {
         <span className="sub">未关闭 {f.pool ?? human + platform} 项 · 与“缺口与补齐”同一份数据</span>
         <RelLink to="/kb/gaps">看补齐方案</RelLink>
       </div>
-      <div className="grid2">
-        <div>
-          <div className="kb-split" aria-label="去向占比">
-            <span className="bg-a" style={{ "--w": (human * 100) / all }} />
-            <span className="bg-c" style={{ "--w": (platform * 100) / all }} />
-          </div>
-          <div className="row sub g10 wrap mt8">
-            <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
-            <span className="legend tx-c">平台在补 {platform}</span>
-            <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
-          </div>
+      <div>
+        <div className="kb-split" aria-label="去向占比">
+          <span className="bg-a" style={{ "--w": (human * 100) / all }} />
+          <span className="bg-c" style={{ "--w": (platform * 100) / all }} />
         </div>
-        <div aria-label="卡点">
-          <div className="cap">卡点</div>
-          {stuck.length ? stuck.map((r) => (
-            <div key={r.id} className="row g8 sub">
-              <b className="mono tx-a">{r.waited_days} 天</b>
-              <span>{r.fix} · {r.who}</span><span className="mono">{r.cell || r.key}</span>
-            </div>
-          )) : <EmptyState title="没有卡住的缺口">新缺口会先由平台自动补，补不了的才排到人。</EmptyState>}
+        <div className="row sub g10 wrap mt8">
+          <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
+          <span className="legend tx-c">平台在补 {platform}</span>
+          <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
         </div>
       </div>
     </section>
@@ -392,6 +397,7 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
         <Trend trend={d.trend} />
       </section>
+      {fill && <PageActs undefinedCells={undefinedCells} />}
       {fill && gaps && <GapFlow g={gaps} undefinedCells={undefinedCells} />}
       {fill && sideFail.gaps && <LoadFail what="缺口去向" onRetry={() => setRetry((n) => n + 1)} />}
       {!d.cells.length && (
@@ -400,6 +406,7 @@ export default function KbHealthOverview({ fill = false }) {
         </EmptyState>
       )}
       <section className="pnl pad" aria-label="热力图">
+        <h3 className="h2">四态 · 域 × 层</h3>
         <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>

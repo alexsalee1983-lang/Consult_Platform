@@ -314,3 +314,60 @@ def test_kb_questions_default_prefers_formal_evalset(tmp_path, monkeypatch):
     assert eval_gate.kb_questions_path() == tmp_path / "other.yaml"
     monkeypatch.setattr(s, "kb_ingest_eval_questions", str(tmp_path / "ingest.yaml"))
     assert ingest_run.questions_path() == tmp_path / "ingest.yaml"
+
+
+def _counting_eval(monkeypatch, answered: list[tuple[str, str]], tmp_path):
+    """#2101：假评测按 on_result 逐题回报；假时钟 = 已答题数，deadline 到了就该停下续跑。"""
+    from app.agents import evalset
+    from app.kb import evaluate
+
+    monkeypatch.setattr(eval_gate, "_clock", lambda: float(len(answered)))
+
+    def fake_run(db, user, cases, on_result=None, **_kw):
+        rep = evalset.Report(total=len(cases), model="m")
+        for c in cases:
+            r = evalset.CaseResult(id=str(c["id"]), agent=str(c["agent"]), product="", kind="golden", passed=True)
+            answered.append((str(c["id"]), r.id))
+            rep.results.append(r)
+            if on_result is not None:
+                on_result(r, 0.0, "")
+        return rep
+
+    monkeypatch.setattr(evalset, "run", fake_run)
+    monkeypatch.setattr(evalset, "validate", lambda cases: cases)
+    monkeypatch.setattr(evalset, "load", lambda _f: [{"id": f"c{i}", "agent": "soc"} for i in range(3)])
+    monkeypatch.setattr(get_settings(), "regression_gate_agents", str(tmp_path / "one.yaml"))
+    monkeypatch.setattr(evaluate, "run", lambda db, user, q: evaluate.EvalReport(total=0, accuracy=1.0, results=[]))
+    monkeypatch.setattr(evaluate, "load_questions", lambda _p: [])
+    monkeypatch.setattr(get_settings(), "regression_gate_rounds", 2)
+
+
+def test_gate_pauses_before_timeout_and_resumes_without_rerun(gate, monkeypatch, tmp_path):
+    """#2101：评测快到长任务时限前自己停下，排续跑任务；续跑只跑没做完的题，不整批失败、不重跑。"""
+    monkeypatch.setattr(eval_gate, "measure", REAL_MEASURE)
+    answered: list[tuple[str, str]] = []
+    _counting_eval(monkeypatch, answered, tmp_path)
+    with SessionLocal() as db:
+        db.execute(delete(jobs.Job).where(jobs.Job.kind == eval_gate.JOB))
+        db.commit()
+        out = eval_gate.run_gate(db, trigger="test", deadline=2.0)
+        assert out["verdict"] == "" and out["paused"] and out["done"] == 3 and out["total"] == 6
+        nxt = db.scalars(select(jobs.Job).where(jobs.Job.kind == eval_gate.JOB, jobs.Job.status == jobs.QUEUED)).all()
+        assert len(nxt) == 1 and '"resume": 1' in nxt[0].payload
+    _work()
+    assert len(answered) == 6                       # 2 轮 × 3 题，先跑完的 3 题没有重跑
+    with SessionLocal() as db:
+        last = eval_gate._verdicts(db, 1)[0]
+        assert last["verdict"] in (eval_gate.PASSED, eval_gate.REGRESSED) and last["metrics"]["cases"] == 3
+        job = db.scalars(select(jobs.Job).where(jobs.Job.kind == eval_gate.JOB).order_by(jobs.Job.id.desc())).first()
+        assert job.status == jobs.DONE
+
+
+def test_gate_resume_limit_records_clear_error(gate, monkeypatch, tmp_path):
+    """#2101：续跑次数用完仍没跑完，记“出错”并写明完成进度，不静默失败。"""
+    monkeypatch.setattr(eval_gate, "measure", REAL_MEASURE)
+    monkeypatch.setattr(eval_gate, "MAX_RESUMES", 1)
+    _counting_eval(monkeypatch, [], tmp_path)
+    with SessionLocal() as db:
+        out = eval_gate.run_gate(db, trigger="test", deadline=-1.0, resume=1)
+    assert out["verdict"] == eval_gate.ERROR and "续跑" in out["note"] and "1/6" in out["note"]

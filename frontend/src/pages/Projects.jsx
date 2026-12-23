@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { api, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
-import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
-import { ListBar } from "../components/ListTools.jsx";
+import { DensityToggle, SavedViews } from "../components/ListTools.jsx";
 import { LIGHT_NAME, Radar } from "../components/charts.jsx";
 import { kbLineLink } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import NewProject from "../components/NewProject.jsx";
-import Practice from "../components/Practice.jsx";
-import TeamLoad from "../components/TeamLoad.jsx";
 import Deletions from "./Deletions.jsx";
 import Portfolio from "./Portfolio.jsx";
+import { weekday, weekMeetings } from "./portfolioView.js";
+import { legacyProjectsTab } from "../onsiteLegacy.js";
+import { track } from "../speed.js";
 
 const LIGHT_CLS = { ok: "l-ok", y: "l-y", r: "l-r", g: "l-g" };
 const md = (d) => (d ? d.slice(5) : "");
@@ -82,7 +82,26 @@ function ProjectCard({ p, h }) {
   );
 }
 
-function ProjectList() {
+// 六期 issue 2007（60-v10 projects）：本周客户会——只列你参加的项目（本页只有本人是成员的项目），每项目取下一场客户会
+function WeekMeetings({ projects, health }) {
+  const rows = weekMeetings(projects, health);
+  return (
+    <section className="pnl pad" aria-label="本周客户会">
+      <div className="row wrap"><b>本周客户会</b><span className="f1" /><span className="sub">只列你参加的</span></div>
+      {rows.length ? (
+        <div className="row g12 wrap mt6">
+          {rows.map(({ p, m }) => (
+            <Link key={p.code} to={`/project/${encodeURIComponent(p.code)}/${m.page}`} className="col">
+              <b>{md(m.date)} {weekday(m.date)}</b>
+              <span>{p.code} · {m.name}{p.tier === "strict" && <span className={`u-chip ${TIER.strict.cls} ml6`}>{TIER.strict.label}</span>}</span>
+            </Link>))}
+        </div>
+      ) : <div className="sub mt6">本周没有你参加的客户会。</div>}
+    </section>
+  );
+}
+
+function ProjectList({ tabs }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();   // 项目栏“＋ 新建项目”带 ?new=1 进来直接打开立项（A37）
   const [creating, setCreating] = useState(params.get("new") === "1" && hasRole(user, "project_lead"));
@@ -109,17 +128,19 @@ function ProjectList() {
 
   return (
     <>
-      <PageHeader cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目" desc="只列你参与的项目；点进去落到驾驶舱（会议时间线）">
-        {/* 六期 A139：左栏不再单列项目总览；A140 改成页内“项目列表 / 项目总览”页签前，负责人先从这里进 */}
-        {lead && <Link className="u-btn" to="/projects?tab=overview">项目总览</Link>}
+      <PageHeader cap={`我的项目 · ${projects.length} 个项目`} title="项目列表" desc="只列你参与的项目；点进去落到驾驶舱（会议时间线）">
+        {projects.length > 0 && <SavedViews page="projects" keys={FILTER_KEYS} />}
         {lead
           ? <button className="u-btn pri" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
           : <button className="u-btn pri" disabled title="立项需要“业务负责人”角色">＋ 新建项目</button>}
       </PageHeader>
+      {tabs}
       <div className="col g12 mw0">
+        {projects.length > 0 && <WeekMeetings projects={projects} health={health} />}
         {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
         {(projects.length > 1 || FILTER_KEYS.some((k) => params.get(k))) && (
-          <ListBar page="projects" keys={FILTER_KEYS}>
+          <div className="row g10 wrap list-bar" aria-label="列表工具">
+            <span className="f1" />
             <input className="inp sm" aria-label="按代号或名称筛" placeholder="代号或名称" value={params.get("q") || ""} onChange={(e) => setF("q", e.target.value)} />
             <select className="sm" aria-label="保护档" value={params.get("tier") || ""} onChange={(e) => setF("tier", e.target.value)}>
               <option value="">全部保护档</option>
@@ -130,7 +151,8 @@ function ProjectList() {
               {phases.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             <span className="sub">共 {projects.length} 个，筛出 {shown.length} 个</span>
-          </ListBar>
+            <DensityToggle />
+          </div>
         )}
         {projects.length > 0
           ? <div className="sb sub px-1"><span>项目 · 五灯 · 主要问题（有红灯的排在前面）</span><span>点击进入项目驾驶舱</span></div>
@@ -143,37 +165,37 @@ function ProjectList() {
         {shown.map((p) => <ProjectCard key={p.code} p={p} h={health[p.code] || null} />)}
         <div className="sub p-1">严格保护项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
-      {canSee(user, "teamLoad") && <TeamLoad />}
-      <Practice />
     </>
   );
 }
 
-// 六期 A140：我的项目两页签。项目总览只给业务负责人，资料删除记录是项目总览里的子页签；
-export default function Projects() {
+// 六期 A140 → issue 2007 → issue 2071（负责人 12-23，60-v10 左栏三项入口）：项目列表 /projects、项目总览 /portfolio、资料删除 /deletions
+// 各是一页（左栏各一项），页头下的三页签只是互相跳转的链接；项目总览、资料删除只给业务负责人（团队负载在项目总览里）。
+// 旧书签 /projects?tab=overview|deletions 经 onsiteLegacy.js 跳到新页并记一次埋点。
+const TABS = [["list", "/projects", "项目列表"], ["overview", "/portfolio", "项目总览"], ["deletions", "/deletions", "资料删除"]];
+function ProjectTabs({ on }) {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
   const lead = hasRole(user, "project_lead");
-  const q = params.get("tab");
-  const tab = lead && (q === "overview" || q === "deletions") ? "overview" : "list";
-  const sub = lead && q === "deletions" ? "deletions" : "overview";
-  const go = (t) => setParams(t === "list" ? {} : { tab: t });
   return (
-    <>
-      <div className="u-tabs" role="tablist">
-        {[["list", "项目列表"], lead && ["overview", "项目总览"]].filter(Boolean).map(([k, v]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(k)}>{v}</button>))}
-      </div>
-      {tab === "list" && <ProjectList />}
-      {tab === "overview" && (
-        <>
-          <div className="u-tabs" role="tablist" aria-label="项目总览子页签">
-            {[["overview", "项目总览"], ["deletions", "资料删除记录"]].map(([k, v]) => (
-              <button key={k} type="button" role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => go(k)}>{v}</button>))}
-          </div>
-          {sub === "overview" ? <Portfolio embedded /> : <Deletions embedded />}
-        </>
-      )}
-    </>
+    <div className="u-tabs" role="tablist">
+      {TABS.filter(([k]) => lead || k === "list").map(([k, to, v]) => (
+        <Link key={k} to={to} role="tab" aria-selected={on === k} className={on === k ? "on" : ""}>{v}</Link>))}
+    </div>
   );
+}
+
+export function PortfolioPage() {
+  return <Portfolio tabs={<ProjectTabs on="overview" />} />;
+}
+
+export function DeletionsPage() {
+  return <><PageHeader cap="我的项目 · 业务负责人" title="资料删除" /><ProjectTabs on="deletions" /><Deletions embedded /></>;
+}
+
+export default function Projects() {
+  const { search } = useLocation();
+  const old = legacyProjectsTab(search);
+  useEffect(() => { if (old) track("/projects", old.action, 0); }, [old?.action]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (old) return <Navigate to={old.to} replace />;
+  return <ProjectList tabs={<ProjectTabs on="list" />} />;
 }

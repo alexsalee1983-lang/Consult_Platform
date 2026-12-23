@@ -146,6 +146,7 @@ class ProjectDeletion(Base):
     cancelled_by: Mapped[str] = mapped_column(String(64), default="")
     cancel_reason: Mapped[str] = mapped_column(String(200), default="")
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    signed_on: Mapped[date | None] = mapped_column(Date, nullable=True)       # #2046 客户签收删除确认书的日期（只记日期）
     counts: Mapped[dict] = mapped_column(JSON, default=dict)                  # 删除了多少：文件、证据、交付件版本……
     job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id"), nullable=True)
 

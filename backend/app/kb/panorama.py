@@ -12,10 +12,11 @@
 """
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -203,15 +204,23 @@ def can_see(r: Row, knowledge: bool) -> bool:
 REUSE_TOP = 5
 
 
-def reuse(rows: list[Row], cites: Mapping[str, Any], *, knowledge: bool, limit: int = REUSE_TOP) -> dict[str, Any]:
+def reuse(rows: list[Row], cites: Mapping[str, Any], *, knowledge: bool, limit: int = REUSE_TOP,
+          now: datetime | None = None) -> dict[str, Any]:
     """K3（#1228，54-v4 知识全景“引用 · 复用”）：视图内条目按累计引用次数取前 limit 条（编号、标题、次数、最后引用日），
-    另计零引用条数。cites 为 cite_archive.citations（现行编号 → Cite）；受限条目对非知识角色不列。只出计数，不含项目。"""
+    另计零引用条数。cites 为 cite_archive.citations（现行编号 → Cite）；受限条目对非知识角色不列。只出计数，不含项目。
+    #2005（60-v10“引用与复用”三数，同一批可见条目）：cited_30d 近 30 天有效引用次数（核对得上的章节引用 + 顾问对话引用）；
+    reuse_rate 被引用过的条目 ÷ 可见条目（%）；top10_share 累计引用最多的前 10% 条目（至少 1 条）占全部引用（%），没有引用为 None。"""
     seen = [r for r in rows if can_see(r, knowledge)]
     hit = sorted((r for r in seen if (c := cites.get(r.doc_id)) and c.count),
-                 key=lambda r: (-cites[r.doc_id].count, r.doc_id))[:limit]
+                 key=lambda r: (-cites[r.doc_id].count, r.doc_id))
     top = [{"doc_id": r.doc_id, "title": r.title, "citations": cites[r.doc_id].count,
-            "last_cited": cites[r.doc_id].last.date().isoformat() if cites[r.doc_id].last else None} for r in hit]
-    return {"top": top, "zero": sum(1 for r in seen if not (cites.get(r.doc_id) and cites[r.doc_id].count))}
+            "last_cited": cites[r.doc_id].last.date().isoformat() if cites[r.doc_id].last else None} for r in hit[:limit]]
+    since = (now or datetime.now(UTC)) - timedelta(days=NEW_DAYS)
+    total = sum(cites[r.doc_id].count for r in hit)
+    head = sum(cites[r.doc_id].count for r in hit[:max(1, math.ceil(len(seen) / 10))])
+    return {"top": top, "zero": len(seen) - len(hit),
+            "cited_30d": sum(1 for r in hit for t in cites[r.doc_id].times if t >= since),
+            "reuse_rate": _pct(len(hit), len(seen)), "top10_share": _pct(head, total) if total else None}
 
 
 def domain_detail(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], key: str, *,

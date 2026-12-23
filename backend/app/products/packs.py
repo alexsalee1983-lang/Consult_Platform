@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -63,13 +64,24 @@ def _version_out(v: dict[str, Any]) -> dict[str, Any]:
             "note": str(v.get("note", ""))}
 
 
+# #2043：产品模板包表“示例项目”列，只用虚拟客户代号；pack.yaml 写了 example_project 的以它为准
+EXAMPLE_PROJECTS = {"SOC": "BANK-A", "IRE": "GRID-B", "DSM": "MFG-C"}
+VIRTUAL_CODE = re.compile(r"(BANK|GRID|MFG)-[A-Z0-9]{1,4}")
+
+
+def _example(data: dict[str, Any]) -> str:
+    own = str(data.get("example_project") or "").strip().upper()
+    return own if VIRTUAL_CODE.fullmatch(own) else EXAMPLE_PROJECTS.get(str(data["product"]), "BANK-A")
+
+
 def _pack_out(data: dict[str, Any]) -> dict[str, Any]:
     cur = _active(data)
-    return {"product": data["product"], "name": str(data.get("name", data["product"])),
+    return {"product": data["product"], "name": str(data.get("name", data["product"])), "example_project": _example(data),
             "current": _version_out(cur) if cur else None,
             "versions": [_version_out(v) for v in data.get("versions") or []],
             "files": [{"key": str(f["key"]), "title": str(f.get("title", "")), "level": str(f.get("level", "")),
-                       "kind": str(f.get("kind", "")), "kind_name": KIND_NAMES.get(str(f.get("kind", "")), "")}
+                       "kind": str(f.get("kind", "")), "kind_name": KIND_NAMES.get(str(f.get("kind", "")), ""),
+                       "source": str(f.get("source", "")), "purpose": str(f.get("purpose", ""))}   # #2040 样例来源、用途（可选）
                       for f in data.get("files") or []]}
 
 

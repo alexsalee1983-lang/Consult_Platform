@@ -24,6 +24,8 @@ from ..core.db import get_db
 from ..core.permissions import (
     require_manager,
     BUSINESS_ROLES,
+    KNOWLEDGE_ADMIN,
+    KNOWLEDGE_EXPERT,
     PROJECT_LEAD,
     PROJECT_MANAGER,
     membership,
@@ -37,7 +39,7 @@ from ..project import confirmations as conf_svc
 from ..project import consistency, docs_export
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
-from ..project import health5, member_events, practice, retention, stages
+from ..project import client_meetings, health5, member_events, pm_line, practice, retention, stages
 from ..project import quality as quality_svc
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
@@ -102,8 +104,15 @@ def projects_health(db: Session = Depends(get_db), user: User = Depends(current_
                       .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
     stages.prefetch_plan_sections(db, rows)          # A251：主计划只读 D1 正文，只取 D1 章节
     configs.prefetch(db, [p.id for p in rows])
+    today = date.today()
+    out: dict[str, dict] = {}
     with bulk.scope(db, [p.id for p in rows]):
-        return {p.code: health5.card(db, p) for p in rows}
+        for p in rows:            # #2017：另给本周全部客户会（一项目一周两场都列），复用健康卡的主计划
+            h, pl = health5.card_plan(db, p, today)
+            h["week_meetings"] = [{"date": m["date"], "name": m["name"]}
+                                  for m in pm_line.in_week(client_meetings.live(db, p, today, pl), today)]
+            out[p.code] = h
+    return out
 
 
 @router.get("/projects/{code}", response_model=ProjectDetail)
@@ -147,9 +156,12 @@ class ProjectIn(BaseModel):
 
 
 @router.get("/catalog/products")
-def catalog_products(user: User = Depends(current_user)) -> list[dict]:
-    """立项可选的产品和模块（草稿产品 ready=false，只显示不能立项）。"""
-    return configs.options()
+def catalog_products(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    """立项可选的产品和模块（草稿产品 ready=false，只显示不能立项）。
+    #2043：产品基线 candidate（待审候选计数句）只给业务负责人、知识管理员、知识专家，其余为空串。"""
+    out = configs.options()
+    reviewers = {PROJECT_LEAD, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT}
+    return configs.with_candidates(out, configs.baseline_candidates(db) if roles_of(db, user.id) & reviewers else {})
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)

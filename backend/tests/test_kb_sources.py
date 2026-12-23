@@ -600,3 +600,138 @@ def test_law_mode_falls_back_to_article_for_foreign_law():
     assert "Data Pribadi" in entries[0].content.body
     assert "article" in note
     assert sources.verify(d, FOREIGN_ASIA.encode(), entries, rejected) == ["sha256"]   # 只差清单没写 sha256
+
+
+# #2038：通知类公文（无“第X条”，以“一、（一）1.”分级）——虚拟样例，结构对应 #2025 抽检不通过的 4 条
+NOTICE = """示范管理办公室关于开展示范网络安全检查工作的通知
+各有关单位：
+为加强示范系统安全管理，现就有关事项通知如下。
+一、检查范围
+（一）示范系统运营单位。
+（二）示范平台运营单位，
+包括其委托的运维单位。
+二、检查内容
+1.制度建设情况。
+2.技术防护情况。
+三、时间安排
+2030年3月至5月。
+四、有关事项
+请各单位按时报送。
+附件：1.示范检查表
+2.示范报送模板
+示范管理办公室
+示范技术中心
+2030年1月5日
+附件1
+示范检查表
+一、管理制度
+检查制度是否健全。
+二、技术措施
+检查防护措施是否到位。
+附件2
+示范报送模板
+1.单位名称。
+2.联系人。
+政策性文件留言咨询
+打印本页 关闭窗口
+"""
+
+
+def _notice_doc() -> sources.Doc:
+    return sources.Doc(file="notice.txt", title="示范网络安全检查通知", code="示范办〔2030〕1号", version="2030",
+                       url="https://example.gov.cn/n", mode="law")
+
+
+def test_notice_split_by_cn_numbering_not_article():
+    entries, rejected, note = sources.split_doc(_notice_doc(), NOTICE.encode())
+    assert not rejected and "notice" in note
+    heads = [e.content.body.split("\n", 1)[0] for e in entries]
+    assert not any("Article" in h for h in heads)                     # 不再按境外 article 把“1.”当条号
+    clauses = [h.removeprefix("## ").split(" ")[0] for h in heads]
+    assert clauses == ["一、（一）", "一、（二）", "二、", "三、", "四、", "附件1", "附件1", "附件2"]
+    texts = [e.content.body for e in entries]
+    assert "示范平台运营单位，包括其委托的运维单位。" in texts[1]       # 断行拼回、小项不串
+    assert "1.制度建设情况。2.技术防护情况。" in texts[2]               # “1.”留在本项正文
+    assert "三、" not in texts[2] and "四、" not in texts[3]            # 不串入下一项（KB-013140）
+    last = texts[4]
+    assert last.endswith("请各单位按时报送。")                         # 落款、日期、附件清单不并入（KB-012865）
+    for junk in ("附件：", "示范报送模板", "示范管理办公室", "示范技术中心", "2030年1月5日"):
+        assert junk not in last
+    assert "检查制度是否健全。" in texts[5] and "技术措施" in texts[6] and "管理制度" not in texts[6]
+    assert "1.单位名称。2.联系人。" in texts[7] and "示范报送模板" in heads[7]   # 无项号附件整份一条、带标题（KB-013130）
+    for t in texts:                                                    # 网页残留不进正文
+        assert "打印本页" not in t and "关闭窗口" not in t and "留言咨询" not in t
+    assert len({e.key for e in entries}) == len(entries)
+
+
+def test_notice_item_without_heading_and_continuity():
+    """项号行自带正文（“一、各单位应当……”）也切；核验能查出漏切的大项（KB-013131 起始缺项号）。"""
+    text = "示范通知\n一、各单位应当建立制度。\n二、各单位应当定期检查。\n（一）每季度一次。\n（二）每年总结。\n三、本通知自印发之日起施行。\n二〇三〇年一月五日\n"
+    d = _notice_doc()
+    entries, rejected, _ = sources.split_doc(d, text.encode())
+    heads = [e.content.body.split("\n", 1)[0].removeprefix("## ") for e in entries]
+    assert heads == ["一、", "二、", "二、（一）", "二、（二）", "三、"]
+    assert entries[1].content.body.endswith("各单位应当定期检查。")
+    assert entries[-1].content.body.endswith("本通知自印发之日起施行。")
+    assert "continuous" not in sources.verify(d, text.encode(), entries, rejected)
+    assert "continuous" in sources.verify(d, text.encode(), entries[:1], rejected)   # 漏了“二、”
+
+
+def test_web_residue_dropped_in_any_mode():
+    """#2038：网页页脚残留（打印本页、关闭窗口、留言咨询、分享到等）整行去掉，法规按条时也不并进最后一条。"""
+    text = LAW + "【打印本页】【关闭窗口】\n政策性文件留言咨询\n分享到：\n扫一扫在手机打开当前页\n"
+    ps = sources.split_law(sources._drop_web_residue([ln for ln in text.splitlines() if ln.strip()]))
+    assert ps[-1].text == "本法自2030年1月1日起施行。"
+    keep = ["打印本页面的说明见第三条。"]          # 句子里提到的不删
+    assert sources._drop_web_residue(keep) == keep
+
+
+def test_notice_inline_date_and_unsigned_last_item_kept():
+    """#2060：大项内单独成行的日期不当落款（其后大项不丢）；末项正文无句号不被当落款单位回删。"""
+    text = ("示范通知\n一、检查范围\n检查期间如下：\n2030年3月1日\n请各单位配合。\n"
+            "二、报送要求\n各单位须于月底前报送\n示范管理办公室\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, rejected, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and "请各单位配合" in texts[0] and "2030年3月1日" in texts[0]
+    assert texts[1].endswith("各单位须于月底前报送")
+    assert "示范管理办公室" not in texts[1] and "2030年1月5日" not in texts[1]
+    assert "continuous" not in sources.verify(d, text.encode(), entries, rejected)
+
+
+def test_notice_last_item_ending_with_org_suffix_without_stop_kept():
+    """#2060：末项正文以“部/组”等单位后缀结尾且无句号，但前一行有落款单位时，只回删落款单位。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部\n"
+            "二、报送要求\n报送对象为安全小组\n示范管理办公室\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, _, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and texts[0].endswith("各业务部")
+    assert texts[1].endswith("安全小组") and "示范管理办公室" not in texts[1]
+
+
+def test_notice_last_item_org_suffix_directly_before_date_kept():
+    """#2060：末项唯一正文行以“组”结尾、无句号、后面直接接日期（无落款单位行），整行保留。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部\n"
+            "二、报送要求\n报送对象为安全小组\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, _, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and texts[1].endswith("安全小组")
+
+
+def test_notice_date_not_item_when_numbered_line_only_in_attachment():
+    """#2097：落款日期后附件里有“二、”开头的行，不能让日期被当成正文。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部。\n示范管理办公室\n2030年1月5日\n"
+            "附件1\n检查表\n一、基本情况\n二、检查结果\n")
+    body, atts = sources._notice_parts([ln for ln in text.split("\n") if ln])
+    assert body[-1] == "检查范围覆盖各业务部。" and "2030年1月5日" not in body
+    assert len(atts) == 1
+
+
+def test_notice_two_line_joint_signature_both_dropped():
+    """#2097：联合发文两行落款单位都回删；末句正文不误删。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部。\n"
+            "二、报送要求\n报送对象为安全小组\n示范管理办公室\n示范联合中心\n2030年1月5日\n")
+    body, _ = sources._notice_parts([ln for ln in text.split("\n") if ln])
+    assert body[-1] == "报送对象为安全小组"

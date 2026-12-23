@@ -75,8 +75,8 @@ test("访谈准备（issue 1528 第 7 条，v7 调研准备）：工作台外壳
   base();
   stub.interviewExport = vi.fn(async () => ({ name: "BANK-A-访谈计划与提纲.docx" }));
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
-  expect(c.querySelector("h1").textContent).toContain("访谈准备");
-  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["信息源地图", "问卷", "访谈提纲", "观察清单", "日程", "发放"]);
+  expect(c.querySelector("h1").textContent).toContain("调研准备");
+  expect(tabs(c).map((b) => b.textContent.split(" ")[0])).toEqual(["信息源地图", "问卷", "提纲与观察表", "日程", "发放"]);   // issue 2034：提纲、观察清单合成一个页签
   expect(tab(c, "问卷").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="本次离线包"]')).toBeNull();
   await click(tab(c, "发放"));
@@ -157,7 +157,7 @@ test("严格保护：问卷对齐页签里是摘要卡导入（D09 保持在准�
 test("观察清单：取各场“现场要看”去重，列出编号、观察项、哪几场；页签可从地址直达", async () => {
   base();
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=obsl");
-  expect(tab(c, "观察清单").getAttribute("aria-selected")).toBe("true");
+  expect(tab(c, "提纲与观察表").getAttribute("aria-selected")).toBe("true");
   const rows = [...c.querySelectorAll('table[aria-label="观察清单"] tbody tr')].map((r) => r.textContent);
   expect(rows).toHaveLength(2);
   expect(rows[0]).toContain("S-20");
@@ -174,7 +174,7 @@ test("提纲与日程页签各只显示访谈计划的一面，不再套一层�
   await click(tab(c, "日程"));
   expect(c.textContent).toContain("自动排");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeNull();
-  expect(tabs(c)).toHaveLength(6);
+  expect(tabs(c)).toHaveLength(5);
 });
 
 test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上次导出版本、现场模式三选、禁拍照", async () => {

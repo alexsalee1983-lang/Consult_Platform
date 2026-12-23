@@ -7,9 +7,9 @@ import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 export const LIMITS = {
-  totalJsGzipKB: 660,     // 全部 js gzip 后合计（12-13 实测 508；12-18 实测 585.7 超线致前端作业全红，上调；12-19 main 101a27e 再超 620 致前端作业全红，上调）
+  totalJsGzipKB: 690,     // 全部 js gzip 后合计（12-13 实测 508；12-18 实测 585.7 超线致前端作业全红，上调；12-19 main 101a27e 再超 620 致前端作业全红，上调；12-22 issue 2034 v10 对齐第 4 步补齐工序页 9 页实测 661.1 超线，上调）
   largestJsGzipKB: 125,   // 最大的单个 js gzip 后（12-13 实测 106：交付件页；入口 index 104）
-  totalCssGzipKB: 16,     // 全部 css gzip 后合计（12-13 实测 11.9；12-17 main 实测 14.1，#1553 等新页面样式）
+  totalCssGzipKB: 17,     // 12-22 六期 v10 对齐页面样式增多，主干已贴 16.0，上限 16→17；全部 css gzip 后合计（12-13 实测 11.9；12-17 main 实测 14.1，#1553 等新页面样式）
 };
 
 export function measure(dir) {

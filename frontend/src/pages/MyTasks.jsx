@@ -9,11 +9,12 @@ import Icon from "../components/Icon.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
+import { EarlyStarts, KbTradeoffs } from "../components/ApproveCards.jsx";
 import TodaySessions from "../components/TodaySessions.jsx";
 import TaskReturn from "../components/TaskReturn.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 import { proxyTag, setActing, signBlocked } from "../proxy.js";
-import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
+import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, filterTasks, findFocus, fromTasks, GROUPS, layerSections, scopeOptions, startTask, taskKey,
   toggleFilter, confirmByProject, dayLabel, greeting, isoDay, nextMeetings, pageCounts } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
@@ -271,7 +272,8 @@ function IngestDrawer({ t, onClose }) {
 }
 
 // issue 1999（60-v10 .tk）：紧凑单行，整卡点进处理页（有抽屉的类别开抽屉，其余进 t.link）；签署不可代理的卡不可点
-const DRAWER_KINDS = new Set(["capacity_trade", "sample", "ingest_exception", "interview", "ask_now", "extraction"]);
+// issue 2071：先行启动、知识取舍从项目总览迁来（总成 5.x 我的任务›审批与认可），卡内视图在抽屉里办
+const DRAWER_KINDS = new Set(["capacity_trade", "sample", "ingest_exception", "interview", "ask_now", "extraction", "early_start", "kb_tradeoff"]);
 const TIER_NAME = { today: "今天", week: "本周", wait: "以后再说" };
 function TaskRow({ t, kindName, onOpen, hl }) {
   const blocked = signBlocked(t);
@@ -287,7 +289,7 @@ function TaskRow({ t, kindName, onOpen, hl }) {
         <span className="mt2">{[t.project_code, t.know_type || kindName, blocked ? "签署不可代理，请本人签或由项目经理换签署人" : t.impact_text]
           .filter(Boolean).join(" · ")}</span>
       </span>
-      <span className={`due${t.overdue ? " r" : ""}`} title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时 ${((t.minutes || 0) / 60).toFixed(2)} 小时`}>{t.overdue ? "逾期" : TIER_NAME[t.layer || "week"]}</span>
+      <span className={`due${t.overdue ? " r" : ""}`} title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时`}>{t.overdue ? "逾期" : TIER_NAME[t.layer || "week"]}</span>
       <span className="arr"><Icon name="arrow" /></span>
     </>
   );
@@ -307,35 +309,20 @@ function TaskRow({ t, kindName, onOpen, hl }) {
 function OverdueBubble({ tasks, onFocus }) {
   const over = tasks.filter((t) => t.overdue);
   if (!over.length) return null;
+  const row = (t) => <span>{t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title} <span className="u-chip c-r">逾期</span></span>;
   return (
     <section className="pnl todo" aria-label="逾期冒泡">
       <div className="bd">
         <h3 className="tier"><i className="dot r" />逾期 <span className="cnt mono">{over.length}</span></h3>
         <ul className="lst">{over.map((t) => (
-          <li key={taskKey(t)} className="sb">
-            <span>{t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title} <span className="u-chip c-r">逾期</span></span>
+          <li key={taskKey(t)}>{/* issue 2071（60-v10 整卡点击）：整行点进处理页；没有处理页的定位到下方那张卡 */}
             {t.link && !signBlocked(t)
-              ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>去处理</Link>
-              : <button type="button" className="u-btn sm" onClick={() => onFocus(taskKey(t))}>去处理</button>}
+              ? <Link className="sb" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>{row(t)}</Link>
+              : <button type="button" className="sb btn-plain" onClick={() => onFocus(taskKey(t))}>{row(t)}</button>}
           </li>
         ))}</ul>
       </div>
     </section>
-  );
-}
-
-// 六期 A97（总成 2.2：专家工作台并入任务卡）：知识专家每周可用工时上限放右栏；超出的知识卡排队，由平台按序派发
-const hours = (m) => `${Number((m / 60).toFixed(1))} 小时`;
-function WeekHours({ week }) {
-  const full = week.planned_minutes >= week.cap_minutes;
-  return (
-    <aside className="pnl pad col g4" aria-label="本周工时">
-      <h2 className="h2">本周工时</h2>
-      <div className="sb"><span className="sub">可用（负责人设定）</span><b className="mono">{hours(week.cap_minutes)}</b></div>
-      <div className="sb"><span className="sub">已排</span>
-        <b className={full ? "mono tx-a" : "mono"}>{hours(week.planned_minutes)}{full ? " · 已满" : ""}</b></div>
-      <span className="sub">超出的排队，由平台按序派发。</span>
-    </aside>
   );
 }
 
@@ -550,7 +537,6 @@ export default function MyTasks() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [more, setMore] = useState(false);
-  const [showFolded, setShowFolded] = useState(false);
   const [domain, setDomain] = useState("");
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
@@ -571,6 +557,8 @@ export default function MyTasks() {
   const [extractId, setExtractId] = useState(() => Number(params.get("extraction")) || 0);   // #923：萃取页并入抽屉
   const [spot, setSpot] = useState(null);
   const [ingest, setIngest] = useState(null);
+  const [approve, setApprove] = useState(null);     // issue 2071：先行启动 / 知识取舍抽屉
+  const approved = useRef(false);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const whole = Boolean(focus || project);          // 定位某张卡 / 只看某项目时取全量，免得要找的卡在后面的页
   const loaded = useRef(PAGE);
@@ -611,6 +599,12 @@ export default function MyTasks() {
     api.locateTask(kind, Number.parseInt(ref, 10) || 0).then(setWhere).catch(() => setWhere({ state: "none" }));
   }, [d, focus, hit]);
   const drop = (k) => { const q = new URLSearchParams(params); q.delete(k); setParams(q, { replace: true }); };
+  const pickProject = (code) => {                 // issue 2032：按项目切换走 ?project=（取全量，免得该项目的卡在后面的页）
+    if (code === project) return;
+    const q = new URLSearchParams(params);
+    if (code) q.set("project", code); else q.delete("project");
+    setParams(q, { replace: true });
+  };
   if (!d && error) {
     return (
       <div className="col g12">
@@ -624,8 +618,7 @@ export default function MyTasks() {
   const pool = byProject(d.tasks, project);
   const all = filterTasks(pool);
   const inDomain = filterTasks(pool, domain);
-  const rows = filterTasks(pool, domain, group).filter((t) => showFolded || !t.folded || t === hit);
-  const hidden = filterTasks(pool, domain, group).filter((t) => t.folded && t !== hit).length;
+  const rows = filterTasks(pool, domain, group);   // issue 2071：超出每日额度不再折叠（v10 无），排序仍用后端额度与工时估算
   const server = !project && rest > 0;              // 只取了一页时，筛选角标用后端全量计数
   const domainCount = server && d.domains ? d.domains : countBy(all, "domain");
   const groupCount = server && !domain && d.groups
@@ -641,6 +634,7 @@ export default function MyTasks() {
     else if (t.kind === "interview") setInterviewId(t.ref_id);
     else if (t.kind === "ask_now") setAskId(t.ref_id);
     else if (t.kind === "extraction") setExtractId(t.ref_id);
+    else if (t.kind === "early_start" || t.kind === "kb_tradeoff") setApprove(t);
   };
   const list = (rows) => (
     <ul className="lst tk-lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} hl={t === hit} onOpen={openTask} />)}</ul>
@@ -659,21 +653,28 @@ export default function MyTasks() {
       {scope === "group" ? <GroupQueue /> : <div className="home-grid">
       <Greet user={user} counts={counts} now={now} />
       <div className="qa" aria-label="筛选">
-        <div className="u-seg" role="group" aria-label="项目 / 知识">
-          {DOMAINS.map(([k, label]) => (
-            <button key={k || "all"} type="button" className={domain === k ? "on" : undefined} aria-pressed={domain === k}
-              onClick={() => { flip(); setDomain(k); setGroup(""); }}>
-              {label} <em>{k ? domainCount[k] || 0 : server ? d.total : all.length}</em>
-            </button>
-          ))}
-        </div>
         <div className="u-seg" role="group" aria-label="按类型筛选">
+          <button type="button" className={!group ? "on" : undefined} aria-pressed={!group} onClick={() => { flip(); setGroup(""); }}>
+            全部 <em>{server && !domain ? d.total : inDomain.length}</em>
+          </button>
           {GROUPS.map(([k, label]) => (
             <button key={k} type="button" className={group === k ? "on" : undefined} aria-pressed={group === k}
               onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
               <Icon name={GROUP_ICON[k]} />{label} <em>{groupCount[k] || 0}</em>
             </button>
           ))}
+        </div>
+        <div className="u-seg" role="group" aria-label="按项目筛选">
+          {scopeOptions(d.tasks).map(([k, label]) => {
+            const on = k === "kb" ? domain === "knowledge" && !project : k ? project === k : !project && !domain;
+            const n = k === "kb" ? (server ? domainCount.knowledge || 0 : filterTasks(d.tasks, "knowledge").length) : k ? byProject(d.tasks, k).length : server ? d.total : filterTasks(d.tasks).length;
+            return (
+              <button key={k || "all"} type="button" className={on ? "on" : undefined} aria-pressed={on}
+                onClick={() => { flip(); setDomain(k === "kb" ? "knowledge" : ""); setGroup(""); pickProject(k === "kb" ? "" : k); }}>
+                {label} <em>{n}</em>
+              </button>
+            );
+          })}
         </div>
         {hasRole(user, "knowledge_expert") && <>
           {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
@@ -734,21 +735,11 @@ export default function MyTasks() {
           )}
         </div>
       </section>
-      {d.queued > 0 && domain !== "project" && (
-        <div className="sub" aria-label="已排队">另有 <b className="mono">{d.queued}</b> 条知识任务已排队，由平台按序派发</div>
-      )}
-      {(hidden > 0 || showFolded) && (
-        <div className="row g8">
-          <span className="sub">{hidden > 0 ? `另有 ${hidden} 项已折叠` : "已全部展开"}</span>
-          <button type="button" className="u-btn ghost sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
-        </div>
-      )}
       </div>
       <div className="col g12 rail5">
         <WeekProgress done={counts.done} open={open} />
         {side && <NextMeetings today={isoDay(now)} />}
         <ConfirmRail tasks={inDomain} />
-        {d.week && <WeekHours week={d.week} />}
       </div>
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
@@ -757,6 +748,11 @@ export default function MyTasks() {
       {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
       {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
       {ingest && <IngestDrawer t={ingest} onClose={() => setIngest(null)} />}
+      {approve && <Drawer title={approve.kind === "early_start" ? "先行启动确认" : "知识取舍"} onClose={() => { setApprove(null); if (approved.current) load(); approved.current = false; }}>
+        {approve.kind === "early_start"
+          ? <EarlyStarts only={approve.project_code} onChange={() => { approved.current = true; }} />
+          : <KbTradeoffs only={approve.project_code} onChange={() => { approved.current = true; }} />}
+      </Drawer>}
     </div>
   );
 }

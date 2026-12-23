@@ -12,6 +12,9 @@
   - article 外文按条：境外法律（英、法、葡、阿拉伯、印尼、越南、泰文）按“Article 3”“Article (3):”“Artigo 3.º”
     “Art. 3”“Section 3”“Pasal 3”“Điều 3.”“มาตรา ๓”“المادة (3)”或行首“3.”“3.—(1)”切，条号必须从 1 起逐条递增；从每个“第 1 条”起各切一遍，取正文最多的
     一遍（跳过目录、颁布条款），SCHEDULE / ANNEX / ANEXO 起为附件、不并进最后一条；
+  - notice 通知类公文（#2038）：没有“第 X 条”、以“一、（一）1.”分级的通知、意见，按“一、”切，大项下有“（一）”的
+    按“一、（一）”再切，条号取原文序号；落款、日期、附件清单不并入条款正文，附件（“附件1”起）按附件单独切；
+    切分方式留空（law）切不出“第 X 条”时先认通知类公文，再按境外法律 article 切；
   - catalog 条款目录：国家标准、行业标准、国际标准（GB / GB/T / GB/Z / JR/T / GM/T / DL/T / YD/T、ISO / IEC / ISO/IEC /
     IEEE / ETSI / EN / BS / ANSI / ITU-T 开头的不填也按目录）
     只收条款号和条款标题，**不收正文**（二期开发计划第六节：标准原文版权），原件只留在下载目录供审改对照。
@@ -71,7 +74,7 @@ STATUS = {"现行": "current", "现行有效": "current", "有效": "current", "
 MODES = {"law": "law", "按条": "law", "条": "law", "item": "item", "按项": "item", "项": "item",
          "section": "section", "按章节": "section", "章节": "section",
          "catalog": "catalog", "条款目录": "catalog", "目录": "catalog",
-         "article": "article", "外文按条": "article"}
+         "article": "article", "外文按条": "article", "notice": "notice", "按通知": "notice", "通知": "notice"}
 # 国内标准与国际标准（B44：ISO、IEC、ISO/IEC、IEEE、ETSI、EN、BS、ANSI，可带 TS / TR / PAS 等；ITU-T X.509 这类）；
 # NIST 等美国政府出版物不在此列（可收原文，按 section）
 STANDARD_CODE = re.compile(r"^\s*(?:(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d"
@@ -229,6 +232,16 @@ def read_manifest(data: bytes) -> tuple[list[Doc], list[str]]:
 
 # ---- 切分 ----
 
+# #2038：网页版公文的页脚残留（打印本页、关闭窗口、留言咨询、分享到、扫码……），整行只由这些词组成的才去掉
+_WEB_WORD = (r"(?:打印本页|打印本文|打印页面|打印|关闭本页|关闭窗口|关闭|返回顶部|返回|收藏|分享到|分享|字号|[大中小]"
+             r"|扫一扫在手机(?:上)?(?:打开|查看)当前页|政策性文件留言咨询|留言咨询|我要纠错|【|】|\[|\]|[:：|｜/·\s])")
+_WEB_RESIDUE = re.compile(rf"^(?:{_WEB_WORD})+$")
+
+
+def _drop_web_residue(lines: list[str]) -> list[str]:
+    return [ln for ln in lines if not (_WEB_RESIDUE.match(ln.strip()) and re.search(r"[一-鿿]{2}", ln))]
+
+
 def _lines(doc: parse.ParsedDoc) -> list[str]:
     """正文行。PDF 去掉“— 5 —”“- 31 -”这类页码（公文版式页码常夹在行中间）。"""
     out: list[str] = []
@@ -238,7 +251,7 @@ def _lines(doc: parse.ParsedDoc) -> list[str]:
         out += [ln.strip() for ln in s.text.splitlines()]
     if doc.kind == "pdf":
         out = [_PAGE_NO.sub("", ln) for ln in out]
-    return [ln.lstrip("#").strip() for ln in out if ln.strip()]
+    return _drop_web_residue([ln.lstrip("#").strip() for ln in out if ln.strip()])
 
 
 def _body(lines: list[str]) -> list[str]:
@@ -322,6 +335,123 @@ def split_items(lines: list[str]) -> list[Piece]:
         if cur:
             buf.append(ln)
     flush()
+    return pieces
+
+
+_SUB = re.compile(rf"^\s*[（(]([{_NUM}]+)[）)][\s　]*(.*)$")
+_CN_DATE = re.compile(rf"^\s*(?:\d{{4}}|[{_NUM}]{{4}})\s*年\s*[{_NUM}\d]{{1,3}}\s*月\s*[{_NUM}\d]{{1,3}}\s*日\s*$")
+_ATT_LIST = re.compile(r"^\s*附\s*件\s*[:：]")                      # 正文末的附件清单“附件：1.××表”
+_ATT_HEAD = re.compile(rf"^\s*附\s*件\s*([{_NUM}\d]{{0,3}})\s*[:：]?\s*([^。；，:：]{{0,40}})$")
+
+
+def _cn_sub(n: int) -> str:
+    return f"（{_cn_label(n)[:-1]}）"
+
+
+def _items_raw(lines: list[str]) -> list[tuple[int, list[str]]]:
+    """按“一、”逐项递增切大项 [(项号, 行)]，项号行自带的正文算第一行；第一项之前的行不要。"""
+    out: list[tuple[int, list[str]]] = []
+    for ln in lines:
+        m = _ITEM.match(ln)
+        if m and cn_int(m.group(1)) == len(out) + 1:
+            out.append((len(out) + 1, [m.group(2)] if m.group(2) else []))
+        elif out:
+            out[-1][1].append(ln)
+    return out
+
+
+def _item_pieces(lines: list[str], prefix: str = "", key_prefix: str = "") -> list[Piece]:
+    """按“一、”切大项；大项下“（一）”从一起逐项递增的，再按“一、（一）”切，大项开头的引言单独一条。
+    大项第一行是短标题（不以标点结尾）的作本项标题，与 split_items 同口径。"""
+    out: list[Piece] = []
+    for n, raw in _items_raw(lines):
+        heading = raw.pop(0) if len(raw) > 1 and len(raw[0]) <= 30 and not raw[0].endswith(_END) else ""
+        intro: list[str] = []
+        subs: list[list[str]] = []
+        for ln in raw:
+            m = _SUB.match(ln)
+            if m and cn_int(m.group(1)) == len(subs) + 1:
+                subs.append([m.group(2)] if m.group(2) else [])
+            elif subs:
+                subs[-1].append(ln)
+            else:
+                intro.append(ln)
+        label, key = f"{prefix}{_cn_label(n)}", f"{key_prefix}{n}"
+        if intro or not subs:
+            out.append(Piece(clause=label, key_part=key, heading=heading, text=_join(intro)))
+        out += [Piece(clause=f"{label}{_cn_sub(k)}", key_part=f"{key}-{k}", heading=heading, text=_join(buf))
+                for k, buf in enumerate(subs, 1)]
+    return out
+
+
+_ORG = re.compile(r"(局|部|委|办|厅|院|会|司|中心|公司|银行|集团|处|室|所|组|校|站)\s*(（[^）]*）)?$")
+
+
+def _item_follows(rest: list[str], n: int) -> bool:
+    """后文是否还有第 n 个大项（有则前面的日期行属正文）。"""
+    for ln in rest:
+        if _ATT_LIST.match(ln) or ((h := _ATT_HEAD.match(ln)) and h.group(1) and not h.group(2)):
+            return False        # 到附件起点截断，附件里的“二、”不算正文
+        if (m := _ITEM.match(ln)) and cn_int(m.group(1)) == n:
+            return True
+    return False
+
+
+def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str]]]]:
+    """通知正文（到附件清单、落款日期或附件为止，去掉日期前的落款单位）和各附件 [(附件号, 行)]。
+    正文里只认单独一行的“附件1”为附件起点（“附件2所列单位”是正文），落款之后“附件：××”也算。"""
+    body: list[str] = []
+    atts: list[tuple[str, list[str]]] = []
+    state = "body"          # body 正文 → tail 附件清单与落款 → att 附件
+    started = False         # 正文已到“一、”
+    n_items = 0             # 正文已见的大项数
+    for i, ln in enumerate(lines):
+        h = None if _ATT_LIST.match(ln) and state != "tail" else _ATT_HEAD.match(ln)
+        if h and (state == "tail" or (h.group(1) and (state == "att" or (started and not h.group(2))))):
+            atts.append((str(cn_int(h.group(1)) or len(atts) + 1) if h.group(1) else str(len(atts) + 1),
+                         [h.group(2)] if h.group(2) else []))
+            state = "att"
+        elif state == "body":
+            # 大项内单独成行的日期（其后还有下一大项）是正文，不是落款
+            is_date = bool(_CN_DATE.match(ln)) and not _item_follows(lines[i + 1:], n_items + 1)
+            if started and (_ATT_LIST.match(ln) or is_date):
+                if is_date:
+                    for k in range(3):      # 日期前的落款单位（联合发文最多 3 行；短行、不以标点结尾、名称像单位）
+                        if (len(body) >= 2 and len(body[-1]) <= 30 and not body[-1].endswith(_END)
+                                and not _ITEM.match(body[-1]) and not _ITEM.match(body[-2])
+                                and _ORG.search(body[-1])
+                                and (k == 0 or (len(body[-1]) <= 12 and not re.search("[为于按应须将对的和与及，,]", body[-1])))):
+                            body.pop()
+                        else:
+                            break
+                state = "tail"
+            else:
+                body.append(ln)
+                m = _ITEM.match(ln)
+                started = started or bool(m)
+                if m and cn_int(m.group(1)) == n_items + 1:
+                    n_items += 1
+        elif state == "att" and not _CN_DATE.match(ln):
+            atts[-1][1].append(ln)
+    return body, atts
+
+
+def is_notice(lines: list[str]) -> bool:
+    """通知类公文：正文有从“一、”起的大项、没有“第一条”。"""
+    return not any(_ARTICLE.match(ln) for ln in lines) and bool(_items_raw(_notice_parts(lines)[0]))
+
+
+def split_notice(lines: list[str]) -> list[Piece]:
+    """#2038：通知类公文按中文序号切，附件按附件单独切（附件内有“一、”的再按项切，没有的整份一条）。"""
+    body, atts = _notice_parts(lines)
+    pieces = _item_pieces(body)
+    for no, att in atts:
+        if not att:
+            continue
+        title = att[0] if len(att) > 1 and len(att[0]) <= 40 and not att[0].endswith(_END) and not _ITEM.match(att[0]) else ""
+        rest = att[1:] if title else att
+        sub = _item_pieces(rest, prefix=f"附件{no} ", key_prefix=f"a{no}-")
+        pieces += sub or [Piece(clause=f"附件{no}", key_part=f"a{no}", heading=title, text=_join(rest))]
     return pieces
 
 
@@ -611,7 +741,7 @@ def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
     """ocr：原件来自文字识别（A50），来源说明标“文字识别”。"""
     head = f"{p.clause} {p.heading}".strip()
     # 标准条款号前带标准号：条款号 8.1.4.1 形似 IP，机密级检测据“GB/T ××× 8.1.4.1”认作条款号
-    shown = f"{d.code} {head}" if d.mode not in ("law", "item", "article") and d.code else head
+    shown = f"{d.code} {head}" if d.mode not in ("law", "item", "article", "notice") and d.code else head
     text = CATALOG_NOTE if d.mode == "catalog" else p.text[:MAX_CLAUSE_CHARS]
     body = f"## {shown}\n\n{text}" + (f"\n\n{LICENSED_NOTE}" if d.license and d.mode != "catalog" else "")
     label = "公司授权标准" if d.license else "公开资料"
@@ -668,12 +798,17 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
     fallback = ""
     if d.mode == "law":
         pieces = split_law(_body(lines))
-        if not pieces and (pieces := split_articles(lines)):    # #1832：切分方式留空默认 law，境外法律改按 article
+        if not pieces and is_notice(lines):       # #2038：通知类公文没有“第 X 条”，按中文序号切，不落到 article
+            pieces = split_notice(lines)
+            d, fallback = replace(d, mode="notice"), "已按通知类公文 notice 方式切分"
+        elif not pieces and (pieces := split_articles(lines)):    # #1832：切分方式留空默认 law，境外法律改按 article
             d, fallback = replace(d, mode="article"), "已按境外法律 article 方式切分"
     elif d.mode == "item":
         pieces = split_items(lines)
     elif d.mode == "article":
         pieces = split_articles(lines)
+    elif d.mode == "notice":
+        pieces = split_notice(lines)
     else:
         pieces = split_sections(lines, with_text=d.mode == "section")
     entries: list[Entry] = []
@@ -764,9 +899,16 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
     conf = parse.ocr_confidence(data)
     if conf is not None and conf < ocr.min_confidence():
         failed.append("ocr_confidence")
-    if d.mode == "law":
+    lines = _lines(parse.parse(d.file, data))
+    if d.mode == "notice" or (d.mode == "law" and is_notice(lines)):
+        got = {e.key for e in entries} | {k for k, _ in rejected}      # 每个大项都切出来了（本身或其下第一小项）
+        for n, _ in _items_raw(_notice_parts(lines)[0]):
+            if not {_key(d, str(n)), _key(d, f"{n}-1")} & got:
+                failed.append("continuous")
+                break
+    elif d.mode == "law":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
-        for ln in _body(_lines(parse.parse(d.file, data))):
+        for ln in _body(lines):
             m = _ARTICLE.match(ln)
             if m and cn_int(m.group(1)):
                 part = f"{cn_int(m.group(1))}" + (f"-{cn_int(m.group(2))}" if m.group(2) else "")

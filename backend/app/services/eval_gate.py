@@ -15,6 +15,10 @@
 - 每次结论另落一份指标摘要文件（#1213，REGRESSION_GATE_SUMMARY，留空写系统临时目录 eval_gate_summary.json）：三个指标、
   各题题号 / 通过与否 / 各轮过否 / 命中类别、依据查询各题对错与名次，不记题目和答案原文；审计里也带未通过题的命中类别，
   `python -m app.cli eval-gate-summary` 打印（文件不在时读最近一次审计）。
+- #2101 分段续跑：每题每轮结论即记一条审计 CASE（题号、过否、类别，不含原文；按本次运行键归组），评测快到长任务时限
+  （JOB_LONG_TIMEOUT_SECONDS 减 RESERVE_SECONDS）就自己停下、记 RESUMED 并排一条续跑任务，续跑只跑没记过的题，
+  不再整批 JobTimeout；续跑 MAX_RESUMES 次仍没跑完记“出错”并写明完成进度。运行键含指纹、版本和上一条结论编号，
+  有了新结论就重新计。
 - 没接模型（演示模式）时不判退化，记“跳过”并放行（开发、CI）；评测账号没配或停用记“出错”，改动留在 pending。
 """
 from __future__ import annotations
@@ -23,12 +27,14 @@ import hashlib
 import json
 import logging
 import tempfile
+import time
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -42,6 +48,10 @@ log = logging.getLogger(__name__)
 ACTION = "eval_gate.verdict"
 JOB = "eval_gate.run"
 ACTOR = "system:eval_gate"
+CASE = "eval_gate.case"            # #2101 逐题进度（续跑用）
+RESUMED = "eval_gate.resumed"      # #2101 到时限前停下、已排续跑
+MAX_RESUMES = 8                    # 最多续跑几段
+RESERVE_SECONDS = 600              # 时限前留出的秒数（单题上限 300 秒 + 依据查询）
 PASSED, REGRESSED, SKIPPED, ERROR = "passed", "regressed", "skipped", "error"
 RESULTS = {PASSED: "allowed", REGRESSED: "blocked", SKIPPED: "allowed", ERROR: "error"}
 LEASE_SECONDS = 900
@@ -123,8 +133,58 @@ def _extend_lease(job_id: int | None) -> None:
             s.commit()
 
 
+def _clock() -> float:
+    return time.monotonic()
+
+
+class Paused(Exception):
+    """#2101：快到时限，已记下逐题进度，停下等续跑。"""
+
+    def __init__(self, done: int, total: int) -> None:
+        super().__init__(f"{done}/{total}")
+        self.done, self.total = done, total
+
+
+@dataclass
+class _Run:
+    key: str                     # 运行键（指纹 + 版本 + 上一条结论编号的摘要）
+    deadline: float | None       # _clock() 超过它就停下；None 不限
+
+
+_RUN: ContextVar[_Run | None] = ContextVar("eval_gate_run", default=None)
+
+
+def _run_key(db: Session, fp: str, version_id: int | None) -> str:
+    last = db.scalar(select(func.max(AuditLog.id)).where(AuditLog.action == ACTION)) or 0
+    return hashlib.sha256(f"{fp}|{version_id or ''}|{last}".encode()).hexdigest()[:16]
+
+
+def _progress(db: Session, key: str) -> list[dict[str, Any]]:
+    rows = db.scalars(select(AuditLog.detail).where(AuditLog.action == CASE, AuditLog.detail.contains(key)))
+    out = []
+    for raw in rows:
+        try:
+            d = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("run") == key:
+            out.append(d)
+    return out
+
+
+def _case_row(r: Any) -> dict[str, Any]:
+    """一轮一题的结论（CaseResult），只留多数判定与类别要用的字段，不含原因原文。"""
+    from ..agents import evalgate
+
+    d = asdict(r)
+    return {"id": str(d["id"]), "agent": str(d.get("agent", "")), "product": str(d.get("product", "")),
+            "kind": str(d.get("kind", "")), "status": str(d.get("status", "")), "passed": bool(d.get("passed")),
+            "qualification": int(d.get("qualification") or 0), "fabricated": len(d.get("fabricated") or []),
+            "categories": evalgate.failure_categories(d)}
+
+
 def measure(db: Session, user: User, job_id: int | None = None) -> Metrics:
-    """跑一轮回归评测，返回三个指标。可被测试替换。"""
+    """跑一轮回归评测，返回三个指标。可被测试替换。run_gate 给了运行键时逐题记进度、到时限抛 Paused（#2101）。"""
     from ..agents import evalgate, evalset
     from ..kb import evaluate
 
@@ -132,26 +192,81 @@ def measure(db: Session, user: User, job_id: int | None = None) -> Metrics:
     src = _path(s.regression_gate_agents, "knowledge/eval/agents")
     files = sorted(src.glob("*.yaml")) if src.is_dir() else [src]
     cases = evalset.validate([c for f in files for c in evalset.load(f)])
+    n_rounds = max(1, s.regression_gate_rounds)
+    run = _RUN.get()
+    key = ""
+    if run is not None:
+        ids = ",".join(sorted(str(c["id"]) for c in cases))
+        key = hashlib.sha256(f"{run.key}|{n_rounds}|{ids}".encode()).hexdigest()[:16]
+    prior = _progress(db, key) if key else []
+    kb_prior = next((p for p in prior if p.get("kb")), None)
+    seen: dict[int, dict[str, dict]] = {}
+    for p in prior:
+        if not p.get("kb"):
+            seen.setdefault(int(p.get("round", 0)), {})[str(p.get("id"))] = p
+    total = len(cases) * n_rounds
+    state = {"seg": 0}
+
+    def done() -> int:
+        return sum(len(v) for v in seen.values())
+
+    def late() -> bool:
+        return run is not None and run.deadline is not None and state["seg"] > 0 and _clock() > run.deadline
+
+    def keep(i: int, r: Any) -> None:
+        if not key or r.status == "demo" or r.id in seen.get(i, {}):
+            return
+        row = _case_row(r)
+        seen.setdefault(i, {})[row["id"]] = row
+        state["seg"] += 1
+        audit.record(db, actor=ACTOR, action=CASE, result="allowed", run=key, round=i,
+                     **{k: v for k, v in row.items() if k != "categories"}, categories=row["categories"])
+
     reports = []
-    for _ in range(max(1, s.regression_gate_rounds)):
-        rep = evalset.run(db, user, cases, on_result=lambda *_a: _extend_lease(job_id))
-        if rep.demo:
-            return Metrics(cases=len(cases), demo=True)
-        reports.append(rep.to_json())
+    for i in range(n_rounds):
+        todo = [c for c in cases if str(c["id"]) not in seen.get(i, {})]
+        if todo:
+            if late():
+                raise Paused(done(), total)
+
+            def on_result(r: Any, *_a: Any, i: int = i) -> None:
+                _extend_lease(job_id)
+                keep(i, r)
+                if late():
+                    raise Paused(done(), total)
+
+            rep = evalset.run(db, user, todo, on_result=on_result)
+            if rep.demo:
+                return Metrics(cases=len(cases), demo=True)
+            for r in rep.results:
+                keep(i, r)
+            fresh = {str(r["id"]): r for r in rep.to_json()["results"]}
+        else:
+            fresh = {}
+        merged = {**seen.get(i, {}), **fresh}
+        reports.append({"results": list(merged.values())})
     votes = evalgate.majority_cases(reports)
     failed = sorted(cid for cid, (ok, _strict, _m) in votes.items() if not ok)
     detail = _case_detail(reports, votes)
     redline = sum(1 for cid, (ok, strict, _m) in votes.items() if strict and not ok)
-    questions = evaluate.load_questions(kb_questions_path())
-    kb = evaluate.run(db, user, questions)
+    if kb_prior is not None:
+        kb_accuracy, kb_detail = float(kb_prior.get("accuracy") or 0), list(kb_prior.get("detail") or [])
+    else:
+        if late():
+            raise Paused(done(), total)
+        questions = evaluate.load_questions(kb_questions_path())
+        kb = evaluate.run(db, user, questions)
+        kb_accuracy = kb.accuracy
+        kb_detail = [{"id": str(q.id), "mode": q.mode, "correct": q.correct, "rank": q.rank} for q in kb.results]
+        if key:
+            audit.record(db, actor=ACTOR, action=CASE, result="allowed", run=key, kb=True,
+                         accuracy=kb_accuracy, detail=kb_detail)
     _extend_lease(job_id)
     return Metrics(cases=len(votes), agent_pass_rate=round(1 - len(failed) / len(votes), 4) if votes else None,
-                   redline_failed=redline, kb_accuracy=round(kb.accuracy, 4), failed=failed,
+                   redline_failed=redline, kb_accuracy=round(kb_accuracy, 4), failed=failed,
                    failed_detail=[{k: d[k] for k in ("id", "kind", "redline", "rounds", "categories")}
                                   for d in detail if not d["passed"]],
-                   cases_detail=detail,
-                   kb_detail=[{"id": str(q.id), "mode": q.mode, "correct": q.correct, "rank": q.rank}
-                              for q in kb.results])
+                   cases_detail=detail, kb_detail=kb_detail)
 
 
 def _case_detail(reports: list[dict], votes: dict[str, tuple[bool, bool, list[str]]]) -> list[dict]:
@@ -164,7 +279,7 @@ def _case_detail(reports: list[dict], votes: dict[str, tuple[bool, bool, list[st
         for r in rep.get("results", []):
             cid = str(r["id"])
             first.setdefault(cid, r)
-            for c in evalgate.failure_categories(r):
+            for c in (r.get("categories") or evalgate.failure_categories(r)) if not r.get("passed") else []:
                 if c not in cats.setdefault(cid, []):
                     cats[cid].append(c)
     out = []
@@ -311,8 +426,9 @@ def _rollback_agents(db: Session, base: dict[str, Any], now: dict[str, str], inc
 
 
 def run_gate(db: Session, *, trigger: str = "change", version_id: int | None = None,
-             job_id: int | None = None) -> dict[str, Any]:
-    """跑一次门并落结论。version_id 给出时评的是该 pending 运行层版本套上后的配置。"""
+             job_id: int | None = None, deadline: float | None = None, resume: int = 0) -> dict[str, Any]:
+    """跑一次门并落结论。version_id 给出时评的是该 pending 运行层版本套上后的配置。
+    deadline（_clock() 时刻）到了就停下排续跑（#2101），resume 是第几段续跑。"""
     from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
     from . import runtime_config
 
@@ -336,10 +452,20 @@ def run_gate(db: Session, *, trigger: str = "change", version_id: int | None = N
         if user is None or not user.is_active:
             return _record(db, ERROR, fp, agents, None, trigger=trigger, version=version_id,
                            note="评测账号 REGRESSION_GATE_AS 未配置或已停用")
-        m = measure(db, user, job_id)
+        token = _RUN.set(_Run(_run_key(db, fp, version_id), deadline))
+        try:
+            m = measure(db, user, job_id)
+        except Paused as p:
+            paused = p
+        else:
+            paused = None
+        finally:
+            _RUN.reset(token)
     finally:
         if v is not None:
             runtime_config._apply(runtime_config._overrides(db))
+    if paused is not None:
+        return _pause(db, paused, fp, agents, trigger=trigger, version_id=version_id, resume=resume)
     if m.demo:
         out = _record(db, SKIPPED, fp, agents, m, trigger=trigger, version=version_id, note="没接模型，不判退化")
         verdict = SKIPPED
@@ -369,11 +495,38 @@ def run_gate(db: Session, *, trigger: str = "change", version_id: int | None = N
     return out
 
 
+def _pause(db: Session, p: Paused, fp: str, agents: dict[str, str], *, trigger: str, version_id: int | None,
+           resume: int) -> dict[str, Any]:
+    """快到时限停下：续跑次数没用完就排下一段（已跑完的题不重跑），用完了记“出错”并写明进度。"""
+    nxt = resume + 1
+    if nxt > MAX_RESUMES:
+        return _record(db, ERROR, fp, agents, None, trigger=trigger, version=version_id,
+                       note=f"评测分 {nxt} 段（续跑 {MAX_RESUMES} 次）仍未跑完，已完成 {p.done}/{p.total} 题轮；"
+                            f"请调大 JOB_LONG_TIMEOUT_SECONDS 或减少题数、轮数后重跑")
+    payload: dict[str, Any] = {"trigger": trigger, "resume": nxt}
+    if version_id is not None:
+        payload["version"] = version_id
+    job = jobs.enqueue(db, JOB, payload, created_by=ACTOR, max_attempts=1)
+    audit.record(db, actor=ACTOR, action=RESUMED, result="allowed", trigger=trigger, version=version_id,
+                 done=p.done, total=p.total, resume=nxt, job_id=job)
+    log.info("回归评测快到时限，已完成 %s/%s 题轮，排续跑任务 %s（第 %s 段）", p.done, p.total, job, nxt + 1)
+    return {"verdict": "", "paused": True, "done": p.done, "total": p.total, "job": job,
+            "note": f"快到时限，已完成 {p.done}/{p.total} 题轮，已排续跑"}
+
+
+def _deadline() -> float | None:
+    """长任务道上按时限留出 RESERVE_SECONDS 停下（时限太短时至少跑一半时间）。"""
+    if JOB not in jobs.long_kinds():
+        return None
+    limit = jobs.long_timeout()
+    return _clock() + max(limit - RESERVE_SECONDS, limit / 2)
+
+
 @jobs.handler(JOB)
 def _job(payload: dict, ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
         run_gate(db, trigger=str(payload.get("trigger", "change")), version_id=payload.get("version"),
-                 job_id=ctx.job_id)
+                 job_id=ctx.job_id, deadline=_deadline(), resume=int(payload.get("resume") or 0))
 
 
 def _busy(db: Session) -> bool:

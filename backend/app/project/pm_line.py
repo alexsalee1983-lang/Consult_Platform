@@ -265,6 +265,14 @@ def meeting_name(what: str) -> str:
     return m.group(0) if m else ""
 
 
+def in_week(live: list[dict], today: date) -> list[dict]:
+    """client_meetings.live 的结果里日期落在本周（周一～周日）的会，按日期排（#2017 组合视图、团队负载共用）。"""
+    mon = today - timedelta(days=today.weekday())
+    sun = mon + timedelta(days=6)
+    return sorted((m for m in live if (d := _d(m["date"] or "")) is not None and mon <= d <= sun),
+                  key=lambda m: m["date"])
+
+
 def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
     """本人所在的未删除项目里，预计日落在本周（周一～周日）的会议节点，按日期排。"""
     from . import practice
@@ -281,12 +289,9 @@ def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
     with bulk.scope(db, [p.id for p in projects]):       # #1422：各项目的计划所需各表一次取齐，免 N+1
         lives = [(p, client_meetings.live(db, p, today)) for p in projects]
     for p, ms in lives:
-        for m in ms:     # issue 1363：跳过、已合并的不列，改过的日期为准，加的会列入
-            d = _d(m["date"] or "")
-            if d is None or not mon <= d <= sun:
-                continue
+        for m in in_week(ms, today):     # issue 1363：跳过、已合并的不列，改过的日期为准，加的会列入
             items.append({"project_code": p.code, "strict": p.tier == "strict", "name": m["name"], "stage": m["stage"],
-                          "date": d.isoformat(), "status": m["status"], "slip_days": m["slip_days"],
+                          "date": m["date"], "status": m["status"], "slip_days": m["slip_days"],
                           "link": f"/project/{p.code}/{meeting_page(m['name'], m['stage'])}"})
     items.sort(key=lambda x: (x["date"], x["project_code"]))
     return {"from": mon.isoformat(), "to": sun.isoformat(), "items": items}

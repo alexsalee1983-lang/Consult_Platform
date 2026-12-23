@@ -16,10 +16,13 @@
 """
 from __future__ import annotations
 
+import csv
 import dataclasses
 import hashlib
 import re
 import secrets
+import unicodedata
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -30,7 +33,7 @@ from ..agents import call
 from ..core import audit
 from ..models import KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
-from . import autopublish, candidate, parse, sources
+from . import autopublish, candidate, doc_code, parse, sources
 from . import review as rv
 
 AGENT = "kb-reviewer"
@@ -52,6 +55,7 @@ OUTPUT_RULES = """
 本次不是条目审核：下载清单缺了下面这份官方原件的部分元数据，请**只根据给出的原件正文**读出，**只输出一个 JSON 对象**：
 {"code": "文号或标准号，照原文逐字抄写；原文没有就留空", "publisher": "发布机关，照原文抄写；没有留空",
  "effective": "施行日期 YYYY-MM-DD；原文没写具体日期留空", "status": "current | repealed | unknown",
+ "version": "法律原文不载主席令号时，照原文抄写通过（修正）日期那一句，如“2016年11月7日第十二届全国人民代表大会常务委员会第二十四次会议通过”；其他留空",
  "readable": true, "sure": true, "note": "一句话说明"}
 status：原文写明废止、失效或被替代写 repealed；看不出写 unknown；正常写 current。readable：正文是否清楚可读
 （文字识别件乱码、缺字严重写 false）。原文里找不到的一律留空，不要凭记忆补，平台会逐字核对；拿不准 sure 写 false。"""
@@ -104,6 +108,8 @@ def prior(db: Session, d: sources.Doc) -> sources.Doc:
             d = dataclasses.replace(d, code=str(filled["code"]))
         if filled.get("publisher") and not d.publisher.strip():
             d = dataclasses.replace(d, publisher=str(filled["publisher"]))
+        if filled.get("version") and "通过" not in d.version:
+            d = dataclasses.replace(d, version=str(filled["version"]))
         if filled.get("effective") and (d.effective is None or d.effective > date.today()):
             d = dataclasses.replace(d, effective=date.fromisoformat(filled["effective"]))
         return d
@@ -116,8 +122,19 @@ _DIGITS = "〇一二三四五六七八九"
 _BRACKETS = str.maketrans("〔［[（【〕］]）】", "(((((）））））".replace("）", ")"))
 
 
+_DASHES = re.compile(r"[‐-―−﹘﹣－]")
+_CN_NO = re.compile(r"第([〇零一二三四五六七八九十百千]+)号")
+
+
+def _unify(s: str) -> str:
+    """#2059：全角字母数字、全角斜杠括号（NFKC）、各种横线、“第九十一号”与“第91号”视同一样，统一括号；空白保留。"""
+    s = _DASHES.sub("-", unicodedata.normalize("NFKC", s))
+    s = _CN_NO.sub(lambda m: f"第{n}号" if (n := sources.cn_int(m.group(1))) else m.group(0), s)
+    return s.translate(_BRACKETS)
+
+
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", "", s).translate(_BRACKETS)
+    return re.sub(r"\s+", "", _unify(s))
 
 
 def _cn(n: int) -> str:
@@ -145,18 +162,41 @@ def plausible_code(value: str) -> bool:
 
 
 def in_text(value: str, text: str) -> bool:
-    """去空白、统一括号后逐字出现在原文里，且两头不与原文的数字或字母连着（“-201”不算命中“-2019”）。"""
-    v, t = _norm(value), _norm(text)
+    """统一写法后逐字出现在原文里（中间空白、换行不计，数字与数字之间的除外），且两头不与原文的数字或字母连着（“-201”不算命中“-2019”）；
+    原文里隔着空白或换行的不算连着（#2059：PDF 封面“GB/T 22239-2019”下一行是“1 范围”）。"""
+    v = _norm(value)
     if not v:
         return False
-    i = t.find(v)
-    while i >= 0:
-        before, after = t[i - 1:i], t[i + len(v):i + len(v) + 1]
-        if not (before.isascii() and before.isalnum() and v[0].isascii() and v[0].isalnum()) and not (
-                after.isascii() and after.isalnum() and v[-1].isascii() and v[-1].isalnum()):
-            return True
-        i = t.find(v, i + 1)
-    return False
+    # 空白只许出现在非“数字连数字”处（“1 2”不算命中“12”）
+    pat = "".join(re.escape(c) + ("" if c.isdigit() and n.isdigit() else r"\s*") for c, n in zip(v, v[1:]))
+    pat += re.escape(v[-1])
+    if v[0].isascii() and v[0].isalnum():
+        pat = r"(?<![A-Za-z0-9])" + pat
+    if v[-1].isascii() and v[-1].isalnum():
+        pat += r"(?![A-Za-z0-9])"
+    return re.search(pat, _unify(text)) is not None
+
+
+CODE_CHECKS = {"empty": "Agent 没读出文号", "shape": "文号形态不对", "not_in_text": "文号原文里逐字找不到",
+               "ok": "文号已核过", "law_version": "法律以通过日期代替文号",
+               "program": "Agent 没读出、程序规则抽到并核过"}
+
+
+def code_check(value: str, text: str) -> str:
+    """文号卡在哪（#2065 第 3 条）：empty Agent 没读出 / shape 形态不对 / not_in_text 原文里找不到 / ok。只记类别。"""
+    if not value.strip():
+        return "empty"
+    if not plausible_code(value):
+        return "shape"
+    return "ok" if in_text(value, text) else "not_in_text"
+
+
+def law_version(d: sources.Doc, reply: dict, text: str) -> str:
+    """法律原件不载主席令号（#1288 口径）：Agent 抄出的含“通过”的版本句在原文里定位得到，就用它作版本标识。"""
+    from .prereview import is_law
+
+    ver = str(reply.get("version") or "").strip()[:64]
+    return ver if is_law(d.title) and "通过" in ver and in_text(ver, text) else ""
 
 
 def date_in_text(x: date, text: str) -> bool:
@@ -202,8 +242,26 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
         stuck.append("agent")
     code = str(reply.get("code") or "").strip()[:100]
     if "code" in failed:
-        if plausible_code(code) and in_text(code, text):
-            filled["code"] = code
+        # #2059：Agent 抄了文号却对不上（编的、抄错的）照旧转人工；只有 Agent 留空时才按采集清单同一程序规则
+        # （doc_code，#1749）从标题、文件名、正文开头抽一次，再取法律版本兜底（Agent 抄的通过日期句 #2065，
+        # 或程序从原文取“通过 / 修正”日期，#1288 同口径）
+        from .prereview import is_law
+
+        if code:
+            if code_check(code, text) == "ok":
+                filled["code"] = code
+            else:
+                stuck.append("code")
+        elif code_check(cand := doc_code.extract_code(d.title, text, d.file), text) == "ok":
+            filled["code"] = cand
+        elif str(reply.get("version") or "").strip():
+            # Agent 给了版本句：照 #2065 口径核，对不上照旧转人工
+            if ver := law_version(d, reply, text):
+                filled["version"] = ver
+            else:
+                stuck.append("code")
+        elif is_law(d.title) and (ver := doc_code.law_version(text)):
+            filled["version"] = ver
         else:
             stuck.append("code")
     publisher = str(reply.get("publisher") or "").strip()[:100]
@@ -222,6 +280,7 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
     if "ocr_confidence" in failed and reply.get("readable") is not True:
         stuck.append("ocr_confidence")
     out = dataclasses.replace(d, code=filled.get("code", d.code), publisher=filled.get("publisher", d.publisher),
+                              version=filled.get("version", d.version),
                               effective=date.fromisoformat(filled["effective"]) if "effective" in filled else d.effective)
     return out, filled, stuck
 
@@ -257,6 +316,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     done: list[str] = []
     filled: dict[str, str] = {}
     model = ""
+    checked = ""
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
     elif not fillable(d, failed):
@@ -270,6 +330,10 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         else:
             done.append("已读原件正文")
             d2, filled, stuck = check(d, failed, reply, text)
+            if "code" in failed:
+                acode = str(reply.get("code") or "")[:100]
+                checked = ("law_version" if "version" in filled else "program" if "code" in filled and not acode.strip()
+                           else code_check(acode, text))
             from ..project.quality import qualification_hits
 
             if any(qualification_hits(v.body) for _, v in targets):
@@ -288,7 +352,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     if filled:
         done.append("补全并在原文定位：" + "、".join(filled))
     findings = {"source_fill": {"filled": filled, "stuck": stuck, "done": done, "rules": failed,
-                                "sha256": d.sha256, "model": model}}
+                                "sha256": d.sha256, "model": model, "code_check": checked}}
     if stuck:
         comment = ("知识审核 Agent 补全依据原文元数据：" + ("；".join(done) or "未完成") + "；卡在："
                    + "、".join(STUCK[k] for k in stuck) + "，转人工审核")
@@ -355,10 +419,11 @@ def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
 
 # ---- SRC 积压回扫（issue 2027）：不重跑清单入库，按清单找在审、没有补全记录的版本排 kb.source_fill ----
 
-SKIP_REASONS = {"missing": "原件文件不存在", "parse": "原件解析失败", "no_review": "没有在审版本",
+SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原网址）", "missing": "原件文件不存在", "parse": "原件解析失败", "no_review": "没有在审版本",
                 "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全）",
                 "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
-                "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”"}
+                "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
+                "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出"}
 
 
 @dataclasses.dataclass
@@ -366,9 +431,18 @@ class Backfill:
     queue: list[tuple[sources.Doc, Path, list[str], int]] = dataclasses.field(default_factory=list)
     done: int = 0                                  # 已有补全记录的在审版本条数
     reasons: dict[str, int] = dataclasses.field(default_factory=dict)   # 不交 Agent 的份数，按原因
+    left: dict[str, int] = dataclasses.field(default_factory=dict)      # 库内回扫（#2059）：不交 Agent 的在审条数，按原因
 
-    def skip(self, key: str) -> None:
-        self.reasons[key] = self.reasons.get(key, 0) + 1
+    def skip(self, key: str, n: int = 1) -> None:
+        self.reasons[key] = self.reasons.get(key, 0) + n
+
+    def merge(self, other: Backfill) -> None:
+        self.queue += other.queue
+        self.done += other.done
+        for k, n in other.reasons.items():
+            self.skip(k, n)
+        for k, n in other.left.items():
+            self.left[k] = self.left.get(k, 0) + n
 
 
 def _reason(d: sources.Doc, failed: list[str]) -> str:
@@ -380,55 +454,250 @@ def _reason(d: sources.Doc, failed: list[str]) -> str:
     return "status"
 
 
-def src_backlog(db: Session, manifest: Path, src_dir: Path) -> Backfill:
-    """只读：清单里每份原件按 kb-source-publish 同一口径（prior 回填 → 切条 → sources.verify）核一遍，
-    在审版本里有没有 agent_fill 记录的、核验没过的规则全在 FILLABLE（且清单写现行）的才进 queue。"""
+def _stale_code(findings: dict | None) -> bool:
+    """#2065 之前的文号卡点记录：没记 code_check，分不清是切条还是 Agent 检索问题，retry_code 时可重排一次。"""
+    sf = (findings or {}).get("source_fill") or {}
+    return "code" in (sf.get("stuck") or []) and "code_check" not in sf
+
+
+def _has_fill(db: Session, version_id: int, retry_code: bool) -> bool:
+    rows = list(db.scalars(select(KbReview.findings).where(KbReview.version_id == version_id,
+                                                           KbReview.review_role == ROLE)))
+    return any(not (retry_code and _stale_code(f)) for f in rows)
+
+
+def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool = False) -> None:
+    """一份原件按 kb-source-publish 同一口径（prior 回填 → 切条 → sources.verify）核一遍，进 queue 或记不适用原因。"""
+    if not f.is_file():
+        out.skip("missing")
+        return
+    data = f.read_bytes()
+    d = prior(db, d)
+    try:
+        entries, rejected, _ = sources.split_doc(d, data)
+    except parse.ParseError:
+        out.skip("parse")
+        return
+    pending = 0
+    filled = 0
+    for e in entries:
+        item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
+        v = None if item is None else db.scalar(select(KbVersion).where(KbVersion.item_id == item.id)
+                                                .order_by(KbVersion.version.desc()).limit(1))
+        if v is None or v.status != "in_review":
+            continue
+        has = _has_fill(db, v.id, retry_code)
+        filled, pending = filled + has, pending + (not has)
+    out.done += filled
+    if not pending:
+        out.skip("done" if filled else "no_review")
+        return
+    failed = sources.verify(d, data, entries, rejected)
+    if fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256):
+        out.queue.append((d, f, failed, pending))
+    else:
+        out.skip(_reason(d, failed))
+
+
+def src_backlog(db: Session, manifest: Path, src_dir: Path, retry_code: bool = False) -> Backfill:
+    """只读：清单里每份原件按 kb-source-publish 同一口径核一遍（_judge），
+    在审版本里有没有 agent_fill 记录的、核验没过的规则全在 FILLABLE（且清单写现行）的才进 queue。
+    retry_code：只有旧文号卡点记录（_stale_code）的版本也算没补过。"""
     out = Backfill()
     docs, _ = sources.read_manifest(manifest.read_bytes())
     for d in docs:
-        f = src_dir / d.file
-        if not f.is_file():
-            out.skip("missing")
-            continue
-        data = f.read_bytes()
-        d = prior(db, d)
-        try:
-            entries, rejected, _ = sources.split_doc(d, data)
-        except parse.ParseError:
-            out.skip("parse")
-            continue
-        pending = 0
-        filled = 0
-        for e in entries:
-            item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
-            v = None if item is None else db.scalar(select(KbVersion).where(KbVersion.item_id == item.id)
-                                                    .order_by(KbVersion.version.desc()).limit(1))
-            if v is None or v.status != "in_review":
-                continue
-            has = db.scalar(select(KbReview.id).where(KbReview.version_id == v.id, KbReview.review_role == ROLE)
-                            .limit(1)) is not None
-            filled, pending = filled + has, pending + (not has)
-        out.done += filled
-        if not pending:
-            out.skip("done" if filled else "no_review")
-            continue
-        failed = sources.verify(d, data, entries, rejected)
-        if fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256):
-            out.queue.append((d, f, failed, pending))
-        else:
-            out.skip(_reason(d, failed))
+        _judge(db, out, d, src_dir / d.file, retry_code)
     return out
 
 
-def src_backfill(db: Session, manifest: Path, src_dir: Path, operator: str, limit: int | None = None,
-                 dry_run: bool = False) -> Backfill:
-    """每份原件排一个 kb.source_fill；暂停期间照排，补全通过也转人工（run 里写明）。"""
-    r = src_backlog(db, manifest, src_dir)
+_URL = re.compile(r"https?://\S+")
+
+
+Cand = tuple[sources.Doc, list[Path]]
+
+
+def _manifests(root: Path) -> tuple[dict[str, list[Cand]], dict[str, list[Cand]]]:
+    """下载目录下所有清单（*.csv，读不成清单的跳过）里的原件，按名称（前 200 字，与 ref_document 同口径）和原网址索引。
+    原件路径先看清单同目录，再看下载目录下同名文件（清单与原件常分放两处，#2027 回报）。"""
+    files: dict[str, list[Path]] = defaultdict(list)
+    manifests: list[Path] = []
+    for f in sorted(root.rglob("*")):
+        if f.is_file():
+            (manifests if f.suffix.lower() == ".csv" else files[f.name]).append(f)
+    by_title: dict[str, list[Cand]] = defaultdict(list)
+    by_url: dict[str, list[Cand]] = defaultdict(list)
+    for m in manifests:
+        try:
+            docs, _ = sources.read_manifest(m.read_bytes())
+        except (UnicodeDecodeError, ValueError, KeyError, csv.Error):
+            continue
+        for d in docs:
+            near = m.parent / d.file
+            c = (d, [near] if near.is_file() else files.get(Path(d.file).name, []))
+            by_title[d.title[:200]].append(c)
+            if d.url:
+                by_url[d.url].append(c)
+    return by_title, by_url
+
+
+def _pick(cands: list[Cand]) -> tuple[sources.Doc, Path]:
+    """同一份原件出现在几份清单、几处目录：优先原件 sha256 与清单一致的，其次原件在的。"""
+    best: tuple[int, sources.Doc, Path] | None = None
+    for d, paths in cands:
+        for f in paths:
+            rank = 0 if d.sha256 and hashlib.sha256(f.read_bytes()).hexdigest() == d.sha256 else 1
+            if best is None or rank < best[0]:
+                best = (rank, d, f)
+            if rank == 0:
+                return d, f
+    if best is not None:
+        return best[1], best[2]
+    d = cands[0][0]
+    return d, Path(d.file)                         # 哪都找不到：交 _judge 记“原件文件不存在”
+
+
+def src_backlog_db(db: Session, root: Path, retry_code: bool = False) -> Backfill:
+    """#2059：不依赖指定清单，从库里出发——在审、没有 agent_fill 记录的 SRC 版本按依据文件名（ref_document）归份，
+    到下载目录下所有清单里按名称、再按来源说明里的原网址找原件，再按 _judge 同一口径核。
+    找不到清单的记“清单里找不到这份原件”，left 按原因记条数，便于判断积压卡在哪。"""
+    out = Backfill()
+    filled_ids = {vid for vid, f in db.execute(select(KbReview.version_id, KbReview.findings)
+                                               .where(KbReview.review_role == ROLE))
+                  if not (retry_code and _stale_code(f))}
+    groups: dict[str, list[KbVersion]] = defaultdict(list)
+    for v in db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
+                        .where(KbVersion.status == "in_review", KbItem.doc_type == "SRC").order_by(KbVersion.id)):
+        if v.id not in filled_ids:
+            groups[v.ref_document].append(v)
+    by_title, by_url = _manifests(root)
+    urls = {t: {m.group(0) for v in vs if (m := _URL.search(v.source_detail or ""))} for t, vs in groups.items()}
+    owners: dict[str, int] = defaultdict(int)
+    for us in urls.values():
+        for u in us:
+            owners[u] += 1
+    for title, vs in groups.items():
+        cands = by_title.get(title[:200]) or []
+        if not cands and len(urls[title]) == 1:
+            # 按原网址找只在一对一时用：库里只有这一份用这个网址、清单里这个网址也只对应一个名称
+            u = next(iter(urls[title]))
+            hit = by_url.get(u, [])
+            if owners[u] == 1 and len({d.title for d, _ in hit}) == 1:
+                cands = hit
+        if not cands:
+            out.skip("no_manifest")
+            out.left["no_manifest"] = out.left.get("no_manifest", 0) + len(vs)
+            continue
+        d, f = _pick(cands)
+        if d.title[:200] != title:                 # 按原网址找到、清单名称改过：按库里的名称切，key 才对得上
+            d = dataclasses.replace(d, title=title)
+        before = dict(out.reasons)
+        _judge(db, out, d, f, retry_code)
+        for k, n in out.reasons.items():
+            if n != before.get(k, 0):
+                out.left[k] = out.left.get(k, 0) + len(vs)
+    return out
+
+
+def ingest_backlog(db: Session, root: Path, retry_code: bool = False) -> Backfill:
+    """#2065：入库流水线（kb-ingest-run）的清单 CSV 只写在临时目录，下载目录里没有。按 KB_INGEST_DIR 下每个回传批次
+    （manifest.json + 原件）用 gap_pool.publish_manifest 同一口径重建清单（不再跑采集初筛：被初筛丢掉的没有在审版本，
+    自然计入“没有在审版本”），再走 src_backlog；原件就留在批次目录里，白名单、sha256 照样核。"""
+    import tempfile
+
+    from . import gap_pool
+    from .acquisition import RETURN_MANIFEST
+
+    out = Backfill()
+    for bd in sorted(p for p in root.iterdir() if p.is_dir() and (p / RETURN_MANIFEST).is_file()):
+        try:
+            text, unmatched = gap_pool.publish_manifest(db, bd, screen=False)
+        except (ValueError, KeyError, TypeError, OSError):
+            out.skip("batch")
+            continue
+        if unmatched:
+            out.skip("unregistered", len(unmatched))
+        with tempfile.TemporaryDirectory() as tmp:
+            m = Path(tmp) / "manifest.csv"
+            m.write_text(text, encoding="utf-8")
+            out.merge(src_backlog(db, m, bd, retry_code))
+    return out
+
+
+def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: bool) -> Backfill:
     if limit is not None:
         r.queue = r.queue[:max(limit, 0)]
     if not dry_run:
         for d, f, failed, _ in r.queue:
             enqueue(db, operator, d, f, failed)
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
-                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons)
+                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left)
     return r
+
+
+def src_backfill(db: Session, manifest: Path | None, src_dir: Path, operator: str, limit: int | None = None,
+                 dry_run: bool = False, retry_code: bool = False) -> Backfill:
+    """每份原件排一个 kb.source_fill；暂停期间照排，补全通过也转人工（run 里写明）。
+    manifest 为 None 时按库内在审 SRC 回扫（src_backlog_db，#2059），src_dir 是下载目录根。"""
+    r = (src_backlog(db, manifest, src_dir, retry_code) if manifest is not None
+         else src_backlog_db(db, src_dir, retry_code))
+    return _queue(db, r, operator, limit, dry_run)
+
+
+def ingest_backfill(db: Session, root: Path, operator: str, limit: int | None = None, dry_run: bool = False,
+                    retry_code: bool = False) -> Backfill:
+    return _queue(db, ingest_backlog(db, root, retry_code), operator, limit, dry_run)
+
+
+# ---- 在审 SRC 按入库路径计数（#2065 第 1 条）：只读，只出计数 ----
+
+ORIGINS = {"filled": "已有补全记录",
+           "ingest": "入库流水线（KB_INGEST_USER 入库或 G- 批次；清单只在临时目录，用 --ingest 回扫）",
+           "upload": "上传起草（U 批次）",
+           "manifest": "下载清单入库（kb-source-publish / kb-source-split + kb-import）",
+           "renamed": "条目编号与依据文件名对不上（清单改过标题，按现清单匹配不上）",
+           "other": "不是依据原文切条编号（条目文件直接导入）"}
+
+
+def stuck_label(k: str) -> str:
+    if k.startswith("code:"):
+        return f"{STUCK['code']}（{CODE_CHECKS.get(k[5:], k[5:])}）"
+    return STUCK.get(k, k)
+
+
+def origins(db: Session) -> dict:
+    """在审 SRC 版本按入库路径计数；"stuck" 是已有补全记录的卡点分布（code 再按 code_check 细分）。
+    批次号 batch_key：流水线发布的记 G-，其余 CLI 入库都是投毒防护的 M-<日期>-<操作人>，所以流水线转人工的靠操作人认。"""
+    from ..core.config import get_settings
+    from .ingest_run import PREFIX
+
+    ingest_user = get_settings().kb_ingest_user
+    fills: dict[int, dict] = {}
+    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
+                             .order_by(KbReview.id)):
+        fills[vid] = f or {}                                  # 同一版本取最后一条
+    out: dict = {k: 0 for k in ORIGINS}
+    stuck: dict[str, int] = {}
+    rows = db.execute(select(KbVersion.id, KbVersion.batch_key, KbVersion.created_by, KbVersion.ref_document,
+                             KbItem.import_key)
+                      .join(KbItem, KbItem.id == KbVersion.item_id)
+                      .where(KbVersion.status == "in_review", KbItem.doc_type == "SRC"))
+    for vid, batch, by, ref, key in rows:
+        batch, key = batch or "", key or ""
+        if vid in fills:
+            out["filled"] += 1
+            sf = fills[vid].get("source_fill") or {}
+            for k in sf.get("stuck") or []:
+                k = f"code:{sf.get('code_check') or '未细分'}" if k == "code" else k
+                stuck[k] = stuck.get(k, 0) + 1
+        elif batch.startswith(PREFIX) or (ingest_user and by == ingest_user):
+            out["ingest"] += 1
+        elif re.fullmatch(r"U\d+", batch):
+            out["upload"] += 1
+        elif not key.startswith("src-"):
+            out["other"] += 1
+        elif not key.startswith(sources.src_key(ref or "", "x")[:-1]):
+            out["renamed"] += 1
+        else:
+            out["manifest"] += 1
+    out["stuck"] = stuck
+    return out

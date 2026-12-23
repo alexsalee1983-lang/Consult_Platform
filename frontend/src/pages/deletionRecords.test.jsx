@@ -72,7 +72,7 @@ test("保留期已到期：负责人看到“→ 去确认删除”，顾问看�
   stub.members = vi.fn(async () => []);
   const c = await render(<Retention p={{ ...P, retention_state: "due" }} />);
   const a = [...c.querySelectorAll("a")].find((x) => x.textContent === "→ 去确认删除");
-  expect(a.getAttribute("href")).toBe("/projects?tab=deletions");
+  expect(a.getAttribute("href")).toBe("/deletions");
   act(() => root.unmount()); el.remove();
   roles = ["consultant"];
   const c2 = await render(<Retention p={{ ...P, retention_state: "due" }} />);

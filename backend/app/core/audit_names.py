@@ -94,6 +94,7 @@ NAMES: dict[str, str] = {
     "deliverable.review_tier_raise": "审阅分级升级", "deliverable.review_bulk_pass": "审级批量通过", "deliverable.review_pass": "审级逐条通过", "deliverable.finalize": "定稿（按审阅级）",
     "disposal.confirm": "确认数据处置", "disposal.export": "导出数据处置确认书",
     "eval_gate.run": "运行回归评测", "eval_gate.verdict": "回归评测结论",
+    "eval_gate.case": "回归评测逐题进度", "eval_gate.resumed": "回归评测续跑",
     "evidence.injection": "证据注入检测",
     "f4.extraction.answer": "萃取题作答", "f4.extraction.run": "运行经验萃取", "f4.extraction.skip": "跳过萃取题",
     "f4.extraction_week": "经验萃取周汇总", "f4.revision_mining": "改稿挖掘",
@@ -193,7 +194,7 @@ NAMES: dict[str, str] = {
     "project.contract_card.save": "保存合同卡", "project.contract_card.upload": "上传合同", "project.contract_minutes": "合同会议纪要",
     "project.create": "立项", "project.practice_reset": "练习项目重置", "project.field_edit": "编辑项目字段", "project.key_person": "维护客户关键人", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
     "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录", "project.deletion.certificate": "导出删除确认书",
-    "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除",
+    "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除", "project.deletion.signed": "登记客户签收",
     "project.client_request": "登记客户要求", "project.client_request.done": "落实客户要求",   # #1237 G2
     "project.tier_change": "改为严格保护", "project.access_summary": "导出访问记录摘要",
     "project.document": "项目资料", "project.document.local_only": "资料仅存本地", "project.early_start.approve": "批准提前开工",

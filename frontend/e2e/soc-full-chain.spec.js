@@ -312,7 +312,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const p2 = await browser.newPage();
         try {
           await login(p2, LEAD2, expect);
-          await p2.goto("/projects?tab=deletions");
+          await p2.goto("/deletions");   // issue 2071：资料删除单独一页
           await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
           const card = p2.getByRole("region", { name: /^删除申请 / }).filter({ hasText: CODE }).first();
           await card.getByRole("button", { name: "查看", exact: true }).click();

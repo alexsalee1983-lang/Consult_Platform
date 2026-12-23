@@ -72,7 +72,7 @@ test("要点回跳来源场次", () => {
 
 // ---- issue 1595（A238）：现场调研页骨架与路由（总成 5.13.3、5.15；演示 v10 p59-onsite） ----
 test("现场调研三个页签 总览 · 场次 · 回收与汇总（issue 1505），默认场次", () => {
-  assert.deepEqual(ONSITE_TABS.map((t) => t[1]), ["总览", "场次", "回收与汇总"]);
+  assert.deepEqual(ONSITE_TABS.map((t) => t[1]), ["总览", "场次", "回收"]);
   assert.deepEqual(ONSITE_TABS.map((t) => t[0]), ["ov", "sess", "collect"]);
 });
 
@@ -117,7 +117,7 @@ test("A237（总成 5.13）：演示旧锚点 p59-schedule / collect / tech / as
   assert.equal(legacyOnsite("BANK-A", "p59-collect", ""), "/project/BANK-A/n2-run?tab=collect");
   assert.equal(legacyOnsite("BANK-A", "p59-tech", ""), "/project/BANK-A/n2-run?tab=sess&kind=tech");
   assert.equal(legacyOnsite("BANK-A", "p59-assistant", ""), "/project/BANK-A/n2-run?tab=sess&view=fill");
-  assert.deepEqual([...LEGACY_SEGS].sort(), ["n2-back", "n2-verify", "p0-contract", "p0-kb", "p0-team", "p59-assistant", "p59-collect", "p59-onsite", "p59-schedule", "p59-tech"]);
+  assert.deepEqual([...LEGACY_SEGS].sort(), ["n2-back", "n2-verify", "n3-facts", "n3-slides", "n4-slides", "p0-contract", "p0-kb", "p0-team", "p59-assistant", "p59-collect", "p59-onsite", "p59-schedule", "p59-tech"]);
 });
 
 // issue 1858（总成 F.12）：跳转表补齐 p59-onsite（无页签）与场次“会后”段；命中记一次埋点；表外旧地址落 404

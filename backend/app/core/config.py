@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     llm_max_concurrency: int = 0                  # 四期 A31⑪：同时在途的模型调用上限（0 = 不限），满了按 对话>交付链>知识后台 排队
     llm_queue_alert: int = 20                     # 六期 #922：网关排队数达到这个数，给系统管理员出“网关排队超过阈值”卡
     llm_queue_alert_seconds: int = 120            # 六期 #922：最久的排队调用等了这么多秒，也出卡
+    api_p95_alert_ms: int = 1000                  # #2043：运行状况“接口 p95 · 近 24 小时”告警线（毫秒），超过的小时标红
     llm_max_continuations: int = 3                # 输出被截断（finish_reason=length）时最多续写几次，仍不完整按失败处理
     llm_health_ttl_seconds: int = 30              # 模型可用性检查结果缓存时间
     # 自动假名化：把项目卡中登记的客户名、人名、系统名替换成占位符再发给模型，回复里再换回来。

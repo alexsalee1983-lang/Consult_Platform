@@ -176,7 +176,7 @@ export default function DirectionBar({ code, onChanged }) {
       )}
       {s.pending > 0 && (
         <div className="sub mt8">
-          未定方向 {s.pending} 个已自动列入 <Link to={`${base(code)}/n4-slides`}>方案评审材料 · 待您决定的取舍点</Link>
+          未定方向 {s.pending} 个已自动列入 <Link to={`${base(code)}/n4-plan?part=slides`}>方案评审材料 · 待您决定的取舍点</Link>
         </div>
       )}
       {notice && <div className="sub mt8" role="status">{notice}</div>}

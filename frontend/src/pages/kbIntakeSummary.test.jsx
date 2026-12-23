@@ -34,7 +34,7 @@ test("intakeSummary 按状态计数：已发布 / 处理中 / 退回（解析失
   expect(intakeSummary([])).toEqual({ total: 0, published: 0, busy: 0, rejected: 0 });
 });
 
-test("进展汇总环只算我投的，中心是总份数；没投料不画环", async () => {
+test("进展汇总环只算我投的，中心是总份数", async () => {
   Object.assign(stub, { kbUploads: () => Promise.resolve(UPS), kbWanted: () => Promise.resolve([]) });
   el = document.body.appendChild(document.createElement("div"));
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={["/kb/intake"]}><KbIntake /></MemoryRouter>); });
@@ -45,9 +45,9 @@ test("进展汇总环只算我投的，中心是总份数；没投料不画环",
   expect(sec.textContent).toContain("退回 2");
 });
 
-test("没有投料时不出进展汇总", async () => {
+test("没有投料时进展汇总环仍在（v10 有图），中心 0", async () => {
   Object.assign(stub, { kbUploads: () => Promise.resolve([]), kbWanted: () => Promise.resolve([]) });
   el = document.body.appendChild(document.createElement("div"));
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={["/kb/intake"]}><KbIntake /></MemoryRouter>); });
-  expect(el.querySelector('[aria-label="进展汇总"]')).toBeNull();
+  expect(el.querySelector('[aria-label="进展汇总"] svg[role="img"] text').textContent).toBe("0");
 });

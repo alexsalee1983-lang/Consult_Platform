@@ -108,11 +108,13 @@ def candidates(db: Session, v: KbVersion) -> list[dict]:
     """平台检索已发布的依据原文、解读（SRC / REF）作为候选；检索出错按没有候选处理。"""
     from . import search
 
-    query = " ".join(x for x in (v.ref_document, v.title, v.summary) if x and x.strip())[:300]
-    if not query.strip():
+    query = " ".join(x for x in (v.title, v.summary) if x and x.strip())[:300]
+    ref = (v.ref_document or "").strip()
+    if not (query.strip() or ref):
         return []
-    try:
-        hits = search.basis(db, _searcher(), query, limit=MAX_CANDIDATES * 2)["items"]
+    try:   # 条目写了所解读的文件：该文件加权并优先取它的条款（库里别的文件同名条款多时不被挤出候选）
+        hits = search.basis(db, _searcher(), query or ref, ref_document=ref, boost_refs=(ref,) if ref else (),
+                            limit=MAX_CANDIDATES * 2)["items"]
     except (search.SearchError, gateway.GatewayError):
         return []
     out: list[dict] = []

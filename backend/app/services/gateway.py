@@ -134,6 +134,15 @@ def _url(path: str) -> str:
     return get_settings().llm_base_url.rstrip("/") + path
 
 
+def _endpoint(entry: model_catalog.ModelEntry | None) -> tuple[str | None, dict | None]:
+    """目录里自带接口地址 / 密钥的模型（另一家模型平台）发到自己的地址；其余 (None, None) 照旧。"""
+    if entry is None or not (entry.base_url or entry.api_key_env):
+        return None, None
+    url = (entry.base_url.rstrip("/") + "/chat/completions") if entry.base_url else None
+    key = entry.api_key()
+    return url, (_headers() if key is None else ({"Authorization": f"Bearer {key}"} if key else {}))
+
+
 _model_down: dict[str, float] = {}   # 目录里最近调用失败的模型 → 失败时刻；LLM_HEALTH_TTL_SECONDS 内排到最后再试
 ROLES = ("generate", "review", "arbitrate")
 
@@ -166,8 +175,9 @@ def _send_planned(client: httpx.Client, p: _Prepared, plan: model_catalog.Plan |
     total, last = 0, None
     for i, entry in enumerate(_ordered(plan.models)):
         p.model = p.payload["model"] = entry.id
+        url, headers = _endpoint(entry)
         try:
-            resp, attempts = _send(client, p.payload, stream=stream)
+            resp, attempts = _send(client, p.payload, stream=stream, url=url, headers=headers)
         except GatewayError as e:
             total, last = total + e.attempts, e
             _model_down[entry.id] = time.monotonic()
@@ -474,7 +484,8 @@ def complete(message: str, *, tier: str, project_code: str, level: str = "standa
             if rounds == 0:      # 首轮按模型目录选型，失败换备选（G2）；续写沿用选中的模型
                 resp, n, entry, fallbacks = _planned_guarded(client, p, plan, False, role)
             else:
-                resp, n = _send(client, payload, stream=False)
+                url, headers = _endpoint(entry)
+                resp, n = _send(client, payload, stream=False, url=url, headers=headers)
             attempts += n
             try:
                 data = resp.json()
@@ -553,7 +564,8 @@ def stream(message: str, *, tier: str, project_code: str, level: str = "standard
                 model, first = p.model, False
                 _note_generation("generate", entry.id if entry else model, entry.family if entry else "")  # 本轮工具写章节时用
             else:
-                resp, attempts = _send(client, p.payload, stream=True)
+                url, headers = _endpoint(entry)
+                resp, attempts = _send(client, p.payload, stream=True, url=url, headers=headers)
             raw: list[str] = []                  # 本轮模型原样输出（假名化状态），交回模型时用
             pending: dict[int, dict] = {}        # 流式下发的工具调用，按 index 拼接
             markup = _MarkupFilter() if use_tools else None

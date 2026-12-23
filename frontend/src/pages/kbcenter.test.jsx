@@ -34,11 +34,11 @@ const STATS = { published: 3, in_review: 0, drafts: 0, review_due: 0, review_due
 const META = { industries: ["银行"], stages: ["通用"], doc_types: {}, products: {} };
 const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 
-test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口、库存统计页签", async () => {
+test("顾问看知识健康：总览 + 月度计划（issue 2073 按 v10 只读放开），没有覆盖与缺口、库存统计页签", async () => {
   const due = vi.fn(() => Promise.resolve([]));
   Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: due });
   const c = await render(<KbHealth />, "/kb/health?tab=cover");
-  expect(texts(c, "[role=tab]")).toEqual([]);
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);
   expect(due).not.toHaveBeenCalled();
   expect(c.textContent).not.toContain("贡献统计");
 });
@@ -46,7 +46,7 @@ test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口�
 test("A141：知识专家看知识健康只剩健康总览（A191 加回月度计划页签）；旧库存统计、使用与反馈页签跳到知识全景", async () => {
   roles = ["knowledge_expert"];
   const c = await render(<KbHealth />, "/kb/health");
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"])   // A191：月度计划页签接回;
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"])   // A191：月度计划页签接回;
   expect(c.textContent).not.toContain("贡献统计");
 });
 
@@ -74,25 +74,26 @@ test("A95/A139 侧栏按总成 2.1 角色表：审批队列、专家工作台不
   // 顾问：我的任务、我的项目、知识全景、健康总览（只读，六期 A170）、投料箱；不见缺口与补齐、系统块（A139 取消“运行与审计”中转）
   let ls = await links(["consultant"]);
   expect(gone(ls)).toBe(true);
-  expect(has(ls, "我的任务", "/my-tasks") && has(ls, "我的项目", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
+  expect(has(ls, "我的任务", "/my-tasks") && has(ls, "项目列表", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
   expect(has(ls, "知识全景", "/kb/panorama") && has(ls, "健康总览", "/kb/health")).toBe(true);
   expect(has(ls, "缺口与补齐", "/kb/gaps") || ls.some(([t]) => t.includes("运行与审计"))).toBe(false);
-  // 项目负责人：健康总览、缺口与补齐、指标看板、质量事件；项目总览不再进左栏（A139，A140 做成页内页签）
+  // 项目负责人：健康总览、缺口与补齐、指标看板、质量事件；issue 2071（60-v10）起项目总览、资料删除回到左栏
   ls = await links(["consultant", "project_lead"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
   expect(has(ls, "指标看板", "/indicators") && has(ls, "质量事件", "/quality-incidents")).toBe(true);
-  expect(ls.some(([t]) => /运行与审计|项目总览/.test(t))).toBe(false);
+  expect(ls.some(([t]) => /运行与审计/.test(t))).toBe(false);
+  expect(has(ls, "项目总览", "/portfolio") && has(ls, "资料删除", "/deletions")).toBe(true);
   // 知识专家：我的任务、知识全景、健康总览（只读）、缺口与补齐、投料箱；无项目交付
   ls = await links(["knowledge_expert"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "投料箱", "/kb/intake") && has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
-  expect(has(ls, "我的项目", "/projects")).toBe(false);
+  expect(has(ls, "项目列表", "/projects")).toBe(false);
   // 知识管理员：健康总览、投料箱；无项目交付
   ls = await links(["knowledge_admin"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "健康总览", "/kb/health") && has(ls, "投料箱", "/kb/intake")).toBe(true);
-  expect(has(ls, "我的项目", "/projects")).toBe(false);
+  expect(has(ls, "项目列表", "/projects")).toBe(false);
   // 六期 A141：知识全景全体业务角色可见
   for (const r of [["consultant"], ["project_lead"], ["knowledge_expert"], ["knowledge_admin"]]) {
     expect(has(await links(r), "知识全景", "/kb/panorama"), r[0]).toBe(true);
@@ -131,7 +132,7 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   Object.assign(stub, { kbHealthOverview: ov });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"]);   // A141 后只剩健康总览；A191 月度计划页签接回
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);   // A141 后只剩健康总览；A191 月度计划页签接回
   const big = c.querySelector('[aria-label="可写率"]').textContent;
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
@@ -182,7 +183,8 @@ test("K3（54-v4 health）：页名健康总览、无月度计划 / 回流汇总
   expect(g.textContent).toContain("等人做 3（知识管理员 1 · 陈岩 2）");
   expect(g.textContent).toContain("平台在补 3");
   expect(g.textContent).toContain("需求未定义 2 格");
-  expect(texts(g, '[aria-label="卡点"] .row')).toEqual(["9 天来源确认 · 知识管理员SOC:GOV", "2 天萃取题 · 陈岩SOC:MON"]);
+  expect(g.querySelector('[aria-label="卡点"]')).toBeNull();   // issue 2073：v10 与总成都无“卡点”，删
+  expect(g.textContent).not.toContain("卡点");
   expect(g.querySelector("a").getAttribute("href")).toBe("/kb/gaps");
 });
 
@@ -246,7 +248,7 @@ test("54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节�
   expect(d.textContent).not.toMatch(/平台在补|BANK-A|原因|GRID-B/);
 });
 
-test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
+test("六期 A64 抽屉（地址带 cell 开）：三态与原因、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
   roles = ["knowledge_admin"];
   const cell = vi.fn(() => Promise.resolve(CELL));
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: cell });
@@ -257,7 +259,8 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的
   expect(d.textContent).toContain("不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
   expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
   expect(d.textContent).toContain("电力 · 中国大陆：勉强（GRID-B 业务机会）");
-  expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
+  expect(d.querySelector('[aria-label="要人做的"]')).toBeNull();   // issue 2073：v10 与总成都无“要人做的”，删
+  expect(d.textContent).not.toMatch(/要人做的|约 \d+ 分钟/);
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
   expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);
   expect(texts(d, '[aria-label="依据条款清单"] li')[1]).toBe("条款乙缺 · 没有");
@@ -316,20 +319,21 @@ test("A191 perf：试写校准、缺口去向与对账并发取，不等对账�
   expect(board).toHaveBeenCalledTimes(1);
 });
 
-test("A191 第五节 #9：月度计划作为健康总览页签接回，只给能处理的角色；顾问不出页签", async () => {
+test("A191 第五节 #9 / issue 2073（按 v10）：月度计划页签所有人可见只读；顾问也出页签", async () => {
   roles = ["knowledge_admin"];
   const plan = vi.fn(() => new Promise(() => {}));
   Object.assign(stub, { kbHealthOverview: () => new Promise(() => {}), kbMonthPlan: plan, kbRevisionMonthly: plan });
   const c = await render(<KbHealth />, "/kb/health?tab=plan");
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"]);
+  expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);
   expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("月度计划");
   expect(plan).toHaveBeenCalledTimes(2);
   act(() => root.unmount()); el.remove();
   roles = ["consultant"];
   plan.mockClear();
   const c2 = await render(<KbHealth />, "/kb/health?tab=plan");
-  expect(texts(c2, "[role=tab]")).toEqual([]);
-  expect(plan).not.toHaveBeenCalled();
+  expect(texts(c2, "[role=tab]")).toEqual(["总览", "月度计划"]);
+  expect(c2.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("月度计划");
+  expect(plan).toHaveBeenCalledTimes(2);
 });
 
 test("六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {

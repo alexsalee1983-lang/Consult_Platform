@@ -2,8 +2,14 @@
 // 五期 A84（负责人 12-04）：第一层按急缓（今天必须 / 本周 / 可以等），第二层按事情类型（四类）；
 // 每张卡带“项目 / 知识”标签可一键筛选；层内顺序沿用后端排序值（紧迫度 ÷ 预估工时），这里不重排。
 export const LAYERS = [["today", "今天必须", "var(--crim)"], ["week", "本周", "var(--amber)"], ["wait", "可以等", "var(--tx3)"]];
-export const GROUPS = [["sign", "签署与确认"], ["approve", "审批认可"], ["exception", "例外与处置"], ["material", "补资料"]];
-export const DOMAINS = [["", "全部"], ["project", "项目"], ["knowledge", "知识"]];
+export const GROUPS = [["sign", "签署与确认"], ["approve", "审批与认可"], ["exception", "例外与处置"], ["material", "补资料"]];
+
+// issue 2032（60-v10 tasks）：第二条切换 = 全部项目 / 各项目代号（按卡片出现顺序）/ 知识中心（有知识卡才出）
+export function scopeOptions(tasks) {
+  const xs = filterTasks(tasks);
+  const codes = [...new Set(xs.filter((t) => t.domain !== "knowledge" && t.project_code).map((t) => t.project_code))];
+  return [["", "全部项目"], ...codes.map((c) => [c, c]), ...(xs.some((t) => t.domain === "knowledge") ? [["kb", "知识中心"]] : [])];
+}
 
 // 本人可处理数 = 侧栏角标
 export function actionableCount(tasks) {
@@ -85,7 +91,7 @@ export const stillOpen = (tasks, back) => (tasks || []).some((t) => t.kind === b
 // F2（LD16）：选定后的落实入口（借调与改计划在组合看板，放弃该章到项目里标注）
 export const TRADE_GO = { add: "去组合看板借调专家", delay: "去组合看板改项目计划", drop: "去我的项目标注该章" };
 export function tradeFollowup(choice) {
-  return choice === "drop" ? "/projects" : "/projects?tab=overview";
+  return choice === "drop" ? "/projects" : "/portfolio";   // issue 2071：项目总览单独一页（60-v10 左栏三项）
 }
 
 // 六期 A180（55-v3 首页 C 页签）：首页一行问候 + 今天 / 本周 / 可以等计数 + 本周完成环 + 右侧窄栏（下次会议、按项目的待我确认）

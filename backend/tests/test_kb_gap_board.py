@@ -79,11 +79,33 @@ def test_filters_cell_product_and_mine():
     assert [r["cell"] for r in mine_p["rows"]] == ["IRE:GOV"]
 
 
+def test_row_fields_and_chip_counts_2040():
+    """#2040：每行 state / how / origin_label / wait，顶层 counts 六个芯片数（与我相关不随 mine 筛选变）。"""
+    from sqlalchemy import select
+    s = _seed(secrets.token_hex(3))
+    k = s["keys"]
+    s["recon"][k["confirm"]].update(red=True, reasons=["none"])
+    with SessionLocal() as db:
+        g = db.scalar(select(KbGap).where(KbGap.gap_key == k["confirm"]))
+        g.kinds = {"business": 1, "usage": 3}
+        db.commit()
+        b = gap_board.board(db, now=NOW, recon=s["recon"], me=("vx_a138", None))
+        m = gap_board.board(db, now=NOW, recon=s["recon"], mine=("vx_a138", None))
+    rows = {r["fix"]: r for r in b["rows"]}
+    c = rows["来源确认"]
+    assert c["state"] == "不能写" and c["origin_label"] == "使用信号"
+    assert c["how"] == "对账：没有 · 使用信号 3 次 · 业务需求 1 次"
+    assert c["wait"] == "卡在人身上" and rows["萃取题"]["wait"] == "等投料" and rows["手动下载"]["wait_key"] == "feed"
+    assert rows["萃取题"]["state"] == "勉强" and rows["萃取题"]["how"] == ""
+    assert b["counts"] == {"mine": 1, "all": 3, "person": 3, "approve": 0, "onto": 0, "feed": 2}
+    assert m["counts"] == b["counts"] and len(m["rows"]) == 1
+
+
 def test_board_endpoint_roles():
     lead = logged_in_client(app, create_user(("project_lead",)))
     assert lead.get("/api/kb/gaps/board").status_code == 200
     body = lead.get("/api/kb/gaps/board?cell=SOC:GOV").json()
-    assert set(body) >= {"kpis", "flow", "rows", "trend", "filter"}
+    assert set(body) >= {"kpis", "flow", "rows", "trend", "filter", "counts"}
     expert = logged_in_client(app, create_user(("knowledge_expert",)))
     assert expert.get("/api/kb/gaps/board?mine=1").json()["filter"]["mine"] is True
     for roles in (("consultant",),):

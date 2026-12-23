@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { axis, mmdd, teamRows, workText } from "../closeoutTeam.js";
+import { bjDay } from "../localDate.js";
 import { LoadFail, Loading } from "./common.jsx";
 
 // issue 1531（A231，v10 p59-team）：成员时间线（加入、离开、换角色、转交自动记录，读成员事件这一个源）与每人作业汇总。
@@ -8,6 +9,27 @@ import { LoadFail, Loading } from "./common.jsx";
 const FILTERS = [["all", "全部"], ["active", "在项目中"], ["left", "已离开"]];
 const W = 980;
 const X0 = 90;
+
+// issue 2035（60-v10 p59-team “事件记录”）：同一份成员事件按时间倒序列出，最近 12 条
+const EV = { join: "加入", leave: "离开", role: "换角色", handover: "转交" };
+const EV_TONE = { join: "var(--cyan)", leave: "var(--tx3)", role: "var(--tx2)", handover: "var(--amber)" };
+function Events({ people }) {
+  const evs = (people || []).flatMap((p) => (p.events || []).map((e) => ({ ...e, who: p.display_name || p.username })))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 12);
+  return (
+    <section aria-label="事件记录" className="mt8">
+      <h3 className="h3">事件记录</h3>
+      {evs.length ? (
+        <ul className="lst">{evs.map((e, i) => (
+          <li key={`${e.at}-${e.who}-${i}`} className="row g8">
+            <span className="mono sub">{mmdd(bjDay(e.at))}</span>
+            <svg width="8" height="8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill={EV_TONE[e.kind] || "var(--tx3)"} /></svg>
+            <span>{e.who} {EV[e.kind] || e.kind}{e.kind === "handover" && e.to_user ? ` → ${e.to_user}` : ""}{e.kind === "role" && e.to_role ? ` · ${e.to_role}` : ""}</span>
+          </li>))}</ul>
+      ) : <div className="sub">还没有成员事件。</div>}
+    </section>
+  );
+}
 
 export default function TeamTimeline({ code }) {
   const [data, setData] = useState(null);
@@ -71,6 +93,7 @@ export default function TeamTimeline({ code }) {
         </table>
       </div>
       {rows.length === 0 && <div className="sub">没有符合筛选的成员。</div>}
+      <Events people={data.people} />
       <div className="sub">离开的人只标离开不删，作业记录照留；签署人换人时未签文件由新签署人重新确认。</div>
     </section>
   );

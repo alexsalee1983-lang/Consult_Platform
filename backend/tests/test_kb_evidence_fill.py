@@ -281,3 +281,24 @@ def test_expert_types_not_filled(lib):  # noqa: F811
         finally:
             v.item.doc_type = orig
             db.rollback()
+
+
+def test_candidates_prefer_cited_document(lib, monkeypatch):  # noqa: F811
+    """PG 上库里别的文件的同名条款排在前面时，候选仍取条目所解读文件（ref_document）的条款。"""
+    from app.kb import search
+
+    (author, _expert, _admin), law = lib
+    with SessionLocal() as db:
+        src = _clause(db, law)
+        v = _new(db, db.merge(author), law)
+        others = [{"doc_id": f"OTHER-{i}", "ref_document": f"别的法{i}", "citation": "第二条"} for i in range(30)]
+        seen: list[str] = []
+
+        def fake(_db, _user, q, *, limit, boost_refs=(), **_kw):
+            seen.append((q, tuple(boost_refs)))      # 加权的文件排在前面，再按 limit 截断
+            mine = [{"doc_id": src.doc_id, "ref_document": law, "citation": "第二条"}]
+            return {"items": ((mine + others) if law in boost_refs else (others + mine))[:limit]}
+
+        monkeypatch.setattr(search, "search", fake)
+        out = evidence_fill.candidates(db, v)
+        assert [c["doc_id"] for c in out] == [src.doc_id] and seen[0][1] == (law,)

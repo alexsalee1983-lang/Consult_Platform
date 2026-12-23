@@ -3,7 +3,8 @@
 - 配置：LLM_MODEL_CATALOG 留空 = 不用目录，网关照旧按 LLM_MODEL_REASONING / STANDARD / LIGHT 单模型调用；
   填文件路径（YAML 或 JSON）或直接填一段 JSON。格式见 deploy/model_catalog.example.yaml。v1 不做页面（G3）。
 - 模型：id（模型平台上的模型 ID）、family（deepseek / glm / kimi / minimax / qwen ……）、tier（reasoning / standard /
-  light，可写列表）、evaluated（是否通过评测，默认 true；false 的不参与选择）。所有模型走同一个 LLM_BASE_URL。
+  light，可写列表）、evaluated（是否通过评测，默认 true；false 的不参与选择）。默认都走 LLM_BASE_URL / LLM_API_KEY；
+  另一家模型平台上的模型可写 base_url（http(s) 地址）和 api_key_env（存密钥的环境变量名，须以 LLM_ 开头，密钥本身不写进目录）。
 - 角色：generate.reasoning / generate.standard / generate.light / review（评审、知识审核）/ arbitrate（仲裁），
   值为模型 ID 的有序列表（首选在前）。不写时按 4A 5.3 的家族顺序排：生成 DeepSeek→GLM→Kimi→MiniMax，
   评审 GLM→Kimi→MiniMax→DeepSeek，仲裁 Kimi→MiniMax→GLM；同顺序下与调用档位相同的模型优先。
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -48,6 +50,12 @@ class ModelEntry:
     family: str
     tiers: tuple[str, ...]
     evaluated: bool = True
+    base_url: str = ""          # 空 = 用 LLM_BASE_URL
+    api_key_env: str = ""       # 空 = 用 LLM_API_KEY
+
+    def api_key(self) -> str | None:
+        """自带密钥变量的返回其值（没设为空串）；None 表示用 LLM_API_KEY。"""
+        return os.environ.get(self.api_key_env, "") if self.api_key_env else None
 
 
 @dataclass(frozen=True)
@@ -79,7 +87,14 @@ def parse(data: object) -> Catalog:
         mid = str(raw["id"]).strip()
         if any(m.id == mid for m in models):
             raise CatalogError(f"模型目录里 {mid} 重复")
-        models.append(ModelEntry(mid, str(raw["family"]).strip().lower(), tiers, raw.get("evaluated", True) is not False))
+        base_url = str(raw.get("base_url") or "").strip()
+        if base_url and not re.match(r"^https?://\S+$", base_url):
+            raise CatalogError(f"模型 {mid} 的 base_url 要写 http:// 或 https:// 开头的地址")
+        key_env = str(raw.get("api_key_env") or "").strip()
+        if key_env and not re.match(r"^LLM_[A-Z0-9_]+$", key_env):
+            raise CatalogError(f"模型 {mid} 的 api_key_env 只能是 LLM_ 开头的环境变量名")
+        models.append(ModelEntry(mid, str(raw["family"]).strip().lower(), tiers, raw.get("evaluated", True) is not False,
+                                 base_url, key_env))
     roles: dict[str, tuple[str, ...]] = {}
     ids = {m.id for m in models}
     for role, lst in (data.get("roles") or {}).items():

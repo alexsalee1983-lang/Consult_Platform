@@ -8,9 +8,11 @@ import { expect, test } from "@playwright/test";
 import { account, login } from "./accounts.js";
 import { P, WALK } from "../src/v10Walk.js";
 
-// 演示身份 → 测试账号（知识管理员、审计员暂无专用账号，分别用知识专家、负责人账号看）
-const ROLES = [["gw", "CONSULTANT"], ["pm", "PM"], ["ex", "KB_EXPERT"], ["km", "KB_EXPERT"], ["ld", "LEAD"], ["sa", "SYSADMIN"], ["au", "LEAD"]];
+// 演示身份 → 测试账号（知识管理员暂无专用账号，用知识专家账号看；审计员优先 TEST_ACCOUNT_AUDITOR_*，没配时退回负责人账号）
+const ROLES = [["gw", "CONSULTANT"], ["pm", "PM"], ["ex", "KB_EXPERT"], ["km", "KB_EXPERT"], ["ld", "LEAD"], ["sa", "SYSADMIN"], ["au", "AUDITOR", "LEAD"]];
 const PROJECT = process.env.E2E_PROJECT || "BANK-A";
+// issue 2033：严格保护页只有严格档项目才有内容，单独用严格档虚拟项目（默认 GRID-B）比
+const STRICT_PROJECT = process.env.E2E_STRICT_PROJECT || "GRID-B";
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "v10-app.json");
 const res = {};
 
@@ -40,14 +42,14 @@ async function grab(page) {
   });
 }
 
-for (const [role, key] of ROLES) {
+for (const [role, key, alt] of ROLES) {
   test(`v10 对照 · ${role}`, async ({ page }) => {
-    const acct = account(key);
+    const acct = account(key) || (alt ? account(alt) : null);
     test.skip(!acct, `未配置 TEST_ACCOUNT_${key}_*`);
     test.setTimeout(20 * 60 * 1000);
     await login(page, acct, expect);
     for (const [id, to] of Object.entries(WALK)) {
-      const route = to.replace(P, `/project/${PROJECT}`);
+      const route = to.replace(P, `/project/${id === "strict" ? STRICT_PROJECT : PROJECT}`);
       await page.goto(route, { waitUntil: "load" }).catch(() => {});
       await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
       const base = await grab(page).catch((e) => ({ error: String(e).slice(0, 200) }));
