@@ -28,6 +28,8 @@ HUMAN_ROUTES = {"extract": "萃取题", "solicit": "征集"}
 FIX = {"collect": "采集", "draft": "Agent 起草", "extract": "萃取题", "solicit": "征集", "project": "项目沉淀"}
 WHO = {"confirm": "知识管理员", gap_pool.MANUAL: "知识管理员", gap_pool.LEGAL: "法务"}
 DONE = ("published", "collected")
+FEED_FIX = {"萃取题", "征集", "手动下载"}     # #2040 v10“等投料”：要人投料或回答的缺口（与前端 KbGaps FEED_FIX 同口径）
+WAIT = {"approve": "待认可 · 不阻塞", "feed": "等投料", "person": "卡在人身上"}
 ROW_LIMIT = 200
 
 
@@ -84,12 +86,17 @@ def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime,
     since = aware(g.routed_at) or aware(g.opened_at) or now
     chapters = len(info["chapters"]) if info else 0
     fix = HUMAN_PLANS.get(g.plan) or HUMAN_ROUTES.get(g.route) or FIX.get(g.route, "采集")
+    status = reconcile.gap_status(info)
+    origin, how = _origin(g, status["reason_label"])
+    wait = "approve" if status["endorse_pending"] else "feed" if fix in FEED_FIX else "person"
     return {"id": g.id, "key": g.gap_key[:200], "need": g.need, "layer": info["layer"] if info else "",
             "what": list(info["what"][:3]) if info else [], "cell": info["cells"][0] if info and info["cells"] else "",
             "fix": fix, "who": g.assignee or WHO.get(g.plan, "知识管理员"), "waited_days": max(0, (now - since).days),
             "demand": g.demand, "need_by": g.need_by.isoformat() if g.need_by else None,
             "chapters": chapters, "remaining": others, "sort": info["sort"] if info else round(g.score, 2),
-            **reconcile.gap_status(info),
+            **status,
+            # #2040 v10 缺口表：状态（可写 / 勉强 / 不能写）、怎么来的、来源、卡在哪（等谁）；wait_key 供筛选芯片
+            "state": status["status_label"], "how": how, "origin_label": origin, "wait_key": wait, "wait": WAIT[wait],
             # AC-gap-03：依据层缺口的下发包去向——所在正式来源编号、是否已排进本周下发包（plan=direct）
             # #1815：package 最近一个包含它的下发包号（来源与采集页按包号逐行列出，“去补”直达那一行）
             **({"source": _source_of(g, sources or []), "in_package": g.plan == "direct",
@@ -97,11 +104,22 @@ def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime,
                if info and info["layer"] == "依据" else {})}
 
 
+def _origin(g: KbGap, reason: str) -> tuple[str, str]:
+    """来源 = 次数最多的触发信号名（acquisition.KIND_LABELS），怎么来的 = 对账原因 + 各信号次数。只用信号名与计数，不含原文。"""
+    kinds = {k: int(n) for k, n in (g.kinds or {}).items() if k in acq.KIND_LABELS}
+    order = sorted(kinds, key=lambda k: (-kinds[k], k))
+    origin = acq.KIND_LABELS[order[0]] if order else ""
+    parts = ([f"对账：{reason}"] if reason else []) + [f"{acq.KIND_LABELS[k]} {kinds[k]} 次" for k in order]
+    return origin, " · ".join(parts)
+
+
 def board(db: Session, *, product: str | None = None, industry: str | None = None, region: str | None = None,
           cell: str | None = None, now: datetime | None = None,
           mine: tuple[str, set[str] | None] | None = None,
-          recon: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
-    """mine=(用户名, 本专业产品或 None)：知识专家“与我相关”——清单只留派给本人或本专业格子的，四数与流向不变。"""
+          recon: Mapping[str, Mapping[str, Any]] | None = None,
+          me: tuple[str, set[str] | None] | None = None) -> dict[str, Any]:
+    """mine=(用户名, 本专业产品或 None)：知识专家“与我相关”——清单只留派给本人或本专业格子的，四数与流向不变。
+    me=(用户名, 本专业产品或 None)：只用来算筛选芯片的“与我相关”数（#2040 counts），不筛清单。"""
     now = now or utcnow()
     product = product.upper() if product else None
     region = reconcile.region_code(region)
@@ -134,9 +152,17 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     pending = [r for r in out if r["endorse_pending"]]
     out = [r for r in out if not r["endorse_pending"]]
     blocking = len(human) - len(pending)
+
+    def related(r: Mapping[str, Any], who: tuple[str, set[str] | None]) -> bool:
+        return r["who"] == who[0] or (who[1] is not None and r["cell"].split(":")[0] in who[1])
+
+    # #2040 v10 六个筛选芯片计数（清单筛选前）；本体变更：缺口信号里还没有本体变更来源，先给 0
+    me = me or mine
+    counts = {"mine": sum(1 for r in out if related(r, me)) if me else 0, "all": len(out) + len(pending),
+              "person": len(out), "approve": len(pending), "onto": 0,
+              "feed": sum(1 for r in out if r["wait_key"] == "feed")}
     if mine is not None:
-        me, prods = mine
-        out = [r for r in out if r["who"] == me or (prods is not None and r["cell"].split(":")[0] in prods)]
+        out = [r for r in out if related(r, mine)]
 
     closed = [g for g in db.scalars(select(KbGap).where(KbGap.status == "closed", KbGap.close_reason.in_(DONE),
                                                         KbGap.closed_at.is_not(None)))
@@ -152,7 +178,7 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
                      "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
             "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
                      "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
-            "rows": out[:ROW_LIMIT], "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
+            "counts": counts, "rows": out[:ROW_LIMIT], "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
 
 
 def _options(info: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:

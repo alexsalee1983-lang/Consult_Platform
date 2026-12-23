@@ -140,16 +140,22 @@ function Rollback({ b, onDone, setMsg }) {
 }
 
 // 六期 #2036（v10 data-kc-exc）：例外清单——入库流水线自动处理不了的事，默认按 Agent 建议；
-// 例外（核验失败等）、下发包异常、投毒三类 + 未处理 / 全部筛选；批量 确认 / 退回 / 归档 / 转派 的接口待后端补，先占位置灰。
+// 例外（核验失败等）、下发包异常、投毒三类 + 未处理 / 全部筛选；批量 确认（按 Agent 建议放行）/ 退回（撤回）走 #2040 批量接口，
+// 只处理版本例外；归档 / 转派口径待定，仍置灰。
 // 后端字段约定（/api/kb/ingest/exceptions 的 items 逐条）：id 编号、done 是否已处理、agent_advice Agent 建议；缺则显示“待后端补字段”。
 const EXC_PAGE = 50;
-const excKind = (r) => (/pack/.test(r.kind || "") ? "pack" : /poison/.test(r.kind || "") ? "poison" : "exc");
+// #2040：后端每项带 group（exc / pack / poison；整批拒收归下发包异常），没有时按 kind 推断
+const excKind = (r) => r.group || (/pack/.test(r.kind || "") ? "pack" : /poison/.test(r.kind || "") ? "poison" : "exc");
 const EXC_FILTERS = [
   ["exc", "例外", (r) => excKind(r) === "exc"], ["pack", "下发包异常", (r) => excKind(r) === "pack"], ["poison", "投毒", (r) => excKind(r) === "poison"],
   ["open", "未处理", (r) => !r.done], ["all", "全部", () => true],
 ];
 
-function ExceptionList({ items, error, batch, onBatch }) {
+const BULK = [["确认", "confirm"], ["退回", "return"], ["归档", ""], ["转派", ""]];
+
+function ExceptionList({ items, error, batch, onBatch, onReload }) {
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [f, setF] = useState("open");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -164,6 +170,22 @@ function ExceptionList({ items, error, batch, onBatch }) {
   const shown = rows.slice((cur - 1) * EXC_PAGE, cur * EXC_PAGE);
   const toggle = (id) => setPick((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allOn = shown.length > 0 && shown.every((r) => pick.has(r._id));
+  const picked = rowsAll.filter((r) => pick.has(r._id) && r.version_id && !r.done).map((r) => r._id);
+  async function bulk(label, action) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.kbIngestBatch({ action, ids: picked });
+      const skip = r.skipped?.length ? `，跳过 ${r.skipped.length} 条（${r.skipped.map((x) => `${x.id}：${x.reason}`).join("；")}）` : "";
+      setMsg({ text: `已${label} ${r.done.length} 条${skip}` });
+      setPick(new Set());
+      onReload?.();
+    } catch (e) {
+      setMsg({ err: true, text: `批量${label}失败：${e.message}` });
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="pnl pad" aria-label="例外清单">
       <div className="sb"><h2 className="h2">例外清单</h2><span className="sub">知识入库唯一人工入口 · 默认按 Agent 建议</span></div>
@@ -178,8 +200,12 @@ function ExceptionList({ items, error, batch, onBatch }) {
       </div>
       <div className="row g6 wrap mb8" aria-label="批量条">
         <span className="sub">已选 <b>{pick.size}</b> 条</span>
-        {["确认", "退回", "归档", "转派"].map((b) => <button key={b} type="button" className="u-btn sm" disabled title="批量处理接口待后端补">{b}</button>)}
+        {BULK.map(([b, action]) => (
+          <button key={b} type="button" className="u-btn sm" disabled={!action || busy || !picked.length}
+            title={action ? "只处理版本例外；批次例外请逐条处理" : "口径待定"} onClick={() => bulk(b, action)}>{b}</button>
+        ))}
       </div>
+      {msg && <div className={msg.err ? "err" : "sub lt-ok"} role={msg.err ? "alert" : "status"}>{msg.text}</div>}
       <div className="tbl-wrap">
         <table className="tbl" aria-label="例外清单表">
           <thead><tr><th className="pick"><input type="checkbox" aria-label="全选本页" checked={allOn}
@@ -227,11 +253,14 @@ export default function KbBatches() {
 
   const [rerunMsg, setRerunMsg] = useState(null);
 
+  const loadExc = useCallback(() => api.kbIngestExceptions().then((d) => setExc(d?.items || []))
+    .catch((e) => setExcErr(`例外清单加载失败：${e.message}`)), []);
+
   useEffect(() => {
     load();
-    api.kbIngestExceptions().then((d) => setExc(d?.items || [])).catch((e) => setExcErr(`例外清单加载失败：${e.message}`));
+    loadExc();
     api.kbBatchSources().then(setSources).catch((e) => setSourcesError(e.message));   // A158：失败不当成“没有可选目录”
-  }, [load]);
+  }, [load, loadExc]);
 
   async function rerun(b) {
     setRerunMsg(null);
@@ -259,7 +288,7 @@ export default function KbBatches() {
         <button className="u-btn sm" type="button" onClick={load}>刷新</button>
       </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
-      <ExceptionList items={exc} error={excErr} batch={excBatch} onBatch={setExcBatch} />
+      <ExceptionList items={exc} error={excErr} batch={excBatch} onBatch={setExcBatch} onReload={loadExc} />
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
           <div className="sb"><h2 className="h2">入库批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>
