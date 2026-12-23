@@ -71,6 +71,7 @@ from .ops import (  # noqa: F401
     product_check,
     product_new,
     jobs_status,
+    jobs_dedup,
     selfcheck,
     kb_split,
     kb_reembed,
@@ -97,6 +98,7 @@ from .kb import (  # noqa: F401
     kb_sample_agent,
     kb_agent_backfill,
     kb_evidence_fill_backfill,
+    kb_evidence_fill_stats,
     kb_source_fill_backfill,
     kb_agent_review_rerun,
     kb_source_split,
@@ -202,6 +204,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="汇总维度，逗号分隔：username / project_code / model")
     us.set_defaults(func=usage_report)
     sub.add_parser("jobs", help="后台任务状态").set_defaults(func=jobs_status)
+    jd = sub.add_parser("jobs-dedup", help="#2110：重复排队清理，每个对象只留一条排队中的任务，其余取消并审计（只改任务状态）")
+    jd.add_argument("--kind", default="kb.evidence_fill", help="任务种类")
+    jd.add_argument("--key", default="version_id", help="payload 里标识对象的键")
+    jd.add_argument("--dry-run", action="store_true", help="只打印计数，不改动")
+    jd.set_defaults(func=jobs_dedup)
     sub.add_parser("catalog-check", help="校验服务产品、模块与行业包配置（products/、modules/、industries/）").set_defaults(func=catalog_check)
     pc = sub.add_parser("product-check", help="产品就绪自检：逐项列出还缺什么（不带代号查全部；必需项不过退出码 1）")
     pc.add_argument("code", nargs="?", default="")
@@ -389,6 +396,10 @@ def main(argv: list[str] | None = None) -> int:
     kef.add_argument("--limit", type=int, default=None, help="最多排几条")
     kef.add_argument("--dry-run", action="store_true", help="只按原因打印计数，不排队")
     kef.set_defaults(func=kb_evidence_fill_backfill)
+    kes = sub.add_parser("kb-evidence-fill-stats", help="#2110：近 N 小时补依据做完的去向计数（发布、抽检、暂停、转人工、空跑）；"
+                         "做完却一条没发布判空转，返回 1")
+    kes.add_argument("--hours", type=int, default=24, help="统计近几小时，默认 24")
+    kes.set_defaults(func=kb_evidence_fill_stats)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")
     krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
