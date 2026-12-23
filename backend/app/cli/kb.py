@@ -383,7 +383,8 @@ def kb_agent_backfill(args: argparse.Namespace) -> int:
 def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     """issue 2027 SRC 积压回扫：不重跑清单入库，在审、没有补全记录、核验没过的规则全是 Agent 能补的原件
     每份排一个 kb.source_fill；--dry-run 按原因打印计数。
-    #2065：--ingest 按 KB_INGEST_DIR（或给的目录）下的回传批次重建清单回扫流水线入库的；每次先打印在审 SRC 按入库路径的分布。"""
+    #2065：--ingest 按 KB_INGEST_DIR（或给的目录）下的回传批次重建清单回扫流水线入库的；每次先打印在审 SRC 按入库路径的分布。
+    #2059：清单和 --ingest 都不给时按库内在审 SRC 回扫，到 --dir（下载目录根）下所有清单里按名称、原网址找原件。"""
     from pathlib import Path
 
     from ..core.config import get_settings
@@ -392,13 +393,13 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
     ingest = args.ingest
     if ingest == "":
         ingest = get_settings().kb_ingest_dir
-    if ingest is None and not args.manifest:
-        print("给下载清单（带 --dir），或用 --ingest 回扫入库流水线批次", file=sys.stderr)
+    if ingest is None and not args.dir:
+        print("给 --dir（带清单时是原件目录，不带时是下载目录根），或用 --ingest 回扫入库流水线批次", file=sys.stderr)
         return 1
     if ingest is not None and not (ingest and Path(ingest).is_dir()):
         print("入库批次目录不存在（KB_INGEST_DIR 没配或目录不在）", file=sys.stderr)
         return 1
-    if ingest is None and (not Path(args.manifest).is_file() or not args.dir or not Path(args.dir).is_dir()):
+    if ingest is None and ((args.manifest and not Path(args.manifest).is_file()) or not Path(args.dir).is_dir()):
         print("清单文件或资料目录不存在", file=sys.stderr)
         return 1
     with SessionLocal() as db:
@@ -411,11 +412,14 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
         if ingest is not None:
             r = source_fill.ingest_backfill(db, Path(ingest), **kw)
         else:
-            r = source_fill.src_backfill(db, Path(args.manifest), Path(args.dir), **kw)
+            r = source_fill.src_backfill(db, Path(args.manifest) if args.manifest else None, Path(args.dir), **kw)
         paused = source_fill.available(db)
     print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条")
     print("不适用（份）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
                           or "无"))
+    if ingest is None and not args.manifest:
+        print("库内在审 SRC 不交 Agent（条）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}"
+                                                    for k, n in sorted(r.left.items())) or "无"))
     if paused:
         print(f"自动发布暂停：{paused}，Agent 补全通过的也转人工")
     if args.dry_run:
