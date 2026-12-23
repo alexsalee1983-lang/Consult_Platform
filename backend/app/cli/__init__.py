@@ -61,6 +61,7 @@ from .ops import (  # noqa: F401
     indicators_cmd,
     _head_hash,
     backup_record,
+    kb_snapshot_record,
     kb_sync_record,
     _git_hash,
     verify_audit,
@@ -495,6 +496,11 @@ def main(argv: list[str] | None = None) -> int:
     ksr.add_argument("--upstream", default="", type=_git_hash)
     ksr.add_argument("--saved", default="", help="另存目录名（时间-哈希前缀）")
     ksr.set_defaults(func=kb_sync_record)
+    ksn = sub.add_parser("kb-snapshot-record", help="知识快照成功 / 失败时记审计（由 scripts/kb_snapshot.sh 调用，#2095）")
+    ksn.add_argument("--state", choices=["ok", "fail"], required=True)
+    ksn.add_argument("--stage", choices=["", "export", "copy", "push"], default="")
+    ksn.add_argument("--count", type=int, default=0)
+    ksn.set_defaults(func=kb_snapshot_record)
     args = p.parse_args(argv)
     if args.func in (catalog_check, product_check, product_new, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）
         return args.func(args)

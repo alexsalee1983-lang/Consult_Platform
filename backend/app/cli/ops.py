@@ -158,6 +158,17 @@ def kb_sync_record(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_snapshot_record(args: argparse.Namespace) -> int:
+    """#2095：scripts/kb_snapshot.sh 每次快照成功 / 失败记一条审计，指标与告警由此而来。只记状态、阶段和条数。"""
+    ok = args.state == "ok"
+    detail = {"count": args.count} if ok else {"stage": args.stage}
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=f"kb.snapshot.{args.state}", result="allowed" if ok else "error",
+                     **detail)
+    print(f"已记录 kb.snapshot.{args.state}")
+    return 0
+
+
 def verify_audit(args: argparse.Namespace) -> int:
     with SessionLocal() as db:
         r = audit.verify_chain(db, args.expect_head)
