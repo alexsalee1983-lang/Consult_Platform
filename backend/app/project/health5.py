@@ -37,6 +37,11 @@ def _top(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
+    return card_plan(db, p, today)[0]
+
+
+def card_plan(db: Session, p: Project, today: date | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """健康卡与它用的主计划（pm_line.plan）一起返回；#2017 组合视图据此出关口与本周客户会，免重算主计划。"""
     today = today or date.today()
     ov = pm_line.overview(db, p, today)
     pl, co, ch = ov["plan"], ov["change_orders"], ov["chase"]
@@ -94,4 +99,4 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
             "next_meeting": ({"name": pm_line.meeting_name(meet["what"]), "date": meet["predicted"],
                               "stage": meet["stage"], "page": pm_line.meeting_page(pm_line.meeting_name(meet["what"]), meet["stage"])}
                              if meet else None),
-            "kb": kb, "progress": progress}
+            "kb": kb, "progress": progress}, pl
