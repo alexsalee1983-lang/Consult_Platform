@@ -106,7 +106,7 @@ test("AC-p59-wrapup-05 业务负责人终确认：再输代号并勾声明，确
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "none");
     sel.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  const ok = () => byText(c, "终确认删除");
+  const ok = () => byText(c.querySelector('[aria-label^="删除申请 "]'), "终确认删除");   // issue 2032：英雄区另有“终确认删除…”
   expect(ok().disabled).toBe(true);
   await act(async () => type(c.querySelector('[aria-label="项目代号"]'), "BANK-A"));
   expect(ok().disabled).toBe(true);   // 未勾声明

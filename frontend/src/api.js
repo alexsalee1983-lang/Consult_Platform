@@ -734,6 +734,7 @@ export const api = {
     if (base) fd.append("base", base);
     return request(`/api/projects/${encodeURIComponent(code)}/client-files/${kind}/import`, { method: "POST", body: fd });
   },
+  acceptanceCheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/acceptance-check`),   // issue 2035：合同验收条款逐条对照（已有接口）
   acceptanceExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/acceptance-check/export`),
   disposalExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/disposal/export`),
   disposal: (code) => request(`/api/projects/${encodeURIComponent(code)}/disposal`),   // issue 1334 处置清单（类别、数量、处置方式）

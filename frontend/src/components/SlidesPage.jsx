@@ -25,6 +25,7 @@ import ClientFileBench from "./ClientFileBench.jsx";
 import { useReviewDeck } from "./useReviewDeck.js";
 import MidBasis from "./MidBasis.jsx";
 import { DelivRing } from "./StepHero.jsx";
+import { NeedLinks } from "./V10Tail.jsx";   // issue 2035
 
 // A244：取舍卡体量大，按需加载，免得主包超 G12 预算
 const Tradeoffs = lazy(() => import("./Tradeoffs.jsx"));
@@ -144,7 +145,7 @@ export default function SlidesPage({ code, seg }) {
   const closing = (t, rest = null) => <div className="desk"><ClosingDraft code={code} busy={busy} run={run} tab={t} />{rest}</div>;
   const render = (k) => {
     if (k === "ppt" && c.bench === "plan") return <div className="desk"><Suspense fallback={<Loading />}><ReviewDeck code={code} deck={deck} /></Suspense>{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></div>;
-    if (k === "ppt") return c.closing ? closing("mat", <>{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></>)
+    if (k === "ppt") return c.closing ? closing("mat", <><PageOps onMsg={setMsg} />{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></>)
       : <div className="desk">{mat}<WbEntry code={code} dcode={c.from} what={c.title} /></div>;
     if (k === "qa") return c.closing ? closing("qa") : (
       <div className="desk">
@@ -173,6 +174,7 @@ export default function SlidesPage({ code, seg }) {
   return (
     <section className="desk" aria-label={c.title}>
       {msg && <div className="sub" role="status">{msg}</div>}
+      {c.closing && <NeedLinks code={code} items={[["方案会回流", "n4-meet"], ["制度包定稿", "n4-plan"]]} />}{/* issue 2035：60-v10 页头前置按钮 */}
       {c.closing && <DelivRing code={code} />}{/* issue 2008：交付件清单环与验收单模板（60-v10 p59-close-pack） */}
       <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render, c.bench === "plan" ? { ppt: deck.extra } : {})} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
@@ -181,6 +183,18 @@ export default function SlidesPage({ code, seg }) {
         onExport={busy ? undefined : exportPpt} onFinal={() => run(async () => { await fin.finalize(); navigate(deliv(code, c.from)); })}
         basisExtra={c.bench === "mid" ? <MidBasis code={code} /> : null} />
     </section>
+  );
+}
+
+// issue 2035（60-v10 p59-close-pack 幻灯编辑条）：增页 / 删页 / 上移 / 改图表数据。结项 PPT 按大纲从来源交付件生成，
+// 逐页改动在结项汇报草稿（结论、预判问答）和来源交付件里做，重新生成即同步；这里只说明去处，不另存一份页面数据
+const PAGE_OPS = [["增页", "增页：在下面的结项汇报草稿里加一段结论或备用页，重新生成 PPT 即多一页"], ["删页", "删页：删掉草稿里对应的段落后重新生成；固定页（封面、结论）不可删"],
+  ["上移", "上移：大纲顺序由公司母版定；草稿内的结论条目可调整先后，重新生成后生效"], ["改图表数据", "改图表数据：图表取自来源交付件（差距分析报告、定稿方案），在来源里改后重新生成"]];
+function PageOps({ onMsg }) {
+  return (
+    <div className="row g8 wrap mb8" aria-label="幻灯逐页">
+      {PAGE_OPS.map(([t, m]) => <button key={t} type="button" className="u-btn sm" onClick={() => onMsg(m)}>{t}</button>)}
+    </div>
   );
 }
 
