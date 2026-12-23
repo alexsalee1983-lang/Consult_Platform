@@ -63,11 +63,6 @@ def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_bas
         v.item.import_key = e.key
         db.commit()
         r.action = "created"
-    elif item.retired:                     # #2100：已下线条目不再修订，跳过（调用方据此计“已下线跳过”），不改条目级标签
-        r.doc_id, r.action, r.message = item.doc_id, "skipped", RETIRED_SKIP
-        audit.record(db, actor=user.username, action=RETIRED_SKIP_ACTION, result="allowed", doc_id=item.doc_id,
-                     reason="retired")
-        return r
     else:
         r.doc_id = item.doc_id
         tags_changed = list(item.tags or []) != list(e.meta.tags)
@@ -96,6 +91,11 @@ def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_bas
             notes = (("，检索标签已更新", tags_changed), ("，控制项已更新", controls_changed),
                      ("，产品已更新", products_changed), ("，行业已更新", industries_changed))
             r.action, r.message = "unchanged", "与现行版本相同" + "".join(n for n, hit in notes if hit)
+            return r
+        if item.retired:                   # #2100：已下线条目不再修订，跳过（调用方据此计“已下线跳过”），不整批失败
+            r.action, r.message = "skipped", RETIRED_SKIP
+            audit.record(db, actor=user.username, action=RETIRED_SKIP_ACTION, result="allowed", doc_id=item.doc_id,
+                         reason="retired")
             return r
         v = rv.new_version(db, user, item, e.content, ai_baseline=ai_baseline)
         r.action = "revised"

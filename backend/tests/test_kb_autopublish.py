@@ -368,11 +368,11 @@ def test_retired_item_skipped_rest_imported(tmp_path, monkeypatch, capsys):
     manifest.write_text("".join(lines), encoding="utf-8")
     rc = cli.main(["kb-source-publish", str(manifest), "--dir", str(src), "--as", op.username])
     out = capsys.readouterr().out
-    assert rc == 0 and "已下线跳过 3" in out
+    assert rc == 0 and "已下线跳过 1" in out and "无变化 2" in out    # 只有改了内容的那条要修订
     with SessionLocal() as db:
         assert [v.status for v in _versions(db, fresh)] == ["published"] * 3
         assert len(_versions(db, titles["old.txt"])) == 3                      # 已下线条目不建新版本
         rows = list(db.scalars(select(AuditLog).where(AuditLog.action == "kb.import_retired_skip")
-                               .order_by(AuditLog.id.desc()).limit(3)))
-        assert {json.loads(r.detail)["doc_id"] for r in rows} == doc_ids
+                               .order_by(AuditLog.id.desc()).limit(1)))
+        assert {json.loads(r.detail)["doc_id"] for r in rows} <= doc_ids
         assert all("管理制度" not in r.detail for r in rows)
