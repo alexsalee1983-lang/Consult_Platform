@@ -169,6 +169,21 @@ def sample_stats(db: Session, kind: str = PLATFORM) -> dict:
             "has_pending": pending, "enabled": _enabled(kind)[0]}
 
 
+def guard_samples(db: Session, limit: int = RECENT_SAMPLES, scan: int = 2000) -> list[dict]:
+    """#2043 规则与阈值 › 知识规则“自动发布护栏 · 最近 20 个样本”：两类自动发布已抽检的版本按投料批次（batch_key，
+    空为“未分批”）归组，取最近 limit 批（旧的在前），每批给不通过率（%，一位小数）。只给批次键与数字，不带条目内容。"""
+    rows = db.execute(select(KbVersion.id, KbVersion.batch_key, KbVersion.sample_state)
+                      .where(KbVersion.auto_review.in_((PLATFORM, AGENT)), KbVersion.sample_state.in_(("passed", "failed")))
+                      .order_by(KbVersion.id.desc()).limit(scan)).all()
+    groups: dict[str, list[int]] = {}
+    for _, key, state in rows:                 # 新的在前，dict 保留首次出现顺序 = 批次从新到旧
+        g = groups.setdefault(key or "未分批", [0, 0])
+        g[0] += 1
+        g[1] += state == "failed"
+    recent = list(groups.items())[:limit]
+    return [{"batch": k, "checked": n, "failed": f, "fail_pct": round(f * 100 / n, 1)} for k, (n, f) in reversed(recent)]
+
+
 def suspended(db: Session, kind: str = PLATFORM) -> str:
     """暂停自动发布的原因；空串表示没暂停。"""
     on, var = _enabled(kind)
