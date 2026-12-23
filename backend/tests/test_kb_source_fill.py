@@ -8,6 +8,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from app.core import audit
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.kb import autopublish, source_fill
@@ -773,3 +774,36 @@ def test_backlog_prefilter_skips_parse_without_pending_versions(tmp_path, monkey
     with SessionLocal() as db:
         r = source_fill.src_backlog(db, manifest, src)
     assert not r.queue and r.reasons == {"no_review": 1}
+
+
+# ---- #2115：空转标记、停滞告警、dry-run --limit、解析出错告警 ----
+
+def test_stalled_title_not_requeued_after_no_file(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        d, f, failed, _ = source_fill.src_backlog(db, manifest, src).queue[0]
+        source_fill.run(db, source_fill.payload("cli", d, tmp_path / "gone" / "x.pdf", failed))
+        r = source_fill._queue(db, source_fill.src_backlog(db, manifest, src), "cli", None, False)
+        assert not r.queue and r.reasons.get("stalled") == 1 and _fill_jobs(db, title) == 0
+
+
+def test_stall_alert_after_n_idle_batches(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        d, f, failed, _ = source_fill.src_backlog(db, manifest, src).queue[0]
+        audit.record(db, actor="x", action="kb.source_fill", result="allowed", published=1, manual=0)
+        assert not source_fill.stall(db, 3)
+        for _ in range(3):
+            source_fill.run(db, source_fill.payload("cli", d, tmp_path / "gone" / "x.pdf", failed))
+        assert source_fill.stall(db, 3) and not source_fill.stall(db, 4)
+
+
+def test_error_audit_feeds_stats(tmp_path, monkeypatch):
+    with SessionLocal() as db:
+        assert source_fill.recent_errors(db) == 0
+        r = source_fill.Backfill()
+        r.skip("error", 2)
+        source_fill._queue(db, r, "cli", None, False, scope="x")
+        assert source_fill.recent_errors(db) == 2

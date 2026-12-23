@@ -25,7 +25,7 @@ import re
 import secrets
 import unicodedata
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -33,7 +33,8 @@ from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..models import Job, KbItem, KbReview, KbVersion
+from ..core.db import utcnow
+from ..models import AuditLog, Job, KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
 from . import autopublish, candidate, doc_code, parse, sources
 from . import review as rv
@@ -439,7 +440,8 @@ SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原
                 "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
                 "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
                 "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出",
-                "error": "解析或核对出错（错误类型见 worker 日志）", "queued": "已在补全队列里（排过还没跑完）"}
+                "error": "解析或核对出错（错误类型见 worker 日志）", "queued": "已在补全队列里（排过还没跑完）",
+                "stalled": "近 7 天补全空转过（原件不存在或条目对不上在审版本），先查路径映射"}
 
 
 @dataclasses.dataclass
@@ -709,12 +711,65 @@ def pending_titles(db: Session) -> set[str]:
     return out
 
 
+STALL_DAYS = 7                                     # #2115：no_file / no_target 空转过的原件，这么多天内回扫不再排
+STALL_BATCHES = 20                                 # #2115：连续这么多次补全既没发布也没转人工，告警
+ERROR_ACTION = "kb.source_fill_error"
+
+
+def _stalled_titles(db: Session, titles: list[str]) -> set[str]:
+    """近 STALL_DAYS 天里被 _skip 记过 no_file / no_target 的名称（按审计里的 title_hash 比，不碰原文）。"""
+    since = utcnow() - timedelta(days=STALL_DAYS)
+    hashes = {hashlib.sha256(t.encode()).hexdigest()[:16]: t for t in titles}
+    out: set[str] = set()
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == "kb.source_fill", AuditLog.at >= since)):
+        try:
+            x = json.loads(detail or "{}")
+        except ValueError:
+            continue
+        if x.get("title_hash") in hashes and set(x.get("stuck") or []) & {"no_file", "no_target"}:
+            out.add(hashes[x["title_hash"]])
+    return out
+
+
+def stall(db: Session, n: int = STALL_BATCHES) -> bool:
+    """#2115：最近 n 条补全审计全是 published=0 且 manual=0（空转或跳过），返回 True。"""
+    rows = list(db.scalars(select(AuditLog.detail).where(AuditLog.action == "kb.source_fill")
+                           .order_by(AuditLog.id.desc()).limit(n)))
+    if len(rows) < n:
+        return False
+    for detail in rows:
+        try:
+            x = json.loads(detail or "{}")
+        except ValueError:
+            return False
+        if x.get("published") or x.get("manual"):
+            return False
+    return True
+
+
+def recent_errors(db: Session, hours: int = 24) -> int:
+    """#2115：近 hours 小时回扫解析或核对出错的份数（kb.source_fill_error 审计）。"""
+    since = utcnow() - timedelta(hours=hours)
+    n = 0
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == ERROR_ACTION, AuditLog.at >= since)):
+        try:
+            n += int(json.loads(detail or "{}").get("count", 0))
+        except ValueError:
+            continue
+    return n
+
+
 def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: bool, scope: str = "") -> Backfill:
     if r.queue:
         busy = pending_titles(db)
         keep = [q for q in r.queue if q[0].title not in busy]
         if len(keep) < len(r.queue):
             r.skip("queued", len(r.queue) - len(keep))
+        r.queue = keep
+        stalled = _stalled_titles(db, [q[0].title for q in r.queue])
+        keep = [q for q in r.queue if q[0].title not in stalled]
+        if len(keep) < len(r.queue):
+            r.skip("stalled", len(r.queue) - len(keep))
         r.queue = keep
     if r.queue:                                    # #2106：原件在本进程（worker）里不存在的不排，计“原件文件不存在”
         keep = [q for q in r.queue if Path(q[1]).is_file()]
@@ -729,6 +784,7 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
             enqueue(db, operator, d, f, failed)
         if r.reasons.get("error"):
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
+            audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["error"], scope=scope)
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
                      versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope)
     return r

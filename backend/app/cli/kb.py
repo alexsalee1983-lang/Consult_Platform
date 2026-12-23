@@ -467,12 +467,14 @@ def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
     if ingest is not None:
         batches = source_fill.ingest_batches(Path(ingest))
         for i, bd in enumerate(batches, 1):
-            b = source_fill.ingest_batch(db, bd, args.retry_code)
+            b = source_fill.ingest_batch(db, bd, args.retry_code, args.limit)
             print(f"批次 {i}/{len(batches)} {bd.name}：会交 {len(b.queue)} 份，不适用 {sum(b.reasons.values())} 份",
                   flush=True)
             r.merge(b)
+            if args.limit is not None and len(r.queue) >= args.limit:
+                break                              # #2115：够 --limit 就不再扫后面的批次
     elif args.manifest:
-        r = source_fill.src_backlog(db, Path(args.manifest), Path(args.dir), args.retry_code)
+        r = source_fill.src_backlog(db, Path(args.manifest), Path(args.dir), args.retry_code, args.limit)
     else:
         after, i = None, 0
         while True:
@@ -480,10 +482,26 @@ def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
             b = source_fill.src_backlog_db(db, Path(args.dir), args.retry_code, after=after, size=source_fill.DB_CHUNK)
             print(f"第 {i} 段：会交 {len(b.queue)} 份，不适用 {sum(b.reasons.values())} 份", flush=True)
             r.merge(b)
-            if not b.cursor:
+            if not b.cursor or (args.limit is not None and len(r.queue) >= args.limit):
                 break
             after = b.cursor
     return source_fill._queue(db, r, "cli", args.limit, True)
+
+
+def kb_source_fill_stats(args: argparse.Namespace) -> int:
+    """#2115：补全连续空转（最近 N 次既没发布也没转人工）或回扫解析出错，返回 1 供看门狗告警。"""
+    from ..kb import source_fill
+
+    with SessionLocal() as db:
+        stalled, errors = source_fill.stall(db, args.batches), source_fill.recent_errors(db, args.hours)
+    code = 0
+    if stalled:
+        print(f"告警：补全空转——最近 {args.batches} 次 kb.source_fill 既没发布也没转人工，先查原件路径映射和自动发布暂停原因")
+        code = 1
+    if errors:
+        print(f"告警：近 {args.hours} 小时回扫有 {errors} 份原件解析或核对出错（错误类型见 worker 日志）")
+        code = 1
+    return code
 
 
 def kb_evidence_fill_stats(args: argparse.Namespace) -> int:
