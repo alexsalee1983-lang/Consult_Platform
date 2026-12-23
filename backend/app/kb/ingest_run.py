@@ -53,7 +53,8 @@ PREFIX = "G-"
 ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
 EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROLLED_BACK: 3}
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
-                   "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常"}
+                   "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常",
+                   "source_url": "补依据后缺白名单来源网址"}
 REJECTED_DAYS = 30
 
 
@@ -319,6 +320,8 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
                         .order_by(KbVersion.id.desc()).limit(limit))
     out += [_row("unsure", v) for v in unsure]
     out += _expire_rows(db, limit)
+    from . import evidence_fill        # issue 2055 第 4 条：非 SRC 补依据后仍缺白名单来源网址的单列（只列出，到审核页处理）
+    out += [{"kind": "source_url", "label": EXCEPTION_KINDS["source_url"], **r} for r in evidence_fill.missing_source(db, limit)]
     since = utcnow() - timedelta(days=REJECTED_DAYS)
     for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.result == "blocked",
                                                AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):

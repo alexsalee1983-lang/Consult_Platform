@@ -22,13 +22,17 @@ PASS = {"checks": {k: {"pass": True, "reason": "与原文一致"} for k in agent
         "conclusion": "通过"}
 
 
+TWO_FAMILIES = json.dumps({"models": [{"id": "deepseek-v4.1-flash", "family": "deepseek", "tier": "standard"},
+                                      {"id": "glm-s", "family": "glm", "tier": "standard"}]})
+
+
 class _Model:
     def __init__(self, reply: dict):
         self.reply, self.requests = json.dumps(reply, ensure_ascii=False), []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/models"):
-            return httpx.Response(200, json={"data": [{"id": "deepseek-v4.1-flash"}]})
+            return httpx.Response(200, json={"data": [{"id": i} for i in ("deepseek-v4.1-flash", "ds-s", "glm-s", "qwen-s")]})
         self.requests.append(json.loads(request.content))
         return httpx.Response(200, json={"choices": [{"message": {"content": self.reply}}], "usage": {}})
 
@@ -36,6 +40,7 @@ class _Model:
 @pytest.fixture()
 def model(monkeypatch):
     monkeypatch.setattr(get_settings(), "kb_sample_fail_max", 1.0)       # 其他用例留下的抽检结果不影响
+    monkeypatch.setattr(get_settings(), "llm_model_catalog", TWO_FAMILIES)  # issue 2055：两家审核须异族
 
     def use(reply: dict) -> _Model:
         m = _Model(reply)
@@ -214,7 +219,8 @@ def test_level3_demo_does_not_block(lib):
 
 
 def test_same_family_degraded_review_is_always_sampled(lib, model, monkeypatch):
-    """三期 G2：模型目录只有一个家族时知识审核同家族降级，结果和审计都标记，并且一定进抽检。"""
+    """三期 G2：模型目录只有一个家族时知识审核同家族降级，结果和审计都标记；
+    issue 2055 起第二审同家族不算独立复核，转人工（不再自动发布后靠抽检兜底）。"""
     (author, expert, admin), law = lib
     m = model(PASS)
     monkeypatch.setattr(get_settings(), "kb_sample_rate_agent", 0.0)
@@ -223,10 +229,11 @@ def test_same_family_degraded_review_is_always_sampled(lib, model, monkeypatch):
     with SessionLocal() as db:
         v = _submitted(db, db.merge(author), law, BODY)
         out = agent_review.run(db, v)
-        assert out.status == "published" and out.sampled and v.sample_state == "pending"
+        assert out.status == "manual" and v.status == "in_review"
         assert m.requests[0]["model"] == "ds-s"
         r = next(x for x in v.reviews if x.review_role == "agent")
         assert r.findings["degraded"] is True and r.findings["model_family"] == "deepseek"
+        assert r.findings["dual"]["family_issue"] == "same"
         log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.agent_review").order_by(AuditLog.id.desc()))
         detail = json.loads(log.detail)
         assert (detail["model_family"], detail["degraded"]) == ("deepseek", True)
@@ -247,12 +254,14 @@ def test_kb_review_uses_other_family_than_generator(lib, model, monkeypatch):
 
 
 def test_kb_version_records_generator_family_and_review_avoids_it(lib, model, monkeypatch):
-    """三期 G2③（知识区 k0016）：条目版本记起草模型和家族；知识审核避开该家族；修订没写模型的沿用上一版。"""
+    """三期 G2③（知识区 k0016）：条目版本记起草模型和家族；知识审核避开该家族；修订没写模型的沿用上一版。
+    issue 2055：第二审还要避开第一审和起草的家族，目录里要有第三家。"""
     (author, expert, admin), law = lib
     m = model(PASS)
     monkeypatch.setattr(get_settings(), "llm_model_catalog", json.dumps(
         {"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"},
-                    {"id": "glm-s", "family": "glm", "tier": "standard"}]}))
+                    {"id": "glm-s", "family": "glm", "tier": "standard"},
+                    {"id": "qwen-s", "family": "qwen", "tier": "standard"}]}))
     with SessionLocal() as db:
         v = _submitted(db, db.merge(author), law, BODY, model="glm-s")
         assert (v.model, v.model_family) == ("glm-s", "glm")

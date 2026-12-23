@@ -26,7 +26,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..models import KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
-from . import autopublish, candidate, sources
+from . import agent_review, autopublish, candidate, sources
 
 AGENT = "kb-reviewer"
 REVIEWER = f"agent:{AGENT}"
@@ -155,14 +155,17 @@ def check(db: Session, v: KbVersion) -> str:
     try:
         doc = call.load(db, AGENT)
         r = call.call(db, AGENT, _message(db, v), actor=AGENT, doc=doc, extra=OUTPUT_RULES, parse=call.json_object,
-                      role="review", exclude_families=[v.model_family] if v.model_family else ())
+                      role="review", exclude_families=[draft] if (draft := agent_review.draft_family(v)) else ())
         out = r.completion
-        model, family = out.model, out.family
+        model, family = out.model, agent_review.family(out.family, out.model)   # issue 2055：没记家族按模型 ID 认
         if out.demo:
             verdict, note = "unsure", "未接入模型（演示模式）"
-        elif out.degraded or (v.model_family and out.family == v.model_family):
+        elif not family:                      # issue 2055：家族认不出不能当成独立抽检
+            verdict, note = "unsure", "抽检模型家族认不出，无法确认与起草模型不同家族，转人工抽检"
+            findings = {"model_family": "", "degraded": True, "family_issue": "missing"}
+        elif out.degraded or (draft and family == draft):
             verdict, note = "unsure", "审核模型与起草模型同家族，独立性不足，转人工抽检"
-            findings = {"model_family": out.family, "degraded": True}
+            findings = {"model_family": family, "degraded": True, "family_issue": "same"}
         else:
             verdict, checks, problem = _clean(r.data)
             findings = {"checks": checks, "problem": problem, "model_family": out.family, "degraded": False}

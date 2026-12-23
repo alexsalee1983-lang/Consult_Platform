@@ -39,8 +39,9 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import KbItem, KbReview, KbVersion
-from ..services import gateway, guard, jobs
+from ..services import gateway, guard, jobs, model_catalog
 from . import autopublish, candidate, citations, compliance_auto, conflict_rules, meta, precedence
+from . import evidence_fill
 from . import intake_criteria as ic
 from . import review as rv
 
@@ -253,7 +254,7 @@ def _agent(db: Session, v: KbVersion, cites: list[citations.Citation],
     try:
         r = call.call(db, AGENT, _message(db, v, cites, pre), actor=v.submitted_by or AGENT, doc=doc, extra=OUTPUT_RULES,
                       level=LEVEL, parse=call.json_object, role="review",
-                      exclude_families=[f for f in (v.model_family, *avoid) if f])
+                      exclude_families=[f for f in (draft_family(v), *avoid) if f])
     except gateway.BlockedError:
         return "failed", "审查材料含机密级内容，未发送给模型", {}, doc.version, ""
     except gateway.GatewayError:
@@ -276,15 +277,32 @@ def _side(status: str, findings: dict, model: str) -> dict:
             "conclusion": findings.get("conclusion", ""), "passed": status == "ok" and agent_passed(findings)}
 
 
+def family(recorded: str, model: str) -> str:
+    """模型家族：网关记的（配置了模型目录时）优先，没有按模型 ID 认（model_catalog.family_of），都认不出返回空串。"""
+    return recorded or model_catalog.family_of(model)
+
+
+def draft_family(v: KbVersion) -> str:
+    return family(v.model_family, v.model)
+
+
+FAMILY_ISSUES = {"missing": "审核模型家族认不出，无法确认第二审独立", "same": "第二审与第一审或起草模型同家族，不算独立复核"}
+
+
 def _dual(db: Session, v: KbVersion, cites: list[citations.Citation], pre: conflict_rules.Prejudge,
           first: dict, first_model: str) -> dict:
     """六期 G3（#1239，总成第六节第 7 步）：第二家模型避开第一家的家族再审一遍，意见合并从严（任一家没过即没过、问题取并集）。
-    一家通过、一家存疑 = 冲突，记 dual.conflict，内容审核卡归“裁决冲突”；第二家没给出结论的转人工。"""
-    fam = first.get("model_family", "")
+    一家通过、一家存疑 = 冲突，记 dual.conflict，内容审核卡归“裁决冲突”；第二家没给出结论的转人工。
+    issue 2055（12-10 分层抽检口径）：第二审须与第一审、起草都不同家族；审核模型家族认不出（missing）或同家族（same）
+    都不算独立（independent=false、family_issue），不自动发布、转人工；起草家族没记的另标 draft_family_missing 报警。"""
+    fam = family(first.get("model_family", ""), first_model)
     status, note, second, _pv, model = _agent(db, v, cites, pre, avoid=(fam,) if fam else ())
     a, b = _side("ok", first, first_model), _side(status, second, model)
-    dual = {"first": a, "second": b, "conflict": False, "checks_diff": [],
-            "independent": bool(fam and b["family"] and fam != b["family"])}
+    a["family"], b["family"] = fam, family(b["family"], model)
+    draft = draft_family(v)
+    issue = "missing" if not (fam and b["family"]) else "same" if b["family"] in (fam, draft) else ""
+    dual = {"first": a, "second": b, "conflict": False, "checks_diff": [], "independent": not issue,
+            "family_issue": issue, "draft_family": draft, "draft_family_missing": not draft}
     if status != "ok":
         return {**first, "conclusion": "存疑", "dual": dual,
                 "dual_note": f"第二家模型未给出结论（{note}），转人工审核"}
@@ -344,10 +362,17 @@ def sample_rate(db: Session) -> float:
     return calibration.adjust(db, "review", min(1.0, rate))     # 五期 B32：按知识审核类的专家校准结论调
 
 
-def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
+def family_issue(findings: dict) -> str:
+    """两家审核不独立的原因键（FAMILY_ISSUES），独立或没走两家审核返回空串。"""
+    d = findings.get("dual")
+    return str(d.get("family_issue") or ("" if d.get("independent") else "missing")) if isinstance(d, dict) else ""
+
+
+def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Record | None = None) -> Outcome:
+    """refill：issue 2055 补依据后重走（evidence_fill.attempt 已核过并写入），不再判“已审过”、不再补第二次。"""
     if v.status != "in_review" or not (eligible(v) or advisory(v)):
         return Outcome("skipped", note="不在待审状态或不适用")
-    if any(r.review_role == ROLE for r in v.reviews) and not (rerun and conflict_rules.rerun_due(v)):
+    if refill is None and any(r.review_role == ROLE for r in v.reviews) and not (rerun and conflict_rules.rerun_due(v)):
         return Outcome("skipped", note="已审过")
     tidied = False
     if expert_input(v):
@@ -374,15 +399,35 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
     findings["verdict"] = decision.to_json()
     if advisory(v):
         return _advise(db, v, failed, status, findings, prompt_version, model, decision)
+    if refill is None and status == "ok" and (need := evidence_fill.needs(v, findings, failed)):
+        rec = evidence_fill.attempt(db, v, need)     # issue 2055：依据为空、用途 / 输入 / 步骤没答，先交 Agent 补
+        if rec.ok:
+            return run(db, v, rerun=rerun, refill=rec)
+        findings["evidence_fill"] = rec.to_json()
+        findings["note"] = (findings["note"] + "；" if findings["note"] else "") + rec.card()
+    elif refill is not None:
+        findings["evidence_fill"] = refill.to_json()
     if decision.verdict == "merge" and (pr := _merge_precedence(db, v, findings)):
         findings["precedence"] = pr                     # B69：本条按选优次序优于印证对象，不退回，转人工定主条目
     elif live and status == "ok" and decision.verdict != "include":
+        if refill is not None:
+            refill.stuck = ["review"]
+            findings["evidence_fill"] = refill.to_json()
         return _verdict_return(db, v, failed, findings, decision, prompt_version, model, rerun)
     suspended = autopublish.suspended(db, KIND)
-    ok = (not failed and status == "ok" and agent_passed(findings) and decision.verdict == "include"
-          and not suspended)
-    if suspended and not failed and status == "ok" and agent_passed(findings):
-        findings["note"] = f"Agent 审核通过，但自动发布已暂停（{suspended}），转人工审核"
+    fam_issue = family_issue(findings)
+    passed = not failed and status == "ok" and agent_passed(findings) and decision.verdict == "include"
+    ok = passed and not fam_issue and not suspended
+    if passed and fam_issue:
+        findings["note"] = f"Agent 审核通过，但{FAMILY_ISSUES[fam_issue]}，转人工审核"
+    elif passed and suspended:
+        findings["note"] = (f"{'Agent 已补全依据并复审通过' if refill is not None else 'Agent 审核通过'}，"
+                            f"但自动发布已暂停（{suspended}），转人工审核")
+    if refill is not None and not ok:
+        refill.stuck = ["family" if fam_issue else "paused"] if passed else ["review"]
+        findings["evidence_fill"] = refill.to_json()
+        if refill.stuck != ["paused"]:
+            findings["note"] = (findings["note"] + "；" if findings["note"] else "") + refill.card()
     summary = ("知识审核 Agent：七项检查通过，收录判定：收录" if ok else
                "知识审核 Agent：存疑，转人工审核"
                + (f"；程序规则未过：{'、'.join(RULES[k] for k in failed)}" if failed else "")
@@ -410,7 +455,8 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
                  version=v.version, outcome=out.status, rules_failed=failed, agent=AGENT, agent_status=status,
                  prompt_version=prompt_version, model=model, issues=len(findings.get("issues", [])),
                  sampled=out.sampled, suspended=bool(suspended), rerun=rerun, prejudge=_counts(pre),
-                 verdict=decision.verdict, **_hetero(findings), **_dual_audit(findings))
+                 verdict=decision.verdict, **_hetero(findings), **_dual_audit(findings),
+                 **({"evidence_fill": True} if refill is not None else {}))
     return out
 
 
@@ -418,7 +464,9 @@ def _dual_audit(findings: dict) -> dict:
     d = findings.get("dual")
     if not isinstance(d, dict):
         return {}
-    return {"dual_conflict": d["conflict"], "second_model": d["second"]["model"], "second_status": d["second"]["status"]}
+    return {"dual_conflict": d["conflict"], "second_model": d["second"]["model"], "second_status": d["second"]["status"],
+            "dual_independent": bool(d.get("independent")), "family_issue": d.get("family_issue", ""),
+            "draft_family_missing": bool(d.get("draft_family_missing"))}
 
 
 def _merge_precedence(db: Session, v: KbVersion, findings: dict) -> dict | None:
