@@ -301,6 +301,24 @@ def chapter_status(slots: Iterable[Mapping[str, Any]]) -> str:
     return "weak" if any(r["state"] != "ok" for r in rows) else "writable"
 
 
+def states_by_control(slots: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """#2005（知识全景域详情“状态”列）：槽位按检查点前三段归到控制项，每个控制项用同一章节规则判，返回页面词（可写 / 勉强 / 不能写）。"""
+    by: dict[str, list[Mapping[str, Any]]] = {}
+    for s in slots:
+        by.setdefault(".".join(str(s["checkpoint"]).split(".")[:3]), []).append(s)
+    return {cid: LABEL[chapter_status(rs)] for cid, rs in by.items() if rs}
+
+
+def control_states(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
+                   region: str | None = None, base: Path | None = None) -> dict[str, str]:
+    """控制项 → 可写 / 勉强 / 不能写：所选产品（没选取全部 ready 产品）在所选 行业 × 地域（没选取默认组合）下的对账槽位，
+    与健康总览同一份 Engine 结果；没有新格式槽位落到的控制项不返回（页面显示“—”）。"""
+    eng = Engine(db, base)
+    ind, jur = eng.combo(industry, region)
+    prods = [p for p in (products if products is not None else sorted(eng.demands)) if p in eng.demands]
+    return states_by_control(s for p in prods for ch in eng.run(p, ind, jur)["chapter_list"] for s in ch["slots"])
+
+
 @dataclass
 class Demand:
     """一个产品的需求：章节 → 新格式槽位；all_chapters 含只有旧格式槽位的章节（需求未定义）。"""
