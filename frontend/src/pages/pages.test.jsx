@@ -71,7 +71,7 @@ const PJ_HEALTH = {
     { axis: "范围", light: "y", score: 60, why: "1 条待判定、0 条待签认", link: "change" },
     { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" },
     { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-    { axis: "投入", light: "g", score: 50, why: "人日未变", link: "plan" },
+    { axis: "投入", light: "g", score: 50, why: "工期未变", link: "plan" },
   ],
   issues: [
     { group: "客户", items: [{ light: "r", text: "资料：R-15 第三方共享协议清单，01-05 到期（已逾期）", link: "plan" }, { light: "y", text: "2 条事实待客户补证", link: "n3-facts" }] },
@@ -177,7 +177,7 @@ const PM_PLAN = { plan: { start: "2026-12-07", week: 5, today: "2027-01-08", lat
     { stage: "分析", what: "中期汇报", predicted: "2027-01-14" }] }, summary: { finish: {}, change_candidates: 0, risks: 0, issues: 0 }, issues: { items: [] }, change_orders: { items: [] } };
 const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" }, { axis: "范围", light: "y", score: 60, why: "1 条待判定", link: "change" },
   { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" }, { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-  { axis: "投入", light: "ok", score: 90, why: "人日未变", link: "plan" }], thresholds_note: "阈值待专家复核",
+  { axis: "投入", light: "ok", score: 90, why: "工期未变", link: "plan" }], thresholds_note: "阈值待专家复核",
   issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
     { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
 

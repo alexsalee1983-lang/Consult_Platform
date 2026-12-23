@@ -183,7 +183,7 @@ function AmendImpact({ code, o, onClose, onDone }) {
   }
   return (
     <Drawer title={`补影响说明 · ${o.reg_code}`} onClose={onClose}>
-      <div className="sub">{o.request} · 登记后补填影响；人员变化不记人日，写进变更说明。</div>
+      <div className="sub">{o.request} · 登记后补填影响；人员变化写进变更说明。</div>
       <div className="row wrap g6">
         <label className="field">工期影响（天）<input type="number" step="1" aria-label="工期影响" value={dur} onChange={(e) => setDur(e.target.value)} /></label>
         <label className="field">新增交付件<input aria-label="新增交付件" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="名称，多项用顿号隔开" /></label>
