@@ -219,8 +219,8 @@ def test_level3_demo_does_not_block(lib):
 
 
 def test_same_family_degraded_review_is_always_sampled(lib, model, monkeypatch):
-    """三期 G2：模型目录只有一个家族时知识审核同家族降级，结果和审计都标记；
-    issue 2055 起第二审同家族不算独立复核，转人工（不再自动发布后靠抽检兜底）。"""
+    """三期 G2：模型目录只有一个家族时知识审核同家族降级，结果和审计都标记，并且一定进抽检。
+    issue 2055（负责人 12-23 最终版）：两家同家族不转人工，照 G2 发布、必抽检，审计记 dual_independent=false。"""
     (author, expert, admin), law = lib
     m = model(PASS)
     monkeypatch.setattr(get_settings(), "kb_sample_rate_agent", 0.0)
@@ -229,7 +229,7 @@ def test_same_family_degraded_review_is_always_sampled(lib, model, monkeypatch):
     with SessionLocal() as db:
         v = _submitted(db, db.merge(author), law, BODY)
         out = agent_review.run(db, v)
-        assert out.status == "manual" and v.status == "in_review"
+        assert out.status == "published" and out.sampled and v.sample_state == "pending"
         assert m.requests[0]["model"] == "ds-s"
         r = next(x for x in v.reviews if x.review_role == "agent")
         assert r.findings["degraded"] is True and r.findings["model_family"] == "deepseek"
@@ -237,6 +237,7 @@ def test_same_family_degraded_review_is_always_sampled(lib, model, monkeypatch):
         log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.agent_review").order_by(AuditLog.id.desc()))
         detail = json.loads(log.detail)
         assert (detail["model_family"], detail["degraded"]) == ("deepseek", True)
+        assert detail["dual_independent"] is False and detail["family_issue"] == "same"
 
 
 def test_kb_review_uses_other_family_than_generator(lib, model, monkeypatch):

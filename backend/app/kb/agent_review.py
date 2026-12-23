@@ -286,7 +286,8 @@ def draft_family(v: KbVersion) -> str:
     return family(v.model_family, v.model)
 
 
-FAMILY_ISSUES = {"missing": "审核模型家族认不出，无法确认第二审独立", "same": "第二审与第一审或起草模型同家族，不算独立复核"}
+FAMILY_ISSUES = {"missing": "审核模型家族认不出，两家审核不算独立", "same": "第二审与第一审或起草模型同家族，两家审核不算独立"}
+DEGRADED_NOTE = "按三期 G2 降级：照常自动发布、必抽检（缺第二家族，见健康检查 review_family）"
 
 
 def _dual(db: Session, v: KbVersion, cites: list[citations.Citation], pre: conflict_rules.Prejudge,
@@ -294,7 +295,8 @@ def _dual(db: Session, v: KbVersion, cites: list[citations.Citation], pre: confl
     """六期 G3（#1239，总成第六节第 7 步）：第二家模型避开第一家的家族再审一遍，意见合并从严（任一家没过即没过、问题取并集）。
     一家通过、一家存疑 = 冲突，记 dual.conflict，内容审核卡归“裁决冲突”；第二家没给出结论的转人工。
     issue 2055（12-10 分层抽检口径）：第二审须与第一审、起草都不同家族；审核模型家族认不出（missing）或同家族（same）
-    都不算独立（independent=false、family_issue），不自动发布、转人工；起草家族没记的另标 draft_family_missing 报警。"""
+    都不算独立（independent=false、family_issue），负责人 12-23 最终版：不转人工，按三期 G2 降级照常自动发布、必抽检，
+    审计记 dual_independent=false；起草家族没记的另标 draft_family_missing。"""
     fam = family(first.get("model_family", ""), first_model)
     status, note, second, _pv, model = _agent(db, v, cites, pre, avoid=(fam,) if fam else ())
     a, b = _side("ok", first, first_model), _side(status, second, model)
@@ -417,18 +419,20 @@ def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Re
     suspended = autopublish.suspended(db, KIND)
     fam_issue = family_issue(findings)
     passed = not failed and status == "ok" and agent_passed(findings) and decision.verdict == "include"
-    ok = passed and not fam_issue and not suspended
-    if passed and fam_issue:
-        findings["note"] = f"Agent 审核通过，但{FAMILY_ISSUES[fam_issue]}，转人工审核"
-    elif passed and suspended:
+    ok = passed and not suspended
+    if fam_issue:          # 负责人 12-23 最终版：不独立不转人工，降级照常发布、必抽检（下面 out.sampled）
+        findings["degraded"] = True
+        if passed and not suspended:
+            findings["note"] = (findings["note"] + "；" if findings["note"] else "") + f"{FAMILY_ISSUES[fam_issue]}，{DEGRADED_NOTE}"
+    if passed and suspended:
         findings["note"] = (f"{'Agent 已补全依据并复审通过' if refill is not None else 'Agent 审核通过'}，"
                             f"但自动发布已暂停（{suspended}），转人工审核")
     if refill is not None and not ok:
-        refill.stuck = ["family" if fam_issue else "paused"] if passed else ["review"]
+        refill.stuck = ["paused"] if passed else ["review"]
         findings["evidence_fill"] = refill.to_json()
         if refill.stuck != ["paused"]:
             findings["note"] = (findings["note"] + "；" if findings["note"] else "") + refill.card()
-    summary = ("知识审核 Agent：七项检查通过，收录判定：收录" if ok else
+    summary = ("知识审核 Agent：七项检查通过，收录判定：收录" + (f"；{findings['note']}" if fam_issue else "") if ok else
                "知识审核 Agent：存疑，转人工审核"
                + (f"；程序规则未过：{'、'.join(RULES[k] for k in failed)}" if failed else "")
                + (f"；收录判定：{decision.label}（{'、'.join(decision.reasons[:4])}）"
@@ -439,7 +443,7 @@ def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Re
     out = Outcome("published" if ok else "manual", rules_failed=failed, agent=status, note=note)
     if ok:
         v.auto_review = KIND
-        # 同家族降级（G2）的审核独立性不足，一律进抽检
+        # 同家族降级（G2）、两家审核不独立（issue 2055 family_issue）的独立性不足，一律进抽检
         out.sampled = bool(findings.get("degraded")) or secrets.SystemRandom().random() < sample_rate(db)
         if out.sampled:
             v.sample_state = "pending"

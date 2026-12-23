@@ -26,7 +26,7 @@ from ..agents import call
 from ..core import audit
 from ..models import KbItem, KbVersion, User
 from ..services import gateway, guard, jobs
-from . import compliance_auto, source_fill
+from . import compliance_auto, meta, source_fill
 from . import intake_criteria as ic
 
 JOB = "kb.evidence_fill"
@@ -42,7 +42,7 @@ NEED_LABELS = {"evidence": "依据或证据", "purpose": "用途", "inputs": "�
 STUCK = {"agent": "Agent 不可用或拿不准", "no_basis": "已发布依据里检索不到相近依据",
          "quote": "Agent 挑的依据或摘句在依据原文里核对不上", "answers": "没答的问题在条目原文里找不到",
          "confidential": "材料含机密级内容，未发送给模型", "review": "补全后复审仍未通过",
-         "paused": "补全后复审通过，因自动发布暂停转人工", "family": "补全后复审通过，但第二审模型家族不独立"}
+         "paused": "补全后复审通过，因自动发布暂停转人工"}
 OUTPUT_RULES = """
 ---
 # 平台调用说明（补依据、补齐没答的问题）
@@ -148,7 +148,7 @@ def _ask(db: Session, v: KbVersion, need: list[str], cands: list[dict]) -> tuple
         doc = call.load(db, agent_review.AGENT)
         r = call.call(db, agent_review.AGENT, _message(v, need, cands), actor=agent_review.AGENT, doc=doc,
                       extra=OUTPUT_RULES, parse=call.json_object, role="review",
-                      exclude_families=[v.model_family] if v.model_family else ())
+                      exclude_families=[d] if (d := agent_review.draft_family(v)) else ())
     except call.AgentUnavailable:
         return "agent", {"note": "知识审核 Agent 未登记、已停用或 md 缺失"}, ""
     except gateway.BlockedError:
@@ -328,8 +328,8 @@ def _reason(v: KbVersion, findings: dict) -> str:
 
 
 def backlog(db: Session) -> Backfill:
-    """只读：在审的非 SRC 版本里，有 Agent 审核记录（flag）、还没补过、按 needs 口径要补的进 queue。"""
-    out = Backfill()
+    """只读：在审的非 SRC 版本里，有 Agent 审核记录（flag）、还没补过、按 needs 口径要补的进 queue，依据类优先（basis_first）。"""
+    out, priority = Backfill(), {}
     rows = db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
                       .where(KbVersion.status == "in_review", KbItem.doc_type != "SRC", KbItem.retired.is_(False))
                       .order_by(KbVersion.id))
@@ -347,11 +347,18 @@ def backlog(db: Session) -> Backfill:
             out.skip("approved")
         elif need := needs(v, findings, list(findings.get("rules_failed") or [])):
             out.queue.append(v.id)
+            priority[v.id] = basis_first(v)
             for k in need:
                 out.needs[k] = out.needs.get(k, 0) + 1
         else:
             out.skip(_reason(v, findings))
+    out.queue.sort(key=lambda vid: priority[vid])
     return out
+
+
+def basis_first(v: KbVersion) -> tuple[int, int]:
+    """负责人 12-23（“依据类知识优先有双模型验证”）：依据层（REF、ENF；SRC 走 source_fill）先、挂了依据文件的次之、其余最后，同档按版本号。"""
+    return (0 if v.item.doc_type in meta.KNOWLEDGE_LAYERS["依据"] else 1 if (v.ref_document or "").strip() else 2, v.id)
 
 
 def backfill(db: Session, operator: str, limit: int | None = None, dry_run: bool = False) -> Backfill:

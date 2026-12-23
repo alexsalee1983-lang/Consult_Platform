@@ -136,6 +136,26 @@ def families_of(model_ids: Iterable[str], cat: Catalog | None = None) -> set[str
     return {f for f in (family_of(m, cat) for m in model_ids) if f}
 
 
+SECOND_FAMILY_MISSING = "warn: 缺第二家族（两家审核与抽检同家族降级，照常自动发布、必抽检）"
+
+
+def review_family_status() -> str:
+    """issue 2055（负责人 12-23）：健康检查 / 看门狗看的“第二家族”状态。可用模型（目录里评测通过的，没配目录按三档模型 ID 认）
+    至少两个家族为 ok，否则 SECOND_FAMILY_MISSING；目录写错返回 down。"""
+    from ..core.config import get_settings
+
+    try:
+        cat = load()
+    except CatalogError:
+        return "down: 模型目录写错"
+    if cat is not None:
+        fams = {m.family for m in cat.models if m.evaluated}
+    else:
+        s = get_settings()
+        fams = families_of((s.llm_model_reasoning, s.llm_model_standard, s.llm_model_light))
+    return "ok" if len(fams) >= 2 else SECOND_FAMILY_MISSING
+
+
 def candidates(cat: Catalog, role: str, level: str) -> list[ModelEntry]:
     """某角色在某档位下按序可用（已通过评测）的模型。"""
     kind = "generate" if role == "generate" else role

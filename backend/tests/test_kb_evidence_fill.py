@@ -138,19 +138,22 @@ def test_paused_fill_passes_but_goes_manual(lib, models, monkeypatch):  # noqa: 
 
 
 def test_same_family_is_not_independent(lib, models, monkeypatch):  # noqa: F811
-    """两家都是 deepseek（试用机现状：都用 deepseek-flash，网关没记家族）→ 按模型 ID 认出同家族，不算独立，转人工。"""
+    """两家都是 deepseek（试用机现状：都用 deepseek-flash，网关没记家族）→ 按模型 ID 认出同家族，不算独立；
+    负责人 12-23 最终版：不转人工，G2 降级照常发布、必抽检（抽检率 0 也抽），审计记 dual_independent=false。"""
     (author, _expert, _admin), law = lib
     monkeypatch.setattr(get_settings(), "llm_model_catalog", "")
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_agent", 0.0)
     models(FULL, FULL)
     with SessionLocal() as db:
         v = _submitted(db, db.merge(author), law, "## 第二条 风险评估\n\n依据第二条，运营者应当每年开展一次风险评估。")
         out = agent_review.run(db, v)
-        assert out.status == "manual" and v.status == "in_review" and v.auto_review == ""
+        assert out.status == "published" and out.sampled
+        assert (v.status, v.auto_review, v.sample_state) == ("published", "agent", "pending")
         r = _ar(v)
         dual = r.findings["dual"]
         assert dual["independent"] is False and dual["family_issue"] == "same"
         assert dual["first"]["family"] == dual["second"]["family"] == "deepseek" and dual["draft_family_missing"] is True
-        assert "不算独立" in r.comment
+        assert "不算独立" in r.comment and "必抽检" in r.comment and r.findings["degraded"] is True
         detail = json.loads(db.scalar(select(AuditLog.detail).where(AuditLog.action == "kb.agent_review")
                                       .order_by(AuditLog.id.desc())))
         assert detail["dual_independent"] is False and detail["family_issue"] == "same"
@@ -165,7 +168,8 @@ def test_unknown_family_is_not_independent(lib, models, monkeypatch):  # noqa: F
     models(FULL, FULL)
     with SessionLocal() as db:
         v = _submitted(db, db.merge(author), law, "## 第二条 风险评估\n\n依据第二条，运营者应当每年开展一次风险评估。")
-        assert agent_review.run(db, v).status == "manual"
+        out = agent_review.run(db, v)
+        assert out.status == "published" and out.sampled and v.sample_state == "pending"   # 认不出家族也按 G2 降级
         dual = _ar(v).findings["dual"]
         assert dual["independent"] is False and dual["family_issue"] == "missing"
 
@@ -177,9 +181,46 @@ def test_second_review_same_as_draft_family_is_not_independent(lib, models):  # 
         v = _submitted(db, db.merge(author), law, "## 第二条 风险评估\n\n依据第二条，运营者应当每年开展一次风险评估。")
         v.model_family = "glm"                              # 起草 glm：第一审避开 glm 用 deepseek，第二审只剩 glm
         db.commit()
-        assert agent_review.run(db, v).status == "manual"
+        out = agent_review.run(db, v)
+        assert out.status == "published" and out.sampled
         dual = _ar(v).findings["dual"]
         assert dual["independent"] is False and dual["family_issue"] == "same" and dual["draft_family"] == "glm"
+
+
+def test_cross_family_dual_publishes_without_forced_sample(lib, models, monkeypatch):  # noqa: F811
+    """负责人 12-23：两家审核异族（deepseek + glm）都通过 → 独立，直接自动发布；抽检率 0 时不强制抽检。"""
+    (author, _expert, _admin), law = lib
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_agent", 0.0)
+    m = models(FULL, FULL)
+    with SessionLocal() as db:
+        v = _submitted(db, db.merge(author), law, "## 第二条 风险评估\n\n依据第二条，运营者应当每年开展一次风险评估。")
+        out = agent_review.run(db, v)
+        assert out.status == "published" and not out.sampled and not v.sample_state
+        assert {r["model"] for r in m.requests} == {"ds-s", "glm-s"}
+        r = _ar(v)
+        assert r.findings["dual"]["independent"] is True and r.findings["dual"]["family_issue"] == ""
+        assert not r.findings.get("degraded")
+        detail = json.loads(db.scalar(select(AuditLog.detail).where(AuditLog.action == "kb.agent_review")
+                                      .order_by(AuditLog.id.desc())))
+        assert detail["dual_independent"] is True
+
+
+def test_backlog_basis_first(lib, models, monkeypatch):  # noqa: F811
+    """负责人 12-23（依据类优先）：回扫队列解读（REF）先、挂依据文件的次之、其余最后。"""
+    (author, _expert, _admin), law = lib
+    models(NO_BASIS, NO_BASIS)
+    monkeypatch.setattr(evidence_fill, "needs", lambda *a: [])     # 模拟上线前审过、没补的积压
+    with SessionLocal() as db:
+        a = db.merge(author)
+        plain = _submitted(db, a, law, BODY, title="风险评估做法甲", doc_type="MTD", layer="L3", ref_document="", ref_version="",
+                           ref_status="")
+        linked = _submitted(db, a, law, BODY, title="风险评估做法乙", doc_type="MTD")
+        ref = _new(db, a, law)
+        for v in (plain, linked, ref):          # ref 版本号最大，排在最前说明是按依据类排的
+            assert agent_review.run(db, v).status == "manual"
+        monkeypatch.setattr(evidence_fill, "needs", lambda *a: ["evidence"])
+        ids = (plain.id, linked.id, ref.id)
+        assert [i for i in evidence_fill.backlog(db).queue if i in ids] == [ref.id, linked.id, plain.id]
 
 
 def test_backfill_dry_run_limit_and_job(lib, models, monkeypatch):  # noqa: F811

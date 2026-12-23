@@ -160,9 +160,6 @@ def check(db: Session, v: KbVersion) -> str:
         model, family = out.model, agent_review.family(out.family, out.model)   # issue 2055：没记家族按模型 ID 认
         if out.demo:
             verdict, note = "unsure", "未接入模型（演示模式）"
-        elif not family:                      # issue 2055：家族认不出不能当成独立抽检
-            verdict, note = "unsure", "抽检模型家族认不出，无法确认与起草模型不同家族，转人工抽检"
-            findings = {"model_family": "", "degraded": True, "family_issue": "missing"}
         elif out.degraded or (draft and family == draft):
             verdict, note = "unsure", "审核模型与起草模型同家族，独立性不足，转人工抽检"
             findings = {"model_family": family, "degraded": True, "family_issue": "same"}
