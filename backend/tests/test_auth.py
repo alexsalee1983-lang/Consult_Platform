@@ -588,6 +588,7 @@ PROTECTED = [
     ("GET", "/api/deletions/1/certificate/exports"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
+    ("POST", "/api/deletions/1/signed"),
     ("POST", "/api/deletions/1/cancel"),
     ("GET", "/api/projects/BANK-A/deletions"),
     ("POST", "/api/projects/BANK-A/deletions"),

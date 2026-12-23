@@ -126,6 +126,13 @@ def certificate_no(d) -> str:
     return f"DC-{d.confirmed_at:%m%d}-{d.id:02d}" if d.confirmed_at else ""
 
 
+def certificate_status(d) -> str:
+    """#2046：确认书状态——终确认前为空，登记客户签收日后为“已签收”。"""
+    if not d.confirmed_at:
+        return ""
+    return "已签收" if d.signed_on else "待客户签收"
+
+
 def _check_declared(project_code: str, declared: bool, p: Project, what: str) -> None:
     if not declared:
         raise DeletionError(422, f"请勾选确认声明后再{what}")
@@ -322,6 +329,25 @@ def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_r
                  kind=d.kind, flowback=flowback, flowback_refs=refs, certificate_no=certificate_no(d))
     d.job_id = jobs.enqueue(db, JOB_KIND, {"deletion_id": d.id}, created_by=user.username, project_code=p.code)
     db.commit()
+    return d
+
+
+def register_signed(db: Session, user: User, deletion_id: int, signed_on: date) -> ProjectDeletion:
+    """#2046：业务负责人登记客户签收删除确认书的日期；可更正。审计只记编号与日期。"""
+    action = "project.deletion.signed"
+    d = get_for_lead(db, user, deletion_id, action)
+    if not d.confirmed_at:
+        raise DeletionError(409, "终确认后才有删除确认书，才能登记客户签收")
+    if signed_on > date.today():
+        raise DeletionError(422, "签收日期不能晚于今天")
+    if signed_on < d.confirmed_at.date():
+        raise DeletionError(422, "签收日期不能早于终确认日期")
+    previous = d.signed_on
+    d.signed_on = signed_on
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=d.project.code,
+                 deletion_id=d.id, certificate_no=certificate_no(d), signed_on=signed_on.isoformat(),
+                 previous=previous.isoformat() if previous else "")
     return d
 
 
@@ -567,7 +593,8 @@ def record(d: ProjectDeletion) -> dict:
             "on_time": d.completed_at is not None and d.completed_at.date() <= d.due_by,
             "backups_purged_by": (d.completed_at.date() + timedelta(days=get_settings().backup_keep_days)
                                   if d.completed_at else None),
-            "status": d.status, "certificate_no": certificate_no(d), "certificate_status": "待客户签收" if d.confirmed_at else "",
+            "status": d.status, "certificate_no": certificate_no(d), "certificate_status": certificate_status(d),
+            "signed_on": d.signed_on,
             "flowback": d.flowback, "flowback_name": FLOWBACK.get(d.flowback, ""),
             "flowback_refs": d.flowback_refs, "counts": d.counts, "scope": list(SCOPE), "kept": list(KEPT)}
 
