@@ -80,6 +80,13 @@ function Side({ data }) {
         <h3 className="cap">引用与复用</h3>
         <div className="sub">条目记引用次数与最后引用日</div>
         {data.reuse ? (<>
+          {data.reuse.cited_30d !== undefined && (
+            <div aria-label="引用三数">
+              <div className="sb"><span>有效引用</span><span className="mono">{data.reuse.cited_30d.toLocaleString("zh-CN")} 次 / 30 天</span></div>
+              <div className="sb"><span>复用率</span><span className="mono">{data.reuse.reuse_rate}%</span></div>
+              <div className="sb"><span>集中度</span><span className="mono">{data.reuse.top10_share == null ? "—" : `前 10% 条目占 ${data.reuse.top10_share}% 引用`}</span></div>
+            </div>
+          )}
           {data.reuse.top.length ? (
             <div className="tbl-wrap">
             <table className="tbl">
@@ -94,7 +101,7 @@ function Side({ data }) {
             </div>
           ) : <EmptyState title="还没有条目被引用">条目被交付件或顾问对话引用后在这里计数。</EmptyState>}
           <div className="sub">零引用 {data.reuse.zero} 条{data.reuse.zero ? "（180 天零引用进归档候选）" : ""}</div>
-        </>) : <div className="sub">待后端补字段（有效引用、复用率、集中度）</div>}
+        </>) : <div className="sub">引用统计暂时取不到</div>}
       </section>
       {data.layers.includes(REF) && (
         <section className="pnl pad" aria-label="行业参考">
@@ -490,7 +497,7 @@ function DomainView({ d, dkey, onControl }) {
         </tbody>
       </table>
       </div>
-      {d.controls.length > 0 && !d.controls.some((c) => c.state) && <div className="sub">控制项状态（可写 / 勉强 / 不能写）待后端补字段。</div>}
+      {d.controls.length > 0 && !d.controls.some((c) => c.state) && <div className="sub">本域控制项尚无产品槽位落到，状态显示“—”（口径同健康总览）。</div>}
     </section>
   );
 }

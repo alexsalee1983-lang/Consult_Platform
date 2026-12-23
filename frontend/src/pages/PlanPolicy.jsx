@@ -35,7 +35,7 @@ export function PlanPolicyPage({ code }) {
               <DirectionBar code={p.code} onChanged={() => setTick((t) => t + 1)} />
               {/* 六期 #1180：方案取舍（问答型，Agent 出题、逐题选定）从四期分析页搬来 */}
               {/* issue 2035（60-v10 p59-plan-pack）：甘特预览 + 取舍决策卡 + 路线图表格 + 审阅右栏同页 */}
-              <Tradeoffs code={p.code} qaTo={(id) => `${base(p.code)}/n4-slides?tab=qa&card=${encodeURIComponent(id)}`} />
+              <Tradeoffs code={p.code} qaTo={(id) => `${base(p.code)}/n4-plan?part=slides&tab=qa&card=${encodeURIComponent(id)}`} />
               <RoadmapTable code={p.code} onSaved={() => setTick((t) => t + 1)} />
               <div className="sb mb8">
                 <span className="sub">先定关键方向，再分域细化目标方案；取舍结果带入目标方案与路线图。</span>
