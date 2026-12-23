@@ -161,12 +161,14 @@ def plausible_code(value: str) -> bool:
 
 
 def in_text(value: str, text: str) -> bool:
-    """统一写法后逐字出现在原文里（中间空白、换行不计），且两头不与原文的数字或字母连着（“-201”不算命中“-2019”）；
+    """统一写法后逐字出现在原文里（中间空白、换行不计，数字与数字之间的除外），且两头不与原文的数字或字母连着（“-201”不算命中“-2019”）；
     原文里隔着空白或换行的不算连着（#2059：PDF 封面“GB/T 22239-2019”下一行是“1 范围”）。"""
     v = _norm(value)
     if not v:
         return False
-    pat = r"\s*".join(re.escape(c) for c in v)
+    # 空白只许出现在非“数字连数字”处（“1 2”不算命中“12”）
+    pat = "".join(re.escape(c) + ("" if c.isdigit() and n.isdigit() else r"\s*") for c, n in zip(v, v[1:]))
+    pat += re.escape(v[-1])
     if v[0].isascii() and v[0].isalnum():
         pat = r"(?<![A-Za-z0-9])" + pat
     if v[-1].isascii() and v[-1].isalnum():
@@ -221,11 +223,14 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
         # 法律原件不载主席令号的，取“通过 / 修正”日期作版本（#1288 同口径），文号可空
         from .prereview import is_law
 
-        # Agent 抄了却对不上（编的、抄错的）照旧转人工；只有 Agent 留空时才用程序抽的
-        cand = code or doc_code.extract_code(d.title, text, d.file)
-        hit = cand if plausible_code(cand) and in_text(cand, text) else ""
-        if hit:
-            filled["code"] = hit
+        # Agent 抄了却对不上（编的、抄错的）照旧转人工；只有 Agent 留空时才用程序抽的、才取法律版本兜底
+        if code:
+            if plausible_code(code) and in_text(code, text):
+                filled["code"] = code
+            else:
+                stuck.append("code")
+        elif plausible_code(cand := doc_code.extract_code(d.title, text, d.file)) and in_text(cand, text):
+            filled["code"] = cand
         elif is_law(d.title) and (ver := doc_code.law_version(text)):
             filled["version"] = ver
         else:

@@ -464,3 +464,20 @@ def test_law_without_order_no_gets_version():
     out, filled, stuck = source_fill.check(d, ["code"], {**GOOD, "code": ""}, text)
     assert "code" not in stuck and filled["version"] == "2016-11-07通过，2021-06-10修正"
     assert out.version == filled["version"] and sources._law_versioned(out)
+
+
+def test_law_with_made_up_code_still_stuck():
+    """#2085 初审：法律标题、Agent 编了原文里没有的文号，不得靠通过 / 修正日期兜底放行。"""
+    from app.kb import sources
+
+    title = "中华人民共和国示范法"
+    text = f"{title}\n（2016年11月7日第十二届全国人民代表大会常务委员会第二十四次会议通过）\n第一条 为了示范，制定本法。\n"
+    d = sources.Doc(file="a.txt", title=title)
+    _, filled, stuck = source_fill.check(d, ["code"], {**GOOD, "code": "主席令第99号"}, text)
+    assert "code" in stuck and "version" not in filled and "code" not in filled
+
+
+def test_in_text_no_space_between_digits():
+    """#2085 初审：数字之间的空白不放过，“12”不算命中原文“1 2”。"""
+    assert not source_fill.in_text("示范令第12号", "示范令第1 2号")
+    assert source_fill.in_text("示范令第12号", "示范令第 12 号")
