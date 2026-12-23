@@ -31,12 +31,12 @@ MAX_NAME = 32
 ACTION = "plan.meeting"
 
 
-def _defaults(db: Session, p: Project, today: date | None = None) -> list[dict]:
+def _defaults(db: Session, p: Project, today: date | None = None, pl: dict | None = None) -> list[dict]:
     from . import pm_line
 
     out: list[dict] = []
     seen: set[str] = set()
-    for m in pm_line.plan(db, p, today)["milestones"]:
+    for m in (pl or pm_line.plan(db, p, today))["milestones"]:
         name = pm_line.meeting_name(m["what"])
         if name and name not in seen:
             seen.add(name)
@@ -71,10 +71,11 @@ def _label(arr: str, into: str) -> str:
     return {"merged": f"与{into}合并", "skipped": "跳过", "added": "加的会"}.get(arr, "")
 
 
-def items(db: Session, p: Project, today: date | None = None) -> list[dict]:
+def items(db: Session, p: Project, today: date | None = None, pl: dict | None = None) -> list[dict]:
+    """pl：调用方已算好的 pm_line.plan（#2017 组合视图复用健康卡的主计划，免重算）。"""
     ov = _overrides(db, p)
     out = []
-    for d in _defaults(db, p, today):
+    for d in _defaults(db, p, today, pl):
         arr, into = ("merged", d["default_merged_into"]) if d.get("default_merged_into") else ("", "")
         row = ov.pop(d["name"], None)
         when, reason = d["date"], ""
@@ -100,9 +101,9 @@ def view(db: Session, p: Project, user: User) -> dict:
             "can_edit": m is not None and m.project_role == PROJECT_MANAGER}
 
 
-def live(db: Session, p: Project, today: date | None = None) -> list[dict]:
+def live(db: Session, p: Project, today: date | None = None, pl: dict | None = None) -> list[dict]:
     """实际要开的会：去掉跳过、已合并的。"""
-    return [x for x in items(db, p, today) if x["arrangement"] not in ("merged", "skipped")]
+    return [x for x in items(db, p, today, pl) if x["arrangement"] not in ("merged", "skipped")]
 
 
 def _reason(db: Session, user: User, p: Project, reason: str) -> str:
