@@ -123,8 +123,8 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
     box.dispatchEvent(new Event("input", { bubbles: true }));
   });
   expect(where()).toBe("/kb/gaps?q=IR.99");                          // 搜索回到第 1 页
-  expect(listed()).toEqual(["SOC.IR.99 · 实践"]);
-  expect(c.querySelector('[aria-label="分页"]')).toBeNull();
+  expect(listed()).toEqual(["SOC.IR.99"]);
+  expect(c.querySelector('[aria-label="分页"]').textContent).toContain("第 1 / 1 页");
   expect(stub.kbGapBoard).toHaveBeenCalledTimes(1);                 // 搜索、翻页在已取的清单上做，不重取
   act(() => root.unmount()); el.remove(); root = null;
   await render("/kb/gaps?q=GV&p=2");                                 // 带地址打开即还原
