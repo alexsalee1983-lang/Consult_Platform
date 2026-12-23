@@ -87,7 +87,7 @@ test("A-35 知识运营：标题、区块、例外清单表头与按钮", async 
   for (const k of ["例外", "下发包异常", "投毒", "未处理", "全部"]) expect(b.some((t) => new RegExp(`^${k} \\d+$`).test(t)), b.join("|")).toBe(true);
 });
 
-test("#2040 例外清单按后端 group 分组：整批拒收归下发包异常，显示编号与 Agent 建议", async () => {
+test("工作项 2040：例外清单按后端 group 分组：整批拒收归下发包异常，显示编号与 Agent 建议", async () => {
   Object.assign(stub, {
     kbBatchSources: () => Promise.resolve({ dirs: [], questions: [] }),
     kbBatches: () => Promise.resolve([]),
@@ -103,7 +103,7 @@ test("#2040 例外清单按后端 group 分组：整批拒收归下发包异常�
   expect(c.textContent).toContain("核对下发包与白名单后重新投料");
 });
 
-test("#2040 例外清单批量条：选中版本例外后“确认”调批量接口并重载清单，归档 / 转派仍置灰", async () => {
+test("工作项 2040：例外清单批量条：选中版本例外后“确认”调批量接口并重载清单，归档 / 转派仍置灰", async () => {
   const calls = [];
   let items = [{ id: "V7", version_id: 7, done: false, group: "exc", agent_advice: "补来源后发布", kind: "verify_failed", label: "核验失败", doc_id: "D-1", version: 1 }];
   Object.assign(stub, {
@@ -125,7 +125,7 @@ test("#2040 例外清单批量条：选中版本例外后“确认”调批量�
   expect(c.textContent).not.toContain("D-1 v1");
 });
 
-test("#2040 四态 · 域 × 层：格子提示按层列出可写 / 勉强 / 不能写", async () => {
+test("工作项 2040：四态 · 域 × 层：格子提示按层列出可写 / 勉强 / 不能写", async () => {
   const { layerText } = await import("./KbHealthOverview.jsx");
   expect(layerText({ 依据: "writable", 实践: "blocked" })).toBe(" · 按层：依据可写、实践不能写");
   expect(layerText(undefined)).toBe("");
