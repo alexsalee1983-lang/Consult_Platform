@@ -708,3 +708,13 @@ def test_notice_last_item_ending_with_org_suffix_without_stop_kept():
     texts = [e.content.body for e in entries]
     assert len(entries) == 2 and texts[0].endswith("各业务部")
     assert texts[1].endswith("安全小组") and "示范管理办公室" not in texts[1]
+
+
+def test_notice_last_item_org_suffix_directly_before_date_kept():
+    """#2060：末项唯一正文行以“组”结尾、无句号、后面直接接日期（无落款单位行），整行保留。"""
+    text = ("示范通知\n一、检查范围\n检查范围覆盖各业务部\n"
+            "二、报送要求\n报送对象为安全小组\n2030年1月5日\n")
+    d = _notice_doc()
+    entries, _, _ = sources.split_doc(d, text.encode())
+    texts = [e.content.body for e in entries]
+    assert len(entries) == 2 and texts[1].endswith("安全小组")

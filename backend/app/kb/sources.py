@@ -412,8 +412,9 @@ def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str
             if started and (_ATT_LIST.match(ln) or is_date):
                 if is_date:
                     for _ in range(1):      # 日期前的落款单位（一行；短行、不以标点结尾、名称像单位）
-                        if (body and len(body[-1]) <= 30 and not body[-1].endswith(_END)
-                                and not _ITEM.match(body[-1]) and _ORG.search(body[-1])):
+                        if (len(body) >= 2 and len(body[-1]) <= 30 and not body[-1].endswith(_END)
+                                and not _ITEM.match(body[-1]) and not _ITEM.match(body[-2])
+                                and _ORG.search(body[-1])):
                             body.pop()
                         else:
                             break
