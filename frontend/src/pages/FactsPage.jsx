@@ -1,4 +1,4 @@
-// 六期 #1180：中期汇报 › 事实 = 事实清单工作台（总成 5.3，示意 54-v4 `#n3-facts`），替换四期分析页。
+// 六期 #1180：中期材料 › 事实清单 = 事实清单工作台（总成 5.3，示意 54-v4 `#n3-facts`），替换四期分析页。
 // 差距判定的唯一输入：问卷、访谈、观察、资料 → 事实。左栏按控制域分大纲，中间事实表（F 编号、来源引用、置信、改 / 确认 / 标缺证），
 // 右栏审阅 / 依据 / 版本三页签。待你确认清零后提交“确认并开始判定”进 报告 › 判定例外（程序自动初判）；缺证不挡提交，报告写缺证说明。
 // #1186 补齐 54-v4：工作台外壳（版本、导入离线修改、导入客户批注、导出——D3 客户确认版 Excel），条件清单，
@@ -376,7 +376,7 @@ export function FactsPage({ code }) {
           : <Link className="u-btn pri" to={`${b}/n3-report?tab=judge`}>确认并开始判定</Link>}
       </div>
       <div className="row mt8">
-        <RelLink to={`${b}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
+        <RelLink to={`${b}/n3-report?tab=judge`}>中期材料 › 差距报告 › 判定例外</RelLink>
         <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（缺证来源、访谈后待确认）</RelLink>
       </div>
     </>

@@ -358,7 +358,7 @@ export default function Overview({ code, focus }) {
         <Drawer title="动态时间线" onClose={close}><Timeline code={p.code} title="项目动态" eager /></Drawer>
       )}
       {card && (
-        <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-facts`, label: "查看全部待确认" }}>
+        <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-report?part=facts`, label: "查看全部待确认" }}>
           <ul className="lst"><ConfirmCard c={card} onDone={() => { close(); load(); notifyTodos(); }} /></ul>
         </Drawer>
       )}

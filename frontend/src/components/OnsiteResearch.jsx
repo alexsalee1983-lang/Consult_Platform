@@ -776,7 +776,7 @@ export function ShutConfirm({ code, d, onChange }) {
         </div>)}
       <div className="row mt8">
         {d?.pending > 0 && <button type="button" className="u-btn pri sm" title="只认高把握的要点" onClick={() => run(() => api.research.confirmAll(code, null))}>全部认（{d.pending}）</button>}
-        <span className="sub">认过的进事实清单草稿 · <RelLink to={`${base(code)}/n3-report?tab=facts`}>中期材料 › 事实清单</RelLink></span>
+        <span className="sub">认过的进事实清单草稿 · <RelLink to={`${base(code)}/n3-report?part=facts`}>中期材料 › 事实清单</RelLink></span>
       </div>
     </section>
   );

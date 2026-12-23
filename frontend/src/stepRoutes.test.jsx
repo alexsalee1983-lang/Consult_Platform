@@ -20,9 +20,12 @@ async function landing(seg) {
   return c.querySelector("[data-page]").textContent;
 }
 
-test("n3-facts 落事实清单工作台（不再是四期分析页）", async () => {
-  expect(await landing("n3-facts")).toBe("FactsPage:BANK-A");
-});
+test("中期材料的事实清单页签落事实清单工作台（不再是四期分析页；issue 2024 起 n3-facts 并入 n3-report?part=facts）", async () => {
+  const c = await mount(<Routes><Route path="/project/:code/n3-report" element={<StepRoute seg="n3-report" />} /></Routes>,
+    { path: "/project/BANK-A/n3-report?part=facts" });
+  await vi.waitFor(() => expect(c.querySelector("[data-page]")).not.toBeNull(), { timeout: 15000 });
+  expect(c.querySelector("[data-page]").textContent).toBe("FactsPage:BANK-A");
+}, 30000);
 
 test("n2-prep 落访谈准备页（不再是四期输入页）", async () => {
   expect(await landing("n2-prep")).toBe("PrepPage:BANK-A");
