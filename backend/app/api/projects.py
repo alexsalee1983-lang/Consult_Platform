@@ -24,6 +24,8 @@ from ..core.db import get_db
 from ..core.permissions import (
     require_manager,
     BUSINESS_ROLES,
+    KNOWLEDGE_ADMIN,
+    KNOWLEDGE_EXPERT,
     PROJECT_LEAD,
     PROJECT_MANAGER,
     membership,
@@ -154,9 +156,12 @@ class ProjectIn(BaseModel):
 
 
 @router.get("/catalog/products")
-def catalog_products(user: User = Depends(current_user)) -> list[dict]:
-    """立项可选的产品和模块（草稿产品 ready=false，只显示不能立项）。"""
-    return configs.options()
+def catalog_products(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    """立项可选的产品和模块（草稿产品 ready=false，只显示不能立项）。
+    #2043：产品基线 candidate（待审候选计数句）只给业务负责人、知识管理员、知识专家，其余为空串。"""
+    out = configs.options()
+    reviewers = {PROJECT_LEAD, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT}
+    return configs.with_candidates(out, configs.baseline_candidates(db) if roles_of(db, user.id) & reviewers else {})
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)

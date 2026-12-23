@@ -27,7 +27,7 @@ def test_versions_list_and_stats():
         assert consultant.get("/api/kb/versions").status_code == 403
         s = expert.get("/api/kb/stats").json()
         assert s["drafts"] >= 1 and isinstance(s["coverage"], dict) and "zero_hit_searches_30d" in s
-        consultant.get("/api/kb/search", params={"q": "qzxjvwkplm"})  # 不含常见汉字，免得模糊命中其他测试发布的条目
+        consultant.get("/api/kb/search", params={"q": "zqxjkvwq9f3a"})
         assert expert.get("/api/kb/stats").json()["zero_hit_searches_30d"] >= 1
         cs = consultant.get("/api/kb/stats")                       # 五期 A52：顾问只读计数，不含逐条明细
         assert cs.status_code == 200 and cs.json()["published"] == s["published"]
