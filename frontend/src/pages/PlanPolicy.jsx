@@ -12,7 +12,9 @@ import Tradeoffs from "../components/Tradeoffs.jsx";
 import { PLAN_TABS, planTab } from "../directions.js";
 import { Crumb, Tabs } from "./Delivery.jsx";
 import { head, useProject } from "./ProjectPages.jsx";
-import { delivTo } from "../cockpit/navTree.js";
+import { delivTo, pageTitle } from "../cockpit/navTree.js";
+import { api } from "../api.js";
+import { PackReview } from "../components/V10Tail.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -27,17 +29,20 @@ export function PlanPolicyPage({ code }) {
       <Tabs label="方案与制度页签" items={PLAN_TABS} on={tab} to={(k) => `${base(code)}/n4-plan?tab=${k}`} />
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
-          {head(p, "方案与制度")}
+          {head(p, pageTitle("n4-plan", p.depth))}{/* issue 2035：页头用 60-v10 页名“方案材料” */}
           {tab === "plan" && (
             <>
               <DirectionBar code={p.code} onChanged={() => setTick((t) => t + 1)} />
               {/* 六期 #1180：方案取舍（问答型，Agent 出题、逐题选定）从四期分析页搬来 */}
-              <Tradeoffs code={p.code} />
+              {/* issue 2035（60-v10 p59-plan-pack）：甘特预览 + 取舍决策卡 + 路线图表格 + 审阅右栏同页 */}
+              <Tradeoffs code={p.code} qaTo={(id) => `${base(p.code)}/n4-slides?tab=qa&card=${encodeURIComponent(id)}`} />
+              <RoadmapTable code={p.code} onSaved={() => setTick((t) => t + 1)} />
               <div className="sb mb8">
                 <span className="sub">先定关键方向，再分域细化目标方案；取舍结果带入目标方案与路线图。</span>
                 <Link className="u-btn pri" to={delivTo(p.code, "D5")}>去目标方案工作台</Link>
               </div>
               <PlanRoadmap code={p.code} tick={tick} />
+              <PackReview p={p} dcode="D5" title="方案材料" onExport={() => api.exportPlanWord(p.code)} />
             </>
           )}
           {tab === "road" && (

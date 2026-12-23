@@ -2,7 +2,7 @@
 // 跨节点汇总，只查不干活：编辑在各工序页的统一工作台里，导出自动登记；资料导入在 现场访谈 › 回收 › 资料 的导入栏里做。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { delivTo } from "../cockpit/navTree.js";
+import { delivStep, delivTo } from "../cockpit/navTree.js";
 import { can } from "../allowed.js";
 import { api } from "../api.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -12,8 +12,25 @@ import { LoadFail, Loading, useFails } from "./common.jsx";
 import RelLink from "./RelLink.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
-// issue 1373（54-v4 P.docs）：交付件、对外文件两表同一组列
-const COLS = ["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"];
+// issue 1373（54-v4 P.docs）：交付件、对外文件两表同一组列；issue 2033（60-v10 P.docs）：“客户手里”改称“外发 / 签回”，
+// 交付件总表另加 所在节点 / 起草 / 复核 / 签署（对外文件没有这四项）
+const COLS = ["交付件", "视图", "状态", "当前版本", "外发 / 签回", "下一步"];
+export const DOC_COLS = ["交付件", "所在节点", "起草", "复核", "签署", ...COLS.slice(1)];
+// 交付件所在节点 → 该节点的材料页（v10：中期材料 / 方案材料 / 结项材料）
+const NODE_PACK = { n1: ["启动材料", "n1-mat"], n2: ["调研准备", "n2-prep"], n3: ["中期材料", "n3-report"], n4: ["方案材料", "n4-plan"], n5: ["结项材料", "n5-slides"] };
+export function nodePack(dcode) {
+  const n = delivStep(dcode).split("-")[0];
+  return NODE_PACK[n] || null;
+}
+// 起草 / 复核 / 签署：后端逐份给人（d.drafter / d.reviewer / d.signer，issue 待线 1）前，按项目角色推：
+// 起草 = Agent · 顾问审，复核 = 项目经理，签署 = 授权书签字人
+export function docPeople(d, members, persons) {
+  const nm = (m) => m.display_name || m.username;
+  const gw = (members || []).filter((m) => m.project_role !== "manager").map(nm);
+  const pm = (members || []).filter((m) => m.project_role === "manager").map(nm);
+  const sg = (persons || []).filter((k) => k.signer && k.status !== "left").map((k) => k.name);
+  return [d.drafter || (gw.length ? `Agent · ${gw.join("、")}审` : "—"), d.reviewer || pm.join("、") || "—", d.signer || sg.join("、") || "—"];
+}
 
 // issue 1880（总成附录 C、AC-docs-07）：已签且需更新的行，签署人（后端 allowed_actions 带 resign）见“补签”，点开签署弹框
 async function resign(p, d, done, fail) {
@@ -37,25 +54,34 @@ export function DocsTable({ p, out, msg, onExportStage, onChanged }) {
   useEffect(loadFiles, [loadFiles]);
   // issue 1530：定制里开了“调研周报”才进总表（默认关），内容取每日进度摘要汇总，程序出
   const [weekly, setWeekly] = useState(null);
+  const [who, setWho] = useState({});   // issue 2033：成员与客户关键人，推起草 / 复核 / 签署；可忽略：取不到显示“—”
+  useEffect(() => {
+    api.members(p.code).then((m) => setWho((o) => ({ ...o, m })), () => {});
+    api.keyPersons(p.code).then((k) => setWho((o) => ({ ...o, k: k?.persons })), () => {});
+  }, [p.code]);
   useEffect(() => { api.researchWeekly(p.code).then((w) => setWeekly(w?.on ? w : null), () => setWeekly(null)); }, [p.code]);
   const comps = {};
   for (const st of out?.stages || []) for (const d of st.deliverables || []) comps[d.code] = d.components || [];
   const stages = (out?.stages || []).map((s) => s.stage).filter(Boolean);
   return (
-    <section className="pnl pad">
+    <section className="pnl pad" aria-label="交付件总表区">
+      <div className="row g8"><h3 className="h2">交付件总表</h3><span className="sub">全项目只此一份</span></div>
       <div className="sub">跨节点汇总，全项目一份；状态四种：起草中、内部评审、客户确认中、定稿。编辑都在各工序页的统一工作台里，导出自动登记。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
       {err && <div className="err" role="alert">{err}</div>}
       <div className="cap mt8">交付件</div>
       <div className="tbl-wrap">
         <table className="tbl" aria-label="交付件总表">
-          <thead><tr>{COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+          <thead><tr>{DOC_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
           <tbody>
             {live.map((d) => {
               const r = docRow(d, acks[d.code]);
+              const np = nodePack(d.code);
               return (
                 <tr key={d.code}>
                   <td><Link to={delivTo(p.code, d.code)}>{delivName(d.code, d.title)}</Link></td>
+                  <td>{np ? <Link to={`${base(p.code)}/${np[1]}`}>{np[0]}</Link> : "—"}</td>
+                  {docPeople(d, who.m, who.k).map((x, i) => <td key={i} className="sub">{x}</td>)}
                   <td className="sub">{docKind(comps[d.code])}</td>
                   <td><span className={`u-chip ${r.cls}`}>{r.state}</span></td>
                   <td className="mono">{r.internal}</td>
@@ -70,6 +96,7 @@ export function DocsTable({ p, out, msg, onExportStage, onChanged }) {
             {weekly && (
               <tr>
                 <td><RelLink to={`${base(p.code)}/n2-run`}>调研周报</RelLink></td>
+                <td className="sub">现场调研</td><td className="sub">程序汇总</td><td className="sub">—</td><td className="sub">—</td>
                 <td className="sub">程序汇总</td>
                 <td><span className="u-chip c-n">本周 {weekly.sessions} 场</span></td>
                 <td className="mono">{weekly.week_start}～{weekly.week_end}</td>

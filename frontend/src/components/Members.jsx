@@ -6,7 +6,9 @@ import { askConfirm } from "./ConfirmDialog.jsx";
 const PROJECT_ROLES = { manager: "项目经理", member: "项目成员" };
 
 // 项目驾驶舱里的成员面板：成员都能看；只有本项目的项目经理能添加、调整、移出
-export default function Members({ code }) {
+// issue 2035（60-v10 p59-team）：交付设置里叫“我方成员”，页头“添加成员”、每人“换角色 / 转交”定位到本页对应的操作处
+const focusSel = (sel) => { const e = document.querySelector(sel); e?.scrollIntoView?.({ behavior: "smooth", block: "center" }); e?.focus?.(); };
+export default function Members({ code, title = "项目成员" }) {
   const { user } = useAuth();
   const [members, setMembers] = useState([]);
   const [error, setError] = useState("");
@@ -65,7 +67,8 @@ export default function Members({ code }) {
 
   return (
     <section className="pnl pad" aria-label="项目成员">
-      <div className="sb"><h2 className="h2">项目成员</h2><span className="mono sub">{members.length}</span></div>
+      <div className="sb"><span className="row g6"><h3 className="h3">{title}</h3><span className="mono sub">{members.length}</span></span>
+        {isManager && <button type="button" className="u-btn sm" onClick={() => focusSel('[aria-label="筛选同事"]')}>添加成员</button>}</div>
       <ul className="lst">
         {members.map((m) => (
           <li key={m.username} className="sb g6">
@@ -76,10 +79,12 @@ export default function Members({ code }) {
               <span className="row g4 fn">
                 <label className="field">
                   <span className="sr">{m.display_name} 的项目身份</span>
-                  <select className="sm" value={m.project_role} disabled={busy} onChange={(e) => change(m, e.target.value)}>
+                  <select className="sm" id={`role-${m.username}`} value={m.project_role} disabled={busy} onChange={(e) => change(m, e.target.value)}>
                     {Object.entries(PROJECT_ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </label>
+                <button type="button" className="u-btn sm" onClick={() => focusSel(`#role-${CSS.escape(m.username)}`)}>换角色</button>
+                <button type="button" className="u-btn sm" onClick={() => focusSel('[aria-label="转交"] select')}>转交</button>
                 <button type="button" className="u-btn sm" disabled={busy} onClick={() => remove(m)} aria-label={`移出 ${m.display_name}`}>移出</button>
               </span>
             ) : (
@@ -93,7 +98,7 @@ export default function Members({ code }) {
           <div className="sb mt6"><span className="cap">添加成员</span><span className="sub">勾选同事，选好项目身份后添加</span></div>
           <label className="field">
             <span className="sr">筛选同事（按用户名或姓名）</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={64} placeholder="输入姓名或用户名筛选（可不填）" />
+            <input aria-label="筛选同事" value={q} onChange={(e) => setQ(e.target.value)} maxLength={64} placeholder="输入姓名或用户名筛选（可不填）" />
           </label>
           <ul className="lst pick" aria-label="可添加的同事">
             {found.map((u) => (

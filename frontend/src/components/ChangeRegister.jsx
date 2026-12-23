@@ -16,6 +16,8 @@ import { EmptyState } from "./kit.jsx";
 import ChangeDialog, { list } from "./ChangeForm.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 import Drawer from "./Drawer.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
+import { Link } from "react-router";
 
 const VERDICTS = [["clarify", "范围内澄清", "只记录，不动计划"], ["adjust", "范围内调整", "不动费用工期，项目经理定"],
   ["formal", "正式变更", "客户书面确认 + 商务；签回后基线升版"]];
@@ -23,6 +25,19 @@ const VERDICT_TONE = { clarify: "c-n", adjust: "c-c", formal: "c-a" };
 const JUDGE = ["clarify", "adjust", "formal"];
 const OPEN = ["draft", "agreement"];
 const fmt = (n) => `${n > 0 ? "+" : ""}${n}`;
+
+// issue 2033（60-v10 交付管理 › 变更）：工期影响、交付件影响分列；来源按会名 / 批注 / 全景链到出处页
+export const durText = (o) => { const n = o.impact?.duration_days; return n == null ? "待评估" : n ? `${fmt(n)} 天` : "+0"; };
+export function delivDelta(o) {
+  const dl = o.impact?.deliverables || {};
+  const n = (dl.add?.length || 0) - (dl.remove?.length || 0);
+  return dl.add || dl.remove ? `${fmt(n)}${dl.add?.length ? `（${dl.add.join("、")}）` : ""}` : "+0";
+}
+const SRC = [[/^启动会/, "n1-meet"], [/^中期/, "n3-meet"], [/^方案/, "n4-meet"], [/^结项/, "n5-meet"], [/批注/, "n3-report?tab=wb"], [/全景/, "p0-facts"]];
+export function srcTo(code, text) {
+  const hit = SRC.find(([re]) => re.test(text || ""));
+  return hit ? `/project/${encodeURIComponent(code)}/${hit[1]}` : "";
+}
 
 export function impactText(o) {
   const parts = [];
@@ -219,7 +234,7 @@ function SignBack({ code, o, signers, onClose, onDone }) {
   );
 }
 
-export default function ChangeRegister({ code }) {
+export default function ChangeRegister({ code, addSignal = 0 }) {
   const [d, setD] = useState(null);
   const [failed, setFailed] = useState(false);
   const [judge, setJudge] = useState(null);
@@ -233,42 +248,55 @@ export default function ChangeRegister({ code }) {
     api.changeOrders(code).then(setD).catch(() => setFailed(true));
   }, [code]);
   useEffect(load, [load]);
+  useEffect(() => { if (addSignal) setAdding(true); }, [addSignal]);   // issue 2033：页头“登记变更”
   if (failed) return <LoadFail what="变更登记册" onRetry={load} />;
   if (!d) return <Loading />;
   const items = d.items || [];
   const s = d.summary || {};
   const done = (m) => { setAmend(null); setSign(null); setMsg(m); load(); notifyTodos(); };
   const formal = items.filter((o) => o.verdict === "formal" && ["agreement", "effective"].includes(o.status));
+  const back = async (o) => {
+    const r = await askConfirm({ title: `退回 ${o.reg_code}？`, okText: "退回", reason: "退回理由（记一句）", risk: "退回后本条关闭，不动计划与交付件。" });
+    if (r) api.decideChangeOrder(code, o.id, "reject", r).then(() => done(`已退回 ${o.reg_code}`), (e) => setMsg(e.message || "退回失败"));
+  };
   return (
+    <>
+    <section className="pnl pad mb12" aria-label="影响对照合同基线">
+      <div className="row g8"><h3 className="h2">影响对照合同基线</h3><span className="sub">只记工期与交付件影响</span></div>
+      {s.contract_duration ? <CumChart s={s} /> : <div className="sub">{s.conclusion || "合同要点卡写明工期后出对照图"}</div>}
+    </section>
     <section className="pnl pad mb12" aria-label="变更登记册">
       <div className="sb">
-        <span className="row g6"><b>变更登记册</b><span className="u-chip c-n">范围基线 v{s.baseline || 1}</span></span>
+        <span className="row g6"><h3 className="h2">变更登记册</h3><span className="u-chip c-n">范围基线 v{s.baseline || 1}</span></span>
         <button className="u-btn pri" onClick={() => setAdding(true)}>＋ 记为变更</button>
       </div>
       <div className="sub">客户额外需求、范围、时间、人员变化都记在这里；任何页面点“记为变更”即可。锁定后的改动由项目经理三选一判定。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
-      {s.contract_duration ? <CumChart s={s} /> : <div className="sub">{s.conclusion}</div>}
       {items.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="变更登记表">
-            <thead><tr><th>编号</th><th>内容</th><th>类型</th><th>来源</th><th>对照基线</th><th>影响（Agent 评估）</th><th>状态</th></tr></thead>
+            <thead><tr><th>编号</th><th>登记</th><th>内容</th><th>类型</th><th>来源</th><th>对照基线</th><th>工期影响</th><th>交付件影响</th><th>影响（Agent 评估）</th><th>状态</th><th>判定</th></tr></thead>
             <tbody>{items.map((o) => {
               const judgeable = JUDGE.some((k) => can(o, k)) && o.status === "draft";
               return (
                 <tr key={o.id}>
-                  <td>{o.reg_code}</td><td>{o.request}</td><td>{o.kind_name}</td><td>{o.origin || o.source}</td>
-                  <td>{o.baseline_check || "—"}</td>
+                  <td>{o.reg_code}</td><td className="mono">{(o.created_at || "").slice(5, 10) || "—"}</td><td>{o.request}</td><td>{o.kind_name}</td>
+                  <td>{srcTo(code, o.origin || o.source) ? <Link to={srcTo(code, o.origin || o.source)}>{o.origin || o.source}</Link> : o.origin || o.source}</td>
+                  <td>{o.baseline_check || "—"}</td><td className="mono">{durText(o)}</td><td className="mono">{delivDelta(o)}</td>
                   <td><span className="row g6">{impactText(o)}<button className="u-btn sm" onClick={() => setView(o)}>对照合同基线</button>
                     {OPEN.includes(o.status) && <button className="u-btn sm" onClick={() => setAmend(o)}>补影响说明</button>}</span></td>
                   <td>{o.status === "draft"
                     ? <span className="row g6"><span className="u-chip c-a">待项目经理评估</span>
-                      <span className="sub">建议：{o.commercial ? "正式变更" : "范围内调整"}</span>
-                      {judgeable ? <button className="u-btn pri" onClick={() => setJudge(o)}>去判定</button>
-                        : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>}</span>
+                      <span className="sub">建议：{o.commercial ? "正式变更" : "范围内调整"}</span></span>
                     : <span className="row g6">{o.verdict && <span className={`u-chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>}
                       <span className={`u-chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
                       {o.signed && <span className="sub">{o.signed.on} 签回{o.signed.signer_name && ` · ${o.signed.signer_name}`}</span>}
                       {o.status === "agreement" && can(o, "agreement_signed") && <button className="u-btn sm" onClick={() => setSign(o)}>登记签回</button>}</span>}</td>
+                  <td><span className="row g6">{o.status === "draft"
+                    ? judgeable ? <button className="u-btn sm pri" onClick={() => setJudge(o)}>判定</button>
+                      : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>
+                    : <button className="u-btn sm" onClick={() => setView(o)}>看判定</button>}
+                    {OPEN.includes(o.status) && can(o, "reject") && <button className="u-btn sm" onClick={() => back(o)}>退回</button>}</span></td>
                 </tr>);
             })}</tbody>
           </table>
@@ -283,5 +311,6 @@ export default function ChangeRegister({ code }) {
       {sign && <SignBack code={code} o={sign} signers={d.signers || []} onClose={() => setSign(null)} onDone={done} />}
       {adding && <ChangeDialog code={code} origin="变更登记册" onClose={() => setAdding(false)} onDone={(m) => { setMsg(m); load(); }} />}
     </section>
+    </>
   );
 }

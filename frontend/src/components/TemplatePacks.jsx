@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading, LoadFail } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
+import RelLink from "./RelLink.jsx";
 
 const LEVEL_TONE = { 签: "danger", 审: "warn", 看: "info" };
 
@@ -66,7 +67,8 @@ export function PackPreview({ product, onClose }) {
 }
 
 // 规则与阈值 › 公司模板 › 产品模板包：列表 + 版本记录
-export default function TemplatePacks() {
+// part："list" 只出模板包列表（公司模板页签），"versions" 只出版本记录（版本与审批页签），不传两块都出
+export default function TemplatePacks({ part }) {
   const [packs, setPacks] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState("");
@@ -75,40 +77,44 @@ export default function TemplatePacks() {
   if (failed) return <LoadFail what="产品模板包" onRetry={load} />;
   if (!packs) return <Loading />;
   if (!packs.length) return <EmptyState title="还没有产品模板包">由知识管理员在 公司模板 › 版本与审批 登记新版候选。</EmptyState>;
+  const lv = (p, l) => p.files.filter((f) => f.level === l).length;
   return (
     <>
-      <section className="pnl pad" aria-label="产品模板包">
-        <div className="sb"><b className="sm">产品模板包</b>
+      {part !== "versions" && <section className="pnl pad" aria-label="产品模板包">
+        <div className="sb"><h3 className="h2">产品模板包</h3>
           <span className="sub">SOC、IRE 于 12-15 作为 v1 生效（统筹首稿，待专家复核）；新立项默认套当前生效版</span></div>
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>模板包</th><th>文件</th><th>状态</th><th></th></tr></thead>
+            <thead><tr><th>产品</th><th>文件</th><th>签 · 审 · 看</th><th>示例项目</th><th>版本</th><th></th></tr></thead>
             <tbody>{packs.map((p) => (
               <tr key={p.product}>
                 <td>{p.name}</td>
                 <td className="sub">{p.files.length} 个</td>
+                <td className="mono">{lv(p, "签")} · {lv(p, "审")} · {lv(p, "看")}</td>
+                <td className="mono">{p.example_project || "—"}</td>
                 <td><VersionChips v={p.current} /></td>
                 <td><button type="button" className="u-btn sm" onClick={() => setOpen(open === p.product ? "" : p.product)}>预览</button></td>
               </tr>))}
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
       {open && <PackPreview product={open} onClose={() => setOpen("")} />}
-      <section className="pnl pad" aria-label="产品模板包版本记录">
-        <b className="sm">产品模板包 · 版本记录</b>
+      {part !== "list" && <section className="pnl pad" aria-label="产品模板包版本记录">
+        <h3 className="h2">产品模板包 · 版本记录</h3>
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>模板包</th><th>版本</th><th>日期</th><th>来源</th><th>状态</th></tr></thead>
+            <thead><tr><th>模板包</th><th>版本</th><th>日期</th><th>来源</th><th>状态</th><th></th></tr></thead>
             <tbody>{packs.flatMap((p) => p.versions.map((v) => (
               <tr key={`${p.product}-${v.version}`}>
                 <td>{p.name}</td><td>{v.label}</td><td>{v.date}</td><td>{v.source}</td><td><VersionChips v={v} /></td>
+                <td><button type="button" className="u-btn sm" onClick={() => setOpen(open === p.product ? "" : p.product)}>预览</button></td>
               </tr>)))}
             </tbody>
           </table>
         </div>
         <div className="sub">“待专家复核”不挡使用；复核意见走新版候选，生效为 v1.1。</div>
-      </section>
+      </section>}
     </>
   );
 }
@@ -122,13 +128,14 @@ export function PackSamples({ p }) {
   const used = p.template_pack;
   return (
     <section className="pnl pad" aria-label="模板与样例">
-      <div className="sb"><b className="sm">模板与样例</b><span className="sub">项目只记版本号，不存副本</span></div>
+      <div className="sb"><h3 className="h2">模板与样例</h3><RelLink to="/settings/rules?tab=tpl">公司模板</RelLink></div>
       <div className="sub">
         {used ? <>本项目套用 <b>{used.product} 模板包 {used.version}</b>（立项时的生效版）</> : "本项目立项时没有套用产品模板包"}
       </div>
       <div className="row g6 mt6">
-        {packs.map((x) => (
-          <button key={x.product} type="button" className={`u-btn sm${used?.product === x.product ? " pri" : ""}`}
+        {used && <button type="button" className="u-btn sm pri" onClick={() => setOpen(open === used.product ? "" : used.product)}>预览模板包</button>}
+        {packs.filter((x) => x.product !== used?.product).map((x) => (
+          <button key={x.product} type="button" className="u-btn sm ghost"
             onClick={() => setOpen(open === x.product ? "" : x.product)}>{x.product} 包 {x.current?.version || ""}</button>
         ))}
       </div>

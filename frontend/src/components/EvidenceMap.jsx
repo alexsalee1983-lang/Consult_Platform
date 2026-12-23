@@ -19,6 +19,43 @@ const ROLE = { lead: "主责", witness: "印证" };
 const CHECK = { gap: "没有部门取证", few_depts: "不足两个部门" };
 const NEXT_ROLE = { "": "lead", lead: "witness", witness: "" };
 const roleName = (r) => ROLE[r] || "无";
+// issue 2034（v10 p59-survey-prep）：矩阵两种看法——分工（主责 / 印证 + 方式，可点改分工）、取证方式（只看问谈看料验，只读，由题目来源定）
+const MODES = [["role", "分工"], ["way", "取证方式"]];
+const STEP_FILL = { done: "var(--ok)", mine: "var(--amber)", wait: "var(--tx3)" };
+
+// 调研包流水线五步（来源 → 取证计划 → 生成 → 发放 → 回收），只由信息源地图数据推导；发放、回收的细数在各自页签
+export function pipeSteps(d) {
+  const deps = d?.departments?.length || 0, rows = d?.rows?.length || 0;
+  const n = (k) => (d?.states || []).find((x) => x.key === k)?.n || 0;
+  const got = n("answered") + n("proven");
+  return [
+    ["来源", deps ? "done" : "mine", deps ? `全景组织架构 ${deps} 部门` : "先登记部门"],
+    ["取证计划", rows ? "done" : deps ? "mine" : "wait", rows ? `${rows} 个检查点` : "等问卷清单"],
+    ["生成", rows ? "done" : "wait", rows ? "问卷 · 提纲 · 观察表" : "等取证计划"],
+    ["发放", rows ? "mine" : "wait", "见发放页签"],
+    ["回收", got ? "mine" : "wait", got ? `已答 ${got} 个检查点` : "等发放"],
+  ];
+}
+
+function PipeChart({ steps }) {
+  const w = 980, gap = w / steps.length;
+  return (
+    <svg className="ch" viewBox={`0 0 ${w} 80`} width="100%" height="80" role="img"
+      aria-label={`调研包流水线：${steps.map(([n, , t]) => `${n} ${t}`).join(" → ")}`}>
+      {steps.map(([name, st, note], i) => {
+        const cx = gap * i + gap / 2;
+        return (
+          <g key={name}>
+            {i > 0 && <line x1={cx - gap + 14} y1="20" x2={cx - 14} y2="20" stroke="var(--ln2)" strokeWidth="2" />}
+            <circle cx={cx} cy="20" r="10" fill={STEP_FILL[st] || STEP_FILL.wait} />
+            <text x={cx} y="50" textAnchor="middle" fill="var(--tx)" fontSize="14">{name}</text>
+            <text x={cx} y="70" textAnchor="middle" fill="var(--tx3)" fontSize="12">{note}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 // issue 1803（附录 F.2，AC-p59-survey-prep-02）：空态“看示例（BANK-A）”用的只读示例地图。纯前端静态虚拟数据，不调后端、不进任何真实计数。
 export const SAMPLE_MAP = {
@@ -126,16 +163,18 @@ function RowHead({ r, busy, onNa, onUndo }) {
 }
 
 // 渲染块拆分（A250）：一行一个记忆化块，乐观更新改一行时其余行不重渲染
-const MapRow = memo(function MapRow({ r, busy, onMark, onCell }) {
+const MapRow = memo(function MapRow({ r, busy, onMark, onCell, mode }) {
   return (
     <tr className={r.na ? "na" : ""}>
       <RowHead r={r} busy={busy} onNa={(why) => onMark(r.control, true, why)} onUndo={() => onMark(r.control, false, "")} />
       {r.cells.map((x) => (
         <td key={x.dept} className={`mx-c ${x.role || "none"}${x.edited ? " ed" : ""}`}
           title={x.edited ? `人改过 · Agent 版本：${roleName(x.agent_role)}` : undefined}>
-          <button type="button" className="mx-cb" disabled={busy || r.na} aria-label={`${r.control} ${x.dept} ${roleName(x.role)}，点击改为${roleName(NEXT_ROLE[x.role || ""])}`}
+          <button type="button" className="mx-cb" disabled={busy || r.na || mode === "way"}
+            title={mode === "way" ? "取证方式由题目来源决定；改分工请切回“分工”" : undefined}
+            aria-label={`${r.control} ${x.dept} ${roleName(x.role)}，点击改为${roleName(NEXT_ROLE[x.role || ""])}`}
             onClick={() => onCell(r.control, x.dept, NEXT_ROLE[x.role || ""])}>
-            {x.role && <span className="mx-role">{ROLE[x.role]}</span>}
+            {mode !== "way" && x.role && <span className="mx-role">{ROLE[x.role]}</span>}
             {x.ways.length > 0 && <span className="mx-way mono">{x.ways.join("")}</span>}
           </button>
         </td>
@@ -169,6 +208,7 @@ export default function EvidenceMap({ code, base }) {
     }).then((r) => { if (!r.ok) setErr(r.message); }).finally(() => setBusy(false));
   }, [code]);
   const [panel, setPanel] = useState("");
+  const [mode, setMode] = useState("role");
   const call = useCallback((fn) => {
     setBusy(true); setErr("");
     Promise.resolve().then(fn).then((x) => { setD(x); return x; })
@@ -183,14 +223,29 @@ export default function EvidenceMap({ code, base }) {
   const s = d.summary;
   return (
     <section className="mx-wrap" aria-label="信息源地图">
-      <StateBar states={d.states} at={st} onPick={pick} />
+      <section className="pnl pad mb8" aria-label="调研包流水线">
+        <div className="row g10"><h3 className="h2">调研包流水线</h3>
+          <span className="sub">以取证计划为底座：程序从项目全景（范围、组织架构、周期）组装；Agent 只出分工建议与措辞，你只处理例外</span></div>
+        <PipeChart steps={pipeSteps(d)} />
+      </section>
+      <section className="pnl pad mb8" aria-label="取证计划">
+        <div className="row g10"><h3 className="h2">取证计划</h3><span className="sub">{s.rows} 个检查点 · 五态</span></div>
+        <div className="kpis">
+          {d.states.map((x) => <div key={x.key} className="u-kpi"><span className="cap">{x.name}</span><div className="n">{x.n}</div></div>)}
+        </div>
+        <StateBar states={d.states} at={st} onPick={pick} />
+        <div className="sub mt6">导入、访谈标记、观察回录只改状态，不另建账；信息源地图、问卷、提纲、观察表都是它的视图或导出件。</div>
+      </section>
       <div className="row g10 mt8 mb8">
         <span className="cap">信息源地图 · 控制项 × 部门</span>
+        <span className="u-seg" role="group" aria-label="矩阵看法">
+          {MODES.map(([k, n]) => <button key={k} type="button" className={mode === k ? "on" : ""} aria-pressed={mode === k} onClick={() => setMode(k)}>{n}</button>)}
+        </span>
         <span className="mx-sp" />
         <button type="button" className="u-btn sm" aria-expanded={panel === "mine"} onClick={() => setPanel(panel === "mine" ? "" : "mine")}>
           查看我的改动 <em>{editedCells(d).length}</em></button>
         <button type="button" className="u-btn sm" aria-expanded={panel === "reset"} onClick={() => setPanel(panel === "reset" ? "" : "reset")}>一键恢复 Agent 版本</button>
-        <RelLink to={`${base}/p0-facts`}>+ 部门（项目全景 › 组织架构）</RelLink>
+        <RelLink to={`${base}/p0-facts`}>+ 部门</RelLink>
         <RelLink to={`${base}/change`}>增删控制项走变更</RelLink>
       </div>
       {panel === "mine" && <MinePanel cells={editedCells(d)} busy={busy} onRestore={onRestore} onClose={() => setPanel("")} />}
@@ -220,7 +275,7 @@ export default function EvidenceMap({ code, base }) {
             <thead><tr><th scope="col">控制项</th>{d.departments.map((n) => <th key={n} scope="col">{n}</th>)}</tr></thead>
             <tbody>
               {v.padTop > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(v.padTop) }} />}
-              {rows.slice(v.start, v.end).map((r) => <MapRow key={r.control} r={r} busy={busy} onMark={mark} onCell={onCell} />)}
+              {rows.slice(v.start, v.end).map((r) => <MapRow key={r.control} r={r} busy={busy} onMark={mark} onCell={onCell} mode={mode} />)}
               {v.padBottom > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(v.padBottom) }} />}
             </tbody>
           </table>
@@ -232,7 +287,7 @@ export default function EvidenceMap({ code, base }) {
           ? <span className="mx-warn">{s.gaps ? ` · ${s.gaps} 项没有部门取证` : ""}{s.few_depts ? ` · ${s.few_depts} 项不足两个部门` : ""}</span>
           : " · 每项 ≥2 个部门、有主责"}
       </div>
-      <div className="sub mt6">问 问卷 · 谈 访谈 · 看 观察 · 料 资料 · 验 技术验证。接口人与联系方式在发放页签。</div>
+      <div className="sub mt6">问 问卷 · 谈 访谈 · 看 观察 · 料 资料 · 验 技术验证（切到“取证方式”看）。列头读 <RelLink to={`${base}/p0-facts`}>项目全景 › 组织架构</RelLink>，部门只在那里增删；接口人与联系方式在发放页签。</div>
     </section>
   );
 }

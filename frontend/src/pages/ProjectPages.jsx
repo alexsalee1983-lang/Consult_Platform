@@ -17,11 +17,12 @@ import MeetingGate from "../components/MeetingGate.jsx";
 import { VoteBars } from "../components/StepHero.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { notifyTodos, outputCounts } from "../cockpit/view.js";
-import { stepName } from "../cockpit/navTree.js";
+import { pageTitle, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { ModelDownBar } from "../components/ModelDown.jsx";
 import { usePrintPart } from "../printHead.js";   // issue 1785（F.8）：打印页眉印项目代号
+import { AcceptMap, NeedLinks } from "../components/V10Tail.jsx";   // issue 2035
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -89,8 +90,8 @@ export const head = (p, title) => <PageHeader cap={`${p.code} · ${p.industry} �
 const MEETINGS = {
   "n1-meet": { kind: "kickoff", title: "启动会", gate: "1" },
   "n3-meet": { src: MIDTERM, title: "中期汇报会", gate: "2", rel: [["n3-report", "差距分析报告（回写）"], ["change", "变更登记册"]] },
-  "n4-meet": { src: REVIEW, title: "方案评审会", gate: "opt-n4", rel: [["n4-plan", "方案与制度"], ["change", "变更登记册"]] },
-  "n5-meet": { kind: "closing", title: "结项汇报会", gate: "3", rel: [["n5-close", "收尾 › 验收对照"], ["change", "变更登记册"]] },
+  "n4-meet": { src: REVIEW, title: "方案评审会", gate: "opt-n4", need: [["方案材料定稿", "n4-plan"]], rel: [["n4-plan", "方案与制度"], ["change", "变更登记册"]] },
+  "n5-meet": { kind: "closing", title: "结项汇报会", gate: "3", need: [["结项材料定稿", "n5-slides"]], rel: [["n5-close", "收尾 › 验收对照"], ["change", "变更登记册"]] },
   mm: { kind: "monthly", title: "月度例会", rel: [["plan", "主计划"], ["change", "变更登记册"]] },
 };
 
@@ -100,7 +101,8 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   const cfg = MEETINGS[seg] || MEETINGS["n1-meet"];
   return (
     <>
-      {head(p, stepName(seg, p.depth) || cfg.title)}
+      {head(p, pageTitle(seg, p.depth) || cfg.title)}{/* issue 2034：页头用 60-v10 页名（启动会、中期会） */}
+      {cfg.need && <NeedLinks code={p.code} items={cfg.need} />}{/* issue 2035：60-v10 页头前置按钮 */}
       {seg === "n4-meet" && <VoteBars code={p.code} />}{/* issue 2008：取舍表决条（60-v10 p59-plan-mtg） */}
       <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} light={cfg.kind === "monthly"} onChanged={() => { load(); notifyTodos(); }} />
       {cfg.gate && <MeetingGate key={`g-${seg}`} code={p.code} gid={cfg.gate} />}
@@ -160,6 +162,7 @@ export function ClosePage({ code }) {
   return (
     <>
       {head(p, stepName("n5-close", p.depth))}
+      {tab === "accept" && <><NeedLinks code={p.code} items={[["验收单签回（关口 ③）", "n5-meet"]]} /><AcceptMap p={p} /></>}{/* issue 2035：60-v10 p59-wrapup */}
       <Closeout p={p} onChange={load} tab={tab} />
       {tab !== "dispose" ? null : can(p, "manage") ? <Retention p={p} onChange={load} /> : (
         <details className="pnl pad" aria-label="项目经理专属设置">

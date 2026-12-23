@@ -83,10 +83,11 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
 test("工作项 1087：变更页内标题为变更登记册；异常处理页文案对齐 54-v4，不再指路收尾", async () => {
   base();
   let c = await MANAGE("/project/BANK-A/change");
-  expect(c.querySelector("h1").textContent).toBe("变更登记册 · 安全运营中心建设");
+  expect(c.querySelector("h1").textContent).toBe("交付管理 · 安全运营中心建设");   // issue 2033：v10 四页签同一标题
+  expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toContain("变更登记册");
   act(() => root.unmount()); el.remove();
   c = await MANAGE("/project/BANK-A/exc");
-  expect(c.querySelector("h1").textContent).toBe("异常处理 · 安全运营中心建设");
+  expect(c.querySelector("h1").textContent).toBe("交付管理 · 安全运营中心建设");
   expect(c.textContent).toContain("不按计划走时在这里处置；每一步留痕");
   expect(c.textContent).not.toContain("验收保留期、归档与处置在");
 });
@@ -113,6 +114,8 @@ test("AC-settings-01 交付设置三页签：团队与转交（主数据唯一�
   expect(t.textContent).not.toContain("已被覆盖");
   expect(t.textContent).not.toContain("待确认");
   expect(c.textContent).toContain("1 项待确认");
+  const add = [...c.querySelectorAll("a")].find((x) => x.textContent.includes("新增定制"));   // 六期 2009：v10 对照，新增定制入口走变更登记
+  expect(add && add.getAttribute("href")).toContain("/project/BANK-A/change");
   act(() => root.unmount()); el.remove();
   c = await S("?tab=fmt");
   expect(c.querySelector('nav[aria-label="交付设置页签"] a.on').textContent).toBe("对外格式");
@@ -156,13 +159,13 @@ test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去�
   expect(s.querySelector(".kpi")).toBeNull();
   expect(s.querySelector('[aria-label="累计人日"]')).toBeNull();
   expect(s.textContent).not.toContain("人日");
-  expect(s.textContent).toContain("⑧ 交付管理");
-  const tabs = [...s.querySelectorAll('[role="tab"]')];
+  expect(s.querySelector("h3").textContent).toBe("交付管理");   // issue 2033：v10 区块标题
+  const tabs = [...s.querySelectorAll('[aria-label="交付管理小页签"] button')];
   expect(tabs.map((b) => b.textContent)).toEqual(["计划", "商务与付款", "风险与变更"]);
   expect(s.querySelector('a[href="/project/BANK-A/plan"]').textContent).toBe("→ 维护");
   // 驾驶舱无编辑控件
   expect(s.querySelectorAll("input, textarea, select, [contenteditable]").length).toBe(0);
-  expect([...s.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab")).toBe(true);
+  expect([...s.querySelectorAll("button")].every((b) => b.closest('[aria-label="交付管理小页签"]'))).toBe(true);
   await act(async () => tabs[1].click());
   // issue 1223：商务按付款节点逐行（项 / 挂在 / 状态），合同金额立项后只读
   const rows = [...s.querySelectorAll("tbody tr")].map((r) => [...r.cells].slice(0, 2).map((x) => x.textContent));
@@ -277,7 +280,7 @@ test("AC-docs-15 issue 1229 异常处理：本项目当前异常（迟签自动�
   expect(cur.textContent).toContain("客户数据授权书签回");
   expect(cur.textContent).toContain("迟签");
   expect(cur.textContent).toContain("自动触发");
-  expect(cur.textContent).not.toContain("资产清单");        // 资料逾期在“在等谁”，不算异常
+  expect(cur.textContent).toContain("资产清单");            // issue 2033（60-v10 当前异常）：回收逾期也列一行，去向“我的任务 · 五灯客户”
   expect(cur.textContent).toContain("Agent 不可用");
   const auto = c.querySelector('[aria-label="自动触发"]');
   expect(auto.textContent).toContain("关口拒签 / 迟签");
@@ -305,7 +308,7 @@ test("AC-settings-13 issue 1229 定制：默认值列、恢复默认（撤回留
   stub.withdrawCustomization = async (code, id) => { calls.push([code, id]); return {}; };
   const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
   const t = c.querySelector('[aria-label="与默认不同的项"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["项", "本项目", "默认", "谁改 · 理由", ""]);
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["项", "公司默认", "本项目", "理由", "改动人"]);
   expect(t.textContent).toContain("产品默认");
   const btns = [...t.querySelectorAll("button")].filter((b) => b.textContent === "恢复默认");
   expect(btns.length).toBe(1);                         // 一次性且已用过的不能恢复
@@ -341,7 +344,7 @@ test("issue 1229 驾驶舱 ⑧ 风险与变更页签：维护去变更，另有�
   base();
   const c = await render(<DeliveryBrief code="BANK-A" />);
   const s = c.querySelector('section[aria-label="交付管理摘要"]');
-  await act(async () => [...s.querySelectorAll('[role="tab"]')][2].click());
+  await act(async () => [...s.querySelectorAll('[aria-label="交付管理小页签"] button')][2].click());
   expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("→ 维护");
   expect(s.querySelector('a[href="/project/BANK-A/exc"]').textContent).toBe("→ 异常处理");
 });
@@ -358,10 +361,11 @@ test("issue 1229 交付件：总表（视图 / 四态 / 当前版本 / 客户手
   expect([...sub.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
     ["/project/BANK-A/docs?dc=list", "交付件总表"], ["/project/BANK-A/docs?dc=ledger", "资料台账"]]);
   const t = c.querySelector('table[aria-label="交付件总表"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"]);
+  // issue 2033（60-v10）：补 所在节点 / 起草 / 复核 / 签署，“客户手里”改称“外发 / 签回”
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "所在节点", "起草", "复核", "签署", "视图", "状态", "当前版本", "外发 / 签回", "下一步"]);
   const rows = [...t.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent));
-  expect(rows).toEqual([["现状差距分析", "Word", "客户确认中", "v4", "未发", "登记客户确认凭证"],
-    ["调研事实清单", "—", "待签署", "v2", "—（内部）", "过质量门禁后签署"]]);
+  expect(rows).toEqual([["现状差距分析", "启动材料", "—", "经理甲", "—", "Word", "客户确认中", "v4", "未发", "登记客户确认凭证"],
+    ["调研事实清单", "调研准备", "—", "经理甲", "—", "—", "待签署", "v2", "—（内部）", "过质量门禁后签署"]]);
   const o = c.querySelector('table[aria-label="对外文件"]');
   expect(o.textContent).toContain("周报");
   expect(o.textContent).toContain("v2 · 2027-01-10");

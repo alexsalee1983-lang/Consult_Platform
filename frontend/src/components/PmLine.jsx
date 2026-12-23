@@ -159,7 +159,10 @@ export default function PmLine({ code, part = "all" }) {
       </div>
       {part === "plan" && (
         <>
-          <Panel title="计划" n={`第 ${plan.week} 周 · ${plan.phase}阶段 · 来源 ${plan.source}`}><Gantt plan={plan} /></Panel>
+          <section className="pnl pad" aria-label="甘特与关口预测">{/* issue 2033（60-v10 交付管理 › 计划） */}
+            <div className="row"><h3 className="h2">甘特与关口预测</h3><span className="sub ml-a">第 {plan.week} 周 · {plan.phase}阶段 · 来源 {plan.source}</span></div>
+            <Gantt plan={plan} />
+          </section>
           <div className="kpis">
             <section className="pnl pad" aria-label="关口预测"><span className="cap">关口预测</span>
               {plan.milestones.filter((m) => m.predicted).map((m) => (

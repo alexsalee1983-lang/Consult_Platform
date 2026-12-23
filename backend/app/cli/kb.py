@@ -380,6 +380,32 @@ def kb_agent_backfill(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_source_fill_backfill(args: argparse.Namespace) -> int:
+    """issue 2027 SRC 积压回扫：不重跑清单入库，在审、没有补全记录、核验没过的规则全是 Agent 能补的原件
+    每份排一个 kb.source_fill；--dry-run 按原因打印计数。"""
+    from pathlib import Path
+
+    from ..kb import source_fill
+
+    manifest, src = Path(args.manifest), Path(args.dir)
+    if not manifest.is_file() or not src.is_dir():
+        print("清单文件或资料目录不存在", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        r = source_fill.src_backfill(db, manifest, src, operator="cli", limit=args.limit, dry_run=args.dry_run)
+        paused = source_fill.available(db)
+    print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条")
+    print("不适用（份）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
+                          or "无"))
+    if paused:
+        print(f"自动发布暂停：{paused}，Agent 补全通过的也转人工")
+    if args.dry_run:
+        print("dry-run：未排队")
+        return 0
+    print(f"已排队 {len(r.queue)} 份")
+    return 0
+
+
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
     """积压重跑（四期试用缺陷，负责人 2026-11-25 同意）：待审版本里，规则预判上线前知识审核 Agent 判
     “不重复、不冲突”没过的，各排一次 kb.agent_review（rerun）。--dry-run 只按规则预判类别打印计数，不排队。

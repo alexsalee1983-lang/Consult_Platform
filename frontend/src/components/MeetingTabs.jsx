@@ -14,7 +14,8 @@ import { LoadFail, Loading } from "./common.jsx";
 import OfflineConfirm from "./OfflineConfirm.jsx";
 import RelLink from "./RelLink.jsx";
 import StrictCards from "./StrictCards.jsx";
-import { MeetingPrep, MeetingRecorder, ReflowPreview, Revision, StageBar, StrictBar } from "./MeetingStages.jsx";
+import { MeetingPrep, MeetingRecorder, OfflineDialog, ReflowPreview, Revision, StageBar, StrictBar } from "./MeetingStages.jsx";
+import { ImportButton } from "./ImportPanel.jsx";
 import { phaseOf, planDate, revision, stagesOf } from "../meetingStages.js";
 import { MeetingRing } from "./StepHero.jsx";
 
@@ -171,9 +172,9 @@ function Notes({ name, notes, locked, onNote }) {
   );
 }
 
-function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra, recorder }) {
+function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra, recorder, start = "ask" }) {
   const [big, setBig] = useState(false);
-  const [sub, setSub] = useState("ask");
+  const [sub, setSub] = useState(start);
   const label = { ask: `请您确认（会上 ${t.total - t.pending} · 会后 ${t.pending}）`, ag: "议程投屏", rec: `会上记录 ${notes.length}`, desk: "记录台" };
   const subs = recorder ? [...LIVE_TABS, ["desk", "记录台"]] : LIVE_TABS;
   return (
@@ -203,6 +204,32 @@ function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra, recor
         </>
       )}
     </>
+  );
+}
+
+// issue 2034（60-v10 会议页页头）：导入（同一个导入抽屉）、导出离线记录（两种形态）；已确认的会“重开”= 去纪要追加更正
+function MeetingActs({ code, onOffline, onReopen }) {
+  return (
+    <div className="row g8 wrap mb8" aria-label="会议页操作">
+      <ImportButton code={code} />
+      <button type="button" className="u-btn sm" onClick={onOffline}>导出离线记录</button>
+      {onReopen && <button type="button" className="u-btn sm" title="已确认的会原确认项只读，重开后在纪要里追加更正" onClick={onReopen}>重开</button>}
+    </div>
+  );
+}
+
+// issue 2034（60-v10 会后 · 纪要）：客户版 = 纪要页签（会上定的事与会后确认事项），内部版 = 会上记录（含速记）
+function MinutesCard({ m, onClient, onInternal }) {
+  const pending = m.items.filter((i) => i.result === "pending").length;
+  return (
+    <div className="pnl pad mb12" aria-label="纪要">
+      <div className="sb"><h3 className="h3">纪要</h3><span className="sub">会上定的自动成骨架，Agent 起草两版</span></div>
+      <div className="row g8 mt6">
+        <button type="button" className="u-btn sm" onClick={onClient}>客户版</button>
+        <button type="button" className="u-btn sm" onClick={onInternal}>内部版</button>
+      </div>
+      <div className="sub mt8">离线确认表（只装会上没定的）：{pending ? `${pending} 项 · 会议确认后在“回收”页签导出` : "没有待定项"}</div>
+    </div>
   );
 }
 
@@ -489,6 +516,8 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
   const setStage = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("stage", k); n.delete("tab"); return n; });
   const [pv, setPv] = useState(null);
   const [err, setErr] = useState("");
+  const [off, setOff] = useState(false);       // issue 2034：离线录入两种形态
+  const [liveSub, setLiveSub] = useState("");
   const load = useCallback(async () => {
     try { setM((await src.load(code)) || null); } catch (e) { setErr(e.message || "加载失败"); }
   }, [code, src]);
@@ -563,22 +592,19 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
   const name = title || m?.kind_name || "会议";
   if (m === undefined) return err ? <LoadFail what={name} onRetry={() => { setErr(""); load(); }} /> : <Loading inline />;
   const bar = src.generic && <StageBar stages={stages} cur={stage} now={autoStage} onPick={setStage} />;
-  if (src.generic && (m === null || stage === "pre")) {
+  const offline = off && <OfflineDialog code={code} m={src.generic ? m : null} onClose={() => setOff(false)} />;
+  // issue 2034：中期汇报会、方案评审会还没开会时同样先出会前（议程、参会与分工），不再只给一个“开始会议”
+  if (m === null || (src.generic && stage === "pre")) {
     return (
       <section aria-label={`${name} · 会议`}>
         <div className="row mb8"><b>{name}</b>{m?.round > 1 && <StatusChip tone="info">第 {m.round} 次</StatusChip>}</div>
-        {strict && <StrictBar />}
+        <MeetingActs code={code} onOffline={() => setOff(true)} />
+        {offline}
+        {src.generic && strict && <StrictBar />}
         {bar}
         {err && <div className="note-amber mb8">{err}</div>}
-        <MeetingPrep code={code} title={name} m={m} light={light} date={date} onStart={start} />
+        <MeetingPrep code={code} title={name} m={m} light={light} date={date} onStart={start} onOffline={() => setOff(true)} />
       </section>
-    );
-  }
-  if (m === null) {
-    return (
-      <EmptyState title={`还没有${name}`} action={<button type="button" className="u-btn pri" onClick={start}>开始会议</button>}>
-        开会时在“会议模式”投屏逐项确认，会后在“回收”确认并刷新下游。{err && <div className="note-amber">{err}</div>}
-      </EmptyState>
     );
   }
   const t = tally(m.items);
@@ -595,10 +621,16 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
         <StatusChip tone={locked ? "ok" : "meeting"}>{locked ? "已确认" : "回流中"}</StatusChip>
         {m.round > 1 && <StatusChip tone="info">第 {m.round} 次</StatusChip>}
       </div>
+      <MeetingActs code={code} onOffline={() => setOff(true)}
+        onReopen={src.generic && locked ? () => { setErr(""); setTab("min"); } : null} />
+      {offline}
       {src.generic && strict && <StrictBar />}
       {bar}
       <MeetingRing kind={src === MIDTERM ? "mid" : src.generic ? kind : ""} items={base.items} />{/* issue 2008：确认事项环 / 异议处理环（60-v10） */}
       {src.generic && stage === "post" && <ReflowPreview code={code} m={m} onDone={onChanged} />}
+      {src.generic && stage === "post" && !light && (
+        <MinutesCard m={base} onClient={() => setTab("min")} onInternal={() => { setLiveSub("rec"); setTab("live"); }} />
+      )}
       {src.generic && stage === "post" && m.round > 1 && prev && <Revision round={m.round} rows={revision(prev.items || [], m.items)} />}
       <div className="u-tabs mb12" role="tablist">
         {TABS.map(([k, label]) => (
@@ -608,8 +640,8 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
         ))}
       </div>
       {err && <div className="note-amber mb8">{err}</div>}
-      {tab === "live" && <Live name={name} m={base} t={t} notes={notes} locked={locked} onMark={onMark} onNote={src.generic ? onNote : null} choices={choices}
-        recorder={src.generic && <MeetingRecorder m={base} notes={notes} locked={locked} onMark={(it, d, v) => onMark(it, d, v)} onNote={onNote} onTag={onTag} />}
+      {tab === "live" && <Live key={liveSub || "ask"} start={liveSub || "ask"} name={name} m={base} t={t} notes={notes} locked={locked} onMark={onMark} onNote={src.generic ? onNote : null} choices={choices}
+        recorder={src.generic && <MeetingRecorder m={base} notes={notes} locked={locked} onMark={(it, d, v) => onMark(it, d, v)} onNote={onNote} onTag={onTag} onExport={() => setOff(true)} />}
         extra={src === REVIEW && <AddOpinion onAdd={onAdd} targets={src.targets()} />} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} generic={!!src.generic} />}
       {tab === "back" && <Back code={code} m={base} all={m.items} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} onTab={setTab} onReload={load} />}

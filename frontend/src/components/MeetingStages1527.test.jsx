@@ -178,5 +178,5 @@ test("严格保护项目页头提示条；月度例会只有议题与回流", as
   await render({ kind: "monthly", title: "月度例会", light: true });
   expect([...stageBar().querySelectorAll("button")].map((b) => b.textContent.replace(" · 当前", ""))).toEqual(["会前议题", "会后回流"]);
   expect(el.querySelector('[aria-label="议题"]').textContent).toContain("逾期任务");
-  expect(el.querySelector('[aria-label="参会与分工"]')).toBeNull();
+  expect(el.querySelector('[aria-label="参会与分工"]')).not.toBeNull();   // issue 2035：60-v10 月度例会也有参会与分工（不导出离线记录表与会议 PPT）
 });

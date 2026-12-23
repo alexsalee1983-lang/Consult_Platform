@@ -589,6 +589,7 @@ export const api = {
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
   auditMeta: () => request("/api/audit/meta"),
+  auditTrend: () => request("/api/audit/trend"),
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),
@@ -733,6 +734,7 @@ export const api = {
     if (base) fd.append("base", base);
     return request(`/api/projects/${encodeURIComponent(code)}/client-files/${kind}/import`, { method: "POST", body: fd });
   },
+  acceptanceCheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/acceptance-check`),   // issue 2035：合同验收条款逐条对照（已有接口）
   acceptanceExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/acceptance-check/export`),
   disposalExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/disposal/export`),
   disposal: (code) => request(`/api/projects/${encodeURIComponent(code)}/disposal`),   // issue 1334 处置清单（类别、数量、处置方式）
@@ -974,6 +976,7 @@ export const api = {
   kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
+  kbItemList: (q = {}) => request(`/api/kb/items?${new URLSearchParams(q)}`),   // 2036 知识全景条目列表（只读，后端最多 500 条）
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),

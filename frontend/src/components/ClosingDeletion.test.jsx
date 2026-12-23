@@ -82,7 +82,7 @@ test("资料删除页：待终确认行须再输代号 + 声明才能终确认�
   expect(c.textContent).toContain("待终确认");
   expect(c.textContent).toContain("结项处置");
   await act(async () => btn(c, "查看").click());
-  const ok = () => btn(c, "终确认删除");
+  const ok = () => btn(c.querySelector('[aria-label="删除申请 5"]'), "终确认删除");   // issue 2032：英雄区另有“终确认删除…”
   await act(async () => {
     const sel = c.querySelector("select");
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "none");

@@ -109,3 +109,7 @@ export function stepName(seg, depth, sep = " › ") {
   if (t) return `交付管理${sep}${t[1]}`;
   return seg === "settings" ? "交付设置" : seg === "strict" ? "严格保护" : "";   // strict：六期 A220（只严格保护项目有）
 }
+
+// issue 2034（v10 对齐第 4 步）：工序页页头标题用 60-v10 的页名（左栏、面包屑仍用 stepName 的“节点 › 子项”）
+export const V10_TITLE = { "p0-facts": "项目全景", "p0-facts:sources": "数据源头表", "n1-mat": "启动材料", "n1-meet": "启动会", "n2-prep": "调研准备", "n2-run": "现场调研", "n3-report": "中期材料", "n3-report:import": "导入刷新", "n3-meet": "中期会", "n4-plan": "方案材料", "n4-meet": "方案会", "n5-meet": "结项会", settings: "交付设置", "settings:team": "团队与转交" };
+export const pageTitle = (seg, depth, view = "") => V10_TITLE[view ? `${seg}:${view}` : seg] || V10_TITLE[seg] || stepName(seg, depth);

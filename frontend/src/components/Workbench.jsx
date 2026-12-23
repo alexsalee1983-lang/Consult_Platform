@@ -224,8 +224,9 @@ export default function Workbench({
         {tabs.map((t, i) => {
           const m = tabMarks(t);
           return (
-            <button key={t.key} type="button" role="tab" aria-selected={i === cur} className={i === cur ? "on" : undefined} onClick={() => setCur(i)}>
-              {t.name} <span className="sub">{FORMS[t.form] || FORMS.doc}</span>
+            <button key={t.key} type="button" role="tab" aria-selected={i === cur} className={i === cur ? "on" : undefined} onClick={() => setCur(i)}
+              title={FORMS[t.form] || FORMS.doc}>{/* issue 2034：形态小字挪到 title，页签可见文字只留 v10 页签名 */}
+              {t.name}
               {m.stale && <i className="l-st" role="img" aria-label="需更新" />}
               {m.pend > 0 && <span className="u-chip o">{m.pend}</span>}
             </button>
