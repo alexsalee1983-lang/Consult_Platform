@@ -7,6 +7,7 @@ GET  /api/deletions/{id}/certificate                 #1170 删除确认书 Word�
 GET  /api/deletions/{id}/certificate/exports         #1170 删除确认书的外发登记（负责人、安全审计员只读）
 GET  /api/deletions/{id}                             申请详情；待确认时附将删除的计数，完成后附删除记录
 POST /api/deletions/{id}/confirm                     确认删除：必须选经验回流情况（已回流填投料编号）
+POST /api/deletions/{id}/signed                      #2046 登记客户签收删除确认书的日期（终确认后；可更正）
 POST /api/deletions/{id}/cancel                      撤销提前删除申请（写理由）；到期申请不能撤销
 项目成员：
 GET  /api/projects/{code}/deletions                  本项目的删除申请
@@ -63,6 +64,8 @@ class DeletionOut(BaseModel):
     allowed_actions: list[str] = []        # 六期 F1：当前用户可执行的操作，blocked_reason 为不能做的原因
     blocked_reason: str = ""
     certificate_no: str = ""               # 删除确认书编号（终确认后生成，待客户签收）
+    certificate_status: str = ""           # #2046：""（未终确认）/ 待客户签收 / 已签收
+    signed_on: date | None = None          # #2046：客户签收日
 
 
 class DeletionDetail(DeletionOut):
@@ -87,6 +90,10 @@ class ClosingIn(BaseModel):
     declared: bool = False
 
 
+class SignedIn(BaseModel):
+    signed_on: date
+
+
 class CancelIn(BaseModel):
     reason: str = Field(max_length=200)
 
@@ -104,6 +111,7 @@ def _out(d: ProjectDeletion, cls=DeletionOut, user: User | None = None):
                confirmed_at=d.confirmed_at, flowback=d.flowback, flowback_refs=d.flowback_refs or [],
                flowback_allowed=p.flowback_allowed, cancelled_by=d.cancelled_by, cancel_reason=d.cancel_reason,
                completed_at=d.completed_at, counts=d.counts or {}, certificate_no=svc.certificate_no(d),
+               certificate_status=svc.certificate_status(d), signed_on=d.signed_on,
                flowback_suggested=(svc.flowback_suggested(object_session(d), p)
                                    if d.status == svc.PENDING else []), **acts)
 
@@ -181,6 +189,14 @@ def confirm(deletion_id: int, body: ConfirmIn, db: Session = Depends(get_db), us
     try:
         return _out(svc.confirm(db, user, deletion_id, body.flowback, body.flowback_refs, body.project_code, body.declared),
                     user=user)
+    except svc.DeletionError as e:
+        raise _err(e) from None
+
+
+@router.post("/deletions/{deletion_id}/signed", response_model=DeletionOut, dependencies=BIZ)
+def signed(deletion_id: int, body: SignedIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    try:
+        return _out(svc.register_signed(db, user, deletion_id, body.signed_on), user=user)
     except svc.DeletionError as e:
         raise _err(e) from None
 

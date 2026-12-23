@@ -242,6 +242,8 @@ MATRIX = [
     (("GET", "/api/deletions/999999/certificate", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/deletions/999999/certificate/exports", None), (403, 403, 403, 404, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
+    # #2046：登记客户签收日只给咨询业务负责人，审计员只读 → 403
+    (("POST", "/api/deletions/999999/signed", {"signed_on": "2026-12-02"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
     # 六期 A166：处置节点收尾顺序成员可看；发起只给项目经理，前三步未完成 409
