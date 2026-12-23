@@ -563,10 +563,12 @@ def _head(path: Path) -> str:
         return ""
 
 
-def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] = frozenset()) -> tuple[str, list[str]]:
+def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] = frozenset(),
+                     screen: bool = True) -> tuple[str, list[str]]:
     """回传批次 → 下载清单 CSV（供 kb-source-publish）：名称、发布机关取来源登记表里网址前缀最长匹配的正式来源。
 
     找不到登记来源的文件不进清单，返回文件名列表，由人登记来源后再导；现行状态先记“现行”，生命周期由 B26 跟踪。
+    screen=False：SRC 积压回扫（#2065）重建已入库批次的清单，不再调采集初筛（不经模型）。
     """
     import csv
     import io
@@ -598,7 +600,7 @@ def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] =
         keep.append({**r, "title": title})
         src[str(r["file"])] = s
     dropped: dict[str, str] = {}
-    if keep and get_settings().kb_collector_screen:     # 六期 G3：采集初筛在平台内经网关（知识采集 Agent），只去掉“丢弃”的
+    if keep and screen and get_settings().kb_collector_screen:     # 六期 G3：采集初筛在平台内经网关（知识采集 Agent），只去掉“丢弃”的
         from . import collector_screen
 
         dropped = collector_screen.screen(db, batch, keep, src).dropped
