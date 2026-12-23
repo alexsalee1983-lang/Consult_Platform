@@ -106,3 +106,15 @@ def test_export_non_member_404(path):
     code, _, _ = _project()
     other = _c(("consultant",))
     assert other.post(f"/api/projects/{code}/{path}").status_code == 404
+
+
+def test_book_formula_like_text_stays_string():
+    """#2056：以 = + - @ 开头的显示名导出后仍是字符串，不是公式。"""
+    from app.project.docs_export import _book
+
+    data = _book(["编码", "名"], [["D1", "=1+1"], ["D2", "@SUM(A1)"]], "表", "P", "k")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        sheet = z.read("xl/worksheets/sheet1.xml").decode()
+    assert "<f>" not in sheet
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        assert "=1+1" in z.read("xl/sharedStrings.xml").decode()

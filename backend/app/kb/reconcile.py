@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.yamlx import yaml_load
 
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from . import demand_discovery, meta
 
 RULES_FILE = Path("knowledge") / "controls" / "health_rules_v1.yaml"
@@ -401,7 +401,10 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
         for r in rows:
             for x in r["reasons"] if r["state"] != "ok" else ():
                 why[x] = why.get(x, 0) + 1
-        cells[dom] = {"status": chapter_status(rows), **n, "chapters": ch_by_domain.get(dom, {}), "reasons": why}
+        # #2040 v10“四态 · 域 × 层”：该格按知识层分开的章节规则状态（writable / weak / blocked），没有该层槽位不列
+        layers = {lay: chapter_status([r for r in rows if r["layer"] == lay]) for lay in dict.fromkeys(r["layer"] for r in rows)}
+        cells[dom] = {"status": chapter_status(rows), **n, "chapters": ch_by_domain.get(dom, {}), "reasons": why,
+                      "layers": layers}
     return {"product": demand.product, "industry": industry, "jurisdiction": jurisdiction,
             "chapters": len(chapters), "defined": len(defined), "writable": ok,
             "rate": round(100 * ok / len(defined)) if defined else None,
@@ -586,7 +589,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
             "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
             "products": rows, "heat": heat, "basis_rate": basis_rate, "fabricated": fab, "banners": banners,
-            "trend": _page_trend(trend), "trend_v33": trend,
+            "trend": _month_fill(db, _page_trend(trend)), "trend_v33": trend,
             # ---- 以下为 A64 健康总览页面字段（frontend/src/kbHealth.js 的接口约定），与上面同一份对账结果 ----
             "writable_rate": runs[head]["rate"] if head in runs else None,
             "basis_target": eng.rules.basis_banner_rate,      # K3：依据层可用率常驻指标门槛（同横幅线）
@@ -658,11 +661,34 @@ def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:
             note = "、".join(t for t, on in (("规则变更", p.get("rules_changed")), ("本体升版", p.get("ontology_changed"))) if on)
             if p.get("rules_changed") and p["rules_version"] in RULE_NOTES:       # B78：v3.4 口径标记
                 note = f"{note}：{RULE_NOTES[p['rules_version']]}"
+            defined = [v["defined_rate"] for v in p["products"].values() if v.get("defined_rate") is not None]
             pts.append({"date": p["date"], "rate": round(sum(rates) / len(rates)), "rules_version": p["rules_version"],
+                        "defined_rate": round(sum(defined) / len(defined)) if defined else None,
                         "ontology_version": p.get("ontology_version", ""), "note": note})
     ol = health_snapshot.outlook([{"date": p["date"], "products": {"ALL": {"rate": p["rate"]}}} for p in pts]).get("ALL", {})
     return {"points": pts, "eta": ol.get("eta"), "target": health_snapshot.TARGET_RATE,
             "slowing": ol.get("trend") == "放缓"}
+
+
+def _month_fill(db: Session, trend: dict[str, Any]) -> dict[str, Any]:
+    """#2040 v10“本月补齐进度”：每个趋势点写当月 1 日至该日已补齐（published / collected 关闭）的缺口数 fill，
+    另给本月至今 fill_month。只数缺口，不含内容。"""
+    from ..models import KbGap
+    from . import gap_board
+
+    pts = trend.get("points") or []
+    today = utcnow().date()
+    start = min([date.fromisoformat(p["date"]).replace(day=1) for p in pts] + [today.replace(day=1)])
+    closed = [d for d in (aware(c).date() for c in db.scalars(select(KbGap.closed_at).where(  # type: ignore[union-attr]
+        KbGap.status == "closed", KbGap.close_reason.in_(gap_board.DONE), KbGap.closed_at.is_not(None))) if c is not None)
+        if d >= start]
+
+    def upto(d: date) -> int:
+        return sum(1 for c in closed if d.replace(day=1) <= c <= d)
+
+    for p in pts:
+        p["fill"] = upto(date.fromisoformat(p["date"]))
+    return {**trend, "fill_month": upto(today)}
 
 
 def cell(db: Session, product: str, domain: str, industry: str | None = None, region: str | None = None,
@@ -673,9 +699,10 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
     region = region_code(region)
     if product not in eng.demands:
         return None
-    out = []
+    out, layers = [], {}
     for i, j in [eng.combo(industry, region)]:
         r = eng.run(product, i, j)
+        layers = (r["cells"].get(domain) or {}).get("layers", {})
         chs = []
         for ch in r["chapter_list"]:
             slots = [s for s in ch["slots"] if eng.domain_of(s["checkpoint"]) == domain]
@@ -685,7 +712,8 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
         out.append({"industry": i, "jurisdiction": j, "chapters": chs})
     name = next((d.name for d in eng.onto.domains if d.key == domain), "")
     return {"product": product, "domain": domain, "domain_name": name, "rules_version": eng.rules.version,
-            "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
+            # #2040 v10 四态 · 域 × 层：该格按知识层的状态（writable / weak / blocked）；不放总览首屏（G12 字节预算）
+            "layers": layers, "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
 
 
 SLOT_LAYER = meta.LAYER_KEYS
