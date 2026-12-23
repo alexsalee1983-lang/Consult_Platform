@@ -32,8 +32,8 @@ cleanup() {
 trap cleanup EXIT
 
 fail() {  # <阶段> <原因>
-  local msg="知识快照失败（阶段 $1，快照 $D）：$2；看 kb_snapshot 日志，#2095"
-  echo "$(date -Is) $msg" >&2
+  local msg="知识快照失败（阶段 $1，快照 $D）；原因看试用机 kb_snapshot 日志，#2095"   # 告警只发阶段+日期，原因细节只写本地日志
+  echo "$(date -Is) $msg｜$2" >&2
   be python -m app.cli kb-snapshot-record --state fail --stage "$1" >/dev/null 2>&1 || echo "失败审计没记上（后端不可用？），只靠告警命令" >&2
   if [ -n "$ALERT" ]; then
     # shellcheck disable=SC2086
@@ -43,6 +43,11 @@ fail() {  # <阶段> <原因>
   fi
   exit 2
 }
+
+case "/$SUBDIR/" in
+  //*|*/../*|*/./*) fail config "KB_SNAPSHOT_SUBDIR 不得为绝对路径或含 ..、.：$SUBDIR";;
+esac
+[ -n "$SUBDIR" ] || fail config "KB_SNAPSHOT_SUBDIR 为空"
 
 # 1. 导出（容器内）
 be rm -rf "$IN" >/dev/null 2>&1 || true
