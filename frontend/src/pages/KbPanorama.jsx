@@ -6,7 +6,7 @@ import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
-import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
+import KbTable, { BatchForm, useKbList } from "../components/KbTable.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
 import { domainChapters, domainGaps, domainLayers, gapsLink, healthLink, NO_BASIS, panoConclusion, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
@@ -372,63 +372,40 @@ const entryState = (it) => (it.retired ? "已归档" : it.superseded || it.state
 const ENTRY_CHIP = { 已发布: "c-g", 待认可: "c-a", 归档候选: "c-n", 已换版: "c-n", 已归档: "c-n" };
 const ENTRY_FILTERS = [["all", "全部", (e) => e.st !== "已归档"], ["wait", "待认可", (e) => e.st === "待认可"], ["pub", "已发布", (e) => e.st === "已发布"],
   ["ref", "行业参考", (e) => e.it.layer === REF], ["arch", "归档候选", (e) => e.st === "归档候选"], ["old", "已换版", (e) => e.st === "已换版"]];
-const PAGE_ROWS = 50;
 const itemTitle = (it) => it.title || it.current?.title || "—";
 
+// #2163（总成 6.0 第 6 条）：条目列表改用知识中心公用列表组件——筛选（?f=）、搜索（?q=）、页码（?p=）写进地址，本地索引搜索，每页 50 条
 function EntryList({ items, domNames }) {
   const { user } = useAuth();
   const href = useHref();
-  const [params, setParams] = useSearchParams();
   const admin = hasRole(user, "knowledge_admin");
   const gaps = canSee(user, "gaps");
-  const fkey = params.get("f") || "all", q = params.get("q") || "", page = Math.max(1, +params.get("p") || 1);
-  const set = (next) => setParams((cur) => { const n = new URLSearchParams(cur); for (const [k, v] of Object.entries(next)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const all = (items || []).map((it) => ({ it, st: entryState(it) }));
-  const filter = ENTRY_FILTERS.find((f) => f[0] === fkey) || ENTRY_FILTERS[0];
-  const rows = all.filter(filter[2]).filter((e) => !q || `${e.it.doc_id}${itemTitle(e.it)}${domNames[e.it.domain] || e.it.domain}`.includes(q));
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_ROWS)), cur = Math.min(page, pages);
-  const shown = rows.slice((cur - 1) * PAGE_ROWS, cur * PAGE_ROWS);
-  const sel = useSelection(admin ? shown.map((e) => e.it.doc_id) : []);
+  const list = useKbList({ rows: all, filters: ENTRY_FILTERS, text: (e) => `${e.it.doc_id} ${itemTitle(e.it)} ${domNames[e.it.domain] || e.it.domain || ""}` });
   return (
     <section className="pnl pad" aria-label="条目列表区">
       <div className="sb wrap"><h3 className="cap">条目</h3><span className="sub">点行进详情 · 筛选与页码写入地址</span></div>
-      <div className="row g6 wrap" aria-label="筛选">
-        {ENTRY_FILTERS.map(([k, label, f]) => (
-          <button key={k} type="button" className={`u-btn sm${filter[0] === k ? " pri" : ""}`} aria-pressed={filter[0] === k}
-            onClick={() => set({ f: k === "all" ? "" : k, p: "" })}>{label} {all.filter(f).length}</button>
-        ))}
-        <input className="inp sm" type="search" aria-label="搜索条目" placeholder="搜索编号、标题、域" value={q} onChange={(e) => set({ q: e.target.value.trim(), p: "" })} />
-        <span className="sub">{rows.length} 条</span>
-      </div>
-      <div className="row g6 wrap mt8" aria-label="知识动作">
+      <div className="row g6 wrap mb8" aria-label="知识动作">
         {gaps && <Link className="u-btn sm" to="/kb/gaps">认可</Link>}
         {gaps && <Link className="u-btn sm" to={canSee(user, "kbBatches") ? "/kb/batches" : "/my-tasks"}>抽检</Link>}
         {gaps && <Link className="u-btn sm" to="/my-tasks">裁决</Link>}
         {canSee(user, "intake") && <Link className="u-btn sm" to="/kb/intake">补这个</Link>}
       </div>
-      {admin && <ItemBatch sel={sel} always />}
-      <div className="tbl-wrap">
-        <table className="tbl" aria-label="条目列表">
-          <thead><tr>{admin && <th className="pick"><PickAll sel={sel} label="全选条目" /></th>}<th>条目</th><th>标题</th><th>域</th><th>层</th><th>来源</th><th>被引用</th><th>状态</th></tr></thead>
-          <tbody>
-            {shown.map(({ it, st }) => (
-              <tr key={it.doc_id}>{admin && <td className="pick"><PickOne sel={sel} k={it.doc_id} label={`选择条目 ${it.doc_id}`} /></td>}
-                <td className="mono"><Link to={href({ item: it.doc_id })}>{it.doc_id}</Link></td><td>{itemTitle(it)}</td>
-                <td>{domNames[it.domain] || it.domain || "—"}</td><td>{it.layer || "—"}</td><td>{it.source || it.knowledge_kind || "—"}</td>
-                <td className="mono">{it.citations ?? "—"}</td>
-                <td><span className={`u-chip ${ENTRY_CHIP[st] || "c-n"}`}>{st === "待认可" ? "待认可 · 计勉强" : st}</span></td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {items === undefined && <div className="sub" role="status">条目列表加载中 …</div>}
-      {items === null && <div className="sub" role="status">条目列表暂时取不到，稍后刷新。</div>}
-      {items && !shown.length && <div className="sub" role="status">没有符合条件的条目。</div>}
-      <div className="row g6 wrap mt8">
-        <span className="sub">第 {rows.length ? (cur - 1) * PAGE_ROWS + 1 : 0}–{Math.min(cur * PAGE_ROWS, rows.length)} 条 / 共 {rows.length} 条</span>
-        <button type="button" className="u-btn sm" disabled={cur <= 1} onClick={() => set({ p: cur - 1 > 1 ? String(cur - 1) : "" })}>上一页</button>
-        <button type="button" className="u-btn sm" disabled={cur >= pages} onClick={() => set({ p: String(cur + 1) })}>下一页</button>
-      </div>
+      <KbTable list={list} label="条目列表" rowKey={(e) => e.it.doc_id} pickable={admin ? () => true : null} actions={Object.values(BATCH_OPS)}
+        pickAllLabel="全选条目" pickLabel={(e) => `选择条目 ${e.it.doc_id}`}
+        search={{ label: "搜索条目", placeholder: "搜索编号、标题、域" }} tools={<span className="sub">{list.total} 条</span>}
+        batch={(b) => <ItemBatch {...b} />}
+        head={<><th>条目</th><th>标题</th><th>域</th><th>层</th><th>来源</th><th>被引用</th><th>状态</th></>}
+        empty={items === undefined ? <div className="sub" role="status">条目列表加载中 …</div>
+          : items === null ? <div className="sub" role="status">条目列表暂时取不到，稍后刷新。</div>
+            : <div className="sub" role="status">没有符合条件的条目。</div>}
+        row={({ it, st }, pick) => (
+          <tr key={it.doc_id}>{pick}
+            <td className="mono"><Link to={href({ item: it.doc_id })}>{it.doc_id}</Link></td><td>{itemTitle(it)}</td>
+            <td>{domNames[it.domain] || it.domain || "—"}</td><td>{it.layer || "—"}</td><td>{it.source || it.knowledge_kind || "—"}</td>
+            <td className="mono">{it.citations ?? "—"}</td>
+            <td><span className={`u-chip ${ENTRY_CHIP[st] || "c-n"}`}>{st === "待认可" ? "待认可 · 计勉强" : st}</span></td></tr>
+        )} />
     </section>
   );
 }
@@ -506,89 +483,41 @@ function DomainView({ d, dkey, onControl }) {
 // 后端逐条按单条规则办（确认 = 合规审核通过，归档只归 180 天零引用候选），办不了的列出原因
 const BATCH_OPS = { confirm: "确认", return: "退回", archive: "归档", reassign: "转派" };
 
-function ItemBatch({ sel, always = false }) {
+// 条目批量条按钮（#1704；6.0 第 6 条批量条：确认 / 退回 / 归档 / 转派），放进公用列表组件 KbTable 的批量条里
+function ItemBatch({ ids, run, busy }) {
   const [mode, setMode] = useState("");
-  const [people, setPeople] = useState([]);
-  const [to, setTo] = useState("");
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const run = async (action, extra = {}) => {
-    if (!(await confirmBig(sel.count, BATCH_OPS[action]))) return;
-    setBusy(true);
-    setMsg("");
-    try {
-      const r = await api.kbItemsBatch([...sel.picked], action, extra);
-      setMsg({ verb: `批量${BATCH_OPS[action]}`, ok: r.done.length, fail: (r.skipped || []).map((x) => `${x.doc_id} ${x.reason}`) });
-      sel.clear();
-      setMode("");
-      setReason("");
-    } catch (e) {
-      setMsg(e.message || "提交失败");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const open = (m) => {
-    setMode(m);
-    if (m === "reassign") api.kbGapAssignees().then((d) => { setPeople(d.people || []); setTo(d.people?.[0]?.username || ""); }).catch(() => setPeople([]));
-  };
-  if (always && !sel.count && !msg) {   // v10 批量条常驻，没选条目时按钮置灰
-    return (
-      <div className="batch-bar row g8 wrap" role="region" aria-label="批量操作">
-        <b>已选 0 项</b>
-        {Object.values(BATCH_OPS).map((b) => <button key={b} type="button" className="u-btn sm" disabled>{b}</button>)}
-      </div>
-    );
-  }
-  return (
-    <BatchBar sel={sel} msg={msg}>
-      {!mode ? <>
-        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run("confirm")}>确认</button>
-        <button type="button" className="u-btn sm" disabled={busy} onClick={() => open("return")}>退回</button>
-        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run("archive")}>归档</button>
-        <button type="button" className="u-btn sm" disabled={busy} onClick={() => open("reassign")}>转派</button>
-      </> : (
-        <span className="row g6 wrap" aria-label={mode === "reassign" ? "批量转派" : "批量退回"}>
-          {mode === "reassign" && (
-            <select className="inp sm" aria-label="转给" value={to} onChange={(e) => setTo(e.target.value)}>
-              {people.map((p) => <option key={p.username} value={p.username}>{p.name} · {p.roles.join("、")}</option>)}
-            </select>
-          )}
-          <input className="inp sm" aria-label="一句理由" maxLength={200} placeholder={mode === "return" ? "一句理由（必填）" : "一句理由"}
-            value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button type="button" className="u-btn sm pri" disabled={busy || (mode === "return" ? !reason.trim() : !to)}
-            onClick={() => run(mode, { ...(mode === "reassign" ? { to } : {}), reason: reason.trim() })}>{BATCH_OPS[mode]}</button>
-          <button type="button" className="u-btn sm ghost" onClick={() => setMode("")}>取消</button>
-        </span>
-      )}
-    </BatchBar>
-  );
+  const go = (action, extra = {}) => run(`批量${BATCH_OPS[action]}`, ids.length, async () => {
+    const r = await api.kbItemsBatch(ids, action, extra);
+    return { ok: r.done.length, fail: (r.skipped || []).map((x) => `${x.doc_id} ${x.reason}`) };
+  }).then((ok) => { if (ok) setMode(""); });
+  if (mode) return <BatchForm mode={mode} busy={busy} onSubmit={(extra) => go(mode, extra)} onCancel={() => setMode("")} />;
+  return <>
+    <button type="button" className="u-btn sm" disabled={busy} onClick={() => go("confirm")}>确认</button>
+    <button type="button" className="u-btn sm" disabled={busy} onClick={() => setMode("return")}>退回</button>
+    <button type="button" className="u-btn sm" disabled={busy} onClick={() => go("archive")}>归档</button>
+    <button type="button" className="u-btn sm" disabled={busy} onClick={() => setMode("reassign")}>转派</button>
+  </>;
 }
 
 function ControlView({ c, dkey }) {
   const href = useHref();
   const { user } = useAuth();
   const admin = hasRole(user, "knowledge_admin");
-  const sel = useSelection(admin ? c.items.map((x) => x.doc_id) : []);
+  const list = useKbList({ rows: c.items, prefix: "c" });
   return (
     <section className="pnl pad" aria-label="检查点与条目">
       <div className="cap">{c.id} {c.name} › 检查点 {c.checkpoints.length} · 条目 {c.total}（到条目标题为止，正文进条目详情）</div>
       <ul className="lst">{c.checkpoints.map((p) => <li key={p.id}><span className="mono">{p.id}</span> {p.objective}</li>)}</ul>
-      {admin && <ItemBatch sel={sel} />}
-      <div className="tbl-wrap">
-      <table className="tbl">
-        <thead><tr>{admin && <th className="pick"><PickAll sel={sel} label="全选条目" /></th>}<th>条目</th><th>标题</th><th>层</th><th>来源级别</th><th>版本</th><th>复审日</th><th>引用</th></tr></thead>
-        <tbody>
-          {c.items.map((x) => (
-            <tr key={x.doc_id}>{admin && <td className="pick"><PickOne sel={sel} k={x.doc_id} label={`选择条目 ${x.doc_id}`} /></td>}
-              <td className="mono"><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.doc_id}</Link></td>
-              <td><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.title}</Link></td><td>{x.layer}</td><td>{x.level}</td><td>v{x.version}</td><td>{x.review_date || "—"}</td><td className="mono">{x.citations}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-      {!c.items.length && <EmptyState title="该控制项还没有挂条目">到健康总览看这一格能不能写。</EmptyState>}
+      <KbTable list={list} label="检查点条目" rowKey={(x) => x.doc_id} pickable={admin ? () => true : null} actions={Object.values(BATCH_OPS)}
+        pickAllLabel="全选条目" pickLabel={(x) => `选择条目 ${x.doc_id}`}
+        batch={(b) => <ItemBatch {...b} />}
+        empty={<EmptyState title="该控制项还没有挂条目">到健康总览看这一格能不能写。</EmptyState>}
+        head={<><th>条目</th><th>标题</th><th>层</th><th>来源级别</th><th>版本</th><th>复审日</th><th>引用</th></>}
+        row={(x, pick) => (
+          <tr key={x.doc_id}>{pick}
+            <td className="mono"><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.doc_id}</Link></td>
+            <td><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.title}</Link></td><td>{x.layer}</td><td>{x.level}</td><td>v{x.version}</td><td>{x.review_date || "—"}</td><td className="mono">{x.citations}</td></tr>
+        )} />
     </section>
   );
 }
