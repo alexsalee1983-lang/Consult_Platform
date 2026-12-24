@@ -8,6 +8,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from app.core import audit
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.kb import autopublish, source_fill
@@ -859,3 +860,87 @@ def test_worker_daily_kb_backlog_runs_each_scan(monkeypatch):
     monkeypatch.setattr(agent_sample, "enqueue", lambda db, op: called.append(("sample", op)))
     worker._kb_backlog()
     assert called == ["src", ("ev", "platform"), ("sample", "platform")]
+# ---- #2115：空转标记、停滞告警、dry-run --limit、解析出错告警 ----
+
+def test_stalled_title_not_requeued_after_no_file(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        d, f, failed, _ = source_fill.src_backlog(db, manifest, src).queue[0]
+        source_fill.run(db, source_fill.payload("cli", d, tmp_path / "gone" / "x.pdf", failed))
+        r = source_fill._queue(db, source_fill.src_backlog(db, manifest, src), "cli", None, False)
+        assert not r.queue and r.reasons.get("stalled") == 1 and _fill_jobs(db, title) == 0
+
+
+def test_stall_days_env_zero_requeues(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    monkeypatch.setenv("KB_SOURCE_FILL_STALL_DAYS", "0")
+    with SessionLocal() as db:
+        d, f, failed, _ = source_fill.src_backlog(db, manifest, src).queue[0]
+        source_fill.run(db, source_fill.payload("cli", d, tmp_path / "gone" / "x.pdf", failed))
+        r = source_fill._queue(db, source_fill.src_backlog(db, manifest, src), "cli", None, True)
+        assert len(r.queue) == 1 and not r.reasons.get("stalled")
+
+
+def test_stall_alert_after_n_idle_batches(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        d, f, failed, _ = source_fill.src_backlog(db, manifest, src).queue[0]
+        audit.record(db, actor="x", action="kb.source_fill", result="allowed", published=1, manual=0)
+        assert not source_fill.stall(db, 3)
+        for _ in range(3):
+            source_fill.run(db, source_fill.payload("cli", d, tmp_path / "gone" / "x.pdf", failed))
+        assert source_fill.stall(db, 3) and not source_fill.stall(db, 4)
+
+
+def test_error_audit_feeds_stats(tmp_path, monkeypatch):
+    with SessionLocal() as db:
+        assert source_fill.recent_errors(db) == 0
+        r = source_fill.Backfill()
+        r.skip("error", 2)
+        source_fill._queue(db, r, "cli", None, False, scope="x")
+        assert source_fill.recent_errors(db) == 2
+
+
+def test_cli_source_fill_stats_alerts(capsys):
+    from app import cli
+
+    assert cli.main(["kb-source-fill-stats", "--batches", "1000000", "--hours", "0"]) == 0
+    with SessionLocal() as db:
+        audit.record(db, actor="x", action=source_fill.ERROR_ACTION, result="allowed", count=1, scope="t")
+        audit.record(db, actor="x", action="kb.source_fill", result="allowed", published=0, manual=0)
+    assert cli.main(["kb-source-fill-stats", "--batches", "1000000", "--hours", "1"]) == 1
+    assert "解析或核对出错" in capsys.readouterr().out
+    assert cli.main(["kb-source-fill-stats", "--batches", "1", "--hours", "0"]) == 1
+    assert "补全空转" in capsys.readouterr().out
+
+
+def test_cli_ingest_dry_run_limit_stops_after_enough(tmp_path, monkeypatch, capsys):
+    from app import cli
+
+    _model(GOOD)
+    root, title = _ingest_backlog(tmp_path, monkeypatch)
+    assert cli.main(["kb-source-fill-backfill", "--ingest", str(root), "--dry-run", "--limit", "1"]) == 0
+    assert "批次 1/1" in capsys.readouterr().out
+
+
+def test_stall_helpers_tolerate_bad_audit_detail(monkeypatch):
+    """#2115 覆盖：审计 detail 解析不了时，空转名单跳过、stall 不告警、错误计数跳过。"""
+    import types
+
+    with SessionLocal() as db:
+        audit.record(db, actor="x", action="kb.source_fill", result="allowed", published=0, manual=0,
+                     title_hash="h", stuck=["no_file"])
+        audit.record(db, actor="x", action=source_fill.ERROR_ACTION, result="allowed", count=1, scope="t")
+        assert not source_fill.stall(db, 10**6)              # 审计条数不足 n，不告警
+
+        def bad(_s: str) -> dict:
+            raise ValueError("bad")
+
+        monkeypatch.setattr(source_fill, "json", types.SimpleNamespace(loads=bad, dumps=json.dumps))
+        monkeypatch.delenv("KB_SOURCE_FILL_STALL_DAYS", raising=False)
+        assert source_fill._stalled_titles(db, ["t"]) == set()
+        assert not source_fill.stall(db, 1)
+        assert source_fill.recent_errors(db) == 0
