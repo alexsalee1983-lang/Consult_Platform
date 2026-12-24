@@ -9,7 +9,7 @@ PREFIXES: list[tuple[str, str]] = [
     ("indicators.", "指标与评审"), ("auth.", "登录与退出"), ("user.", "账号与角色"), ("project.deletion.", "资料删除"),
     ("project.", "项目（立项、成员、删除）"), ("kb.", "知识库"), ("deliverable.", "交付件"),
     ("survey.", "调研"), ("research.", "现场调研"), ("run.", "交付链运行"), ("confirmation.", "待确认事项"), ("policy_pack.", "制度包"),
-    ("job.", "后台任务"), ("backup.", "备份与恢复"), ("quality_incident.", "质量事件"), ("quality.", "质量门禁"),
+    ("job.", "后台任务"), ("backup.", "备份与恢复"), ("e2e.", "测试造数"), ("quality_incident.", "质量事件"), ("quality.", "质量门禁"),
     ("llm.", "模型调用"), ("guard.", "机密级检查"), ("tool.", "Agent 工具调用"), ("agent.", "Agent 与提示词"),
     ("audit.", "审计操作"), ("disposal.", "数据处置"), ("closeout.", "结项"), ("customization.", "定制项"),
     ("change_order.", "变更单"), ("client_file.", "对客文件"), ("meeting.", "会议"), ("contract.", "合同核对"), ("evidence.", "证据"),

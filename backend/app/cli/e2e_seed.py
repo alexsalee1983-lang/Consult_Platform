@@ -170,7 +170,7 @@ def e2e_seed(args: argparse.Namespace) -> int:
                 _d4(db, pm, writer, p)
         except Stop as e:
             db.rollback()
-            audit.record(db, actor="cli", action=ACTION, result="failed", project_code=code, stage=args.stage, step=e.step)
+            audit.record(db, actor="cli", action=ACTION, result="error", project_code=code, stage=args.stage, step=e.step)
             db.commit()
             print(json.dumps({"ok": False, "project": code, "stage": args.stage, "step": e.step, "reason": e.reason},
                              ensure_ascii=False))
