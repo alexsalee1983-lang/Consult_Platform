@@ -840,3 +840,23 @@ def test_cli_ingest_dry_run_limit_stops_after_enough(tmp_path, monkeypatch, caps
     root, title = _ingest_backlog(tmp_path, monkeypatch)
     assert cli.main(["kb-source-fill-backfill", "--ingest", str(root), "--dry-run", "--limit", "1"]) == 0
     assert "批次 1/1" in capsys.readouterr().out
+
+
+def test_stall_helpers_tolerate_bad_audit_detail(monkeypatch):
+    """#2115 覆盖：审计 detail 解析不了时，空转名单跳过、stall 不告警、错误计数跳过。"""
+    import types
+
+    with SessionLocal() as db:
+        audit.record(db, actor="x", action="kb.source_fill", result="allowed", published=0, manual=0,
+                     title_hash="h", stuck=["no_file"])
+        audit.record(db, actor="x", action=source_fill.ERROR_ACTION, result="allowed", count=1, scope="t")
+        assert not source_fill.stall(db, 10**6)              # 审计条数不足 n，不告警
+
+        def bad(_s: str) -> dict:
+            raise ValueError("bad")
+
+        monkeypatch.setattr(source_fill, "json", types.SimpleNamespace(loads=bad, dumps=json.dumps))
+        monkeypatch.delenv("KB_SOURCE_FILL_STALL_DAYS", raising=False)
+        assert source_fill._stalled_titles(db, ["t"]) == set()
+        assert not source_fill.stall(db, 1)
+        assert source_fill.recent_errors(db) == 0
