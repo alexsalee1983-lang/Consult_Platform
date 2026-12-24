@@ -232,3 +232,20 @@ def test_daily_enqueue_backfills_pending_without_duplicates(tmp_path):
         db.commit()
         agent_sample.enqueue(db, "platform")
         assert ids <= agent_sample.active_ids(db)
+
+
+def test_existing_agent_verdict_written_back_to_pending(tmp_path):
+    """#2117 B86：已有 Agent 抽检结论（approve / reject）但 sample_state 仍 pending 的，按结论回写；校准抽中的仍留人工。"""
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        for v, decision, calib in ((vs[0], "approve", False), (vs[1], "reject", False), (vs[2], "approve", True)):
+            v.reviews.append(KbReview(reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE, decision=decision,
+                                      comment="Agent 抽检", findings={"verdict": "passed" if decision == "approve"
+                                                                      else "failed", "calibration": calib,
+                                                                      "note": "示范问题描述" if decision == "reject" else ""}))
+        db.commit()
+        assert [v.sample_state for v in vs] == ["pending"] * 3
+        got = agent_sample.reconcile(db, [v.id for v in vs])
+        assert got == {"passed": 1, "failed": 1}
+        assert [v.sample_state for v in vs] == ["passed", "failed", "pending"]
+        assert agent_sample.reconcile(db, [v.id for v in vs]) == {}              # 不重复回写

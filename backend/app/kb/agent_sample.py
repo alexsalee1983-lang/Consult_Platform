@@ -124,6 +124,7 @@ def enqueue(db: Session, created_by: str, ids: list[int] | None = None) -> int |
     if not enabled(db)[0]:
         return None
     if ids is None:
+        reconcile(db)                 # #2117：每日补排先回写已有结论却仍待抽检的
         busy = active_ids(db)
         ids = [v.id for v in due(db) if v.id not in busy]
     if not ids:
@@ -218,26 +219,59 @@ def check(db: Session, v: KbVersion) -> str:
         prev.decision, prev.comment, prev.findings, prev.created_at = decision, comment, findings, utcnow()
     applied = verdict in ("passed", "failed") and not calib
     shadow = v.status == candidate.STATUS
-    current = v.item.current_version_id == v.id and v.status == "published"
     if applied:
         v.sample_state = verdict
     db.commit()
     audit.record(db, actor=REVIEWER, action="kb.sample", result="allowed", doc_id=v.item.doc_id, version=v.version,
                  decision={"passed": "pass", "failed": "fail"}.get(verdict, "unsure"), agent=AGENT, model=model,
                  model_family=family, calibration=calib, applied=applied, candidate=shadow)
-    if applied:                                      # issue 1976：结论计入窗口，暂停出卡 / 达标恢复
-        autopublish.watch_pause(db, v.auto_review or autopublish.PLATFORM, REVIEWER)
-    if applied and verdict == "failed":
-        if shadow:                                   # 候选抽检不通过：不晋级，退回人工审核（同人工抽检）
-            candidate.return_to_review(db, v, REVIEWER, "sample_failed")
-        from . import ingest_run
-        if current and ingest_run.is_ingest(v):      # #1222 入库流水线发布的：单条撤回，进例外清单
-            ingest_run.withdraw(db, v, REVIEWER, ingest_run.WITHDRAWN)
-        elif current:                                # 现行版本不通过：自动登记质量事件（同人工抽检）
-            from ..services import quality_incidents
-            quality_incidents.register_system(db, "kb.sample", category="fact_mismatch", ref_kind="kb_item",
-                                              ref_id=v.item.doc_id, description=note)
+    if applied:
+        _consequences(db, v, verdict, note)
     return "calibration" if calib else verdict
+
+
+def _consequences(db: Session, v: KbVersion, verdict: str, note: str) -> None:
+    """结论生效后的连带处理：计入暂停窗口；不通过的候选退回人工、现行版本撤回或登记质量事件。"""
+    shadow = v.status == candidate.STATUS
+    current = v.item.current_version_id == v.id and v.status == "published"
+    autopublish.watch_pause(db, v.auto_review or autopublish.PLATFORM, REVIEWER)   # issue 1976：暂停出卡 / 达标恢复
+    if verdict != "failed":
+        return
+    if shadow:                                   # 候选抽检不通过：不晋级，退回人工审核（同人工抽检）
+        candidate.return_to_review(db, v, REVIEWER, "sample_failed")
+    from . import ingest_run
+    if current and ingest_run.is_ingest(v):      # #1222 入库流水线发布的：单条撤回，进例外清单
+        ingest_run.withdraw(db, v, REVIEWER, ingest_run.WITHDRAWN)
+    elif current:                                # 现行版本不通过：自动登记质量事件（同人工抽检）
+        from ..services import quality_incidents
+        quality_incidents.register_system(db, "kb.sample", category="fact_mismatch", ref_kind="kb_item",
+                                          ref_id=v.item.doc_id, description=note)
+
+
+def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
+    """#2117 B86：已有 Agent 抽检结论（approve / reject、非校准）却仍 sample_state=pending 的，按结论回写并连带处理。
+
+    校准抽中的结论待知识专家复核，不回写；开关关闭或校准一致率退回全人工时不回写。"""
+    if not enabled(db)[0]:
+        return {}
+    q = select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id).where(
+        KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")), KbVersion.sample_state == "pending")
+    if ids is not None:
+        q = q.where(KbReview.version_id.in_(ids))
+    counts: dict[str, int] = {}
+    for r in list(db.scalars(q)):
+        if (r.findings or {}).get("calibration"):
+            continue
+        v = db.get(KbVersion, r.version_id)
+        verdict = "passed" if r.decision == "approve" else "failed"
+        v.sample_state = verdict
+        db.commit()
+        audit.record(db, actor=REVIEWER, action="kb.sample", result="allowed", doc_id=v.item.doc_id, version=v.version,
+                     decision={"passed": "pass", "failed": "fail"}[verdict], agent=AGENT, calibration=False,
+                     applied=True, candidate=v.status == candidate.STATUS, reconcile=True)
+        _consequences(db, v, verdict, str((r.findings or {}).get("note") or r.comment or "")[:1000])
+        counts[verdict] = counts.get(verdict, 0) + 1
+    return counts
 
 
 def run_batch(db: Session, ids: list[int]) -> dict[str, int]:
