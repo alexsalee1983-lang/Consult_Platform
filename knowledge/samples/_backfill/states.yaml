@@ -1,0 +1,15 @@
+# 六期 #2153：专家认可后补清单（#1539）的虚拟样例状态表。条目文件在本目录，状态不写进条目文件（认可是审核记录，不是元数据）。
+# category：公司做法 practice / 黄金样例 golden / 基准数据 benchmark（只限非公开来源 BMK，#1240）；干扰项 category 为空。
+# state：未认可 pending / 已认可 endorsed / 认可后撤回 withdrawn；events 按时间顺序，in_list 为最后一步后是否在清单上。
+# 清单口径（总成 6.5、6.0 第 3 条 D2）：三类里“已发布标待认可”或“认可后撤回”的在清单上；认可后消失；干扰项永不进清单。
+- {key: bf-practice-soc-shift-review, category: practice, state: pending, events: [发布标待认可], in_list: true}
+- {key: bf-practice-dsm-share-review, category: practice, state: endorsed, events: [发布标待认可, 专家认可], in_list: false}
+- {key: bf-practice-iso-audit-sampling, category: practice, state: withdrawn, events: [发布标待认可, 专家认可, 撤回认可], in_list: true}
+- {key: bf-golden-soc-grading-chapter, category: golden, state: endorsed, events: [发布标待认可, 专家认可], in_list: false}
+- {key: bf-golden-dsm-classification, category: golden, state: pending, events: [发布标待认可], in_list: true}
+- {key: bf-golden-ire-rectify-plan, category: golden, state: withdrawn, events: [发布标待认可, 专家认可, 撤回认可], in_list: true}
+- {key: bf-bmk-soc-alert-volume, category: benchmark, state: withdrawn, events: [发布标待认可, 专家认可, 撤回认可], in_list: true}
+- {key: bf-bmk-dsm-asset-count, category: benchmark, state: pending, events: [发布标待认可], in_list: true}
+- {key: bf-bmk-iso-nc-count, category: benchmark, state: endorsed, events: [发布标待认可, 专家认可], in_list: false}
+- {key: bfx-public-bmk-soc-mttr, category: "", state: "", events: [自动发布], in_list: false}
+- {key: bfx-public-mtd-soc-roster, category: "", state: "", events: [自动发布], in_list: false}
