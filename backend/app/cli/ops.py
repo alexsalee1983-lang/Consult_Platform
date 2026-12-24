@@ -310,6 +310,36 @@ def jobs_dedup(args: argparse.Namespace) -> int:
     return 0
 
 
+def jobs_cancel(args: argparse.Namespace) -> int:
+    """#2142：取消单个排队中或执行中的任务（判失败 Cancelled 并审计 job.cancel），只改任务状态，不用重启 worker。"""
+    from ..services import jobs
+
+    with SessionLocal() as db:
+        job = jobs.cancel(db, args.id, actor="cli")
+    if job is None:
+        print(f"任务 #{args.id} 不存在或已结束，未改动")
+        return 1
+    print(f"任务 #{job.id}（{job.kind}）已取消，槽位要等卡住的 worker 线程超时或重启 worker 才释放")
+    return 0
+
+
+def jobs_stuck(args: argparse.Namespace) -> int:
+    """#2142：running 超过 --minutes 分钟（长任务、限时任务按各自时限放宽）的任务，有则打印告警并返回 1 供看门狗告警。"""
+    from ..core.db import aware, utcnow
+    from ..services import jobs
+
+    with SessionLocal() as db:
+        rows = jobs.stuck(db, args.minutes)
+        now = utcnow()
+        for j in rows:
+            mins = int((now - aware(j.started_at)).total_seconds() // 60)
+            print(f"告警：任务 #{j.id} {j.kind} 已运行 {mins} 分钟（worker {j.worker}），"
+                  f"可用 python -m app.cli jobs-cancel {j.id} 取消")
+    if not rows:
+        print(f"没有运行超过 {args.minutes} 分钟的任务")
+    return 1 if rows else 0
+
+
 def selfcheck(args: argparse.Namespace) -> int:
     import time
 
