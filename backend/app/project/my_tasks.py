@@ -1739,7 +1739,7 @@ def _kb_recheck(db: Session, me: str) -> list[Task]:
     from ..kb.link_pool import LOW_LINK
 
     out = []
-    for j, p in cell_recheck.returned(db, me):
+    for j, p in _once(db, "kb_recheck", lambda: cell_recheck.returned_by_user(db)).get(me[:64], []):
         reason = str(p.get("reason") or "none")
         act, text = gap_plan.NEXT.get(reason, gap_plan.NEXT["none"])
         link = LOW_LINK if reason == "notfound" else f"/kb/card/version?version={int(p.get('version') or 0)}"

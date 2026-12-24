@@ -125,12 +125,19 @@ def rechecking(db: Session, me: str) -> list[dict[str, Any]]:
 
 def returned(db: Session, me: str, now: Any = None) -> list[tuple[Job, dict[str, Any]]]:
     """本人认可后格子没变好、退回待处理的（KEEP_DAYS 内；同一条目之后又有变好的重算即收）。"""
+    return returned_by_user(db, now).get(me[:64], [])
+
+
+def returned_by_user(db: Session, now: Any = None) -> dict[str, list[tuple[Job, dict[str, Any]]]]:
+    """按认可人分组一次读齐（逐位专家收集待办时 SQL 条数不随人数增长，#1403 口径）。"""
     cut = (now or utcnow()) - timedelta(days=KEEP_DAYS)
-    rows = list(db.scalars(select(Job).where(Job.kind == KIND, Job.status == jobs.DONE,
-                                             Job.created_by == me[:64]).order_by(Job.id)))
-    last: dict[Any, tuple[Job, dict[str, Any]]] = {}
+    rows = list(db.scalars(select(Job).where(Job.kind == KIND, Job.status == jobs.DONE).order_by(Job.id)))
+    last: dict[tuple[str, Any], tuple[Job, dict[str, Any]]] = {}
     for j in rows:
         p = _load(j)
-        last[p.get("item")] = (j, p)                     # 同一条目只看最近一次
-    return [(j, p) for j, p in last.values()
-            if p.get("result") == "same" and j.finished_at is not None and aware(j.finished_at) >= cut]
+        last[(j.created_by or "", p.get("item"))] = (j, p)   # 同一人同一条目只看最近一次
+    out: dict[str, list[tuple[Job, dict[str, Any]]]] = {}
+    for (who, _), (j, p) in last.items():
+        if p.get("result") == "same" and j.finished_at is not None and aware(j.finished_at) >= cut:
+            out.setdefault(who, []).append((j, p))
+    return out
