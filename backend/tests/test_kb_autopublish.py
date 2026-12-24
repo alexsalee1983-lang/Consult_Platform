@@ -376,3 +376,31 @@ def test_retired_item_skipped_rest_imported(tmp_path, monkeypatch, capsys):
                                .order_by(AuditLog.id.desc()).limit(1)))
         assert {json.loads(r.detail)["doc_id"] for r in rows} <= doc_ids
         assert all("管理制度" not in r.detail for r in rows)
+
+
+def test_single_entry_review_error_skipped_rest_published(tmp_path, monkeypatch):
+    """#2099：某条导入时抛 ReviewError / MetaError → 只这条记跳过并回滚，同份、同批其余照常入库，不拖垮整片。"""
+    from app.kb import importer
+    from app.kb.meta import MetaError
+
+    op = _users()[0]
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_src", 0.0)
+    manifest, src, titles = _batch(tmp_path, [("a.txt", LAW, {}), ("b.txt", LAW, {})])
+    real, seen = importer.import_entry, []
+
+    def flaky(db, user, e, *a, **k):
+        seen.append(e.key)
+        if len(seen) == 1:
+            raise rv.ReviewError(409, "这个条目已有未完成的草稿或待审版本，请先处理它")
+        if len(seen) == 4:
+            raise MetaError("条目已下线，不能再修订")
+        return real(db, user, e, *a, **k)
+
+    monkeypatch.setattr(importer, "import_entry", flaky)
+    with SessionLocal() as db:
+        r = autopublish.run(db, db.merge(op), manifest, src)
+        assert sum(d.published for d in r.docs) == 4
+        skipped = [s for d in r.docs for s in d.skipped]
+        assert len(skipped) == 2 and any("请先处理它" in s for s in skipped) and any("已下线" in s for s in skipped)
+        assert [v.status for v in _versions(db, titles["a.txt"])] == ["published"] * 2
+        assert [v.status for v in _versions(db, titles["b.txt"])] == ["published"] * 2
