@@ -349,6 +349,7 @@ def _daily() -> None:
             log.info("停用长期未登录的账号 %d 个", len(made))
     except Exception as e:  # noqa: BLE001
         log.warning("每日运维任务出错：%s", type(e).__name__)
+    _kb_backlog()
     _reg_lifecycle()
     _scan_chases()
     _grade_scan()
@@ -356,6 +357,21 @@ def _daily() -> None:
     _health_snapshot()
     _eval_gate_scan()
     _deid_sample_expire()
+
+
+def _kb_backlog() -> None:
+    """六期 B86（#2117）：知识积压每日补扫，只排队、已有同类在跑不重复排——SRC 积压回扫（回传批次 + 库内）、
+    补依据回扫（已排队、执行中的版本不再排）、平台核验候选 Agent 抽检补排（已在队列的版本不再排）。"""
+    for name, fn in (("SRC 积压回扫", source_fill.enqueue_daily),
+                     ("补依据回扫", lambda db: len(evidence_fill.backfill(db, "platform").queue)),
+                     ("Agent 抽检补排", lambda db: agent_sample.enqueue(db, "platform"))):
+        try:
+            with SessionLocal() as db:
+                n = fn(db)
+            if n:
+                log.info("知识积压每日补扫：%s 已排队", name)
+        except Exception as e:  # noqa: BLE001
+            log.warning("知识积压每日补扫（%s）出错：%s", name, type(e).__name__)
 
 
 def _scan_chases() -> None:

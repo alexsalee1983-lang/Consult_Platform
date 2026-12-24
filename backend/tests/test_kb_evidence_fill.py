@@ -361,3 +361,45 @@ def test_job_records_outcome_and_stats_flag_idle(lib, models, monkeypatch, capsy
     assert cli_kb.kb_evidence_fill_stats(argparse.Namespace(hours=24)) == 1
     out = capsys.readouterr().out
     assert "空转" in out and "暂停" in out
+
+
+def test_no_basis_requeued_after_new_basis_published(lib, models, monkeypatch):  # noqa: F811
+    """#2117 B86：补依据卡在“检索不到相近依据”的，之后有新发布的 SRC / REF 就重新排；没有新依据时空跑记原因。"""
+    from datetime import datetime, timedelta
+
+    from app.core.db import utcnow
+
+    (author, _expert, _admin), law = lib
+    with SessionLocal() as db:
+        src = _clause(db, law)
+        models(NO_BASIS, NO_BASIS)
+        monkeypatch.setattr(evidence_fill, "candidates", lambda db, v: [])
+        v = _new(db, db.merge(author), law)
+        assert agent_review.run(db, v).status == "manual"
+        ef = _ar(v).findings["evidence_fill"]
+        assert ef["stuck"] == ["no_basis"] and ef["at"]
+        cur = db.get(KbVersion, src.current_version_id)
+        old = cur.published_at
+        cur.published_at = utcnow() - timedelta(days=3650)
+        db.commit()
+        try:
+            latest = evidence_fill.latest_basis(db)
+            assert latest is None or evidence_fill._naive(latest) < evidence_fill._naive(datetime.fromisoformat(ef["at"]))
+            assert v.id not in evidence_fill.backlog(db).queue
+            jobs._handlers["kb.evidence_fill"]({"version_id": v.id}, None)
+            log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.evidence_fill_done")
+                            .order_by(AuditLog.id.desc()))
+            assert json.loads(log.detail)["outcome"] == "skipped" and json.loads(log.detail)["reason"] == "done"
+            cur.published_at = utcnow() + timedelta(seconds=30)          # 新发布的依据
+            db.commit()
+            assert v.id in evidence_fill.backlog(db).queue
+            monkeypatch.undo()
+            for k, val in {"kb_sample_fail_max": 1.0, "kb_sample_rate_agent": 1.0, "llm_max_retries": 0,
+                           "llm_model_catalog": CATALOG, "llm_base_url": "http://model.internal/v1"}.items():
+                monkeypatch.setattr(get_settings(), k, val)
+            models(_fill(src.doc_id), FULL, FULL)
+            assert evidence_fill.run(db, v) in ("published", "sampled")
+            assert _ar(v).findings["evidence_fill"]["basis"] == [src.doc_id]
+        finally:
+            cur.published_at = old
+            db.commit()
