@@ -255,7 +255,8 @@ def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
     if not enabled(db)[0]:
         return {}
     q = select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id).where(
-        KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")), KbVersion.sample_state == "pending")
+        KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")), KbVersion.sample_state == "pending",
+        KbVersion.auto_review == autopublish.PLATFORM)
     if ids is not None:
         q = q.where(KbReview.version_id.in_(ids))
     counts: dict[str, int] = {}
@@ -263,6 +264,8 @@ def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
         if (r.findings or {}).get("calibration"):
             continue
         v = db.get(KbVersion, r.version_id)
+        if v.item.retired:                        # #2127：已下线条目不回写
+            continue
         verdict = "passed" if r.decision == "approve" else "failed"
         v.sample_state = verdict
         db.commit()
