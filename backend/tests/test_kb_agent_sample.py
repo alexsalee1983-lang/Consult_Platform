@@ -249,3 +249,17 @@ def test_existing_agent_verdict_written_back_to_pending(tmp_path):
         assert got == {"passed": 1, "failed": 1}
         assert [v.sample_state for v in vs] == ["passed", "failed", "pending"]
         assert agent_sample.reconcile(db, [v.id for v in vs]) == {}              # 不重复回写
+
+
+def test_reconcile_skips_retired_and_non_platform(tmp_path):
+    """#2127：reconcile 与 eligible 一致，不回写已下线条目、非平台核验来源的版本。"""
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        for v in vs[:2]:
+            v.reviews.append(KbReview(reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE, decision="approve",
+                                      comment="Agent 抽检", findings={"verdict": "passed", "calibration": False}))
+        vs[0].item.retired = True
+        vs[1].auto_review = "other"
+        db.commit()
+        assert agent_sample.reconcile(db, [v.id for v in vs]) == {}
+        assert [v.sample_state for v in vs[:2]] == ["pending", "pending"]
