@@ -76,11 +76,14 @@ def test_overdue_candidate_gets_one_sample_card_and_exception_row():
     author = _user(KNOWLEDGE_EXPERT)
     experts = [_user(KNOWLEDGE_EXPERT) for _ in range(2)]
     old = _cand(author, 3.5)
-    got = [t for e in (author, *experts) for t in _cards(e, old)]
-    assert len(got) == 1                                       # 只派一人一张
-    assert got[0].link.endswith(f"version={old}")
-    rows = _group_rows(old)
+    rows = _group_rows(old)                                    # 全组只派一人一张（共享库里可能派给别的专家）
     assert len(rows) == 1 and rows[0]["assignee"] != author.username     # 不派回作者
+    assert _cards(author, old) == []
+    with SessionLocal() as db:
+        assignee = db.scalar(select(User).where(User.username == rows[0]["assignee"]))
+    got = _cards(assignee, old)
+    assert len(got) == 1 and got[0].link.endswith(f"version={old}")
+    assert sum(len(_cards(e, old)) for e in experts if e.username != assignee.username) == 0
     exc = _exc(old)
     assert [r["kind"] for r in exc] == ["sample_overdue"]
     assert exc[0]["label"] == ingest_run.EXCEPTION_KINDS["sample_overdue"]
