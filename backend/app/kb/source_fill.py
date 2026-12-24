@@ -249,8 +249,8 @@ def _ask(db: Session, d: sources.Doc, failed: list[str], text: str) -> tuple[str
                       parse=call.json_object, role="review")
     except call.AgentUnavailable:
         return "agent", {"note": "知识审核 Agent 未登记、已停用或 md 缺失"}, ""
-    except gateway.BlockedError:
-        return "confidential", {}, ""
+    except gateway.BlockedError as e:
+        return "confidential", {"guard": e.result.counts()}, ""
     except gateway.GatewayError:
         return "agent", {"note": "模型调用失败"}, ""
     except call.OutputInvalid as e:
@@ -369,6 +369,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     filled: dict[str, str] = {}
     model = ""
     checked = ""
+    guard_hits: dict[str, int] = {}
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
     elif not fillable(d, failed):
@@ -377,6 +378,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         status, reply, model = _ask(db, d, failed, text)
         if status != "ok":
             stuck = [status]
+            guard_hits = reply.get("guard") or {}
             if reply.get("note"):
                 done.append(str(reply["note"])[:100])
         else:
@@ -406,6 +408,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         done.append("补全并在原文定位：" + "、".join(filled))
     findings = {"source_fill": {"filled": filled, "stuck": stuck, "done": done, "rules": failed,
                                 "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
+    if guard_hits:                                     # #2143：机密级卡点只记命中类别与次数，不记原文
+        findings["source_fill"]["guard"] = guard_hits
     if stuck and temporary(findings):                  # #2117：临时卡点记第几次，重排满 FILL_RETRY 次后不再排
         findings["source_fill"]["attempt"] = 1 + max((_attempt(_record(db, v.id)) for _, v in targets), default=0)
     if stuck:
@@ -990,4 +994,35 @@ def origins(db: Session) -> dict:
         else:
             out["manifest"] += 1
     out["stuck"] = stuck
+    return out
+
+
+def guard_stats(db: Session) -> dict:
+    """#2143：在审 SRC 补全卡在机密级的版本按 guard 命中类别计数（只读，只出类别与次数，不出原文）。
+    新记录取补全时落下的 findings.source_fill.guard；旧记录没记类别的按条目正文重算（近似，原件全文不在库里）。"""
+    from ..services import guard
+
+    fills: dict[int, dict] = {}
+    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
+                             .order_by(KbReview.id)):
+        fills[vid] = (f or {}).get("source_fill") or {}          # 同一版本取最后一条
+    ids = [vid for vid, sf in fills.items() if "confidential" in (sf.get("stuck") or [])]
+    out: dict = {"total": 0, "recorded": 0, "recomputed": 0, "clean": 0, "versions": {}, "hits": {}}
+    for i in range(0, len(ids), 500):
+        rows = db.execute(select(KbVersion.id, KbVersion.title, KbVersion.summary, KbVersion.applicability,
+                                 KbVersion.body)
+                          .join(KbItem, KbItem.id == KbVersion.item_id)
+                          .where(KbVersion.id.in_(ids[i:i + 500]), KbVersion.status == "in_review",
+                                 KbItem.doc_type == "SRC"))
+        for vid, *parts in rows:
+            out["total"] += 1
+            hits = fills[vid].get("guard")
+            if hits:
+                out["recorded"] += 1
+            else:
+                hits = guard.check("\n".join(p or "" for p in parts)).counts()
+                out["recomputed" if hits else "clean"] += 1
+            for k, n in hits.items():
+                out["versions"][k] = out["versions"].get(k, 0) + 1
+                out["hits"][k] = out["hits"].get(k, 0) + int(n)
     return out

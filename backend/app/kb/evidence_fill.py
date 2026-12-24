@@ -67,6 +67,7 @@ class Record:
     answers: list[str] = field(default_factory=list)        # 补齐的问题键
     source_url: str = ""                                    # ok / missing
     model: str = ""
+    guard: dict[str, int] = field(default_factory=dict)    # #2143：机密级卡点的命中类别 → 次数（不记原文）
     at: str = ""                                            # #2117：补依据的时间（UTC ISO），no_basis 遇新依据重排用
 
     @property
@@ -76,7 +77,7 @@ class Record:
     def to_json(self) -> dict:
         return {"need": self.need, "done": self.done, "stuck": self.stuck, "basis": self.basis,
                 "answers": self.answers, "source_url": self.source_url, "model": self.model,
-                "at": self.at}
+                "at": self.at, **({"guard": self.guard} if self.guard else {})}
 
     def card(self) -> str:
         """人工卡上的一句：Agent 做了什么、卡在哪一步。"""
@@ -231,8 +232,10 @@ def attempt(db: Session, v: KbVersion, need: list[str]) -> Record:
     """检索候选 → 交 Agent → 程序复核 → 写入（提交）。返回记录；ok 时调用方重走 agent_review.run(refill=...)。"""
     rec = Record(need=need, at=utcnow().isoformat())
     text = f"{v.title}\n{v.summary}\n{v.applicability}\n{v.body}"
-    if guard.check(text).blocked:
+    g = guard.check(text)
+    if g.blocked:
         rec.stuck = ["confidential"]
+        rec.guard = g.counts()
     else:
         cands = candidates(db, v) if "evidence" in need else []
         if "evidence" in need and not cands:

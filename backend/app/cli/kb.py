@@ -504,6 +504,19 @@ def kb_source_fill_stats(args: argparse.Namespace) -> int:
     return code
 
 
+def kb_fill_guard_stats(args: argparse.Namespace) -> int:
+    """#2143：在审 SRC 补全卡在机密级的按 guard 命中类别统计（只读），供判误报；只出类别与计数。"""
+    from ..kb import source_fill
+
+    with SessionLocal() as db:
+        s = source_fill.guard_stats(db)
+    print(f"在审 SRC 补全卡在机密级 {s['total']} 条：补全时已记类别 {s['recorded']}、旧记录按条目正文重算命中 "
+          f"{s['recomputed']}、重算未命中 {s['clean']}（原件全文命中、切条正文不含）")
+    for k in sorted(s["versions"], key=lambda k: -s["versions"][k]):
+        print(f"  {k}：{s['versions'][k]} 条，命中 {s['hits'][k]} 次")
+    return 0
+
+
 def kb_evidence_fill_stats(args: argparse.Namespace) -> int:
     """#2110：近 N 小时 kb.evidence_fill 做完的去向计数；做完了却一条没发布判空转，返回 1 供看门狗告警。"""
     from ..kb import evidence_fill, source_fill

@@ -944,3 +944,34 @@ def test_stall_helpers_tolerate_bad_audit_detail(monkeypatch):
         assert source_fill._stalled_titles(db, ["t"]) == set()
         assert not source_fill.stall(db, 1)
         assert source_fill.recent_errors(db) == 0
+
+
+SECRET = "\n运维主机 10.20.30.40，备机 10.20.30.41，登录 password=Xy#82kLm9qT\n"
+
+
+def test_confidential_records_guard_counts_without_text(tmp_path, monkeypatch, capsys):
+    """#2143：机密级卡点同时落 guard 命中类别与次数，不落原文；kb-fill-guard-stats 按类别统计。"""
+    from app.cli import main
+
+    m = _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    real = source_fill._text
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + SECRET)
+    with SessionLocal() as db:
+        autopublish.run(db, _op(db), manifest, src)
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        vs = _versions(db, title)
+        sf = _fill(db, vs[0]).findings["source_fill"]
+        assert sf["stuck"] == ["confidential"] and not m.requests
+        assert sf["guard"] == {"IP 地址": 2, "账号口令或密钥": 1}
+        assert "10.20.30.40" not in json.dumps(sf, ensure_ascii=False)
+        s = source_fill.guard_stats(db)
+        assert s["recorded"] >= 3 and s["versions"]["IP 地址"] >= 3 and s["hits"]["IP 地址"] >= 6
+        old = _fill(db, vs[1])                               # 旧记录没记类别：按条目正文重算，正文干净计“重算未命中”
+        old.findings = {"source_fill": {k: v for k, v in sf.items() if k != "guard"}}
+        db.commit()
+        s2 = source_fill.guard_stats(db)
+        assert s2["clean"] == s["clean"] + 1 and s2["recorded"] == s["recorded"] - 1
+    assert main(["kb-fill-guard-stats"]) == 0
+    out = capsys.readouterr().out
+    assert "卡在机密级" in out and "IP 地址：" in out and "10.20.30.40" not in out
