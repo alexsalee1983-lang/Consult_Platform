@@ -705,6 +705,7 @@ PROTECTED = [
     ("GET", "/api/kb/health/trial"),           # 六期 B57
     ("POST", "/api/kb/health/trial/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61
+    ("GET", "/api/kb/backfill"),                # 六期 B85 专家认可后补清单
     ("POST", "/api/kb/health/golden/1"),
     ("GET", "/api/kb/health/revision-monthly"),  # 六期 B51
     ("GET", "/api/kb/health/month-plan"),       # 六期 B50
