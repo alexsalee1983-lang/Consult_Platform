@@ -119,6 +119,9 @@ def set_transport(transport: httpx.BaseTransport | None) -> None:
     _outage.clear()
 
 
+_clock = time.monotonic   # 测试可替换
+
+
 def _client() -> httpx.Client:
     s = get_settings()
     timeout = httpx.Timeout(s.llm_timeout_seconds, connect=s.llm_connect_timeout_seconds)
@@ -267,15 +270,26 @@ def _send(client: httpx.Client, payload: dict, stream: bool, url: str | None = N
 
 def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: str,
                      headers: dict | None) -> tuple[httpx.Response, int]:
-    max_attempts = get_settings().llm_max_retries + 1
+    s = get_settings()
+    max_attempts = s.llm_max_retries + 1
     last_error = "unknown"
+    limit = 0 if stream else max(int(s.llm_call_max_seconds), 0)   # #2142 续：非流式调用的墙钟总时限
+    deadline = _clock() + limit
     for attempt in range(1, max_attempts + 1):
         try:
-            req = client.build_request("POST", target, json=payload, headers=_headers() if headers is None else headers)
-            resp = client.send(req, stream=stream)
+            kw: dict = {}
+            if limit:
+                left = max(deadline - _clock(), 0.1)
+                kw["timeout"] = httpx.Timeout(min(s.llm_timeout_seconds, left),
+                                              connect=min(s.llm_connect_timeout_seconds, left))
+            req = client.build_request("POST", target, json=payload,
+                                       headers=_headers() if headers is None else headers, **kw)
+            resp = client.send(req, stream=stream or bool(limit))
+            if limit:
+                resp = _read_within(resp, deadline, attempt)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError) as e:
             last_error = type(e).__name__
-            if attempt < max_attempts:
+            if attempt < max_attempts and not (limit and _clock() >= deadline):
                 _backoff(attempt)
                 continue
             raise GatewayError(f"模型服务连接失败：{last_error}", attempt,
@@ -292,6 +306,21 @@ def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: 
             raise GatewayError(f"模型服务拒绝请求：HTTP {resp.status_code}", attempt)
         return resp, attempt
     raise GatewayError(f"模型服务暂时不可用：{last_error}", max_attempts)  # pragma: no cover
+
+
+def _read_within(resp: httpx.Response, deadline: float, attempt: int) -> httpx.Response:
+    """#2142 续：边读边核墙钟总时限，超了就断开并判超时（不再重试），不让慢速吐字的调用占满任务时限。"""
+    if resp.is_stream_consumed:          # 已整体读完（如测试替身直接给的响应）
+        return resp
+    raw: list[bytes] = []
+    try:
+        for chunk in resp.iter_raw():
+            raw.append(chunk)
+            if _clock() >= deadline:
+                raise GatewayError(f"模型调用超过总时限（{get_settings().llm_call_max_seconds} 秒）", attempt, timeout=True)
+    finally:
+        resp.close()
+    return httpx.Response(resp.status_code, headers=resp.headers, content=b"".join(raw), request=resp.request)
 
 
 def _usage(data: dict) -> tuple[int, int]:

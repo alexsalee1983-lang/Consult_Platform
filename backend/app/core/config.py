@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     llm_model_catalog: str = ""
     llm_connect_timeout_seconds: float = 5        # 建立连接超时
     llm_timeout_seconds: int = 120                # 等待模型回复（非流式整体 / 流式两段输出之间）的超时
+    # #2142 续：非流式单次模型调用（含重试）的墙钟总时限，秒；读超时只管单次读，模型慢速吐字时不触发。0 = 不限
+    llm_call_max_seconds: int = 600
     llm_max_retries: int = 2                      # 连接失败、超时、429、5xx 时重试次数（流式只在开始输出前重试）
     llm_retry_backoff_seconds: float = 1.0        # 指数退避基数：1s、2s、4s……
     llm_max_concurrency: int = 0                  # 四期 A31⑪：同时在途的模型调用上限（0 = 不限），满了按 对话>交付链>知识后台 排队
@@ -165,7 +167,7 @@ class Settings(BaseSettings):
     job_fill_workers: int = 10
     # #2110 批量道：这些批量回扫种类（单条几分钟模型调用）由 worker 另开 JOB_BULK_WORKERS 个线程并发领取，不堵日常道；
     # 并发数按私有化模型可用并发调（同时受 LLM_MAX_CONCURRENCY 限制），0 = 不开批量道、仍走日常道。
-    job_bulk_kinds: str = "kb.evidence_fill"
+    job_bulk_kinds: str = "kb.evidence_fill,kb.sample_agent"   # #2142 续：抽检 Agent 慢调用不占日常道
     job_bulk_workers: int = 3
     # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。

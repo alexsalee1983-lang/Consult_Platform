@@ -182,3 +182,16 @@ def test_stuck_running_jobs_reported_for_watchdog(capsys):
     assert "告警" in out and f"#{old}" in out and f"#{fresh}" not in out
     _clear()
     assert cli.main(["jobs-stuck", "--minutes", "60"]) in (0, 1)    # 别的用例留下的任务不判
+
+
+def test_sample_agent_off_short_lane_by_default():
+    """#2142 续：kb.sample_agent 默认走批量道，慢模型调用不占日常道。"""
+    assert "kb.sample_agent" in jobs.bulk_kinds()
+    _clear()
+    with SessionLocal() as db:
+        jid = jobs.enqueue(db, "kb.sample_agent", {}, created_by="t")
+        assert jobs.claim(db, "w", lane=jobs.LANE_SHORT, kinds=["kb.sample_agent"]) is None
+        got = jobs.claim(db, "w", lane=jobs.LANE_BULK, kinds=["kb.sample_agent"])
+        assert got is not None and got.id == jid
+        db.delete(got)
+        db.commit()

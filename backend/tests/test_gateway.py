@@ -381,3 +381,62 @@ def test_complete_raises_when_still_truncated(monkeypatch):
     finally:
         gateway.set_transport(None)
         get_settings.cache_clear()
+
+
+# ---- #2142 单次调用墙钟总时限（读超时只管单次读，模型慢速吐字时不触发）----
+
+class _TrickleStream(httpx.SyncByteStream):
+    """每吐一小段把假时钟推进 step 秒，模拟模型持续慢速吐字。"""
+
+    def __init__(self, clock: list[float], step: float, chunks: int):
+        self.clock, self.step, self.chunks = clock, step, chunks
+
+    def __iter__(self):
+        yield b'{"model": "m", "choices": [{"message": {"content": "'
+        for _ in range(self.chunks):
+            self.clock[0] += self.step
+            yield b"x"
+        yield b'"}}]}'
+
+
+def _trickle(fake, monkeypatch, step: float, chunks: int) -> list[float]:
+    clock = [1000.0]
+    monkeypatch.setattr(gateway, "_clock", lambda: clock[0])
+    orig = fake.handler
+
+    def handler(request):
+        if request.url.path.endswith("/chat/completions"):
+            fake.calls.append(request)
+            return httpx.Response(200, stream=_TrickleStream(clock, step, chunks))
+        return orig(request)
+
+    gateway.set_transport(httpx.MockTransport(handler))
+    return clock
+
+
+def test_call_wall_clock_limit_cuts_slow_trickle(fake, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_call_max_seconds", 10)
+    _trickle(fake, monkeypatch, step=4.0, chunks=10)          # 共 40 秒，单次读都很快
+    with pytest.raises(GatewayError) as e:
+        _call()
+    assert e.value.timeout and "总时限" in str(e.value)
+    assert len(fake.calls) == 1                                # 超过总时限不再重试
+
+
+def test_call_wall_clock_limit_allows_normal_reply(fake, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_call_max_seconds", 10)
+    _trickle(fake, monkeypatch, step=1.0, chunks=5)
+    assert _call().text == "xxxxx"
+
+
+def test_call_wall_clock_limit_off(fake, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_call_max_seconds", 0)
+    _trickle(fake, monkeypatch, step=4.0, chunks=10)
+    assert _call().text == "x" * 10
+
+
+def test_request_read_timeout_capped_by_remaining(fake, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_call_max_seconds", 30)
+    monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 120)
+    _call()
+    assert fake.calls[-1].extensions["timeout"]["read"] <= 30
