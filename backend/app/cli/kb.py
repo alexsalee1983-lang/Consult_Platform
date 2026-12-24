@@ -420,7 +420,9 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
         except Exception as e:  # noqa: BLE001  #2106：不再无声结束，错误类型上 stderr、非零退出
             print(f"回扫出错：{type(e).__name__}", file=sys.stderr)
             return 1
-    print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条")
+    passed = sum(1 for q in r.queue if not q[2])
+    print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条"
+          + (f"；其中核验已全过、不调模型直接发布 {passed} 份" if passed else ""))
     print("不适用（份）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
                           or "无"))
     if ingest is None and not args.manifest:

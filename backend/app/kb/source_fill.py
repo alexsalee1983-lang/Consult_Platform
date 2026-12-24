@@ -114,16 +114,8 @@ def enqueue(db: Session, operator: str, d: sources.Doc, path: Path, failed: list
 
 def prior(db: Session, d: sources.Doc) -> sources.Doc:
     """同一原件（sha256 相同）上次 Agent 补全并核过的元数据回填到清单行，清单已写的字段不覆盖。"""
-    if not d.sha256:
-        return d
-    rows = db.scalars(select(KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
-                      .where(KbVersion.ref_document == d.title, KbReview.review_role == ROLE,
-                             KbReview.decision == "approve").order_by(KbReview.id.desc()).limit(5))
-    for f in rows:
-        sf = (f or {}).get("source_fill") or {}
-        if sf.get("sha256") != d.sha256:
-            continue
-        filled = sf.get("filled") or {}
+    filled = _prior_filled(db, d)
+    if filled:
         if filled.get("code") and not d.code.strip():
             d = dataclasses.replace(d, code=str(filled["code"]))
         if filled.get("publisher") and not d.publisher.strip():
@@ -136,8 +128,26 @@ def prior(db: Session, d: sources.Doc) -> sources.Doc:
             d = dataclasses.replace(d, version=str(filled["version"]))
         if filled.get("effective") and (d.effective is None or d.effective > date.today()):
             d = dataclasses.replace(d, effective=date.fromisoformat(filled["effective"]))
-        return d
     return d
+
+
+def _prior_filled(db: Session, d: sources.Doc) -> dict:
+    """同一原件（名称、sha256 相同）最近一条通过的补全记录里补全的字段；没有返回空。"""
+    if not d.sha256:
+        return {}
+    rows = db.scalars(select(KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .where(KbVersion.ref_document == d.title, KbReview.review_role == ROLE,
+                             KbReview.decision == "approve").order_by(KbReview.id.desc()).limit(5))
+    for f in rows:
+        sf = (f or {}).get("source_fill") or {}
+        if sf.get("sha256") == d.sha256:
+            return dict(sf.get("filled") or {})
+    return {}
+
+
+def auto_ok(db: Session, v: KbVersion) -> bool:
+    """#2156：核验全过的在审版本能不能不经人直接发布——抽检不通过退回人工的、已有人工审核意见的、条目已下线的留给人。"""
+    return v.candidate_result != "returned" and not v.item.retired and not autopublish.human_touched(db, v)
 
 
 # ---- 程序复核 ----
@@ -367,13 +377,19 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     text = _text(d, data)
     done: list[str] = []
     filled: dict[str, str] = {}
+    carried: dict = {}                                 # 核验全过时沿用的上次补全字段：照记进 findings，prior 才接得上
     model = ""
     checked = ""
     guard_hits: dict[str, int] = {}
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
     elif not failed:
-        # #2156：回扫核到核验已全过（prior 回填或清单已补齐）却仍在审的：不交 Agent，程序再核一遍即走同一发布口径
+        # #2156：回扫核到核验已全过（prior 回填或清单已补齐）却仍在审的：不交 Agent，程序再核一遍即走同一发布口径；
+        # 抽检退回、已有人工意见、已下线的不动（auto_ok）
+        targets = [(e, v) for e, v in targets if auto_ok(db, v)]
+        if not targets:
+            return _skip(db, d, path, failed, counts, "no_target")
+        carried = _prior_filled(db, d)
         stuck = ["verify"] if sources.verify(d, data, entries, rejected) else []
         from ..project.quality import qualification_hits
 
@@ -410,12 +426,12 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                 else:
                     entries = {e.key: e for e in e2}
                     targets = [(entries[e.key], v) for e, v in targets if e.key in entries]
-    paused = "" if stuck else available(db)
+    paused = "" if stuck else available(db) or ("" if failed else autopublish.suspended(db))   # 核验全过的还看平台核验是否暂停
     if paused:
         stuck, done = ["paused"], done + [f"自动发布已暂停（{paused}）"]
     if filled:
         done.append("补全并在原文定位：" + "、".join(filled))
-    findings = {"source_fill": {"filled": filled, "stuck": stuck, "done": done, "rules": failed,
+    findings = {"source_fill": {"filled": filled or carried, "stuck": stuck, "done": done, "rules": failed,
                                 "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
     if guard_hits:                                     # #2143：机密级卡点只记命中类别与次数，不记原文
         findings["source_fill"]["guard"] = guard_hits
@@ -488,7 +504,7 @@ def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
 # ---- SRC 积压回扫（issue 2027）：不重跑清单入库，按清单找在审、没有补全记录的版本排 kb.source_fill ----
 
 SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原网址）", "missing": "原件文件不存在", "parse": "原件解析失败", "no_review": "没有在审版本",
-                "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全；#2156 起改为排队直接发布，只见于旧审计）",
+                "done": "在审版本都已有补全记录", "passed": "核验已全过、留给人工（抽检退回或已有人工意见；#2156 起其余直接排队发布）",
                 "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
                 "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
                 "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出",
@@ -600,6 +616,7 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
         return
     pending = 0
     filled = 0
+    todo: list[KbVersion] = []
     for e in entries:
         item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
         v = None if item is None else db.scalar(select(KbVersion).where(KbVersion.item_id == item.id)
@@ -608,13 +625,18 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
             continue
         has = _has_fill(db, v.id, retry_code)
         filled, pending = filled + has, pending + (not has)
+        if not has:
+            todo.append(v)
     out.done += filled
     if not pending:
         out.skip("done" if filled else "no_review")
         return
     failed = sources.verify(d, data, entries, rejected)
-    # #2156：核验已全过（failed 为空）却仍在审的也排——以前只记原因 passed，没有任何环节去发布
-    if not failed or (fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256)):
+    # #2156：核验已全过（failed 为空）却仍在审的也排——以前只记原因 passed，没有任何环节去发布；留给人的（auto_ok）不算
+    if not failed:
+        pending = sum(1 for v in todo if auto_ok(db, v))
+    if pending and (not failed or (fillable(d, failed)
+                                   and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256))):
         out.queue.append((d, f, failed, pending))
     else:
         out.skip(_reason(d, failed))

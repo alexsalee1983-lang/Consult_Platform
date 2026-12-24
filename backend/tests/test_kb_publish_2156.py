@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal, utcnow
-from app.kb import source_fill
+from app.kb import source_fill, sources
 from app.models import AuditLog, Job, KbReview
 from app.services import jobs
 
@@ -79,6 +79,40 @@ def test_partly_published_doc_rest_published_via_prior(tmp_path, monkeypatch):
         assert [(failed, n) for d, _, failed, n in r.queue if d.title == title] == [([], 2)]
         assert source_fill.run(db, _job_payload(db))["published"] == 2
         assert {v.status for v in _versions(db, title)} == {"published"}
+        docs, _ = sources.read_manifest(manifest.read_bytes())    # 新记录照记沿用的补全字段：prior 仍接得上，不会再交 Agent
+        assert docs[0].code == "" and source_fill.prior(db, docs[0]).code == CODE
+
+
+def test_passed_but_returned_or_human_touched_or_paused_stays_with_human(tmp_path, monkeypatch):
+    """核验全过也不能绕过人：抽检不通过退回人工的、已有人工审核意见的不排不发布；平台核验自动发布暂停时转人工。"""
+    m = _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    _add_code(manifest, title)
+    with SessionLocal() as db:
+        vs = _versions(db, title)
+        vs[0].candidate_result = "returned"
+        db.add(KbReview(version_id=vs[1].id, reviewer="expert-a", review_role="content", decision="flag", comment="待核"))
+        db.commit()
+        r = source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert [(failed, n) for d, _, failed, n in r.queue if d.title == title] == [([], 1)]
+        assert source_fill.run(db, _job_payload(db)) == {"published": 1, "manual": 0, "sampled": 1, "skipped": 0}
+        assert [v.status for v in _versions(db, title)] == ["in_review", "in_review", "published"]
+        _finish_fill_jobs(db, title)
+        again = source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert not again.queue and again.reasons == {"passed": 1}
+        payload = _job_payload(db)                               # 即使旧任务重跑，也不碰留给人的两条
+        assert source_fill.run(db, payload)["reason"] == "no_target"
+        assert [v.status for v in _versions(db, title)] == ["in_review", "in_review", "published"]
+    (tmp_path / "b").mkdir()
+    manifest2, src2, title2 = _manual_backlog(tmp_path / "b", monkeypatch)
+    _add_code(manifest2, title2)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest2, src2, operator="cli")
+        monkeypatch.setattr(get_settings(), "kb_src_auto_publish", False)
+        counts = source_fill.run(db, _job_payload(db))
+        assert counts["published"] == 0 and counts["manual"] == 3
+        assert _fill(db, _versions(db, title2)[0]).findings["source_fill"]["stuck"] == ["paused"]
+    assert not m.requests
 
 
 def test_passed_but_body_differs_stalls_instead_of_requeue_forever(tmp_path, monkeypatch):
