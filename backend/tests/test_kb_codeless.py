@@ -202,3 +202,32 @@ def test_retry_code_reruns_new_style_code_flag_once(tmp_path, _env):
         assert {(v.status, v.ref_status) for v in db.scalars(select(KbVersion).where(
             KbVersion.ref_document == title))} == {("published", "reference")}
         assert not source_fill.src_backlog(db, manifest, src, retry_code=True).queue          # 仅一次
+
+
+# ---- #2131：印发、转发法律法规或标准的通知不算“无号通知”（按书名号内文件和转发用语判断，不按标题子串） ----
+
+@pytest.mark.parametrize("title", [
+    "关于印发《示范数据安全管理办法》的通知",
+    "关于转发《中华人民共和国示范法》的通知",
+    "关于印发《示范数据安全管理规定》的通知",
+    "关于转发《信息安全技术 示范数据安全指南》的通知",     # 书名号内是国标式命名
+    "关于发布示范数据安全国家标准的通知",
+    "关于印发示范数据安全管理办法的通知",                   # 没有书名号的印发转发
+    "关于转发示范条例实施细则的通知",
+])
+def test_forwarding_notice_not_codeless(title):
+    assert sources.codeless_kind(title) == ""
+    d, text = _doc("通知", title=title)
+    assert not sources.codeless_ok(d, text)
+
+
+@pytest.mark.parametrize("title,kind", [
+    ("关于开展示范数据安全检查工作的通知", "通知"),
+    ("关于印发《示范数据安全指南》的通知", "指南"),          # 书名号内本身是可豁免类别
+    ("关于征求《示范数据安全管理办法（征求意见稿）》意见的通知", "征求意见稿"),
+    ("关于发布2023年度示范项目名单的通知", "通知"),
+])
+def test_plain_notice_still_codeless(title, kind):
+    assert sources.codeless_kind(title) == kind
+    d, text = _doc("通知", title=title)
+    assert sources.codeless_ok(d, text)
