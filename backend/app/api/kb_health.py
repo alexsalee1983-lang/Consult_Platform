@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business, user_roles
-from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, revision_monthly, sign_calibration, trial_calibration
+from ..kb import backfill_list, demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, revision_monthly, sign_calibration, trial_calibration
 from ..models import User
 from ..services import guard
 
@@ -217,6 +217,12 @@ def sign_slots(ref_id: int, body: SlotSignIn, db: Session = Depends(get_db), use
 def review_domains(body: DomainReviewIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     items = [x.model_dump(exclude_none=True) for x in body.items]
     return _signoff(lambda: expert_signoff.review_domains(db, user, items, experts=_experts(db)))
+
+
+# ---- 六期 B85（#1539）：专家认可后补清单（app/kb/backfill_list.py）：知识管理员、知识专家只读 ----
+@router.get("/backfill", dependencies=_KB)
+def get_backfill(db: Session = Depends(get_db)) -> dict:
+    return backfill_list.listing(db)
 
 
 # ---- 六期 B61：黄金样例自动提名（app/kb/golden_nominate.py）：知识管理员、知识专家看；只有知识专家能认可 ----
