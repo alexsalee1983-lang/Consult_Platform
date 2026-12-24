@@ -144,6 +144,7 @@ class Doc:
     replaced_by: str = ""
     sha256: str = ""
     license: str = ""      # 版权授权依据（B44）：标准有它才收正文
+    code_exempt: bool = False   # 六期 B87：Agent 明确答原文没有文号（has_code=false）；放不放行由 codeless_ok 复核
 
 
 @dataclass
@@ -389,7 +390,12 @@ _ORG = re.compile(r"(局|部|委|办|厅|院|会|司|中心|公司|银行|集团
 
 def _item_follows(rest: list[str], n: int) -> bool:
     """后文是否还有第 n 个大项（有则前面的日期行属正文）。"""
-    return any((m := _ITEM.match(ln)) and cn_int(m.group(1)) == n for ln in rest)
+    for ln in rest:
+        if _ATT_LIST.match(ln) or ((h := _ATT_HEAD.match(ln)) and h.group(1) and not h.group(2)):
+            return False        # 到附件起点截断，附件里的“二、”不算正文
+        if (m := _ITEM.match(ln)) and cn_int(m.group(1)) == n:
+            return True
+    return False
 
 
 def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str]]]]:
@@ -411,10 +417,11 @@ def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str
             is_date = bool(_CN_DATE.match(ln)) and not _item_follows(lines[i + 1:], n_items + 1)
             if started and (_ATT_LIST.match(ln) or is_date):
                 if is_date:
-                    for _ in range(1):      # 日期前的落款单位（一行；短行、不以标点结尾、名称像单位）
+                    for k in range(3):      # 日期前的落款单位（联合发文最多 3 行；短行、不以标点结尾、名称像单位）
                         if (len(body) >= 2 and len(body[-1]) <= 30 and not body[-1].endswith(_END)
                                 and not _ITEM.match(body[-1]) and not _ITEM.match(body[-2])
-                                and _ORG.search(body[-1])):
+                                and _ORG.search(body[-1])
+                                and (k == 0 or (len(body[-1]) <= 12 and not re.search("[为于按应须将对的和与及，,]", body[-1])))):
                             body.pop()
                         else:
                             break
@@ -747,7 +754,7 @@ def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
                             capabilities=["管理"], industries=d.industries),
               content=VersionContent(title=f"{d.title} {shown}"[:200], body=body, source_type="public",
                                      source_detail=detail[:300], summary=summary[:1000], ref_document=d.title[:200],
-                                     ref_version=(d.version or "未注明")[:64], ref_status=d.status, ref_code=d.code[:100],
+                                     ref_version=(d.version or "未注明")[:64], ref_status=REFERENCE if codeless(d) else d.status, ref_code=d.code[:100],
                                      ref_replaced_by=d.replaced_by[:200], effective_date=d.effective))
     return parse_entry(format_entry(e))        # 走一遍条目文件格式，保证 kb-import 能原样读回
 
@@ -877,14 +884,61 @@ def _law_versioned(d: Doc) -> bool:
     return is_law(d.title) and "通过" in d.version
 
 
+# ---- 无文号公开资料（六期 B87，决策记录 2026-12-12，负责人 12-24 C1） ----
+
+REFERENCE = "reference"           # ref_status：参考，不作现行依据
+CODELESS_KINDS = ("指南", "白皮书", "研究报告", "通知", "征求意见稿")
+_STD_TITLE = re.compile(r"^\s*(信息安全技术|网络安全技术|数据安全技术|信息技术|密码技术)[\s　]")
+_STD_HEAD = re.compile(r"(国家|行业|地方|团体)标准|(?<![A-Za-z])ICS\s*\d")
+
+
+def codeless(d: Doc) -> bool:
+    return d.code_exempt and not d.code.strip()
+
+
+def codeless_kind(title: str) -> str:
+    """可豁免文号的类别（指南、白皮书、研究报告、无号通知、征求意见稿）；法律、国标式命名的不算。"""
+    from .prereview import is_law
+
+    if is_law(title) or _STD_TITLE.match(title or ""):
+        return ""
+    return next((k for k in CODELESS_KINDS if k in (title or "")), "")
+
+
+def _date_located(d: Doc, text: str) -> bool:
+    from .source_fill import _norm, date_in_text
+
+    if d.effective is not None and date_in_text(d.effective, text):
+        return True
+    p = d.published.strip()
+    if not p:
+        return False
+    try:
+        return date_in_text(date.fromisoformat(p), text)
+    except ValueError:
+        return _norm(p) in _norm(text)
+
+
+def codeless_ok(d: Doc, text: str) -> bool:
+    """无文号公开资料豁免文号：Agent 明确答原文没有文号，程序复核标题、文件名、正文开头确实抽不到文号或标准号，
+    不是标准（国标、行标、地标必有标准号），且发布机关非空、日期（发布或施行）原文能定位、来源网址在白名单。"""
+    from . import doc_code
+
+    head = text[:doc_code.HEAD_CHARS]
+    return (codeless(d) and bool(codeless_kind(d.title)) and d.mode != "catalog" and not _STD_HEAD.search(head)
+            and bool(d.publisher.strip()) and _date_located(d, text) and is_official(d.url)
+            and not doc_code.extract_code(d.title, text, d.file))
+
+
 def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, str]]) -> list[str]:
     """返回核验没通过的规则。全部通过（空列表）才能由平台自动发布。"""
     failed: list[str] = []
+    lines = _lines(parse.parse(d.file, data))
     if not is_official(d.url):
         failed.append("official_source")
     if not d.sha256 or hashlib.sha256(data).hexdigest() != d.sha256:
         failed.append("sha256")
-    if not d.code.strip() and not _law_versioned(d):
+    if not d.code.strip() and not _law_versioned(d) and not codeless_ok(d, "\n".join(lines)):
         failed.append("code")
     if not entries:
         failed.append("complete")
@@ -893,7 +947,6 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
     conf = parse.ocr_confidence(data)
     if conf is not None and conf < ocr.min_confidence():
         failed.append("ocr_confidence")
-    lines = _lines(parse.parse(d.file, data))
     if d.mode == "notice" or (d.mode == "law" and is_notice(lines)):
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 每个大项都切出来了（本身或其下第一小项）
         for n, _ in _items_raw(_notice_parts(lines)[0]):

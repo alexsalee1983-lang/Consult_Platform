@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -26,6 +26,14 @@ from . import review as rv
 
 STATUS = "candidate"
 JOB = "kb.candidate_promote"
+SAMPLE_OVERDUE_DAYS = 3     # 六期 B88（#2119）：候选抽检 pending 超 3 天，派知识专家抽检卡并列入入库例外清单
+
+
+def sample_overdue() -> ColumnElement[bool]:
+    """候选抽检超时（与“我的任务”抽检卡、例外清单同口径）：候选、sample_state=pending、进入候选超 3 天。
+    抽检口径不变（Agent 拿不准、校准抽中、Agent 审核发布都留人工）；判了（passed / failed）即出队，卡自动关闭。"""
+    return and_(KbVersion.status == STATUS, KbVersion.sample_state == "pending",
+                KbVersion.candidate_since <= utcnow() - timedelta(days=SAMPLE_OVERDUE_DAYS))
 
 
 def enabled() -> bool:

@@ -149,12 +149,29 @@ def kb_sync_record(args: argparse.Namespace) -> int:
     if args.saved and not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{1,12}", args.saved):
         print("--saved 格式为 20261220T000000Z-<哈希前 12 位>", file=sys.stderr)
         return 1
+    if args.batch and not re.fullmatch(r"[0-9A-Za-z._-]{1,64}", args.batch):
+        print("--batch 只能是回传批次号（字母、数字、.-_，≤64 字）", file=sys.stderr)
+        return 1
     action, result = KB_SYNC_ACTIONS[args.state]
-    detail = {k: getattr(args, k) for k in ("stage", "ahead", "behind", "dirty", "head", "upstream", "saved")
+    detail = {k: getattr(args, k) for k in ("stage", "ahead", "behind", "dirty", "head", "upstream", "saved", "batch")
               if getattr(args, k)}
     with SessionLocal() as db:
         audit.record(db, actor="platform", action=action, result=result, **detail)
+        if args.stage == "import" and args.batch and args.state in ("fail", "ok"):   # #2099：连败暂停推报警卡，成功关卡
+            from ..kb import gap_loop
+            gap_loop.return_stuck(db, args.batch, ok=args.state == "ok")
     print(f"已记录 {action}")
+    return 0
+
+
+def kb_snapshot_record(args: argparse.Namespace) -> int:
+    """#2095：scripts/kb_snapshot.sh 每次快照成功 / 失败记一条审计，指标与告警由此而来。只记状态、阶段和条数。"""
+    ok = args.state == "ok"
+    detail = {"count": args.count} if ok else {"stage": args.stage}
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=f"kb.snapshot.{args.state}", result="allowed" if ok else "error",
+                     **detail)
+    print(f"已记录 kb.snapshot.{args.state}")
     return 0
 
 
@@ -279,6 +296,17 @@ def jobs_status(args: argparse.Namespace) -> int:
         print("  （暂无任务）")
     for j in failed:
         print(f"  失败 #{j.id} {j.kind} 尝试 {j.attempts} 次：{j.last_error}")
+    return 0
+
+
+def jobs_dedup(args: argparse.Namespace) -> int:
+    """#2110：某种类每个对象（payload 里的 --key）只留一条排队中的任务，其余取消并审计；只改 jobs 表状态。"""
+    from ..services import jobs
+
+    with SessionLocal() as db:
+        r = jobs.dedup_queued(db, args.kind, args.key, actor="cli", dry_run=args.dry_run)
+    print(f"{args.kind} 按 {args.key} 去重：保留排队 {r['kept']} 条，" + ("会取消" if args.dry_run else "已取消")
+          + f"重复 {r['cancelled']} 条" + ("（dry-run，未改动）" if args.dry_run else ""))
     return 0
 
 

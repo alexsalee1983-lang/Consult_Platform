@@ -48,6 +48,7 @@ from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
 from ..models import KbAlarm, KbItem, KbReview, KbVersion, User
 from . import candidate, importer, parse, sources
+from .meta import MetaError
 from . import review as rv
 
 PLATFORM = "platform"
@@ -74,6 +75,7 @@ class DocOutcome:
     route: str = ""          # auto / agent / manual / recollect（dry-run 也给）
     rejected: int = 0        # 机密级检测退回、不入库的条款数
     unchanged: int = 0
+    retired: int = 0         # #2100：条目已下线、跳过不修订的条数
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     message: str = ""
@@ -251,12 +253,19 @@ def watch_pause(db: Session, kind: str, actor: str = PLATFORM) -> str:
 
 
 def _target(db: Session, user: User, e) -> tuple[KbVersion | None, str]:
-    """导入一条，返回 (要处理的版本, 说明)；版本为 None 时说明是跳过原因或 unchanged。"""
-    r = importer.import_entry(db, user, e)
+    """导入一条，返回 (要处理的版本, 说明)；版本为 None 时说明是跳过原因或 unchanged。
+    #2099：单条 ReviewError / MetaError 只回滚这一条、记跳过原因，同份同批其余照常入库，不整批失败。"""
+    try:
+        r = importer.import_entry(db, user, e)
+    except (rv.ReviewError, MetaError) as err:
+        db.rollback()
+        return None, f"{e.key}：{err}"
     if r.action in ("created", "revised"):
         return db.get(KbVersion, r.version_id), ""
     if r.action == "unchanged":
         return None, "unchanged"
+    if r.action == "skipped" and r.message == importer.RETIRED_SKIP:
+        return None, "retired"
     if r.action == "skipped":
         item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
         latest = item.versions[-1] if item is not None and item.versions else None
@@ -407,6 +416,8 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
             if v is None:
                 if why == "unchanged":
                     out.unchanged += 1
+                elif why == "retired":
+                    out.retired += 1
                 else:
                     out.skipped.append(why)
                 continue
@@ -441,7 +452,8 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
                  suspended=bool(report.suspended), manual_reasons=report.manual_reasons(),
-                 agent=sum(d.agent for d in report.docs), recollect=sum(d.recollect for d in report.docs))
+                 agent=sum(d.agent for d in report.docs), recollect=sum(d.recollect for d in report.docs),
+                 retired=sum(d.retired for d in report.docs))
     return report
 
 

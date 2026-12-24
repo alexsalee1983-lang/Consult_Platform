@@ -128,3 +128,58 @@ def test_worker_short_lane_loop_skips_long_jobs(monkeypatch):
     with SessionLocal() as db:                         # 收尾：不留给别的用例
         db.get(Job, long_id).status = jobs.DONE
         db.commit()
+
+
+# ---- #2106：知识补全道——kb.source_fill 多线程并行领取，日常道不再被它占满 ----
+
+FILL = "test.lane_fill"
+
+
+@jobs.handler(FILL)
+def _fill(payload, ctx):
+    pass
+
+
+def _fill_kinds(monkeypatch, workers=3):
+    monkeypatch.setattr(get_settings(), "job_fill_kinds", f"{FILL},kb.source_fill")
+    monkeypatch.setattr(get_settings(), "job_fill_workers", workers)
+
+
+def test_default_fill_lane_covers_source_fill_with_parallel_workers():
+    """默认 kb.source_fill 走补全道，并发数按 24 小时消化 4419 条在审 SRC 估（每份约 3 分钟、至少 1 条）。"""
+    assert "kb.source_fill" in jobs.fill_kinds()
+    assert jobs.fill_workers() * 20 * 24 >= 4419 / 1.2      # 单线程约 20 份/小时
+
+
+def test_fill_lane_only_claims_fill_kinds_and_short_lane_skips_them(monkeypatch):
+    _fill_kinds(monkeypatch)
+    fill_id = _enqueue(FILL)
+    short_id = _enqueue(SHORT)
+    with SessionLocal() as db:
+        got = jobs.claim(db, "w-short", kinds=[FILL, SHORT], lane=jobs.LANE_SHORT)
+        assert got is not None and got.id == short_id
+        got = jobs.claim(db, "w-fill", kinds=[FILL, SHORT], lane=jobs.LANE_FILL)
+        assert got is not None and got.id == fill_id
+        assert jobs.claim(db, "w-fill", kinds=[FILL, SHORT], lane=jobs.LANE_FILL) is None
+
+
+def test_fill_workers_zero_falls_back_to_short_lane(monkeypatch):
+    _fill_kinds(monkeypatch, workers=0)
+    assert jobs.fill_kinds() == set()
+    fill_id = _enqueue(FILL)
+    with SessionLocal() as db:
+        assert jobs.claim(db, "w-fill", kinds=[FILL], lane=jobs.LANE_FILL) is None
+        got = jobs.claim(db, "w-short", kinds=[FILL], lane=jobs.LANE_SHORT)
+        assert got is not None and got.id == fill_id
+
+
+def test_worker_starts_configured_fill_threads(monkeypatch):
+    from app import worker
+
+    _fill_kinds(monkeypatch, workers=3)
+    started = []
+    monkeypatch.setattr(worker.threading, "Thread", lambda **kw: type("T", (), {
+        "start": lambda self: started.append(kw["name"])})())
+    assert len(worker.start_fill_lanes("w")) == 3 and len(set(started)) == 3
+    _fill_kinds(monkeypatch, workers=0)
+    assert worker.start_fill_lanes("w") == []
