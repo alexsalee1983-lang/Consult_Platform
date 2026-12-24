@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 import json
 import re
 import threading
@@ -265,6 +266,40 @@ def _send(client: httpx.Client, payload: dict, stream: bool, url: str | None = N
         metrics.UPSTREAM_LATENCY.labels(service).observe(time.perf_counter() - start)
 
 
+def _send_within_deadline(client: httpx.Client, req: httpx.Request, stream: bool) -> httpx.Response:
+    """#2142：单次请求的墙钟总时限 LLM_CALL_DEADLINE_SECONDS（0 = 关）。httpx 的读超时只管单次读，模型持续慢速吐字不会触发；
+    这里在子线程里发送，主线程最多等这么久，到点抛 httpx.ReadTimeout 走现有重试、超时判定路径。
+    被放弃的子线程照样收尾，晚到的响应直接关掉（不再交回调用方）。"""
+    limit = float(get_settings().llm_call_deadline_seconds)
+    if limit <= 0:
+        return client.send(req, stream=stream)
+    box: dict = {}
+    done = threading.Event()
+    lock = threading.Lock()
+
+    def run() -> None:
+        try:
+            box["resp"] = client.send(req, stream=stream)
+        except BaseException as e:  # noqa: BLE001  交回主线程原样抛出
+            box["error"] = e
+        with lock:
+            done.set()
+            late = box.get("abandoned") and box.get("resp")
+        if late:
+            late.close()
+
+    ctx = contextvars.copy_context()
+    threading.Thread(target=ctx.run, args=(run,), daemon=True, name="llm-call").start()
+    if not done.wait(limit):
+        with lock:
+            if not done.is_set():
+                box["abandoned"] = True
+                raise httpx.ReadTimeout(f"模型调用超过墙钟时限 {limit:g} 秒", request=req)
+    if "error" in box:
+        raise box["error"]
+    return box["resp"]
+
+
 def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: str,
                      headers: dict | None) -> tuple[httpx.Response, int]:
     max_attempts = get_settings().llm_max_retries + 1
@@ -272,7 +307,7 @@ def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: 
     for attempt in range(1, max_attempts + 1):
         try:
             req = client.build_request("POST", target, json=payload, headers=_headers() if headers is None else headers)
-            resp = client.send(req, stream=stream)
+            resp = _send_within_deadline(client, req, stream)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError) as e:
             last_error = type(e).__name__
             if attempt < max_attempts:

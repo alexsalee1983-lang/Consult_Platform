@@ -381,3 +381,42 @@ def test_complete_raises_when_still_truncated(monkeypatch):
     finally:
         gateway.set_transport(None)
         get_settings.cache_clear()
+
+
+class _SlowStream(httpx.SyncByteStream):
+    """#2142：模型持续慢速吐字——每段都在读超时内到达，单次读超时永远不触发。"""
+
+    def __init__(self, payload: bytes, delay: float):
+        self.payload, self.delay = payload, delay
+
+    def __iter__(self):
+        import time
+        for i in range(0, len(self.payload), 4):
+            time.sleep(self.delay)
+            yield self.payload[i:i + 4]
+
+
+def test_wall_clock_deadline_cuts_slow_trickle(fake, monkeypatch):
+    """#2142 第 1 条：单次模型调用墙钟总时限 LLM_CALL_DEADLINE_SECONDS，超时按读超时走重试，用完判超时失败。"""
+    import time
+    body = json.dumps({"model": MODEL, "choices": [{"message": {"content": REPLY}}]}).encode()
+    gateway.set_transport(httpx.MockTransport(lambda r: httpx.Response(200, stream=_SlowStream(body, 0.05))))
+    monkeypatch.setattr(get_settings(), "llm_max_retries", 1)
+    monkeypatch.setattr(get_settings(), "llm_call_deadline_seconds", 0.3)
+    started = time.monotonic()
+    with pytest.raises(GatewayError) as e:
+        _call()
+    assert e.value.timeout and e.value.attempts == 2
+    assert time.monotonic() - started < 2.0          # 完整吐完要几秒；两次各 0.3 秒即被截断
+    assert fake.sleeps == [1.0]                      # 走现有退避重试
+
+
+def test_wall_clock_deadline_off_or_fast_reply_unaffected(fake, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_call_deadline_seconds", 5)
+    assert _call().text == REPLY
+    monkeypatch.setattr(get_settings(), "llm_call_deadline_seconds", 0)
+    assert _call().text == REPLY
+
+
+def test_wall_clock_deadline_default_300():
+    assert get_settings().llm_call_deadline_seconds == 300
