@@ -296,7 +296,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const gateNow = async () => { const s = await signoff(d); return s.gate ? "通过" : (s.reasons || []).join("；"); };
         // issue 2075：评审跑完后，可驳回的阻断（评审 Agent 提的、知识⛔不能写的章 kb_blocked）由项目经理写理由驳回
         // ——产品给的路径（quality.waivable）；平台规则的硬阻断不能驳回，照实记缺口
-        await expect.poll(gateNow, { message: `${name} 质量评审没有跑完`, timeout: 180000, intervals: [3000] }).toMatch(/^通过$|写理由驳回/);
+        // 第 13 轮缺口 10/15：超时只报“没跑完”看不出根因，把最后一次签署前置的未满足原因带进缺口
+        await expect.poll(gateNow, { timeout: 180000, intervals: [3000] }).toMatch(/^通过$|写理由驳回/).catch(async () => {
+          throw new Error(`${name} 质量评审没有跑完｜未满足：${(await gateNow()).slice(0, 160) || "无原因（评审任务没回）"}`);
+        });
         if (/写理由驳回/.test(await gateNow())) {
           await open(route);
           await click(btn("看阻断问题"), "看阻断问题");
@@ -373,7 +376,14 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await open(P(seg));
       await act(`${name} 开始会议`, async () => {
         const start = btn("开始会议");
-        if (await start.count()) await click(start.first(), "开始会议");
+        if (!(await start.count())) return;
+        await click(start.first(), "开始会议");
+        // 第 13 轮缺口 7/13：开会被后端拒（中期汇报要发现表有不符合项、方案评审要 D5/D7 有大纲）时页面只出提示条，
+        // 旧写法不判，下一步才报“没有请您确认列表”；这里等“开始会议”消失，否则把提示条原文带进缺口
+        const tip = page.locator(".note-amber").first();
+        await expect(start, "开始会议后仍停在会前").toHaveCount(0, { timeout: 15000 }).catch(async () => {
+          throw new Error(`${name} 开始会议失败｜${(await tip.count()) ? (await tip.innerText()).slice(0, 160) : "无提示"}`);
+        });
       });
       // 第 11 轮：会期排在以后时会议页按日期停在“会前”段，“请您确认”列表不渲染，旧写法静默跳过 → 回收页“还有 26 项未点”。
       // 改为带 ?tab=live 进“会上”段，逐条点“确认”并等这一条保存后再点下一条，最后硬断言未点 0
