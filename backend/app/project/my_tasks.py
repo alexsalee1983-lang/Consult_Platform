@@ -48,7 +48,7 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Any, TypeVar
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import Select, delete, func, inspect, select, type_coerce
+from sqlalchemy import Select, and_, delete, func, inspect, or_, select, type_coerce
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.types import NullType
@@ -777,8 +777,13 @@ def published_queue(db: Session, state: str) -> list[KbVersion]:
     cond = {"sample": KbVersion.sample_state.in_(("pending", "failed")),
             "recheck": KbVersion.recheck_state.in_(("pending", "failed")),
             "single": KbVersion.single_review.is_(True)}[state]
-    ids = (select(KbVersion.id).join(KbItem, KbItem.current_version_id == KbVersion.id)
-           .where(KbItem.retired.is_(False), cond))
+    live = and_(KbItem.current_version_id == KbVersion.id, cond)
+    if state == "sample":                               # 六期 B88：候选不是现行版本，抽检超 3 天的另并入（每版本一张）
+        from ..kb import candidate
+
+        live = or_(live, candidate.sample_overdue())
+    ids = (select(KbVersion.id).join(KbItem, KbItem.id == KbVersion.item_id)
+           .where(KbItem.retired.is_(False), live))
     if state != "recheck":
         return _once(db, ("queue", state), lambda: version_rows(db, ids))  # type: ignore[return-value]
     from ..kb import auto_renew                         # #1586 总成 6.7：依据层到期异常归知识管理员例外清单

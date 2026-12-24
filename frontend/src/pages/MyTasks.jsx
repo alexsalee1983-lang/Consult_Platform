@@ -212,7 +212,9 @@ function SpotDrawer({ t, onClose, onDone }) {
 // 只列类别、条目编号和批次号，条目链到知识审核处理。
 // #1860：入库出错的批次带出错说明（平台说明，不含原文），知识管理员在这里重新提交。
 // AC-kact-16：版本例外逐条补来源（只限待审的）/ 撤回 / 放行；到期异常仍到抽检页签了结。
-const RESOLVABLE = new Set(["verify_failed", "rolled_back", "withdrawn", "unsure"]);
+// 六期 B88：候选抽检超 3 天（sample_overdue）同 Agent 拿不准，可撤回或放行（判抽检通过），不补来源。
+const RESOLVABLE = new Set(["verify_failed", "rolled_back", "withdrawn", "unsure", "sample_overdue"]);
+const NO_SOURCE = new Set(["unsure", "sample_overdue"]);
 const RESOLVED = { source: "已补来源", withdraw: "已撤回", release: "已放行" };
 function ResolveCell({ r, onErr }) {
   const [done, setDone] = useState("");
@@ -222,7 +224,7 @@ function ResolveCell({ r, onErr }) {
   if (done) return <td className="sub">{done}</td>;
   return (
     <td>
-      {r.kind !== "unsure" && (src === null
+      {!NO_SOURCE.has(r.kind) && (src === null
         ? <button className="u-btn sm" onClick={() => setSrc("")}>补来源</button>
         : <><input aria-label="来源说明" value={src} maxLength={300} onChange={(e) => setSrc(e.target.value)} />
           {" "}<button className="u-btn pri sm" disabled={!src.trim()} onClick={() => go({ decision: "source", source: src.trim() })}>确认补来源</button></>)}

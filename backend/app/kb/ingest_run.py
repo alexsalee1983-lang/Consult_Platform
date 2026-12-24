@@ -42,6 +42,7 @@ from ..models import AuditLog, Job, KbChunk, KbItem, KbReview, KbVersion, User
 from ..services import jobs
 from . import acquisition as acq
 from . import autopublish
+from . import candidate
 
 log = logging.getLogger(__name__)
 
@@ -54,13 +55,14 @@ ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
 EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROLLED_BACK: 3}
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
                    "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常",
-                   "source_url": "补依据后缺白名单来源网址"}
+                   "source_url": "补依据后缺白名单来源网址", "sample_overdue": "候选抽检超 3 天"}
 REJECTED_DAYS = 30
 # #2040 v10 例外清单：分组（exc 例外 / pack 下发包异常 / poison 投毒）与 Agent 建议（默认按建议处理）
 EXCEPTION_GROUPS = {"batch_rejected": "pack"}
 AGENT_ADVICE = {"verify_failed": "补来源后发布", "unsure": "抽检复核后放行", ROLLED_BACK: "确认撤回，不再入库",
                 WITHDRAWN: "确认撤回，不再入库", "batch_rejected": "核对下发包与白名单后重新投料",
-                "batch_error": "重新提交本批次", "expire_flag": "核对实施 / 废止日期后放行"}
+                "batch_error": "重新提交本批次", "expire_flag": "核对实施 / 废止日期后放行",
+                "sample_overdue": "知识专家抽检后放行"}
 
 
 class IngestError(ValueError):
@@ -320,10 +322,15 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
         out.append(_row(kind, v))
     flagged = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.review_role == agent_sample.ROLE,
                                          KbReview.decision == "flag").exists())
-    unsure = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)
-                        .where(KbVersion.status == "published", KbVersion.sample_state == "pending", flagged)
+    unsure = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)   # 六期 B88：候选拿不准的也列
+                        .where(KbItem.retired.is_(False), KbVersion.status.in_(("published", candidate.STATUS)),
+                               KbVersion.sample_state == "pending", flagged)
                         .order_by(KbVersion.id.desc()).limit(limit))
     out += [_row("unsure", v) for v in unsure]
+    overdue = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)  # 六期 B88：候选抽检超 3 天（拿不准的已列，不重复）
+                         .where(KbItem.retired.is_(False), candidate.sample_overdue(), ~flagged)
+                         .order_by(KbVersion.id.desc()).limit(limit))
+    out += [_row("sample_overdue", v) for v in overdue]
     out += _expire_rows(db, limit)
     from . import evidence_fill        # issue 2055 第 4 条：非 SRC 补依据后仍缺白名单来源网址的单列（只列出，到审核页处理）
     out += [{"kind": "source_url", "label": EXCEPTION_KINDS["source_url"], **r} for r in evidence_fill.missing_source(db, limit)]
@@ -363,7 +370,14 @@ def exception_kind(db: Session, v: KbVersion) -> str:
     """这个版本在例外清单里的类别（与 exceptions 同口径）；不在清单里返回空串。"""
     from . import agent_sample
 
-    if v.item.retired or not (v.item.import_key or "").startswith("src-"):
+    if v.item.retired:
+        return ""
+    if v.status == candidate.STATUS and v.sample_state == "pending":     # 六期 B88：候选不限 SRC，与 exceptions 同口径
+        flagged = db.scalar(select(KbReview.id).where(KbReview.version_id == v.id, KbReview.review_role == agent_sample.ROLE,
+                                                      KbReview.decision == "flag").limit(1))
+        overdue = db.scalar(select(KbVersion.id).where(KbVersion.id == v.id, candidate.sample_overdue()))
+        return "unsure" if flagged else ("sample_overdue" if overdue else "")
+    if not (v.item.import_key or "").startswith("src-"):
         return ""
     if v.status == "in_review":
         if v.candidate_result in (ROLLED_BACK, WITHDRAWN, "returned"):

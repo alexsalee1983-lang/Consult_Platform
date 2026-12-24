@@ -90,7 +90,8 @@ test("入库出错的批次显示说明，可重新提交（issue 1860）", asyn
 test("AC-kact-16：逐条补来源 / 撤回 / 放行，处理后该行显示结果；Agent 拿不准的不出补来源", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   stub.kbIngestExceptions = () => Promise.resolve({ items: [...ROWS.items,
-    { kind: "unsure", label: "Agent 拿不准", doc_id: "KB-L-0004", version: 1, version_id: 44, batch: "G-ab12" }] });
+    { kind: "unsure", label: "Agent 拿不准", doc_id: "KB-L-0004", version: 1, version_id: 44, batch: "G-ab12" },
+    { kind: "sample_overdue", label: "候选抽检超 3 天", doc_id: "KB-L-0005", version: 1, version_id: 45, batch: "G-ab12" }] });
   const sent = [];
   stub.kbIngestResolve = (id, body) => { sent.push([id, body]); return Promise.resolve({ status: "published" }); };
   const c = await render();
@@ -100,6 +101,8 @@ test("AC-kact-16：逐条补来源 / 撤回 / 放行，处理后该行显示结�
   const row = (doc) => [...dlg.querySelectorAll("tr")].find((tr) => tr.textContent.includes(doc));
   const btn = (tr, name) => [...tr.querySelectorAll("button")].find((b) => b.textContent === name);
   expect(btn(row("KB-L-0004"), "补来源")).toBeUndefined();
+  expect(btn(row("KB-L-0005"), "补来源")).toBeUndefined();        // 六期 B88：候选抽检超时可放行，不补来源
+  expect(btn(row("KB-L-0005"), "放行")).toBeDefined();
   expect(btn(row("KB-L-0003"), "放行")).toBeUndefined();          // 到期异常仍到抽检页签了结
   await act(async () => { btn(row("KB-L-0001"), "补来源").click(); });
   const input = row("KB-L-0001").querySelector('input[aria-label="来源说明"]');
