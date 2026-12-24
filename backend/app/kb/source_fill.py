@@ -59,8 +59,10 @@ OUTPUT_RULES = """
 ---
 # 平台调用说明（依据原文元数据补全）
 本次不是条目审核：下载清单缺了下面这份官方原件的部分元数据，请**只根据给出的原件正文**读出，**只输出一个 JSON 对象**：
-{"code": "文号或标准号，照原文逐字抄写；原文没有就留空", "publisher": "发布机关，照原文抄写；没有留空",
- "effective": "施行日期 YYYY-MM-DD；原文没写具体日期留空", "status": "current | repealed | unknown",
+{"code": "文号或标准号，照原文逐字抄写；原文没有就留空",
+ "has_code": "原文是否载有文号或标准号：true / false；原文确实没有写 false，拿不准写 true", "publisher": "发布机关，照原文抄写；没有留空",
+ "effective": "施行日期 YYYY-MM-DD；原文没写具体日期留空", "published": "发布（印发）日期 YYYY-MM-DD；原文没写留空",
+ "status": "current | repealed | unknown",
  "version": "法律原文不载主席令号时，照原文抄写通过（修正）日期那一句，如“2016年11月7日第十二届全国人民代表大会常务委员会第二十四次会议通过”；其他留空",
  "readable": true, "sure": true, "note": "一句话说明"}
 status：原文写明废止、失效或被替代写 repealed；看不出写 unknown；正常写 current。readable：正文是否清楚可读
@@ -90,12 +92,18 @@ def _doc(data: dict) -> sources.Doc:
     return d
 
 
-def payload(operator: str, d: sources.Doc, path: Path, failed: list[str], batch: str = "") -> dict:
-    return {"doc": _doc_json(d), "path": str(path), "operator": operator, "failed": failed, "batch": batch}
+def payload(operator: str, d: sources.Doc, path: Path, failed: list[str], batch: str = "",
+            retry_code: bool = False) -> dict:
+    out = {"doc": _doc_json(d), "path": str(path), "operator": operator, "failed": failed, "batch": batch}
+    if retry_code:
+        out["retry_code"] = True
+    return out
 
 
-def enqueue(db: Session, operator: str, d: sources.Doc, path: Path, failed: list[str], batch: str = "") -> int | None:
-    return jobs.enqueue(db, JOB, payload(operator, d, path, failed, batch), created_by=operator, max_attempts=3)
+def enqueue(db: Session, operator: str, d: sources.Doc, path: Path, failed: list[str], batch: str = "",
+            retry_code: bool = False) -> int | None:
+    return jobs.enqueue(db, JOB, payload(operator, d, path, failed, batch, retry_code), created_by=operator,
+                        max_attempts=3)
 
 
 def prior(db: Session, d: sources.Doc) -> sources.Doc:
@@ -114,6 +122,10 @@ def prior(db: Session, d: sources.Doc) -> sources.Doc:
             d = dataclasses.replace(d, code=str(filled["code"]))
         if filled.get("publisher") and not d.publisher.strip():
             d = dataclasses.replace(d, publisher=str(filled["publisher"]))
+        if filled.get("code_exempt") and not d.code.strip():      # B87：沿用上次核过的无文号公开资料归类
+            d = dataclasses.replace(d, code_exempt=True)
+        if filled.get("published") and not d.published.strip():
+            d = dataclasses.replace(d, published=str(filled["published"]))
         if filled.get("version") and "通过" not in d.version:
             d = dataclasses.replace(d, version=str(filled["version"]))
         if filled.get("effective") and (d.effective is None or d.effective > date.today()):
@@ -185,7 +197,9 @@ def in_text(value: str, text: str) -> bool:
 
 CODE_CHECKS = {"empty": "Agent 没读出文号", "shape": "文号形态不对", "not_in_text": "文号原文里逐字找不到",
                "ok": "文号已核过", "law_version": "法律以通过日期代替文号",
-               "program": "Agent 没读出、程序规则抽到并核过"}
+               "program": "Agent 没读出、程序规则抽到并核过",
+               "codeless": "无文号公开资料（Agent 答原文没有、程序复核过），标参考、不作现行依据"}
+CODE_RULE = "b87"          # 文号口径版本：B87 之前的文号卡点记录 retry_code 可重排一次
 
 
 def code_check(value: str, text: str) -> str:
@@ -269,7 +283,7 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
         elif is_law(d.title) and (ver := doc_code.law_version(text)):
             filled["version"] = ver
         else:
-            stuck.append("code")
+            stuck.append("code")       # B87：Agent 明确答 has_code=false 且必要条件齐的，下面改判无文号公开资料
     publisher = str(reply.get("publisher") or "").strip()[:100]
     if not d.publisher.strip() and in_text(publisher, text):
         filled["publisher"] = publisher
@@ -279,6 +293,21 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
         eff = None
     if eff is not None and date_in_text(eff, text) and eff <= date.today():
         filled["effective"] = eff.isoformat()
+    try:
+        pub = date.fromisoformat(str(reply.get("published") or "")) if reply.get("published") else None
+    except ValueError:
+        pub = None
+    if not d.published.strip() and pub is not None and date_in_text(pub, text) and pub <= date.today():
+        filled["published"] = pub.isoformat()
+    if "code" in stuck and not code and "version" not in filled and reply.get("has_code") is False:
+        # B87（12-12 决定）：不是“抽不到就放行”——Agent 须明确答原文没有文号，程序再按 codeless_ok 复核类别与必要条件
+        cand = dataclasses.replace(d, code_exempt=True, publisher=filled.get("publisher", d.publisher),
+                                   published=filled.get("published", d.published),
+                                   effective=date.fromisoformat(filled["effective"]) if "effective" in filled
+                                   else d.effective)
+        if sources.codeless_ok(cand, text):
+            stuck.remove("code")
+            filled["code_exempt"] = "true"
     if "timely" in failed and ("effective" not in filled or reply.get("status") != "current"):
         stuck.append("timely")
     elif reply.get("status") == "repealed" and "timely" not in stuck:
@@ -286,21 +315,36 @@ def check(d: sources.Doc, failed: list[str], reply: dict, text: str) -> tuple[so
     if "ocr_confidence" in failed and reply.get("readable") is not True:
         stuck.append("ocr_confidence")
     out = dataclasses.replace(d, code=filled.get("code", d.code), publisher=filled.get("publisher", d.publisher),
-                              version=filled.get("version", d.version),
+                              version=filled.get("version", d.version), code_exempt=d.code_exempt or "code_exempt" in filled,
+                              published=filled.get("published", d.published),
                               effective=date.fromisoformat(filled["effective"]) if "effective" in filled else d.effective)
     return out, filled, stuck
 
 
-def _versions(db: Session, entries: list[sources.Entry]) -> list[tuple[sources.Entry, KbVersion]]:
+def _versions(db: Session, entries: list[sources.Entry],
+              retry_code: bool = False) -> list[tuple[sources.Entry, KbVersion, KbReview | None]]:
+    """在审、还没有补全记录的版本；retry_code：只有旧文号卡点记录（_stale_code）的也算，带上旧记录就地更新（唯一约束）。"""
     out = []
     for e in entries:
         item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
         v = None if item is None else db.scalar(select(KbVersion).where(KbVersion.item_id == item.id)
                                                 .order_by(KbVersion.version.desc()).limit(1))
-        if v is not None and v.status == "in_review" and db.scalar(
-                select(KbReview.id).where(KbReview.version_id == v.id, KbReview.review_role == ROLE).limit(1)) is None:
-            out.append((e, v))
+        if v is None or v.status != "in_review":
+            continue
+        rows = list(db.scalars(select(KbReview).where(KbReview.version_id == v.id, KbReview.review_role == ROLE)))
+        if not rows:
+            out.append((e, v, None))
+        elif retry_code and all(_stale_code(r.findings) for r in rows):
+            out.append((e, v, next((r for r in rows if r.reviewer == REVIEWER), None)))
     return out
+
+
+def _review(db: Session, v: KbVersion, old: KbReview | None, decision: str, comment: str, findings: dict) -> None:
+    if old is not None:
+        old.decision, old.comment, old.findings = decision, comment[:1000], findings
+    else:
+        db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision=decision,
+                        comment=comment[:1000], findings=findings))
 
 
 def _skip(db: Session, d: sources.Doc, path: Path, failed: list[str], counts: dict, reason: str) -> dict:
@@ -324,7 +368,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         return _skip(db, d, path, failed, counts, "no_file")
     data = path.read_bytes()
     entries, _, _ = sources.split_doc(d, data)
-    targets = _versions(db, entries)
+    targets = _versions(db, entries, bool(payload.get("retry_code")))
     if not targets:
         return _skip(db, d, path, failed, counts, "no_target")
     text = _text(d, data)
@@ -347,11 +391,12 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
             d2, filled, stuck = check(d, failed, reply, text)
             if "code" in failed:
                 acode = str(reply.get("code") or "")[:100]
-                checked = ("law_version" if "version" in filled else "program" if "code" in filled and not acode.strip()
+                checked = ("law_version" if "version" in filled else "codeless" if "code_exempt" in filled
+                           else "program" if "code" in filled and not acode.strip()
                            else code_check(acode, text))
             from ..project.quality import qualification_hits
 
-            if any(qualification_hits(v.body) for _, v in targets):
+            if any(qualification_hits(v.body) for _, v, _ in targets):
                 stuck.append("boundary")
             if not stuck:
                 e2, r2, _ = sources.split_doc(d2, data)
@@ -360,20 +405,19 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                     stuck.append("verify")
                 else:
                     entries = {e.key: e for e in e2}
-                    targets = [(entries[e.key], v) for e, v in targets if e.key in entries]
+                    targets = [(entries[e.key], v, o) for e, v, o in targets if e.key in entries]
     paused = "" if stuck else available(db)
     if paused:
         stuck, done = ["paused"], done + [f"自动发布已暂停（{paused}）"]
     if filled:
         done.append("补全并在原文定位：" + "、".join(filled))
     findings = {"source_fill": {"filled": filled, "stuck": stuck, "done": done, "rules": failed,
-                                "sha256": d.sha256, "model": model, "code_check": checked}}
+                                "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
     if stuck:
         comment = ("知识审核 Agent 补全依据原文元数据：" + ("；".join(done) or "未完成") + "；卡在："
                    + "、".join(STUCK[k] for k in stuck) + "，转人工审核")
-        for _, v in targets:
-            db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision="flag",
-                            comment=comment[:1000], findings=findings))
+        for _, v, old in targets:
+            _review(db, v, old, "flag", comment, findings)
             counts["manual"] += 1
         db.commit()
     else:
@@ -381,7 +425,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
 
         rate = sample_rate(db)
 
-        for e, v in targets:
+        for e, v, old in targets:
             if v.body.strip() != e.content.body.strip():
                 counts["skipped"] += 1
                 continue
@@ -389,9 +433,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                 val = getattr(e.content, k, None)
                 if val is not None:
                     setattr(v, k, val)
-            db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision="approve",
-                            comment=("知识审核 Agent 补全依据原文元数据，程序复核通过：" + "、".join(filled))[:1000],
-                            findings=findings))
+            _review(db, v, old, "approve", "知识审核 Agent 补全依据原文元数据，程序复核通过：" + "、".join(filled),
+                    findings)
             v.auto_review = autopublish.AGENT
             if payload.get("batch"):
                 v.batch_key = payload["batch"]
@@ -472,9 +515,10 @@ def _reason(d: sources.Doc, failed: list[str]) -> str:
 
 
 def _stale_code(findings: dict | None) -> bool:
-    """#2065 之前的文号卡点记录：没记 code_check，分不清是切条还是 Agent 检索问题，retry_code 时可重排一次。"""
+    """旧口径的文号卡点记录 retry_code 时可重排一次：#2065 之前没记 code_check（分不清切条还是 Agent 检索问题），
+    B87 之前没记 code_rule（无文号公开资料放行前卡住的）；重跑后记了 code_rule，不再重排。"""
     sf = (findings or {}).get("source_fill") or {}
-    return "code" in (sf.get("stuck") or []) and "code_check" not in sf
+    return "code" in (sf.get("stuck") or []) and ("code_check" not in sf or sf.get("code_rule") != CODE_RULE)
 
 
 def _has_fill(db: Session, version_id: int, retry_code: bool) -> bool:
@@ -709,7 +753,8 @@ def pending_titles(db: Session) -> set[str]:
     return out
 
 
-def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: bool, scope: str = "") -> Backfill:
+def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: bool, scope: str = "",
+           retry_code: bool = False) -> Backfill:
     if r.queue:
         busy = pending_titles(db)
         keep = [q for q in r.queue if q[0].title not in busy]
@@ -726,7 +771,7 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
         r.queue = r.queue[:max(limit, 0)]
     if not dry_run:
         for d, f, failed, _ in r.queue:
-            enqueue(db, operator, d, f, failed)
+            enqueue(db, operator, d, f, failed, retry_code=retry_code)
         if r.reasons.get("error"):
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
@@ -752,13 +797,13 @@ def _backfill_job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> No
     limit = payload.get("limit")
     if mode == "ingest":
         bd = Path(payload["path"])
-        _queue(db, ingest_batch(db, bd, retry, limit), op, limit, False, scope=f"批次 {bd.name}")
+        _queue(db, ingest_batch(db, bd, retry, limit), op, limit, False, scope=f"批次 {bd.name}", retry_code=retry)
     elif mode == "manifest":
         _queue(db, src_backlog(db, Path(payload["path"]), Path(payload["dir"]), retry, limit), op, limit, False,
-               scope="清单")
+               scope="清单", retry_code=retry)
     else:
         r = src_backlog_db(db, Path(payload["dir"]), retry, after=payload.get("after"), size=DB_CHUNK)
-        _queue(db, r, op, limit, False, scope="库内回扫")
+        _queue(db, r, op, limit, False, scope="库内回扫", retry_code=retry)
         if r.cursor:
             enqueue_backfill(db, {**payload, "after": r.cursor})
 
@@ -769,12 +814,12 @@ def src_backfill(db: Session, manifest: Path | None, src_dir: Path, operator: st
     manifest 为 None 时按库内在审 SRC 回扫（src_backlog_db，#2059），src_dir 是下载目录根。"""
     r = (src_backlog(db, manifest, src_dir, retry_code) if manifest is not None
          else src_backlog_db(db, src_dir, retry_code))
-    return _queue(db, r, operator, limit, dry_run)
+    return _queue(db, r, operator, limit, dry_run, retry_code=retry_code)
 
 
 def ingest_backfill(db: Session, root: Path, operator: str, limit: int | None = None, dry_run: bool = False,
                     retry_code: bool = False) -> Backfill:
-    return _queue(db, ingest_backlog(db, root, retry_code), operator, limit, dry_run)
+    return _queue(db, ingest_backlog(db, root, retry_code), operator, limit, dry_run, retry_code=retry_code)
 
 
 # ---- 在审 SRC 按入库路径计数（#2065 第 1 条）：只读，只出计数 ----

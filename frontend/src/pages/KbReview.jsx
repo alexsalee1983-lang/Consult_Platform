@@ -421,7 +421,7 @@ export default function KbReview() {
                   <span>{c.document} <span className="mono">{c.clause}</span></span>
                   {!c.found ? <span className="u-chip c-a">待核</span>
                     : c.ref_status === "current" ? <span className="u-chip c-g">原文已核对</span>
-                      : <span className="u-chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
+                      : <span className="u-chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代", reference: "参考" }[c.ref_status] || c.ref_status}</span>}
                 </div>
                 {c.found && !c.catalog && <div className="preview mh-140">{c.excerpt}</div>}
                 {c.found && c.catalog && <div className="sub">条款目录（标准原文不入库，请查阅原件）· {c.src_doc_id}</div>}
