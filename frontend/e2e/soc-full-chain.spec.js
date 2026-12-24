@@ -32,6 +32,7 @@ const CODE = env.E2E_SOC_CODE || `BANK-${Date.now().toString(36).slice(-6).toUpp
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain.json");
 const TODAY = new Date().toISOString().slice(0, 10);
 const SEG = new Set((env.E2E_SEG || "1,2,3,4").split(",").map((x) => x.trim()).filter(Boolean));
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";   // 1×1 签字页图片（图片不解析内容）
 const P = (seg, q = "") => `/project/${encodeURIComponent(CODE)}/${seg}${q}`;
 
 test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 → 处置完成", async ({ browser }) => {
@@ -441,7 +442,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const panel = page.locator('[aria-label="导入面板"]');
         // 第 11 轮：只有文件头的假 PDF 后端 pypdf 打不开（422“PDF 无法打开”），凭证没登记；签字页改传 PNG（图片不解析内容，页数按表单）
         const file = "范围确认单-虚拟.png";
-        const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+        const png = Buffer.from(PNG, "base64");
         await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "image/png", buffer: png });
         // 第 10 轮：文件名含“范围确认单”时后端直接认出签回件（client_docs.SIGN_NAMES），不进“未对位”；两条路都接
         const type = panel.getByLabel(`${file} 的类型`);
@@ -477,6 +478,34 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await deliverable("n2-prep", "D2", "D2 调研准备");
       // issue 2075：现场调研页签是“总览 / 场次 / 回收”（research.js ONSITE_TABS），回收完成关口在 ?tab=collect，默认页签是场次
       await open(P("n2-run", "?tab=collect"));
+      // 第 13 轮：新项目没开调研场次、没发问卷，回收完成关口六条只差“资料收齐”（必需资料全是“未提供”）；
+      // 按台账“逐项登记”把仍未回收的必需资料标“已收未传”（客户现场查阅、不上传），再放行（后端口径见 test_collect_gate_e2e_1962.py）
+      await act("现场调研 资料台账逐项登记（必需资料标已收未传）", async () => {
+        const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/materials`);
+        if (!r.ok()) throw new Error(`资料台账接口 ${r.status()}`);
+        const todo = ((await r.json()).items || []).filter((i) => i.required && ["missing", "blocked"].includes(i.status));
+        if (!todo.length) return;
+        const box = page.getByRole("region", { name: "资料回流" });
+        await click(btn("逐项登记", box), "逐项登记");
+        for (const it of todo) {
+          const row = box.locator("tr").filter({ has: page.getByLabel(`${it.code} 状态`, { exact: true }) });
+          await row.getByLabel(`${it.code} 状态`, { exact: true }).selectOption("offline");
+          await row.getByLabel(`${it.code} 说明`, { exact: true }).fill("客户现场提供查阅，未上传（虚拟）");
+          const saved = page.waitForResponse((x) => x.request().method() === "PUT" && x.url().endsWith(`/materials/${encodeURIComponent(it.code)}`), { timeout: 15000 });
+          await click(row.getByRole("button", { name: "保存状态", exact: true }), `${it.code} 保存状态`);
+          const res = await saved;
+          if (!res.ok()) throw new Error(`${it.code} 保存状态 ${res.status()}：${(await res.text()).slice(0, 120)}`);
+        }
+        await noAlert("资料台账逐项登记");
+        let unmet = [];
+        await expect.poll(async () => {
+          const g = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/collect/summary`);
+          unmet = ((g.ok() ? await g.json() : {}).gate?.conditions || []).filter((c) => !c.ok);
+          return unmet.length;
+        }, { message: "登记后回收完成关口仍有未满足项", timeout: 15000 }).toBe(0)
+          .catch((e) => { throw new Error(`${e.message}｜${unmet.map((c) => `${c.label}：${c.missing.join("；")}`).join("｜").slice(0, 200)}`, { cause: e }); });
+        await open(P("n2-run", "?tab=collect"));
+      });
       await act("现场调研 回收完成关口放行", async () => {
         const box = page.getByRole("region", { name: "回收完成关口" });
         await expect(box, "回收页签里没有回收完成关口").toBeVisible({ timeout: 15000 });
@@ -505,11 +534,14 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const more = page.getByText("更多资料");
         if (await more.count()) await more.first().click();
         const ack = page.getByRole("region", { name: "客户确认记录" });
-        await ack.getByLabel("确认人角色").fill("客户安全负责人（虚拟）");
+        // 第 13 轮：确认人角色是下拉框（ClientAck.jsx，按角色不写姓名），不是输入框；选第一个角色
+        await ack.getByLabel("确认人角色").selectOption({ index: 1 });
         await ack.getByLabel("确认日期").fill(TODAY);
         await ack.getByLabel("确认范围").fill("全文");
-        await ack.getByLabel("客户确认文件").setInputFiles({ name: "客户确认-虚拟.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+        // 假 PDF 后端打不开（client_docs._proof_text 用 pypdf），确认邮件改传 UTF-8 文本
+        await ack.getByLabel("客户确认文件").setInputFiles({ name: "客户确认邮件-虚拟.txt", mimeType: "text/plain", buffer: Buffer.from("虚拟客户 BANK-A 安全负责人：已审阅差距分析报告全文，确认。\n", "utf-8") });
         await click(btn("登记客户确认", ack), "登记客户确认");
+        await expect(ack.getByLabel("已登记的客户确认").or(page.getByRole("alert")).first(), "登记客户确认后既没出记录也没报错").toBeVisible({ timeout: 15000 });
         await noAlert("登记客户确认");
       });
       await open(P("n3-slides"));
@@ -570,8 +602,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await sel.selectOption(kind);
       await box.getByLabel("签字日期").fill(TODAY);
       await box.getByLabel("页数").fill("1");
-      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% 虚拟\n") });
+      // 第 13 轮：假 PDF 被 pypdf 拒（422“PDF 无法打开”），凭证没登记 → 归档未完成 → 发起资料删除灰着；改传 PNG 并硬等登记结果
+      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.png`, mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
       await click(btn("登记签字页", box), "登记签字页");
+      await expect(box.locator("li").filter({ hasText: `${label} · 已签` }).or(box.getByRole("alert")).first(), `登记${label}后既没出凭证也没报错`).toBeVisible({ timeout: 15000 });
       await noAlert(`登记${label}`);
     });
     await seg("4", "收尾 › 归档：生成归档包、登记验收单与处置确认书签字页", async () => {
@@ -584,6 +618,14 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await open(P("n5-close", "?tab=dispose"));
       let started = false;
       await act("发起资料删除", async () => {
+        let why = "";
+        await expect.poll(async () => {
+          const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/deletions/closing`);
+          const s = r.ok() ? await r.json() : {};
+          why = s.blocked_reason || `接口 ${r.status()}`;
+          return s.ready === true || !!s.request;
+        }, { message: "收尾顺序未就绪，不能发起资料删除", timeout: 15000 }).toBe(true)
+          .catch((e) => { throw new Error(`${e.message}｜${why}`, { cause: e }); });
         await click(btn("发起资料删除"), "发起资料删除");
         await page.getByLabel("项目代号", { exact: true }).first().fill(CODE);
         await page.getByLabel("确认声明", { exact: true }).first().check();
