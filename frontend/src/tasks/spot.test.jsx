@@ -86,15 +86,16 @@ test("不通过没写理由（少于 5 个字）不提交", async () => {
   expect(dlg.textContent).toContain("不通过须写理由");
 });
 
-test("部分提交失败：已判的从弹框移除，失败的留下并提示", async () => {
+test("部分提交失败（走查 C5 乐观更新）：卡先移到“已处理 · 等重算”，失败退回待处理并提示原因", async () => {
   stub.myTasks = () => Promise.resolve(MINE([SPOT]));
   stub.kbSamples = () => Promise.resolve({ items: ITEMS });
   stub.kbSample = (id) => (id === 12 ? Promise.reject(new Error("不能抽检自己采纳的版本")) : Promise.resolve({}));
-  const [, dlg] = await openSpot();
+  const [c, dlg] = await openSpot();
   await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "提交").click(); });
   await tick();
-  const rows = dlg.querySelectorAll("tbody tr");
-  expect(rows.length).toBe(1);
-  expect(rows[0].textContent).toContain("条目 12");
-  expect(dlg.textContent).toContain("不能抽检自己采纳的版本");
+  expect(c.querySelector('[aria-label="已处理 · 等重算"]')).toBeNull();
+  expect(c.querySelector('button.tk[title="去抽检"]')).not.toBeNull();
+  const alert = c.querySelector('[aria-label="提交提示"]');
+  expect(alert.textContent).toContain("已退回待处理");
+  expect(alert.textContent).toContain("不能抽检自己采纳的版本");
 });

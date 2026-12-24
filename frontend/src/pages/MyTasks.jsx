@@ -13,6 +13,8 @@ import { EarlyStarts, KbTradeoffs } from "../components/ApproveCards.jsx";
 import TodaySessions from "../components/TodaySessions.jsx";
 import TaskReturn from "../components/TaskReturn.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
+import { JOBS, onChange } from "../push.js";
+import { finished, finishedText, hidePending, optimistic, recheckRows, settle } from "../tasks/recheck.js";
 import { proxyTag, setActing, signBlocked } from "../proxy.js";
 import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, filterTasks, findFocus, fromTasks, GROUPS, layerSections, scopeOptions, startTask, taskKey,
   toggleFilter, confirmByProject, dayLabel, greeting, isoDay, nextMeetings, pageCounts } from "../tasks/view.js";
@@ -134,7 +136,7 @@ function InterviewDrawer({ id, onClose, onDone }) {
 // 六期 A173（54-v4 我的任务›专家抽检卡）：知识运营按规则抽样派给专家，抽检卡就地弹框逐条通过 / 不通过；
 // 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去知识审核“抽检”页签。
 const REASON_MIN = 5;
-function SpotDrawer({ t, onClose, onDone }) {
+function SpotDrawer({ t, onClose, onDone, onOptimistic }) {
   const [rows, setRows] = useState(null);
   const [pick, setPick] = useState({});
   const [busy, setBusy] = useState(false);
@@ -150,6 +152,19 @@ function SpotDrawer({ t, onClose, onDone }) {
   const submit = async () => {
     const bad = rows.filter((v) => at(v.id).decision === "fail" && at(v.id).comment.trim().length < REASON_MIN);
     if (bad.length) { setErr(`不通过须写理由（至少 ${REASON_MIN} 个字）`); return; }
+    if (onOptimistic) {                          // 走查 C5：卡立即移到“已处理 · 等重算”，失败退回并提示
+      const send = [...rows];
+      onClose();
+      onOptimistic(t, async () => {
+        const errs = [];
+        for (const v of send) {
+          const p = at(v.id);
+          try { await api.kbSample(v.id, p.decision, p.decision === "fail" ? p.comment.trim() : ""); } catch (e) { errs.push(`${v.title} ${e.message}`); }
+        }
+        if (errs.length) throw new Error(errs.join("；"));
+      });
+      return;
+    }
     setBusy(true);
     setErr("");
     const left = [];
@@ -560,6 +575,9 @@ export default function MyTasks() {
   const [spot, setSpot] = useState(null);
   const [ingest, setIngest] = useState(null);
   const [approve, setApprove] = useState(null);     // issue 2071：先行启动 / 知识取舍抽屉
+  const [pend, setPend] = useState([]);             // 走查 C5：乐观移到“已处理 · 等重算”的卡
+  const [optMsg, setOptMsg] = useState("");         // 提交失败退回 / 重算完关卡的提示
+  const prevRe = useRef(null);
   const approved = useRef(false);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const whole = Boolean(focus || project);          // 定位某张卡 / 只看某项目时取全量，免得要找的卡在后面的页
@@ -569,6 +587,19 @@ export default function MyTasks() {
       .then((r) => { setError(null); setD(r); }).catch((e) => setError(e.message || "failed"));
   }, [whole]);
   useEffect(load, [load]);
+  useEffect(() => {                                 // 走查 C5：服务端刷新后收掉已确认的乐观项；离开排队的重算出提示
+    if (!d) return;
+    setPend((p) => settle(p, d.tasks));
+    const now = d.rechecking || [];
+    if (prevRe.current) {
+      const text = finishedText(finished(prevRe.current, now, d.tasks));
+      if (text) setOptMsg(text);
+    }
+    prevRe.current = now;
+  }, [d]);
+  const waiting = (d?.rechecking || []).length > 0;
+  useEffect(() => (waiting ? onChange([JOBS], load) : undefined), [waiting, load]);   // 重算任务结束即刷新（推送，不轮询）
+  const act = (t, run) => optimistic(t, run, setPend, setOptMsg).then(load);   // 成功或部分失败都按服务端实况刷新
   const rest = d && !whole ? Math.max(0, (d.total ?? d.tasks.length) - d.tasks.length) : 0;
   const loadMore = () => {                          // 取剩下的（一次最多 500，与接口上限一致）
     if (!rest || more) return;
@@ -617,7 +648,8 @@ export default function MyTasks() {
   }
   if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
-  const pool = byProject(d.tasks, project);
+  const pool = byProject(hidePending(d.tasks, pend), project);
+  const re = recheckRows(pend, d.rechecking);
   const all = filterTasks(pool);
   const inDomain = filterTasks(pool, domain);
   const rows = filterTasks(pool, domain, group);   // issue 2071：超出每日额度不再折叠（v10 无），排序仍用后端额度与工时估算
@@ -644,6 +676,7 @@ export default function MyTasks() {
   return (
     <div className="col g12">
       {notice && <div className="pnl pad sub" role="status">{notice}</div>}
+      {optMsg && <div className="pnl pad sub" role="alert" aria-label="提交提示">{optMsg}</div>}
       {canGroup && (
         <div className="u-seg" role="tablist" aria-label="我的 / 全组">
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (
@@ -732,6 +765,17 @@ export default function MyTasks() {
               </div>
             );
           })}
+          {re.length > 0 && (
+            <div className="tier-sec" data-layer="recheck" aria-label="已处理 · 等重算">
+              <h3 className="tier"><i className="dot n" />已处理 · 等重算 <span className="cnt mono">{re.length}</span></h3>
+              <ul className="lst tk-lst">{re.map((r) => (
+                <li key={r.key} aria-label="等重算"><div className="tk off"><span className="ico"><Icon name="approve" /></span>
+                  <span className="mw0"><span className="tt">{r.title}</span>
+                    <span className="mt2">只重算受影响检查点的格子，变好即关卡；没变好会退回并写明原因</span></span>
+                  <span className="due">重算中</span></div></li>
+              ))}</ul>
+            </div>
+          )}
           {rest > 0 && (showWait || !counts.later) && (
             <div className="row mt12"><button type="button" className="u-btn ghost sm" disabled={more} onClick={loadMore}>加载更多（还有 {rest} 项）</button></div>
           )}
@@ -748,7 +792,7 @@ export default function MyTasks() {
       {askId > 0 && <AskNowDrawer id={askId} onClose={() => setAskId(0)} onDone={load} />}
       {extractId > 0 && <ExtractionDrawer id={extractId} onClose={() => setExtractId(0)} onDone={load} />}
       {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
-      {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
+      {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} onOptimistic={act} />}
       {ingest && <IngestDrawer t={ingest} onClose={() => setIngest(null)} />}
       {approve && <Drawer title={approve.kind === "early_start" ? "先行启动确认" : "知识取舍"} onClose={() => { setApprove(null); if (approved.current) load(); approved.current = false; }}>
         {approve.kind === "early_start"

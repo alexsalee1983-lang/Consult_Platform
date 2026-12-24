@@ -124,7 +124,7 @@ NAMES: dict[str, str] = {
     "kb.deid_sample_timeout": "去标识抽检超时", "kb.domain_review": "统一域复核", "kb.draft": "起草条目",
     "kb.draft_agent": "Agent 起草条目", "kb.edit": "编辑条目", "kb.embed": "向量化", "kb.eval_compare": "对比评测",
     "kb.eval_embed": "向量评测", "kb.eval_sweep": "评测巡检", "kb.expert_batch_approve": "专家批量认可",
-    "kb.expert_profile": "专家档案", "kb.expert_revise": "专家改稿", "kb.export": "导出知识",
+    "kb.cell_recheck": "认可后单格重算", "kb.expert_profile": "专家档案", "kb.expert_revise": "专家改稿", "kb.export": "导出知识",
     "kb.feedback": "使用反馈",
     "kb.gap.alarm": "缺口报警", "kb.gap.alarm_resolve": "缺口报警解除", "kb.gap.close": "关闭缺口",
     "kb.gap.confirm": "确认缺口", "kb.gap.dispatch": "缺口派单", "kb.gap.feed": "缺口投料",
