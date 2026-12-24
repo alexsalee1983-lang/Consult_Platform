@@ -1,0 +1,63 @@
+# 六期 #2164：缺口“怎么来的”与“去补”分流评测题（总成 v3.5 6.3、6.0 第 3、4 条），平台规则题，不调模型。样例在 knowledge/samples/_gaps/。
+# check：route 去补去向 / pending 待认可不算阻塞 / rank 补齐排序不按项目或业务机会加权 / pool 专家只见本专业待挂载池。
+# route、pending：sample 为样例名；expect.fill_to 去向（experience / basis / sample / define / endorse），expect.target 页面去向一句，
+#   expect.state 缺口状态（四态之一），expect.blocking 是否算“卡在人身上”，expect.how 为“怎么来的”一句（与样例头部一致）。
+# rank：given.gaps 为缺口（sort 对账排序分 = 影响章节权重 / 工时，waited_days 已等天数，projects 涉及项目数，demand 业务机会数），expect.order 为期望顺序。
+# pool：given.expert 为知识专家（user、本专业 products），given.rows 为待挂载池行（who 派给谁、cell 产品:格子），expect.visible 为“与我相关”可见行。
+- id: GF-R01
+  check: route
+  sample: gp-bank-a-soc-shift-experience
+  expect: {fill_to: experience, target: 卡内口述或填写（知识建设与萃取 Agent 模式 J、K 整理）, state: 不能写, blocking: true,
+           how: 对账：没有 · 写稿缺槽 3 次 · 顾问对话 1 次}
+  note: 公司做法缺口去补经验，不派采集、不进投料箱。
+- id: GF-R02
+  check: route
+  sample: gp-grid-b-dsm-basis-clause
+  expect: {fill_to: basis, target: 知识运营 › 来源与采集 › 该缺口所在下发包那一行, state: 不能写, blocking: true,
+           how: 对账：过时 · 外部变化 2 次 · 定时巡检 1 次}
+  note: 依据层公开资料由采集机下载，去补直达下发包行，不派专家口述。
+- id: GF-R03
+  check: route
+  sample: gp-mfg-c-iso-golden-sample
+  expect: {fill_to: sample, target: 投料箱（预填挂载位置）, state: 勉强, blocking: true, mount: ISO:内审报告,
+           how: 对账：没有 · 使用信号 2 次}
+  note: 样例去投料箱，挂载位置预填为缺口所在格子。
+- id: GF-R04
+  check: route
+  sample: gp-grid-b-ire-define-need
+  expect: {fill_to: define, target: 知识管理员“需求定义”卡, state: 未定义, blocking: true, how: 业务需求 1 次}
+  note: 需求未定义没有槽位可对账，先定义需求；不按“没有”派人补条目。
+- id: GF-P01
+  check: pending
+  sample: gp-bank-a-soc-endorse-pending
+  expect: {fill_to: endorse, target: 后补清单（认可，不阻塞）, state: 勉强, blocking: false, reason: 不可信, tag: 待认可,
+           how: 对账：不可信 · 生命周期 1 次}
+  note: 待认可的公司做法单列“待认可（后补清单，不阻塞）”，不计卡在人身上；原因写不可信，不写没有。
+- id: GF-K01
+  check: rank
+  given:
+    gaps:
+      - {key: SOC:交接班, sort: 1.2, waited_days: 3, projects: 1, demand: 0}
+      - {key: DSM:数据分类分级, sort: 0.8, waited_days: 9, projects: 6, demand: 4}
+      - {key: ISO:内审报告, sort: 1.2, waited_days: 5, projects: 2, demand: 1}
+  expect: {order: [ISO:内审报告, SOC:交接班, DSM:数据分类分级]}
+  note: 先按对账排序分、同分按已等天数；涉及项目多、业务机会多的 DSM 不因此提前。
+- id: GF-K02
+  check: rank
+  given:
+    gaps:
+      - {key: IRE:供应商协同, sort: 0.5, waited_days: 1, projects: 8, demand: 5}
+      - {key: SOC:告警分级, sort: 0.9, waited_days: 1, projects: 1, demand: 0}
+  expect: {order: [SOC:告警分级, IRE:供应商协同]}
+  note: 业务机会 5 个也不加权，排序分低的排后。
+- id: GF-E01
+  check: pool
+  given:
+    expert: {user: zj1, products: [SOC]}
+    rows:
+      - {id: 1, who: 知识管理员, cell: SOC:交接班}
+      - {id: 2, who: 知识管理员, cell: DSM:数据分类分级}
+      - {id: 3, who: zj1, cell: ISO:内审报告}
+      - {id: 4, who: zj2, cell: IRE:供应商协同}
+  expect: {visible: [1, 3]}
+  note: 专家只见本专业格子与派给本人的；其他专业的待挂载行不显示。
