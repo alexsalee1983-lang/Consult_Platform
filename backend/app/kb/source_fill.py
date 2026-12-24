@@ -29,7 +29,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -360,7 +360,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     if not path.is_file():
         return _skip(db, d, path, failed, counts, "no_file")
     data = path.read_bytes()
-    entries, _, _ = sources.split_doc(d, data)
+    entries, rejected, _ = sources.split_doc(d, data)
     targets = _versions(db, entries, bool(payload.get("retry_code")))
     if not targets:
         return _skip(db, d, path, failed, counts, "no_target")
@@ -372,6 +372,15 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     guard_hits: dict[str, int] = {}
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
+    elif not failed:
+        # #2156：回扫核到核验已全过（prior 回填或清单已补齐）却仍在审的：不交 Agent，程序再核一遍即走同一发布口径
+        stuck = ["verify"] if sources.verify(d, data, entries, rejected) else []
+        from ..project.quality import qualification_hits
+
+        if any(qualification_hits(v.body) for _, v in targets):
+            stuck.append("boundary")
+        done.append("核验已全过（沿用上次补全或清单已补齐），不交 Agent")
+        checked = "passed"
     elif not fillable(d, failed):
         stuck = ["verify"]
     else:
@@ -432,8 +441,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                 val = getattr(e.content, k, None)
                 if val is not None:
                     setattr(v, k, val)
-            _write(db, v.id, "approve", ("知识审核 Agent 补全依据原文元数据，程序复核通过：" + "、".join(filled))[:1000],
-                   findings)
+            _write(db, v.id, "approve", (("知识审核 Agent 补全依据原文元数据，程序复核通过：" + "、".join(filled)) if failed
+                                         else "依据原文核验已全过（沿用上次补全或清单已补齐），程序复核通过")[:1000], findings)
             v.auto_review = autopublish.AGENT
             if payload.get("batch"):
                 v.batch_key = payload["batch"]
@@ -450,6 +459,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
             else:
                 rv.publish(db, v)
             counts["published"] += 1
+        if not counts["published"] and counts["skipped"]:
+            stuck = ["no_target"]                      # #2156：在审条目正文全对不上原件重切的按空转记，STALL_DAYS 天内不再排
     audit.record(db, actor=REVIEWER, action="kb.source_fill", result="allowed",
                  title_hash=hashlib.sha256(d.title.encode()).hexdigest()[:16], rules=failed, filled=sorted(filled),
                  stuck=stuck, model=model, published=counts["published"], manual=counts["manual"],
@@ -477,7 +488,7 @@ def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
 # ---- SRC 积压回扫（issue 2027）：不重跑清单入库，按清单找在审、没有补全记录的版本排 kb.source_fill ----
 
 SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原网址）", "missing": "原件文件不存在", "parse": "原件解析失败", "no_review": "没有在审版本",
-                "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全）",
+                "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全；#2156 起改为排队直接发布，只见于旧审计）",
                 "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
                 "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
                 "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出",
@@ -602,7 +613,8 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
         out.skip("done" if filled else "no_review")
         return
     failed = sources.verify(d, data, entries, rejected)
-    if fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256):
+    # #2156：核验已全过（failed 为空）却仍在审的也排——以前只记原因 passed，没有任何环节去发布
+    if not failed or (fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256)):
         out.queue.append((d, f, failed, pending))
     else:
         out.skip(_reason(d, failed))
@@ -836,6 +848,15 @@ def stall(db: Session, n: int = STALL_BATCHES) -> bool:
     return True
 
 
+def progress(db: Session, hours: int = 24) -> dict[str, int]:
+    """#2156：近 hours 小时进候选、发布的版本数（按 candidate_since / published_at）。自动发布是就地改状态，
+    不新增 kb_versions 行；created 只是新建行数，为 0 不代表没发布。"""
+    since = utcnow() - timedelta(hours=hours)
+    return {k: db.scalar(select(func.count()).select_from(KbVersion).where(col >= since)) or 0
+            for k, col in (("candidate", KbVersion.candidate_since), ("published", KbVersion.published_at),
+                           ("created", KbVersion.created_at))}
+
+
 def recent_errors(db: Session, hours: int = 24) -> int:
     """#2115：近 hours 小时回扫解析或核对出错的份数（kb.source_fill_error 审计）。"""
     since = utcnow() - timedelta(hours=hours)
@@ -876,7 +897,8 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
             audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["error"], scope=scope)
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
-                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope)
+                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope,
+                     passed=sum(1 for q in r.queue if not q[2]))
     return r
 
 
@@ -911,7 +933,9 @@ def _backfill_job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> No
 
 def enqueue_daily(db: Session) -> int:
     """#2117 B86：每日运维排 SRC 积压回扫（只排队）：KB_INGEST_DIR 下每个回传批次一个 ingest 回扫，KB_BATCH_DIR
-    （下载目录根）一个库内回扫；已有排队中、执行中的回扫任务就整轮不排（不重复）。返回排了几个。"""
+    （下载目录根）一个库内回扫；已有排队中、执行中的回扫任务就整轮不排（不重复）。返回排了几个。
+    #2156：都带 retry_code——旧口径文号卡点（_stale_code）重排一次，重跑后记了 code_rule 即不再排（自限）；
+    以前不带，B87 放行对存量卡点一直不生效，回传批次来的条目库内回扫又找不到清单，手动 --retry-code 也排不到。"""
     from ..core.config import get_settings
 
     if db.scalar(select(Job.id).where(Job.kind == BACKFILL_JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING)))
@@ -920,9 +944,9 @@ def enqueue_daily(db: Session) -> int:
     s = get_settings()
     payloads = []
     if s.kb_ingest_dir and Path(s.kb_ingest_dir).is_dir():
-        payloads += [backfill_payload("ingest", "platform", path=str(bd)) for bd in ingest_batches(Path(s.kb_ingest_dir))]
+        payloads += [backfill_payload("ingest", "platform", path=str(bd), retry_code=True) for bd in ingest_batches(Path(s.kb_ingest_dir))]
     if s.kb_batch_dir and Path(s.kb_batch_dir).is_dir():
-        payloads.append(backfill_payload("db", "platform", src_dir=str(Path(s.kb_batch_dir))))
+        payloads.append(backfill_payload("db", "platform", src_dir=str(Path(s.kb_batch_dir)), retry_code=True))
     for p in payloads:
         enqueue_backfill(db, p)
     return len(payloads)

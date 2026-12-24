@@ -494,6 +494,9 @@ def kb_source_fill_stats(args: argparse.Namespace) -> int:
 
     with SessionLocal() as db:
         stalled, errors = source_fill.stall(db, args.batches), source_fill.recent_errors(db, args.hours)
+        got = source_fill.progress(db, args.hours)
+    print(f"近 {args.hours} 小时：进候选 {got['candidate']}、发布 {got['published']}（按 candidate_since / published_at；"
+          f"自动发布是就地改状态，created_at 新增 {got['created']} 不代表发布量）")
     code = 0
     if stalled:
         print(f"告警：补全空转——最近 {args.batches} 次 kb.source_fill 既没发布也没转人工，先查原件路径映射和自动发布暂停原因")
