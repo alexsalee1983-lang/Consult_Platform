@@ -132,6 +132,7 @@ from .evals import (  # noqa: F401
     agent_eval_lint,
     agent_eval_majority,
     eval_gate_summary,
+    eval_gate_run,
     agent_eval,
     kb_assembly_eval,
     kb_eval,
@@ -489,6 +490,8 @@ def main(argv: list[str] | None = None) -> int:
     eg = sub.add_parser("eval-gate-summary", help="回归评测门（五期 F7）最近一次结论：三个指标 + 未通过题逐题命中类别（只有题号与类别，#1213）")
     eg.add_argument("--file", default="", help="摘要文件路径；默认 REGRESSION_GATE_SUMMARY（留空为系统临时目录 eval_gate_summary.json）")
     eg.set_defaults(func=eval_gate_summary)
+    egr = sub.add_parser("eval-gate-run", help="回归评测门手动重跑（#2141）：按当前指纹排一次（判分代码改了指纹不变时用），已有没做完的不重复排；跑完看 eval-gate-summary")
+    egr.set_defaults(func=eval_gate_run)
     lt = sub.add_parser("loadtest-accounts", help="压测账号（只在开发、测试环境）：建或重置 lt-xx 并加入压测项目；--disable 停用")
     lt.add_argument("--count", type=int, default=20)
     lt.add_argument("--project", default="LOAD-A")
