@@ -193,12 +193,16 @@ def revise(db: Session, user: User, version_id: int, body: str, comment: str = "
                                   change_ratio=change))
         db.flush()
         db.refresh(nv)
+        prev = nv.item.current_version_id
         rv.publish(db, nv)
     except (meta.MetaError, rv.ReviewError) as e:
         db.rollback()
         if isinstance(e, meta.MetaError):
             raise rv.ReviewError(422, str(e)) from e
         raise
+    from . import cell_recheck                             # 走查 C5：改稿后认可发布，只重算受影响检查点的格子
+
+    cell_recheck.queue(db, nv, prev, user.username)
     audit.record(db, actor=user.username, action="kb.expert_revise", result="allowed", doc_id=nv.item.doc_id,
                  version=nv.version, revised_from=old_version, change_ratio=change, elapsed_ms=elapsed,
                  length=len(body), deid_hits=sum(h["count"] for h in hits), deid_ack=bool(deid_ack))
