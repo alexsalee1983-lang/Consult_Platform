@@ -818,3 +818,25 @@ def test_error_audit_feeds_stats(tmp_path, monkeypatch):
         r.skip("error", 2)
         source_fill._queue(db, r, "cli", None, False, scope="x")
         assert source_fill.recent_errors(db) == 2
+
+
+def test_cli_source_fill_stats_alerts(capsys):
+    from app import cli
+
+    assert cli.main(["kb-source-fill-stats", "--batches", "1000000", "--hours", "0"]) == 0
+    with SessionLocal() as db:
+        audit.record(db, actor="x", action=source_fill.ERROR_ACTION, result="allowed", count=1, scope="t")
+        audit.record(db, actor="x", action="kb.source_fill", result="allowed", published=0, manual=0)
+    assert cli.main(["kb-source-fill-stats", "--batches", "1000000", "--hours", "1"]) == 1
+    assert "解析或核对出错" in capsys.readouterr().out
+    assert cli.main(["kb-source-fill-stats", "--batches", "1", "--hours", "0"]) == 1
+    assert "补全空转" in capsys.readouterr().out
+
+
+def test_cli_ingest_dry_run_limit_stops_after_enough(tmp_path, monkeypatch, capsys):
+    from app import cli
+
+    _model(GOOD)
+    root, title = _ingest_backlog(tmp_path, monkeypatch)
+    assert cli.main(["kb-source-fill-backfill", "--ingest", str(root), "--dry-run", "--limit", "1"]) == 0
+    assert "批次 1/1" in capsys.readouterr().out
