@@ -101,7 +101,7 @@ def test_api_roles():
     r = c.get("/api/kb/backfill")
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["week_minutes"] == 960 and set(d["kinds"]) == {"practice", "golden", "benchmark"}
+    assert d["week_minutes"] == 960 and set(d["kinds"]) == {"practice", "golden", "benchmark", "baseline"}
     c.close()
     c = logged_in_client(app, create_user(("consultant",)))
     assert c.get("/api/kb/backfill").status_code == 403

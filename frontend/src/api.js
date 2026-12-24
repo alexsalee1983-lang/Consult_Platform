@@ -1022,6 +1022,8 @@ export const api = {
   kbDecidePurchase: (id, choice) => request(`/api/kb/gaps/${id}/purchase`, { method: "POST", body: JSON.stringify({ choice }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  kbBaselineReview: () => request("/api/kb/baseline-review"),             // 六期 C8：产品基线差异审阅卡
+  kbDecideBaselineReview: (id, decision, reason) => request(`/api/kb/baseline-review/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>
