@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import json
 import secrets
 
 from sqlalchemy import select
@@ -24,7 +25,8 @@ from sqlalchemy.orm import Session
 from ..agents import call
 from ..core import audit
 from ..core.config import get_settings
-from ..models import KbItem, KbReview, KbVersion
+from ..core.db import utcnow
+from ..models import Job, KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
 from . import agent_review, autopublish, candidate, sources
 
@@ -41,6 +43,10 @@ CHECKS = {"clause_no": "条款号与标题、上下条衔接正确", "complete":
           "single": "没有串条（不含上一条或下一条的内容）", "faithful": "与原件一致（没有错字、漏字、多出的文字）",
           "guard": "机密级检测处理得当（不含机密级内容，也没有把正常条文误当机密删掉）"}
 VERDICTS = ("passed", "failed", "unsure")
+# #2117 B86：上次没下结论只因模型不可用类（未登记、调用失败、格式解析不了、演示模式）的可重判，最多 RETRY 次；
+# Agent 真拿不准、同家族降级、机密级仍留人工抽检
+TEMP_NOTES = ("知识审核 Agent 未登记、已停用或 md 缺失", "模型调用失败", "Agent 返回格式无法解析", "未接入模型（演示模式）")
+RETRY = 3
 
 OUTPUT_RULES = """
 
@@ -86,20 +92,40 @@ def accuracy(db: Session) -> dict:
             "fallback": len(pairs) >= CALIB_MIN and rate < floor}
 
 
+def temporary(r: KbReview) -> bool:
+    """#2117：这条 Agent 抽检记录是不是模型不可用类没下结论（可重判）。"""
+    return r.decision == "flag" and str((r.findings or {}).get("note") or "") in TEMP_NOTES
+
+
 def eligible(v: KbVersion) -> bool:
-    return (v.auto_review == autopublish.PLATFORM and v.sample_state == "pending" and not v.item.retired
-            and not any(r.review_role == ROLE for r in v.reviews))
+    if v.auto_review != autopublish.PLATFORM or v.sample_state != "pending" or v.item.retired:
+        return False
+    mine = [r for r in v.reviews if r.review_role == ROLE]
+    return all(temporary(r) and int((r.findings or {}).get("attempt") or 1) <= RETRY for r in mine)
 
 
 def due(db: Session) -> list[KbVersion]:
     return [v for v in autopublish.sample_queue(db) if eligible(v)]
 
 
+def active_ids(db: Session) -> set[int]:
+    """#2117：排队中、执行中的 kb.sample_agent 已带的版本号（每日补排不重复排）。"""
+    out: set[int] = set()
+    for p in db.scalars(select(Job.payload).where(Job.kind == JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING)))):
+        try:
+            out.update(int(x) for x in json.loads(p).get("version_ids") or [])
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return out
+
+
 def enqueue(db: Session, created_by: str, ids: list[int] | None = None) -> int | None:
     """排一次批量抽检任务；开关关闭或没有待抽检的返回 None。"""
     if not enabled(db)[0]:
         return None
-    ids = ids if ids is not None else [v.id for v in due(db)]
+    if ids is None:
+        busy = active_ids(db)
+        ids = [v.id for v in due(db) if v.id not in busy]
     if not ids:
         return None
     # #1694：全量待抽检超过任务载荷上限（jobs.MAX_PAYLOAD），按批排多个任务；返回第一个任务号
@@ -180,9 +206,16 @@ def check(db: Session, v: KbVersion) -> str:
     head = {"passed": "Agent 抽检：通过", "failed": "Agent 抽检：不通过", "unsure": "Agent 抽检：拿不准，转人工抽检"}[verdict]
     if calib:
         head += "（校准抽中，结论待知识专家复核，暂不生效）"
-    v.reviews.append(KbReview(reviewer=REVIEWER, review_role=ROLE, decision=decision,
-                              comment=(head + (f"；{note}" if note else ""))[:1000],
-                              findings={**findings, "verdict": verdict, "calibration": calib, "note": note}))
+    prev = next((r for r in v.reviews if r.review_role == ROLE and r.reviewer == REVIEWER), None)
+    findings = {**findings, "verdict": verdict, "calibration": calib, "note": note}
+    if note in TEMP_NOTES and decision == "flag":     # #2117：模型不可用类记第几次，重判满 RETRY 次留人工
+        findings["attempt"] = 1 + (int((prev.findings or {}).get("attempt") or 1) if prev is not None else 0)
+    comment = (head + (f"；{note}" if note else ""))[:1000]
+    if prev is None:
+        v.reviews.append(KbReview(reviewer=REVIEWER, review_role=ROLE, decision=decision, comment=comment,
+                                  findings=findings))
+    else:                                            # kb_reviews 唯一约束：重判覆盖上一次没下结论的记录
+        prev.decision, prev.comment, prev.findings, prev.created_at = decision, comment, findings, utcnow()
     applied = verdict in ("passed", "failed") and not calib
     shadow = v.status == candidate.STATUS
     current = v.item.current_version_id == v.id and v.status == "published"

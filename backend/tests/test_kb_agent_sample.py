@@ -195,3 +195,40 @@ def test_enqueue_splits_large_batch_under_payload_limit():
         db.commit()
     assert len(got) >= 2 and sorted(i for b in got for i in b) == ids
     assert all(len(json.dumps({"version_ids": b}).encode()) <= jobs.MAX_PAYLOAD for b in got)
+
+
+def test_model_failure_flag_can_be_rejudged_but_unsure_stays_manual(tmp_path, monkeypatch):
+    """#2117 B86：模型失败没下结论的可重判（最多 RETRY 次），Agent 真拿不准的仍留人工。"""
+    monkeypatch.setattr(get_settings(), "llm_max_retries", 0)
+    gateway.set_transport(httpx.MockTransport(lambda r: httpx.Response(500, json={})))
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        assert agent_sample.check(db, vs[0]) == "unsure" and agent_sample.eligible(vs[0])
+        _model(OK)
+        assert agent_sample.check(db, vs[0]) == "passed" and vs[0].sample_state == "passed"
+        _model(UNSURE)
+        assert agent_sample.check(db, vs[1]) == "unsure" and not agent_sample.eligible(vs[1])
+        gateway.set_transport(httpx.MockTransport(lambda r: httpx.Response(500, json={})))
+        for _ in range(agent_sample.RETRY + 1):
+            agent_sample.check(db, vs[2])
+        assert not agent_sample.eligible(vs[2])                      # 重判满 RETRY 次，留人工
+
+
+def test_daily_enqueue_backfills_pending_without_duplicates(tmp_path):
+    """#2117 B86：每日补排平台核验抽检积压；已在排队任务里的版本不重复排。"""
+    from app.services import jobs
+
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        ids = {v.id for v in vs}
+        assert ids <= agent_sample.active_ids(db)
+        before = db.scalar(select(Job.id).order_by(Job.id.desc()).limit(1))
+        agent_sample.enqueue(db, "platform")
+        new = [json.loads(j.payload)["version_ids"] for j in db.scalars(select(Job).where(Job.kind == agent_sample.JOB,
+                                                                                          Job.id > before))]
+        assert not ids & {x for p in new for x in p}
+        for j in db.scalars(select(Job).where(Job.kind == agent_sample.JOB, Job.status == jobs.QUEUED)):
+            j.status = jobs.DONE                                     # 模拟排过的任务跑完了却没判（如 worker 挂了）
+        db.commit()
+        agent_sample.enqueue(db, "platform")
+        assert ids <= agent_sample.active_ids(db)

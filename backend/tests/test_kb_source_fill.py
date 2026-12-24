@@ -773,3 +773,89 @@ def test_backlog_prefilter_skips_parse_without_pending_versions(tmp_path, monkey
     with SessionLocal() as db:
         r = source_fill.src_backlog(db, manifest, src)
     assert not r.queue and r.reasons == {"no_review": 1}
+
+
+def _run_fill(db) -> dict:
+    """执行最近排的 kb.source_fill（标记已做完，回扫才不算“已在队列”）。"""
+    from app.services import jobs
+
+    job = db.scalar(select(Job).where(Job.kind == source_fill.JOB).order_by(Job.id.desc()))
+    job.status = jobs.DONE
+    db.commit()
+    return source_fill.run(db, json.loads(job.payload))
+
+
+def test_paused_flag_requeued_after_resume(tmp_path, monkeypatch):
+    """#2117 B86：暂停期间补全转人工是临时卡点，恢复后回扫重排并发布。"""
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", False)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert _run_fill(db)["manual"] == 3
+        f = _fill(db, _versions(db, title)[0]).findings["source_fill"]
+        assert f["stuck"] == ["paused"] and f["attempt"] == 1
+        monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", True)
+        r = source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert len(r.queue) == 1
+        assert _run_fill(db)["published"] == 3
+
+
+def test_model_error_flag_requeued_up_to_limit(tmp_path, monkeypatch):
+    """#2117 B86：模型不可用类卡点可重排，每条最多再排 FILL_RETRY 次；Agent 拿不准是永久卡点不重排。"""
+    monkeypatch.setattr(get_settings(), "llm_max_retries", 0)
+    gateway.set_transport(httpx.MockTransport(lambda r: httpx.Response(500, json={})))
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        for i in range(source_fill.FILL_RETRY + 1):
+            assert len(source_fill.src_backfill(db, manifest, src, operator="cli").queue) == 1, i
+            assert _run_fill(db)["manual"] == 3
+        last = db.scalars(select(KbReview).where(KbReview.version_id == _versions(db, title)[0].id,
+                                                 KbReview.review_role == source_fill.ROLE).order_by(KbReview.id.desc())).first()
+        assert last.findings["source_fill"]["attempt"] == source_fill.FILL_RETRY + 1
+        r = source_fill.src_backlog(db, manifest, src)
+        assert not r.queue and r.reasons == {"done": 1}
+    _model({**GOOD, "sure": False})
+    (tmp_path / "b").mkdir()
+    manifest, src, title = _manual_backlog(tmp_path / "b", monkeypatch)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert _run_fill(db)["manual"] == 3
+        assert not source_fill.src_backlog(db, manifest, src).queue
+
+
+def test_daily_scan_enqueues_once(tmp_path, monkeypatch):
+    """#2117 B86：每日运维排 SRC 积压回扫（只排队）；已有回扫任务在排队或执行就不重复排。"""
+    from app.services import jobs
+
+    root = tmp_path / "downloads"
+    root.mkdir()
+    monkeypatch.setattr(get_settings(), "kb_batch_dir", str(root))
+    monkeypatch.setattr(get_settings(), "kb_ingest_dir", "")
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind == source_fill.BACKFILL_JOB, Job.status == jobs.QUEUED)):
+            j.status = jobs.DONE
+        db.commit()
+        assert source_fill.enqueue_daily(db) == 1
+        assert source_fill.enqueue_daily(db) == 0
+        queued = [json.loads(j.payload) for j in db.scalars(select(Job).where(Job.kind == source_fill.BACKFILL_JOB,
+                                                                              Job.status == jobs.QUEUED))]
+        assert [(p["mode"], p["dir"]) for p in queued] == [("db", str(root))]
+
+
+def test_worker_daily_kb_backlog_runs_each_scan(monkeypatch):
+    """#2117 B86：worker 每日运维块排三类知识积压补扫；一类出错不挡其他。"""
+    from app import worker
+    from app.kb import agent_sample, evidence_fill
+
+    called = []
+
+    def boom(db):
+        called.append("src")
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(source_fill, "enqueue_daily", boom)
+    monkeypatch.setattr(evidence_fill, "backfill", lambda db, op: called.append(("ev", op)) or evidence_fill.Backfill())
+    monkeypatch.setattr(agent_sample, "enqueue", lambda db, op: called.append(("sample", op)))
+    worker._kb_backlog()
+    assert called == ["src", ("ev", "platform"), ("sample", "platform")]
