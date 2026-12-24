@@ -104,12 +104,14 @@ class Watchdog:
     def track(self, lane: str, wid: str) -> Generator[None]:
         with self._lock:
             self._seq += 1
-            self._busy[wid] = (lane, time.monotonic(), self._seq)
+            seq = self._seq
+            self._busy[wid] = (lane, time.monotonic(), seq)
         try:
             yield
         finally:
             with self._lock:
                 self._busy.pop(wid, None)
+                self._dumped.discard((wid, seq))   # 执行结束即清，集合不随卡住次数增长
 
     def busy(self) -> dict[str, tuple[str, float, int]]:
         with self._lock:
