@@ -57,8 +57,10 @@ def _last_audit(action):
 def test_every_non_long_kind_timed_by_default():
     """统筹审阅 1、3：日常道、补全道、批量道所有种类都有默认限时（默认 900 秒），31803 的 kb.source_fill_backfill 也管得到。"""
     assert get_settings().job_short_timeout_seconds == 900
-    for kind in (agent_sample.JOB, "kb.source_fill_backfill", MODEL, PLAIN, "kb.source_fill", "kb.evidence_fill"):
+    for kind in (MODEL, PLAIN, "kb.source_fill", "kb.evidence_fill"):
         assert jobs.job_timeout(kind) == 900, kind
+    for kind in (agent_sample.JOB, "kb.source_fill_backfill"):   # 内置单独时限，仍有上限
+        assert 900 < jobs.job_timeout(kind) <= 3600, kind
     for kind in jobs.long_kinds():                       # 长任务道仍按长任务时限
         assert jobs.job_timeout(kind) == jobs.long_timeout()
 
@@ -98,9 +100,9 @@ def test_timeout_overrides_and_off(monkeypatch):
     monkeypatch.setattr(get_settings(), "job_timeout_overrides", f"{PLAIN}=120, {MODEL}=0")
     assert jobs.job_timeout(PLAIN) == 120
     assert jobs.job_timeout(MODEL) == 0                 # 单独设 0 = 该种类不限时
-    assert jobs.job_timeout(agent_sample.JOB) == 900
+    assert jobs.job_timeout("test.unlisted_2142") == 900
     monkeypatch.setattr(get_settings(), "job_short_timeout_seconds", 0)   # 0 = 关闭默认限时，单独设的仍生效
-    assert jobs.job_timeout(agent_sample.JOB) == 0 and jobs.job_timeout(PLAIN) == 120
+    assert jobs.job_timeout("test.unlisted_2142") == 0 and jobs.job_timeout(PLAIN) == 120
 
 
 def test_lease_covers_timeout_no_reap_or_double_claim(monkeypatch):
@@ -195,3 +197,14 @@ def test_sample_agent_off_short_lane_by_default():
         assert got is not None and got.id == jid
         db.delete(got)
         db.commit()
+
+
+def test_builtin_overrides_for_known_long_short_kinds(monkeypatch):
+    """#2142 试用机实测（12-24，近 7 天 done 最长耗时）：kb.source_fill_backfill 2315 秒、kb.sample_agent 远超 900 秒，
+    默认 900 秒会误杀正常任务；代码内置单独时限，.env 里 JOB_TIMEOUT_OVERRIDES 为空也生效，.env 设了的优先。"""
+    monkeypatch.setattr(get_settings(), "job_timeout_overrides", "")
+    assert jobs.job_timeout("kb.source_fill_backfill") == 3600
+    assert jobs.job_timeout(agent_sample.JOB) == 3600
+    assert jobs.job_timeout(PLAIN) == 900
+    monkeypatch.setattr(get_settings(), "job_timeout_overrides", "kb.source_fill_backfill=7200")
+    assert jobs.job_timeout("kb.source_fill_backfill") == 7200

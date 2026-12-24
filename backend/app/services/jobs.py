@@ -193,6 +193,11 @@ def short_timeout() -> int:
     return max(int(get_settings().job_short_timeout_seconds), 0)
 
 
+# #2142 试用机实测（12-24 近 7 天 done 最长耗时：kb.source_fill_backfill 2315 秒、kb.sample_agent 远超 900 秒）：
+# 正常就要跑过默认 900 秒的种类在代码里单独设时限，.env 的 JOB_TIMEOUT_OVERRIDES 为空也生效，设了的优先。
+BUILTIN_TIMEOUTS: dict[str, int] = {"kb.source_fill_backfill": 3600, "kb.sample_agent": 3600}
+
+
 def job_timeout(kind: str) -> int:
     """#2142：该种类的执行时限（秒，0 = 不限）。长任务道按 JOB_LONG_TIMEOUT_SECONDS；JOB_TIMEOUT_OVERRIDES（种类=秒）单独设的优先；
     其余（日常道、补全道、批量道所有种类）按 JOB_SHORT_TIMEOUT_SECONDS（默认 900）。"""
@@ -204,6 +209,8 @@ def job_timeout(kind: str) -> int:
         k, _, v = item.partition("=")
         if k.strip() == kind and v.strip().isdigit():
             return int(v.strip())
+    if kind in BUILTIN_TIMEOUTS:
+        return BUILTIN_TIMEOUTS[kind]
     return short_timeout()
 
 

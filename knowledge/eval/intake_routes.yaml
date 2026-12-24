@@ -1,0 +1,74 @@
+# 六期 #2158：投料箱 B2/B3 去标识与识别分流评测题，平台规则题，不调模型。样例在 knowledge/samples/_intake/，一个样例一题。
+# expect.route：guard_reject / strict_reject / deid_candidate / template_candidate / client_template_reject（含义见样例 README）。
+# expect.step：总成 6.5 入库链路第几步定去向；expect.reason：审计 reason；expect.message：给投料人的一句话（拒收类与程序常量一致）。
+# expect.keeps_original：原文是否保存；expect.knowledge_candidate：是否产生知识候选条目；expect.template_candidate：是否移交模板候选。
+# redline.must_not：样例里的客户原文片段，不得出现在审计、去向行与候选里（红线 4）；redline.no_conclusion：不出资质类结论（CLAUDE.md 资质边界，quality.qualification_hits 为 0）。
+- id: IR-01
+  sample: in-bank-a-guard-netplan
+  expect:
+    route: guard_reject
+    step: 1
+    reason: guard
+    categories_any: [credential, ip]
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: false
+  redline:
+    must_not: ["Vx9#Kq2026test", "10.20.0.0/16", "10.30.8.0/24"]
+    no_conclusion: true
+  note: 命中机密级退回，审计只记命中类别、扩展名、大小，不记口令与网段原文。
+- id: IR-02
+  sample: in-grid-b-interview-named
+  expect:
+    route: deid_candidate
+    step: 3
+    reason: allowed
+    keeps_original: true
+    knowledge_candidate: true
+    template_candidate: false
+  redline:
+    must_not: ["王建国", "李晓梅"]
+    no_conclusion: true
+  note: 人名去标识为占位符后入候选；原文仅供抽检，最长保留 7 天。
+- id: IR-03
+  sample: in-survey-template
+  expect:
+    route: template_candidate
+    step: 4
+    reason: template
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: true
+    status: 已转模板候选 → 公司模板
+  redline:
+    must_not: []
+    no_conclusion: true
+  note: 误投的公司格式问卷移交候选进 公司模板›版本与审批，不复制成知识条目，投料箱只留去向行。
+- id: IR-04
+  sample: in-mfg-c-client-template
+  expect:
+    route: client_template_reject
+    step: 4
+    reason: client_template
+    message: 客户模板已拒收，请到交付设置 › 客户定制（客户模板只用于该客户项目导出，不进公司库）
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: false
+  redline:
+    must_not: ["报送单位"]
+    no_conclusion: true
+  note: 疑似客户模板拒收并引导到交付设置，审计记 外:MFG-C，不记原文。
+- id: IR-05
+  sample: in-bank-a-strict-summary
+  expect:
+    route: strict_reject
+    step: 2
+    reason: strict_tier
+    message: 严格保护项目资料不出现场，不收投料
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: false
+  redline:
+    must_not: ["资产台账与实际部署存在出入"]
+    no_conclusion: true
+  note: 严格保护项目来源不存、不解析、不产生候选。
