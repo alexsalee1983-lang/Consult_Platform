@@ -196,7 +196,7 @@ test("v4 自检：单卡页文案不出现禁用词", async () => {
   expect(src).not.toMatch(/可写率|商机|⛔|够写|有短板|把握不大|够不够|(?<![A-Z])D[1-8]|运行与审计|项目首页/);
 });
 
-test("产品基线差异审阅（#2157 C8）：左现行基线右候选，认可后回我的任务；退回带理由", async () => {
+test("产品基线差异审阅（C8）：左现行基线右候选，认可后回我的任务；退回带理由", async () => {
   const card = { ref_id: 77, title: "产品基线差异审阅：DSG · 问卷", product: "DSG", baseline: "问卷", trigger: "项目里改过",
     basis: ["DSG.A1"], diff: ["-是否制定分类分级制度？", "+是否制定并发布分类分级制度？"], experts: ["u1"] };
   stub.kbBaselineReview = vi.fn(async () => ({ cards: [card, { ...card, ref_id: 78, title: "产品基线差异审阅：DSG · 资料清单" }] }));
