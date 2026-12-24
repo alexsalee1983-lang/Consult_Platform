@@ -37,6 +37,9 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain
 const TODAY = new Date().toISOString().slice(0, 10);
 const SEG = new Set((env.E2E_SEG || "1,2,3,4").split(",").map((x) => x.trim()).filter(Boolean));
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";   // 1×1 签字页图片（图片不解析内容）
+// 第 14 轮缺口 22/23：后端按 sha256 去重签字页（client_docs 409“这份签字页已经登记过”），每份签字页在 IEND 后追加标签，字节各不相同
+const CODE_SALT = Date.now().toString(36);
+const png = (tag) => Buffer.concat([Buffer.from(PNG, "base64"), Buffer.from(`${tag}-${CODE_SALT}`, "utf-8")]);
 const P = (seg, q = "") => `/project/${encodeURIComponent(CODE)}/${seg}${q}`;
 
 test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 → 处置完成", async ({ browser }) => {
@@ -471,8 +474,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const panel = page.locator('[aria-label="导入面板"]');
         // 第 11 轮：只有文件头的假 PDF 后端 pypdf 打不开（422“PDF 无法打开”），凭证没登记；签字页改传 PNG（图片不解析内容，页数按表单）
         const file = "范围确认单-虚拟.png";
-        const png = Buffer.from(PNG, "base64");
-        await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "image/png", buffer: png });
+        await panel.getByLabel("选择要导入的文件").setInputFiles({ name: file, mimeType: "image/png", buffer: png("scope") });
         // 第 10 轮：文件名含“范围确认单”时后端直接认出签回件（client_docs.SIGN_NAMES），不进“未对位”；两条路都接
         const type = panel.getByLabel(`${file} 的类型`);
         const form = panel.locator(`[aria-label="${file} 登记签字凭证"]`);
@@ -632,7 +634,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await box.getByLabel("签字日期").fill(TODAY);
       await box.getByLabel("页数").fill("1");
       // 第 13 轮：假 PDF 被 pypdf 拒（422“PDF 无法打开”），凭证没登记 → 归档未完成 → 发起资料删除灰着；改传 PNG 并硬等登记结果
-      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.png`, mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.png`, mimeType: "image/png", buffer: png(kind) });
       await click(btn("登记签字页", box), "登记签字页");
       await expect(box.locator("li").filter({ hasText: `${label} · 已签` }).or(box.getByRole("alert")).first(), `登记${label}后既没出凭证也没报错`).toBeVisible({ timeout: 15000 });
       await noAlert(`登记${label}`);
