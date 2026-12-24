@@ -403,3 +403,16 @@ def test_no_basis_requeued_after_new_basis_published(lib, models, monkeypatch): 
         finally:
             cur.published_at = old
             db.commit()
+
+
+def test_confidential_record_keeps_guard_counts_only(monkeypatch):
+    """#2143：补依据遇机密级只记命中类别与次数，不记原文。"""
+    from types import SimpleNamespace
+
+    v = SimpleNamespace(item=SimpleNamespace(doc_id="KB-X"), version=1, title="示范", summary="", applicability="", body="运维主机 10.20.30.40、10.20.30.41")
+    monkeypatch.setattr(evidence_fill, "source_url_ok", lambda db, v: True)
+    monkeypatch.setattr(evidence_fill.audit, "record", lambda *a, **k: None)
+    rec = evidence_fill.attempt(None, v, ["evidence"])
+    assert rec.stuck == ["confidential"] and rec.to_json()["guard"] == {"IP 地址": 2}
+    assert "10.20.30.40" not in json.dumps(rec.to_json(), ensure_ascii=False)
+    assert "guard" not in evidence_fill.Record(need=["evidence"]).to_json()
