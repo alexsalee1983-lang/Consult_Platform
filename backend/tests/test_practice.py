@@ -22,7 +22,8 @@ def _uid(name: str) -> int:
 def _preset_open(c, code: str) -> int:
     """三张待确认卡 + 两张 D4 客户批注。调研样例在题库已导入时还会多出低置信确认（取决于同片其他测试是否导入了题库），不计。"""
     kinds = {k for k, _, _ in practice._CARDS} | {confirmations.FEEDBACK_KIND}
-    return sum(x["kind"] in kinds for x in c.get(f"/api/projects/{code}/confirmations?status=open").json())
+    return sum(x["kind"] in kinds and not x["title"].startswith("调研证据不足")   # 调研低置信卡同为“证据不足”，按标题排除
+               for x in c.get(f"/api/projects/{code}/confirmations?status=open").json())
 
 
 def test_reset_creates_preset_copy_and_lists_8_steps():
