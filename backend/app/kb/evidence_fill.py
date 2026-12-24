@@ -21,15 +21,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
 from ..core.db import utcnow
-from ..models import AuditLog, KbItem, KbVersion, User
+from ..models import AuditLog, KbItem, KbReview, KbVersion, User
 from ..services import gateway, guard, jobs
 from . import compliance_auto, meta, source_fill
 from . import intake_criteria as ic
@@ -67,6 +67,7 @@ class Record:
     answers: list[str] = field(default_factory=list)        # 补齐的问题键
     source_url: str = ""                                    # ok / missing
     model: str = ""
+    at: str = ""                                            # #2117：补依据的时间（UTC ISO），no_basis 遇新依据重排用
 
     @property
     def ok(self) -> bool:
@@ -74,7 +75,8 @@ class Record:
 
     def to_json(self) -> dict:
         return {"need": self.need, "done": self.done, "stuck": self.stuck, "basis": self.basis,
-                "answers": self.answers, "source_url": self.source_url, "model": self.model}
+                "answers": self.answers, "source_url": self.source_url, "model": self.model,
+                "at": self.at}
 
     def card(self) -> str:
         """人工卡上的一句：Agent 做了什么、卡在哪一步。"""
@@ -227,7 +229,7 @@ def source_url_ok(db: Session, v: KbVersion) -> bool:
 
 def attempt(db: Session, v: KbVersion, need: list[str]) -> Record:
     """检索候选 → 交 Agent → 程序复核 → 写入（提交）。返回记录；ok 时调用方重走 agent_review.run(refill=...)。"""
-    rec = Record(need=need)
+    rec = Record(need=need, at=utcnow().isoformat())
     text = f"{v.title}\n{v.summary}\n{v.applicability}\n{v.body}"
     if guard.check(text).blocked:
         rec.stuck = ["confidential"]
@@ -273,29 +275,63 @@ def _agent_review(v: KbVersion):
                 None)
 
 
+def _naive(x: datetime) -> datetime:
+    return x.replace(tzinfo=None) if x.tzinfo is not None else x
+
+
+def latest_basis(db: Session) -> datetime | None:
+    """#2117：最近一次发布依据（SRC / REF）的时间。"""
+    return db.scalar(select(func.max(KbVersion.published_at)).join(KbItem, KbItem.id == KbVersion.item_id)
+                     .where(KbItem.doc_type.in_(BASIS_TYPES), KbVersion.status == "published"))
+
+
+def basis_retry(r: KbReview, findings: dict, latest: datetime | None) -> bool:
+    """#2117：上次补依据只卡在“检索不到相近依据”（no_basis），且之后有新发布的 SRC / REF，就重新补一次。
+    卡点时间取 evidence_fill.at，旧记录没有就取审核意见时间。"""
+    ef = findings.get("evidence_fill") or {}
+    if list(ef.get("stuck") or []) != ["no_basis"] or latest is None:
+        return False
+    try:
+        at = datetime.fromisoformat(str(ef["at"])) if ef.get("at") else r.created_at
+    except ValueError:
+        at = r.created_at
+    return at is None or _naive(latest) > _naive(at)
+
+
+SKIPPED = {"not_in_review": "不在待审", "no_review": "没有 Agent 审核记录", "done": "已补过",
+           "no_need": "无须补"}
+
+
 def run(db: Session, v: KbVersion) -> str:
     """积压回扫的一条：按已有 Agent 审核意见判断要补什么，补上就重走审核，补不上在原审核意见上写明。返回结果。"""
+    return _run(db, v)[0]
+
+
+def _run(db: Session, v: KbVersion) -> tuple[str, str]:
+    """返回 (去向, 空跑原因 SKIPPED 的键；没空跑为空串)。"""
     from . import agent_review
 
     if v.status != "in_review":
-        return "skipped"
+        return "skipped", "not_in_review"
     r = _agent_review(v)
     findings = dict(r.findings or {}) if r is not None else {}
-    if r is None or "evidence_fill" in findings:
-        return "skipped"
+    if r is None:
+        return "skipped", "no_review"
+    if "evidence_fill" in findings and not basis_retry(r, findings, latest_basis(db)):
+        return "skipped", "done"
     need = needs(v, findings, list(findings.get("rules_failed") or []))
     if not need:
-        return "skipped"
+        return "skipped", "no_need"
     rec = attempt(db, v, need)
     if rec.ok:
         out = agent_review.run(db, v, refill=rec)
         if out.status == "published":
-            return "sampled" if out.sampled else "published"
-        return "paused" if out.status == "manual" and rec.stuck == ["paused"] else out.status
+            return ("sampled" if out.sampled else "published"), ""
+        return ("paused" if out.status == "manual" and rec.stuck == ["paused"] else out.status), ""
     r.findings = {**findings, "evidence_fill": rec.to_json()}
     r.comment = f"{(r.comment or '')[:600]}；{rec.card()}，转人工审核"[:1000]
     db.commit()
-    return "stuck"
+    return "stuck", ""
 
 
 # #2110：每条做完的去向。published / sampled 才算“补完发布”；其余留在 in_review 或没动
@@ -308,9 +344,10 @@ DONE_ACTION = "kb.evidence_fill_done"
 @jobs.handler(JOB, with_db=True, model=True)
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
     v = db.get(KbVersion, int(payload["version_id"]))
-    outcome = run(db, v) if v is not None else "missing"
+    outcome, reason = _run(db, v) if v is not None else ("missing", "")
     audit.record(db, actor="agent:kb-reviewer", action=DONE_ACTION, result="allowed", outcome=outcome,
-                 version_id=int(payload["version_id"]), job_id=ctx.job_id if ctx is not None else 0)
+                 version_id=int(payload["version_id"]), job_id=ctx.job_id if ctx is not None else 0,
+                 **({"reason": reason} if reason else {}))
 
 
 def stats(db: Session, hours: int = 24) -> dict[str, int]:
@@ -367,6 +404,7 @@ def backlog(db: Session) -> Backfill:
     """只读：在审的非 SRC 版本里，有 Agent 审核记录（flag）、还没补过、按 needs 口径要补的进 queue，依据类优先（basis_first）。"""
     out, priority = Backfill(), {}
     active = jobs.active_values(db, JOB, "version_id")          # #2110：已排队、执行中的版本还没写 findings，不重复排
+    latest = latest_basis(db)
     rows = db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
                       .where(KbVersion.status == "in_review", KbItem.doc_type != "SRC", KbItem.retired.is_(False))
                       .order_by(KbVersion.id))
@@ -381,7 +419,7 @@ def backlog(db: Session) -> Backfill:
         findings = r.findings or {} if r is not None else {}
         if r is None:
             out.skip("no_review")
-        elif "evidence_fill" in findings:
+        elif "evidence_fill" in findings and not basis_retry(r, findings, latest):
             out.skip("done")
         elif r.decision == "approve":
             out.skip("approved")
