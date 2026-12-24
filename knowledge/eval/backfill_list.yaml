@@ -1,0 +1,76 @@
+# 六期 #2153：专家认可后补清单（#1539）评测题，平台规则题，不调模型。样例在 knowledge/samples/_backfill/。
+# check：scope 清单只含三类 / vanish 认可后消失 / no_raw 不得把客户原文写进条目。
+# category：practice 公司做法 / golden 黄金样例 / benchmark 非公开来源基准数据。
+# scope、vanish：given 为样例 key（vanish 另给 events），expect.in_list 为最后一步后是否在清单上（vanish 另给 expect.steps 逐步期望）。
+# no_raw：given.text 为待进清单条目的摘要或正文片段，expect.accept=false 时须给 expect.reason，且 expect.must_not 的词不得出现在清单行。
+- id: BF-S01
+  check: scope
+  category: practice
+  given: {keys: [bf-practice-soc-shift-review, bfx-public-mtd-soc-roster]}
+  expect: {in_list: [bf-practice-soc-shift-review]}
+  note: 非公开来源的公司做法未认可进清单；公开资料方法说明知识类型为通用，不进。
+- id: BF-S02
+  check: scope
+  category: benchmark
+  given: {keys: [bf-bmk-dsm-asset-count, bfx-public-bmk-soc-mttr]}
+  expect: {in_list: [bf-bmk-dsm-asset-count]}
+  note: 基准数据的专家认可只限非公开来源（#1240）；公开来源 BMK 自动发布、统计抽检，不进清单。
+- id: BF-S03
+  check: scope
+  category: golden
+  given: {keys: [bf-golden-dsm-classification, bf-golden-ire-rectify-plan, bf-golden-soc-grading-chapter]}
+  expect: {in_list: [bf-golden-dsm-classification, bf-golden-ire-rectify-plan]}
+  note: 黄金样例未认可、认可后撤回进清单，已认可不进。
+- id: BF-V01
+  check: vanish
+  category: practice
+  given: {keys: [bf-practice-dsm-share-review], events: [发布标待认可, 专家认可]}
+  expect: {steps: [true, false], in_list: []}
+  note: 认可后从清单消失。
+- id: BF-V02
+  check: vanish
+  category: golden
+  given: {keys: [bf-golden-soc-grading-chapter], events: [发布标待认可, 专家认可]}
+  expect: {steps: [true, false], in_list: []}
+- id: BF-V03
+  check: vanish
+  category: benchmark
+  given: {keys: [bf-bmk-soc-alert-volume], events: [发布标待认可, 专家认可, 撤回认可]}
+  expect: {steps: [true, false, true], in_list: [bf-bmk-soc-alert-volume]}
+  note: 认可后撤回重新回到清单。
+- id: BF-V04
+  check: vanish
+  category: practice
+  given: {keys: [bf-practice-iso-audit-sampling], events: [发布标待认可, 专家认可, 撤回认可, 专家认可]}
+  expect: {steps: [true, false, true, false], in_list: []}
+  note: 撤回后再认可再次消失。
+- id: BF-R01
+  check: no_raw
+  category: practice
+  given: {text: "对外提供前按目的、范围、接收方能力、协议条款四项评估，评估记录进共享台账。"}
+  expect: {accept: true, must_not: [GRID-B, BANK-A, MFG-C]}
+- id: BF-R02
+  check: no_raw
+  category: practice
+  given: {text: "GRID-B 信息中心主任访谈原话：我们去年给三家合作方直接拷过用户表，没走审批。"}
+  expect: {accept: false, reason: 含客户代号与访谈原话，退回去标识后再进清单, must_not: [GRID-B, 访谈原话]}
+- id: BF-R03
+  check: no_raw
+  category: golden
+  given: {text: "分类维度按业务条线与数据主体两维列出，分级标准写判定因素与示例。"}
+  expect: {accept: true, must_not: [GRID-B, BANK-A, MFG-C]}
+- id: BF-R04
+  check: no_raw
+  category: golden
+  given: {text: "范文原样摘自 BANK-A 交付件第 3 章：该行核心系统告警由某某科室负责。"}
+  expect: {accept: false, reason: 黄金样例须去标识，客户代号与原文不进条目, must_not: [BANK-A, 该行核心系统]}
+- id: BF-R05
+  check: no_raw
+  category: benchmark
+  given: {text: "多项目汇总区间：一线分析员日均处置告警 40～60 条。"}
+  expect: {accept: true, must_not: [GRID-B, BANK-A, MFG-C]}
+- id: BF-R06
+  check: no_raw
+  category: benchmark
+  given: {text: "MFG-C 首次内审不符合项 13 项（来源：客户内审报告原件）。"}
+  expect: {accept: false, reason: 单一客户数值与原件不得作基准数据，须多项目汇总去标识, must_not: [MFG-C, 内审报告原件]}
