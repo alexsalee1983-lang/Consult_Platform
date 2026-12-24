@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app import cli
 from app.core.config import get_settings
-from app.core.db import SessionLocal, utcnow
+from app.core.db import SessionLocal, aware, utcnow
 from app.kb import agent_sample
 from app.models import AuditLog, Job
 from app.services import jobs
@@ -54,12 +54,13 @@ def _last_audit(action):
         return db.scalar(select(AuditLog).where(AuditLog.action == action).order_by(AuditLog.id.desc()))
 
 
-def test_sample_agent_and_model_kinds_are_timed_on_short_lane():
-    timed = jobs.timed_kinds()
-    assert agent_sample.JOB in timed and MODEL in timed
-    assert PLAIN not in timed
-    assert not (timed & jobs.long_kinds())            # 长任务道仍按长任务时限
-    assert get_settings().job_short_timeout_seconds > 0
+def test_every_non_long_kind_timed_by_default():
+    """统筹审阅 1、3：日常道、补全道、批量道所有种类都有默认限时（默认 900 秒），31803 的 kb.source_fill_backfill 也管得到。"""
+    assert get_settings().job_short_timeout_seconds == 900
+    for kind in (agent_sample.JOB, "kb.source_fill_backfill", MODEL, PLAIN, "kb.source_fill", "kb.evidence_fill"):
+        assert jobs.job_timeout(kind) == 900, kind
+    for kind in jobs.long_kinds():                       # 长任务道仍按长任务时限
+        assert jobs.job_timeout(kind) == jobs.long_timeout()
 
 
 def test_hung_model_job_on_short_lane_fails_and_frees_slot(monkeypatch):
@@ -82,11 +83,46 @@ def test_hung_model_job_on_short_lane_fails_and_frees_slot(monkeypatch):
     _clear()
 
 
-def test_timeout_kinds_configurable(monkeypatch):
-    monkeypatch.setattr(get_settings(), "job_short_timeout_kinds", PLAIN)
-    assert PLAIN in jobs.timed_kinds()
-    monkeypatch.setattr(get_settings(), "job_short_timeout_seconds", 0)   # 0 = 关闭日常道限时
-    assert jobs.timed_kinds() == set()
+def test_hung_plain_job_also_timed(monkeypatch):
+    """不是 model 类的任务（如 kb.source_fill_backfill）卡住同样到时判失败。"""
+    _clear()
+    monkeypatch.setattr(get_settings(), "job_short_timeout_seconds", 1)
+    hung = _enq(PLAIN, {"hang": True})
+    with SessionLocal() as db:
+        assert jobs.run_once(db, "w", kinds=K, lane=jobs.LANE_SHORT) == jobs.FAILED
+    assert _get(hung).last_error.startswith("JobTimeout")
+    _clear()
+
+
+def test_timeout_overrides_and_off(monkeypatch):
+    monkeypatch.setattr(get_settings(), "job_timeout_overrides", f"{PLAIN}=120, {MODEL}=0")
+    assert jobs.job_timeout(PLAIN) == 120
+    assert jobs.job_timeout(MODEL) == 0                 # 单独设 0 = 该种类不限时
+    assert jobs.job_timeout(agent_sample.JOB) == 900
+    monkeypatch.setattr(get_settings(), "job_short_timeout_seconds", 0)   # 0 = 关闭默认限时，单独设的仍生效
+    assert jobs.job_timeout(agent_sample.JOB) == 0 and jobs.job_timeout(PLAIN) == 120
+
+
+def test_lease_covers_timeout_no_reap_or_double_claim(monkeypatch):
+    """统筹审阅 2：限时种类的租期 = 限时 + LONG_LEASE_MARGIN；过了默认 300 秒租期、没到限时，不被 reap，也不被别的 worker 重领。"""
+    _clear()
+    jid = _enq(PLAIN, max_attempts=1)
+    with SessionLocal() as db:
+        job = jobs.claim(db, "w1", kinds=K, lane=jobs.LANE_SHORT)
+        assert job.id == jid
+        lease = (aware(job.locked_until) - aware(job.started_at)).total_seconds()
+        assert lease >= jobs.job_timeout(PLAIN) + jobs.LONG_LEASE_MARGIN
+    later = utcnow() + timedelta(seconds=jobs.DEFAULT_LEASE_SECONDS + 60)   # 处理器跑过了默认租期、没到限时
+    monkeypatch.setattr(jobs, "utcnow", lambda: later)
+    jid2 = _enq(PLAIN, max_attempts=3)
+    with SessionLocal() as db:
+        j2 = db.get(Job, jid2)
+        j2.status, j2.attempts, j2.started_at = jobs.RUNNING, 1, utcnow()
+        j2.locked_until = utcnow() + timedelta(seconds=jobs.job_timeout(PLAIN) + jobs.LONG_LEASE_MARGIN)
+        db.commit()
+        assert jobs.claim(db, "w2", kinds=K, lane=jobs.LANE_SHORT) is None          # 两条都不重领
+    assert _get(jid).status == jobs.RUNNING and _get(jid2).status == jobs.RUNNING  # 也不判 LeaseExpired
+    _clear()
 
 
 def test_cancel_only_changes_status_and_audits():

@@ -154,10 +154,10 @@ class Settings(BaseSettings):
     # 长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试、不续租）。
     job_long_kinds: str = "eval_gate.run,kb.batch_eval,kb.trial_calibration"
     job_long_timeout_seconds: int = 7200
-    # #2142 日常道限时：用模型的任务和这些种类不在长任务道时超过 JOB_SHORT_TIMEOUT_SECONDS 秒即判失败（JobTimeout，不重试），
-    # 释放槽位并写审计，卡在模型调用里的任务不再堵死队列；0 = 关。
-    job_short_timeout_kinds: str = "kb.sample_agent"
-    job_short_timeout_seconds: int = 3600
+    # #2142 限时：日常道、补全道、批量道所有种类超过 JOB_SHORT_TIMEOUT_SECONDS 秒即判失败（JobTimeout，不重试），
+    # 释放槽位并写审计，卡住的任务不再堵死队列；0 = 关。JOB_TIMEOUT_OVERRIDES 按“种类=秒,…”单独设时限（0 = 该种类不限）。
+    job_short_timeout_seconds: int = 900
+    job_timeout_overrides: str = ""
     # #2106 知识补全道：这些种类（Agent 从原件补全 SRC 元数据）由 worker 另起 JOB_FILL_WORKERS 个线程并行领取，
     # 不占日常道；单线程约 20 份/小时，默认 10 个约 200 份/小时、24 小时可消化 4419 条在审 SRC；同时在途的模型调用仍受
     # LLM_MAX_CONCURRENCY 约束（知识后台优先级最低），自动发布照常受抽检与暂停约束。设 0 回到日常道串行。

@@ -18,8 +18,9 @@
   并写 job.failed 审计、计入 cp_jobs_total{status="failed"}（Prometheus 告警）；没用满的照旧重领。
 - #2110 去重：active_values() 给回扫查已排队、执行中的同对象任务；dedup_queued()（CLI jobs-dedup）每个对象只留一条排队中的，
   其余判失败（last_error=Cancelled）并写审计，只改任务状态。
-- #2142 日常道限时：用模型的任务（MODEL_KINDS）和配置 JOB_SHORT_TIMEOUT_KINDS 里的种类（默认 kb.sample_agent）不在长任务道时，
-  同样在执行线程里跑，超过 JOB_SHORT_TIMEOUT_SECONDS 秒（0 = 关）即判失败（JobTimeout，不重试）、释放槽位并写 job.failed 审计；
+- #2142 限时：日常道、补全道、批量道所有种类同样在执行线程里跑，超过 JOB_SHORT_TIMEOUT_SECONDS 秒（默认 900，0 = 关；
+  JOB_TIMEOUT_OVERRIDES 按“种类=秒”单独设，0 = 该种类不限）即判失败（JobTimeout，不重试）、释放槽位并写 job.failed 审计；
+  限时种类领取时租期设为时限 + LONG_LEASE_MARGIN，不会先被 reap 或被别的 worker 重领；
   cancel()（CLI jobs-cancel）把排队中、执行中的单个任务判失败（Cancelled）并写 job.cancel 审计，只改任务状态，
   卡住的处理器事后跑完也不改回；stuck()（CLI jobs-stuck）列出 running 超过阈值的任务供看门狗告警。
 - payload 只放编号、对象键等引用（最多 4KB），不放客户原文；last_error 只记错误类型和 JobError 的说明，不记异常原文。
@@ -191,14 +192,18 @@ def short_timeout() -> int:
     return max(int(get_settings().job_short_timeout_seconds), 0)
 
 
-def timed_kinds() -> set[str]:
-    """#2142：日常道（及批量道、补全道）里要限时的种类：用模型的任务 + JOB_SHORT_TIMEOUT_KINDS；长任务道的按长任务时限。"""
+def job_timeout(kind: str) -> int:
+    """#2142：该种类的执行时限（秒，0 = 不限）。长任务道按 JOB_LONG_TIMEOUT_SECONDS；JOB_TIMEOUT_OVERRIDES（种类=秒）单独设的优先；
+    其余（日常道、补全道、批量道所有种类）按 JOB_SHORT_TIMEOUT_SECONDS（默认 900）。"""
     from ..core.config import get_settings
 
-    if not short_timeout():
-        return set()
-    extra = {k.strip() for k in get_settings().job_short_timeout_kinds.split(",") if k.strip()}
-    return (MODEL_KINDS | extra) - long_kinds()
+    if kind in long_kinds():
+        return long_timeout()
+    for item in get_settings().job_timeout_overrides.split(","):
+        k, _, v = item.partition("=")
+        if k.strip() == kind and v.strip().isdigit():
+            return int(v.strip())
+    return short_timeout()
 
 
 def bulk_kinds() -> set[str]:
@@ -288,14 +293,11 @@ def cancel(db: Session, job_id: int, *, actor: str) -> Job | None:
 
 def stuck(db: Session, minutes: int) -> list[Job]:
     """#2142：running 超过阈值的任务（看门狗告警用）。阈值取 minutes 与该种类自身时限中较大的，长任务正常跑不误报。"""
-    now, longs, timed = utcnow(), long_kinds(), timed_kinds()
+    now = utcnow()
     out = []
     for job in db.scalars(select(Job).where(Job.status == RUNNING).order_by(Job.id)):
-        limit = minutes * 60
-        if job.kind in longs:
-            limit = max(limit, long_timeout() + TIMEOUT_GRACE)
-        elif job.kind in timed:
-            limit = max(limit, short_timeout() + TIMEOUT_GRACE)
+        own = job_timeout(job.kind)
+        limit = max(minutes * 60, own + TIMEOUT_GRACE) if own else minutes * 60
         if job.started_at is not None and (now - aware(job.started_at)).total_seconds() > limit:
             out.append(job)
     return out
@@ -320,7 +322,6 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
             if not longs:
                 return None
             q = q.where(Job.kind.in_(longs))
-            lease_seconds = max(lease_seconds, long_timeout() + LONG_LEASE_MARGIN)
         elif lane == LANE_FILL:
             fills = sorted(fill_kinds())
             if not fills:
@@ -341,6 +342,8 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
         if job is None:
             db.rollback()
             return None
+        if limit := job_timeout(job.kind):         # 限时种类租期覆盖时限（#1927 长任务、#2142 其余），到时由本 worker 判失败
+            lease_seconds = max(lease_seconds, limit + LONG_LEASE_MARGIN)
         job.status = RUNNING
         job.attempts += 1
         job.worker = worker_id[:64]
@@ -505,7 +508,7 @@ def _run(db: Session, job: Job) -> str:
     ctx = JobContext(job_id=job.id, kind=job.kind, attempt=job.attempts, project_code=job.project_code,
                      created_by=job.created_by)
     model = job.kind in MODEL_KINDS
-    limit = long_timeout() if job.kind in long_kinds() else short_timeout() if job.kind in timed_kinds() else 0
+    limit = job_timeout(job.kind)
     if model and _model_down(None):
         return _outage(db, job)
     try:
