@@ -143,3 +143,22 @@ def test_iso_pack_boundary_and_virtual_client():
     meta = (pack / "pack.yaml").read_text(encoding="utf-8")   # 统筹初审：禁用词扫描覆盖 pack.yaml
     assert not [w for w in ("标准档", "严格档", "哪一档", "人日") if w in meta]
     assert "93" in (pack / "05-报告框架与汇报大纲.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("code", ["SOC", "IRE"])
+def test_soc_ire_kickoff_plan_closing_outline_c16(km, code):
+    """六期 C16 续（#2133）：SOC / IRE 包补 06 启动、方案与结项材料大纲；待确认事项 A～G 全组、预判问答、取舍决策卡、不越资质边界。"""
+    files = km.get(f"/api/settings/template-packs/{code}").json()["files"]
+    f06 = next(f for f in files if f["key"] == "06")
+    r = km.get(f"/api/settings/template-packs/{code}/files/06")
+    assert r.status_code == 200, r.text
+    text = r.json()["text"]
+    assert f06["title"] == "启动、方案与结项材料大纲" and code in text[:40]
+    for g in "ABCDEFG":
+        assert f"| {g} |" in text, g
+    for kw in ("启动会 PPT 大纲", "预判问答", "取舍决策卡", "方案评审 PPT 大纲", "不构成测评结论"
+               if code == "IRE" else "不出具等保测评、密评或认证结论"):
+        assert kw in text, kw
+    assert text.count("预判问答") >= (3 if code == "SOC" else 2)
+    for bad in ("人日", "标准档", "严格档", "回收与汇总"):
+        assert bad not in text, bad
