@@ -536,9 +536,16 @@ def _attempt(findings: dict | None) -> int:
     return int(((findings or {}).get("source_fill") or {}).get("attempt") or 1) if temporary(findings) else 0
 
 
+def _requeued(findings: dict | None) -> bool:
+    """#2152：机密级卡点经现行 guard 重检未命中、已放回补全队列（下一次补全覆盖记录后去掉标记）。"""
+    return bool(((findings or {}).get("source_fill") or {}).get("requeue"))
+
+
 def done_rows(rows: list[dict | None], retry_code: bool) -> bool:
-    """#2117：一个版本的 agent_fill 记录算不算“已处理”：通过或永久卡点，或临时卡点已重排满 FILL_RETRY 次。"""
-    return any(_attempt(f) > FILL_RETRY if temporary(f) else not (retry_code and _stale_code(f)) for f in rows)
+    """#2117：一个版本的 agent_fill 记录算不算“已处理”：通过或永久卡点，或临时卡点已重排满 FILL_RETRY 次。
+    #2152：重检放回的不算已处理，回扫会重排。"""
+    return any(False if _requeued(f) else _attempt(f) > FILL_RETRY if temporary(f)
+               else not (retry_code and _stale_code(f)) for f in rows)
 
 
 def _rows(db: Session, version_id: int) -> list[dict | None]:
@@ -997,16 +1004,81 @@ def origins(db: Session) -> dict:
     return out
 
 
+def _confidential_ids(db: Session) -> dict[int, dict]:
+    fills: dict[int, dict] = {}
+    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
+                             .order_by(KbReview.id)):
+        fills[vid] = (f or {}).get("source_fill") or {}          # 同一版本取最后一条
+    return {vid: sf for vid, sf in fills.items() if "confidential" in (sf.get("stuck") or [])}
+
+
+RECHECK_ACTION = "kb.source_fill_guard_recheck"
+
+
+def guard_recheck(db: Session, operator: str, apply: bool = False) -> dict:
+    """#2152（负责人 12-24 批准，红线 3）：在审 SRC 补全卡在机密级的版本按现行 guard 重检，规则不放宽、不加豁免。
+    补全时已记命中类别的（原件全文命中）保持卡住；没记类别的按条目正文重算：命中则保持卡住并补记类别与次数，
+    未命中则去掉 confidential、标记放回，由 SRC 积压回扫（enqueue_daily → jobs.enqueue）重排补全——
+    补全时原件全文仍经网关 guard，命中照样卡住。apply=False 只计数不写库；审计只记条数、类别、摘要哈希。"""
+    from ..services import guard
+
+    stuck = _confidential_ids(db)
+    out: dict = {"total": 0, "released": 0, "kept": 0, "recorded": 0, "versions": {}, "hits": {}, "queued": 0}
+    released: list[int] = []
+    ids = list(stuck)
+    for i in range(0, len(ids), 500):
+        rows = db.execute(select(KbVersion.id, KbVersion.title, KbVersion.summary, KbVersion.applicability,
+                                 KbVersion.body)
+                          .join(KbItem, KbItem.id == KbVersion.item_id)
+                          .where(KbVersion.id.in_(ids[i:i + 500]), KbVersion.status == "in_review",
+                                 KbItem.doc_type == "SRC"))
+        for vid, *parts in rows:
+            out["total"] += 1
+            hits = stuck[vid].get("guard")
+            new = False
+            if hits:
+                out["recorded"] += 1
+            else:
+                hits = guard.check("\n".join(p or "" for p in parts)).counts()
+                new = bool(hits)
+            if not hits:
+                out["released"] += 1
+                released.append(vid)
+            else:
+                out["kept"] += 1
+                for k, n in hits.items():
+                    out["versions"][k] = out["versions"].get(k, 0) + 1
+                    out["hits"][k] = out["hits"].get(k, 0) + int(n)
+            if not apply or not (new or not hits):
+                continue
+            r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == ROLE)
+                          .order_by(KbReview.id.desc()).limit(1))          # 与 _confidential_ids 一致取最后一条
+            sf = dict((r.findings or {}).get("source_fill") or {})
+            if hits:
+                sf["guard"] = hits
+            else:
+                sf["stuck"] = [k for k in sf.get("stuck") or [] if k != "confidential"]
+                sf["requeue"] = "guard_recheck"
+                sf["done"] = list(sf.get("done") or []) + ["现行机密级检测重检未命中，放回补全队列"]
+            r.findings = {**(r.findings or {}), "source_fill": sf}
+    if apply:
+        db.commit()
+        digest = hashlib.sha256(",".join(map(str, sorted(released))).encode()).hexdigest()[:16]
+        audit.record(db, actor=operator, action=RECHECK_ACTION, result="allowed", total=out["total"],
+                     released=out["released"], kept=out["kept"], categories=out["versions"], ids_hash=digest)
+        if released:
+            out["queued"] = enqueue_daily(db)
+            db.commit()
+    return out
+
+
 def guard_stats(db: Session) -> dict:
     """#2143：在审 SRC 补全卡在机密级的版本按 guard 命中类别计数（只读，只出类别与次数，不出原文）。
     新记录取补全时落下的 findings.source_fill.guard；旧记录没记类别的按条目正文重算（近似，原件全文不在库里）。"""
     from ..services import guard
 
-    fills: dict[int, dict] = {}
-    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
-                             .order_by(KbReview.id)):
-        fills[vid] = (f or {}).get("source_fill") or {}          # 同一版本取最后一条
-    ids = [vid for vid, sf in fills.items() if "confidential" in (sf.get("stuck") or [])]
+    fills = _confidential_ids(db)
+    ids = list(fills)
     out: dict = {"total": 0, "recorded": 0, "recomputed": 0, "clean": 0, "versions": {}, "hits": {}}
     for i in range(0, len(ids), 500):
         rows = db.execute(select(KbVersion.id, KbVersion.title, KbVersion.summary, KbVersion.applicability,

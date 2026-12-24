@@ -153,6 +153,7 @@ NAMES: dict[str, str] = {
     "kb.slot_proposal": "槽位提议", "kb.slot_signoff": "槽位认可", "kb.source.create": "新建来源",
     "kb.source.status": "来源状态变更", "kb.source.update": "修改来源", "kb.source_publish": "来源发布", "kb.import_retired_skip": "已下线条目跳过导入", "kb.source_fill": "Agent 补全依据原文元数据",
     "kb.source_fill_backfill": "依据原文补全积压回扫", "kb.source_fill_error": "依据原文补全回扫出错",
+    "kb.source_fill_guard_recheck": "依据原文补全机密级重检",
     "kb.evidence_fill": "Agent 补条目依据", "kb.evidence_fill_done": "Agent 补条目依据完成去向", "kb.evidence_fill_backfill": "条目依据补全积压回扫",
     "kb.source_supersede": "来源替代", "kb.split": "拆分条目", "kb.stage_write": "阶段写入", "kb.collector_screen": "采集初筛", "kb.submit": "提交审核",
     "kb.transfer_import": "迁移导入", "kb.trial_calibration": "试写校准",
