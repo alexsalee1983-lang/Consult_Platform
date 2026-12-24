@@ -45,7 +45,7 @@ def test_nsg_pack_files_match_design_templates():
 def test_nsg_pack_boundary_and_virtual_client():
     """只用虚拟客户；不出测评、认证结论；报告框架覆盖 nsg-sections 质量门要求的 D5 章节与 D4～D8 交付件。"""
     files = sorted(PACK.glob("*.md"))
-    assert len(files) == 7
+    assert len(files) == 8   # 六期 C16 续（#2136）加 06
     banned = ("测评结论", "认证结论", "通过等保", "通过测评", "通过认证", "人日", "标准档", "严格档")
     for f in files:
         text = f.read_text(encoding="utf-8")
