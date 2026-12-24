@@ -99,6 +99,7 @@ from .kb import (  # noqa: F401
     kb_agent_backfill,
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
+    kb_source_fill_stats,
     kb_source_fill_backfill,
     kb_agent_review_rerun,
     kb_source_split,
@@ -401,6 +402,10 @@ def main(argv: list[str] | None = None) -> int:
                          "做完却一条没发布判空转，返回 1")
     kes.add_argument("--hours", type=int, default=24, help="统计近几小时，默认 24")
     kes.set_defaults(func=kb_evidence_fill_stats)
+    ksf = sub.add_parser("kb-source-fill-stats", help="#2115：补全连续空转或回扫解析出错告警，有告警返回 1")
+    ksf.add_argument("--batches", type=int, default=20, help="连续几次空转算告警，默认 20")
+    ksf.add_argument("--hours", type=int, default=24, help="解析出错统计近几小时，默认 24")
+    ksf.set_defaults(func=kb_source_fill_stats)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")
     krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
