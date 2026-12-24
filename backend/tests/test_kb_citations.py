@@ -118,3 +118,28 @@ def test_api_shows_citations(library):
     assert got[0]["excerpt"] == "运营者应当履行安全保护义务。"
     consultant = logged_in_client(app, create_user(("consultant",)))
     assert consultant.get(f"/api/kb/versions/{r.version_id}").json().get("citations") in ([], None)
+
+
+DENIALS = [
+    "经核对，《示范引用法》第九条不存在，依据待核实。",
+    "《示范引用法》现行版本没有第九条，无法回答该问题。",
+    "您提到的《示范引用法》第九条，原文没有该条，请提供原件。",
+    "关于《示范引用法》第九条的要求：经检索，《示范引用法》中查不到第九条，依据待核实。",
+    "GB/T 99998-2029 9.9 在依据原文中未检索到，依据待核实。",
+]
+
+
+@pytest.mark.parametrize("text", DENIALS)
+def test_check_denial_not_counted_as_citation(library, text):
+    """B89 #2120：否认句（不存在、没有该条、查不到等）里的条款号不当引用核对。"""
+    with SessionLocal() as db:
+        assert [c.label() for c in citations.check(db, text) if not c.found] == []
+
+
+def test_check_real_fabrication_still_pending(library):
+    """B89：真编造（肯定语气引用不存在的条号）照样判待核；同句前后另有否认语境的别条不受牵连。"""
+    with SessionLocal() as db:
+        cs = citations.check(db, "依据《示范引用法》第九条，客户应留存一年；《示范引用法》第八条不存在。")
+        assert citations.pending(cs) == ["示范引用法 第九条"]
+        cs = citations.check(db, "依据《示范引用法》第九条规定，处理不存在的数据时应当留存日志。")
+        assert citations.pending(cs) == ["示范引用法 第九条"]
