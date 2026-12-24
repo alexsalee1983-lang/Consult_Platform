@@ -11,6 +11,11 @@
 // 判定：每页打开是硬断言（不被弹回、无错误态、无 5xx、有标题）；页内动作走不通记“缺口”并用 expect.soft 判失败（已无已知缺口豁免，新缺口另开 issue），
 // 继续往下走，一次跑完列出全部缺口。结果落 e2e/out/soc-full-chain.json（已 gitignore）。
 // 运行：npx playwright test e2e/soc-full-chain.spec.js --workers=1
+// 按关口分段（PR 1963 第 13 轮最终版）：E2E_SEG 选段，逗号分隔，默认 1,2,3,4 全跑。
+//   段1 立项→关口 0；段2 启动会→关口 ①（含 D1）；段3 现场调研→回收完成关口；段4 中期汇报（D3/D4）→签署导出→收尾→处置完成。
+//   不从段1 起跑时必须给 E2E_SOC_CODE：一个已走到前一关口的虚拟项目（上一轮全链或分段跑留下的），第二位业务负责人已是项目经理。
+//   例：E2E_SEG=4 E2E_SOC_CODE=BANK-XXXXXX npx playwright test e2e/soc-full-chain.spec.js --workers=1
+// 前置：调研题库须已导入（后端容器里 survey-import knowledge/question_bank/*.yaml），没导入时段1 后／起跑前直接报错，不记缺口。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,11 +31,14 @@ const LEAD2 = account("LEAD2") || account("LEAD2", seedEnv("LEAD2"));
 const CODE = env.E2E_SOC_CODE || `BANK-${Date.now().toString(36).slice(-6).toUpperCase()}`;   // 项目代号须合 ^[A-Z]{2,8}-[A-Z0-9]{1,6}$（configs.py），只能一个连字符
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain.json");
 const TODAY = new Date().toISOString().slice(0, 10);
+const SEG = new Set((env.E2E_SEG || "1,2,3,4").split(",").map((x) => x.trim()).filter(Boolean));
 const P = (seg, q = "") => `/project/${encodeURIComponent(CODE)}/${seg}${q}`;
 
 test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 → 处置完成", async ({ browser }) => {
   test.skip(!LEAD, "未配置业务负责人账号（TEST_ACCOUNT_LEAD_* 或 TEST_LEAD_*），跳过");
   if (!LEAD2) throw new Error("未配置第二位业务负责人账号（TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*），处置终确认无法执行");
+  if ([...SEG].some((x) => !["1", "2", "3", "4"].includes(x))) throw new Error(`E2E_SEG 只能是 1～4 的逗号列表：${env.E2E_SEG}`);
+  if (!SEG.has("1") && !env.E2E_SOC_CODE) throw new Error("不从段1 起跑时须设 E2E_SOC_CODE（已走到前一关口的虚拟项目代号）");
   test.setTimeout(45 * 60 * 1000);
   const rows = [], gaps = [];
   const page = await browser.newPage();
@@ -98,9 +106,22 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     if (await a.count()) throw new Error(`${what} 报错：${(await a.first().innerText()).slice(0, 120)}`);
   };
 
+  // 分段：没选的段不跑，只记一行“未选”
+  const seg = async (n, title, fn) => {
+    if (!SEG.has(n)) { rows.push({ step: title, skipped: `段${n}未选` }); return; }
+    await test.step(`段${n} ${title}`, fn);
+  };
+  // 前置硬检查：调研题库没导入时 D2 调研包永远“生成中”，后面全是假缺口
+  const surveyBank = async () => {
+    const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/survey/questions`);
+    expect(r.ok(), `调研题目接口 ${r.status()}（项目 ${CODE} 不存在或不是成员？）`).toBe(true);
+    expect((await r.json()).length, "调研题库为空：先在后端容器跑 survey-import knowledge/question_bank/*.yaml").toBeGreaterThan(0);
+  };
+
   try {
+    if (!SEG.has("1")) await surveyBank();
     // ── n0 立项 ──
-    await test.step("立项：新建项目（SOC · 标准保护 · 银行/金融）", async () => {
+    await seg("1", "立项：新建项目（SOC · 标准保护 · 银行/金融）", async () => {
       await open("/projects?new=1");
       const form = page.getByRole("region", { name: "新建项目" });
       await form.getByLabel(/项目代号/).fill(CODE);
@@ -112,9 +133,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await btn("创建并进入项目", form).click();
       // issue 2013：立项三页并入项目全景，新建后落到 全景 › 合同包（第 2 步）
       await expect(page).toHaveURL(new RegExp(`/project/${CODE}/p0-facts[?]view=contract&new=1`), { timeout: 20000 });
+      await surveyBank();
     });
 
-    await test.step("立项 › 合同：手填要点卡、核对完成、登记授权、锁定", async () => {
+    await seg("1", "立项 › 合同：手填要点卡、核对完成、登记授权、锁定", async () => {
       await open(P("p0-facts", "?view=contract"));
       await act("合同要点卡手填", async () => {
         const blank = btn("没有文件，手填");
@@ -149,7 +171,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
     });
 
-    await test.step("立项 › 全景 / 团队 / 预检", async () => {
+    await seg("1", "立项 › 全景 / 团队 / 预检", async () => {
       await open(P("p0-facts"));
       await act("全景缺口逐项“不需要”", async () => {
         const pending = page.locator('button[aria-pressed="false"]').filter({ hasText: /^不需要$/ });
@@ -409,7 +431,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     };
 
     // ── n1 启动会 ──
-    await test.step("启动会：材料（D1）、会议", async () => {
+    await seg("2", "启动会：材料（D1）、会议", async () => {
       await open(P("n1-mat"));
       await deliverable("n1-mat", "D1", "D1 启动材料");
       // issue 2075：关口 ① 要“范围与计划确认单签回”（gates.py checks 1）：在启动材料页“登记签回”传签字页，未对位文件选“签回件 · 范围确认单”
@@ -450,7 +472,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await meeting("n1-meet", "启动会", true);
     });
     // ── n2 现场访谈 ──
-    await test.step("现场访谈：调研准备（D2）、现场调研回收关口", async () => {
+    await seg("3", "现场访谈：调研准备（D2）、现场调研回收关口", async () => {
       await open(P("n2-prep"));
       await deliverable("n2-prep", "D2", "D2 调研准备");
       // issue 2075：现场调研页签是“总览 / 场次 / 回收”（research.js ONSITE_TABS），回收完成关口在 ?tab=collect，默认页签是场次
@@ -469,7 +491,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
     });
     // ── n3 中期汇报 ──
-    await test.step("中期汇报：事实（D3）、报告（D4 含客户确认）、材料、会议", async () => {
+    await seg("4", "中期汇报：事实（D3）、报告（D4 含客户确认）、材料、会议", async () => {
       await open(P("n3-facts"));
       await act("事实清单 逐条确认", async () => {
         const role = page.getByLabel("确认人角色");
@@ -494,25 +516,25 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await meeting("n3-meet", "中期汇报会", true);
     });
     // ── n4 方案评审 ──
-    await test.step("方案评审：方案与制度（D5～D7）、材料、会议", async () => {
+    await seg("4", "方案评审：方案与制度（D5～D7）、材料、会议", async () => {
       await open(P("n4-plan"));
       for (const [d, name] of [["D5", "D5 目标方案"], ["D6", "D6 制度包"], ["D7", "D7 路线图"]]) await deliverable("n4-plan", d, name);
       await open(P("n4-slides"));
       await meeting("n4-meet", "方案评审会", false);
     });
     // ── n5 结项汇报 ──
-    await test.step("结项汇报：材料（D8）、会议", async () => {
+    await seg("4", "结项汇报：材料（D8）、会议", async () => {
       await open(P("n5-slides"));
       await deliverable("n5-slides", "D8", "D8 结项汇报");
       await meeting("n5-meet", "结项汇报会", true);
     });
     // ── 交付管理 ──
-    await test.step("交付管理四页签、交付设置", async () => {
+    await seg("4", "交付管理四页签、交付设置", async () => {
       for (const seg of ["docs", "plan", "change", "exc", "settings"]) await open(P(seg));
     });
 
     // ── 收尾四步 ──
-    await test.step("收尾 › 验收：登记验收日", async () => {
+    await seg("4", "收尾 › 验收：登记验收日", async () => {
       await open(P("n5-close", "?tab=dispose"));
       await act("登记验收", async () => {
         await click(btn("登记验收"), "登记验收");
@@ -522,7 +544,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
       await open(P("n5-close", "?tab=accept"));
     });
-    await test.step("收尾 › 复盘：本项目无可沉淀", async () => {
+    await seg("4", "收尾 › 复盘：本项目无可沉淀", async () => {
       await open(P("n5-close", "?tab=retro"));
       await act("复盘无可沉淀", async () => {
         await click(btn("本项目无可沉淀"), "本项目无可沉淀");
@@ -531,7 +553,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await noAlert("复盘");
       });
     });
-    await test.step("收尾 › 处置：确认处置清单、导出处置确认书", async () => {
+    await seg("4", "收尾 › 处置：确认处置清单、导出处置确认书", async () => {
       await open(P("n5-close", "?tab=dispose"));
       await act("确认处置清单", async () => {
         await click(btn("确认处置清单"), "确认处置清单");
@@ -552,13 +574,13 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await click(btn("登记签字页", box), "登记签字页");
       await noAlert(`登记${label}`);
     });
-    await test.step("收尾 › 归档：生成归档包、登记验收单与处置确认书签字页", async () => {
+    await seg("4", "收尾 › 归档：生成归档包、登记验收单与处置确认书签字页", async () => {
       await open(P("n5-close", "?tab=archive"));
       await act("生成归档包", () => click(btn("生成归档包"), "生成归档包"));
       await proof("acceptance", "验收单");
       await proof("disposal", "数据处置确认书");
     });
-    await test.step("处置完成：项目经理发起资料删除 → 另一位业务负责人终确认", async () => {
+    await seg("4", "处置完成：项目经理发起资料删除 → 另一位业务负责人终确认", async () => {
       await open(P("n5-close", "?tab=dispose"));
       let started = false;
       await act("发起资料删除", async () => {
