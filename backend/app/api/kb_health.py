@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business, user_roles
-from ..kb import backfill_list, demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, revision_monthly, sign_calibration, trial_calibration
+from ..kb import backfill_list, baseline_review, demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, revision_monthly, sign_calibration, trial_calibration
 from ..models import User
 from ..services import guard
 
@@ -223,6 +223,28 @@ def review_domains(body: DomainReviewIn, db: Session = Depends(get_db), user: Us
 @router.get("/backfill", dependencies=_KB)
 def get_backfill(db: Session = Depends(get_db)) -> dict:
     return backfill_list.listing(db)
+
+
+# ---- 六期 C8（#2157）：产品基线差异审阅卡（app/kb/baseline_review.py）：知识管理员、知识专家看，知识专家认可 / 退回 ----
+class BaselineReviewIn(BaseModel):
+    decision: str = Field(pattern="^(accept|return)$")
+    reason: str = Field("", max_length=500)
+
+
+@router.get("/baseline-review", dependencies=_KB)
+def get_baseline_review(db: Session = Depends(get_db)) -> dict:
+    return {"cards": baseline_review.cards(db)}
+
+
+@router.post("/baseline-review/{version_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_baseline_review(version_id: int, body: BaselineReviewIn, db: Session = Depends(get_db),
+                           user: User = Depends(current_user)) -> dict:
+    if body.reason and guard.check(body.reason).blocked:
+        raise HTTPException(422, "理由含机密级内容，请改写")
+    try:
+        return baseline_review.decide(db, user, version_id, body.decision, body.reason)
+    except baseline_review.ReviewError as e:
+        raise HTTPException(e.status, e.message) from e
 
 
 # ---- 六期 B61：黄金样例自动提名（app/kb/golden_nominate.py）：知识管理员、知识专家看；只有知识专家能认可 ----
