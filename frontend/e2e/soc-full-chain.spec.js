@@ -409,9 +409,11 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           const chip = await meetBox.locator(".u-chip").allInnerTexts();
           throw new Error(`确认并刷新下游 不在页面上｜页面显示：${chip.join("、").slice(0, 120)}`);
         }
+        // 第 13 轮缺口 17：回收页预览（pv）没回来时按钮也灰着且不出“还有 N 项未点”提示，先等预览回来再判
+        const note = page.locator(".note-amber").filter({ hasText: /^还有 \d+ 项未点/ });
+        await expect(confirm.and(page.locator(":enabled")).or(note).first(), `${name} 回收预览没回来`).toBeVisible({ timeout: 20000 }).catch(() => {});
         if (await confirm.isDisabled()) {
-          const note = page.locator(".note-amber");
-          throw new Error(`确认并刷新下游 灰着｜${(await note.count()) ? (await note.first().innerText()).slice(0, 120) : "待点项未处理完"}`);
+          throw new Error(`确认并刷新下游 灰着｜${(await note.count()) ? (await note.first().innerText()).slice(0, 120) : "回收预览没回来（未点数未知）"}`);
         }
         await confirm.click();
         await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
