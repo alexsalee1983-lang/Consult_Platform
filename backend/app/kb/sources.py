@@ -889,6 +889,9 @@ def _law_versioned(d: Doc) -> bool:
 REFERENCE = "reference"           # ref_status：参考，不作现行依据
 CODELESS_KINDS = ("指南", "白皮书", "研究报告", "通知", "征求意见稿")
 _STD_TITLE = re.compile(r"^\s*(信息安全技术|网络安全技术|数据安全技术|信息技术|密码技术)[\s　]")
+_QUOTED = re.compile(r"《([^《》]+)》")
+_FORWARD = re.compile(r"印发|转发|发布|颁布|公布|下发")
+_RULE_DOC = re.compile(r"法律|法规|条例|办法|规定|细则|规则|标准|规范|决定|(?<!方)法(?=的通知|$)")
 _STD_HEAD = re.compile(r"(国家|行业|地方|团体)标准|(?<![A-Za-z])ICS\s*\d")
 
 
@@ -900,9 +903,17 @@ def codeless_kind(title: str) -> str:
     """可豁免文号的类别（指南、白皮书、研究报告、无号通知、征求意见稿）；法律、国标式命名的不算。"""
     from .prereview import is_law
 
-    if is_law(title) or _STD_TITLE.match(title or ""):
+    title = title or ""
+    if is_law(title) or _STD_TITLE.match(title):
         return ""
-    return next((k for k in CODELESS_KINDS if k in (title or "")), "")
+    inner = _QUOTED.findall(title)
+    if inner:                           # #2131：印发、转发《××》的按书名号内文件判断，全部可豁免才算
+        kinds = [codeless_kind(t) for t in inner]
+        return kinds[0] if all(kinds) else ""
+    kind = next((k for k in CODELESS_KINDS if k in title), "")
+    if kind == "通知" and _FORWARD.search(title) and _RULE_DOC.search(title):
+        return ""                       # #2131：无书名号的“关于印发××办法的通知”“关于发布××标准的通知”不算无号通知
+    return kind
 
 
 def _date_located(d: Doc, text: str) -> bool:
