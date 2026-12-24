@@ -21,6 +21,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+import os
 import re
 import secrets
 import unicodedata
@@ -718,7 +719,10 @@ ERROR_ACTION = "kb.source_fill_error"
 
 def _stalled_titles(db: Session, titles: list[str]) -> set[str]:
     """近 STALL_DAYS 天里被 _skip 记过 no_file / no_target 的名称（按审计里的 title_hash 比，不碰原文）。"""
-    since = utcnow() - timedelta(days=STALL_DAYS)
+    days = int(os.environ.get("KB_SOURCE_FILL_STALL_DAYS", STALL_DAYS))    # 设 0 即不排除，原件补齐后可立即重排
+    if days <= 0:
+        return set()
+    since = utcnow() - timedelta(days=days)
     hashes = {hashlib.sha256(t.encode()).hexdigest()[:16]: t for t in titles}
     out: set[str] = set()
     for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == "kb.source_fill", AuditLog.at >= since)):

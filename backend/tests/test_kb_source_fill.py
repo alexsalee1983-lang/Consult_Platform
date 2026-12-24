@@ -788,6 +788,17 @@ def test_stalled_title_not_requeued_after_no_file(tmp_path, monkeypatch):
         assert not r.queue and r.reasons.get("stalled") == 1 and _fill_jobs(db, title) == 0
 
 
+def test_stall_days_env_zero_requeues(tmp_path, monkeypatch):
+    _model(GOOD)
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    monkeypatch.setenv("KB_SOURCE_FILL_STALL_DAYS", "0")
+    with SessionLocal() as db:
+        d, f, failed, _ = source_fill.src_backlog(db, manifest, src).queue[0]
+        source_fill.run(db, source_fill.payload("cli", d, tmp_path / "gone" / "x.pdf", failed))
+        r = source_fill._queue(db, source_fill.src_backlog(db, manifest, src), "cli", None, True)
+        assert len(r.queue) == 1 and not r.reasons.get("stalled")
+
+
 def test_stall_alert_after_n_idle_batches(tmp_path, monkeypatch):
     _model(GOOD)
     manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
