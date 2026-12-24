@@ -100,6 +100,7 @@ from .kb import (  # noqa: F401
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
     kb_source_fill_stats,
+    kb_fill_guard_stats,
     kb_source_fill_backfill,
     kb_agent_review_rerun,
     kb_source_split,
@@ -406,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
     ksf.add_argument("--batches", type=int, default=20, help="连续几次空转算告警，默认 20")
     ksf.add_argument("--hours", type=int, default=24, help="解析出错统计近几小时，默认 24")
     ksf.set_defaults(func=kb_source_fill_stats)
+    kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
+    kfg.set_defaults(func=kb_fill_guard_stats)
     krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
                          "重跑初审自动发布、下线；先 --dry-run 出计数")
     krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
