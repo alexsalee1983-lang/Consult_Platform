@@ -117,7 +117,7 @@ def test_dsm_pack_boundary_and_virtual_client():
                 if g["id"] == "no-assessment-claim")
     pack = REPO / "products" / "packs" / "DSM"
     files = sorted(pack.glob("*.md"))
-    assert len(files) == 7
+    assert len(files) == 8   # 六期 C16 续（#2136）加 06
     for f in files:
         text = f.read_text(encoding="utf-8")
         hits = [t for t in gate["terms"] if t in text]
@@ -133,7 +133,7 @@ def test_iso_pack_boundary_and_virtual_client():
                 if g["id"] == "no-cert-promise")
     pack = REPO / "products" / "packs" / "ISO"
     files = sorted(pack.glob("*.md"))
-    assert len(files) == 7
+    assert len(files) == 8   # 六期 C16 续（#2136）加 06
     for f in files:
         text = f.read_text(encoding="utf-8")
         hits = [t for t in gate["terms"] if t in text]
@@ -162,3 +162,32 @@ def test_soc_ire_kickoff_plan_closing_outline_c16(km, code):
     assert text.count("预判问答") >= (3 if code == "SOC" else 2)
     for bad in ("人日", "标准档", "严格档", "回收与汇总"):
         assert bad not in text, bad
+
+
+_C16_BOUNDARY = {"ISO": "不代为申请认证", "NSG": "不出具等级保护测评", "DSM": "不出具数据安全评估意见"}
+
+
+@pytest.mark.parametrize("code", ["ISO", "NSG", "DSM"])
+def test_iso_nsg_dsm_onsite_interview_and_kickoff_outline_c16(km, code):
+    """六期 C16 续（#2136）：ISO / NSG / DSM 包按 v3.5 现场调研口径补 03（速记五标签、收尾、事实确认表），并补 06 启动、方案与结项材料大纲。"""
+    import yaml
+    t03 = km.get(f"/api/settings/template-packs/{code}/files/03").json()["text"]
+    for kw in ("待追问·转其他部门", "速记 → 要点 → 事实清单 → 事实确认表", "属实 / 有出入 / 补证据", "不出访谈纪要"):
+        assert kw in t03, kw
+    assert "整理访谈纪要" not in t03 and "| 客户意见 |" not in t03
+    files = km.get(f"/api/settings/template-packs/{code}").json()["files"]
+    f06 = next(f for f in files if f["key"] == "06")
+    assert f06["title"] == "启动、方案与结项材料大纲" and f06["level"] == "审"
+    r = km.get(f"/api/settings/template-packs/{code}/files/06")
+    assert r.status_code == 200, r.text
+    text = r.json()["text"]
+    assert code in text[:20]
+    for g in "ABCDEFG":
+        assert f"| {g} |" in text, g
+    for kw in ("启动会 PPT 大纲", "取舍决策卡", "方案评审 PPT 大纲", "差距确认会预判问答", _C16_BOUNDARY[code]):
+        assert kw in text, kw
+    assert text.count("预判问答") >= 3
+    terms = [t for g in yaml.safe_load((REPO / "products" / f"{code.lower()}.yaml").read_text(encoding="utf-8"))["gates"]
+             for t in g.get("terms", [])]
+    for bad in (*terms, "人日", "标准档", "严格档", "回收与汇总", "待评审", "交付顾问", "项目负责人"):
+        assert bad not in text and bad not in t03, bad

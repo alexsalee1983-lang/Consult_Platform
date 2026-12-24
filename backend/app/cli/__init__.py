@@ -18,6 +18,7 @@ create-project 立项（一期没有网页立项）：项目代号只用客户�
 自动建 D1～D8 交付件（未开始）。
 retention-report 列出已验收项目的保留期和到期状态（只有代号和日期，不含客户内容），供负责人跟踪到期删除。
 loadtest-accounts 只在开发、测试环境建压测账号（凭据写文件，见 loadtest/README.md）。
+e2e-seed 只在开发、测试环境按关口造“该关口已放行”的虚拟项目，供全链 e2e 分段开跑（A256，见 app/cli/e2e_seed.py）。
 deletion-scan 立即为已到期项目发起删除申请（worker 每小时自动做）；deletion-report 列出删除申请和删除记录。
 删除本身只能由业务负责人在网页上确认（规则见 app/project/deletion.py），命令行不提供直接删除。
 安全审计员由单独任命，只能用 grant-role / revoke-role 在服务器上授予或撤销，任何网页接口都做不到。
@@ -53,6 +54,7 @@ from .accounts import (  # noqa: F401
     loadtest_accounts,
     list_users,
 )
+from .e2e_seed import STAGES as E2E_STAGES, e2e_seed
 from .ops import (  # noqa: F401
     retention_report,
     deletion_scan,
@@ -498,6 +500,13 @@ def main(argv: list[str] | None = None) -> int:
     lt.add_argument("--out", default="", help="凭据文件（JSON，权限 600）；不打印到终端")
     lt.add_argument("--disable", action="store_true", help="停用全部压测账号并注销其会话")
     lt.set_defaults(func=loadtest_accounts)
+    es = sub.add_parser("e2e-seed", help="e2e 分段造数（只在开发、测试环境）：造出该关口已放行的虚拟项目，输出项目代号 JSON 一行")
+    es.add_argument("--product", default="SOC")
+    es.add_argument("--stage", choices=E2E_STAGES, required=True)
+    es.add_argument("--manager", default="", help="项目经理账号（默认 TEST_ACCOUNT_USERNAME，e2e 登录用的账号）")
+    es.add_argument("--lead", default=None, help="知识取舍拍板的业务负责人账号（默认 TEST_LEAD_USERNAME）")
+    es.add_argument("--writer", default="", help="d4 段 D3 / D4 起草人（项目经理以外的账号，写签分离）")
+    es.set_defaults(func=e2e_seed)
     ks = sub.add_parser("kb-split", help="分库：把知识区数据从主库搬到知识区数据库并核对行数")
     ks.add_argument("--drop-source", action="store_true", help="核对一致后删掉主库里的知识区表（删数据，先经负责人同意）")
     ks.set_defaults(func=kb_split)
