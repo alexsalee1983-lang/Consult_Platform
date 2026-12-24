@@ -143,3 +143,15 @@ def test_check_real_fabrication_still_pending(library):
         assert citations.pending(cs) == ["示范引用法 第九条"]
         cs = citations.check(db, "依据《示范引用法》第九条规定，处理不存在的数据时应当留存日志。")
         assert citations.pending(cs) == ["示范引用法 第九条"]
+
+
+@pytest.mark.parametrize("text", [
+    "依据《示范引用法》第九条规定处理不存在的数据时应留存日志。",          # 无逗号：否认词不紧挨条号
+    "依据《示范引用法》第九条，客户没有该条件时应当暂停处理。",            # “没有该条件”不是否认
+    "依据《示范引用法》第九条，无此条例约束的场景另行处理。",
+    "依据《示范引用法》第九条要求整改；《另一示范法》第九条不存在。",      # 否认 B 法第九条不牵连 A 法
+])
+def test_check_fabrication_not_hidden_by_loose_denial(library, text):
+    """B89 初审：否认语境只认紧挨条号的说法，“条件/条例”不算“没有该条”，否认按文件名+条号。"""
+    with SessionLocal() as db:
+        assert "示范引用法 第九条" in citations.pending(citations.check(db, text))
