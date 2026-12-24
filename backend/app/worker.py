@@ -9,6 +9,8 @@
   长任务占槽时入库、知识审核等日常任务照常执行；长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒由 jobs 判失败、释放槽位。
 - #2106 知识补全道：另起 JOB_FILL_WORKERS 个线程只领 JOB_FILL_KINDS（kb.source_fill），多份原件并行补全，不占日常道。
 - #2110 批量道：另起 JOB_BULK_WORKERS 个线程只领 JOB_BULK_KINDS（kb.evidence_fill 等批量回扫），几百条积压并发消化、不堵日常道。
+- #2142 卡住定位：收到 SIGUSR1 把所有线程调用栈打到日志（docker compose kill -s SIGUSR1 worker）；任务道一次执行超过
+  JOB_STUCK_DUMP_SECONDS 秒（默认 600，0 关闭）自动转储一次并记 WARNING（app/services/stuck_dump.py）。
 - 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
@@ -39,7 +41,7 @@ from .core.config import get_settings
 from .core.db import SessionLocal
 from .kb import agent_review, agent_sample, basis_downgrade, batches, candidate, control_link, deid_flow, evidence_fill, gap_manual, gap_pool, gap_return, ingest_run, intake, month_plan, reconfirm_agent, revision_monthly, search, source_fill, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, deletion, evidence, form_import, materials, my_tasks, plan_review, task_store, quality, retro, revise, rework, runs, selfeval, stages, survey_prep, survey_qedit  # noqa: F401  注册 project.parse、project.delete 等
-from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
+from .services import eval_gate, jobs, ops, runtime_config, stuck_dump  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
 RELEASE_SECONDS = 60      # 总成附录 F.3：多久看一次模型是否恢复、放出排队任务
@@ -58,6 +60,7 @@ ALIVE_FILE = Path(os.environ.get("WORKER_ALIVE_FILE", "/tmp/worker.alive"))  # n
 
 log = logging.getLogger("worker")
 _stop = False
+_watchdog = stuck_dump.Watchdog()   # #2142 B：一次执行超过 JOB_STUCK_DUMP_SECONDS 秒自动转储线程调用栈
 
 
 def worker_id() -> str:
@@ -102,7 +105,7 @@ def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], 
     """一条任务道的领取循环（#1927）：领到就执行，领不到就等 POLL_SECONDS 秒；stop() 为真时做完当前任务退出。"""
     while not stop():
         try:
-            with SessionLocal() as db:
+            with _watchdog.track(lane, wid), SessionLocal() as db:
                 status = jobs.run_once(db, wid, lane=lane)
         except Exception as e:  # noqa: BLE001  数据库暂时不可用等：记类型，稍后重试
             log.warning("%s 道领取或执行任务出错：%s", lane, type(e).__name__)
@@ -540,6 +543,8 @@ def main() -> None:
     log.info("worker %s 启动，任务种类：%s", wid, ", ".join(jobs.registered()))
     metrics.start_server(get_settings().metrics_port)
     hb_stop = start_heartbeat(r, wid)
+    stuck_dump.register_signal_dump()   # #2142 A：docker compose kill -s SIGUSR1 worker → 线程调用栈进日志
+    wd_stop = _watchdog.start()
     long_lane = start_long_lane(wid)
     fill_lanes = start_fill_lanes(wid)
     bulk_lanes = start_bulk_lanes(wid)
@@ -588,7 +593,7 @@ def main() -> None:
             _scan_recheck()
             _scan_auto_renew()
         try:
-            with SessionLocal() as db:
+            with _watchdog.track(jobs.LANE_SHORT, wid), SessionLocal() as db:
                 status = jobs.run_once(db, wid, lane=jobs.LANE_SHORT)
         except Exception as e:  # noqa: BLE001  数据库暂时不可用等：记类型，稍后重试
             log.warning("领取或执行任务出错：%s", type(e).__name__)
@@ -602,6 +607,7 @@ def main() -> None:
     for t in fill_lanes + bulk_lanes:
         t.join(LANE_STOP_WAIT)
     hb_stop.set()
+    wd_stop.set()
     if r is not None:
         try:
             r.delete(HEARTBEAT_PREFIX + wid)
