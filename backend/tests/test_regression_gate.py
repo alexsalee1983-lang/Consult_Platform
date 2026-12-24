@@ -371,3 +371,38 @@ def test_gate_resume_limit_records_clear_error(gate, monkeypatch, tmp_path):
     with SessionLocal() as db:
         out = eval_gate.run_gate(db, trigger="test", deadline=-1.0, resume=1)
     assert out["verdict"] == eval_gate.ERROR and "续跑" in out["note"] and "1/6" in out["note"]
+
+
+def test_manual_run_enqueues_once_and_records_trigger(gate, monkeypatch):
+    """#2141：判分代码改了指纹不变，运维按当前指纹手动重跑一次；已有没做完的不重复排，审计只记触发人与指纹。"""
+    import json
+
+    from app.models import AuditLog
+
+    with SessionLocal() as db:
+        assert eval_gate.scan(db) is None                     # 指纹没变，自动扫描不排
+        job, note = eval_gate.enqueue_manual(db, "cli")
+        assert job, note
+        again, note2 = eval_gate.enqueue_manual(db, "cli")
+        assert again is None and "没做完" in note2
+        row = db.scalars(select(AuditLog).where(AuditLog.action == eval_gate.JOB).order_by(AuditLog.id.desc())).first()
+        assert row is not None and row.actor == "cli"
+        detail = json.loads(row.detail) if isinstance(row.detail, str) else row.detail
+        assert set(detail) <= {"trigger", "fingerprint", "job", "ip"}
+        assert detail["trigger"] == "manual" and detail["fingerprint"] == eval_gate.fingerprint(db)[0][:12]
+    _work()
+    with SessionLocal() as db:
+        assert eval_gate._verdicts(db, 1)[0]["trigger"] == "manual"
+        monkeypatch.setattr(get_settings(), "regression_gate", False)
+        off, note3 = eval_gate.enqueue_manual(db, "cli")
+        assert off is None and "REGRESSION_GATE" in note3
+
+
+def test_cli_eval_gate_run(gate, capsys):
+    from app.cli import main
+
+    _work()
+    assert main(["eval-gate-run"]) == 0
+    assert "已排回归评测" in capsys.readouterr().out
+    assert main(["eval-gate-run"]) == 1
+    _work()

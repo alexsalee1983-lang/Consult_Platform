@@ -61,6 +61,16 @@ def eval_gate_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def eval_gate_run(args: argparse.Namespace) -> int:
+    from ..core.db import SessionLocal
+    from ..services import eval_gate
+
+    with SessionLocal() as db:
+        job, note = eval_gate.enqueue_manual(db, "cli")
+    print(note)
+    return 0 if job else 1
+
+
 def agent_eval(args: argparse.Namespace) -> int:
     from pathlib import Path
 

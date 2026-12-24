@@ -540,6 +540,18 @@ def enqueue_version(db: Session, version_id: int, actor: str) -> int:
     return jobs.enqueue(db, JOB, {"trigger": "runtime", "version": version_id}, created_by=actor, max_attempts=1)
 
 
+def enqueue_manual(db: Session, actor: str) -> tuple[int | None, str]:
+    """#2141 运维手动按当前指纹重跑一次（判分代码改了指纹不变时用）：已有没做完的不重复排；审计只记触发人与指纹。"""
+    if not enabled():
+        return None, "回归评测门未开（REGRESSION_GATE=false），不排"
+    if _busy(db):
+        return None, "已有没做完的回归评测，不重复排"
+    fp, _ = fingerprint(db)
+    job = jobs.enqueue(db, JOB, {"trigger": "manual"}, created_by=actor, max_attempts=1)
+    audit.record(db, actor=actor, action=JOB, result="allowed", trigger="manual", fingerprint=fp[:12], job=job)
+    return job, f"已排回归评测（任务 {job}，指纹 {fp[:12]}）"
+
+
 def scan(db: Session) -> int | None:
     """部署带来的变更（md、产品配置、模型目录文件）：指纹与上次判定不同就排一次评测（已有没做完的不重复排）。"""
     if not enabled() or _busy(db):
