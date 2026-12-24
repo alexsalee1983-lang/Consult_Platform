@@ -100,7 +100,7 @@ NAMES: dict[str, str] = {
     "f4.extraction_week": "经验萃取周汇总", "f4.revision_mining": "改稿挖掘",
     "gap.judgement": "差距判断", "gap.reasons": "差距原因",
     "guard.check": "机密级检查",
-    "job.dedup": "重复排队清理", "job.done": "后台任务完成", "job.enqueue": "后台任务排队", "job.failed": "后台任务失败", "job.retry": "后台任务重试",
+    "job.cancel": "取消后台任务", "job.dedup": "重复排队清理", "job.done": "后台任务完成", "job.enqueue": "后台任务排队", "job.failed": "后台任务失败", "job.retry": "后台任务重试",
     "job.model_recovered": "模型恢复放出排队任务", "job.outage_resolve": "处理排队超时任务",
     "kb.sync.ok": "资料仓同步恢复", "kb.sync.realign": "资料仓分叉自动对齐", "kb.sync.fail": "资料仓同步失败",
     "kb.snapshot.ok": "知识快照成功", "kb.snapshot.fail": "知识快照失败",

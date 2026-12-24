@@ -73,7 +73,9 @@ from .ops import (  # noqa: F401
     product_check,
     product_new,
     jobs_status,
+    jobs_cancel,
     jobs_dedup,
+    jobs_stuck,
     selfcheck,
     kb_split,
     kb_reembed,
@@ -214,6 +216,12 @@ def main(argv: list[str] | None = None) -> int:
     jd.add_argument("--key", default="version_id", help="payload 里标识对象的键")
     jd.add_argument("--dry-run", action="store_true", help="只打印计数，不改动")
     jd.set_defaults(func=jobs_dedup)
+    jc = sub.add_parser("jobs-cancel", help="#2142：取消单个排队中或执行中的任务（判失败并审计，只改任务状态）")
+    jc.add_argument("id", type=int, help="任务编号")
+    jc.set_defaults(func=jobs_cancel)
+    js = sub.add_parser("jobs-stuck", help="#2142：列出运行超过阈值的任务，有则退出码 1 供看门狗告警")
+    js.add_argument("--minutes", type=int, default=60, help="阈值分钟数（长任务、限时任务按各自时限放宽）")
+    js.set_defaults(func=jobs_stuck)
     sub.add_parser("catalog-check", help="校验服务产品、模块与行业包配置（products/、modules/、industries/）").set_defaults(func=catalog_check)
     pc = sub.add_parser("product-check", help="产品就绪自检：逐项列出还缺什么（不带代号查全部；必需项不过退出码 1）")
     pc.add_argument("code", nargs="?", default="")

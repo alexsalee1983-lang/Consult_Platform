@@ -18,6 +18,11 @@
   并写 job.failed 审计、计入 cp_jobs_total{status="failed"}（Prometheus 告警）；没用满的照旧重领。
 - #2110 去重：active_values() 给回扫查已排队、执行中的同对象任务；dedup_queued()（CLI jobs-dedup）每个对象只留一条排队中的，
   其余判失败（last_error=Cancelled）并写审计，只改任务状态。
+- #2142 限时：日常道、补全道、批量道所有种类同样在执行线程里跑，超过 JOB_SHORT_TIMEOUT_SECONDS 秒（默认 900，0 = 关；
+  JOB_TIMEOUT_OVERRIDES 按“种类=秒”单独设，0 = 该种类不限）即判失败（JobTimeout，不重试）、释放槽位并写 job.failed 审计；
+  限时种类领取时租期设为时限 + LONG_LEASE_MARGIN，不会先被 reap 或被别的 worker 重领；
+  cancel()（CLI jobs-cancel）把排队中、执行中的单个任务判失败（Cancelled）并写 job.cancel 审计，只改任务状态，
+  卡住的处理器事后跑完也不改回；stuck()（CLI jobs-stuck）列出 running 超过阈值的任务供看门狗告警。
 - payload 只放编号、对象键等引用（最多 4KB），不放客户原文；last_error 只记错误类型和 JobError 的说明，不记异常原文。
 """
 from __future__ import annotations
@@ -56,6 +61,7 @@ LANE_LONG, LANE_SHORT, LANE_BULK = "long", "short", "bulk"   # #1927 任务道�
 LANE_FILL = "fill"                                # #2106 知识补全道：JOB_FILL_KINDS 由 JOB_FILL_WORKERS 个线程并行领取
 LEASE_EXPIRED = "LeaseExpired: 租期已过仍未完成且已用满重试次数，不再重领"
 CANCELLED = "Cancelled: 重复排队，已取消"
+CANCELLED_BY_ADMIN = "Cancelled: 管理员取消"
 LONG_LEASE_MARGIN = 300                           # 长任务租期比时限多出的秒数（时限到了由本 worker 自己判失败）
 TIMEOUT_GRACE = 10                                # 超时后等处理器线程收尾的秒数
 MODEL_KINDS: set[str] = set()                    # 用模型的任务种类（Agent 起草与重写、notes.anchor / points、import.match、提示栏、问答）
@@ -180,6 +186,26 @@ def long_timeout() -> int:
     return max(int(get_settings().job_long_timeout_seconds), 1)
 
 
+def short_timeout() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_short_timeout_seconds), 0)
+
+
+def job_timeout(kind: str) -> int:
+    """#2142：该种类的执行时限（秒，0 = 不限）。长任务道按 JOB_LONG_TIMEOUT_SECONDS；JOB_TIMEOUT_OVERRIDES（种类=秒）单独设的优先；
+    其余（日常道、补全道、批量道所有种类）按 JOB_SHORT_TIMEOUT_SECONDS（默认 900）。"""
+    from ..core.config import get_settings
+
+    if kind in long_kinds():
+        return long_timeout()
+    for item in get_settings().job_timeout_overrides.split(","):
+        k, _, v = item.partition("=")
+        if k.strip() == kind and v.strip().isdigit():
+            return int(v.strip())
+    return short_timeout()
+
+
 def bulk_kinds() -> set[str]:
     """走批量道的种类（配置 JOB_BULK_KINDS）；JOB_BULK_WORKERS 为 0 时不分批量道，返回空集。"""
     from ..core.config import get_settings
@@ -253,6 +279,30 @@ def dedup_queued(db: Session, kind: str, key: str, *, actor: str, dry_run: bool 
     return {"kept": kept, "cancelled": cancelled}
 
 
+def cancel(db: Session, job_id: int, *, actor: str) -> Job | None:
+    """#2142：把排队中或执行中的单个任务判失败（Cancelled）并写审计；只改 jobs 表状态。已结束或不存在返回 None。"""
+    job = db.get(Job, job_id)
+    if job is None or job.status not in (QUEUED, RUNNING):
+        return None
+    was = job.status
+    _finish(db, job, FAILED, CANCELLED_BY_ADMIN)
+    audit.record(db, actor=actor, action="job.cancel", result="allowed", project_code=job.project_code,
+                 job_id=job.id, kind=job.kind, was=was, attempts=job.attempts)
+    return job
+
+
+def stuck(db: Session, minutes: int) -> list[Job]:
+    """#2142：running 超过阈值的任务（看门狗告警用）。阈值取 minutes 与该种类自身时限中较大的，长任务正常跑不误报。"""
+    now = utcnow()
+    out = []
+    for job in db.scalars(select(Job).where(Job.status == RUNNING).order_by(Job.id)):
+        own = job_timeout(job.kind)
+        limit = max(minutes * 60, own + TIMEOUT_GRACE) if own else minutes * 60
+        if job.started_at is not None and (now - aware(job.started_at)).total_seconds() > limit:
+            out.append(job)
+    return out
+
+
 def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
           kinds: Sequence[str] | None = None, lane: str | None = None) -> Job | None:
     """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类；
@@ -272,7 +322,6 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
             if not longs:
                 return None
             q = q.where(Job.kind.in_(longs))
-            lease_seconds = max(lease_seconds, long_timeout() + LONG_LEASE_MARGIN)
         elif lane == LANE_FILL:
             fills = sorted(fill_kinds())
             if not fills:
@@ -293,6 +342,8 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
         if job is None:
             db.rollback()
             return None
+        if limit := job_timeout(job.kind):         # 限时种类租期覆盖时限（#1927 长任务、#2142 其余），到时由本 worker 判失败
+            lease_seconds = max(lease_seconds, limit + LONG_LEASE_MARGIN)
         job.status = RUNNING
         job.attempts += 1
         job.worker = worker_id[:64]
@@ -446,25 +497,34 @@ def run(db: Session, job: Job) -> str:
     return status
 
 
+def _cancelled(db: Session, job: Job) -> bool:
+    """#2142：任务执行期间被 cancel() 判了失败（别的会话改的），重读后返回 True，调用方不再改写状态。"""
+    db.refresh(job)
+    return job.status == FAILED and (job.last_error or "").startswith("Cancelled")
+
+
 def _run(db: Session, job: Job) -> str:
     fn = _handlers.get(job.kind)
     ctx = JobContext(job_id=job.id, kind=job.kind, attempt=job.attempts, project_code=job.project_code,
                      created_by=job.created_by)
     model = job.kind in MODEL_KINDS
+    limit = job_timeout(job.kind)
     if model and _model_down(None):
         return _outage(db, job)
     try:
         if fn is None:
             raise JobError(f"没有处理器：{job.kind}", retry=False)
         payload = json.loads(job.payload or "{}")
-        if job.kind in long_kinds():
-            _call_with_timeout(fn, payload, ctx, long_timeout())
+        if limit:
+            _call_with_timeout(fn, payload, ctx, limit)
         else:
             fn(payload, ctx)
     except Exception as e:  # noqa: BLE001
         db.rollback()
+        if _cancelled(db, job):                  # #2142：执行中被取消，不改回
+            return FAILED
         if isinstance(e, JobTimeout):            # 超时即失败，不重试、不续租
-            e = JobError(f"超过 {long_timeout()} 秒未完成，已结束", retry=False)
+            e = JobError(f"超过 {limit} 秒未完成，已结束", retry=False)
             error = f"JobTimeout: {e}"
         elif model and _model_down(e):
             return _outage(db, job)
@@ -481,6 +541,8 @@ def _run(db: Session, job: Job) -> str:
         _finish(db, job, FAILED, error)
         audit.record(db, actor="worker", action="job.failed", result="error", project_code=job.project_code,
                      job_id=job.id, kind=job.kind, attempts=job.attempts, error=error[:200])
+        return FAILED
+    if _cancelled(db, job):
         return FAILED
     _finish(db, job, DONE)
     audit.record(db, actor="worker", action="job.done", result="allowed", project_code=job.project_code,
