@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import uuid
 import shutil
 import subprocess
 from pathlib import Path
@@ -190,3 +191,44 @@ def test_return_batch_fail_alerts_after_three_then_pauses(tmp_path):
 def test_kb_sync_record_batch_id():
     assert cli_main(["kb-sync-record", "--state", "fail", "--stage", "import", "--batch", "20261220-301e537e-p10"]) == 0
     assert cli_main(["kb-sync-record", "--state", "fail", "--stage", "import", "--batch", "../x y"]) == 1
+
+
+def test_return_batch_paused_opens_alarm_card_and_success_resolves():
+    """#2099：回传批次连败暂停时推入库报警卡（写批次号与原因），该批之后导入成功自动关卡；同一批重复告警不重复开卡。"""
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import KbAlarm
+
+    b = f"20261224-{uuid.uuid4().hex[:8]}-p1"
+    with SessionLocal() as db:                       # 别的用例留下的卡先关掉
+        for a in db.scalars(select(KbAlarm).where(KbAlarm.kind == "return_stuck", KbAlarm.status == "open")):
+            a.status = "resolved"
+        db.commit()
+    for _ in range(2):
+        assert cli_main(["kb-sync-record", "--state", "fail", "--stage", "import", "--batch", b]) == 0
+    with SessionLocal() as db:
+        cards = [a for a in db.scalars(select(KbAlarm).where(KbAlarm.kind == "return_stuck", KbAlarm.status == "open"))
+                 if b in (a.batches or [])]
+        assert len(cards) == 1 and "暂停" in cards[0].counts["reason"]
+    assert cli_main(["kb-sync-record", "--state", "ok", "--stage", "import", "--batch", b]) == 0
+    with SessionLocal() as db:
+        assert db.get(KbAlarm, cards[0].id).status == "resolved"
+
+
+@needs_git
+def test_return_batch_success_after_failures_records_ok(tmp_path):
+    """#2099：同一批失败过、之后导入成功 → 记 kb-sync-record ok（阶段 import）关报警卡；从没失败过的不记。"""
+    repo = tmp_path / "repo"
+    (repo / "sources" / "returns" / "b1").mkdir(parents=True)
+    (repo / "sources" / "returns" / "b1" / "manifest.json").write_text("{}\n", encoding="utf-8")
+    (repo / "sources" / "returns" / "b2").mkdir(parents=True)
+    (repo / "sources" / "returns" / "b2" / "manifest.json").write_text("{}\n", encoding="utf-8")
+    flag = tmp_path / "fail_once"
+    flag.write_text("x", encoding="utf-8")
+    state = (tmp_path / "done").as_posix()
+    body = (f'cli() {{ case "$2" in */b1) [ -f "{flag.as_posix()}" ] && rm "{flag.as_posix()}" && return 1;; esac; return 0; }}\n'
+            f'kb_returns_import "{repo.as_posix()}" "{state}" /srv/k op')
+    assert _run(tmp_path, body).returncode == 0
+    assert _run(tmp_path, body).returncode == 0
+    assert _rec(tmp_path) == ["--state ok --stage import --batch b1"]

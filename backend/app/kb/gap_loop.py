@@ -63,7 +63,10 @@ RECOMMEND_EVERY_DAYS = 7        # 同一缺口一周最多推荐一次
 INTAKE_ALARMS = {"zero_intake": "入库数为 0", "low_body": "正文率低于门槛"}
 # issue 1976：自动发布暂停 / 恢复卡借用同一张表（规则在 app/kb/autopublish.py watch_pause），正常入库不关它们
 ALARM_KINDS = {**INTAKE_ALARMS, "pause_platform": "自动发布暂停（平台核验）", "pause_agent": "自动发布暂停（知识审核 Agent）",
-               "resume_platform": "自动发布已恢复（平台核验）", "resume_agent": "自动发布已恢复（知识审核 Agent）"}
+               "resume_platform": "自动发布已恢复（平台核验）", "resume_agent": "自动发布已恢复（知识审核 Agent）",
+               "return_stuck": "回传批次连续失败，已暂停重试"}   # #2099：scripts/kb_repo_sync.sh kb_returns_import
+RETURN_STUCK_REASON = ("同一回传批次连续导入失败，已暂停重试（不再每 15 分钟整批重跑）；"
+                       "查后端日志修好原因后，采集机重传或删部署机 .kb_acquire_sync.done.fail 里这一行即重新导入")
 _STD_CODE = re.compile(r"^(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d", re.I)
 _SAMPLE_TYPES = ("TPL", "GLD", "CAS", "ENF", "BMK")
 EVALSET = "evalset:"   # 没有评测集的格的缺口键前缀（B53）；靠内容线补评测集，不交采集机
@@ -542,6 +545,33 @@ def check_intake(db: Session, batch: Path, report: acq.ReturnReport, stored: int
     db.commit()
     audit.record(db, actor=actor, action="kb.gap.alarm", result="allowed", kind=kind, alarm_id=a.id,
                  **{k: v for k, v in counts.items()})
+    return a
+
+
+def return_stuck(db: Session, batch: str, *, ok: bool, actor: str = "platform") -> KbAlarm | None:
+    """#2099：回传批次连败暂停 → 推“回传批次连续失败”报警卡（批次号进 batches，同批不重复计）；
+    该批之后导入成功 → 从卡上去掉，卡上没有批次了就关卡。只记批次号，不记文件名和内容。"""
+    now = utcnow()
+    a = db.scalar(select(KbAlarm).where(KbAlarm.status == "open", KbAlarm.kind == "return_stuck"))
+    if ok:
+        if a is None or batch not in (a.batches or []):
+            return None
+        a.batches = [b for b in a.batches if b != batch]
+        if not a.batches:
+            a.status, a.resolved_by, a.resolved_at = "resolved", actor, now
+        a.updated_at = now
+    elif a is None:
+        a = KbAlarm(kind="return_stuck", status="open", count=1, batches=[batch], counts={"reason": RETURN_STUCK_REASON},
+                    created_at=now, updated_at=now)
+        db.add(a)
+    elif batch not in (a.batches or []):
+        a.count = (a.count or 0) + 1
+        a.batches, a.updated_at = [*(a.batches or []), batch][-20:], now
+    else:
+        return a
+    db.commit()
+    audit.record(db, actor=actor, action="kb.gap.alarm_resolve" if ok and a.status == "resolved" else "kb.gap.alarm",
+                 result="allowed", kind="return_stuck", alarm_id=a.id, batch=batch)
     return a
 
 

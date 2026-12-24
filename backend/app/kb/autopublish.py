@@ -48,6 +48,7 @@ from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
 from ..models import KbAlarm, KbItem, KbReview, KbVersion, User
 from . import candidate, importer, parse, sources
+from .meta import MetaError
 from . import review as rv
 
 PLATFORM = "platform"
@@ -252,8 +253,13 @@ def watch_pause(db: Session, kind: str, actor: str = PLATFORM) -> str:
 
 
 def _target(db: Session, user: User, e) -> tuple[KbVersion | None, str]:
-    """导入一条，返回 (要处理的版本, 说明)；版本为 None 时说明是跳过原因或 unchanged。"""
-    r = importer.import_entry(db, user, e)
+    """导入一条，返回 (要处理的版本, 说明)；版本为 None 时说明是跳过原因或 unchanged。
+    #2099：单条 ReviewError / MetaError 只回滚这一条、记跳过原因，同份同批其余照常入库，不整批失败。"""
+    try:
+        r = importer.import_entry(db, user, e)
+    except (rv.ReviewError, MetaError) as err:
+        db.rollback()
+        return None, f"{e.key}：{err}"
     if r.action in ("created", "revised"):
         return db.get(KbVersion, r.version_id), ""
     if r.action == "unchanged":

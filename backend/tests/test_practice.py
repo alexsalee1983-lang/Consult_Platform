@@ -20,9 +20,10 @@ def _uid(name: str) -> int:
 
 
 def _preset_open(c, code: str) -> int:
-    """三张待确认卡 + 两张 D4 客户批注。调研样例在题库已导入时还会多出低置信确认（取决于同片其他测试是否导入了题库），不计。"""
-    kinds = {k for k, _, _ in practice._CARDS} | {confirmations.FEEDBACK_KIND}
-    return sum(x["kind"] in kinds and not x["title"].startswith("调研证据不足")   # 调研低置信卡同为“证据不足”，按标题排除
+    """三张预置待确认卡 + 两张 D4 客户批注。按预置卡（kind, title）精确计数：样例导入时 Agent 视同片其他测试导入的题库/知识
+    还可能多发低置信、来源冲突等卡（pg 分片偶发 6==5），不计。"""
+    preset = {(k, t) for k, t, _ in practice._CARDS}
+    return sum((x["kind"], x["title"]) in preset or x["kind"] == confirmations.FEEDBACK_KIND
                for x in c.get(f"/api/projects/{code}/confirmations?status=open").json())
 
 

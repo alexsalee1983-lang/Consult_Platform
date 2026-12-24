@@ -190,7 +190,8 @@ export function AlarmPanel({ want = 0 }) {   // #1907 AC-kact-06：want = 我的
                 )}</span>
             ) : (
               <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
-                <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
+                <span className="sub mono"> {(a.batches || []).join(" · ")}</span>
+                {a.counts?.reason && <span className="sub"> · {a.counts.reason}</span>}</span>
             )}
             <button type="button" className="u-btn" onClick={() => resolve(a.id)}>已处理</button>
           </li>
