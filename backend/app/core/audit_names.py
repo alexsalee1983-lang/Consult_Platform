@@ -176,7 +176,7 @@ NAMES: dict[str, str] = {
     "plan.client_task": "新增客户侧事项", "plan.client_task_delete": "删除客户侧事项",
     "template.client.format": "设置对外格式",
     "template.candidate_propose": "提出模板升版候选", "template.candidate_accept": "采纳模板升版候选",
-    "template.candidate_reject": "不采纳模板升版候选",
+    "template.candidate_reject": "不采纳模板升版候选", "template.baseline_review": "产品基线差异审阅",
     "policy_pack.comment_decide": "制度包批注决定", "policy_pack.comments_import": "导入制度包批注",
     "policy_pack.mark": "制度包标注", "policy_pack.remove": "移除制度", "policy_pack.rename": "重命名制度",
     "policy_pack.revise": "修订制度",

@@ -813,6 +813,8 @@ MATRIX = [
     (("POST", "/api/kb/health/trial/1", {"decision": "accept", "reason": "按建议"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
     (("GET", "/api/kb/backfill", None),                 (403, 403, 403, 403, 403)),   # 六期 B85：知识管理员、知识专家
+    (("GET", "/api/kb/baseline-review", None),          (403, 403, 403, 403, 403)),   # 六期 C8：知识管理员、知识专家
+    (("POST", "/api/kb/baseline-review/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/health/revision-monthly", None),  (200, 200, 403, 403, 403)),   # 六期 B51 / A170：业务角色只读
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员

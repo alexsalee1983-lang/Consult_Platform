@@ -81,6 +81,19 @@ export const CARD_KINDS = {
       </div>
     ),
   },
+  // 六期 C8（#2157，总成 6.0 第 3 条）：产品基线差异审阅——基线候选生成，给产品专家；左现行基线、右候选；进后补清单，不阻塞发布
+  baseline: {
+    title: "产品基线差异审阅", who: "knowledge_expert", yes: "认可", no: "退回",
+    text: { label: "理由（退回必填）" },
+    load: (ref) => api.kbBaselineReview().then((d) => (d.cards || []).filter(sameRef(ref))),
+    decide: (c, decision, reason) => api.kbDecideBaselineReview(c.ref_id, decision === "accept" ? "accept" : "return", reason),
+    body: (c) => (
+      <div className="col g6">
+        <span className="sub">{c.trigger}{(c.basis || []).length ? ` · 依据 ${c.basis.join("、")}` : ""} · 后补清单，不阻塞发布；批不批由业务负责人定</span>
+        <DiffView lines={c.diff || []} oldLabel="现行基线" newLabel="候选" />
+      </div>
+    ),
+  },
   // #1586 总成 6.10、A12：版式认可（公司模板版式变更或签级模板，知识管理员审过后），差异视图左生效版右本版、逐部位标差异
   layout: {
     title: "版式认可", who: "knowledge_expert", yes: "认可版式",

@@ -6,6 +6,7 @@
 - 按专业派卡：沿用专家工作台按专长派单（expert_ux.assignee_map）；没派到人的，在不是作者的知识专家里
   按本周已排分钟最少的派；每位专家每周可用工时上限 tasks_expert_week_minutes（负责人 12-06 定 16 小时），
   装不下的标“下周起”排队，不挂起其他工作。
+- 六期 C8（#2157）：产品基线差异审阅卡（baseline_review）也进本清单，派给擅长该产品的知识专家，不阻塞发布。
 - 认可（内容审核通过）或提名已处理后，条目不再是待审 / 待认可，自然从清单消失；清单清空即后补完成。
 """
 from __future__ import annotations
@@ -19,13 +20,14 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..models import KbVersion
 from ..project import my_tasks as mt
-from . import expert_ux as ux
+from . import baseline_review, expert_ux as ux
 from . import golden_nominate
 from . import review as rv
 
-KINDS = {"practice": "公司做法", "golden": "黄金样例", "benchmark": "基准数据"}
+KINDS = {"practice": "公司做法", "golden": "黄金样例", "benchmark": "基准数据", "baseline": "产品基线差异审阅"}
 # 每张卡预计分钟，与“我的任务”同一口径（MINUTES）
-CARD_MINUTES = {"practice": mt.MINUTES["practice"], "benchmark": mt.MINUTES["benchmark"], "golden": mt.MINUTES["golden_nominate"]}
+CARD_MINUTES = {"practice": mt.MINUTES["practice"], "benchmark": mt.MINUTES["benchmark"], "golden": mt.MINUTES["golden_nominate"],
+                "baseline": mt.MINUTES["template_approval"]}
 OVERFLOW = "下周起"
 
 
@@ -64,6 +66,11 @@ def entries(db: Session) -> list[dict[str, Any]]:
                      "assignee": "", "authors": [], "minutes": CARD_MINUTES["golden"],
                      "since": _ts(c.get("created_at")),
                      "link": golden_nominate.LINK.format(ref=c["ref_id"])})
+    for c in baseline_review.cards(db):
+        rows.append({"key": f"b{c['ref_id']}", "kind": "baseline", "kind_name": KINDS["baseline"], "ref_id": c["ref_id"],
+                     "doc_id": "", "title": c["title"], "product": c["product"],
+                     "assignee": (c["experts"] or [""])[0], "authors": [], "minutes": CARD_MINUTES["baseline"],
+                     "since": _ts(c.get("created_at")), "link": c["link"]})
     rows.sort(key=lambda r: (r["since"], r["key"]))
     return rows
 
