@@ -15,7 +15,11 @@
 //   段1 立项→关口 0；段2 启动会→关口 ①（含 D1）；段3 现场调研→回收完成关口；段4 中期汇报（D3/D4）→签署导出→收尾→处置完成。
 //   不从段1 起跑时必须给 E2E_SOC_CODE：一个已走到前一关口的虚拟项目（上一轮全链或分段跑留下的），第二位业务负责人已是项目经理。
 //   例：E2E_SEG=4 E2E_SOC_CODE=BANK-XXXXXX npx playwright test e2e/soc-full-chain.spec.js --workers=1
+//   或用 e2e-seed 现造（issue 2138，A256）：设 E2E_SEED_CMD 为后端造数命令前缀，不给 E2E_SOC_CODE 时按起跑段造到前一关口
+//   （段2→gate0，段3→gate1，段4→collect），取输出 JSON 的 project 当代号，再把第二位业务负责人加为项目经理。
+//   例：E2E_SEG=4 E2E_SEED_CMD="docker compose exec -T backend python -m app.cli e2e-seed" npx playwright test e2e/soc-full-chain.spec.js --workers=1
 // 前置：调研题库须已导入（后端容器里 survey-import knowledge/question_bank/*.yaml），没导入时段1 后／起跑前直接报错，不记缺口。
+import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +32,7 @@ const seedEnv = (k) => ({ [`TEST_ACCOUNT_${k}_USERNAME`]: env[`TEST_${k}_USERNAM
   [`TEST_ACCOUNT_${k}_TOTP_SECRET`]: env[`TEST_${k}_TOTP_SECRET`] });
 const LEAD = account("LEAD") || account("LEAD", seedEnv("LEAD"));
 const LEAD2 = account("LEAD2") || account("LEAD2", seedEnv("LEAD2"));
-const CODE = env.E2E_SOC_CODE || `BANK-${Date.now().toString(36).slice(-6).toUpperCase()}`;   // 项目代号须合 ^[A-Z]{2,8}-[A-Z0-9]{1,6}$（configs.py），只能一个连字符
+let CODE = env.E2E_SOC_CODE || `BANK-${Date.now().toString(36).slice(-6).toUpperCase()}`;   // 项目代号须合 ^[A-Z]{2,8}-[A-Z0-9]{1,6}$（configs.py），只能一个连字符
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "soc-full-chain.json");
 const TODAY = new Date().toISOString().slice(0, 10);
 const SEG = new Set((env.E2E_SEG || "1,2,3,4").split(",").map((x) => x.trim()).filter(Boolean));
@@ -39,7 +43,18 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
   test.skip(!LEAD, "未配置业务负责人账号（TEST_ACCOUNT_LEAD_* 或 TEST_LEAD_*），跳过");
   if (!LEAD2) throw new Error("未配置第二位业务负责人账号（TEST_ACCOUNT_LEAD2_* 或 TEST_LEAD2_*），处置终确认无法执行");
   if ([...SEG].some((x) => !["1", "2", "3", "4"].includes(x))) throw new Error(`E2E_SEG 只能是 1～4 的逗号列表：${env.E2E_SEG}`);
-  if (!SEG.has("1") && !env.E2E_SOC_CODE) throw new Error("不从段1 起跑时须设 E2E_SOC_CODE（已走到前一关口的虚拟项目代号）");
+  if (!SEG.has("1") && !env.E2E_SOC_CODE && !env.E2E_SEED_CMD) throw new Error("不从段1 起跑时须设 E2E_SOC_CODE（已走到前一关口的虚拟项目代号）或 E2E_SEED_CMD（e2e-seed 现造）");
+  const seeded = !SEG.has("1") && !env.E2E_SOC_CODE;
+  if (seeded) {   // 造数失败是环境前置，直接报错不记缺口
+    const stage = { 2: "gate0", 3: "gate1", 4: "collect" }[Math.min(...[...SEG].map(Number))];
+    let out;
+    try {
+      out = execSync(`${env.E2E_SEED_CMD} --product SOC --stage ${stage} --manager ${LEAD.user} --lead ${LEAD.user}`, { encoding: "utf8", timeout: 10 * 60 * 1000 });
+    } catch (e) { out = String(e.stdout || ""); if (!out.trim()) throw new Error(`e2e-seed ${stage} 执行失败：${String(e.stderr || e).slice(0, 300)}`, { cause: e }); }
+    const res = JSON.parse(out.trim().split(/\r?\n/).pop());
+    if (!res.ok) throw new Error(`e2e-seed ${stage} 停在 ${res.step}：${res.reason}`);
+    CODE = res.project;
+  }
   test.setTimeout(45 * 60 * 1000);
   const rows = [], gaps = [];
   const page = await browser.newPage();
@@ -118,9 +133,24 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     expect(r.ok(), `调研题目接口 ${r.status()}（项目 ${CODE} 不存在或不是成员？）`).toBe(true);
     expect((await r.json()).length, "调研题库为空：先在后端容器跑 survey-import knowledge/question_bank/*.yaml").toBeGreaterThan(0);
   };
-
+  // 段1 立项后、或 e2e-seed 现造后：第二位业务负责人加为项目经理（e2e-seed 只登记项目经理一人）
+  const addLead2 = () => act("团队：把第二位业务负责人加为项目经理", async () => {
+    await open(P("settings", "?tab=team"));
+    const box = page.getByRole("region", { name: "项目成员" });
+    const listed = box.locator("ul.lst").first().getByText(LEAD2.user, { exact: true });
+    if (await listed.count()) return;
+    await box.getByLabel(/筛选同事/).fill(LEAD2.user);
+    const pick = box.getByRole("list", { name: "可添加的同事" }).getByRole("listitem").filter({ hasText: LEAD2.user }).getByRole("checkbox");
+    await expect(pick, `可添加的同事里没有 ${LEAD2.user}`).toHaveCount(1, { timeout: 10000 });
+    await pick.check();
+    await box.getByLabel("新成员的项目身份").selectOption("manager");
+    await click(box.getByRole("button", { name: "添加选中的 1 人为项目经理", exact: true }), "添加为项目经理");
+    await noAlert("添加项目经理");
+    await expect(listed, "添加后成员列表里没有第二位业务负责人").toBeVisible({ timeout: 10000 });
+  });
   try {
     if (!SEG.has("1")) await surveyBank();
+    if (seeded) await addLead2();
     // ── n0 立项 ──
     await seg("1", "立项：新建项目（SOC · 标准保护 · 银行/金融）", async () => {
       await open("/projects?new=1");
@@ -209,20 +239,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
           await expect(page, `${old} 没跳到 ${to}`).toHaveURL(new RegExp(`/project/${CODE}/${to.replace("?", "[?]")}`), { timeout: 10000 });
         }
       });
-      await act("团队：把第二位业务负责人加为项目经理", async () => {
-        await open(P("settings", "?tab=team"));
-        const box = page.getByRole("region", { name: "项目成员" });
-        const listed = box.locator("ul.lst").first().getByText(LEAD2.user, { exact: true });
-        if (await listed.count()) return;
-        await box.getByLabel(/筛选同事/).fill(LEAD2.user);
-        const pick = box.getByRole("list", { name: "可添加的同事" }).getByRole("listitem").filter({ hasText: LEAD2.user }).getByRole("checkbox");
-        await expect(pick, `可添加的同事里没有 ${LEAD2.user}`).toHaveCount(1, { timeout: 10000 });
-        await pick.check();
-        await box.getByLabel("新成员的项目身份").selectOption("manager");
-        await click(box.getByRole("button", { name: "添加选中的 1 人为项目经理", exact: true }), "添加为项目经理");
-        await noAlert("添加项目经理");
-        await expect(listed, "添加后成员列表里没有第二位业务负责人").toBeVisible({ timeout: 10000 });
-      });
+      await addLead2();
       await open(P("p0-facts", "?view=kb"));
     });
 
