@@ -1051,7 +1051,8 @@ def guard_recheck(db: Session, operator: str, apply: bool = False) -> dict:
                     out["hits"][k] = out["hits"].get(k, 0) + int(n)
             if not apply or not (new or not hits):
                 continue
-            r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == ROLE))
+            r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == ROLE)
+                          .order_by(KbReview.id.desc()).limit(1))          # 与 _confidential_ids 一致取最后一条
             sf = dict((r.findings or {}).get("source_fill") or {})
             if hits:
                 sf["guard"] = hits
