@@ -73,3 +73,13 @@ test("自动发布暂停卡：显示抽检计数、样本编号与结论、Agent
   expect(c.textContent).toContain("自动发布已恢复（知识审核 Agent）");
   expect(c.textContent).not.toContain("连续 1 批");
 });
+
+test("#2099 回传批次连续失败卡：显示批次号与原因", async () => {
+  stub.kbAlarms = vi.fn(async () => [
+    { id: 9, kind: "return_stuck", label: "回传批次连续失败，已暂停重试", count: 1, batches: ["20261220-301e537e-p10"],
+      counts: { reason: "同一回传批次连续导入失败，已暂停重试" } },
+  ]);
+  const c = await render(<AlarmPanel />);
+  expect(c.textContent).toContain("20261220-301e537e-p10");
+  expect(c.textContent).toContain("同一回传批次连续导入失败，已暂停重试");
+});

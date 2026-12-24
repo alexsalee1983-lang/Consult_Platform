@@ -109,7 +109,7 @@ kb_repo_publish() {
 # #2100：回传批次逐个导入。kb_returns_import <资料仓> <已完成记录> <容器内资料仓根> <入库发起人>
 #   调用方须定义 cli（转给 python -m app.cli）和 kb_sync_record。成功记进已完成记录；失败记进 <已完成记录>.fail
 #   （一行：批次 清单哈希 连续失败次数），连续失败满 KB_SYNC_FAIL_MAX（默认 3）次记 kb.sync.fail（阶段 import）告警一次，
-#   之后暂停重试这一批，不再每轮整批重跑；采集机重传（manifest.json 变了）或删掉 .fail 里这一行就重新导入。
+#   并推“回传批次连续失败”报警卡（#2099），之后暂停重试这一批，不再每轮整批重跑；采集机重传（manifest.json 变了）或删掉 .fail 里这一行就重新导入。
 kb_returns_import() {
   local repo="$1" state="$2" croot="$3" as="$4" max="${KB_SYNC_FAIL_MAX:-3}" fails="$2.fail" m id sum n
   touch "$state" "$fails"
@@ -126,6 +126,7 @@ kb_returns_import() {
     fi
     if cli kb-acquire-import "$croot/sources/returns/$id" --auto-manifest --as "$as"; then
       echo "$id" >> "$state"
+      [ "$n" -eq 0 ] || kb_sync_record --state ok --stage import --batch "$id" || true   # #2099：失败过的成功了关报警卡
       n=0
       echo "回传批次 $id 已导入"
     else

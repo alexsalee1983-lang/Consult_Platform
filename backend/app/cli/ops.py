@@ -157,6 +157,9 @@ def kb_sync_record(args: argparse.Namespace) -> int:
               if getattr(args, k)}
     with SessionLocal() as db:
         audit.record(db, actor="platform", action=action, result=result, **detail)
+        if args.stage == "import" and args.batch and args.state in ("fail", "ok"):   # #2099：连败暂停推报警卡，成功关卡
+            from ..kb import gap_loop
+            gap_loop.return_stuck(db, args.batch, ok=args.state == "ok")
     print(f"已记录 {action}")
     return 0
 
