@@ -53,11 +53,12 @@
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call, knowledge, runtime, tools
@@ -212,6 +213,35 @@ def latest_done_review(db: Session, d: Deliverable) -> QualityReview | None:
                      .order_by(QualityReview.id.desc()).limit(1))
 
 
+def jobs_ahead(db: Session, review_id: int) -> int:
+    """评审任务前面还有几个日常道后台任务没跑完（日常道单线先来先跑，#1927）；找不到任务记 0。"""
+    from ..models import Job
+
+    open_ = (jobs.QUEUED, jobs.RUNNING)
+    payload = json.dumps({"review_id": review_id}, ensure_ascii=False, sort_keys=True)
+    jid = db.scalar(select(Job.id).where(Job.kind == JOB_KIND, Job.payload == payload, Job.status.in_(open_))
+                    .order_by(Job.id.desc()).limit(1))
+    if jid is None:
+        return 0
+    other = jobs.long_kinds() | jobs.fill_kinds() | jobs.bulk_kinds()
+    q = select(func.count()).select_from(Job).where(Job.status.in_(open_), Job.id < jid)
+    return int(db.scalar(q.where(Job.kind.not_in(sorted(other))) if other else q) or 0)
+
+
+def pending_reason(db: Session, d: Deliverable) -> str:
+    """issue 2150 B：还没有完成的评审时分清排队、在跑、上次失败（失败的带“重新评审”，页面照出“重新核对”）。"""
+    last = latest_review(db, d)
+    if last is None:
+        return "还没有完成的质量评审"
+    if last.status == "running":
+        return "质量评审进行中，完成后自动刷新"
+    if last.status in ACTIVE:
+        return f"质量评审排队中（前面还有 {jobs_ahead(db, last.id)} 个后台任务），完成后自动刷新"
+    if last.status == "failed":
+        return f"上次质量评审失败（{last.error or '原因未记'}），请重新评审"
+    return "还没有完成的质量评审"
+
+
 def list_reviews(db: Session, d: Deliverable) -> list[QualityReview]:
     return list(db.scalars(select(QualityReview).where(QualityReview.deliverable_id == d.id)
                            .order_by(QualityReview.id.desc())))
@@ -275,7 +305,7 @@ def gate(db: Session, d: Deliverable) -> Gate:
     r = latest_done_review(db, d)
     if r is None:
         if review_profile(db, d.project, d) not in review_issues.NOT_REVIEWED:   # #1489：看级、免级不设评审门
-            reasons.append("还没有完成的质量评审")
+            reasons.append(pending_reason(db, d))
     else:
         if r.revision != d.revision:
             reasons.append(f"质量评审针对 v{r.revision}，交付件已改到 v{d.revision}，请重新评审")
