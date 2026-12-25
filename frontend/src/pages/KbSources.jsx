@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
+import { Legend, StackBars } from "../components/charts.jsx";
 import { PageHeader, onEnter } from "../components/kit.jsx";
 import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
@@ -302,6 +303,37 @@ export function PackDetail({ code, onClose }) {
   );
 }
 
+// #2189（60-v10 kopsk“采集量 · 近 8 周”）：每周回传文件数按通过 / 整批拒收堆叠，详情档；结论句数拒收批次（拒收已记审计）
+export function weeklyNote(ws) {
+  const rb = ws.reduce((a, w) => a + w.rejected_batches, 0);
+  const passed = ws.reduce((a, w) => a + w.passed, 0);
+  if (rb) return `近 ${ws.length} 周 ${rb} 批整批拒收（白名单外网址、哈希不符等核对问题），已审计。`;
+  return passed ? `近 ${ws.length} 周回传 ${passed} 份，全部核对通过。` : `近 ${ws.length} 周没有采集回传批次。`;
+}
+
+function WeeklyPanel() {
+  const [ws, setWs] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { api.kbReturnsWeekly().then(setWs).catch(setErr); }, []);
+  const series = [
+    { label: "通过", color: "var(--ok)", values: (ws || []).map((w) => w.passed) },
+    { label: "整批拒收", color: "var(--crim)", values: (ws || []).map((w) => w.rejected) },
+  ];
+  return (
+    <section className="pnl pad" aria-label="采集量近 8 周">
+      <div className="sb"><h2 className="h2">采集量 · 近 8 周</h2><span className="sub">采集机只抓白名单网址；部署机核清单、哈希、白名单</span></div>
+      {!ws ? <Loading error={err} /> : (
+        <>
+          <StackBars days={ws.map((w) => w.week)} series={series} h={340} tier="detail"
+            label={`采集量近 8 周按核对结果（${ws[0]?.week}～${ws[ws.length - 1]?.week}，单位：份）`} />
+          <Legend parts={series.map((s) => ({ label: s.label, color: s.color, value: s.values.reduce((a, b) => a + b, 0) }))} />
+          <div className="chartnote"><b>结论：</b>{weeklyNote(ws)}</div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function ReturnsPanel({ admin }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
@@ -365,6 +397,7 @@ export default function KbSources() {
     <>
       <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
       <AlarmPanel want={Number(params.get("alarm")) || 0} />
+      <WeeklyPanel />
       <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">
