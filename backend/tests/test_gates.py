@@ -158,3 +158,19 @@ def test_auto_gate_rules():
     assert gates.auto_gate("payment", "预付款 30%") == "1"
     assert gates.auto_gate("payment", "其他款项") == ""
     assert gates.auto_gate("acceptance", "交付件齐全") == "3"
+
+
+def test_release_does_not_clobber_snapshot_gate_rules(team):
+    """#1963 e2e 全链：放行后快照 gates 不能被放行记录覆盖成 dict（曾致 D4 质量评审 AttributeError）。
+    快照 gates 是产品门禁规则列表（products/config.py compose_codes），放行记录另存 gates.released。"""
+    from app.project import configs, depth
+    code, c, _ = team
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        before = list(configs.snapshot(db, p)["gates"])
+        assert before and isinstance(before[0], dict)
+        row = depth._row(db, p)
+        depth._save(db, row, gates.KEY, {"1": {"at": "2026-01-01T00:00:00+00:00", "by": "t"}})
+        db.commit()
+        after = configs.snapshot(db, p)["gates"]
+        assert isinstance(after, list) and len(after) == len(before) and after[0].get("id") == before[0].get("id")
