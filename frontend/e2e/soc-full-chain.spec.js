@@ -58,7 +58,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     if (!res.ok) throw new Error(`e2e-seed ${stage} 停在 ${res.step}：${res.reason}`);
     CODE = res.project;
   }
-  test.setTimeout(45 * 60 * 1000);
+  test.setTimeout(60 * 60 * 1000);   // 第 3 轮 45 分钟在终确认前超时
   const rows = [], gaps = [];
   const page = await browser.newPage();
   page.on("pageerror", (e) => gaps.push({ step: "未捕获异常", reason: String(e).slice(0, 200) }));
@@ -265,7 +265,13 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
             }
           }
           const why = async () => {
-            if (d !== "D2") return "D3 由回收完成关口放行后的事实清单 Agent 生成，先看“现场调研 回收完成关口放行”";
+            if (d !== "D2") {
+              // issue 2150：放行后排一次只生成 D3 的运行（agent_runs.chain=facts-only）；把运行状态带进缺口，没有运行即平台没发起（runs.facts_skip）
+              const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/runs`);
+              const list = r.ok() ? await r.json() : [];
+              const runs = list.map((x) => `#${x.id} ${x.chain} ${x.status}${x.error ? `（${x.error.slice(0, 60)}）` : ""}`).join("；");
+              return `D3 由回收完成关口放行后的事实清单运行生成｜运行：${runs || (r.ok() ? "无（平台没发起）" : `接口 ${r.status()}`)}`;
+            }
             const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/survey/d2`);
             const s = r.ok() ? await r.json() : {};
             return `调研包状态：${s.status || r.status()}；待办：${(s.todo || []).join("；") || "无"}（“生成中”不动多为调研题库没导入：survey-import knowledge/question_bank/*.yaml）`;
@@ -337,7 +343,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
             await noAlert("驳回阻断");
           }
         }
-        await expect.poll(gateNow, { message: `${name} 质量评审后门禁仍不通过`, timeout: 30000, intervals: [3000] }).toBe("通过");
+        // 第 3 轮（PR 1963）缺口 8：只报“门禁仍不通过”看不出卡在哪，把未满足原因带进缺口
+        await expect.poll(gateNow, { timeout: 30000, intervals: [3000] }).toBe("通过").catch(async () => {
+          throw new Error(`${name} 质量评审后门禁仍不通过｜未满足：${(await gateNow()).slice(0, 160) || "无原因"}`);
+        });
         await open(route);
       });
       await act(`${name} 提交签署`, async () => {
@@ -396,9 +405,29 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await dl;
       });
     };
+    // 客户确认记录（client_ack.CODES = D4、D5）：签署后登记，冻结点要它才放行下游（freeze.UPSTREAM：D4→D5，D5→D6、D7，D4/D5/D7→D8）
+    // 第 3 轮（PR 1963）缺口 8～13：只给 D4 登记过，D6/D7 门禁报“上游 D5 还没有客户确认记录”
+    const clientAck = (seg, d, title) => act(`${d} 登记客户确认`, async () => {
+      await open(P(seg, `?d=${d}`));
+      const more = page.getByText("更多资料");
+      if (await more.count()) await more.first().click();
+      const ack = page.getByRole("region", { name: "客户确认记录" });
+      if (await ack.getByLabel("已登记的客户确认").count()) return;
+      // 第 13 轮：确认人角色是下拉框（ClientAck.jsx，按角色不写姓名），不是输入框；选第一个角色
+      await ack.getByLabel("确认人角色").selectOption({ index: 1 });
+      await ack.getByLabel("确认日期").fill(TODAY);
+      await ack.getByLabel("确认范围").fill("全文");
+      // 假 PDF 后端打不开（client_docs._proof_text 用 pypdf），确认邮件改传 UTF-8 文本
+      await ack.getByLabel("客户确认文件").setInputFiles({ name: `客户确认邮件-${d}-虚拟.txt`, mimeType: "text/plain", buffer: Buffer.from(`虚拟客户 BANK-A 安全负责人：已审阅${title}全文，确认。
+`, "utf-8") });
+      await click(btn("登记客户确认", ack), "登记客户确认");
+      await expect(ack.getByLabel("已登记的客户确认").or(page.getByRole("alert")).first(), "登记客户确认后既没出记录也没报错").toBeVisible({ timeout: 15000 });
+      await noAlert(`${d} 登记客户确认`);
+    });
     // 会议页：开始会议 → 请您确认逐条“确认” → 回收“确认并刷新下游” → 关口放行（有关口的会）
     const meeting = async (seg, name, gate) => {
       await open(P(seg));
+      let none = "";   // 产品口径“不需要开”（d4_midterm.open_return：发现表没有不符合 / 部分符合项）时后面三步不适用
       await act(`${name} 开始会议`, async () => {
         const start = btn("开始会议");
         if (!(await start.count())) return;
@@ -407,12 +436,19 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         // 旧写法不判，下一步才报“没有请您确认列表”；这里等“开始会议”消失，否则把提示条原文带进缺口
         const tip = page.locator(".note-amber").first();
         await expect(start, "开始会议后仍停在会前").toHaveCount(0, { timeout: 15000 }).catch(async () => {
-          throw new Error(`${name} 开始会议失败｜${(await tip.count()) ? (await tip.innerText()).slice(0, 160) : "无提示"}`);
+          const why = (await tip.count()) ? (await tip.innerText()).slice(0, 160) : "";
+          // 第 3 轮（PR 1963）缺口 5～7：spec 手写 D4，发现表只由差距分析 Agent 同步（findings.sync_from_gap），没有不符合项时产品明确不需要中期汇报回流
+          if (/不需要中期汇报回流/.test(why)) { none = why; return; }
+          throw new Error(`${name} 开始会议失败｜${why || "无提示"}`);
         });
       });
+      if (none) {
+        rows.push({ step: `${name} 不适用`, ok: true, note: none });
+        if (!gate) return;
+      }
       // 第 11 轮：会期排在以后时会议页按日期停在“会前”段，“请您确认”列表不渲染，旧写法静默跳过 → 回收页“还有 26 项未点”。
       // 改为带 ?tab=live 进“会上”段，逐条点“确认”并等这一条保存后再点下一条，最后硬断言未点 0
-      await act(`${name} 请您确认逐条确认`, async () => {
+      if (!none) await act(`${name} 请您确认逐条确认`, async () => {
         if (await page.getByRole("region", { name: /· 会议$/ }).first().getByText(/^已确认/).count()) return;
         await open(P(seg, "?tab=live"));
         const ask = page.getByRole("list", { name: "请您确认" });
@@ -446,7 +482,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await expect(page.locator('[aria-label="会上进度"]').first(), `${name} 逐条确认后仍有未点项`).toContainText("未点 0", { timeout: 10000 });
       });
       // issue 2075：会议页页签是“会议模式 / 纪要 / 回收 N / 意见”（MeetingTabs.jsx TABS）；已确认的会只显示“已确认”，不再有按钮
-      await act(`${name} 回收确认并刷新下游`, async () => {
+      if (!none) await act(`${name} 回收确认并刷新下游`, async () => {
         const tab = page.getByRole("tab", { name: /^回收/ });
         await expect(tab, `${name} 没有“回收”页签（会议没开始或还在会前）`).toHaveCount(1, { timeout: 10000 });
         await tab.click();
@@ -579,27 +615,16 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await deliverable("n3-facts", "D3", "D3 事实清单");
       await open(P("n3-report"));
       await deliverable("n3-report", "D4", "D4 差距分析报告");
-      await act("D4 登记客户确认", async () => {
-        const more = page.getByText("更多资料");
-        if (await more.count()) await more.first().click();
-        const ack = page.getByRole("region", { name: "客户确认记录" });
-        // 第 13 轮：确认人角色是下拉框（ClientAck.jsx，按角色不写姓名），不是输入框；选第一个角色
-        await ack.getByLabel("确认人角色").selectOption({ index: 1 });
-        await ack.getByLabel("确认日期").fill(TODAY);
-        await ack.getByLabel("确认范围").fill("全文");
-        // 假 PDF 后端打不开（client_docs._proof_text 用 pypdf），确认邮件改传 UTF-8 文本
-        await ack.getByLabel("客户确认文件").setInputFiles({ name: "客户确认邮件-虚拟.txt", mimeType: "text/plain", buffer: Buffer.from("虚拟客户 BANK-A 安全负责人：已审阅差距分析报告全文，确认。\n", "utf-8") });
-        await click(btn("登记客户确认", ack), "登记客户确认");
-        await expect(ack.getByLabel("已登记的客户确认").or(page.getByRole("alert")).first(), "登记客户确认后既没出记录也没报错").toBeVisible({ timeout: 15000 });
-        await noAlert("登记客户确认");
-      });
+      await clientAck("n3-report", "D4", "差距分析报告");
       await open(P("n3-slides"));
       await meeting("n3-meet", "中期汇报会", true);
     });
     // ── n4 方案评审 ──
     await seg("4", "方案评审：方案与制度（D5～D7）、材料、会议", async () => {
       await open(P("n4-plan"));
-      for (const [d, name] of [["D5", "D5 目标方案"], ["D6", "D6 制度包"], ["D7", "D7 路线图"]]) await deliverable("n4-plan", d, name);
+      await deliverable("n4-plan", "D5", "D5 目标方案");
+      await clientAck("n4-plan", "D5", "目标方案");
+      for (const [d, name] of [["D6", "D6 制度包"], ["D7", "D7 路线图"]]) await deliverable("n4-plan", d, name);
       await open(P("n4-slides"));
       await meeting("n4-meet", "方案评审会", false);
     });
