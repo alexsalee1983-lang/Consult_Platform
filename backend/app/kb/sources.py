@@ -38,6 +38,9 @@ import hashlib
 import io
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -838,7 +841,7 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
 # ---- 核验（二期 B10） ----
 
 VERIFY_RULES = {
-    "official_source": "原网址在官方网站白名单里",
+    "official_source": "原网址在来源登记表正式来源（即采集机白名单）之下",
     "sha256": "清单写了原件 sha256，与文件一致",
     "code": "清单写了文号或标准号",
     "complete": "切出了条款（机密级检测退回的条款不入库，单列）",
@@ -846,35 +849,60 @@ VERIFY_RULES = {
     "timely": "现行有效：已施行（施行日期不晚于今天）且没有废止、被替代（三期 B20；不满足的转人工确认）",
     "ocr_confidence": "不是文字识别件，或文字识别平均置信度不低于 KB_OCR_MIN_CONFIDENCE（四期 A50；低的转人工核对）",
 }
-# 境外（决策记录 2026-11-16）：南非、尼日利亚、马来西亚政府域名，塞内加尔 vie-publique.sn；
-# 原法规库拒绝脚本下载的替代来源：新加坡公报和监管机构、印尼部委法规库、越南法规库和政府公报、
-# 香港私隐专员公署和宪报、澳门个人资料保护局、科特迪瓦电信监管局；只收发布机关或其官方法规库的网站；
-# 另加新加坡总检察署法规库 SSO、香港律政司电子版香港法例（负责人在浏览器下载或复制的原件）
-OFFICIAL_HOSTS = ("gov.cn", "nist.gov", "gov.za", "gov.ng", "gov.my", "vie-publique.sn",
-                  "egazette.gov.sg", "pdpc.gov.sg", "csa.gov.sg", "sso.agc.gov.sg",
-                  "jdih.komdigi.go.id", "jdih.setneg.go.id", "ratchakitcha.soc.go.th",
-                  "vbpl.vn", "chinhphu.vn",
-                  "pcpd.org.hk", "gld.gov.hk", "elegislation.gov.hk",
-                  "dspdp.gov.mo",
-                  "artci.ci")
+# #2186（负责人 12-25 拍板 1）：官方来源白名单只有一份——来源登记表里正式（active）的来源网址，
+# 即采集机派发白名单（gap_pool.whitelist / acquisition.in_whitelist 同一口径）；不再硬编码域名。
+# 新官方网站先登记来源（kb-source-add → 负责人或规则转正式），平台核验与采集机同时生效。
+_WHITELIST: ContextVar[tuple[str, ...] | None] = ContextVar("kb_official_whitelist", default=None)
+
+
+@contextmanager
+def official_whitelist(urls: tuple[str, ...] | list[str]) -> Iterator[None]:
+    """在这一段里用给定白名单（同一会话批量核验时先查一次库）。"""
+    token = _WHITELIST.set(tuple(urls))
+    try:
+        yield
+    finally:
+        _WHITELIST.reset(token)
+
+
+def _registry_whitelist() -> tuple[str, ...]:
+    from ..core.db import SessionLocal
+    from .gap_pool import whitelist
+
+    with SessionLocal() as db:
+        return whitelist(db)
+
+
+def official_whitelist_urls() -> tuple[str, ...]:
+    wl = _WHITELIST.get()
+    return _registry_whitelist() if wl is None else wl
 
 
 def official_hosts() -> tuple[str, ...]:
-    from ..core.config import get_settings
+    from urllib.parse import urlsplit
 
-    extra = [h.strip().lower().lstrip(".") for h in get_settings().kb_source_hosts.split(",") if h.strip()]
-    return OFFICIAL_HOSTS + tuple(extra)
+    out = []
+    for u in official_whitelist_urls():
+        try:
+            h = (urlsplit(u.strip()).hostname or "").lower()
+        except ValueError:
+            continue
+        if h:
+            out.append(h)
+    return tuple(dict.fromkeys(out))
 
 
 def is_official(url: str) -> bool:
+    """原网址的主机是某个正式来源的主机或其子域名（与 compliance_auto.whitelisted 同按主机认）。"""
     from urllib.parse import urlsplit
 
     try:
         u = urlsplit(url.strip())
+        host = (u.hostname or "").lower()
     except ValueError:
         return False
-    host = (u.hostname or "").lower()
-    return u.scheme in ("http", "https") and any(host == h or host.endswith("." + h) for h in official_hosts())
+    return (u.scheme in ("http", "https") and bool(host)
+            and any(host == h or host.endswith("." + h) for h in official_hosts()))
 
 
 def _law_versioned(d: Doc) -> bool:

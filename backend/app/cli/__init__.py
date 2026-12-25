@@ -104,6 +104,7 @@ from .kb import (  # noqa: F401
     kb_agent_backfill,
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
+    kb_disposition,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
     kb_fill_guard_stats,
@@ -420,6 +421,10 @@ def main(argv: list[str] | None = None) -> int:
     ksf.add_argument("--batches", type=int, default=20, help="连续几次空转算告警，默认 20")
     ksf.add_argument("--hours", type=int, default=24, help="解析出错统计近几小时，默认 24")
     ksf.set_defaults(func=kb_source_fill_stats)
+    kdp = sub.add_parser("kb-disposition", help="#2186：全部在审版本逐条定去向（自动发布、Agent 补全、重采、驳回、人工卡）"
+                         "按去向报条数；有“无去向”返回 1（只读）")
+    kdp.add_argument("--json", action="store_true", help="输出 JSON（看门狗用）")
+    kdp.set_defaults(func=kb_disposition)
     kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
     kfg.set_defaults(func=kb_fill_guard_stats)
     kfr = sub.add_parser("kb-fill-guard-recheck", help="#2152：卡在机密级的在审 SRC 按现行机密级检测重检，未命中放回补全；"

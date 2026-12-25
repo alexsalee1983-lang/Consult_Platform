@@ -490,6 +490,24 @@ def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
     return source_fill._queue(db, r, "cli", args.limit, True)
 
 
+def kb_disposition(args: argparse.Namespace) -> int:
+    """#2186：在审逐条定去向报数，不记原文；无去向（不变式破坏）返回 1。"""
+    import json
+
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.summary(db)
+    if args.json:
+        print(json.dumps(got, ensure_ascii=False))
+    else:
+        by = got["by_kind"]
+        assert isinstance(by, dict)
+        print(f"在审 {got['total']}：" + "、".join(f"{disposition.LABELS[k]} {by[k]}" for k in disposition.KINDS)
+              + f"；无去向 {got['none']}")
+    return 1 if got["none"] else 0
+
+
 def kb_source_fill_stats(args: argparse.Namespace) -> int:
     """#2115：补全连续空转（最近 N 次既没发布也没转人工）或回扫解析出错，返回 1 供看门狗告警。"""
     from ..kb import source_fill
