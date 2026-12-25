@@ -248,6 +248,10 @@ def release(db: Session, user: User, project: Project) -> dict[str, Any]:
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  gate=GATE_NAME, conditions=h, checks=len(conds))
     db.commit()
+    from ..services import jobs
+    from . import runs                       # issue 2150：放行后平台排一次只生成 D3 的运行（已有正文的不动，可重复执行）
+    jobs.enqueue(db, runs.FACTS_JOB, {"project": project.code, "by": user.username, "trigger": "collect_release"},
+                 created_by=user.username, project_code=project.code, max_attempts=3)
     return summary(db, project, user=user)
 
 

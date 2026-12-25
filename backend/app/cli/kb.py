@@ -420,7 +420,9 @@ def kb_source_fill_backfill(args: argparse.Namespace) -> int:
         except Exception as e:  # noqa: BLE001  #2106：不再无声结束，错误类型上 stderr、非零退出
             print(f"回扫出错：{type(e).__name__}", file=sys.stderr)
             return 1
-    print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条")
+    passed = sum(1 for q in r.queue if not q[2])
+    print(f"会交 Agent 补全 {len(r.queue)} 份（{sum(n for *_, n in r.queue)} 条）；已有补全记录 {r.done} 条"
+          + (f"；其中核验已全过、不调模型直接发布 {passed} 份" if passed else ""))
     print("不适用（份）：" + ("、".join(f"{source_fill.SKIP_REASONS[k]} {n}" for k, n in sorted(r.reasons.items()))
                           or "无"))
     if ingest is None and not args.manifest:
@@ -494,6 +496,9 @@ def kb_source_fill_stats(args: argparse.Namespace) -> int:
 
     with SessionLocal() as db:
         stalled, errors = source_fill.stall(db, args.batches), source_fill.recent_errors(db, args.hours)
+        got = source_fill.progress(db, args.hours)
+    print(f"近 {args.hours} 小时：进候选 {got['candidate']}、发布 {got['published']}（按 candidate_since / published_at；"
+          f"自动发布是就地改状态，created_at 新增 {got['created']} 不代表发布量）")
     code = 0
     if stalled:
         print(f"告警：补全空转——最近 {args.batches} 次 kb.source_fill 既没发布也没转人工，先查原件路径映射和自动发布暂停原因")
@@ -514,6 +519,22 @@ def kb_fill_guard_stats(args: argparse.Namespace) -> int:
           f"{s['recomputed']}、重算未命中 {s['clean']}（原件全文命中、切条正文不含）")
     for k in sorted(s["versions"], key=lambda k: -s["versions"][k]):
         print(f"  {k}：{s['versions'][k]} 条，命中 {s['hits'][k]} 次")
+    return 0
+
+
+def kb_fill_guard_recheck(args: argparse.Namespace) -> int:
+    """#2152：卡在机密级的在审 SRC 按现行 guard 重检；默认 dry-run，--apply 才写。只出条数、类别与次数。"""
+    from ..kb import source_fill
+
+    with SessionLocal() as db:
+        s = source_fill.guard_recheck(db, args.operator, apply=args.apply)
+    head = "已写入" if args.apply else "dry-run（未写库，加 --apply 才写）"
+    print(f"{head}：在审 SRC 补全卡在机密级 {s['total']} 条，现行机密级检测重检未命中、放回补全 {s['released']} 条，"
+          f"仍卡住 {s['kept']} 条（其中补全时原件全文已记类别 {s['recorded']} 条）")
+    for k in sorted(s["versions"], key=lambda k: -s["versions"][k]):
+        print(f"  {k}：{s['versions'][k]} 条，命中 {s['hits'][k]} 次")
+    if args.apply and s["released"]:
+        print(f"已排 SRC 积压回扫 {s['queued']} 个（0 表示已有回扫在排队或执行，放回的条目由它或下一轮每日回扫重排）")
     return 0
 
 

@@ -80,6 +80,7 @@ KINDS: dict[str, str] = {
     "deletion": "资料删除确认",
     "sample": "抽检",
     "practice": "公司做法确认",
+    "kb_recheck": "认可后格子没变好",                   # 走查 C5：认可 / 通过后单格重算没变好，卡回到认可人待处理（app/kb/cell_recheck.py）
     "source_confirm": "来源确认",
     "benchmark": "基准数据认可",                       # #1151 D32：BMK 条目单列，专家认可
     "kb_overdue": "知识待办超时",                     # #1151 D31：知识审批卡 7 天未处理，升级给业务负责人
@@ -139,7 +140,7 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
-          "kb_purchase": "去决定", "material_chase": "去催收"}
+          "kb_purchase": "去决定", "material_chase": "去催收", "kb_recheck": "去处理"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "kb_pack": 5, "ontology_change": 10, "ontology_check": 3,
@@ -147,7 +148,7 @@ MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_r
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "template_layout": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
-           "kb_purchase": 3, "material_chase": 2}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "kb_purchase": 3, "material_chase": 2, "kb_recheck": 15}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -172,7 +173,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "template_layout": "公司模板新版本改了版式，认可后才交业务负责人批",
              "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）",
              "kb_purchase": "付费标准，采集机拿不到原件",
-             "material_chase": "资料约定的提供日期快到或刚到，客户还没提供"}
+             "material_chase": "资料约定的提供日期快到或刚到，客户还没提供",
+             "kb_recheck": "认可后只重算了受影响检查点的格子，格子没变好"}
 UNAVAILABLE: set[str] = set()                         # #1151 D30：公司做法确认、来源确认已出卡
 CONTENT_KINDS = ("kb_content", "practice", "benchmark")   # 内容审核卡：公司做法、基准数据单列类别，同一入口（专家工作台）
 KB_REVIEW_KINDS = (*CONTENT_KINDS, "kb_compliance")
@@ -199,11 +201,11 @@ GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sig
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "model_down": "exception", "model_expired": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
-            "material_chase": "material"}
+            "material_chase": "material", "kb_recheck": "exception"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_pack", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
-                   "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase"}
+                   "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase", "kb_recheck"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 # 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "benchmark": "认可", "extraction": "认可",
@@ -1681,6 +1683,8 @@ SOURCES: tuple[Source, ...] = (
     Source("gateway_queue", _src_gateway_queue, {"gateway_queue"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_down", lambda c: _model_down(c.db), {"model_down"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_expired", lambda c: _model_expired(c.db, c.me), {"model_expired"}, None),
+    # 走查 C5：读后台任务结果现算（jobs 不记表版本号，不进待办表）
+    Source("kb_recheck", lambda c: _kb_recheck(c.db, c.me), {"kb_recheck"}, None, live=True),
     Source("backup_overdue", _src_backup_overdue, {"backup_overdue"}, lambda c: bool(SYS_ADMIN in c.roles)),
     Source("kb_overdue", _src_kb_overdue, {"kb_overdue"}, lambda c: bool(PROJECT_LEAD in c.roles)),
     Source("audit_chain", _src_audit_chain, {"audit_chain"}, lambda c: bool(PROJECT_LEAD in c.roles)),
@@ -1727,6 +1731,29 @@ def _model_expired(db: Session, me: str) -> list[Task]:
                  situation="模型持续不可用，这项 Agent 工作已停止排队",
                  supplement="重新提交：按原内容再排队 24 小时；改为手写：自己完成，这张卡消失")
             for j in _once(db, "model_expired", lambda: _expired_by_user(db)).get(me[:64], [])]
+
+
+def _kb_recheck(db: Session, me: str) -> list[Task]:
+    """走查 C5（总成第四节“完成”）：知识卡等格子重算变好才关——本人认可 / 通过后单格重算没变好的，卡回到待处理并写明原因。"""
+    from ..kb import cell_recheck, gap_plan
+    from ..kb.link_pool import LOW_LINK
+
+    out = []
+    for j, p in _once(db, "kb_recheck", lambda: cell_recheck.returned_by_user(db)).get(me[:64], []):
+        reason = str(p.get("reason") or "none")
+        act, text = gap_plan.NEXT.get(reason, gap_plan.NEXT["none"])
+        link = LOW_LINK if reason == "notfound" else f"/kb/card/version?version={int(p.get('version') or 0)}"
+        out.append(Task(kind="kb_recheck", ref_id=j.id, title=f"{p.get('doc') or '条目'} 认可后格子没变好", link=link,
+                        impact=1.0, created_ts=_ts(j.finished_at), act=act,
+                        situation=f"认可后只重算了受影响检查点的格子，仍{rc_reason(reason)}：{text}",
+                        supplement="之后再认可或补料让格子变好，这张卡自动收"))
+    return out
+
+
+def rc_reason(code: str) -> str:
+    from ..kb.reconcile import REASONS
+
+    return REASONS.get(code, REASONS["none"])
 
 
 def _expired_by_user(db: Session) -> dict[str, list[Job]]:

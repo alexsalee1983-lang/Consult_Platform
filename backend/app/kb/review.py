@@ -307,7 +307,11 @@ def review(db: Session, user: User, v: KbVersion, role: str, decision: str, comm
     if v.status == "in_review" and approved >= set(required_roles(v)):
         reviewers = {r.reviewer for r in v.reviews if r.decision == "approve" and not r.reviewer.startswith("platform")}
         v.single_review = not (reviewers - _authors(v))     # 没有作者以外的人通过（只在开关允许时可能）
+        prev = v.item.current_version_id
         publish(db, v)
+        from . import cell_recheck                         # 走查 C5：人点“通过”发布后只重算受影响检查点的格子
+
+        cell_recheck.queue(db, v, prev, user.username)
     return v
 
 

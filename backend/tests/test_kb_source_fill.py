@@ -975,3 +975,74 @@ def test_confidential_records_guard_counts_without_text(tmp_path, monkeypatch, c
     assert main(["kb-fill-guard-stats"]) == 0
     out = capsys.readouterr().out
     assert "卡在机密级" in out and "IP 地址：" in out and "10.20.30.40" not in out
+
+
+def _stuck_three(tmp_path, monkeypatch, db):
+    """三条在审 SRC 卡在机密级：补全时都记了 guard 类别。"""
+    _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    real = source_fill._text
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + SECRET)
+    autopublish.run(db, _op(db), manifest, src)
+    assert source_fill.run(db, _job_payload(db))["manual"] == 3
+    return _versions(db, title)
+
+
+def _strip_guard(db, v, body: str | None = None) -> None:
+    r = _fill(db, v)
+    r.findings = {"source_fill": {k: x for k, x in r.findings["source_fill"].items() if k != "guard"}}
+    if body is not None:
+        v.body = body
+    db.commit()
+
+
+def test_guard_recheck_dry_run_writes_nothing(tmp_path, monkeypatch, capsys):
+    """#2152：默认 dry-run 只出计数，不改补全记录、不记审计。"""
+    from app.cli import main
+
+    with SessionLocal() as db:
+        vs = _stuck_three(tmp_path, monkeypatch, db)
+        _strip_guard(db, vs[0])
+        before = {v.id: json.dumps(_fill(db, v).findings, sort_keys=True) for v in vs}
+        n_audit = db.scalar(select(AuditLog.id).order_by(AuditLog.id.desc()).limit(1))
+    assert main(["kb-fill-guard-recheck"]) == 0
+    out = capsys.readouterr().out
+    assert "dry-run" in out and "放回补全" in out
+    with SessionLocal() as db:
+        assert {v.id: json.dumps(_fill(db, v).findings, sort_keys=True) for v in vs} == before
+        assert db.scalar(select(AuditLog.id).order_by(AuditLog.id.desc()).limit(1)) == n_audit
+        assert source_fill._has_fill(db, vs[0].id, False)
+
+
+def test_guard_recheck_apply_releases_clean_keeps_hits(tmp_path, monkeypatch, capsys):
+    """#2152：现行 guard 重检——未命中去掉 confidential 放回补全队列（回扫会重排）；命中保持卡住并补记类别；
+    补全时已记类别（原件全文命中）的保持卡住；审计只记条数、类别、摘要哈希，不记原文。"""
+    from app.cli import main
+
+    with SessionLocal() as db:
+        vs = _stuck_three(tmp_path, monkeypatch, db)
+        clean, hit, recorded = vs[0], vs[1], vs[2]
+        _strip_guard(db, clean)
+        _strip_guard(db, hit, body=hit.body + SECRET)
+        ids = (clean.id, hit.id, recorded.id)
+        t0 = source_fill.guard_stats(db)["total"]
+    assert main(["kb-fill-guard-recheck", "--apply"]) == 0
+    out = capsys.readouterr().out
+    assert "放回补全" in out and "仍卡住" in out
+    assert "10.20.30.40" not in out
+    with SessionLocal() as db:
+        c, h, r = (db.get(KbVersion, i) for i in ids)
+        sc = _fill(db, c).findings["source_fill"]
+        assert "confidential" not in sc["stuck"] and sc["requeue"] == "guard_recheck"
+        assert not source_fill._has_fill(db, c.id, False)            # 回扫（src_backlog_db）会重排
+        assert c.id not in source_fill._done_ids(db, False)
+        sh = _fill(db, h).findings["source_fill"]
+        assert sh["stuck"] == ["confidential"] and sh["guard"] == {"IP 地址": 2, "账号口令或密钥": 1}
+        assert source_fill._has_fill(db, h.id, False)
+        assert _fill(db, r).findings["source_fill"]["stuck"] == ["confidential"]
+        a = db.scalar(select(AuditLog).where(AuditLog.action == source_fill.RECHECK_ACTION))
+        assert a is not None
+        assert "10.20.30.40" not in a.detail and "Xy#82kLm9qT" not in a.detail and "IP 地址" in a.detail
+        assert source_fill.guard_stats(db)["total"] <= t0 - 1          # 库里别的测试留下的干净旧记录也一并放回
+    assert main(["kb-fill-guard-recheck", "--apply"]) == 0               # 再跑：已放回的不再算
+    assert "放回补全 0 条" in capsys.readouterr().out
