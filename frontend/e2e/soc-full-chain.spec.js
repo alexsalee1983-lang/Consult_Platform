@@ -281,7 +281,12 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await act(`${name} 写大纲`, async () => {
           if (await chapters(d)) return;   // 已有章节（Agent 已起草）
           await click(btn("写大纲"), `${name} 写大纲`);   // issue 2075：按钮不在不再静默记通过
-          await page.getByLabel("章节标题").fill(d === "D4" ? "一、范围与目标\n二、现状与差距\n三、整改建议\n四、监管要求对照" : "一、范围与目标\n二、现状与差距\n三、整改建议");
+          // issue 2150：D5 有阻断规则 soc-sections（products/soc.yaml gates），大纲须含“设计目标”“目标运营模型”两章，否则评审硬阻断
+          const outline = {
+            D4: "一、范围与目标\n二、现状与差距\n三、整改建议\n四、监管要求对照",
+            D5: "一、设计目标与原则\n二、目标运营模型\n三、方案取舍说明\n四、设计与主要差距的对应关系",
+          }[d] || "一、范围与目标\n二、现状与差距\n三、整改建议";
+          await page.getByLabel("章节标题").fill(outline);
           await click(btn("保存大纲"), "保存大纲");
           await noAlert("保存大纲");
           await expect.poll(() => chapters(d), { message: `${name} 保存大纲后章节没有落库`, timeout: 15000 }).toBeGreaterThan(0);
@@ -413,6 +418,19 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         const ask = page.getByRole("list", { name: "请您确认" });
         await expect(ask, `${name} 会议模式里没有“请您确认”列表`).toBeVisible({ timeout: 15000 });
         const rows = ask.locator("li[data-item]");
+        // issue 2150 C：方案评审会开会时还没有评审意见（列表只有一行空提示），后端确认要求至少一条；先“记一条”无意见再逐条接受
+        await expect(ask.locator("li").first(), `${name} “请您确认”列表没有加载出来`).toBeVisible({ timeout: 15000 });
+        const opinion = page.locator('[aria-label="录入评审意见"]').first();
+        if (!(await rows.count()) && (await opinion.count())) {
+          const sel = opinion.getByLabel("涉及");
+          const v = await sel.locator("option:not([value=''])").first().getAttribute("value", { timeout: 5000 }).catch(() => null);
+          if (!v) throw new Error(`${name} 录入评审意见没有可选的交付件或章（D5～D7 尚无章节）`);
+          await sel.selectOption(v);
+          await opinion.getByLabel("评审意见").fill("无意见");
+          await click(btn("记一条", opinion), `${name} 记一条`);
+          await noAlert(`${name} 记一条`);
+          await expect(rows.first(), `${name} 记一条后“请您确认”仍为空`).toBeVisible({ timeout: 15000 });
+        }
         const n = await rows.count();
         // 每条第一个选项即“认可”（启动会“确认”、中期汇报“接受 / 没有”、方案评审“接受”，MeetingTabs.jsx CHOICES / MIDTERM / REVIEW），不弹框
         const first = (i) => rows.nth(i).locator("span.d-f > button").first();
