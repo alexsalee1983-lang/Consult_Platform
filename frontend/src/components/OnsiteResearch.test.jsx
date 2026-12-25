@@ -546,3 +546,17 @@ test("issue 1867：收尾后键位锁定、没有临时加卡；严格保护项�
   await act(async () => { btn("加卡", f).click(); });
   expect(calls).toContainEqual(["mark", { kind: "card", temp: true, new_find: true }]);
 });
+
+// issue 2195（总成 2.7 长列表虚拟化）：检查点超 100 行只渲染可见窗口，分组标题行一起参与切片
+test("取证矩阵 300 个检查点只渲染可见窗口，上下占位行撑高", async () => {
+  const r0 = mx.rows[0];
+  mx = { ...mx, rows: Array.from({ length: 300 }, (_, i) => ({ ...r0, checkpoint: `ORG.${i}` })) };
+  await render(<EvidenceMatrix code="BANK-A" />, "/project/BANK-A/n2-run?tab=ov");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const tb = el.querySelector('[aria-label="取证矩阵"] tbody');
+  const real = tb.querySelectorAll("tr:not([aria-hidden])");
+  expect(real.length).toBeGreaterThan(0);
+  expect(real.length).toBeLessThan(60);
+  expect(tb.querySelector("tr.vpad[aria-hidden]")).toBeTruthy();
+  expect(el.querySelector('[aria-label="取证矩阵"] .tbl-wrap[data-vbox]')).toBeTruthy();
+});
