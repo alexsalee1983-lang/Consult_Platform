@@ -416,7 +416,7 @@ export function ClientTemplate({ code }) {
   return (
     <section className="pnl pad" aria-label="客户模板">
       <div className="pnl hero wrap mb8" aria-label="用客户模板">
-        <Ring parts={parts} size={130} center={`${nClient}/${uses.length}`} label={`用客户模板 ${nClient}/${uses.length}`} />
+        <Ring parts={parts} center={`${nClient}/${uses.length}`} label={`用客户模板 ${nClient}/${uses.length}`} />
         <div className="f1"><div className="cap">客户模板随项目删除</div><Legend parts={parts} />
           <div className="sub mt6">导出件页脚由程序锁定：资质边界声明、密级、修订说明位，客户模板缺锁定区时拒收。</div></div>
       </div>

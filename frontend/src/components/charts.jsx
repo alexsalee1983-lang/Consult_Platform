@@ -57,7 +57,7 @@ export function Spark({ values = [], w = 300, h = 60, area = true, label, tier }
 }
 
 // parts: [{ label, value, color }]；中间写合计
-export function Ring({ parts = [], size = 104, center, label }) {
+export function Ring({ parts = [], size = CHART_H.card, center, label }) {
   const r = 40;
   const c = 2 * Math.PI * r;
   const total = parts.reduce((s, p) => s + p.value, 0);
@@ -102,7 +102,7 @@ export function radarPt(i, n, v, c, R) {
   const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
   return [+(c + (R * v) / 100 * Math.cos(a)).toFixed(1), +(c + (R * v) / 100 * Math.sin(a)).toFixed(1)];
 }
-export function Radar({ items = [], size = 150, pad = 26, warn = 60, label }) {
+export function Radar({ items = [], size = CHART_H.main, pad = 26, warn = 60, label }) {
   const n = items.length;
   if (!n) return null;
   const c = size / 2;

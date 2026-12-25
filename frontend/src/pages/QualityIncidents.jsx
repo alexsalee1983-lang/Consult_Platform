@@ -70,7 +70,7 @@ function Board({ items, onOpen }) {
       <div className="pnl pad" aria-label="近 90 天根因">
         <div className="row g6"><h3 className="h2">根因</h3><span className="sub">近 90 天 · {rc.total} 件</span></div>
         <div className="row g12 mt6">
-          <Ring parts={parts} size={96} center={rc.total} label="近 90 天根因分布" />
+          <Ring parts={parts} center={rc.total} label="近 90 天根因分布" />
           {rc.total ? <Legend parts={parts} /> : <div className="sub">近 90 天没有登记事件</div>}
         </div>
       </div>
