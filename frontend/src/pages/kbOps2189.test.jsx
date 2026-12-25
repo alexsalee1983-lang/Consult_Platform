@@ -68,5 +68,5 @@ test("运营指标：到期环标题旁有“看待复核”，去审核台待�
   const sec = el.querySelector('[aria-label="到期复核"]');
   expect(sec.textContent).toContain("到期：自动续期 34 · 待复核 1");
   const a = [...sec.querySelectorAll("a")].find((x) => x.textContent === "看待复核");
-  expect(a.getAttribute("href")).toBe("/kb/review?tab=recheck");
+  expect(a.getAttribute("href")).toBe("/kb/card/version?tab=recheck");
 });
