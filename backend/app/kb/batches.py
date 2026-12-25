@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import SessionLocal, aware
+from ..core.db import SessionLocal, aware, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import AuditLog, Job, User
 from ..services import jobs
@@ -340,3 +340,33 @@ def _run_eval(payload: dict, ctx: jobs.JobContext) -> None:
                       "passed": rep.accuracy >= get_settings().kb_eval_min_accuracy}
         record(db, actor=user.username, kind="eval", counts=counts, path=str(payload.get("path", "")),
                source="page", job_id=ctx.job_id)
+
+
+# ---- 六期 #2176（总成 6.5 初筛，走查 B3）：入库批次页签前的初筛例外小表 ----
+SCREEN_ACTION = "kb.collector_screen"
+SCREEN_DAYS = 30
+SCREEN_KINDS = ("candidate", "pending", "instruction")
+
+
+def screen_rows(db: Session, days: int = SCREEN_DAYS, limit: int = 200) -> list[dict]:
+    """近 days 天每个回传批次最近一次初筛的计数与文件 sha256（取自审计 kb.collector_screen，不调模型、不含原文）。"""
+    out: dict[str, dict] = {}
+    for a in db.scalars(select(AuditLog).where(AuditLog.action == SCREEN_ACTION, AuditLog.at >= utcnow() - timedelta(days=days))
+                        .order_by(AuditLog.id.desc()).limit(limit)):
+        d = _detail(a)
+        name = str(d.get("batch", ""))[:64]
+        if not name or name in out:
+            continue
+        row = {"batch": name, "at": a.at, "status": str(d.get("status", "")), "items": int(d.get("items") or 0),
+               "dropped": int(d.get("dropped") or 0)}
+        for k in SCREEN_KINDS:
+            row[k] = int(d.get(k) or 0)
+            row[f"{k}_sha256"] = [str(x)[:64] for x in (d.get(f"{k}_sha256") or [])][:50]
+        out[name] = row
+    return list(out.values())
+
+
+def screen_table(db: Session) -> dict:
+    """只列有例外（候选、待核对、页面含指令性文字）的批次；丢弃只计数（含无例外的批次）。"""
+    rows = screen_rows(db)
+    return {"items": [r for r in rows if any(r[k] for k in SCREEN_KINDS)], "dropped": sum(r["dropped"] for r in rows)}

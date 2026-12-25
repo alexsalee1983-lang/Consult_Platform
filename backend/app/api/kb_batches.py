@@ -2,6 +2,7 @@
 
 GET  /api/kb/batches           最近的批次：页面发起的（jobs 表的状态 + 审计里的计数）和命令行跑的（审计 kb.batch）
 GET  /api/kb/batches/sources   资料目录（KB_BATCH_DIR）下可选的导入目录和评测题目文件
+GET  /api/kb/batches/screen    六期 #2176 初筛例外小表（总成 6.5）：按回传批次的候选 / 待核对 / 含指令性文字条数与 sha256，丢弃只计数
 POST /api/kb/batches           发起一个批次：{kind: import | eval, path: 相对路径, submit, compare}，只排后台任务，返回 202
 POST /api/kb/batches/{job_id}/rollback       六期 #1689 回滚批次：{reason}，本批新建条目整批归档并重算可写率
 POST /api/kb/batches/{job_id}/rollback/undo  撤销回滚
@@ -43,6 +44,25 @@ class SourcesOut(BaseModel):
     questions: list[str]
 
 
+class ScreenRow(BaseModel):
+    batch: str
+    at: datetime | None
+    status: str
+    items: int
+    dropped: int
+    candidate: int
+    pending: int
+    instruction: int
+    candidate_sha256: list[str]
+    pending_sha256: list[str]
+    instruction_sha256: list[str]
+
+
+class ScreenOut(BaseModel):
+    items: list[ScreenRow]
+    dropped: int
+
+
 class StartIn(BaseModel):
     kind: str = Field(max_length=16)
     path: str = Field(max_length=200)
@@ -76,6 +96,12 @@ def batch_sources(db: Session = Depends(get_db), user: User = Depends(current_us
     _require_admin(db, user)
     s = batches.sources()
     return SourcesOut(dirs=s["dirs"], questions=s["questions"])
+
+
+@router.get("/batches/screen", response_model=ScreenOut)
+def batch_screen(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    _require_admin(db, user)
+    return batches.screen_table(db)
 
 
 @router.post("/batches", response_model=StartOut, status_code=202)
