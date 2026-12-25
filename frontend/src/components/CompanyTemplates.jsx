@@ -96,10 +96,12 @@ export function TemplateCandidates() {
         <span className="sp" />
         {mode === "readonly" && <StatusChip>只读</StatusChip>}
       </div>
-      <div className="row g6 wrap mb8" aria-label="审批链">
+      {/* issue 2188：审批流程降为表头上方一行文字链（点一步筛表，再点取消） */}
+      <div className="row g6 wrap mb8 sub" aria-label="审批链">
+        <span>审批流程：</span>
         {[["生成候选", candidates.length], ["知识管理员审", "审"], ["版式变更：专家认可", "认可"], ["业务负责人批", "批"], ["生效 v(n+1)", "生效"]].map(([n, k], i) => (
           <span key={n} className="row g6">{i > 0 && <span className="t3">→</span>}
-            <button type="button" className={`u-btn sm${stage === k ? " on" : ""}`} aria-pressed={stage === k}
+            <button type="button" className={`u-btn sm ghost${stage === k ? " on" : ""}`} aria-pressed={stage === k}
               onClick={() => setStage(stage === k || typeof k === "number" ? "" : k)}>{n} {typeof k === "number" ? k : candidates.filter((v) => at(v) === k).length}</button></span>
         ))}
       </div>

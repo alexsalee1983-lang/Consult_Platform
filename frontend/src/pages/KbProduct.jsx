@@ -2,6 +2,7 @@
 // 不加左栏项。四层：页头指标 → 三层说明与黄金样例 → 六个页签（每行标出自哪一层）。只读；唯一动作是知识管理员的
 // “待审基线候选 N → 版本与审批”（后端只给知识管理员这个字段，其他角色不显示）。
 import { useEffect, useState } from "react";
+import KbPending from "../components/KbPending.jsx";
 import { Link, useSearchParams } from "react-router";
 import RelLink from "../components/RelLink.jsx";
 import { api } from "../api.js";
@@ -83,6 +84,7 @@ export default function KbProduct({ code }) {
         </div>
         <Link className="u-btn" to={`/kb/panorama?view=product&product=${encodeURIComponent(data.code)}`}>← 知识全景</Link>
       </PageHeader>
+      <KbPending page="product" />
       <div className="kpis" aria-label="产品指标">
         <div className="pnl pad"><div className="kpi-v">{cov.rate}%</div><div className="sub">题库覆盖率 · 有槽位题的检查点 {cov.covered} / {cov.total}</div></div>
         <div className="pnl pad"><div className="kpi-v">{b.version}</div>

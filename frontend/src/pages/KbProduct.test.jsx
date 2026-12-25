@@ -27,7 +27,7 @@ const DATA = () => ({
 });
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
-  api: { kbProduct: async (code) => { asked.push(code); return DATA(); }, kbPanorama: async () => ({ options: { products: [{ code: "SOC", name: "SOC 运营体系设计" }, { code: "IRE", name: "IRE 事件响应" }] } }) },
+  api: { myTasks: async () => ({ tasks: [] }), kbProduct: async (code) => { asked.push(code); return DATA(); }, kbPanorama: async () => ({ options: { products: [{ code: "SOC", name: "SOC 运营体系设计" }, { code: "IRE", name: "IRE 事件响应" }] } }) },
 }));
 const { default: KbPanorama } = await import("./KbPanorama.jsx");
 
