@@ -4,7 +4,7 @@ import { api, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { DensityToggle, SavedViews } from "../components/ListTools.jsx";
-import { LIGHT_NAME, Radar } from "../components/charts.jsx";
+import { CHART_H, LIGHT_NAME, Radar } from "../components/charts.jsx";
 import { kbLineLink } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
@@ -56,7 +56,7 @@ function ProjectCard({ p, h }) {
         )}
       </div>
       <div className="pjb">
-        <div>{h ? <Radar items={h.lights} label={`${p.code} 五灯：${h.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
+        <div>{h ? <Radar items={h.lights} size={CHART_H.card} label={`${p.code} 五灯：${h.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
           : <div className="sub">五灯计算中</div>}</div>
         <div className="mw0">
           <div className="sub mb-2" title="按客户侧、我方、知识分列，每类最多两条，红灯在前；点一条直达处理页面">主要问题</div>

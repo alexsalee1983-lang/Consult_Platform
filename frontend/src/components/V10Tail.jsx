@@ -88,7 +88,7 @@ export function PackReview({ p, dcode, title, onExport }) {
 export function DonutCard({ parts, center, label, cap, children }) {
   return (
     <div className="pnl hero wrap mb8" aria-label={cap}>
-      <Ring parts={parts} size={130} center={center} label={label} />
+      <Ring parts={parts} center={center} label={label} />
       <div className="f1">
         <div className="cap">{cap}</div>
         <Legend parts={parts} />
@@ -121,9 +121,9 @@ export function AcceptMap({ p, now = new Date() }) {
   return (
     <section className="col g8 mb8" aria-label="收尾 · 验收">
       <div className="pnl hero wrap">
-        <Ring parts={parts} size={130} center={`${ok}/${rows.length}`} label={`合同验收条款对照 · 满足 ${ok} / ${rows.length}`} />
+        <Ring parts={parts} center={`${ok}/${rows.length}`} label={`合同验收条款对照 · 满足 ${ok} / ${rows.length}`} />
         <div className="f1"><div className="cap">合同验收条款对照</div><Legend parts={parts} /></div>
-        <Ring parts={cd} size={130} center={due ? left : "—"} label={due ? `处置倒计时 · 剩 ${left} 天` : "处置倒计时 · 验收后起算"} />
+        <Ring parts={cd} center={due ? left : "—"} label={due ? `处置倒计时 · 剩 ${left} 天` : "处置倒计时 · 验收后起算"} />
         <div className="f1">
           <div className="cap">处置倒计时</div>
           <div className="sub mt6">{due ? `按告知书保存期限，保留期到 ${p.deletion_due_on}，到期前提醒项目经理发起处置。` : "验收单签回（关口 ③）登记验收日后，按告知书保存期限起算。"}</div>

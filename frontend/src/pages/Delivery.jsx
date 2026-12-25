@@ -76,7 +76,7 @@ function CurrentExc({ code }) {
     <div className="ck2">
       {/* issue 2033（60-v10 交付管理 › 异常处理）：左五维雷达、右当前异常表（异常 | 触发 | 去向 | 状态） */}
       <section className="pnl pad" aria-label="五维健康">
-        {hl?.lights ? <Radar items={hl.lights} size={200} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} /> : <div className="sub">五维健康正在计算…</div>}
+        {hl?.lights ? <Radar items={hl.lights} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} /> : <div className="sub">五维健康正在计算…</div>}
         {hl?.lights && <div className="chartnote"><b>结论：</b>{hl.lights.filter((x) => x.light !== "ok").map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、") || "五维都正常"}</div>}
       </section>
       <section className="pnl pad" aria-label="本项目当前异常">

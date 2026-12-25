@@ -12,6 +12,7 @@ import { LoadFail, Loading } from "./common.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip } from "./kit.jsx";
+import { CHART_H } from "./charts.jsx";
 
 export const COLLECT_SUBS = [["ledger", "台账"], ["survey", "问卷汇总"], ["interview", "访谈汇总"], ["observe", "观察汇总"], ["asks", "追问清单"]];
 const MAX_SCORE = 5;   // 问卷自评满分 5（与后端 collect_summary.score 一致）
@@ -64,7 +65,8 @@ export function arrivalLines(series, today, w = 460, h = 180, pad = 30) {
 export function ArrivalCurve({ arrival }) {
   const [dept, setDept] = useState("");
   const s = (dept && arrival.by_dept[dept]) || arrival.all;
-  const L = arrivalLines(s, arrival.today);
+  const AH = CHART_H.main;   // 总成 2.5 主图档
+  const L = arrivalLines(s, arrival.today, 460, AH);
   return (
     <div aria-label="累积到货曲线">
       <div className="sb mb6"><span className="row g8"><span className="cap">累积到货曲线</span>
@@ -73,7 +75,7 @@ export function ArrivalCurve({ arrival }) {
         </select></span>
         <span className="sub">已到 <b className="mono">{s.got}</b> / 应收 <b className="mono">{s.total}</b>{s.overdue > 0 && <> · 逾期 <b className="mono">{s.overdue}</b></>}</span></div>
       {!L ? <div className="sub">{s.total ? "还没有约定日期和到货。" : "资料台账还没有应收项。"}</div> : (
-        <svg viewBox="0 0 460 180" width="100%" height="180" role="img" aria-label="计划、实际与逾期">
+        <svg viewBox={`0 0 460 ${AH}`} width="100%" height={AH} role="img" aria-label="计划、实际与逾期">
           <line x1="30" y1={L.base} x2="430" y2={L.base} stroke="var(--ln)" />
           <line x1="30" y1={L.top} x2="430" y2={L.top} stroke="var(--ln)" strokeDasharray="2 3" />
           <text x="26" y={L.top + 4} fontSize="10" textAnchor="end" fill="var(--tx3)">{s.total}</text>
@@ -82,8 +84,8 @@ export function ArrivalCurve({ arrival }) {
           {L.todayX != null && <line x1={L.todayX} y1="16" x2={L.todayX} y2={L.base} stroke="var(--cyan)" strokeDasharray="2 3" />}
           {L.lastPt && Array.from({ length: s.overdue }, (_, i) => (
             <circle key={i} aria-label="逾期" cx={L.lastPt.x - i * 8} cy={Math.min(L.base - 4, L.lastPt.y + 10)} r="4" fill="var(--crim)" />))}
-          <text x="30" y="176" fontSize="10" fill="var(--tx3)">{L.first.slice(5)}</text>
-          <text x="430" y="176" fontSize="10" textAnchor="end" fill="var(--tx3)">{L.end.slice(5)}</text>
+          <text x="30" y={AH - 4} fontSize="10" fill="var(--tx3)">{L.first.slice(5)}</text>
+          <text x="430" y={AH - 4} fontSize="10" textAnchor="end" fill="var(--tx3)">{L.end.slice(5)}</text>
         </svg>)}
       <div className="row g14 sub"><span>┄ 计划</span><span>━ 实际</span><span className="c-r">● 逾期</span></div>
     </div>
@@ -289,7 +291,7 @@ function Radar({ rows }) {
   if (rows.length < 3) return null;
   const pts = radarPoints(rows);
   return (
-    <svg width="220" height="200" viewBox="0 0 220 200" role="img" aria-label="问卷汇总雷达">
+    <svg width={CHART_H.main} height={CHART_H.main} viewBox="0 0 220 200" role="img" aria-label="问卷汇总雷达">
       {pts.map((p) => <line key={p.label} x1="110" y1="100" x2={p.ax} y2={p.ay} stroke="var(--ln)" />)}
       <polygon points={pts.map((p) => `${p.ax.toFixed(1)},${p.ay.toFixed(1)}`).join(" ")} fill="none" stroke="var(--ln)" />
       <polygon points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")} fill="var(--cyan)" fillOpacity="0.25" stroke="var(--cyan)" />

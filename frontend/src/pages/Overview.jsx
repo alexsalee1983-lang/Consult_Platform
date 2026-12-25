@@ -260,7 +260,7 @@ export default function Overview({ code, focus }) {
           <span className="sub">平台按规则自动打分（0～100），低于 60 为红；点任一维度看原因{hl?.thresholds_note ? `（${hl.thresholds_note}）` : ""}</span></div>
         {hl ? (
           <div className="ck-hl mt6">
-            <Radar items={hl.lights} size={220} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
+            <Radar items={hl.lights} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
             <ul className="lst g4">
               {hl.lights.map((x) => (
                 <li key={x.axis}><Link to={linkOf(x.link)} className="row g8">

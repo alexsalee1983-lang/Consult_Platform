@@ -209,7 +209,7 @@ function North({ m, prev, days, series }) {
           <b className="mono ind-big">{m?.value ?? 0}</b>
           <span className="sub">近 {days} 天累计 · 上一窗口 {prev}</span>
         </div>
-        <div className="f1 mw0"><Spark values={series?.qualified_cum || []} w={560} h={90} label="合格交付件累计线" /></div>
+        <div className="f1 mw0"><Spark values={series?.qualified_cum || []} w={560} h={90} tier="main" label="合格交付件累计线" /></div>
       </div>
       <div className="sub tx2">{northConclusion(m?.value ?? 0, prev, days)}</div>
     </section>
@@ -273,7 +273,7 @@ function Quad({ m, series, ledger, spot, health }) {
       <section className="pnl pad ind-card" aria-label="质量">
         <b>质量 · 门禁一次通过率</b>
         <Big>{show(m.gate_first_pass || {})}</Big>
-        <Spark values={series?.first_pass || []} h={70} label="门禁一次通过率分段" />
+        <Spark values={series?.first_pass || []} h={70} tier="card" label="门禁一次通过率分段" />
         <div className="sub ind-sep">
           建议类章节改稿幅度 <b className="mono">{show(m.advice_edit_magnitude || {})}</b>
         </div>
@@ -281,7 +281,7 @@ function Quad({ m, series, ledger, spot, health }) {
       <section className="pnl pad ind-card" aria-label="效率">
         <b>效率 · 初稿时长（中位数）</b>
         <Big>{show(m.draft_hours || {})}</Big>
-        <Spark values={series?.draft_hours || []} h={70} label="初稿时长分段" />
+        <Spark values={series?.draft_hours || []} h={70} tier="card" label="初稿时长分段" />
         <div className="sub">证据齐到初稿齐的日历小时，含 Agent 自动起草</div>
       </section>
       <section className="pnl pad ind-card" aria-label="知识">
