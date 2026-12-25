@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -447,7 +447,7 @@ def _import_checked(db: Session, batch: Path, actor: str) -> tuple[acq.ReturnRep
             c = p.split(":", 1)[0]
             cats[c] = cats.get(c, 0) + 1
         _settle_packs(db, _manifest_urls(batch), False, ref, len(report.problems))
-        audit.record(db, actor=actor, action="kb.gap.return", result="blocked", batch=ref, problems=cats)
+        audit.record(db, actor=actor, action="kb.gap.return", result="blocked", batch=ref, files=report.count, problems=cats)
         return report, 0
     manifest = json.loads((batch / acq.RETURN_MANIFEST).read_text(encoding="utf-8"))
     rows = manifest["files"]
@@ -494,6 +494,32 @@ def recent_returns(db: Session, limit: int = 10) -> list[dict[str, Any]]:
         out.append({"at": a.at, "batch": str(d.get("batch", "")), "ok": a.result == "allowed",
                     "files": int(d.get("files") or 0), "closed": int(d.get("closed") or 0),
                     "manual": int(d.get("manual") or 0), "problems": sum(int(v) for v in problems.values())})
+    return out
+
+
+def weekly_returns(db: Session, weeks: int = 8, today: date | None = None) -> list[dict[str, Any]]:
+    """#2189（60-v10 kopsk“采集量 · 近 8 周”）：按 ISO 周汇总回传核对审计 kb.gap.return——通过文件数、整批拒收文件数与批次数。
+    只读计数；拒收审计自 #2189 起带 files，旧记录没有按 0 计、批次照数。"""
+    today = today or utcnow().date()
+    first = today - timedelta(days=today.weekday() + 7 * (weeks - 1))
+    out: list[dict[str, Any]] = [
+        {"week": f"W{(first + timedelta(weeks=i)).isocalendar().week:02d}", "start": str(first + timedelta(weeks=i)),
+         "passed": 0, "rejected": 0, "rejected_batches": 0} for i in range(weeks)]
+    since = aware(datetime.combine(first, datetime.min.time()))
+    for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.gap.return", AuditLog.at >= since)):
+        i = (aware(a.at).date() - first).days // 7
+        if not 0 <= i < weeks:
+            continue
+        try:
+            d = json.loads(a.detail or "{}")
+        except ValueError:
+            d = {}
+        files = int(d.get("files") or 0) if isinstance(d, dict) else 0
+        if a.result == "allowed":
+            out[i]["passed"] += files
+        else:
+            out[i]["rejected"] += files
+            out[i]["rejected_batches"] += 1
     return out
 
 

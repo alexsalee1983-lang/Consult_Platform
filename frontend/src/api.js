@@ -1091,6 +1091,7 @@ export const api = {
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
+  kbReturnsWeekly: () => request("/api/kb/sources/returns/weekly"),   // #2189 采集量近 8 周
   // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
   kbDispatch: () => download("/api/kb/sources/dispatch"),
   kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）

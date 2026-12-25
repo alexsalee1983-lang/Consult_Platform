@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
 import { CHART_H, Ring, Spark } from "../components/charts.jsx";
 import { Loading } from "../components/common.jsx";
@@ -51,7 +52,9 @@ function Renew({ r }) {
   ];
   return (
     <section className="pnl pad" aria-label="到期复核">
-      <h2 className="h2">到期：自动续期 {r.renewed} · 待复核 {r.flagged}</h2>
+      {/* #2189（60-v10 kopsk）：标题旁“看待复核”去审核台待复审（到期异常复核卡在那里办） */}
+      <div className="sb"><h2 className="h2">到期：自动续期 {r.renewed} · 待复核 {r.flagged}</h2>
+        <Link className="u-btn sm" to="/kb/card/version?tab=recheck">看待复核</Link></div>
       <div className="row mt6">
         <Ring parts={parts} size={CHART_H.main} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期处理构成" />
         <div className="sub">
