@@ -679,6 +679,7 @@ PROTECTED = [
     ("POST", "/api/kb/archive/KB-000001/restore"),
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
+    ("GET", "/api/kb/batches/screen"),             # 六期 6.5 初筛例外小表
     ("POST", "/api/kb/batches"),
     ("POST", "/api/kb/batches/1/rollback"),        # 六期 #1689 回滚批次
     ("POST", "/api/kb/batches/1/rollback/undo"),
