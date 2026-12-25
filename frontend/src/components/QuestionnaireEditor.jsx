@@ -6,8 +6,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { WAIT_TEXT, useModelDown } from "../modelStatus.js";
+import { useVirtual } from "../speed.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
+
+const px = (n) => `${n}px`;   // 虚拟化占位行高（只经自定义属性传，issue 1406 口径）
 
 const optText = (opts) => (opts || []).map((o) => o.text || o.label).filter(Boolean).join(" / ");
 const splitOpts = (s) => s.split(/\s*[/／]\s*/).map((x) => x.trim()).filter(Boolean);
@@ -119,6 +122,9 @@ export default function QuestionnaireEditor({ code }) {
     Promise.resolve().then(() => api.surveyQ(code)).then(setD).catch(() => setBad(true));
   }, [code]);
   useEffect(load, [load]);
+  // issue 2195（总成 2.7）：本部门超 100 题只渲染可见窗口；拖动 / 键盘排序仍按全表下标（start + i）
+  const curRows = ((d?.depts || []).find((t) => t.dept === at) || d?.depts?.[0])?.rows || [];
+  const vr = useVirtual(curRows.length, { rowH: 64, height: 640 });
   if (bad) return <LoadFail what="问卷" onRetry={load} />;
   if (!d) return <Loading />;
   const tabs = d.depts || [];
@@ -169,8 +175,9 @@ export default function QuestionnaireEditor({ code }) {
       {msg.ok && <div className="sub ok-msg mb8" role="status">{msg.ok}</div>}
       {msg.err && <div className="err sub mb8" role="alert">{msg.err}</div>}
       {cur.rows.length === 0 && <div className="sub mb8">本部门还没有题，用下面三种方式加题。</div>}
-      <ol className="qe-list">
-        {cur.rows.map((r, i) => (
+      <ol className="qe-list" {...vr.box}>
+        {vr.padTop > 0 && <li aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padTop) }} />}
+        {cur.rows.slice(vr.start, vr.end).map((r, k) => { const i = vr.start + k; return (
           <li key={r.id} className={`qe-row${drag === i ? " drag" : ""}`} draggable={!r.draft}
             onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i)}>
             <span role="button" tabIndex={0} className="qe-hd" title="拖动排序（Alt+↑/↓）" aria-label={`排序 ${r.code}`} onKeyDown={onKey(i)}>⋮⋮</span>
@@ -197,7 +204,8 @@ export default function QuestionnaireEditor({ code }) {
             </div>
             {del?.row.id === r.id && <DeleteAsk code={code} row={r} impact={del.imp} onDone={done} onCancel={() => setDel(null)} setMsg={setMsg} />}
           </li>
-        ))}
+        ); })}
+        {vr.padBottom > 0 && <li aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padBottom) }} />}
       </ol>
       {add && <AddPanel code={code} dept={cur.dept} kind={add} onDone={done} onCancel={() => setAdd("")} setMsg={setMsg} />}
       <div className="row mt8 qe-acts">

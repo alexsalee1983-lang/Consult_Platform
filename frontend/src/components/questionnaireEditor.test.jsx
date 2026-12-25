@@ -139,3 +139,24 @@ test("已发放且有改动：生成增量补发件只含改动的题", async ()
   expect(stub.surveyQIssue).toHaveBeenCalledWith("BANK-A", "运维部", "delta");
   expect(c.textContent).toContain("已生成增量补发件（运维部 v2，1 题）");
 });
+
+// issue 2195（总成 2.7 长列表虚拟化）：一个部门超 100 题只渲染可见窗口，排序仍按全表下标
+test("问卷 150 题只渲染可见窗口，上下占位撑高；窗口外的题键盘排序仍按全表位置", async () => {
+  const rows = Array.from({ length: 150 }, (_, i) => R(i + 1, `Q-${i + 1}`, `题 ${i + 1}`));
+  const ord = [];
+  stub.surveyQ = async () => VIEW({ rows });
+  stub.surveyQOrder = async (c, dept, ids) => { ord.push(ids); return VIEW({ rows }); };
+  const c = await render();
+  const real = c.querySelectorAll("ol.qe-list > li.qe-row");
+  expect(real.length).toBeGreaterThan(0);
+  expect(real.length).toBeLessThan(60);
+  expect(c.querySelector("ol.qe-list > li.vpad[aria-hidden]")).toBeTruthy();
+  const box = c.querySelector("[data-vbox]");
+  expect(box).toBeTruthy();
+  await act(async () => { box.scrollTop = 64 * 100; box.dispatchEvent(new Event("scroll")); });
+  const hd = btn(c, "排序 Q-101");
+  expect(hd).toBeTruthy();
+  await act(async () => { hd.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true })); });
+  await tick();
+  expect(ord[0].indexOf(101)).toBe(99);
+});
