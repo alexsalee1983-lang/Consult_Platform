@@ -175,6 +175,15 @@ def kb_snapshot_record(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_snapshot_last_ok(args: argparse.Namespace) -> int:
+    """#2181：打印最近一次 kb.snapshot.ok 的 Unix 秒数（从没成功过为 0），给 scripts/kb_snapshot.sh --check 判断是否停摆。"""
+    from ..services import ops
+    with SessionLocal() as db:
+        ok = ops.kb_snapshot_last(db)["ok"]
+    print(int(ok.timestamp()) if ok else 0)
+    return 0
+
+
 def verify_audit(args: argparse.Namespace) -> int:
     with SessionLocal() as db:
         r = audit.verify_chain(db, args.expect_head)

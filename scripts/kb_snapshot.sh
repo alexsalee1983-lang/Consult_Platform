@@ -2,6 +2,7 @@
 # 试用机每日知识快照（决策记录 2026-11-25：知识正本在平台知识区，资料仓存每日快照作异地备份与迁生产底稿；#2095 由资料仓
 # ops/kb_snapshot.sh 迁入代码仓）。在平台仓库根目录执行（cron 示例见 scripts/kb_snapshot.env.example）：
 #   bash scripts/kb_snapshot.sh
+#   bash scripts/kb_snapshot.sh --check   # #2181 每小时：超过 26 小时没成功（如关机错过 cron）就发群并补跑一次
 # 流程：kb-export --include-company 导出到后端容器 /tmp → 容器里打 tar 流式取出（#1391 起 /tmp 是内存盘，docker compose cp
 #   读不到 tmpfs 挂载，12-14 起快照因此天天失败）→ 在资料仓上游最新提交上的临时工作树里替换 exports/trial-snapshot/ → 推送。
 #   不碰部署机资料仓的工作区和本地分支（#1856 只读只拉取）；被别人抢先推送就重取上游重做（最多 3 次）。
@@ -18,13 +19,37 @@ ENV_FILE="${KB_SNAPSHOT_ENV:-$ROOT/scripts/kb_snapshot.env}"
 SUBDIR="${KB_SNAPSHOT_SUBDIR:-exports/trial-snapshot}"
 read -r -a DC <<< "${KB_SNAPSHOT_DC:-docker compose}"
 ALERT="${KB_SNAPSHOT_ALERT_CMD:-}"
+be() { "${DC[@]}" exec -T backend "$@"; }
+say() {  # 发统筹群（没配只记日志）
+  if [ -n "$ALERT" ]; then
+    # shellcheck disable=SC2086
+    $ALERT "$1" || echo "告警命令失败：$ALERT" >&2
+  else
+    echo "没配 KB_SNAPSHOT_ALERT_CMD，只记审计" >&2
+  fi
+}
+
+# #2181：平台没有 Alertmanager（docs/监控.md），Prometheus 的“超过 26 小时”规则只在看板上亮、到不了群。
+# 每小时 --check：上次成功超过门槛就发群并补跑一次；同一段停摆（上次成功时间不变）只报一次、只补跑一次，
+# 之后照旧靠每日 cron 与失败告警。后端连不上（如刚开机）或从没成功过：不报，下小时再查。
+if [ "${1:-}" = --check ]; then
+  STAMP="${KB_SNAPSHOT_STALE_STAMP:-$HOME/.kb_snapshot_stale}"
+  last="$(be python -m app.cli kb-snapshot-last-ok 2>/dev/null | tail -1)" || { echo "$(date -Is) 后端连不上，下小时再查"; exit 0; }
+  case "$last" in ''|*[!0-9]*|0) exit 0;; esac
+  age=$(( $(date +%s) - last ))
+  [ "$age" -gt "${KB_SNAPSHOT_STALE_SECONDS:-93600}" ] || exit 0
+  [ "$(cat "$STAMP" 2>/dev/null || true)" != "$last" ] || exit 0
+  echo "$last" > "$STAMP"
+  when="$(date -d "@$last" '+%m-%d %H:%M' 2>/dev/null || echo "$last")"
+  say "知识快照超过 26 小时没有成功（上次成功 $when，已停 $((age / 3600)) 小时），已自动补跑一次；#2181"
+  echo "$(date -Is) 停 $((age / 3600)) 小时，补跑"
+fi
 
 exec 9>"${KB_SNAPSHOT_LOCK:-/tmp/kb_snapshot.lock}"
 if command -v flock >/dev/null && ! flock -n 9; then echo "$(date -Is) 上一次还在跑，跳过"; exit 0; fi
 
 D="$(date +%Y%m%d)"; IN="/tmp/kb-snap-$D"
 WORK="$(mktemp -d)"; WT="$WORK/wt"
-be() { "${DC[@]}" exec -T backend "$@"; }
 cleanup() {
   git -C "$KB_REPO" worktree remove --force "$WT" >/dev/null 2>&1 || true
   rm -rf "$WORK"; be rm -rf "$IN" >/dev/null 2>&1 || true
@@ -35,12 +60,7 @@ fail() {  # <阶段> <原因>
   local msg="知识快照失败（阶段 $1，快照 $D）；原因看试用机 kb_snapshot 日志，#2095"   # 告警只发阶段+日期，原因细节只写本地日志
   echo "$(date -Is) $msg｜$2" >&2
   be python -m app.cli kb-snapshot-record --state fail --stage "$1" >/dev/null 2>&1 || echo "失败审计没记上（后端不可用？），只靠告警命令" >&2
-  if [ -n "$ALERT" ]; then
-    # shellcheck disable=SC2086
-    $ALERT "$msg" || echo "告警命令失败：$ALERT" >&2
-  else
-    echo "没配 KB_SNAPSHOT_ALERT_CMD，只记审计" >&2
-  fi
+  say "$msg"
   exit 2
 }
 

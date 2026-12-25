@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ STUB = r'''#!/usr/bin/env bash
 shift 3   # exec -T backend
 case "$*" in
   "python -m app.cli kb-snapshot-record"*) echo "${*:5}" >> "$STUB_REC"; exit 0;;
+  "python -m app.cli kb-snapshot-last-ok") [ -n "$STUB_DOWN" ] && exit 1; echo "${STUB_LAST_OK:-0}"; exit 0;;
   "rm -rf "*) exit 0;;
   "python -m app.cli kb-export "*) [ "$STUB_FAIL" = export ] && { echo "没有这个账号" >&2; exit 1; }
      echo "导出 3 条到 $4"; echo "清单哈希：abc"; exit 0;;
@@ -62,12 +64,13 @@ def _setup(tmp: Path) -> dict[str, str]:
     return {**os.environ, **ENV_ID, "KB_REPO": repo.as_posix(), "KB_EXPORT_AS": "kbadmin",
             "KB_SNAPSHOT_DC": f"bash {stub.as_posix()}",
             "KB_SNAPSHOT_ALERT_CMD": f"bash {alert.as_posix()}",
-            "KB_SNAPSHOT_LOCK": (tmp / "lock").as_posix(), "KB_SNAPSHOT_ENV": (tmp / "none.env").as_posix(),
+            "KB_SNAPSHOT_LOCK": (tmp / "lock").as_posix(),
+            "KB_SNAPSHOT_STALE_STAMP": (tmp / "stale").as_posix(), "KB_SNAPSHOT_ENV": (tmp / "none.env").as_posix(),
             "STUB_REC": (tmp / "rec.txt").as_posix(), "STUB_SRC": src.as_posix(), "STUB_FAIL": ""}
 
 
-def _run(env: dict[str, str], **over: str) -> subprocess.CompletedProcess:
-    return subprocess.run([BASH, SCRIPT.as_posix()], capture_output=True, text=True, encoding="utf-8",
+def _run(env: dict[str, str], *args: str, **over: str) -> subprocess.CompletedProcess:
+    return subprocess.run([BASH, SCRIPT.as_posix(), *args], capture_output=True, text=True, encoding="utf-8",
                           env={**env, **over})
 
 
@@ -158,3 +161,38 @@ def test_snapshot_rejects_unsafe_subdir(tmp_path: Path, sub: str) -> None:
     assert r.returncode == 2
     assert "阶段 config" in _lines(tmp_path / "alerts.txt")[-1]
     assert "exports/trial-snapshot/manifest.json" not in _origin_files(tmp_path)
+
+
+# #2181：没有 Alertmanager，Prometheus 的 26 小时规则送不到群；关机错过 cron 后由每小时 --check 补报并补跑一次
+@needs_git
+def test_check_stale_alerts_once_and_catches_up(tmp_path: Path) -> None:
+    env = _setup(tmp_path)
+    old = str(int(time.time()) - 32 * 3600)
+    r = _run(env, "--check", STUB_LAST_OK=old)
+    assert r.returncode == 0, r.stderr + r.stdout
+    alerts = _lines(tmp_path / "alerts.txt")
+    assert len(alerts) == 1 and "超过 26 小时" in alerts[0] and "已自动补跑" in alerts[0]
+    assert _lines(tmp_path / "rec.txt") == ["--state ok --count 3"]          # 补跑成功
+    assert "exports/trial-snapshot/manifest.json" in _origin_files(tmp_path)
+    # 同一段停摆（上次成功时间没变）下一小时不重复报、不重复补跑
+    r2 = _run(env, "--check", STUB_LAST_OK=old)
+    assert r2.returncode == 0 and len(_lines(tmp_path / "alerts.txt")) == 1
+    assert len(_lines(tmp_path / "rec.txt")) == 1
+
+
+@needs_git
+@pytest.mark.parametrize("over", [{"STUB_LAST_OK": "fresh"}, {"STUB_LAST_OK": "0"}, {"STUB_DOWN": "1"}])
+def test_check_quiet_when_fresh_never_or_backend_down(tmp_path: Path, over: dict[str, str]) -> None:
+    env = _setup(tmp_path)
+    if over.get("STUB_LAST_OK") == "fresh":   # 内容无变化不提交也记 ok，时间戳照样新 → 不误报
+        over = {"STUB_LAST_OK": str(int(time.time()) - 3600)}
+    r = _run(env, "--check", **over)
+    assert r.returncode == 0, r.stderr + r.stdout
+    assert _lines(tmp_path / "alerts.txt") == [] and _lines(tmp_path / "rec.txt") == []
+
+
+def test_kb_snapshot_last_ok_cli(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli_main(["kb-snapshot-record", "--state", "ok", "--count", "2"]) == 0
+    capsys.readouterr()
+    assert cli_main(["kb-snapshot-last-ok"]) == 0
+    assert abs(int(capsys.readouterr().out.strip()) - time.time()) < 300
