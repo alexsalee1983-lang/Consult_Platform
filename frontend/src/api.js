@@ -979,6 +979,7 @@ export const api = {
   kbItemList: (q = {}) => request(`/api/kb/items?${new URLSearchParams(q)}`),   // 2036 知识全景条目列表（只读，后端最多 500 条）
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
+  kbBatchScreen: () => request("/api/kb/batches/screen"),            // #2176：初筛例外小表（总成 6.5）
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),
   // 六期 A64（含 A98）：健康总览只取 B70 对账结果（docs/知识中心开发计划v3.3.md 第四节）
   kbHealthOverview: (q = {}) => request(`/api/kb/health/overview?${new URLSearchParams(q)}`),
