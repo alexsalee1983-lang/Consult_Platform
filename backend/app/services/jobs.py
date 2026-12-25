@@ -213,14 +213,19 @@ def job_timeout(kind: str) -> int:
     return short_timeout()
 
 
+# #2142：单条要跑很久的模型类任务固定走批量道（并发上限 = JOB_BULK_WORKERS），不占日常道唯一槽位饿死回扫；
+# .env 的 JOB_BULK_KINDS 只写了 kb.evidence_fill 也生效。
+BUILTIN_BULK_KINDS: frozenset[str] = frozenset({"kb.sample_agent"})
+
+
 def bulk_kinds() -> set[str]:
-    """走批量道的种类（配置 JOB_BULK_KINDS）；JOB_BULK_WORKERS 为 0 时不分批量道，返回空集。"""
+    """走批量道的种类（配置 JOB_BULK_KINDS + BUILTIN_BULK_KINDS）；JOB_BULK_WORKERS 为 0 时不分批量道，返回空集。"""
     from ..core.config import get_settings
 
     s = get_settings()
     if int(s.job_bulk_workers) <= 0:
         return set()
-    return {k.strip() for k in s.job_bulk_kinds.split(",") if k.strip()} - long_kinds()
+    return ({k.strip() for k in s.job_bulk_kinds.split(",") if k.strip()} | BUILTIN_BULK_KINDS) - long_kinds()
 
 
 def bulk_workers() -> int:
