@@ -208,7 +208,7 @@ export default function MidPack({ p, dcode }) {
           <div className="cap">领域 × 来源 · 事实条数（红框 = 有冲突）</div>
           <DomSrcSvg list={list} />
         </div>
-        <Ring parts={parts} size={150} center={list.length} label={`置信度环 · 事实 ${list.length} 条`} />
+        <Ring parts={parts} center={list.length} label={`置信度环 · 事实 ${list.length} 条`} />
         <div className="f1">
           <Legend parts={parts} />
           <div className="kpis mt8">

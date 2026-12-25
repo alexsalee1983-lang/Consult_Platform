@@ -7,11 +7,14 @@
   一律全部放行（程序核对和入库后的门禁照常），结果记 status。
 - Agent 只能按序号点名本批文件，点到批外的忽略；页面里的指令按 md 硬规则 3 当数据。
 - 审计 kb.collector_screen 只记批次、条目数、丢弃数、丢弃文件的 sha256、状态和模型，不记标题、正文和理由。
+- 六期 #2176（总成 6.5 初筛，走查 B3）：另记例外三类（候选、新颖度“待核对”、异常含“指令”）的条数与文件 sha256，
+  供入库批次页签前的初筛小表（batches.screen_table）和例外清单（ingest_run.exceptions，候选按批）读取，不在读取时调模型。
 """
 from __future__ import annotations
 
 import html
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,6 +48,8 @@ class Screen:
     model: str = ""
     dropped: dict[str, str] = field(default_factory=dict)    # 文件名 → 理由（只在内存里用，不进审计）
     suggests: dict[str, str] = field(default_factory=dict)   # 文件名 → 入队 / 候选 / 丢弃
+    pending: set[str] = field(default_factory=set)            # 新颖度“待核对”的文件名
+    instruction: set[str] = field(default_factory=set)        # 异常栏记了“页面含指令性文字”的文件名（md 硬规则 3）
 
 
 def excerpt(path: Path) -> str:
@@ -76,8 +81,9 @@ def _message(rows: list[dict], src: dict[str, KbSource], batch: Path) -> str:
             f"# 本来源已采集清单\n平台入库时按 sha256 和文号去重，此处不提供\n\n# 抓到的条目\n{items}")
 
 
-def _parse(data: dict, rows: list[dict]) -> dict[str, tuple[str, str]]:
-    out: dict[str, tuple[str, str]] = {}
+def _parse(data: dict, rows: list[dict]) -> dict[str, tuple[str, str, str, str]]:
+    """文件名 → (建议, 理由, 新颖度, 异常)。"""
+    out: dict[str, tuple[str, str, str, str]] = {}
     for x in data.get("items") or []:
         if not isinstance(x, dict):
             continue
@@ -86,7 +92,8 @@ def _parse(data: dict, rows: list[dict]) -> dict[str, tuple[str, str]]:
         except (TypeError, ValueError):
             continue
         if 1 <= no <= len(rows) and x.get("suggest") in SUGGESTS:
-            out[str(rows[no - 1]["file"])] = (str(x["suggest"]), str(x.get("reason") or "")[:200])
+            out[str(rows[no - 1]["file"])] = (str(x["suggest"]), str(x.get("reason") or "")[:200],
+                                              str(x.get("novelty") or ""), str(x.get("anomaly") or ""))
     return out
 
 
@@ -118,19 +125,29 @@ def screen(db: Session, batch: Path, rows: list[dict], src: dict[str, KbSource],
             out.status, out.note, out.model = "skipped", "未接入模型（演示模式），全部放行", r.completion.model
             break
         out.status, out.model = "ok", r.completion.model
-        for f, (suggest, reason) in _parse(r.data, part).items():
+        for f, (suggest, reason, novelty, anomaly) in _parse(r.data, part).items():
             out.suggests[f] = suggest
+            if novelty == "待核对":
+                out.pending.add(f)
+            if "指令" in anomaly:
+                out.instruction.add(f)
             if suggest == "丢弃":
                 out.dropped[f] = reason
     if out.status != "ok":
-        out.dropped, out.suggests = {}, {}
+        out.dropped, out.suggests, out.pending, out.instruction = {}, {}, set(), set()
     return _record(db, batch, rows, out, actor)
 
 
 def _record(db: Session, batch: Path, rows: list[dict], out: Screen, actor: str) -> Screen:
     sha = {str(r["file"]): str(r.get("sha256", "")).lower()[:64] for r in rows}
+
+    def hashes(files: Iterable[str]) -> list[str]:
+        return sorted(sha[f] for f in files)[:50]
+
+    cand = [f for f, s in out.suggests.items() if s == "候选"]
     audit.record(db, actor=actor, action="kb.collector_screen", result="allowed", batch=batch.name[:64],
-                 items=len(rows), dropped=len(out.dropped), candidate=sum(s == "候选" for s in out.suggests.values()),
-                 dropped_sha256=sorted(sha[f] for f in out.dropped)[:50], status=out.status, model=out.model,
-                 agent=AGENT)
+                 items=len(rows), dropped=len(out.dropped), candidate=len(cand), pending=len(out.pending),
+                 instruction=len(out.instruction), dropped_sha256=hashes(out.dropped), candidate_sha256=hashes(cand),
+                 pending_sha256=hashes(out.pending), instruction_sha256=hashes(out.instruction),
+                 status=out.status, model=out.model, agent=AGENT)
     return out

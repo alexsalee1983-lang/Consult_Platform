@@ -63,6 +63,7 @@ from .ops import (  # noqa: F401
     indicators_cmd,
     _head_hash,
     backup_record,
+    kb_snapshot_last_ok,
     kb_snapshot_record,
     kb_sync_record,
     _git_hash,
@@ -555,6 +556,8 @@ def main(argv: list[str] | None = None) -> int:
     ksn.add_argument("--stage", choices=["", "export", "copy", "push"], default="")
     ksn.add_argument("--count", type=int, default=0)
     ksn.set_defaults(func=kb_snapshot_record)
+    sub.add_parser("kb-snapshot-last-ok", help="打印最近一次成功知识快照的 Unix 秒数，没有为 0（kb_snapshot.sh --check 用，#2181）"
+                   ).set_defaults(func=kb_snapshot_last_ok)
     args = p.parse_args(argv)
     if args.func in (catalog_check, product_check, product_new, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）
         return args.func(args)
