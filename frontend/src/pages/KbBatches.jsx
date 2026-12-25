@@ -140,6 +140,39 @@ function Rollback({ b, onDone, setMsg }) {
   );
 }
 
+// 六期 #2176（总成 6.5 初筛，走查 B3）：入库批次页签前的“初筛”小表，只列有例外（候选、待核对、页面含指令性文字）的回传批次；
+// “丢弃”只计数；候选按批进例外清单（点“看候选”把下方例外清单筛到该批）。无例外时整块不出现。数据只有计数与文件哈希。
+function ScreenTable({ data, error, onBatch }) {
+  if (error) return <div className="err" role="alert">初筛结果加载失败：{error}</div>;
+  if (!data?.items?.length) return null;
+  const n = (v, cls) => (v > 0 ? <span className={`u-chip ${cls}`}>{v}</span> : <span className="sub">0</span>);
+  return (
+    <section className="pnl pad" aria-label="初筛">
+      <div className="sb"><h2 className="h2">初筛</h2>
+        <span className="sub">只列例外 · 近 30 天丢弃 {data.dropped} 条（只计数）</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>回传批次</th><th>条数</th><th>候选</th><th>待核对</th><th>含指令性文字</th><th>丢弃</th><th>初筛</th><th /></tr></thead>
+          <tbody>
+            {data.items.map((r) => (
+              <tr key={r.batch}>
+                <td className="mono">{r.batch}</td>
+                <td className="mono">{r.items}</td>
+                <td>{n(r.candidate, "c-a")}</td>
+                <td>{n(r.pending, "c-a")}</td>
+                <td>{n(r.instruction, "c-r")}</td>
+                <td className="mono sub">{r.dropped}</td>
+                <td className="mono sub">{when(r.at)}</td>
+                <td>{r.candidate > 0 && <button className="u-btn sm" type="button" onClick={() => onBatch(r.batch)}>看候选</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 // 六期 #2036（v10 data-kc-exc）：例外清单——入库流水线自动处理不了的事，默认按 Agent 建议；
 // 例外（核验失败等）、下发包异常、投毒三类 + 未处理 / 全部筛选；批量 确认（按 Agent 建议放行）/ 退回（撤回）走 #2040 批量接口，
 // 只处理版本例外；归档 / 转派不适用于例外，置灰并说明。
@@ -213,6 +246,8 @@ export default function KbBatches() {
   const [exc, setExc] = useState(null);
   const [excErr, setExcErr] = useState("");
   const [excBatch, setExcBatch] = useState("");
+  const [screen, setScreen] = useState(null);
+  const [screenErr, setScreenErr] = useState("");
 
   const load = useCallback(() => api.kbBatches().then(setList).catch(setError), []);
 
@@ -224,6 +259,7 @@ export default function KbBatches() {
   useEffect(() => {
     load();
     loadExc();
+    api.kbBatchScreen().then(setScreen).catch((e) => setScreenErr(e.message));
     api.kbBatchSources().then(setSources).catch((e) => setSourcesError(e.message));   // A158：失败不当成“没有可选目录”
   }, [load, loadExc]);
 
@@ -253,6 +289,7 @@ export default function KbBatches() {
         <button className="u-btn sm" type="button" onClick={load}>刷新</button>
       </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
+      <ScreenTable data={screen} error={screenErr} onBatch={setExcBatch} />
       <ExceptionList items={exc} error={excErr} batch={excBatch} onBatch={setExcBatch} onReload={loadExc} />
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
