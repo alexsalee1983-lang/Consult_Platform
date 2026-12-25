@@ -878,11 +878,14 @@ def official_whitelist_urls() -> tuple[str, ...]:
     return _registry_whitelist() if wl is None else wl
 
 
-def official_hosts() -> tuple[str, ...]:
+def official_hosts(exclude: str = "") -> tuple[str, ...]:
+    """exclude：不算这一条正式来源网址（来源登记表判某来源本身时用，防自证）。"""
     from urllib.parse import urlsplit
 
     out = []
     for u in official_whitelist_urls():
+        if exclude and u.strip() == exclude.strip():
+            continue
         try:
             h = (urlsplit(u.strip()).hostname or "").lower()
         except ValueError:
@@ -892,7 +895,7 @@ def official_hosts() -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
-def is_official(url: str) -> bool:
+def is_official(url: str, exclude: str = "") -> bool:
     """原网址的主机是某个正式来源的主机或其子域名（与 compliance_auto.whitelisted 同按主机认）。"""
     from urllib.parse import urlsplit
 
@@ -902,7 +905,7 @@ def is_official(url: str) -> bool:
     except ValueError:
         return False
     return (u.scheme in ("http", "https") and bool(host)
-            and any(host == h or host.endswith("." + h) for h in official_hosts()))
+            and any(host == h or host.endswith("." + h) for h in official_hosts(exclude)))
 
 
 def _law_versioned(d: Doc) -> bool:
