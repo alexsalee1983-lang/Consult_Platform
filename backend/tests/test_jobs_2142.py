@@ -195,3 +195,28 @@ def test_builtin_overrides_for_known_long_short_kinds(monkeypatch):
     assert jobs.job_timeout(PLAIN) == 900
     monkeypatch.setattr(get_settings(), "job_timeout_overrides", "kb.source_fill_backfill=7200")
     assert jobs.job_timeout("kb.source_fill_backfill") == 7200
+
+
+def test_sample_agent_takes_bulk_lane_not_short_lane(monkeypatch):
+    """#2142 第 1 条：kb.sample_agent 单条可跑满 3600 秒，不再占日常道唯一槽位（饿死 kb.source_fill_backfill），
+    改走批量道（并发上限 = JOB_BULK_WORKERS）；.env 里 JOB_BULK_KINDS 只写 kb.evidence_fill 也生效，JOB_BULK_WORKERS=0 时回日常道。"""
+    monkeypatch.setattr(get_settings(), "job_bulk_kinds", "kb.evidence_fill")
+    monkeypatch.setattr(get_settings(), "job_bulk_workers", 3)
+    assert agent_sample.JOB in jobs.bulk_kinds()
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind.in_([agent_sample.JOB, PLAIN]))):
+            db.delete(j)
+        db.commit()
+        s = jobs.enqueue(db, agent_sample.JOB, {}, created_by="tester")
+        p = jobs.enqueue(db, PLAIN, {}, created_by="tester")
+        kinds = [agent_sample.JOB, PLAIN]
+        got = jobs.claim(db, "w", lane=jobs.LANE_SHORT, kinds=kinds)
+        assert got is not None and got.id == p
+        assert jobs.claim(db, "w", lane=jobs.LANE_SHORT, kinds=kinds) is None   # 日常道不领抽检
+        got = jobs.claim(db, "w", lane=jobs.LANE_BULK, kinds=kinds)
+        assert got is not None and got.id == s
+        for j in db.scalars(select(Job).where(Job.kind.in_(kinds))):
+            db.delete(j)
+        db.commit()
+    monkeypatch.setattr(get_settings(), "job_bulk_workers", 0)
+    assert agent_sample.JOB not in jobs.bulk_kinds()

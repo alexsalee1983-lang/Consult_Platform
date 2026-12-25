@@ -53,6 +53,9 @@ from . import assessment, briefing, card_model, configs, findings
 from . import consistency, customizations, deliverables, multifile, profile, revision_features
 
 JOB_KIND = "agent_run.step"
+FACTS_JOB = "agent_run.facts"    # issue 2150（负责人 12-24 选 1）：回收完成关口放行后平台排一次，只生成 D3
+FACTS_ONLY = "facts-only"        # 只跑 D3 那一步的运行（agent_runs.chain 记这个，不加列）
+FACTS_DELIVERABLE = "D3"
 MAX_ATTEMPTS = 3
 ACTIVE = ("queued", "running", "waiting")
 EVIDENCE_CHARS = 6000        # 每条证据最多交给模型的字数
@@ -205,6 +208,79 @@ def preflight(db: Session, project: Project) -> tuple[int, str, str] | None:
     return None
 
 
+def end_index(db: Session, project: Project, run: AgentRun) -> int:
+    """运行走到第几步结束：只生成 D3 的运行到写 D3 那一步为止，其余走完整条链。"""
+    chain = steps(db, project)
+    if run.chain == FACTS_ONLY:
+        return next((i + 1 for i, s in enumerate(chain) if s.deliverable == FACTS_DELIVERABLE), 0)
+    return len(chain)
+
+
+def _has_body(d: object) -> bool:
+    return any(s.current_version for s in getattr(d, "sections", None) or ())
+
+
+def facts_skip(db: Session, project: Project) -> str:
+    """只生成 D3 的运行不发起的原因（空串表示可以发起）：可重复执行，已有正文、已签署、已有运行都不动。"""
+    from . import practice
+
+    if project.deleted_at is not None or project.accepted_on is not None or project.terminated_on is not None:
+        return "closed"
+    if practice.is_practice(project.code):
+        return "practice"
+    if project.tier == "strict" and cards_svc.active_consent(db, project) is None:
+        return "no_consent"
+    if db.scalar(select(AgentRun.id).where(AgentRun.project_id == project.id, AgentRun.status.in_(ACTIVE))
+                 .limit(1)) is not None:
+        return "active_run"
+    try:
+        step = next((s for s in steps(db, project) if s.deliverable == FACTS_DELIVERABLE), None)
+    except config.CatalogError:
+        return "catalog"
+    if step is None:
+        return "no_step"
+    d = deliverables.get_deliverable(db, project, FACTS_DELIVERABLE)
+    if d is None or getattr(d, "status", "") == "signed" or _has_body(d):
+        return "has_body"
+    try:
+        runtime.ready_doc(db, step.agent)
+    except runtime.AgentNotReady:
+        return "agent_not_ready"
+    return ""
+
+
+def start_facts(db: Session, user: User, project: Project, trigger: str = "") -> AgentRun | None:
+    """只生成 D3：从写 D3 那一步开始、到它为止；不能发起时返回 None（不报错，平台规则调用）。"""
+    if facts_skip(db, project):
+        return None
+    chain = steps(db, project)
+    idx = next(i for i, s in enumerate(chain) if s.deliverable == FACTS_DELIVERABLE)
+    run = AgentRun(project_id=project.id, chain=FACTS_ONLY, status="queued", step_index=idx, waiting_cards=[],
+                   card_ids=[], created_by=user.username, config_sha=config_sha(db, project))
+    db.add(run)
+    db.flush()
+    runtime_config.sync(db)
+    audit.record(db, actor=user.username, action="run.start", result="allowed", project_code=project.code, run_id=run.id,
+                 config_registry_sha=config_registry.effective_sha(db), only=FACTS_DELIVERABLE,
+                 **({"trigger": trigger} if trigger else {}))
+    db.commit()
+    _enqueue(db, run, project)
+    db.refresh(run)
+    return run
+
+
+@jobs.handler(FACTS_JOB, with_db=True)
+def _facts_job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> None:
+    """回收完成关口放行后排的任务：发起人是放行的项目经理（已不是成员或停用就不发起）。可重复执行。"""
+    from ..core.permissions import is_manager
+
+    project = db.scalar(select(Project).where(Project.code == str(payload.get("project", ""))))
+    user = db.scalar(select(User).where(User.username == str(payload.get("by", ""))))
+    if project is None or user is None or not user.is_active or not is_manager(db, project, user):
+        return
+    start_facts(db, user, project, trigger=str(payload.get("trigger", "")))
+
+
 def config_sha(db: Session, project: Project) -> str:
     """本项目交付链的配置哈希（4A v4.0 §7.2 埋点）：配置快照、各步 Agent 的提示词版本和模型档、各档模型名。
 
@@ -291,7 +367,7 @@ def _resume(db: Session, project: Project, run: AgentRun, actor: str) -> bool:
     if _lock(db, run) != "waiting":
         db.commit()
         return False
-    finished = run.step_index >= len(steps(db, project))
+    finished = run.step_index >= end_index(db, project, run)
     run.status, run.waiting_cards, run.updated_at = ("done" if finished else "queued"), [], utcnow()
     if finished:
         run.finished_at = run.updated_at
@@ -506,7 +582,7 @@ def _step_job(payload: dict, ctx: jobs.JobContext) -> None:
         except config.CatalogError as e:
             _fail(db, run, project, f"服务产品配置有问题：{e}")
             raise jobs.JobError(str(e), retry=False) from e
-        if run.step_index >= len(chain):                 # 已经走完的运行直接结束，不让越界异常逃出去
+        if run.step_index >= end_index(db, project, run):   # 已经走完的运行直接结束，不让越界异常逃出去
             run.status, run.waiting_cards = "done", []
             run.updated_at = run.finished_at = utcnow()
             db.commit()
@@ -674,7 +750,7 @@ def _advance(db: Session, project: Project, run: AgentRun, card_ids: list[int]) 
     open_ids = [i for i in card_ids if db.get(Confirmation, i).status == "open"]
     if open_ids:
         run.status, run.waiting_cards = "waiting", open_ids
-    elif run.step_index >= len(steps(db, project)):
+    elif run.step_index >= end_index(db, project, run):
         run.status, run.finished_at = "done", utcnow()
     else:
         run.status = "queued"

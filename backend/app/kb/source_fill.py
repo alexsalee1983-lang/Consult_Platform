@@ -29,7 +29,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -114,16 +114,8 @@ def enqueue(db: Session, operator: str, d: sources.Doc, path: Path, failed: list
 
 def prior(db: Session, d: sources.Doc) -> sources.Doc:
     """同一原件（sha256 相同）上次 Agent 补全并核过的元数据回填到清单行，清单已写的字段不覆盖。"""
-    if not d.sha256:
-        return d
-    rows = db.scalars(select(KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
-                      .where(KbVersion.ref_document == d.title, KbReview.review_role == ROLE,
-                             KbReview.decision == "approve").order_by(KbReview.id.desc()).limit(5))
-    for f in rows:
-        sf = (f or {}).get("source_fill") or {}
-        if sf.get("sha256") != d.sha256:
-            continue
-        filled = sf.get("filled") or {}
+    filled = _prior_filled(db, d)
+    if filled:
         if filled.get("code") and not d.code.strip():
             d = dataclasses.replace(d, code=str(filled["code"]))
         if filled.get("publisher") and not d.publisher.strip():
@@ -136,8 +128,26 @@ def prior(db: Session, d: sources.Doc) -> sources.Doc:
             d = dataclasses.replace(d, version=str(filled["version"]))
         if filled.get("effective") and (d.effective is None or d.effective > date.today()):
             d = dataclasses.replace(d, effective=date.fromisoformat(filled["effective"]))
-        return d
     return d
+
+
+def _prior_filled(db: Session, d: sources.Doc) -> dict:
+    """同一原件（名称、sha256 相同）最近一条通过的补全记录里补全的字段；没有返回空。"""
+    if not d.sha256:
+        return {}
+    rows = db.scalars(select(KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .where(KbVersion.ref_document == d.title, KbReview.review_role == ROLE,
+                             KbReview.decision == "approve").order_by(KbReview.id.desc()).limit(5))
+    for f in rows:
+        sf = (f or {}).get("source_fill") or {}
+        if sf.get("sha256") == d.sha256:
+            return dict(sf.get("filled") or {})
+    return {}
+
+
+def auto_ok(db: Session, v: KbVersion) -> bool:
+    """#2156：核验全过的在审版本能不能不经人直接发布——抽检不通过退回人工的、已有人工审核意见的、条目已下线的留给人。"""
+    return v.candidate_result != "returned" and not v.item.retired and not autopublish.human_touched(db, v)
 
 
 # ---- 程序复核 ----
@@ -360,18 +370,33 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     if not path.is_file():
         return _skip(db, d, path, failed, counts, "no_file")
     data = path.read_bytes()
-    entries, _, _ = sources.split_doc(d, data)
+    entries, rejected, _ = sources.split_doc(d, data)
     targets = _versions(db, entries, bool(payload.get("retry_code")))
     if not targets:
         return _skip(db, d, path, failed, counts, "no_target")
     text = _text(d, data)
     done: list[str] = []
     filled: dict[str, str] = {}
+    carried: dict = {}                                 # 核验全过时沿用的上次补全字段：照记进 findings，prior 才接得上
     model = ""
     checked = ""
     guard_hits: dict[str, int] = {}
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
+    elif not failed:
+        # #2156：回扫核到核验已全过（prior 回填或清单已补齐）却仍在审的：不交 Agent，程序再核一遍即走同一发布口径；
+        # 抽检退回、已有人工意见、已下线的不动（auto_ok）
+        targets = [(e, v) for e, v in targets if auto_ok(db, v)]
+        if not targets:
+            return _skip(db, d, path, failed, counts, "no_target")
+        carried = _prior_filled(db, d)
+        stuck = ["verify"] if sources.verify(d, data, entries, rejected) else []
+        from ..project.quality import qualification_hits
+
+        if any(qualification_hits(v.body) for _, v in targets):
+            stuck.append("boundary")
+        done.append("核验已全过（沿用上次补全或清单已补齐），不交 Agent")
+        checked = "passed"
     elif not fillable(d, failed):
         stuck = ["verify"]
     else:
@@ -401,12 +426,12 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                 else:
                     entries = {e.key: e for e in e2}
                     targets = [(entries[e.key], v) for e, v in targets if e.key in entries]
-    paused = "" if stuck else available(db)
+    paused = "" if stuck else available(db) or ("" if failed else autopublish.suspended(db))   # 核验全过的还看平台核验是否暂停
     if paused:
         stuck, done = ["paused"], done + [f"自动发布已暂停（{paused}）"]
     if filled:
         done.append("补全并在原文定位：" + "、".join(filled))
-    findings = {"source_fill": {"filled": filled, "stuck": stuck, "done": done, "rules": failed,
+    findings = {"source_fill": {"filled": filled or carried, "stuck": stuck, "done": done, "rules": failed,
                                 "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
     if guard_hits:                                     # #2143：机密级卡点只记命中类别与次数，不记原文
         findings["source_fill"]["guard"] = guard_hits
@@ -432,8 +457,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                 val = getattr(e.content, k, None)
                 if val is not None:
                     setattr(v, k, val)
-            _write(db, v.id, "approve", ("知识审核 Agent 补全依据原文元数据，程序复核通过：" + "、".join(filled))[:1000],
-                   findings)
+            _write(db, v.id, "approve", (("知识审核 Agent 补全依据原文元数据，程序复核通过：" + "、".join(filled)) if failed
+                                         else "依据原文核验已全过（沿用上次补全或清单已补齐），程序复核通过")[:1000], findings)
             v.auto_review = autopublish.AGENT
             if payload.get("batch"):
                 v.batch_key = payload["batch"]
@@ -450,6 +475,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
             else:
                 rv.publish(db, v)
             counts["published"] += 1
+        if not counts["published"] and counts["skipped"]:
+            stuck = ["no_target"]                      # #2156：在审条目正文全对不上原件重切的按空转记，STALL_DAYS 天内不再排
     audit.record(db, actor=REVIEWER, action="kb.source_fill", result="allowed",
                  title_hash=hashlib.sha256(d.title.encode()).hexdigest()[:16], rules=failed, filled=sorted(filled),
                  stuck=stuck, model=model, published=counts["published"], manual=counts["manual"],
@@ -477,7 +504,7 @@ def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
 # ---- SRC 积压回扫（issue 2027）：不重跑清单入库，按清单找在审、没有补全记录的版本排 kb.source_fill ----
 
 SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原网址）", "missing": "原件文件不存在", "parse": "原件解析失败", "no_review": "没有在审版本",
-                "done": "在审版本都已有补全记录", "passed": "核验已全过（不需补全）",
+                "done": "在审版本都已有补全记录", "passed": "核验已全过、留给人工（抽检退回或已有人工意见；#2156 起其余直接排队发布）",
                 "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
                 "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
                 "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出",
@@ -536,9 +563,16 @@ def _attempt(findings: dict | None) -> int:
     return int(((findings or {}).get("source_fill") or {}).get("attempt") or 1) if temporary(findings) else 0
 
 
+def _requeued(findings: dict | None) -> bool:
+    """#2152：机密级卡点经现行 guard 重检未命中、已放回补全队列（下一次补全覆盖记录后去掉标记）。"""
+    return bool(((findings or {}).get("source_fill") or {}).get("requeue"))
+
+
 def done_rows(rows: list[dict | None], retry_code: bool) -> bool:
-    """#2117：一个版本的 agent_fill 记录算不算“已处理”：通过或永久卡点，或临时卡点已重排满 FILL_RETRY 次。"""
-    return any(_attempt(f) > FILL_RETRY if temporary(f) else not (retry_code and _stale_code(f)) for f in rows)
+    """#2117：一个版本的 agent_fill 记录算不算“已处理”：通过或永久卡点，或临时卡点已重排满 FILL_RETRY 次。
+    #2152：重检放回的不算已处理，回扫会重排。"""
+    return any(False if _requeued(f) else _attempt(f) > FILL_RETRY if temporary(f)
+               else not (retry_code and _stale_code(f)) for f in rows)
 
 
 def _rows(db: Session, version_id: int) -> list[dict | None]:
@@ -589,6 +623,7 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
         return
     pending = 0
     filled = 0
+    todo: list[KbVersion] = []
     for e in entries:
         item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
         v = None if item is None else db.scalar(select(KbVersion).where(KbVersion.item_id == item.id)
@@ -597,12 +632,18 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
             continue
         has = _has_fill(db, v.id, retry_code)
         filled, pending = filled + has, pending + (not has)
+        if not has:
+            todo.append(v)
     out.done += filled
     if not pending:
         out.skip("done" if filled else "no_review")
         return
     failed = sources.verify(d, data, entries, rejected)
-    if fillable(d, failed) and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256):
+    # #2156：核验已全过（failed 为空）却仍在审的也排——以前只记原因 passed，没有任何环节去发布；留给人的（auto_ok）不算
+    if not failed:
+        pending = sum(1 for v in todo if auto_ok(db, v))
+    if pending and (not failed or (fillable(d, failed)
+                                   and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256))):
         out.queue.append((d, f, failed, pending))
     else:
         out.skip(_reason(d, failed))
@@ -836,6 +877,15 @@ def stall(db: Session, n: int = STALL_BATCHES) -> bool:
     return True
 
 
+def progress(db: Session, hours: int = 24) -> dict[str, int]:
+    """#2156：近 hours 小时进候选、发布的版本数（按 candidate_since / published_at）。自动发布是就地改状态，
+    不新增 kb_versions 行；created 只是新建行数，为 0 不代表没发布。"""
+    since = utcnow() - timedelta(hours=hours)
+    return {k: db.scalar(select(func.count()).select_from(KbVersion).where(col >= since)) or 0
+            for k, col in (("candidate", KbVersion.candidate_since), ("published", KbVersion.published_at),
+                           ("created", KbVersion.created_at))}
+
+
 def recent_errors(db: Session, hours: int = 24) -> int:
     """#2115：近 hours 小时回扫解析或核对出错的份数（kb.source_fill_error 审计）。"""
     since = utcnow() - timedelta(hours=hours)
@@ -876,7 +926,8 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
             audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["error"], scope=scope)
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
-                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope)
+                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope,
+                     passed=sum(1 for q in r.queue if not q[2]))
     return r
 
 
@@ -911,7 +962,9 @@ def _backfill_job(db: Session, payload: dict, ctx: jobs.JobContext | None) -> No
 
 def enqueue_daily(db: Session) -> int:
     """#2117 B86：每日运维排 SRC 积压回扫（只排队）：KB_INGEST_DIR 下每个回传批次一个 ingest 回扫，KB_BATCH_DIR
-    （下载目录根）一个库内回扫；已有排队中、执行中的回扫任务就整轮不排（不重复）。返回排了几个。"""
+    （下载目录根）一个库内回扫；已有排队中、执行中的回扫任务就整轮不排（不重复）。返回排了几个。
+    #2156：都带 retry_code——旧口径文号卡点（_stale_code）重排一次，重跑后记了 code_rule 即不再排（自限）；
+    以前不带，B87 放行对存量卡点一直不生效，回传批次来的条目库内回扫又找不到清单，手动 --retry-code 也排不到。"""
     from ..core.config import get_settings
 
     if db.scalar(select(Job.id).where(Job.kind == BACKFILL_JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING)))
@@ -920,9 +973,9 @@ def enqueue_daily(db: Session) -> int:
     s = get_settings()
     payloads = []
     if s.kb_ingest_dir and Path(s.kb_ingest_dir).is_dir():
-        payloads += [backfill_payload("ingest", "platform", path=str(bd)) for bd in ingest_batches(Path(s.kb_ingest_dir))]
+        payloads += [backfill_payload("ingest", "platform", path=str(bd), retry_code=True) for bd in ingest_batches(Path(s.kb_ingest_dir))]
     if s.kb_batch_dir and Path(s.kb_batch_dir).is_dir():
-        payloads.append(backfill_payload("db", "platform", src_dir=str(Path(s.kb_batch_dir))))
+        payloads.append(backfill_payload("db", "platform", src_dir=str(Path(s.kb_batch_dir)), retry_code=True))
     for p in payloads:
         enqueue_backfill(db, p)
     return len(payloads)
@@ -997,16 +1050,81 @@ def origins(db: Session) -> dict:
     return out
 
 
+def _confidential_ids(db: Session) -> dict[int, dict]:
+    fills: dict[int, dict] = {}
+    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
+                             .order_by(KbReview.id)):
+        fills[vid] = (f or {}).get("source_fill") or {}          # 同一版本取最后一条
+    return {vid: sf for vid, sf in fills.items() if "confidential" in (sf.get("stuck") or [])}
+
+
+RECHECK_ACTION = "kb.source_fill_guard_recheck"
+
+
+def guard_recheck(db: Session, operator: str, apply: bool = False) -> dict:
+    """#2152（负责人 12-24 批准，红线 3）：在审 SRC 补全卡在机密级的版本按现行 guard 重检，规则不放宽、不加豁免。
+    补全时已记命中类别的（原件全文命中）保持卡住；没记类别的按条目正文重算：命中则保持卡住并补记类别与次数，
+    未命中则去掉 confidential、标记放回，由 SRC 积压回扫（enqueue_daily → jobs.enqueue）重排补全——
+    补全时原件全文仍经网关 guard，命中照样卡住。apply=False 只计数不写库；审计只记条数、类别、摘要哈希。"""
+    from ..services import guard
+
+    stuck = _confidential_ids(db)
+    out: dict = {"total": 0, "released": 0, "kept": 0, "recorded": 0, "versions": {}, "hits": {}, "queued": 0}
+    released: list[int] = []
+    ids = list(stuck)
+    for i in range(0, len(ids), 500):
+        rows = db.execute(select(KbVersion.id, KbVersion.title, KbVersion.summary, KbVersion.applicability,
+                                 KbVersion.body)
+                          .join(KbItem, KbItem.id == KbVersion.item_id)
+                          .where(KbVersion.id.in_(ids[i:i + 500]), KbVersion.status == "in_review",
+                                 KbItem.doc_type == "SRC"))
+        for vid, *parts in rows:
+            out["total"] += 1
+            hits = stuck[vid].get("guard")
+            new = False
+            if hits:
+                out["recorded"] += 1
+            else:
+                hits = guard.check("\n".join(p or "" for p in parts)).counts()
+                new = bool(hits)
+            if not hits:
+                out["released"] += 1
+                released.append(vid)
+            else:
+                out["kept"] += 1
+                for k, n in hits.items():
+                    out["versions"][k] = out["versions"].get(k, 0) + 1
+                    out["hits"][k] = out["hits"].get(k, 0) + int(n)
+            if not apply or not (new or not hits):
+                continue
+            r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == ROLE)
+                          .order_by(KbReview.id.desc()).limit(1))          # 与 _confidential_ids 一致取最后一条
+            sf = dict((r.findings or {}).get("source_fill") or {})
+            if hits:
+                sf["guard"] = hits
+            else:
+                sf["stuck"] = [k for k in sf.get("stuck") or [] if k != "confidential"]
+                sf["requeue"] = "guard_recheck"
+                sf["done"] = list(sf.get("done") or []) + ["现行机密级检测重检未命中，放回补全队列"]
+            r.findings = {**(r.findings or {}), "source_fill": sf}
+    if apply:
+        db.commit()
+        digest = hashlib.sha256(",".join(map(str, sorted(released))).encode()).hexdigest()[:16]
+        audit.record(db, actor=operator, action=RECHECK_ACTION, result="allowed", total=out["total"],
+                     released=out["released"], kept=out["kept"], categories=out["versions"], ids_hash=digest)
+        if released:
+            out["queued"] = enqueue_daily(db)
+            db.commit()
+    return out
+
+
 def guard_stats(db: Session) -> dict:
     """#2143：在审 SRC 补全卡在机密级的版本按 guard 命中类别计数（只读，只出类别与次数，不出原文）。
     新记录取补全时落下的 findings.source_fill.guard；旧记录没记类别的按条目正文重算（近似，原件全文不在库里）。"""
     from ..services import guard
 
-    fills: dict[int, dict] = {}
-    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
-                             .order_by(KbReview.id)):
-        fills[vid] = (f or {}).get("source_fill") or {}          # 同一版本取最后一条
-    ids = [vid for vid, sf in fills.items() if "confidential" in (sf.get("stuck") or [])]
+    fills = _confidential_ids(db)
+    ids = list(fills)
     out: dict = {"total": 0, "recorded": 0, "recomputed": 0, "clean": 0, "versions": {}, "hits": {}}
     for i in range(0, len(ids), 500):
         rows = db.execute(select(KbVersion.id, KbVersion.title, KbVersion.summary, KbVersion.applicability,
