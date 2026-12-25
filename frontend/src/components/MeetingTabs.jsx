@@ -199,6 +199,8 @@ function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra, recor
           {!locked && extra}
           <ul className="lst" aria-label="请您确认">
             {m.items.map((it) => <ItemRow key={`${it.id}-${it.result}-${it.draft}`} it={it} big={big} locked={locked} onMark={onMark} choices={choices(it)} />)}
+            {/* issue 2150 C：方案评审会开会时还没有评审意见，空列表不渲染成看不见的空框 */}
+            {!m.items.length && <li className="sub">还没有要客户确认的事项{!locked && extra ? "：会上用上方“记一条”录入评审意见；客户没有意见也录一条“无意见”并选接受" : ""}</li>}
           </ul>
           <div className="sub mt8">本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
         </>
