@@ -72,6 +72,27 @@ test("点题行内改：题干、选项（/ 分隔按顺序锚定）、角色、
   expect(c.textContent).toContain("已保存 Q-02，标“人改”");
 });
 
+test("issue 2194（总成 2.7）：改题先显示新题干；失败回滚到原题并给“没保存上 · 原因 · 重试”", async () => {
+  stub.surveyQ = async () => VIEW();
+  let release;
+  stub.surveyQEdit = vi.fn(() => new Promise((ok, no) => { release = { ok, no }; }));
+  const c = await render();
+  await click(btn(c, "是否有 7×24 值守"));
+  await type(c.querySelector('[aria-label="改题 Q-02"] input'), "夜间是否有人值守告警");
+  await click(btn(c, "保存"));
+  expect(c.querySelector('[aria-label="改题 Q-02"]')).toBeNull();
+  expect(btn(c, "夜间是否有人值守告警")).toBeTruthy();                      // 服务端还没回，本地先变
+  expect(c.querySelectorAll(".qe-row")[1].textContent).toContain("人改");
+  await act(async () => { release.no(new Error("网络不通")); }); await tick();
+  expect(btn(c, "是否有 7×24 值守")).toBeTruthy();                          // 回滚
+  const alert = c.querySelector('[role="alert"]');
+  expect(alert.textContent).toContain("没保存上 · 网络不通");
+  stub.surveyQEdit = vi.fn(async () => VIEW());
+  await click(btn(alert, "重试"));
+  expect(stub.surveyQEdit).toHaveBeenCalledWith("BANK-A", 2, expect.objectContaining({ text: "夜间是否有人值守告警" }));
+  expect(c.querySelector('[role="alert"]')).toBeNull();
+});
+
 test("拖动把手 Alt+↓ 等价排序", async () => {
   stub.surveyQ = async () => VIEW();
   stub.surveyQOrder = vi.fn(async () => VIEW());
