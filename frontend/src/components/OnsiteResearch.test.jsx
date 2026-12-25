@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
-let sess, pts, mx, failMatrix = false, sessList = null, legacy = null;
+let sess, pts, mx, failMatrix = false, markGate = null, sessList = null, legacy = null;
 const NOTE = (o) => ({ kind: "note", seq: 1, label: "", rev: 0, to_dept: "", lead_name: "", locked: false, checkpoint_by: "agent", ...o });
 const fresh = () => {
   sess = {
@@ -62,7 +62,7 @@ vi.mock("../api.js", async (orig) => ({
       step: async (c, mid, s) => { calls.push(["step", s]); return sess; },
       note: async (c, mid, body) => { calls.push(["note", body]); return {}; },
       anchor: async (c, mid, iid, cp) => { calls.push(["anchor", iid, cp]); return {}; },
-      mark: async (c, mid, body) => { calls.push(["mark", body]); return {}; },
+      mark: async (c, mid, body) => { calls.push(["mark", body]); if (markGate) await markGate(); return {}; },
       offlineXlsx: async (c, mid) => { calls.push(["offlineXlsx", mid]); },
       wrapView: async () => ({ session: 3, receivables: [
         { source: "note:20", name: "漏洞扫描报告 2026Q3.xlsx", checkpoint: "ORG.01", due_on: "2027-03-12" },
@@ -86,7 +86,7 @@ const { SessionsTab, EvidenceMatrix, DailySummaryCard, DayConfirm, ResearchOverv
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; sessList = null; legacy = null; fresh(); });
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; failMatrix = false; markGate = null; sessList = null; legacy = null; fresh(); });
 const btn = (t, box = el) => [...box.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (node, url = "/project/BANK-A/n2-run?tab=sess&s=3") => {
   el = document.body.appendChild(document.createElement("div"));
@@ -169,6 +169,24 @@ test("题卡四键：证实 / 推翻 / 部分 / 需补证", async () => {
   expect([...card.querySelectorAll("button.u-btn")].map((b) => b.textContent)).toEqual(["证实", "推翻", "部分", "需补证"]);
   await act(async () => { btn("需补证", card).click(); });
   expect(calls).toContainEqual(["mark", { kind: "card", checkpoint: "ORG.01", result: "need_evidence", label: "漏洞扫描频率" }]);
+});
+
+test("issue 2194（总成 2.7）：题卡证实先亮、服务端未回先显示；失败回滚并给“没保存上 · 原因 · 重试”", async () => {
+  let release;
+  markGate = () => new Promise((ok, no) => { release = { ok, no }; });
+  await render(<SessionsTab code="BANK-A" />);
+  const card = () => el.querySelector('[aria-label="题卡"]');
+  await act(async () => { btn("证实", card()).click(); });
+  expect(btn("证实", card()).getAttribute("aria-pressed")).toBe("true");    // 服务端还没回，本地先变
+  await act(async () => { release.no(new Error("网络不通")); await new Promise((r) => setTimeout(r, 0)); });
+  expect(btn("证实", card()).getAttribute("aria-pressed")).toBe("false");   // 失败回滚
+  const alert = el.querySelector('[aria-label="题卡"] [role="alert"]');
+  expect(alert.textContent).toContain("没保存上 · 网络不通");
+  markGate = null;
+  const n = calls.filter((x) => x[0] === "mark").length;
+  await act(async () => { btn("重试", alert).click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls.filter((x) => x[0] === "mark").length).toBe(n + 1);
+  expect(el.querySelector('[aria-label="题卡"] [role="alert"]')).toBeNull();
 });
 
 test("AC-p59-onsite-05：收工确认按检查点分组，Shift+Y 全部认（只含高把握）；认 / 改 / 删、合并可拆开、矛盾并排", async () => {
