@@ -231,3 +231,58 @@ def test_stats_has_renew_summary():
     admin = logged_in_client(app, create_user(("knowledge_admin",)))
     r = admin.get("/api/kb/stats").json()["renew"]
     assert set(r) >= {"days", "handled", "renewed", "flagged", "by_rule", "by_agent", "pending"}
+
+
+def _audit_counts(days: int = 30) -> dict[str, int]:
+    """独立按 kb.auto_renew 审计逐条对账（不调 summary），作为“同源”的对照。"""
+    since = datetime.now(UTC) - timedelta(days=days)
+    out = {"renewed": 0, "flagged": 0, "by_rule": 0, "by_agent": 0}
+    with SessionLocal() as db:
+        for r in db.scalars(select(AuditLog).where(AuditLog.action == auto_renew.ACTION, AuditLog.at >= since)):
+            d = json.loads(r.detail or "{}")
+            if d.get("outcome") in ("renewed", "flagged"):
+                out[d["outcome"]] += 1
+                if d["outcome"] == "renewed":
+                    out["by_rule" if d.get("by") == "rule" else "by_agent"] += 1
+    out["handled"] = out["renewed"] + out["flagged"]
+    return out
+
+
+def test_stats_renew_ring_same_source_as_audit(model):  # noqa: F811
+    """#2192 AC-fresh-13：运营指标“到期”环计数读续期审计（同源），不另算——
+    /api/kb/stats 的 renew 与逐条数审计一致；只写审计不动条目，环随之变；条目被改回到期、但没有新审计，环不变。"""
+    from app.core import audit
+    from app.main import app
+
+    from .conftest import logged_in_client
+
+    admin = logged_in_client(app, create_user(("knowledge_admin",)))
+
+    def ring() -> dict[str, int]:
+        return admin.get("/api/kb/stats").json()["renew"]
+
+    _, vid = _item()
+    _run(vid)                                                                # 无信号，按规则续期
+    doc_id, vid2 = _item()
+    _feedback(doc_id)
+    model({"renew": False, "reason": "顾问反馈过时"})
+    _run(vid2)                                                               # 有信号，Agent 判异常转复核
+    r = ring()
+    for k, n in _audit_counts().items():
+        assert r[k] == n, k                                                  # 与审计逐条对账一致
+
+    with SessionLocal() as db:                                               # 只追加审计、不动任何条目
+        audit.record(db, actor="platform", action=auto_renew.ACTION, result="allowed", doc_id="KB-B81SYNTH",
+                     version=1, outcome="renewed", by="agent", feedback=0)
+        audit.record(db, actor="platform", action=auto_renew.ACTION, result="allowed", doc_id="KB-B81SYNTH",
+                     version=1, outcome="waiting")                           # 非 renewed / flagged 不计
+    r2 = ring()
+    assert (r2["renewed"] - r["renewed"], r2["by_agent"] - r["by_agent"], r2["handled"] - r["handled"]) == (1, 1, 1)
+    assert r2["flagged"] == r["flagged"]
+
+    with SessionLocal() as db:                                               # 条目改回已到期，但无审计 → 处理计数不变
+        db.get(KbVersion, vid).review_date = YESTERDAY
+        db.commit()
+    r3 = ring()
+    assert {k: r3[k] for k in ("handled", "renewed", "flagged")} == {k: r2[k] for k in ("handled", "renewed", "flagged")}
+    assert r3["pending"] == r2["pending"] + 1                                # pending 是当前到期待处理，单独口径
