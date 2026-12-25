@@ -1,0 +1,34 @@
+# 检查点评分标准与证据项节点回归题（六期 #2201，AC-onto-06）：程序判定，不调模型。
+# 判定由 backend/tests/test_kb_checkpoint_node_samples_2201.py 按 check 字段执行；样例在 knowledge/samples/_checkpoint_nodes/。
+- id: N001
+  scenario: BANK-A 告警分级规则检查点，评分标准 R-01 出第 2 版
+  check: versions_coexist
+  expect: {checkpoint: DEMO.SOC.01.a, code: R-01, versions: [1, 2]}
+- id: N002
+  scenario: 每个评分标准节点 1～5 级判据齐全，且不含资质结论用语
+  check: rubric_levels_1_to_5
+  expect: {rubric_nodes: 4}
+- id: N003
+  scenario: 每个证据项节点都写了可接受来源和正整数有效期（月）
+  check: evidence_fields
+  expect: {evidence_nodes: 6}
+- id: N004
+  scenario: rubric 视图下，GRID-B 对照检查点缺评分标准，计为“缺”，BANK-A 三个检查点各有评分标准
+  check: rubric_view_missing
+  expect: {missing: [DEMO.SOC.04.a], present: [DEMO.SOC.01.a, DEMO.SOC.02.a, DEMO.SOC.03.a], enough_pct: 87.5}
+- id: N005
+  scenario: 评分标准不再是判断工具，ontology.TOOLS 里没有“评分锚定”，节点种类只有评分标准与证据项
+  check: rubric_not_tool
+  expect: {kinds: [evidence, rubric]}
+- id: N006
+  scenario: 来源为公开资料的黄金样例提交审核
+  check: golden_rejects_public
+  expect: {status: 422}
+- id: N007
+  scenario: 样例只用虚拟客户 BANK-A、GRID-B、MFG-C，无 IP、口令或真实客户信息
+  check: virtual_only
+  expect: {clients: [BANK-A, GRID-B]}
+- id: N008
+  scenario: 第 2 版为 draft 时，已批准的有效版本仍是第 1 版（第 2 版不替代现行版）
+  check: current_version_approved
+  expect: {checkpoint: DEMO.SOC.01.a, code: R-01, current: 1}
