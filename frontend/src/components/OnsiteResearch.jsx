@@ -5,14 +5,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { track } from "../speed.js";
+import { optimistic, track } from "../speed.js";
 import { useAuth } from "../auth.jsx";
 import { downText, useModelStatus } from "../modelStatus.js";
 import { usePrintPart } from "../printHead.js";
 import { setOnDuty } from "../quiet.js";
 import { CoFillEntry } from "./CoFill.jsx";
 import { sessionSrc } from "./CollectSummary.jsx";
-import { LoadFail, Loading } from "./common.jsx";
+import { LoadFail, Loading, SaveFail } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
 import { SampleEntry } from "./SampleView.jsx";
 import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
@@ -31,7 +31,7 @@ function useLoad(fn, deps) {
     return Promise.resolve().then(fn).then(setD).catch((e) => setErr(e?.message || "加载失败"));
   }, deps);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
-  return [d, err, load];
+  return [d, err, load, setD];
 }
 
 // ---------- 格子图形：五态加形状（--ln2 空格、--cyan 空心圈 / 实心圈、--ok 勾、--crim 叉），待确认加虚线框 ----------
@@ -477,8 +477,11 @@ function Wrap({ code, s, onDone }) {
 }
 
 function SessionView({ code, sid, checkpoints, onChange, tier }) {
-  const [s, err, load] = useLoad(() => api.research.session(code, sid), [code, sid]);
+  const [s, err, load, setS] = useLoad(() => api.research.session(code, sid), [code, sid]);
   const [seg, setSeg] = useState("");
+  const [cardFail, setCardFail] = useState(null);   // issue 2194：{ msg, retry } 题卡结论没保存上
+  const sRef = useRef(s);
+  sRef.current = s;   // 回滚点取提交时的当前值（重试时闭包里的 s 可能已旧）
   const [wrap, setWrap] = useState(false);
   const [hints, setHints] = useState(true);
   const [curId, setCurId] = useState(null), [adding, setAdding] = useState(false);
@@ -498,9 +501,15 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
   const live = s.status === "live" || s.status === "wrap_pending";
   const notes = s.items.filter((i) => i.kind === "note"), cards = s.items.filter((i) => i.kind === "card");
   const card = cards.find((c) => c.id === curId) || cards.find((c) => !c.key) || cards[0] || null;
-  const markCard = async (c, k) => {
+  // issue 2194（总成 2.7）：证实 / 推翻 / 部分 / 需补证 乐观更新——题卡先亮，失败回滚并给“没保存上 · 原因 · 重试”
+  const markCard = (c, k) => {
     const body = c.temp || c.new_find ? { kind: "card", item_id: c.id, result: k } : { kind: "card", checkpoint: c.checkpoint, result: k, label: c.label };
-    try { await api.research.mark(code, s.id, body); } finally { load(); }
+    setCardFail(null);
+    return optimistic({
+      prev: sRef.current, set: setS, page: `/project/${code}/n2-run`, action: "card.mark",
+      apply: (x) => ({ ...x, items: x.items.map((i) => (i.id === c.id ? { ...i, key: k } : i)) }),
+      commit: async () => { await api.research.mark(code, s.id, body); },
+    }).then((r) => { if (r.ok) load(); else setCardFail({ msg: r.message, retry: () => markCard(c, k) }); });
   };
   const onRec = (a) => {
     if (a.mark && card) markCard(card, a.mark);
@@ -542,6 +551,7 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
                   {CARD_KEYS.map(([k, n]) => <button key={k} type="button" className={"u-btn sm" + (c.key === k ? " pri" : "")} disabled={!live} aria-pressed={c.key === k}
                     onClick={() => markCard(c, k)}>{n}</button>)}
                 </li>))}</ul>
+              <SaveFail msg={cardFail?.msg} onRetry={cardFail?.retry} />
             </section>) : <div className="sub">本场没有题卡。</div>}
           {live && s.kind === "interview" && (adding
             ? <AddCard code={code} s={s} checkpoints={checkpoints} strict={tier === "strict"} onClose={() => setAdding(false)}
