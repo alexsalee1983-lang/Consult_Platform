@@ -497,7 +497,7 @@ def kb_disposition(args: argparse.Namespace) -> int:
     from ..kb import disposition
 
     with SessionLocal() as db:
-        got = disposition.summary(db)
+        got = disposition.execute(db, "cli") if getattr(args, "apply", False) else disposition.summary(db)
     if args.json:
         print(json.dumps(got, ensure_ascii=False))
     else:
