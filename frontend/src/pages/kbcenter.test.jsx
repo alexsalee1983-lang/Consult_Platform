@@ -376,7 +376,7 @@ test("六期 A91（F11/F12）：顾问、项目经理从项目行点开只到格
   await render(<KbHealth />, "/kb/health");
 });
 
-test("#2224 总成 6.2：默认组合由业务负责人设定——负责人见“设定默认组合”入口，其他角色只读", async () => {
+test("2224 号 总成 6.2：默认组合由业务负责人设定——负责人见“设定默认组合”入口，其他角色只读", async () => {
   for (const [r, has] of [[["project_lead"], true], [["knowledge_admin"], false], [["consultant"], false]]) {
     roles = r;
     Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW) });

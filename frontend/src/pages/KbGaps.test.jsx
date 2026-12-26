@@ -334,7 +334,7 @@ test("AC-gap-06：顾问访问缺口与补齐 → 无权限页，带回首页链
   expect([...box.querySelectorAll("a")].some((a) => a.textContent === "回首页")).toBe(true);
 });
 
-test("#2224：无参数按业务负责人定的默认组合筛，下拉标“默认”，可明确选全部（地址写空值）", async () => {
+test("2224 号：无参数按业务负责人定的默认组合筛，下拉标“默认”，可明确选全部（地址写空值）", async () => {
   const board = vi.fn(() => Promise.resolve({ ...BOARD, default: { product: "SOC", industry: "银行", region: "" } }));
   Object.assign(stub, { kbGapBoard: board });
   const c = await render(<><KbGaps /><Where /></>);

@@ -34,7 +34,7 @@ def get_board(product: str | None = Query(None, max_length=16), industry: str | 
               cell: str | None = Query(None, max_length=48, pattern=r"^[A-Za-z0-9_-]+:[A-Za-z0-9_.-]+$"),
               mine: bool = False, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     me = (user.username, link_pool.scope(db, user))
-    default = rule_set.writable_default(db)
+    default = rule_set.writable_default()   # 不在请求里 sync（性能预算 15 条）；多进程由 runtime_config.follow 追版本
     if product is None and industry is None and region is None and cell is None:   # #2224：无参数用业务负责人定的默认组合
         product, industry, region = default["product"] or None, default["industry"] or None, default["region"] or None
     out = gap_board.board(db, product=product, industry=industry, region=region, cell=cell,
