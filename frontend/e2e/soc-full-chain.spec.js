@@ -108,7 +108,9 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await fn();
       rows.push({ step, ok: true });
     } catch (e) {
-      const reason = String(e.message || e).split("\n")[0].slice(0, 300);
+      // Playwright 断言的 message 是多行，“｜未满足：…”拼在最后；只取首行会丢原因（PR 1963 r14 缺口 3），把带“｜”的那段接回来
+      const lines = String(e.message || e).split("\n"), tail = lines.slice(1).find((l) => l.includes("｜"));
+      const reason = (lines[0].includes("｜") || !tail ? lines[0] : lines[0] + tail.slice(tail.indexOf("｜"))).slice(0, 300);
       gaps.push({ step, route: new URL(page.url()).pathname + new URL(page.url()).search, reason });
       expect.soft(false, `${step} 走不通：${reason}`).toBe(true);
     }
@@ -212,7 +214,7 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         for (let i = 0; i < 200 && await pending.count(); i += 1) {   // SOC 全景缺口可能多于 20 项，上限放宽
           await pending.first().click();
           await page.locator('input[aria-label$="不需要的理由"]').fill("虚拟项目演示不涉及");
-          await btn("确定").click();
+          await btn("标为不适用").click();   // issue 2218 后全景缺口只剩 pending / gap_na
           await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         }
       });
@@ -645,10 +647,27 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await open(P("n4-slides"));
       await meeting("n4-meet", "方案评审会", false);
     });
+    const proof = async (kind, label) => act(`登记签字页·${label}`, async () => {
+      const box = page.getByLabel("客户签字凭证");
+      const sel = box.getByLabel("凭证类型");
+      await expect(sel.locator(`option[value="${kind}"]`), `凭证类型没有“${label}”`).toHaveCount(1, { timeout: 5000 });
+      await sel.selectOption(kind);
+      await box.getByLabel("签字日期").fill(TODAY);
+      await box.getByLabel("页数").fill("1");
+      // 第 13 轮：假 PDF 被 pypdf 拒（422“PDF 无法打开”），凭证没登记 → 归档未完成 → 发起资料删除灰着；改传 PNG 并硬等登记结果
+      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.png`, mimeType: "image/png", buffer: png(kind) });
+      await click(btn("登记签字页", box), "登记签字页");
+      await expect(box.locator("li").filter({ hasText: `${label} · 已签` }).or(box.getByRole("alert")).first(), `登记${label}后既没出凭证也没报错`).toBeVisible({ timeout: 15000 });
+      await noAlert(`登记${label}`);
+    });
     // ── n5 结项汇报 ──
     await seg("4", "结项汇报：材料（D8）、会议", async () => {
       await open(P("n5-slides"));
       await deliverable("n5-slides", "D8", "D8 结项汇报");
+      // PR 1963 r14 缺口 3：关口 ③ 只有“验收单签回”一项（gates.py checks 3，凭证 kind=acceptance），旧写法到归档页才登记 → 通过关口灰着；
+      // 改为会前先在收尾 › 归档页登记验收单签字页，关口 ③ 放行时平台按签字日期登记验收日
+      await open(P("n5-close", "?tab=archive"));
+      await proof("acceptance", "验收单");
       await meeting("n5-meet", "结项汇报会", true);
     });
     // ── 交付管理 ──
@@ -660,6 +679,8 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
     await seg("4", "收尾 › 验收：登记验收日", async () => {
       await open(P("n5-close", "?tab=dispose"));
       await act("登记验收", async () => {
+        // 关口 ③ 放行已按验收单签字日期登记验收日，按钮变“更正”，不再重登
+        if (!(await btn("登记验收").count()) && await btn("更正").count()) return;
         await click(btn("登记验收"), "登记验收");
         await page.getByLabel("验收日").fill(TODAY);
         await click(btn("保存"), "保存验收日");
@@ -686,24 +707,10 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await noAlert("确认处置清单");
       });
     });
-    const proof = async (kind, label) => act(`登记签字页·${label}`, async () => {
-      const box = page.getByLabel("客户签字凭证");
-      const sel = box.getByLabel("凭证类型");
-      await expect(sel.locator(`option[value="${kind}"]`), `凭证类型没有“${label}”`).toHaveCount(1, { timeout: 5000 });
-      await sel.selectOption(kind);
-      await box.getByLabel("签字日期").fill(TODAY);
-      await box.getByLabel("页数").fill("1");
-      // 第 13 轮：假 PDF 被 pypdf 拒（422“PDF 无法打开”），凭证没登记 → 归档未完成 → 发起资料删除灰着；改传 PNG 并硬等登记结果
-      await box.getByLabel("签字页文件").setInputFiles({ name: `${label}-虚拟.png`, mimeType: "image/png", buffer: png(kind) });
-      await click(btn("登记签字页", box), "登记签字页");
-      await expect(box.locator("li").filter({ hasText: `${label} · 已签` }).or(box.getByRole("alert")).first(), `登记${label}后既没出凭证也没报错`).toBeVisible({ timeout: 15000 });
-      await noAlert(`登记${label}`);
-    });
     await seg("4", "收尾 › 归档：生成归档包、登记验收单与处置确认书签字页", async () => {
       await open(P("n5-close", "?tab=archive"));
       await act("生成归档包", () => click(btn("生成归档包"), "生成归档包"));
-      await proof("acceptance", "验收单");
-      await proof("disposal", "数据处置确认书");
+      await proof("disposal", "数据处置确认书");   // 验收单签字页已在结项汇报会前登记（关口 ③）
     });
     await seg("4", "处置完成：项目经理发起资料删除 → 另一位业务负责人终确认", async () => {
       await open(P("n5-close", "?tab=dispose"));
@@ -731,13 +738,16 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
         await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         const card = p2.getByRole("region", { name: /^删除申请 / }).filter({ hasText: CODE }).first();
         await card.getByRole("button", { name: "查看", exact: true }).click();
-        await card.getByLabel(/经验回流情况/).selectOption({ index: 1 });
+        // r14：选“已回流”须填投料编号，虚拟项目没有投料 → 选“无可回流内容”；客户不同意回流时下拉锁定，保持预置
+        const flow = card.getByLabel(/经验回流情况/);
+        if (await flow.isEnabled()) await flow.selectOption("none");
         await card.getByLabel("项目代号").fill(CODE);
         await card.getByLabel("确认声明").check();
         await card.getByRole("button", { name: "终确认删除", exact: true }).click();
         await p2.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-        await open(P("n5-close", "?tab=dispose"));
-        await expect(page.getByText(/已删除/).first(), "处置完成后应显示“已删除”").toBeVisible({ timeout: 15000 });
+        // r14 缺口 4：删除完成后项目已不存在，n5-close 报“项目不存在”是正确口径（红线 6：不存在 / 非成员一律 404），改断言接口 404
+        await expect.poll(async () => (await page.request.get(`/api/projects/${encodeURIComponent(CODE)}`)).status(),
+          { message: "终确认删除后项目接口应返回 404（项目已删除）", timeout: 30000, intervals: [2000] }).toBe(404);
       });
     });
   } finally {
