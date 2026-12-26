@@ -195,7 +195,7 @@ export default function MidPack({ p, dcode }) {
   };
   const pendingReview = fin.level === "review" && fin.pending > 0;
   const finalize = useCallback(async () => {
-    if (!(await askConfirm({ title: "定稿 · 中期材料", risk: "定稿后只读，进入评审签署链（起草 → 复核 → 签署）；改过来自上游的段落，定稿前会逐条问是否写回项目全景。", okText: "确认定稿" }))) return;
+    if (!(await askConfirm({ title: "定稿中期材料？", risk: "定稿后只读，进入评审签署链（起草 → 复核 → 签署）；改过来自上游的段落，定稿前会逐条问是否写回项目全景。", okText: "定稿" }))) return;
     setBusy(true); setMsg("");
     try { await fin.finalize(); setMsg("已定稿，进入评审签署链"); setTick((x) => x + 1); } catch (e) { setMsg(e?.message || "定稿失败"); } finally { setBusy(false); }
   }, [fin]);

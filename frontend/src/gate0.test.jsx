@@ -146,13 +146,13 @@ test("缺口选“不需要”须写理由；切换后环与关口清单同步�
   expect(c.querySelector('[data-key="risks.risks"]').textContent).toContain("A 内部能定");
   const btn = (t) => [...c.querySelectorAll('[data-key="risks.risks"] button')].find((b) => b.textContent === t);
   await act(async () => { btn("不需要").click(); });
-  expect(btn("确定").disabled).toBe(true);            // 没写理由不能确定
+  expect(btn("标为不适用").disabled).toBe(true);            // 没写理由不能确定
   const inp = c.querySelector('[data-key="risks.risks"] input');
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(inp, "本项目不涉及");
     inp.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(async () => { btn("确定").click(); });
+  await act(async () => { btn("标为不适用").click(); });
   await flush();
   expect(stub.saveFact).toHaveBeenCalledWith("BANK-A", "risks.risks", { status: "gap_na", reason: "本项目不涉及" }, 0);
   expect(c.querySelectorAll('.fx-seg[data-group="gap"]').length).toBe(0);
