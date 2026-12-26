@@ -743,6 +743,8 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/kb-precheck/note", {"text": "意见"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/kb-tradeoffs", None), (403, 403, 403, 403, 403)),
     # #1128：咨询档位成员可看，改档只给项目经理（理由必填 422），非成员 404
+    (("GET", "/api/projects/BANK-A/carryover", None), (200, 404, 403, 403, 403)),   # #1299：只给项目成员
+    (("GET", "/api/projects/GRID-B/carryover", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/depth", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/depth", {"depth": "deep"}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/depth", {"depth": "deep", "reason": "x"}), (404, 404, 403, 403, 403)),

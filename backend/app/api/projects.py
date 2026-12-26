@@ -153,6 +153,7 @@ class ProjectIn(BaseModel):
     intake: bool = False          # 四期 A32 新立项三步（上传依据 → 核对要点卡 → 授权与成员）
     early_start: bool = False     # 合同未签，先行启动（须部门负责人确认）
     depth: str = Field(default="standard", pattern="^(standard|deep)$")   # 六期 #1128 咨询档位（标准 / 深度）
+    predecessor: str = Field(default="", max_length=32)   # #1299 上一期项目代号（可空），只承接去标识结论
 
 
 @router.get("/catalog/products")
@@ -176,11 +177,19 @@ def create_project(body: ProjectIn, db: Session = Depends(get_db), user: User = 
         p = configs.create(db, actor=user.username, code=body.code, tier=body.tier, manager=manager,
                            product=body.product, modules=body.modules, industry=body.industry, weeks=body.weeks,
                            org_type=body.org_type, intake=body.intake, early_start=body.early_start,
-                           depth=body.depth)
+                           depth=body.depth, predecessor=body.predecessor, creator=user)
     except configs.CreateError as e:
         audit.record(db, actor=user.username, action="project.create", result="denied", status=e.status)
         raise HTTPException(e.status, str(e)) from None
     return _out(db, p)
+
+
+@router.get("/projects/{code}/carryover")
+def get_carryover(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """#1299：承接上一期项目的去标识结论（成员可看，非成员 404；不含原文和现场证据编号）。"""
+    from ..project import carryover
+
+    return carryover.view(db, user, project_for_member(db, code, user))
 
 
 class DepthIn(BaseModel):
