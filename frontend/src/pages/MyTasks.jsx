@@ -72,7 +72,7 @@ function TradeDrawer({ t, onClose, onDone }) {
           <span className="sub">已记下决定。</span>
           <Link className="u-btn pri sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
         </div>
-      ) : <div className="mt12"><button className="u-btn pri sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
+      ) : <div className="mt12"><button className="u-btn pri sm" disabled={busy || !choice} onClick={submit}>提交决定</button></div>}
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );

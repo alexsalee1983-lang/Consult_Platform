@@ -109,7 +109,7 @@ function AgentRollback({ agent, version, onChange }) {
   }, [agent]);
   useEffect(() => { loadH(); }, [loadH]);
   const unpin = async () => {
-    if (!(await askConfirm(`确定撤销 ${agent} 的回滚、恢复仓库当前版本？`))) return;
+    if (!(await askConfirm({ title: `撤销 ${agent} 的回滚、恢复仓库当前版本？`, okText: "撤销回滚" }))) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -170,7 +170,7 @@ function EventForm({ inc, onDone }) {
   const submit = async () => {
     const msg = validateEvent(f);
     if (msg) return setError(msg);
-    if (f.step === "review" && !(await askConfirm({ title: "确定复盘关闭？", risk: "复盘关闭后不能再追加处置。" }))) return;
+    if (f.step === "review" && !(await askConfirm({ title: "复盘关闭这起事件？", risk: "复盘关闭后不能再追加处置。", okText: "复盘关闭" }))) return;
     setBusy(true);
     setError(null);
     try {

@@ -166,7 +166,7 @@ export default function RuntimeConfig() {
               onClick={async () => {
                 const to = Number(rollbackTo);
                 const what = to === 0 ? "全部恢复 .env" : `回滚到版本 ${to}`;
-                if (await askConfirm(`确定${what}？`)) act(() => api.runtimeRollback(reason.trim(), to), "回滚已提交");
+                if (await askConfirm({ title: `${what}？`, okText: to === 0 ? "全部恢复" : "回滚" })) act(() => api.runtimeRollback(reason.trim(), to), "回滚已提交");
               }}>回滚</button>
           </div>
         </div>
