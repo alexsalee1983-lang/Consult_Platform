@@ -13,6 +13,8 @@
   材料截止天数、延期预警两条阈值登记为交付规则项，同一套审批卡；文件里没有时取 DELIVERY_DEFAULTS（与改前写死的值一致）。
   读取处一律经 delivery_value()（worker 与接口进程都按 runtime_config.sync 追到的覆盖值）。默认签署链、公司级角色模板
   是流程结构不是数值，交付规则页签只读展示，项目内在 交付设置 › 团队与转交 维护。
+- #1536 A235：项目五灯阈值（每灯黄灯起点 / 红灯起点）登记为交付规则项，同一套审批卡；缺省与改前 health5.THRESH 一致，
+  黄灯起点须小于红灯起点；读取见 health_thresholds()，健康卡带当前规则集版本 current_version()。
 - #1523 A224 审阅分级默认表（总成 v3.2 7.1、附录 B #10）：交付规则页签按交付件类型（review_tier.D1～D8）
   定签 / 审 / 看 / 免，同一套审批卡；文件里没有 = 按产品配置的 review_profile。降级是敏感项。读取见
   review_tier_default()，交付件当前级别见 app/project/review_tier.py。
@@ -60,6 +62,20 @@ KEYS: dict[str, tuple[str, type, float, float]] = {
     "delivery.delay_warn.meeting_shift_days": ("延期预警 · 任一会议推后超过（天）", int, 1, 60),
     "delivery.expert_sample.rate_pct": ("标准深度签署后知识专家抽检比例（%）", int, 0, 100),
 }
+# #1536 A235：五灯阈值 灯 → (单位, 缺省黄灯起点, 缺省红灯起点)，与改前 health5.THRESH 一致
+HEALTH_AXES: dict[str, tuple[str, int, int]] = {"进度": ("顺延天数", 1, 8), "范围": ("待定变更条数", 1, 3),
+                                                "证据": ("未定事实条数", 1, 6), "客户": ("催收逾期项数", 1, 2),
+                                                "投入": ("变更工期占合同工期 %", 10, 20)}
+
+
+def health_keys(axis: str) -> tuple[str, str]:
+    return f"delivery.health.{axis}.yellow", f"delivery.health.{axis}.red"
+
+
+for _a, (_unit, _y, _r) in HEALTH_AXES.items():
+    _ky, _kr = health_keys(_a)
+    KEYS[_ky] = (f"项目健康 · {_a}灯黄灯起点（{_unit}）", int, 0, 1000)
+    KEYS[_kr] = (f"项目健康 · {_a}灯红灯起点（{_unit}）", int, 1, 1000)
 RETENTION_KEY = "retention.default_months"
 TASK_REMIND_KEY, TASK_ESCALATE_KEY = "delivery.task_timeout.remind_workdays", "delivery.task_timeout.escalate_days"
 CHASE_INTERVAL_KEY, ONSITE_DAILY_MAX_KEY = "delivery.chase_interval_days", "delivery.onsite_daily_max"
@@ -71,6 +87,7 @@ EXPERT_SAMPLE_KEY = "delivery.expert_sample.rate_pct"     # #1308：标准深度
 DELIVERY_DEFAULTS: dict[str, int] = {
     TASK_REMIND_KEY: 3, TASK_ESCALATE_KEY: 7, CHASE_INTERVAL_KEY: 3, ONSITE_DAILY_MAX_KEY: 4,
     MATERIAL_LEAD_KEY: 3, DELAY_PCT_KEY: 20, DELAY_SHIFT_KEY: 3, EXPERT_SAMPLE_KEY: 10,
+    **{k: v for _a, (_u, y, r) in HEALTH_AXES.items() for k, v in zip(health_keys(_a), (y, r), strict=True)},
 }
 DELIVERY_KEYS = {RETENTION_KEY, *DELIVERY_DEFAULTS}   # 交付规则页签的项；其余是知识规则
 SHORTEN_SENSITIVE = {RETENTION_KEY, EXPERT_SAMPLE_KEY}        # 改小即为敏感项（对客户的承诺）
@@ -170,6 +187,20 @@ def delivery_value(key: str, db: Session | None = None) -> int:
 
         v = DEFAULT_MONTHS if key == RETENTION_KEY else DELIVERY_DEFAULTS[key]
     return int(v)
+
+
+def health_thresholds(db: Session | None = None) -> dict[str, tuple[int, int]]:
+    """项目五灯阈值：灯 → (黄灯起点, 红灯起点)（#1536）。"""
+    return {a: (delivery_value(health_keys(a)[0], db), delivery_value(health_keys(a)[1], db)) for a in HEALTH_AXES}
+
+
+def current_version() -> str:
+    """本进程当前规则集 r#（文件起点 + 已生效改动次数）；规则文件缺失时按 r1 起。"""
+    try:
+        base = _base_number(_file_raw())
+    except FileNotFoundError:
+        base = 1
+    return f"r{base + _bumps}"
 
 
 def default_retention_months(db: Session | None = None) -> int:
@@ -292,6 +323,10 @@ def _check_parses(raw: Mapping[str, Any]) -> None:
     remind, escalate = _get(raw, TASK_REMIND_KEY), _get(raw, TASK_ESCALATE_KEY)
     if isinstance(remind, int) and isinstance(escalate, int) and escalate <= remind:
         raise RuleError(422, "改后规则不成立：任务超时的升级天数须大于提醒工作日数")
+    for a in HEALTH_AXES:
+        y, r = (_get(raw, k) for k in health_keys(a))
+        if isinstance(y, int) and isinstance(r, int) and y >= r:
+            raise RuleError(422, f"改后规则不成立：项目健康“{a}”灯的黄灯起点须小于红灯起点")
 
     try:
         parse_rules(raw)

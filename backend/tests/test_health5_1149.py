@@ -39,7 +39,7 @@ def test_shape_five_axes_three_groups_and_grey_without_data():
     assert lt["进度"] == "g" and lt["证据"] == "g"          # 没有排期、还没有事实：灰，不冒充绿灯
     assert lt["范围"] == "ok" and lt["投入"] == "ok"
     assert all(0 <= x["score"] <= 100 and x["why"] for x in h["lights"])
-    assert h["thresholds_note"] == "阈值待专家复核"
+    assert h["thresholds_note"] == f"阈值按规则集 {h['rule_version']}"
 
 
 def test_late_plan_and_change_orders_light_up_and_group_issues():
