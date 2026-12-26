@@ -1,0 +1,14 @@
+# 六期 #2239：采集与例外卡四类评测题（总成 v3.5 6.5 走查 B2），平台规则题，不调模型。样例在 knowledge/samples/_collect/。
+# 卡面只给类别、次数、网址摘要哈希与原因类别，不含网址原文；审计只记长度、摘要哈希、命中类别。
+# expect：offlist → rejected、problems（前缀）；streak → card（是否出卡）、count（当前连续次数，0 表示已清零）；
+#   purchase → card；undefined → chapter（grey=需求未定义）。tab 是卡落的知识运营页签；actions 是卡面可选动作。
+- {id: CX-01, sample: cx-offlist-pack, expect: {rejected: true, problems: [offlist], tab: 来源与采集, kind: batch_rejected, actions: [核对下发包与白名单后重新投料]}, note: 白名单外网址整包拒收，落下发包那一行。}
+- {id: CX-02, sample: cx-offlist-clean, expect: {rejected: false, problems: []}, note: 反例：全在白名单内不拒收。}
+- {id: CX-03, sample: cx-streak-two, expect: {card: false, count: 2}, note: 反例：失败 2 次不出卡。}
+- {id: CX-04, sample: cx-streak-three, expect: {card: true, count: 3, tab: 来源与采集, kind: url_failed, fields: [url_hash, count, reason], actions: [核对来源网址是否改版或下线，改址后重新下发或转人工下载]}, note: 第 3 次出卡，只给哈希、次数、原因类别。}
+- {id: CX-05, sample: cx-streak-reset, expect: {card: false, count: 1}, note: 反例：成功一次清零后再失败 1 次不出卡。}
+- {id: CX-06, sample: cx-streak-reset-two, expect: {card: false, count: 2}, note: 反例：清零后失败 2 次仍不足 3。}
+- {id: CX-07, sample: cx-purchase-gbt, expect: {card: true, tab: 来源与采集, actions: [同意采购, 暂不采购]}, note: 付费标准拿不到原件出采购卡。}
+- {id: CX-08, sample: cx-purchase-not, expect: {card: false}, note: 反例：非标准缺口不出采购卡。}
+- {id: CX-09, sample: cx-undefined-grey, expect: {chapter: grey, page: undefined, tab: 需求定义}, note: 无新格式槽位 = 需求未定义。}
+- {id: CX-10, sample: cx-undefined-defined, expect: {chapter: writable}, note: 反例：已有槽位且供给齐全不是需求未定义。}
