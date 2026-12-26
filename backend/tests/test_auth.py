@@ -661,6 +661,7 @@ PROTECTED = [
     ("POST", "/api/kb/ingest/exceptions/1/resolve"),
     ("POST", "/api/kb/ingest/exceptions/batch"),
     ("POST", "/api/kb/versions/1/sample"),
+    ("POST", "/api/kb/versions/agree-agent"),      # 六期 #2227 批量同意 Agent 意见
     ("GET", "/api/kb/search"),
     ("GET", "/api/kb/basis"),
     ("GET", "/api/kb/meta"),

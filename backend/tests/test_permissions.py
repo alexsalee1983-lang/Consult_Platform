@@ -831,6 +831,7 @@ MATRIX = [
     (("POST", "/api/kb/batches/1/rollback", {"reason": "x"}), (403, 403, 403, 403, 403)),   # #1689 回滚批次
     (("POST", "/api/kb/batches/1/rollback/undo", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/kb/versions/agree-agent", {"version_ids": [999999]}), (403, 403, 403, 403, 403)),   # #2227 只限知识专家、知识管理员
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("GET", "/api/model-status", None),                (200, 200, 200, 200, 200)),   # 总成附录 F.3：只读，只计本人排队
     (("POST", "/api/model-status/jobs/999999/resubmit", None), (404, 404, 404, 404, 404)),   # 只限发起人本人
