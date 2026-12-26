@@ -460,7 +460,12 @@ def _import_checked(db: Session, batch: Path, actor: str) -> tuple[acq.ReturnRep
             close(db, g.gap_key, "collected", actor=actor)
             closed += 1
     failed = manifest.get("failed") if isinstance(manifest, dict) else None
-    for f in failed if isinstance(failed, list) else []:
+    failed = failed if isinstance(failed, list) else []
+    from . import url_streak           # 六期 #2231：同一网址连续失败 3 次出例外卡，成功一次清零（审计只记哈希）
+    url_streak.note(db, {str(r["url"]) for r in rows},
+                    [(str(f["url"]), acq.manual_reason(str(f.get("reason", ""))))
+                     for f in failed if isinstance(f, dict) and str(f.get("url", "")).strip()], actor=actor)
+    for f in failed:
         url = str(f.get("url", "")) if isinstance(f, dict) else ""
         for row in _open_by_url(db, url) if url else []:
             if row.plan in HELD:
