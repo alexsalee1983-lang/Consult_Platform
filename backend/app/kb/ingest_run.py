@@ -56,14 +56,15 @@ EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROL
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
                    "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常",
                    "source_url": "补依据后缺白名单来源网址", "sample_overdue": "候选抽检超 3 天",
-                   "screen_candidate": "初筛候选"}
+                   "screen_candidate": "初筛候选", "url_failed": "同一网址连续采集失败"}
 REJECTED_DAYS = 30
 # #2040 v10 例外清单：分组（exc 例外 / pack 下发包异常 / poison 投毒）与 Agent 建议（默认按建议处理）
-EXCEPTION_GROUPS = {"batch_rejected": "pack"}
+EXCEPTION_GROUPS = {"batch_rejected": "pack", "url_failed": "pack"}
 AGENT_ADVICE = {"verify_failed": "补来源后发布", "unsure": "抽检复核后放行", ROLLED_BACK: "确认撤回，不再入库",
                 WITHDRAWN: "确认撤回，不再入库", "batch_rejected": "核对下发包与白名单后重新投料",
                 "batch_error": "重新提交本批次", "expire_flag": "核对实施 / 废止日期后放行",
-                "sample_overdue": "知识专家抽检后放行", "screen_candidate": "核对许可与相关度，随本批入库审核"}
+                "sample_overdue": "知识专家抽检后放行", "screen_candidate": "核对许可与相关度，随本批入库审核",
+                "url_failed": "核对来源网址是否改版或下线，改址后重新下发或转人工下载"}
 
 
 class IngestError(ValueError):
@@ -344,6 +345,9 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
     out += [{"kind": "screen_candidate", "label": EXCEPTION_KINDS["screen_candidate"], "batch": r["batch"],
              "count": r["candidate"], "at": r["at"].isoformat() if r["at"] else ""}
             for r in batches.screen_rows(db) if r["candidate"]]
+    from . import url_streak     # 六期 #2231（总成 6.5）：同一网址连续采集失败满 3 次，只给网址哈希、次数与原因类别
+    out += [{"kind": "url_failed", "label": EXCEPTION_KINDS["url_failed"],
+             "reason_label": acq.MANUAL_REASONS.get(r["reason"], ""), **r} for r in url_streak.cards(db)]
     return _marked(out + error_batches(db))
 
 
