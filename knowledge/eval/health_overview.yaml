@@ -1,0 +1,11 @@
+# 六期 #2228：健康总览评测题（总成 v3.5 6.2），平台规则题，不调模型。样例在 knowledge/samples/_health/。
+# expect：state → chapter（writable/weak/blocked/grey）、label、reasons、page（页面原因词）；reason_map → page、text；grid → 各格章节状态；snapshot → rules_version；plan_cards → cards、audits。
+- {id: HO-S01, check: state, sample: hov-w-writable, expect: {chapter: writable, label: 可写, reasons: [], page: ""}, note: 有可信现行条目为可写。}
+- {id: HO-S02, check: state, sample: hov-w-weak, expect: {chapter: weak, label: 勉强, reasons: [untrusted], page: untrusted}, note: 未达可信等级为勉强。}
+- {id: HO-S03, check: state, sample: hov-w-blocked, expect: {chapter: blocked, label: 不能写, reasons: [none], page: missing}, note: 必填没有条目为不能写。}
+- {id: HO-S04, check: state, sample: hov-w-grey, expect: {chapter: grey, label: 未定义, reasons: [], page: ""}, note: 没有槽位为未定义。}
+- {id: HO-R01, check: state, sample: hov-r-stale, expect: {chapter: blocked, label: 不能写, reasons: [stale], page: stale}, note: 仅有过期条目原因为过时。}
+- {id: HO-R02, check: reason_map, sample: hov-r-notfound, expect: {page: unfound, text: 找不到}, note: 找不到原因映射页面词。}
+- {id: HO-G01, check: grid, sample: hov-grid, expect: {银行-CN: writable, 银行-HK: blocked, 电力-CN: blocked}, note: 可写率按 产品 × 行业 × 地域 分格。}
+- {id: HO-N01, check: snapshot, sample: hov-snap, expect: {rules_version: v33-ho}, note: 每日快照记规则版本。}
+- {id: HO-P01, check: plan_cards, sample: hov-plan, expect: {cards: 1, audits: 1}, note: 同一缺口只一张补齐卡，重排不重复。}
