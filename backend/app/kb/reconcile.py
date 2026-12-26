@@ -716,6 +716,14 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
             "layers": layers, "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
 
 
+CELL_BRIEF = ("product", "domain", "domain_name", "rules_version", "state", "scope", "chapters", "reasons", "note")
+
+
+def cell_brief(full: Mapping[str, Any]) -> dict[str, Any]:
+    """#2236（总成 6.2 第 4 条）：顾问、项目经理点格只看状态和受影响章节——只留章节名与原因计数，不出槽位、条款与去补入口。"""
+    return {k: full[k] for k in CELL_BRIEF if k in full}
+
+
 SLOT_LAYER = meta.LAYER_KEYS
 PAGE_STATE = {"writable": "writable", "weak": "weak", "blocked": "blocked", "grey": "undefined"}
 PAGE_FILL = {"依据": "collect", "方法": "intake", "实践": "expert", "样例": "expert", meta.INDUSTRY_LAYER: "collect"}

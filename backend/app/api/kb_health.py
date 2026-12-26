@@ -19,6 +19,7 @@ from ..services import guard
 router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_business)])
 
 
+_CELL_FULL = frozenset({KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD})
 _V33 = [Depends(require_any(KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD))]
 
 
@@ -31,11 +32,12 @@ def get_health_overview(product: str | None = Query(None, max_length=16), indust
 @router.get("/health/cell")
 def get_health_cell(product: str = Query(..., max_length=16), domain: str = Query(..., max_length=32),
                     industry: str | None = Query(None, max_length=32), region: str | None = Query(None, max_length=16),
-                    db: Session = Depends(get_db)) -> dict:
+                    db: Session = Depends(get_db), roles: set[str] = Depends(user_roles)) -> dict:
     out = reconcile.cell(db, product, domain, industry=industry, region=region)
     if out is None:
         raise HTTPException(404, "没有这个产品")
-    return out
+    # #2236（总成 6.2 第 4 条）：完整格只给知识专家、知识管理员、业务负责人；顾问（含项目经理）只看状态和受影响章节
+    return out if roles & _CELL_FULL else reconcile.cell_brief(out)
 
 
 @router.get("/health/revision-monthly")
