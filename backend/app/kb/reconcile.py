@@ -165,16 +165,25 @@ def load_rules(base: Path | None = None) -> Rules:
 _rules_memo: tuple[tuple, Rules] | None = None
 
 
-def default_combo(rules: Rules) -> tuple[str, str, str]:
+def default_combo(rules: Rules, db: Session | None = None) -> tuple[str, str, str]:
     """健康总览默认组合（产品、行业、地域代码）：平台设置 KB_HEALTH_DEFAULT_COMBO（“SOC × 银行 × 中国大陆”）优先，
-    留空或格式不对取规则文件 reconcile.default_combo。"""
+    留空或格式不对取规则文件 reconcile.default_combo。#2224（总成 6.2）：给了 db 时，业务负责人在规则页设定的
+    可写率默认组合（rule_set.writable_default）逐项覆盖，没设的项沿用上面的值。"""
     from ..core.config import get_settings
 
     raw = str(get_settings().kb_health_default_combo or "")
     parts = [x.strip() for x in raw.replace("*", "×").split("×")]
     if len(parts) == 3 and all(parts):
-        return parts[0].upper(), parts[1], region_code(parts[2]) or parts[2]
-    return rules.default_combo
+        base = (parts[0].upper(), parts[1], region_code(parts[2]) or parts[2])
+    else:
+        base = rules.default_combo
+    if db is None:
+        return base
+    from ..services import rule_set
+
+    lead = rule_set.writable_default(db)
+    return ((lead["product"] or "").upper() or base[0], lead["industry"] or base[1],
+            region_code(lead["region"]) or base[2])
 
 
 # ---- 供给 ----
@@ -532,12 +541,12 @@ class Engine:
 
     def combo(self, industry: str | None = None, region: str | None = None) -> tuple[str, str]:
         """所选 行业 × 地域（X21）：没选的取默认组合。"""
-        _, ind, jur = default_combo(self.rules)
+        _, ind, jur = default_combo(self.rules, self.db)
         return industry or ind, region_code(region) or jur
 
     def scopes(self) -> list[tuple[str, str]]:
         """补齐排序与筛选项覆盖的 行业 × 地域：reconcile.contexts 加默认组合（去重、保序）。"""
-        _, ind, jur = default_combo(self.rules)
+        _, ind, jur = default_combo(self.rules, self.db)
         return list(dict.fromkeys([*self.rules.contexts, (ind, jur)]))
 
 
@@ -548,7 +557,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     from . import health_snapshot
 
     eng = Engine(db, base, notfound)
-    combo = default_combo(eng.rules)
+    combo = default_combo(eng.rules, eng.db)
     ind, jur = eng.combo(industry, region)
     head = product.upper() if product else combo[0]
     prods = [p for p in sorted(eng.demands) if not product or p == product.upper()]
@@ -882,7 +891,7 @@ def gap_status(g: Mapping[str, Any] | None) -> dict[str, Any]:
 
 def _gap_runs(eng: Engine) -> list[tuple[str, dict[str, Any], bool]]:
     """全局补齐：每个产品在 reconcile.contexts 加默认组合的每个 行业 × 地域 上对账；默认组合为主，其余乘兜底。"""
-    combo = default_combo(eng.rules)
+    combo = default_combo(eng.rules, eng.db)
     return [(p, eng.run(p, i, j), (p, i, j) == combo) for p in sorted(eng.demands) for i, j in eng.scopes()]
 
 

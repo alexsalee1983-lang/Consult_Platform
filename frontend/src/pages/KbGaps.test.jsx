@@ -333,3 +333,18 @@ test("AC-gap-06：顾问访问缺口与补齐 → 无权限页，带回首页链
   expect(box).toBeTruthy();
   expect([...box.querySelectorAll("a")].some((a) => a.textContent === "回首页")).toBe(true);
 });
+
+test("#2224：无参数按业务负责人定的默认组合筛，下拉标“默认”，可明确选全部（地址写空值）", async () => {
+  const board = vi.fn(() => Promise.resolve({ ...BOARD, default: { product: "SOC", industry: "银行", region: "" } }));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<><KbGaps /><Where /></>);
+  expect(board).toHaveBeenCalledWith({});
+  const sel = c.querySelector('select[aria-label="产品"]');
+  expect(sel.options[0].textContent).toBe("默认 · SOC");
+  expect([...sel.options].map((o) => o.textContent)).toContain("全部");
+  expect(c.querySelector('select[aria-label="地区"]').options[0].textContent).toBe("全部");   // 地域没设：仍是全部
+  await act(async () => { sel.value = "*"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(c.querySelector('[aria-label="当前地址"]').textContent).toBe("/kb/gaps?product=");
+  expect(board).toHaveBeenLastCalledWith({ product: "" });
+  expect(c.querySelector('select[aria-label="产品"]').value).toBe("*");
+});
