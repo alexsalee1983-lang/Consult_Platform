@@ -565,6 +565,23 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await open(P("n2-run", "?tab=collect"));
       // 第 13 轮：新项目没开调研场次、没发问卷，回收完成关口六条只差“资料收齐”（必需资料全是“未提供”）；
       // 按台账“逐项登记”把仍未回收的必需资料标“已收未传”（客户现场查阅、不上传），再放行（后端口径见 test_collect_gate_e2e_1962.py）
+      // issue 2202（PR 2235）：项目没有任何纪要、已上传资料时，放行后事实清单运行停在“证据不足”卡上，D3 不生成；
+      // 放行前在回收页签台账下“访谈纪要与现场观察”录一条虚拟现场观察（同 e2e-seed collect 段）
+      await act("现场调研 录入一条虚拟现场观察", async () => {
+        const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/evidences`);
+        if (r.ok() && ((await r.json()) || []).some((e) => ["interview", "observation"].includes(e.kind) && e.status !== "deleted")) return;
+        const box = page.getByRole("region", { name: "访谈纪要与现场观察" });
+        await expect(box, "回收页签台账下没有“访谈纪要与现场观察”").toBeVisible({ timeout: 15000 });
+        await click(btn("录入纪要 / 观察", box), "录入纪要 / 观察");
+        await box.getByLabel("类别", { exact: true }).selectOption("observation");
+        await box.getByLabel("标题", { exact: true }).fill("值班室巡查（虚拟）");
+        await box.getByLabel("正文", { exact: true }).fill("值班台交接记录为纸质，夜间无人值守，告警由白班次日集中处理。");
+        const saved = page.waitForResponse((x) => x.request().method() === "POST" && x.url().endsWith("/notes"), { timeout: 15000 });
+        await click(btn("保存", box), "保存纪要");
+        const res = await saved;
+        if (!res.ok()) throw new Error(`录入现场观察 ${res.status()}：${(await res.text()).slice(0, 120)}`);
+        await expect(box.getByText(/已保存，编号/), "录入现场观察后没有“已保存”").toBeVisible({ timeout: 15000 });
+      });
       await act("现场调研 资料台账逐项登记（必需资料标已收未传）", async () => {
         const r = await page.request.get(`/api/projects/${encodeURIComponent(CODE)}/materials`);
         if (!r.ok()) throw new Error(`资料台账接口 ${r.status()}`);
