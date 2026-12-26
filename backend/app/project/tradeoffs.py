@@ -678,3 +678,103 @@ def on_card_resolved(db: Session, user: User, c: Confirmation) -> None:
     audit.record(db, actor=user.username, action=REWRITE_ACTION, result="allowed", project_code=project.code,
                  confirmation_id=c.id, section=seq, kept=True)
     db.commit()
+
+
+# ---- issue 1273（54-v4 MD.custom）：客户自定义方案 Agent 初评 ----
+# 提交自定义方案前，方案与制度设计 Agent 对照合同范围基线（已核对的合同要点卡）与现状（本题候选、已知约束）评估
+# 可行性、人日增减、工期影响、是否超出范围基线；超出的带“记为变更”预填。同步调用（单次短输出、不落库，同顾问对话），
+# 不建表、不迁移；审计只记卡号、长度、可行性、人日与是否超范围，不记方案原文。
+
+ASSESS_ACTION = "tradeoff.custom_assess"
+FEASIBLE = {"yes": "可行", "conditional": "有条件可行", "no": "不可行"}
+SCOPE_KEYS = (("scope", "范围"), ("exclusions", "不包含项"), ("deliverables", "交付件清单"), ("period", "周期"),
+              ("consult_tier", "咨询档位"))
+MAX_DAYS = 365
+
+ASSESS_TASK = """
+
+---
+
+## 本次任务：客户自定义方案初评
+
+顾问要把客户提出的自定义方案作为这道取舍题的新选项。请对照下面的合同范围基线（合同要点卡）和现状
+（本题已有候选、已知约束），给出初评，只输出一个 JSON 对象：
+{"feasible": "yes / conditional / no（可行 / 有条件可行 / 不可行）", "effort_days": 相对推荐候选的咨询人日增减（整数，可负）,
+ "duration_days": 对合同工期的影响（天，整数，可负，无影响写 0）, "in_scope": 是否在合同范围基线内（true / false）,
+ "reason": "一句理由（引用范围基线的哪一项），不超过 100 字"}
+合同要点卡里没写明的，按不在范围内处理并在理由里说明。不写口令、密钥、IP、个人联系方式，人员只写岗位；
+只写差距分析、符合性初判、整改建议，不出具或暗示测评、认证结论。
+"""
+
+
+def _scope_lines(db: Session, project: Project) -> str:
+    from . import intake, requirements                # intake / requirements 依赖链长，延迟导入
+    card = intake._checked(db, project)
+    if card is None:
+        return "（合同要点卡还没有核对，范围基线未定）"
+    fields = card.fields or {}
+    rows = [f"- {n}：{v}" for k, n in SCOPE_KEYS
+            if (v := str((fields.get(k) or {}).get("value") or "").strip())]
+    head = f"范围基线 v{requirements.baseline(db, project)}（合同要点卡第 {card.version} 版）"
+    return head + "\n" + ("\n".join(rows) or "- （要点卡未写范围）")
+
+
+def _assess_message(db: Session, project: Project, c: Confirmation, text: str) -> str:
+    opts = "\n".join(f"- {o.get('key')}：{o.get('text', '')}（成本 {o.get('cost') or '未写'}，周期 {o.get('period') or '未写'}）"
+                     + ("，推荐" if o.get("key") == c.recommendation else "") for o in (c.options or []))
+    cons = "\n".join(f"- [{x['source']}] {x['label']}：{x['value'] or '待定'}" for x in constraints(db, project))
+    return (f"合同范围基线：\n{_scope_lines(db, project)}\n\n取舍题：{c.title}\n已有候选：\n{opts or '（无）'}\n\n"
+            f"已知约束：\n{cons or '（暂无）'}\n\n客户自定义方案：{text}")
+
+
+def _days(v: Any) -> int | None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return max(-MAX_DAYS, min(MAX_DAYS, int(v)))
+
+
+def assess_line(feasible: str, effort: int, in_scope: bool) -> str:
+    scope = "在合同范围内，不需变更单" if in_scope else "超出合同范围基线，需记为变更（变更单）"
+    return f"{FEASIBLE[feasible]}；人日 {effort:+d}，{scope}。"
+
+
+def assess_custom(db: Session, user: User, project: Project, cid: int, text: str) -> dict:
+    c = _card(db, project, cid)
+    text = " ".join((text or "").split())
+    if not text:
+        raise TradeoffError(422, "请先写下自定义方案")
+    if len(text) > MAX_REASON:
+        raise TradeoffError(422, f"自定义方案写一句，不超过 {MAX_REASON} 字")
+    try:
+        confirmations._guard(db, user, project, ASSESS_ACTION, text, confirmation_id=c.id)
+    except confirmations.ConfirmationError as e:
+        db.commit()
+        raise TradeoffError(e.status, e.detail) from e
+    unavailable = TradeoffError(503, "Agent 初评暂时不可用，请稍后再评")
+    try:
+        res = call.call(db, AGENT, _assess_message(db, project, c, text), actor=user.username, extra=ASSESS_TASK,
+                        project=project, parse=call.json_object)
+    except (gateway.GatewayError, gateway.BlockedError, call.OutputInvalid, call.AgentUnavailable) as e:
+        audit.record(db, actor=user.username, action=ASSESS_ACTION, result="error", project_code=project.code,
+                     confirmation_id=c.id, length=len(text), error=type(e).__name__)
+        db.commit()
+        raise unavailable from e
+    data = res.data if isinstance(res.data, dict) else {}
+    feasible = str(data.get("feasible") or "").strip().lower()
+    effort, duration = _days(data.get("effort_days")) or 0, _days(data.get("duration_days")) or 0
+    in_scope = data.get("in_scope")
+    reason = " ".join(str(data.get("reason") or "").split())[:MAX_REASON]
+    if feasible not in FEASIBLE or not isinstance(in_scope, bool) or guard.check(reason).blocked:
+        audit.record(db, actor=user.username, action=ASSESS_ACTION, result="error", project_code=project.code,
+                     confirmation_id=c.id, length=len(text), error="output")
+        db.commit()
+        raise unavailable
+    no = next((i for i, x in enumerate(_cards(db, project), 1) if x.id == c.id), 0)
+    change = None if in_scope else {"request": f"方向 {no} 自定义方案：{text}", "kind": "scope",
+                                    "duration_days": duration, "commercial": True}
+    audit.record(db, actor=user.username, action=ASSESS_ACTION, result="allowed", project_code=project.code,
+                 confirmation_id=c.id, length=len(text), feasible=feasible, effort=effort, in_scope=in_scope)
+    db.commit()
+    return {"id": c.id, "feasible": feasible, "feasible_name": FEASIBLE[feasible], "effort_days": effort,
+            "duration_days": duration, "in_scope": in_scope, "need_change": not in_scope, "reason": reason,
+            "line": assess_line(feasible, effort, in_scope), "change": change, "demo": bool(res.completion.demo)}

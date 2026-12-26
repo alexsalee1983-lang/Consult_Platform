@@ -249,6 +249,7 @@ NAMES: dict[str, str] = {
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
     "tradeoff.change": "改选关键方向",
+    "tradeoff.custom_assess": "自定义方案 Agent 初评",
     "tradeoff.option_edit": "改决策卡选项", "tradeoff.recommend": "设决策卡建议项", "tradeoff.decider": "标决策卡须谁定",
     "tradeoff.link": "决策卡选定联动", "tradeoff.rewrite": "按决策卡重写目标方案",
     "user.bootstrap": "初始化管理员", "user.create": "创建账号", "user.disable": "停用账号", "user.enable": "启用账号",

@@ -38,9 +38,24 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [chg, setChg] = useState(false);       // issue 1229：客户定制要求就地“记为变更”，不跳页
+  const [evalv, setEvalv] = useState(null);     // issue 1273：自定义方案 Agent 初评 {text, r?, error?}
+  const [evaluating, setEvaluating] = useState(false);
   const change = d.state !== "pending";
   const custom = pick === "custom";
   const must = custom || needReason(q, pick);
+  const plan = text.trim();
+  const judged = evalv && evalv.text === plan;    // 初评对应当前写的方案（改了方案要重评）
+  async function assess() {
+    setEvaluating(true);
+    setError("");
+    try {
+      setEvalv({ text: plan, r: await api.tradeoffCustomAssess(code, q.id, plan) });
+    } catch (e) {
+      setEvalv({ text: plan, error: e.message });
+    } finally {
+      setEvaluating(false);
+    }
+  }
   async function submit() {
     setBusy(true);
     setError("");
@@ -82,11 +97,24 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
       {custom && (
         <section className="pnl pad col g6" aria-label="客户自定义方案">
           <b>客户自定义方案</b>
-          <div className="sub">候选只是起点。客户要的组合不在候选里时，在这里写；超出合同范围的走“记为变更”。</div>
+          <div className="sub">候选只是起点。客户要的组合不在候选里时，在这里写；Agent 评估与合同、现状的差距与成本，超出合同范围的走“记为变更”。</div>
           <textarea aria-label="自定义方案" rows={3} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="写下自定义方案（一句话，不写口令、IP、人名）" />
-          <div><button className="u-btn pri" disabled={busy || !text.trim()} onClick={submit}>
-            {change ? "改选" : `作为第 ${q.options.length + 1} 个选项加入`}</button></div>
+          {judged && evalv.r && (
+            <div className="pnl pad col g6" role="status" aria-label="Agent 初评">
+              <span><span className={`u-chip ${evalv.r.need_change ? "c-a" : "c-g"}`}>{evalv.r.feasible_name}</span> Agent 初评：{evalv.r.line}</span>
+              {evalv.r.reason && <span className="sub">{evalv.r.reason}</span>}
+              {evalv.r.need_change && !chg && <div><button className="u-btn sm" onClick={() => setChg(true)}>超出范围 → 记为变更</button></div>}
+            </div>
+          )}
+          {judged && evalv.error && <div className="sub err" role="alert">{evalv.error}；可先加入，项目经理判定时再核范围。</div>}
+          <div className="row wrap g6">
+            <button className="u-btn sm" disabled={evaluating || !plan} onClick={assess}>
+              {evaluating ? "Agent 初评中…" : judged ? "重新初评" : "请 Agent 初评"}</button>
+            <button className="u-btn pri" disabled={busy || !plan || !judged} onClick={submit}
+              title={judged ? "" : "先请 Agent 初评"}>
+              {change ? "改选" : `作为第 ${q.options.length + 1} 个选项加入`}</button>
+          </div>
         </section>
       )}
       {pick && !custom && (
@@ -102,7 +130,8 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
         <button className="u-btn sm" aria-pressed={chg} onClick={() => setChg(!chg)}>客户定制要求 → 记为变更</button>
         {d.state === "pending" && <button className="u-btn sm" onClick={() => onClose("已列入方案评审材料“待您决定的取舍点”")}>带到评审会让客户定</button>}
       </div>
-      {chg && <ChangeForm code={code} origin={`方案取舍 · 方向 ${d.no}`} onCancel={() => setChg(false)} onDone={(m) => onClose(m)} />}
+      {chg && <ChangeForm key={judged && evalv.r?.change ? "init" : "blank"} code={code} origin={`方案取舍 · 方向 ${d.no}`}
+        init={custom && judged ? evalv.r?.change : null} onCancel={() => setChg(false)} onDone={(m) => onClose(m)} />}
       <div className="sub">选定后结果带入目标方案和路线图；改选时受影响的地方标“需更新”。</div>
     </Drawer>
   );

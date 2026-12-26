@@ -14,6 +14,7 @@ GET  /api/projects/{code}/tradeoffs                                    六期 A1
 POST /api/projects/{code}/tradeoffs/generate                           六期 A114 Agent 逐题给 2～3 个选项与利弊（后台任务）
 GET  /api/projects/{code}/tradeoffs/{id}/preview?choice=               六期 A114 选某项对 D5 / D6 / D7 的影响预览（不落库）
 POST /api/projects/{code}/tradeoffs/{id}                               六期 A114 人选并可写一句理由；A129 自定义、change 改选
+POST /api/projects/{code}/tradeoffs/{id}/custom-assess                 issue 1273 自定义方案提交前 Agent 初评（可行性、人日、是否超范围）
 POST /api/projects/{code}/tradeoffs/{id}/option                        六期 A244 决策卡选项五项行内改（卡未表决）
 POST /api/projects/{code}/tradeoffs/{id}/recommend                     六期 A244 设为建议项 + 理由
 POST /api/projects/{code}/tradeoffs/{id}/decider                       六期 A244 标须客户高层定 / 顾问可定（项目经理）
@@ -172,6 +173,20 @@ def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depend
         raise HTTPException(e.status, e.detail) from e
     ask_now.on_card(db, user, c)               # 六期 B49：方案取舍作出选择后落补经验卡进“我的任务”（不阻塞）
     return tradeoffs.question_out(c)
+
+
+class CustomAssessIn(BaseModel):
+    text: str = ""
+
+
+@router.post("/{code}/tradeoffs/{cid}/custom-assess")
+def tradeoffs_custom_assess(code: str, cid: int, body: CustomAssessIn, db: Session = Depends(get_db),
+                            user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return tradeoffs.assess_custom(db, user, p, cid, body.text)
+    except tradeoffs.TradeoffError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 class TradeoffOptionIn(BaseModel):

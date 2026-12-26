@@ -10,13 +10,14 @@ export const CHANGE_KINDS = [["scope", "范围"], ["time", "时间"], ["delivera
   ["extra", "客户额外需求"], ["staff", "人员"]];
 export const list = (t) => t.split(/[、，,；;\n]+/).map((x) => x.trim()).filter(Boolean);
 
-export function ChangeForm({ code, origin, onDone, onCancel }) {
-  const [kind, setKind] = useState("scope");
-  const [text, setText] = useState("");
-  const [dur, setDur] = useState("");
+// init：调用方预填（issue 1273 自定义方案初评超范围时带变更说明、类型、工期、超合同），提交前仍可改。
+export function ChangeForm({ code, origin, onDone, onCancel, init }) {
+  const [kind, setKind] = useState(init?.kind || "scope");
+  const [text, setText] = useState(init?.request || "");
+  const [dur, setDur] = useState(init?.duration_days ? String(init.duration_days) : "");
   const [add, setAdd] = useState("");
   const [remove, setRemove] = useState("");
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState(!!init?.commercial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit() {

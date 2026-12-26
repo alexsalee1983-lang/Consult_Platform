@@ -1226,6 +1226,10 @@ export const api = {
   tradeoffChoose: (code, id, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // issue 1273：客户自定义方案提交前 Agent 初评（可行性、人日、是否超出合同范围基线；超出的带“记为变更”预填）
+  tradeoffCustomAssess: (code, id, text) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/custom-assess`,
+      { method: "POST", body: JSON.stringify({ text }) }),
   // 六期 A244 取舍决策卡：联动预览（将重写的目标方案章节、路线图任务数、进附录的未选项）；五项行内改；建议项 + 理由；须谁定
   tradeoffPreview: (code, id, choice) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/preview?choice=${encodeURIComponent(choice)}`),

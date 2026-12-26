@@ -311,6 +311,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
     ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/custom-assess"),   # issue 1273 自定义方案初评
     ("POST", "/api/projects/BANK-A/tradeoffs/1/option"),   # 六期 A244 决策卡
     ("POST", "/api/projects/BANK-A/tradeoffs/1/recommend"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1/decider"),
