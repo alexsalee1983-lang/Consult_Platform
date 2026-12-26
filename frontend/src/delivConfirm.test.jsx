@@ -8,7 +8,7 @@ test("签署类动作给出确认内容：交付件、阻断 0、责任声明", 
     expect(o.title).toContain("差距分析报告");
     expect(o.risk).toContain("阻断问题 0");
     expect(o.risk).toContain("对签署内容负责");
-    expect(o.okText).toBe("确认签署");
+    expect(o.okText).toBe("签署");
   }
 });
 

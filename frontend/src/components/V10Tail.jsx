@@ -63,7 +63,7 @@ export function PackReview({ p, dcode, title, onExport }) {
     try { await onExport(); setMsg("已导出（带隐藏编号，页脚锁定资质边界声明）；改完回“导入刷新”"); } catch (e) { setMsg(e?.message || "导出失败"); }
   };
   const finalize = useCallback(async () => {
-    if (!(await askConfirm({ title: `定稿 · ${title}`, risk: "定稿后只读，进入评审签署链（起草 → 复核 → 签署）。", okText: "确认定稿" }))) return;
+    if (!(await askConfirm({ title: `定稿「${title}」？`, risk: "定稿后只读，进入评审签署链（起草 → 复核 → 签署）。", okText: "定稿" }))) return;
     setBusy(true); setMsg("");
     try { await fin.finalize(); setMsg("已定稿，进入评审签署链"); setTick((x) => x + 1); } catch (e) { setMsg(e?.message || "定稿失败"); } finally { setBusy(false); }
   }, [fin, title]);

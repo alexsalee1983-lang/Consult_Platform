@@ -108,10 +108,10 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
 export const SIGN_PLEDGE = "我已核对，确认以项目经理身份签署，对签署内容负责。";
 export function signConfirm(a, name, n = 0) {
   if (a === "sign" || a === "merged") {
-    return { title: `签署「${name}」？`, risk: `阻断问题 0。${SIGN_PLEDGE}`, okText: "确认签署" };
+    return { title: `签署「${name}」？`, risk: `阻断问题 0。${SIGN_PLEDGE}`, okText: "签署" };
   }
   if (a === "accept-all") {
-    return { title: `「${name}」的 ${n} 条待确认卡全部按推荐处理？`, risk: "正文按推荐写法写入，签署时项目经理会看到处数。", okText: "确认" };
+    return { title: `「${name}」的 ${n} 条待确认卡全部按推荐处理？`, risk: "正文按推荐写法写入，签署时项目经理会看到处数。", okText: "全部按推荐处理" };
   }
   return null;
 }

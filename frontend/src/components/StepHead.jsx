@@ -49,7 +49,7 @@ export default function StepHead({ code, seg }) {
   const signed = st === "done" ? reopenable(seg, p) : [];
   const reopen = async () => {
     const why = await askConfirm({
-      title: `重新打开 · ${stepName(seg, p.depth)}`,
+      title: `重新打开「${stepName(seg, p.depth)}」？`,
       risk: "基于已签定稿新建 v+1 草稿，原定稿保留只读；下游已引用的交付件会收到“上游已变”提示，涉及范围的改动在重新定稿时登记变更。",
       reason: "重新打开的原因（必填）", okText: "重新打开",
     });

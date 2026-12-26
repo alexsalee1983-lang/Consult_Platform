@@ -184,7 +184,7 @@ export default function StrictCards({ code, onChange }) {
           </label>
           <div className="row">
             <button className="u-btn pri" disabled={busy || !form.ref.trim() || !form.date}
-              onClick={async () => (form.mode === "consent" || await askConfirm({ title: "确认登记撤回？", risk: "清空的内容不能恢复。" })) && submitForm()}>
+              onClick={async () => (form.mode === "consent" || await askConfirm({ title: "确认登记撤回？", risk: "清空的内容不能恢复。", okText: "登记撤回" })) && submitForm()}>
               {form.mode === "consent" ? "登记" : "确认撤回"}
             </button>
             <button className="u-btn" disabled={busy} onClick={() => setForm(null)}>取消</button>
@@ -259,7 +259,7 @@ export default function StrictCards({ code, onChange }) {
               <span><span className="mono mr-2">{c.code}</span>{c.withdrawn ? <span className="sub">（已撤下）</span> : c.item}</span>
               {!c.withdrawn && (isManager || c.uploaded_by === user?.username) && (
                 <button className="u-btn sm" disabled={busy}
-                  onClick={async () => (await askConfirm({ title: `撤下 ${c.code}？`, risk: `内容立即清空，不能恢复；交付件里引用 [${c.code}] 的地方会核对不上。` }))
+                  onClick={async () => (await askConfirm({ title: `撤下 ${c.code}？`, risk: `内容立即清空，不能恢复；交付件里引用 [${c.code}] 的地方会核对不上。`, okText: "撤下" }))
                     && run(() => api.withdrawCard(code, c.code), `已撤下 ${c.code}`)}>撤下</button>
               )}
             </div>
