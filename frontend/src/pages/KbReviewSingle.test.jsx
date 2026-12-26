@@ -61,7 +61,7 @@ test("退回不写理由不提交；写了理由提交后回我的任务", async
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   await act(async () => { set.call(input, "来源说明不足"); input.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(async () => btn(c, "退回").click());
-  await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认").click());   // A159：确认弹窗
+  await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "退回").click());   // A159：确认弹窗
   await flush();
   expect(stub.kbReview).toHaveBeenCalledWith(7, "compliance", "reject", "来源说明不足");
   expect(c.textContent).toContain("我的任务页");
