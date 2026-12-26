@@ -1,0 +1,10 @@
+# 六期 #2223：归档候选（180 天零引用）与手工回滚评测题（总成 v3.5 6.5 B6/B9，6.10），平台规则题，不调模型。样例在 knowledge/samples/_archive_rollback/。
+# expect：archive → candidate；archive_batch → archived、skipped；rollback → status；rollback_audit → hash、raw；rollback_flow → approval、undo；exception_actions → actions。
+- {id: AR-A01, check: archive, sample: arb-arc-zero-cite, expect: {candidate: true}, note: 建条满 180 天且零引用入候选。}
+- {id: AR-A02, check: archive, sample: arb-arc-cited, expect: {candidate: false}, note: 近 180 天有引用不入候选。}
+- {id: AR-A03, check: archive, sample: arb-arc-young, expect: {candidate: false}, note: 建条不满 180 天不入候选。}
+- {id: AR-A04, check: archive_batch, sample: arb-arc-exclude, expect: {archived: 2, skipped: 1}, note: 批量确认逐条排除，被排除的不归档。}
+- {id: AR-R01, check: rollback, sample: arb-rb-reason, expect: {status: 400}, note: 回滚不写理由 400。}
+- {id: AR-R02, check: rollback_audit, sample: arb-rb-audit, expect: {hash: true, raw: false}, note: 审计记理由哈希与长度，不记原文。}
+- {id: AR-R03, check: rollback_flow, sample: arb-rb-no-approval, expect: {approval: false, undo: true}, note: 回滚不需审批，可撤回。}
+- {id: AR-E01, check: exception_actions, sample: arb-exc-actions, expect: {actions: [source, withdraw, release]}, note: 例外逐条视图三个按钮。}
