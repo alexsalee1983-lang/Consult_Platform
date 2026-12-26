@@ -130,6 +130,32 @@ def test_skip_is_audited_and_hinted(monkeypatch, model):  # noqa: F811
         assert "运行中" in _detail(pm, code)["facts_hint"]
 
 
+def test_hint_queued_skip_failed_cancelled(monkeypatch, model):  # noqa: F811
+    """放行后 D3 页一行说明的其余几种：排队中、不发起的原因、上次运行失败、已取消。"""
+    import datetime as dt
+
+    code = _new_project()
+    pm_acct = create_user(("consultant",), {code: "manager"})
+    _all_ok(monkeypatch)
+    with logged_in_client(app, pm_acct) as pm:
+        assert pm.post(f"/api/projects/{code}/collect/release").status_code == 200
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert runs.facts_hint(db, p) == "回收完成关口已放行，事实清单运行排队中"
+        p.accepted_on = dt.date(2026, 12, 1)
+        db.commit()
+        assert runs.facts_hint(db, p).endswith("项目已结束")
+        p.accepted_on = None
+        run = AgentRun(project_id=p.id, chain=runs.FACTS_ONLY, status="failed", step_index=0, waiting_cards=[],
+                       card_ids=[], created_by=pm_acct[0], error="模型超时")
+        db.add(run)
+        db.commit()
+        assert runs.facts_hint(db, p) == "事实清单运行失败：模型超时"
+        run.status = "cancelled"
+        db.commit()
+        assert "已取消" in runs.facts_hint(db, p)
+
+
 def test_e2e_seed_collect_has_evidence_for_d3(monkeypatch, model, capsys):  # noqa: F811
     """e2e 分段种子 collect 段补一条虚拟现场观察：段 4 起跑时 D3 能由事实清单运行生成。"""
     from .test_e2e_seed_a256 import _run as seed
