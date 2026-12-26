@@ -422,8 +422,9 @@ def main(argv: list[str] | None = None) -> int:
     ksf.add_argument("--hours", type=int, default=24, help="解析出错统计近几小时，默认 24")
     ksf.set_defaults(func=kb_source_fill_stats)
     kdp = sub.add_parser("kb-disposition", help="#2186：全部在审版本逐条定去向（自动发布、Agent 补全、重采、驳回、人工卡）"
-                         "按去向报条数；有“无去向”返回 1（只读）")
+                         "按去向报条数；有“无去向”返回 1（不带 --apply 只读）")
     kdp.add_argument("--json", action="store_true", help="输出 JSON（看门狗用）")
+    kdp.add_argument("--apply", action="store_true", help="立即按去向执行一轮（worker 每小时自动做）")
     kdp.set_defaults(func=kb_disposition)
     kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
     kfg.set_defaults(func=kb_fill_guard_stats)
