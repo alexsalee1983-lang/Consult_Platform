@@ -33,7 +33,7 @@ from ..core.permissions import is_manager
 from ..models import ClientSignProof, Deliverable, Project, ProjectFactRevision, User
 from . import closeout, facts
 
-KEY = "gates"
+KEY = "gates.released"   # 放行记录；不能叫 gates——快照里的 gates 是产品门禁规则列表（products/config.py）
 MAP_KEY = "gates.contract_map"
 MAP_FIELD = facts.Field(key=MAP_KEY, label="合同映射（验收条款与付款节点 → 关口）", dimension="gates", origin="",
                         ref="", readonly=False, products=())
@@ -106,8 +106,15 @@ def entries(db: Session, p: Project) -> tuple[list[dict[str, Any]], int]:
 
 def _released(db: Session, p: Project) -> dict[str, Any]:
     from . import depth
-    g = depth._snap(db, p).get(KEY)
-    return g if isinstance(g, dict) else {}
+    snap = depth._snap(db, p)
+    g = snap.get(KEY)
+    if isinstance(g, dict) and g:
+        return g
+    # 旧数据兼容：#1566 之前放行记录写在 gates 键上，把产品门禁规则列表覆盖成了 dict；读到就迁回 KEY
+    legacy = snap.get("gates")
+    if isinstance(legacy, dict) and legacy:
+        return legacy
+    return {}
 
 
 def _deliv(p: Project, code: str) -> Deliverable | None:

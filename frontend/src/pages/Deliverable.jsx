@@ -540,7 +540,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
                 </div>
               )}
               {t.act === "section-review" && reviewing === t.seq && (
-                <SectionReview code={code} dcode={dcode} seq={t.seq} version={t.version} onChanged={async () => { setReviewing(null); await onChanged(); }} />
+                <SectionReview code={code} dcode={dcode} seq={t.seq} version={t.version} onChanged={async () => { setReviewing((x) => (x === t.seq ? null : x)); await onChanged(); }} />
               )}
               {t.act === "blocking" && showBlocking && so.latest_review && (
                 <BlockingIssues code={code} dcode={dcode} r={so.latest_review} isManager={isManager} onChanged={onChanged} />

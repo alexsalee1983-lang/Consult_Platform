@@ -437,6 +437,22 @@ test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写�
     .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
 });
 
+test("issue 2075 按章复核：上一章复核通过的回包晚到，不收起已点开的下一章", async () => {
+  const so = { ...SO, sign_block: "", sign_conflicts: [], reviewable: [1, 2].map((seq) => ({ seq, title: `第${seq}章`, version: 2, author: "u2", waiting: ["u2"] })) };
+  stubDeliverable({ ...DELIV, sections: [1, 2].map((seq) => ({ seq, title: `第${seq}章`, current_version: 2, unresolved: [], knowledge_updates: [] })) }, so);
+  stub.sectionDiff = async () => ({ diff: ["--- v1", "+++ v2", "@@ -1 +1 @@", "-旧", "+新"] });
+  let release;
+  stub.reviewSection = () => new Promise((r) => { release = () => r(so); });
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const look = () => [...c.querySelectorAll("button")].find((b) => b.textContent === "看修订痕迹");
+  await act(async () => { look().click(); });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "复核通过").click(); });
+  await act(async () => { look().click(); });   // 第 1 章回包未到，先点开第 2 章
+  expect(c.querySelector('[aria-label="复核第 2 章"]')).not.toBeNull();
+  await act(async () => { release(); });
+  expect(c.querySelector('[aria-label="复核第 2 章"]')).not.toBeNull();
+});
+
 test("六期 1133 深度交付：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
   const d = { sections: [{ seq: 1 }] };
   const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度交付：须经知识专家审阅通过后才能签署" };
