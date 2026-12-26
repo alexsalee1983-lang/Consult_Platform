@@ -1213,6 +1213,8 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     db.flush()
     from . import freeze                       # 五期 A66：上游签署后给受影响的下游发影响卡
     freeze.on_signed(db, project, d)
+    from . import expert_sample                # 六期 #1308：标准深度签署后按比例抽给知识专家事后审阅
+    expert_sample.on_signed(db, project, d)
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=s.versions, review_id=g.review.id,
                  submit_id=sub.id, waived=g.waived, comment_length=len(comment),

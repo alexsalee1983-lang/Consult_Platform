@@ -447,6 +447,15 @@ test("六期 1133 深度交付：知识专家看到审阅行，项目经理签�
   expect(nowTodos({ d, so: { ...so, expert_block: "", expert_required: false } }).find((x) => x.key === "sign").text).toBe("等项目经理签署");
 });
 
+test("六期 1308 标准深度签署后抽检：被抽中且本人可审的知识专家看到抽检行，其他人不显示", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "signed", gate: false, reasons: [], sample_pending: true };
+  const row = nowTodos({ d, so: { ...so, can_sample_review: true } }).find((x) => x.act === "sample");
+  expect(row.text).toBe("知识专家事后抽检");
+  expect(row.hint).toContain("质量事件");
+  expect(nowTodos({ d, so }).some((x) => x.act === "sample")).toBe(false);
+});
+
 test("六期 1888 严格保护项目签署前审阅：审阅行标明只看摘要卡版本，标准保护不标", () => {
   const d = { sections: [{ seq: 1 }] };
   const so = { status: "review", gate: true, reasons: [], expert_required: true, can_expert_review: true, expert_block: "深度交付：须经知识专家审阅通过后才能签署" };

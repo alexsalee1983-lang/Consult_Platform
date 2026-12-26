@@ -58,20 +58,22 @@ KEYS: dict[str, tuple[str, type, float, float]] = {
     "delivery.material_lead_workdays": ("材料截止 · 会议日前几个工作日", int, 0, 20),
     "delivery.delay_warn.deviation_pct": ("延期预警 · 计划偏差超过（%）", int, 1, 100),
     "delivery.delay_warn.meeting_shift_days": ("延期预警 · 任一会议推后超过（天）", int, 1, 60),
+    "delivery.expert_sample.rate_pct": ("标准深度签署后知识专家抽检比例（%）", int, 0, 100),
 }
 RETENTION_KEY = "retention.default_months"
 TASK_REMIND_KEY, TASK_ESCALATE_KEY = "delivery.task_timeout.remind_workdays", "delivery.task_timeout.escalate_days"
 CHASE_INTERVAL_KEY, ONSITE_DAILY_MAX_KEY = "delivery.chase_interval_days", "delivery.onsite_daily_max"
 MATERIAL_LEAD_KEY = "delivery.material_lead_workdays"
 DELAY_PCT_KEY, DELAY_SHIFT_KEY = "delivery.delay_warn.deviation_pct", "delivery.delay_warn.meeting_shift_days"
+EXPERT_SAMPLE_KEY = "delivery.expert_sample.rate_pct"     # #1308：标准深度签署后抽检比例，统筹 12-26 定默认 10%
 # 文件里没有时的缺省：与改前写死的值一致（loops.REMIND_WORKDAYS / ESCALATE_DAYS、materials.CHASE_INTERVAL_DAYS）；
 # 场次上限、延期预警取总成 v3.2 第四节、5.7 与 v7 rules-deliv 的值；材料截止天数总成未给数，取 3 个工作日
 DELIVERY_DEFAULTS: dict[str, int] = {
     TASK_REMIND_KEY: 3, TASK_ESCALATE_KEY: 7, CHASE_INTERVAL_KEY: 3, ONSITE_DAILY_MAX_KEY: 4,
-    MATERIAL_LEAD_KEY: 3, DELAY_PCT_KEY: 20, DELAY_SHIFT_KEY: 3,
+    MATERIAL_LEAD_KEY: 3, DELAY_PCT_KEY: 20, DELAY_SHIFT_KEY: 3, EXPERT_SAMPLE_KEY: 10,
 }
 DELIVERY_KEYS = {RETENTION_KEY, *DELIVERY_DEFAULTS}   # 交付规则页签的项；其余是知识规则
-SHORTEN_SENSITIVE = {RETENTION_KEY}        # 改小即为敏感项（对客户的承诺）
+SHORTEN_SENSITIVE = {RETENTION_KEY, EXPERT_SAMPLE_KEY}        # 改小即为敏感项（对客户的承诺）
 
 # #1523 A224：审阅分级默认表（键 → 交付件类型名；界面不显示内部编号）。值为级名，None = 按产品配置
 TIER_KEYS: dict[str, str] = {f"review_tier.{c}": n for c, n in (

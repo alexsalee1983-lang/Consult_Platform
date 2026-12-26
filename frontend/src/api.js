@@ -1177,6 +1177,9 @@ export const api = {
   // 六期 #1133：深度交付知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
   expertReview: (code, dcode, decision, comment = "") =>
     request(`${dpath(code, dcode)}/signoff/expert`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  // 六期 #1308：标准深度签署后抽检，知识专家事后审阅（pass 通过 / issue 发现问题，登记质量事件）
+  sampleReview: (code, dcode, result, comment = "", category = "") =>
+    request(`${dpath(code, dcode)}/signoff/sample`, { method: "POST", body: JSON.stringify({ result, comment, category }) }),
   // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）
   reviewSection: (code, dcode, seq, version) =>
     request(`${dpath(code, dcode)}/signoff/review`, { method: "POST", body: JSON.stringify({ seq, version }) }),

@@ -332,6 +332,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/resign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/review"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/expert"),   # 六期 #1133 深度档知识专家审阅
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sample"),   # 六期 #1308 标准档签署后专家抽检
     ("GET", "/api/projects/BANK-A/deliverables/D4/review-tier"),      # 六期 #1523 审阅分级
     ("POST", "/api/projects/BANK-A/deliverables/D4/review-tier"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/review/bulk-pass"),

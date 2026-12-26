@@ -56,6 +56,9 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     return out;
   }
   if (status === "signed") {
+    // 六期 #1308：标准深度签署后按比例抽中，知识专家事后审阅
+    if (so?.can_sample_review) out.push({ key: "sample", act: "sample", text: "知识专家事后抽检",
+      hint: "标准深度签署后被抽中：看一遍正文，没问题点通过；发现问题写说明、选类别，登记进质量事件台账" });
     const kbs = sections.filter((x) => x.knowledge_updates?.length).map((x) => x.seq);
     if (kbs.length) out.push({ key: "kb", text: `引用的知识有变化，复核第 ${kbs.join("、")} 章`, hint: "见下方“签署依据”，可一键生成更正版" });
     return out;
