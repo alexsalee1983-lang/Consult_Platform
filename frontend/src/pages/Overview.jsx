@@ -257,7 +257,7 @@ export default function Overview({ code, focus }) {
 
       <section className="pnl pad mt8" aria-label="项目健康">
         <div className="row g8"><b>③ 项目健康</b><span className="f1" />
-          <span className="sub">平台按规则自动打分（0～100），低于 60 为红；点任一维度看原因{hl?.thresholds_note ? `（${hl.thresholds_note}）` : ""}</span></div>
+          <span className="sub">平台按规则自动打分（0～100），低于 60 为红；点任一维度看原因</span></div>
         {hl ? (
           <div className="ck-hl mt6">
             <Radar items={hl.lights} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
@@ -270,6 +270,8 @@ export default function Overview({ code, focus }) {
             </ul>
           </div>
         ) : !bad.health && <div className="sub">正在计算…</div>}
+        {hl?.rule_version && <div className="sub mt6" aria-label="阈值来源">{/* #1536：页脚记规则集版本 */}
+          阈值按规则集 {hl.rule_version}（设置 › 规则与阈值 › 交付规则，改值经负责人审批）</div>}
       </section>
 
       <div className="ck2 mt8">
