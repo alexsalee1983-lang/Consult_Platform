@@ -443,7 +443,7 @@ function useDomainGaps(dkey) {
   useEffect(() => {
     let live = true;
     setGaps(undefined);
-    if (can && dkey) Promise.resolve().then(() => api.kbGapBoard()).then((b) => live && setGaps(domainGaps(b?.rows, dkey))).catch(() => live && setGaps(null));
+    if (can && dkey) Promise.resolve().then(() => api.kbGapBoard({ product: "", industry: "", region: "" })).then((b) => live && setGaps(domainGaps(b?.rows, dkey))).catch(() => live && setGaps(null));
     return () => { live = false; };
   }, [can, dkey]);
   return gaps;

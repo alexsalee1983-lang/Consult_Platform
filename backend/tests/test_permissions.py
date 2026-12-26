@@ -1460,3 +1460,16 @@ def test_intake_template_candidate_only_knowledge_admin(monkeypatch):
                                                      "application/octet-stream")})
         assert r.status_code == code, (roles, r.text)
     assert len(doc_templates.list_candidates()) == 1
+
+
+def test_kb_health_cell_fields_by_role() -> None:
+    """#2236（总成 6.2 第 4 条）：/api/kb/health/cell 状态码不变，字段按角色收窄——顾问（含项目经理）不出槽位、
+    条款、待办与去补入口；知识专家、知识管理员、业务负责人拿完整格。"""
+    url = "/api/kb/health/cell?product=SOC&domain=GOV"
+    for roles, full in ((("consultant",), False), (("knowledge_expert",), True), (("knowledge_admin",), True),
+                        (("project_lead",), True)):
+        with logged_in_client(app, create_user(roles)) as c:
+            r = c.get(url)
+        assert r.status_code == 200, roles
+        assert ({"slots", "basis", "todo", "fill", "contexts"} <= set(r.json())) is full, roles
+        assert {"state", "chapters", "reasons"} <= set(r.json()), roles
