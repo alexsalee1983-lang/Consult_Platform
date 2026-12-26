@@ -102,7 +102,7 @@ def test_export_for_collector(people, capsys):
     code = _new(e, url="https://exp.example.org/1").json()["code"]
     e.post(f"/api/kb/sources/{code}/status", json={"to": "trial"})
     a.post(f"/api/kb/sources/{code}/status", json={"to": "active"})
-    cand = _new(a2, url="https://exp.example.org/2").json()["code"]
+    cand = _new(a2, url="https://exp-cand.example.net/2").json()["code"]   # 另一主机：同主机已正式即属白名单（#2186）
     assert cli_main(["kb-source-registry", "--json"]) == 0
     rows = {x["code"]: x for x in json.loads(capsys.readouterr().out)}
     assert rows[code]["status"] == "active" and rows[code]["license"] and rows[code]["authority_level"] == 2

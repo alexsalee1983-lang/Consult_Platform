@@ -66,7 +66,7 @@ export function Group({ g, canDecide, onDone }) {
   }
 
   async function decide(decision) {
-    if (decision === "reject" && !(await askConfirm(`所选 ${ids.length} 个缺口将关闭为“不采”。确认？`))) return;
+    if (decision === "reject" && !(await askConfirm({ title: `把所选 ${ids.length} 个缺口关闭为“不采”？`, risk: "关闭后这些缺口不再进入采集。", okText: "关闭为不采" }))) return;
     setBusy(true);
     setError("");
     try {

@@ -117,7 +117,7 @@ test("取舍卡不预选；选定记下后给落实入口；?trade= 找不到卡
   const radios = [...document.querySelectorAll('input[name="trade"]')];
   expect(radios.length).toBe(3);
   expect(radios.some((r) => r.checked)).toBe(false);
-  const ok = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "确定");
+  const ok = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "提交决定");
   expect(ok().disabled).toBe(true);
   await act(async () => { radios[0].click(); });
   await act(async () => { ok().click(); });

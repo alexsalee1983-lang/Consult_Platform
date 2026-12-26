@@ -64,9 +64,11 @@ def test_verify_rules():
     bad = sources.Doc(file="a.txt", title="示范条例", url="https://example.com.cn.evil.com/gov.cn", sha256="00")
     assert sources.verify(bad, LAW.encode(), entries, rejected) == ["official_source", "sha256", "code"]
     assert not sources.is_official("ftp://www.gov.cn/x") and sources.is_official("http://csrc.nist.gov/pubs")
-    assert sources.is_official("https://www.gov.za/a") and sources.is_official("https://lom.agc.gov.my/x")
-    assert sources.is_official("https://sso.agc.gov.sg/Act/CA2018")
-    assert sources.is_official("https://www.elegislation.gov.hk/hk/cap486")
+    with sources.official_whitelist(("https://gov.za/", "https://gov.my/", "https://sso.agc.gov.sg/",
+                                      "https://www.elegislation.gov.hk/")):     # #2186：口径即登记的正式来源
+        assert sources.is_official("https://www.gov.za/a") and sources.is_official("https://lom.agc.gov.my/x")
+        assert sources.is_official("https://sso.agc.gov.sg/Act/CA2018")
+        assert sources.is_official("https://www.elegislation.gov.hk/hk/cap486")
     assert not sources.is_official("https://gov.za.evil.com/a") and not sources.is_official("https://196.188.1.2/x")
     gap = sources.Doc(file="b.txt", title="示范条例", code="示范令第1号", url="https://www.gov.cn/1",
                       sha256=hashlib.sha256(SKIP.encode()).hexdigest())
@@ -187,10 +189,13 @@ def test_samples_api(tmp_path):
 
 
 def test_overseas_official_hosts():
-    assert sources.is_official("https://jdih.komdigi.go.id/produk_hukum/view/id/832")
-    assert sources.is_official("https://www.pcpd.org.hk/x.pdf") and sources.is_official("https://egazette.gov.sg/a")
-    assert not sources.is_official("https://legis-palop.org/x") and not sources.is_official("https://evilvbpl.vn/x")
-    assert sources.is_official("https://ratchakitcha.soc.go.th/documents/1.pdf") and not sources.is_official("https://soc.go.th/x")
+    wl = ("https://jdih.komdigi.go.id/", "https://www.pcpd.org.hk/", "https://egazette.gov.sg/", "https://vbpl.vn/",
+          "https://ratchakitcha.soc.go.th/")                                   # #2186：境外来源同样先登记为正式来源
+    with sources.official_whitelist(wl):
+        assert sources.is_official("https://jdih.komdigi.go.id/produk_hukum/view/id/832")
+        assert sources.is_official("https://www.pcpd.org.hk/x.pdf") and sources.is_official("https://egazette.gov.sg/a")
+        assert not sources.is_official("https://legis-palop.org/x") and not sources.is_official("https://evilvbpl.vn/x")
+        assert sources.is_official("https://ratchakitcha.soc.go.th/documents/1.pdf") and not sources.is_official("https://soc.go.th/x")
     assert "网页原件sha256" in sources.COLUMNS["sha256"]   # batch13 清单的列名
 
 

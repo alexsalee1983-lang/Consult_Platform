@@ -38,7 +38,7 @@ test("确认先行启动先弹确认，写明项目与商务风险，取消不�
 
 test("确认后才调用确认接口", async () => {
   await act(async () => btnIn(host, "确认先行启动").click());
-  await act(async () => btnIn(dlg(), "确认先行启动").click());
+  await act(async () => btnIn(dlg(), "先行启动").click());
   await act(async () => {});
   expect(api.approveEarlyStart).toHaveBeenCalledWith("BANK-A-2026");
 });

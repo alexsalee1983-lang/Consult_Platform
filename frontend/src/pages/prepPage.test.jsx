@@ -392,7 +392,7 @@ test("AC-p59-survey-prep-25（issue 1802）：一键发放只给项目经理，�
   const dlg = document.body.querySelector('dialog[aria-label="一键发放 2 个部门的问卷？"]');
   expect(dlg.textContent).toContain("科技部（截止 12-28）");
   expect(dlg.textContent).toContain("风险部（截止 12-29）");
-  await click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "确认"));
+  await click([...dlg.querySelectorAll("button")].find((b) => b.textContent === "一键发放"));
   expect(stub.selfevalDispatchAll).toHaveBeenCalledWith("BANK-A");
   expect(c.textContent).toContain("已导出 BANK-A-问卷发放-2部门.zip");
 });

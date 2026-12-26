@@ -761,6 +761,7 @@ MATRIX = [
      (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/sources/manual-queue", None),     (403, 403, 403, 403, 403)),   # 需人工下载（四期 B25），同上
     (("GET", "/api/kb/sources/returns", None),          (403, 403, 403, 403, 403)),   # 最近采集批次（#978），同上
+    (("GET", "/api/kb/sources/returns/weekly", None),   (403, 403, 403, 403, 403)),   # 六期 #2200 采集量周走势，沿用 _staff，同上
     (("GET", "/api/kb/sources/dispatch", None),         (403, 403, 403, 403, 403)),   # 六期 D29 下发包，只限知识管理员
     (("POST", "/api/kb/sources/returns", None),         (403, 403, 403, 403, 403)),   # 六期 D29 导入回传批次，同上
     (("GET", "/api/kb/sources/alarms", None),           (403, 403, 403, 403, 403)),   # 入库报警卡（四期 B41），同上
@@ -830,6 +831,7 @@ MATRIX = [
     (("POST", "/api/kb/batches/1/rollback", {"reason": "x"}), (403, 403, 403, 403, 403)),   # #1689 回滚批次
     (("POST", "/api/kb/batches/1/rollback/undo", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/kb/versions/agree-agent", {"version_ids": [999999]}), (403, 403, 403, 403, 403)),   # #2227 只限知识专家、知识管理员
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("GET", "/api/model-status", None),                (200, 200, 200, 200, 200)),   # 总成附录 F.3：只读，只计本人排队
     (("POST", "/api/model-status/jobs/999999/resubmit", None), (404, 404, 404, 404, 404)),   # 只限发起人本人

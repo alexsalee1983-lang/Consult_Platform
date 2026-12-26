@@ -823,6 +823,16 @@ test("A56 D5 页：项目画像已填的自动带入，只存改过的项", asyn
   expect(saved).toEqual([{ budget: "首年 300～500 万" }]);
 });
 
+// ---- issue 2202：回收完成关口放行后 D3 还没生成，页面给一行原因，不再静默 ----
+test("issue 2202 D3 未生成：显示事实清单运行卡在哪", async () => {
+  stubDeliverable({ ...DELIV, code: "D3", title: "事实清单", status: "not_started", sections: [],
+    facts_hint: "事实清单运行在等确认卡（证据不足：本项目还没有访谈纪要或客户资料），处理确认卡后继续生成 D3" },
+  { ...SO, deliverable: "D3", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
+  expect(c.querySelector('[aria-label="事实清单未生成原因"]').textContent).toContain("证据不足");
+});
+
 // ---- 五期 A57 定制项整份去掉：项目经理确认后变灰只读，不出“现在要你做” ----
 test("A57 去掉的交付件：状态“已去掉”、说明定制项，无待办、无改稿入口", async () => {
   stubDeliverable({ ...DELIV, code: "D6", title: "实施计划", status: "not_started", dropped: 3,
@@ -1181,7 +1191,7 @@ test("六期 我的项目去确认块：从任务卡进入交付件有“回到�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')?.textContent).toBe("回到我的任务");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
-  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "签署").click(); });
   await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(acts).toEqual(["sign"]);
@@ -1196,7 +1206,7 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')).toBeNull();
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
-  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "签署").click(); });
   await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).not.toContain("我的任务页");

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import CompanyTemplates, { TemplateCandidates } from "../components/CompanyTemplates.jsx";
+import KbPending from "../components/KbPending.jsx";
 import TemplatePacks from "../components/TemplatePacks.jsx";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
@@ -693,8 +694,10 @@ export default function SettingsRules() {
 
   const ver = view && (
     <>
-      <RulesetVersions view={view} />
+      {/* issue 2188（总成 6.0 第 1 条）：待你处理在上，待审候选表放首屏，规则集版本降到后面 */}
+      <KbPending page="ver" />
       <TemplateCandidates />
+      <RulesetVersions view={view} />
       <Pending view={view}
         onNew={propose ? () => { const q = new URLSearchParams(params); q.set("tab", "kb"); setParams(q); } : null} />
       {view.can_approve && <ApprovalCards me={user?.username || ""} focus={focus} onDone={load}

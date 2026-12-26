@@ -5,19 +5,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { track } from "../speed.js";
+import { optimistic, track, useVirtual } from "../speed.js";
 import { useAuth } from "../auth.jsx";
 import { downText, useModelStatus } from "../modelStatus.js";
 import { usePrintPart } from "../printHead.js";
 import { setOnDuty } from "../quiet.js";
 import { CoFillEntry } from "./CoFill.jsx";
 import { sessionSrc } from "./CollectSummary.jsx";
-import { LoadFail, Loading } from "./common.jsx";
+import { LoadFail, Loading, SaveFail } from "./common.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip, askConfirm } from "./kit.jsx";
 import { SampleEntry } from "./SampleView.jsx";
 import Survey from "./Survey.jsx";   // issue 1595：陪填在 场次 里全屏逐题（5.13.4），调研准备页不放
 import { CARD_KEYS, CELL_LOOK, KIND_BADGE, NOTE_TAGS, ROW_TONE, collapseInterview, coverageGate, domainOf, filterRows, groupSessions,
   hotkeyTag, inputKey, pointSessionHref, recKey, SAMPLE_MATRIX, segmentsOf } from "../research.js";
+
+const px = (n) => `${n}px`;   // 虚拟化占位行高（只经自定义属性传，issue 1406 口径）
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 // issue 2034（v10 p59-onsite）：取证矩阵域分组行显示域名（v10 演示口径；不认识的前缀只显示编码）
@@ -31,7 +33,7 @@ function useLoad(fn, deps) {
     return Promise.resolve().then(fn).then(setD).catch((e) => setErr(e?.message || "加载失败"));
   }, deps);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
-  return [d, err, load];
+  return [d, err, load, setD];
 }
 
 // ---------- 格子图形：五态加形状（--ln2 空格、--cyan 空心圈 / 实心圈、--ok 勾、--crim 叉），待确认加虚线框 ----------
@@ -153,6 +155,10 @@ function MatrixView({ d, code, asks, onChange, readOnly = false }) {
     if (last?.g === g) last.rows.push(r); else groups.push({ g, rows: [r] });
   }
   const name = (key) => d.columns.find((c) => c.key === key)?.name || v.columns.find((c) => c.key === key)?.name || key;
+  // issue 2195（总成 2.7）：分组标题行与检查点行摊平后一起切片，超 100 行只渲染可见窗口
+  const flat = groups.flatMap(({ g, rows: rs }) => [{ g, n: rs.length }, ...(fold[g] ? [] : rs.map((r) => ({ r })))]);
+  const vr = useVirtual(flat.length, { rowH: 40, height: 640 });
+  const span = v.columns.length + 2;
   return (
     <section className="pnl pad" aria-label="取证矩阵">
       <div className="row"><h2 className="h2">取证矩阵</h2><span className="sub">{d.rows.length} 个检查点 × 来源 · 点格子看来源，未取证 / 矛盾的追问自动派到下一场</span></div>
@@ -161,19 +167,19 @@ function MatrixView({ d, code, asks, onChange, readOnly = false }) {
       {filter && <div className="row mt8"><span className="sub">{filter === "unmet" ? "只看未达行" : `只看含“${CELL_LOOK[filter].name}”的行`} · {rows.length} 行</span>
         <button type="button" className="u-btn sm" onClick={() => setFilter("")}>清除筛选</button></div>}
       {!rows.length ? <div className="sub mt8">没有符合条件的检查点 · 清除筛选</div> : (
-        <div className="tbl-wrap">
+        <div className="tbl-wrap" {...vr.box}>
           <table className="tbl">
             <thead><tr><th>检查点</th>{v.columns.map((c) => (
               <th key={c.key}>{c.group === "interview" && (v.folded || open) && d.columns.filter((x) => x.group === "interview").length > 5
                 ? <button type="button" className="btn-plain" onClick={() => setOpen(!open)} title={v.folded ? "展开各部门" : "折叠为一列"}>{c.name}{v.folded ? " ▸" : ""}</button>
                 : c.name}</th>))}<th>行状态</th></tr></thead>
             <tbody>
-              {groups.map(({ g, rows: rs }) => [
-                <tr key={`g-${g}`}><td colSpan={v.columns.length + 2}>
+              {vr.padTop > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padTop) }} />}
+              {flat.slice(vr.start, vr.end).map(({ g, n, r }) => (!r
+                ? <tr key={`g-${g}`}><td colSpan={span}>
                   <button type="button" className="btn-plain" aria-expanded={!fold[g]} onClick={() => setFold({ ...fold, [g]: !fold[g] })}>{fold[g] ? "▸" : "▾"} {g}{DOMAIN_NAME[g] ? ` ${DOMAIN_NAME[g]}` : ""}</button>
-                  <span className="sub"> {rs.length} 个检查点</span></td></tr>,
-                ...(fold[g] ? [] : rs.map((r) => (
-                  <tr key={r.checkpoint}>
+                  <span className="sub"> {n} 个检查点</span></td></tr>
+                : <tr key={r.checkpoint}>
                     <td className="mono">{r.checkpoint}{r.open_asks ? <span className="sub"> · 待追问 {r.open_asks}</span> : null}{r.waived ? <span className="sub"> · 已放弃 / 转后补</span> : null}</td>
                     {r.cells.map((c) => (
                       <td key={c.source}>
@@ -184,8 +190,8 @@ function MatrixView({ d, code, asks, onChange, readOnly = false }) {
                             <CellGlyph state={c.state} pending={c.pending} manual={c.manual} /></button>}
                       </td>))}
                     <td><StatusChip tone={ROW_TONE[r.state]}>{r.state_name}</StatusChip></td>
-                  </tr>))),
-              ])}
+                  </tr>))}
+              {vr.padBottom > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padBottom) }} />}
             </tbody>
           </table>
         </div>
@@ -477,8 +483,11 @@ function Wrap({ code, s, onDone }) {
 }
 
 function SessionView({ code, sid, checkpoints, onChange, tier }) {
-  const [s, err, load] = useLoad(() => api.research.session(code, sid), [code, sid]);
+  const [s, err, load, setS] = useLoad(() => api.research.session(code, sid), [code, sid]);
   const [seg, setSeg] = useState("");
+  const [cardFail, setCardFail] = useState(null);   // issue 2194：{ msg, retry } 题卡结论没保存上
+  const sRef = useRef(s);
+  sRef.current = s;   // 回滚点取提交时的当前值（重试时闭包里的 s 可能已旧）
   const [wrap, setWrap] = useState(false);
   const [hints, setHints] = useState(true);
   const [curId, setCurId] = useState(null), [adding, setAdding] = useState(false);
@@ -498,9 +507,15 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
   const live = s.status === "live" || s.status === "wrap_pending";
   const notes = s.items.filter((i) => i.kind === "note"), cards = s.items.filter((i) => i.kind === "card");
   const card = cards.find((c) => c.id === curId) || cards.find((c) => !c.key) || cards[0] || null;
-  const markCard = async (c, k) => {
+  // issue 2194（总成 2.7）：证实 / 推翻 / 部分 / 需补证 乐观更新——题卡先亮，失败回滚并给“没保存上 · 原因 · 重试”
+  const markCard = (c, k) => {
     const body = c.temp || c.new_find ? { kind: "card", item_id: c.id, result: k } : { kind: "card", checkpoint: c.checkpoint, result: k, label: c.label };
-    try { await api.research.mark(code, s.id, body); } finally { load(); }
+    setCardFail(null);
+    return optimistic({
+      prev: sRef.current, set: setS, page: `/project/${code}/n2-run`, action: "card.mark",
+      apply: (x) => ({ ...x, items: x.items.map((i) => (i.id === c.id ? { ...i, key: k } : i)) }),
+      commit: async () => { await api.research.mark(code, s.id, body); },
+    }).then((r) => { if (r.ok) load(); else setCardFail({ msg: r.message, retry: () => markCard(c, k) }); });
   };
   const onRec = (a) => {
     if (a.mark && card) markCard(card, a.mark);
@@ -542,6 +557,7 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
                   {CARD_KEYS.map(([k, n]) => <button key={k} type="button" className={"u-btn sm" + (c.key === k ? " pri" : "")} disabled={!live} aria-pressed={c.key === k}
                     onClick={() => markCard(c, k)}>{n}</button>)}
                 </li>))}</ul>
+              <SaveFail msg={cardFail?.msg} onRetry={cardFail?.retry} />
             </section>) : <div className="sub">本场没有题卡。</div>}
           {live && s.kind === "interview" && (adding
             ? <AddCard code={code} s={s} checkpoints={checkpoints} strict={tier === "strict"} onClose={() => setAdding(false)}

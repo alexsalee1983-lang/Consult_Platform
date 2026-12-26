@@ -1,0 +1,33 @@
+# 检查点下的评分标准（rubric）与证据项（evidence）示范节点（六期 #2201，总成 6.0 第 2 条、F.10 AC-onto-06）。
+# 全部虚拟、公司自写判据，不抄标准原文；成熟度统一 1～5 级。checkpoint 写“控制项编号.检查点号”。
+# 同一 checkpoint + code 可出多版（version），各版并存；status 为 draft / approved / retired。
+nodes:
+  - {checkpoint: DEMO.SOC.01.a, kind: rubric, code: R-01, version: 1, status: approved, client: BANK-A,
+     title: 告警分级与响应时限成熟度,
+     levels: {"1": 没有分级，所有告警同等处理, "2": 有口头分级，没有书面规则, "3": 书面规则已发布，但响应时限未约定到每一级,
+              "4": 每一级都有书面响应时限，并按月抽样复盘, "5": 分级与时限按复盘结果定期修订，客户确认并留痕}}
+  - {checkpoint: DEMO.SOC.01.a, kind: rubric, code: R-01, version: 2, status: draft, client: BANK-A,
+     title: 告警分级与响应时限成熟度,
+     levels: {"1": 没有分级，所有告警同等处理, "2": 有口头分级，没有书面规则, "3": 书面规则已发布，每一级至少有一个响应时限,
+              "4": 每一级都有书面响应时限，并按月抽样复盘且记录偏差, "5": 分级与时限按复盘结果每年至少修订一次，客户确认并留痕}}
+  - {checkpoint: DEMO.SOC.01.a, kind: evidence, code: E-01, version: 1, status: approved, client: BANK-A,
+     title: 告警分级规则文件, accepted_sources: [制度文件, 服务协议附件], validity_months: 12}
+  - {checkpoint: DEMO.SOC.01.a, kind: evidence, code: E-02, version: 1, status: approved, client: BANK-A,
+     title: 近三个月告警工单抽样, accepted_sources: [工单系统导出, 客户确认的抽样表], validity_months: 3}
+  - {checkpoint: DEMO.SOC.02.a, kind: rubric, code: R-01, version: 1, status: approved, client: BANK-A,
+     title: 夜间升级链路成熟度,
+     levels: {"1": 夜间无人值守也无升级安排, "2": 有联系人名单但从未验证, "3": 有书面升级链路，每年至少演练一次,
+              "4": 升级链路每季度验证联系，演练记录完整, "5": 联系不上时有自动改派，验证与改派记录纳入月度复盘}}
+  - {checkpoint: DEMO.SOC.02.a, kind: evidence, code: E-01, version: 1, status: approved, client: BANK-A,
+     title: 夜间排班与升级通讯表, accepted_sources: [排班表, 制度文件], validity_months: 6}
+  - {checkpoint: DEMO.SOC.03.a, kind: rubric, code: R-01, version: 1, status: approved, client: BANK-A,
+     title: 值班交接记录成熟度,
+     levels: {"1": 没有交接记录, "2": 有交接但只靠口头或聊天记录, "3": 有交接模板，主要字段已填写,
+              "4": 交接模板必填未关闭告警与待办，每周抽查, "5": 交接内容与工单系统自动关联，抽查结果进月报}}
+  - {checkpoint: DEMO.SOC.03.a, kind: evidence, code: E-01, version: 1, status: approved, client: BANK-A,
+     title: 近一个月交接记录, accepted_sources: [交接记录本, 工单系统导出], validity_months: 1}
+  - {checkpoint: DEMO.SOC.03.a, kind: evidence, code: E-02, version: 1, status: approved, client: BANK-A,
+     title: 交接抽查记录, accepted_sources: [抽查表, 周报], validity_months: 3}
+  # 对照检查点：GRID-B 只有证据项，评分标准待补（故意缺，用来演示 rubric 视图里该检查点计“缺”）
+  - {checkpoint: DEMO.SOC.04.a, kind: evidence, code: E-01, version: 1, status: approved, client: GRID-B,
+     title: 生产网告警处置前现场确认记录, accepted_sources: [现场确认单, 工单系统导出], validity_months: 6}

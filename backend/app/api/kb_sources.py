@@ -9,6 +9,7 @@ GET   /api/kb/sources/confirm-queue      知识审批队列“来源确认”类
 POST  /api/kb/sources/confirm-queue/decide  批量确认 / 不做 / 转法务 {gap_ids, decision, source?}；只限知识管理员
 GET   /api/kb/sources/manual-queue       需人工下载的缺口（四期 B25）
 GET   /api/kb/sources/returns            最近采集回传批次（#978：批次哈希前缀、条数、核对结果）
+GET   /api/kb/sources/returns/weekly     采集量近 8 周（#2189：每周通过 / 整批拒收文件数与拒收批次数）
 POST  /api/kb/sources/manual-queue/{gap_id}/upload  上传原件 multipart {file, title, url?}，后台核对后走自动核验发布
 """
 from collections.abc import Callable
@@ -127,6 +128,13 @@ def recent_returns(db: Session = Depends(get_db), user: User = Depends(current_u
     """#978 AD18：来源与采集页“最近采集批次”只读块。"""
     _staff(db, user)
     return gap_pool.recent_returns(db)
+
+
+@router.get("/returns/weekly")
+def weekly_returns(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict[str, Any]]:
+    """#2189：来源与采集页“采集量 · 近 8 周”走势（每周通过 / 整批拒收文件数与拒收批次数）。"""
+    _staff(db, user)
+    return gap_pool.weekly_returns(db)
 
 
 def _admin(db: Session, user: User) -> None:

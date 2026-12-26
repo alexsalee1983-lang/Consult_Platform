@@ -1,0 +1,215 @@
+"""#2186：知识在审逐条定去向（五种去向、无去向 == 0）与官方来源白名单单一来源。"""
+import secrets
+
+import pytest
+
+from app.core.db import SessionLocal
+from app.kb import disposition as dp
+from app.kb import source_fill, sources
+from app.models import KbItem, KbReview, KbVersion
+
+
+def _v(doc_type: str = "SRC", ref: str = "虚拟办法", body: str = "第一条 虚拟条款", **kw) -> KbVersion:
+    item = KbItem(doc_id=f"L1-TST-DSP-{secrets.token_hex(3)}", layer="L1", domain="TST", product="SOC",
+                  doc_type=doc_type, stage="通用", import_key=f"dsp-{secrets.token_hex(3)}", retired=kw.pop("retired", False))
+    v = KbVersion(version=1, status="in_review", title="虚拟办法 第一条", body=body, source_type="public",
+                  ref_document=ref, candidate_result=kw.pop("candidate_result", ""), **kw)
+    v.item = item
+    return v
+
+
+def _sf(**sf) -> dict:
+    return {"source_fill": sf}
+
+
+@pytest.mark.parametrize(("v", "rows", "who", "kind"), [
+    (_v(), [], [], dp.AGENT),                                                   # SRC 没补全过 → Agent 补全
+    (_v(), [_sf(stuck=[], filled=["code"])], [source_fill.REVIEWER], dp.AUTO),  # 核验已全过 → 自动发布
+    (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], dp.MANUAL),        # 原件找不到、无白名单原网址 → 人工卡
+    (_v(), [_sf(stuck=["code"], code_check={}, code_rule=source_fill.CODE_RULE, done=["查了正文开头"])],
+     [source_fill.REVIEWER], dp.MANUAL),                                          # 现行口径文号仍卡 → 人工卡
+    (_v(), [_sf(stuck=["code"])], [source_fill.REVIEWER], dp.AGENT),           # 旧口径文号卡点 → 按 B87 重排
+    (_v(), [_sf(stuck=["confidential"])], [source_fill.REVIEWER], dp.AGENT),   # 现行 guard 未命中 → 放回补全
+    (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=1)], [source_fill.REVIEWER], dp.AGENT),
+    (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], dp.MANUAL),
+    (_v(candidate_result="returned"), [], [], dp.MANUAL),                       # passed 但 auto_ok 为假 → 人工卡
+    (_v(), [_sf(stuck=[])], ["expert1"], dp.MANUAL),                            # 人工动过 → 人工卡
+    (_v(retired=True), [], [], dp.MANUAL),
+    (_v(doc_type="SOP", ref=""), [], [], dp.MANUAL),                            # 非 SRC 依据为空（#2055）→ 人工卡
+    (_v(body="管理员口令 password=Abcdef123456!"), [], [], dp.REJECT),         # 机密级仍命中 → 驳回（拍板 2）
+])
+def test_classify_each_kind(v, rows, who, kind):
+    d = dp.classify(v, rows, who)
+    assert d.kind == kind and d.kind in dp.KINDS and d.why
+
+
+def test_manual_card_says_what_agent_did_and_where_stuck():
+    d = dp.classify(_v(), [_sf(stuck=["timely"], done=["补了施行日期"])], [source_fill.REVIEWER])
+    assert d.kind == dp.MANUAL and "补了施行日期" in d.why and source_fill.STUCK["timely"] in d.why
+
+
+def test_invariant_every_in_review_version_has_one_disposition():
+    with SessionLocal() as db:
+        made = []
+        for args, f in [(("SRC",), None), (("SRC",), _sf(stuck=["no_file"])), (("SOP", ""), None),
+                        (("SRC",), _sf(stuck=["confidential"], guard={"secret": 1})),
+                        (("SRC",), _sf(stuck=["code"], code_check={}, code_rule=source_fill.CODE_RULE))]:
+            v = _v(*args)
+            db.add(v.item)
+            db.flush()
+            v.item_id = v.item.id
+            db.add(v)
+            db.flush()
+            if f is not None:
+                db.add(KbReview(version_id=v.id, reviewer=source_fill.REVIEWER, review_role=source_fill.ROLE,
+                                decision="flag", comment="虚拟", findings=f))
+            made.append(v.id)
+        db.commit()
+        got = dp.disposition_all(db)
+        s = dp.summary(db)
+        assert set(made) <= set(got)
+        assert s["none"] == 0 and sum(s["by_kind"].values()) == s["total"] == len(got)
+        assert {got[i].kind for i in made} == {dp.AGENT, dp.REJECT, dp.MANUAL}
+
+
+def test_official_source_reads_registry_whitelist_only(monkeypatch):
+    """拍板 1：平台官方来源口径 == 来源登记表正式来源（采集机派发白名单），不再有硬编码域名。"""
+    assert not hasattr(sources, "OFFICIAL_HOSTS")
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: ("https://www.tc260.org.cn/",))
+    assert sources.is_official("https://www.tc260.org.cn/front/x.pdf")
+    assert sources.is_official("https://sub.www.tc260.org.cn/a")
+    assert not sources.is_official("https://www.gov.cn/zhengce/1.htm")          # 未登记即不认
+    assert not sources.is_official("https://www.tc260.org.cn.evil.example/")
+    with sources.official_whitelist(("https://www.gov.cn/",)):
+        assert sources.is_official("https://www.gov.cn/zhengce/1.htm")
+        assert not sources.is_official("https://www.tc260.org.cn/front/x.pdf")
+
+
+def test_official_source_follows_active_registry_rows(monkeypatch):
+    from app.kb import gap_pool
+    from app.models import KbSource
+
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: gap_pool.whitelist(SessionLocal()))
+    host = f"dsp-{secrets.token_hex(3)}.example.gov.cn"
+    with SessionLocal() as db:
+        s = KbSource(code=f"SR-{secrets.token_hex(3)}", name="虚拟来源", url=f"https://{host}/", host=host,
+                     license="公开", authority_kind="法律", authority_level=1, status="candidate", created_by="t")
+        db.add(s)
+        db.commit()
+        assert not sources.is_official(f"https://{host}/a.pdf")
+        s.status = "active"
+        db.commit()
+        assert sources.is_official(f"https://{host}/a.pdf")
+        db.delete(s)
+        db.commit()
+
+
+# ---- P1：去向执行接到每小时任务（disposition.execute） ----
+
+from datetime import timedelta  # noqa: E402
+
+from sqlalchemy import select  # noqa: E402
+
+from app.core.db import utcnow  # noqa: E402
+from app.models import Job, KbGap  # noqa: E402
+
+
+def _ago(days: float) -> str:
+    return (utcnow() - timedelta(days=days)).isoformat()
+
+
+def test_confidential_with_recorded_guard_hits_is_rejected():
+    """拍板 2：补全时原件经机密级检测命中、已记类别的（重检仍命中）直接驳回，不留在审。"""
+    d = dp.classify(_v(), [_sf(stuck=["confidential"], guard={"secret": 1})], [source_fill.REVIEWER])
+    assert d.kind == dp.REJECT
+
+
+def test_aged_agent_fill_goes_to_refetch_then_rejected_after_second_failure():
+    url = "https://www.tc260.org.cn/front/x.pdf"
+    v = _v(source_detail=f"原网址 {url}")
+    with sources.official_whitelist(("https://www.tc260.org.cn/",)):
+        assert dp.classify(v, [], [], {"kind": dp.AGENT, "since": _ago(0.5)}).kind == dp.AGENT
+        assert dp.classify(v, [], [], {"kind": dp.AGENT, "since": _ago(3)}).kind == dp.REFETCH
+        st = {"kind": dp.REFETCH, "since": _ago(1), "refetch_at": _ago(1)}
+        assert dp.classify(v, [_sf(stuck=["no_file"])], [], st).kind == dp.REFETCH
+        st = {"kind": dp.REFETCH, "since": _ago(9), "refetch_at": _ago(9)}
+        got = dp.classify(v, [_sf(stuck=["no_file"])], [], st)
+        assert got.kind == dp.REJECT and "重采" in got.why                         # 拍板 3：再失败下线
+    # 没有白名单内原网址的无法重采 → 人工卡
+    assert dp.classify(_v(), [_sf(stuck=["no_file"])], [], None).kind == dp.MANUAL
+    assert dp.classify(_v(), [], [], {"kind": dp.AGENT, "since": _ago(3)}).kind == dp.MANUAL
+
+
+def _make(db, v: KbVersion, fill: dict | None = None) -> int:
+    db.add(v.item)
+    db.flush()
+    v.item_id = v.item.id
+    db.add(v)
+    db.flush()
+    if fill is not None:
+        db.add(KbReview(version_id=v.id, reviewer=source_fill.REVIEWER, review_role=source_fill.ROLE,
+                        decision="flag", comment="虚拟", findings=fill))
+    db.commit()
+    return v.id
+
+
+def test_execute_acts_once_per_transition_and_keeps_invariant(monkeypatch):
+    host = f"dsp-{secrets.token_hex(3)}.example.gov.cn"
+    url = f"https://{host}/a.pdf"
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: (f"https://{host}/",))
+    monkeypatch.setattr(dp, "_whitelist", lambda db: (f"https://{host}/",))
+    with SessionLocal() as db:
+        rej = _make(db, _v(body="管理员口令 password=Abcdef123456!"))
+        ref = _make(db, _v(source_detail=f"原网址 {url}"), _sf(stuck=["no_file"]))
+        man = _make(db, _v(doc_type="SOP", ref=""))
+        out = dp.execute(db, "platform")
+        assert out["none"] == 0 and sum(out["by_kind"].values()) == out["total"]
+        assert db.get(KbVersion, rej).status == "rejected"
+        gap = db.scalar(select(KbGap).where(KbGap.gap_key == url))
+        assert gap is not None and gap.status == "open" and "external" in gap.kinds
+        st = dp.state(db, ref)
+        assert st["kind"] == dp.REFETCH and st.get("refetch_at")
+        assert dp.state(db, man)["kind"] == dp.MANUAL and dp.state(db, man)["why"]
+        n_events = len(gap.events)
+        again = dp.execute(db, "platform")                                       # 第二轮：去向没变，不重复动作
+        assert again["acted"].get(dp.REFETCH, 0) == 0
+        db.refresh(gap)
+        assert len(gap.events) == n_events
+        # 重采超期仍找不到原件 → 驳回（下线）
+        r = dp._state_row(db, ref)
+        r.findings = {"disposition": {**st, "refetch_at": _ago(9), "since": _ago(9)}}
+        db.commit()
+        dp.execute(db, "platform")
+        assert db.get(KbVersion, ref).status == "rejected"
+
+
+def test_execute_enqueues_agent_review_once_for_non_src(monkeypatch):
+    from app.kb import agent_review
+
+    monkeypatch.setattr(agent_review, "eligible", lambda v: True)
+    with SessionLocal() as db:
+        vid = _make(db, _v(doc_type="SOP"))
+        dp.execute(db, "platform")
+        dp.execute(db, "platform")
+        jobs_ = [j for j in db.scalars(select(Job).where(Job.kind == "kb.agent_review"))
+                 if f'"version_id": {vid}' in (j.payload or "") or f'"version_id":{vid}' in (j.payload or "")]
+        assert len(jobs_) == 1
+
+
+def test_execute_enqueues_src_backfill_only_on_transition(monkeypatch):
+    """#2222：SRC 补全去向没变的后续每小时轮次不再调 enqueue_daily（回扫频率仍由 worker 每日决定）。"""
+    calls = []
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: calls.append(1) or 0)
+    with SessionLocal() as db:
+        _make(db, _v(), _sf(stuck=["code"]))
+        dp.execute(db, "platform")
+        assert len(calls) == 1
+        dp.execute(db, "platform")
+        dp.execute(db, "platform")
+        assert len(calls) == 1
+
+
+def test_worker_hourly_runs_disposition():
+    from app import worker
+
+    assert hasattr(worker, "_kb_disposition")

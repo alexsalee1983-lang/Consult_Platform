@@ -34,7 +34,7 @@ export function docPeople(d, members, persons) {
 
 // issue 1880（总成附录 C、AC-docs-07）：已签且需更新的行，签署人（后端 allowed_actions 带 resign）见“补签”，点开签署弹框
 async function resign(p, d, done, fail) {
-  const r = await askConfirm({ title: `补签 ${delivName(d.code, d.title)}？`, okText: "确认补签", reason: "补签说明（上游变更为何不影响本件结论）",
+  const r = await askConfirm({ title: `补签 ${delivName(d.code, d.title)}？`, okText: "补签", reason: "补签说明（上游变更为何不影响本件结论）",
     risk: "原签署版本不动；补签记入签署记录并清除“需更新”。签署不可代理。" });
   if (r) api.signoffAction(p.code, d.code, "resign", r).then(done, (e) => fail(e.message || "补签失败"));
 }

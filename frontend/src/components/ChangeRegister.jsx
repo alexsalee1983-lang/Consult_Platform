@@ -153,7 +153,7 @@ function Judge({ code, o, onClose, onDone }) {
       <textarea aria-label="判定意见" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="可写一句意见（选填）" />
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row g6">
-        <button className="u-btn pri" disabled={busy} onClick={() => go(pick)}>确定</button>
+        <button className="u-btn pri" disabled={busy} onClick={() => go(pick)}>登记变更</button>
         <button className="u-btn sm" onClick={onClose}>稍后</button>
         {can(o, "reject") && <button className="u-btn sm" disabled={busy} onClick={() => go("reject")}>不通过</button>}
       </div>

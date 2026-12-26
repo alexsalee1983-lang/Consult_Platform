@@ -107,7 +107,7 @@ export default function ClientMeetings({ code }) {
             </select>
           )}
           <input aria-label="理由" placeholder="写一句理由" value={edit.reason} onChange={set("reason")} maxLength={200} />
-          <button type="button" className="u-btn sm" disabled={busy || !ready} onClick={save}>确定</button>
+          <button type="button" className="u-btn sm" disabled={busy || !ready} onClick={save}>保存会议</button>
           <button type="button" className="u-btn sm" onClick={() => setEdit(null)}>取消</button>
         </div>
       )}

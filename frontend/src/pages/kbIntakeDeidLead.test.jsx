@@ -46,7 +46,7 @@ test("无第二位知识管理员时负责人能确认去标识", async () => {
   expect(panel.textContent).toContain("已转业务负责人确认");
   const btn = [...panel.querySelectorAll("button")].find((b) => b.textContent === "去标识通过");
   await act(async () => btn.click());
-  await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认").click());
+  await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "去标识通过").click());
   expect(decide).toHaveBeenCalledWith(7, "pass", "");
 });
 

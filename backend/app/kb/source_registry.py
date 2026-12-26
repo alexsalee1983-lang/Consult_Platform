@@ -119,11 +119,17 @@ def create(db: Session, user: User, *, name: str, url: str, license: str, author
     return src
 
 
-def auto_eligible(src: KbSource) -> bool:
+def _official_by_others(db: Session, src: KbSource) -> bool:  # 登记表网址唯一（_url_taken），按网址排除即排除自己
+    """#2186：白名单即正式来源表；判本来源是否官方时不算它自己，免得正式来源自证、改址后退不回试用。"""
     from . import sources
 
+    db.flush()
+    return sources.is_official(src.url, exclude=src.url)
+
+
+def auto_eligible(db: Session, src: KbSource) -> bool:
     return (src.status in ("candidate", "trial") and src.authority_level in AUTO_LEVELS
-            and bool((src.license or "").strip()) and sources.is_official(src.url))
+            and bool((src.license or "").strip()) and _official_by_others(db, src))
 
 
 def _move(db: Session, src: KbSource, to: str, reason: str) -> None:
@@ -139,7 +145,7 @@ def _move(db: Session, src: KbSource, to: str, reason: str) -> None:
 
 def auto_activate(db: Session, src: KbSource) -> bool:
     """白名单内官方域名、规则核对通过的来源自动转正式；返回是否转了。"""
-    if not auto_eligible(src):
+    if not auto_eligible(db, src):
         return False
     _move(db, src, "active", AUTO_REASON)
     return True
@@ -162,10 +168,8 @@ def update(db: Session, user: User, code: str, changes: dict) -> KbSource:
     db.commit()
     audit.record(db, actor=user.username, action="kb.source.update", result="allowed", code=src.code,
                  fields=sorted(changed))
-    from . import sources
-
     if src.status == "active" and src.approved_by == AUTO_ACTOR and not (
-            sources.is_official(src.url) and src.authority_level in AUTO_LEVELS):
+            _official_by_others(db, src) and src.authority_level in AUTO_LEVELS):
         _move(db, src, "trial", "自动转正式的来源改到白名单外或类别不再符合，退回试用")
     else:
         auto_activate(db, src)

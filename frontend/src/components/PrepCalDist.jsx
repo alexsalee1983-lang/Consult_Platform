@@ -131,7 +131,7 @@ export function DistTab({ code, base, observe, children }) {
     .catch(() => setMsg({ err: "复制失败，浏览器不允许访问剪贴板" }));
   const sendAll = async () => {
     const list = sendable.map((r) => `${r.name}（截止 ${mmdd(r.pack.due_date)}）`).join("、");
-    if (!(await askConfirm({ title: `一键发放 ${sendable.length} 个部门的问卷？`, risk: `逐部门导出 Excel 并记为已发：${list}` }))) return;
+    if (!(await askConfirm({ title: `一键发放 ${sendable.length} 个部门的问卷？`, risk: `逐部门导出 Excel 并记为已发：${list}`, okText: "一键发放" }))) return;
     run(() => api.selfevalDispatchAll(code));
   };
   return (

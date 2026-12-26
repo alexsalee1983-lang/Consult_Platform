@@ -48,7 +48,7 @@ test("负责人：取舍卡就地打开抽屉，选一项确定后重算收卡",
   expect(dlg.textContent).toContain("加人");
   expect(dlg.textContent).toContain("放弃该章");
   await act(async () => { dlg.querySelector('input[value="delay"]').click(); });
-  await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "确定").click(); });
+  await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "提交决定").click(); });
   await tick();
   expect(sent).toEqual([[42, "delay"]]);
   expect(dlg.textContent).toContain("去组合看板改项目计划");      // F2：记下后给落实入口，关抽屉再重算收卡

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { optimistic } from "../speed.js";
 import { offerUndo } from "../undo.js";
-import { LoadFail, Loading } from "./common.jsx";
+import { LoadFail, Loading, SaveFail } from "./common.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { StatusChip } from "./kit.jsx";
 
@@ -70,7 +71,7 @@ function Chases({ code, chases, onDone }) {
 // 第三批：逐项登记——人工改状态（未提供 / 已收未传 / 替代或不适用须写说明 / 已入库须给资料编号）与客户承诺提供日期。
 const MARK_NAME = { missing: "未提供", offline: "已收未传", substitute: "替代 / 不适用", stored: "已入库" };
 
-function LedgerRow({ code, it, run }) {
+function LedgerRow({ code, it, run, mark }) {
   const [st, setSt] = useState(it.status in MARK_NAME ? it.status : "missing");
   const [note, setNote] = useState(it.note || "");
   const [ev, setEv] = useState(it.evidence_code || "");
@@ -87,7 +88,7 @@ function LedgerRow({ code, it, run }) {
         </select>
         {st === "stored" && <input className="mono" aria-label={`${it.code} 资料编号`} placeholder="D-xx" value={ev} maxLength={16} onChange={(e) => setEv(e.target.value)} />}
         <input aria-label={`${it.code} 说明`} placeholder={st === "substitute" ? "用什么替代或为什么不适用" : "说明（可空）"} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-        <button type="button" className="u-btn sm" disabled={!ready} onClick={() => run(() => api.markMaterial(code, it.code, { status: st, note: note.trim(), evidence_code: st === "stored" ? ev.trim() : "" }))}>保存状态</button>
+        <button type="button" className="u-btn sm" disabled={!ready} onClick={() => mark(it.code, { status: st, note: note.trim(), evidence_code: st === "stored" ? ev.trim() : "" })}>保存状态</button>
       </td>
       <td>
         <div className="cap">{it.due_on ? `承诺 ${it.due_on}` : "未登记"}{it.overdue && <> <StatusChip tone="danger">逾期</StatusChip></>}</div>
@@ -99,15 +100,16 @@ function LedgerRow({ code, it, run }) {
   );
 }
 
-function Ledger({ code, items, run }) {
+function Ledger({ code, items, run, mark, fail }) {
   return (
     <div className="mt8" aria-label="逐项登记">
       <div className="tbl-wrap">
         <table className="tbl" aria-label="逐项登记">
           <thead><tr><th align="left">编号</th><th align="left">资料</th><th align="left">状态</th><th align="left">承诺提供日期</th></tr></thead>
-          <tbody>{items.map((it) => <LedgerRow key={it.code} code={code} it={it} run={run} />)}</tbody>
+          <tbody>{items.map((it) => <LedgerRow key={it.code} code={code} it={it} run={run} mark={mark} />)}</tbody>
         </table>
       </div>
+      <SaveFail msg={fail?.msg} onRetry={fail?.retry} />
     </div>
   );
 }
@@ -209,11 +211,25 @@ export default function MaterialImport({ code, onChange }) {
   const [err, setErr] = useState("");
   const [results, setResults] = useState(null);
   const [rows, setRows] = useState(false);
+  const [markFail, setMarkFail] = useState(null);   // issue 2194：{ msg, retry } 台账状态没保存上
+  const vRef = useRef(v);
+  vRef.current = v;   // 回滚点取提交时的当前值
   const load = useCallback(() => {
     setBad(false);
     api.materials(code).then(setV).catch(() => setBad(true));
   }, [code]);
   useEffect(load, [load]);
+  // issue 2194（总成 2.7）：逐项登记改状态乐观更新——该行先显示新状态，成功按服务端实况刷新；失败回滚并给“没保存上 · 原因 · 重试”
+  const mark = (item, body) => {
+    setMarkFail(null);
+    return optimistic({
+      prev: vRef.current, set: setV, page: `/project/${code}/collect`, action: "material.mark",
+      apply: (x) => ({ ...x, items: x.items.map((i) => (i.code === item ? { ...i, ...body, status_name: MARK_NAME[body.status] } : i)) }),
+      commit: async () => { await api.markMaterial(code, item, body); },
+    }).then((r) => {
+      if (r.ok) { load(); onChange?.(); } else setMarkFail({ msg: r.message, retry: () => mark(item, body) });
+    });
+  };
   if (bad) return <LoadFail what="资料台账" onRetry={load} />;
   if (!v) return <Loading inline />;
   const c = v.counts || {};
@@ -245,7 +261,7 @@ export default function MaterialImport({ code, onChange }) {
       {results && <ImportResults results={results} />}
       <Pending code={code} v={v} results={results} run={(fn) => run(async () => { await fn(); load(); })} />
       <Baseline v={v} />
-      {rows && <Ledger code={code} items={v.items} run={(fn) => run(async () => { await fn(); load(); })} />}
+      {rows && <Ledger code={code} items={v.items} run={(fn) => run(async () => { await fn(); load(); })} mark={mark} fail={markFail} />}
       <Chases code={code} chases={v.chases || []} onDone={load} />
     </section>
   );

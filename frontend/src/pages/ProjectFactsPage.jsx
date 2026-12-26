@@ -90,7 +90,7 @@ function GapChoices({ f, busy, save, cls }) {
           <input className="inp" aria-label={`${f.label}不需要的理由`} placeholder="写一句理由" maxLength={200} value={why}
             onChange={(e) => setWhy(e.target.value)} />
           <button type="button" className="u-btn sm" disabled={busy || !why.trim()}
-            onClick={() => save({ status: "gap_na", reason: why.trim() }).then((ok) => ok && setWhy(null))}>确定</button>
+            onClick={() => save({ status: "gap_na", reason: why.trim() }).then((ok) => ok && setWhy(null))}>标为不适用</button>
         </span>
       )}
     </>

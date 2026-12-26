@@ -1,0 +1,7 @@
+# 六期 #2232：批量“同意 Agent 意见”评测题（总成 v3.5 6.5 步 7），平台规则题，不调模型。样例在 knowledge/samples/_agree/。
+# expect：kind（pass/fail/skip）、contains（跳过或退回理由须含的词）、one（_one 的返回：None=处理，否则含该词）。
+- {id: AG-01, sample: agr-pass, expect: {kind: pass}, note: Agent 通过的在审版本可批量同意。}
+- {id: AG-02, sample: agr-fail, expect: {kind: fail, contains: 频次与原文不符}, note: 明确不通过按意见退回，理由取问题摘要。}
+- {id: AG-03, sample: agr-unsure, expect: {kind: skip, contains: 拿不准}, note: 检查项存疑跳过。}
+- {id: AG-04, sample: agr-conflict, expect: {kind: skip, contains: 冲突}, note: 两家模型冲突跳过。}
+- {id: AG-05, sample: agr-recheck, expect: {kind: pass, one: 使用反馈}, note: 待抽检带使用反馈待复查跳过，不处理。}

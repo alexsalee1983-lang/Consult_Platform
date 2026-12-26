@@ -80,7 +80,7 @@ test("月度计划：进度、按周累积、条目与上月完成；知识管�
   const btns = [...s.querySelectorAll("button")].filter((b) => b.textContent === "调优先级");
   expect(btns).toHaveLength(2);                         // 只有未完成的条目能调
   await act(async () => btns[0].click());
-  const ok = [...s.querySelectorAll("button")].find((b) => b.textContent === "确定");
+  const ok = [...s.querySelectorAll("button")].find((b) => b.textContent === "排入计划");
   expect(ok.disabled).toBe(true);                       // 没写理由不能提交
   const input = s.querySelector('[aria-label="调整理由"]');
   await act(async () => {

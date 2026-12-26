@@ -78,7 +78,7 @@ test("AC-docs-12 三选一判定：超出合同的不能判范围内调整；选
   expect(opts[1].disabled).toBe(true);
   expect(opts[2].getAttribute("aria-checked")).toBe("true");          // 默认选建议
   await act(async () => opts[0].click());
-  await act(async () => btn(dlg, "确定").click());
+  await act(async () => btn(dlg, "登记变更").click());
   await tick();
   expect(calls).toEqual([["decide", "BANK-A", 2, "clarify", ""]]);
   expect(c.querySelector("dialog")).toBeNull();

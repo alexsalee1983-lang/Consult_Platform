@@ -174,10 +174,12 @@ function matches(u, { q, role, status }) {
 }
 
 const CONFIRM = {
-  disable: (u) => `停用 ${u.display_name}（${u.username}）？该账号会立即退出登录，之后无法登录。`,
-  "reset-password": (u) => `为 ${u.display_name}（${u.username}）生成新的初始口令？原口令立即失效，账号会退出登录。`,
-  "reset-totp": (u) => `为 ${u.display_name}（${u.username}）重置动态码？原手机上的动态码立即失效，账号会退出登录。`,
+  disable: (u) => ({ title: `停用 ${u.display_name}（${u.username}）？`, risk: "该账号会立即退出登录，之后无法登录。" }),
+  "reset-password": (u) => ({ title: `为 ${u.display_name}（${u.username}）生成新的初始口令？`, risk: "原口令立即失效，账号会退出登录。" }),
+  "reset-totp": (u) => ({ title: `为 ${u.display_name}（${u.username}）重置动态码？`, risk: "原手机上的动态码立即失效，账号会退出登录。" }),
 };
+
+const CONFIRM_OK = { disable: "停用", "reset-password": "重置口令", "reset-totp": "重置动态码" };
 
 const FILTER_KEYS = ["q", "role", "status"];   // 六期 A200：筛选进地址，可存成视图
 
@@ -209,7 +211,7 @@ export default function Users() {
   useEffect(() => { load(); }, [load]);
 
   async function act(u, action) {
-    if (CONFIRM[action] && !(await askConfirm(CONFIRM[action](u)))) return;
+    if (CONFIRM[action] && !(await askConfirm({ ...CONFIRM[action](u), okText: CONFIRM_OK[action] }))) return;
     setBusy(`${u.username}:${action}`);
     setError("");
     try {
@@ -240,7 +242,7 @@ export default function Users() {
   }
 
   async function saveRoles() {
-    if (editing.roles.includes(SYS_ADMIN) && !(await askConfirm({ title: "设为系统管理员？", risk: "该账号会退出所有项目，并且看不到任何业务数据。" }))) return;
+    if (editing.roles.includes(SYS_ADMIN) && !(await askConfirm({ title: "设为系统管理员？", risk: "该账号会退出所有项目，并且看不到任何业务数据。", okText: "设为系统管理员" }))) return;
     setBusy(`${editing.username}:roles`);
     setError("");
     try {

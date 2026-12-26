@@ -17,7 +17,7 @@ export function EarlyStarts({ only = "", onChange }) {
   const approve = async (x) => {
     if (!(await askConfirm({ title: `确认 ${x.code} 先行启动？`,
       risk: `合同未签就投入人力是商务风险，由你担责；授权签署前项目不收客户资料。${x.code} · ${x.service} · 第 ${x.days} 天`,
-      okText: "确认先行启动" }))) return;
+      okText: "先行启动" }))) return;
     try { await api.approveEarlyStart(x.code); notifyTodos(); onChange?.(); } catch (e) { setErr(e.message); }
     load();
   };

@@ -44,7 +44,7 @@ function Adjust({ item, onDone }) {
       <input className="inp" type="number" min={1} value={rank} onChange={(e) => setRank(e.target.value)} aria-label="排到第几位" />
       <input className="inp" maxLength={500} placeholder="理由（必填）" value={reason} onChange={(e) => setReason(e.target.value)}
         aria-label="调整理由" />
-      <button type="button" className="u-btn pri" disabled={busy || !ok} onClick={save}>确定</button>
+      <button type="button" className="u-btn pri" disabled={busy || !ok} onClick={save}>排入计划</button>
       <button type="button" className="u-btn" onClick={() => setOpen(false)}>取消</button>
       {error && <span className="err" role="alert">{error}</span>}
     </div>

@@ -314,6 +314,20 @@ def _scan_ingest() -> None:
         log.warning("入库扫描出错：%s", type(e).__name__)
 
 
+def _kb_disposition() -> None:
+    """#2186 P1：全部在审知识版本每小时逐条定去向并执行（驳回、重采、排补全 / Agent、人工卡），
+    无去向 == 0；某去向停滞写错误日志（看门狗按 kb.disposition 审计报条数与近 2 小时发布量）。"""
+    from .kb import disposition
+
+    try:
+        with SessionLocal() as db:
+            r = disposition.execute(db)
+        if r["none"]:
+            log.error("知识在审有 %d 条无去向", r["none"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("知识在审去向执行出错：%s", type(e).__name__)
+
+
 def _verify_audit() -> None:
     """每小时校验一次审计哈希链，结果进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）。
     六期 A152：结果也记一条 audit.verify（操作人 platform），审计页显示“最近自动校验”；
@@ -569,6 +583,7 @@ def main() -> None:
             _scan_kb_remind()
             _scan_reconfirm()
             _auto_flow()
+            _kb_disposition()
             _verify_audit()
         if time.monotonic() - last_release >= RELEASE_SECONDS:
             last_release = time.monotonic()

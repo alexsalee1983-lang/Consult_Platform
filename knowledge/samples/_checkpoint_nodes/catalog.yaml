@@ -1,0 +1,27 @@
+# 检查点节点示范用的小清单（虚拟，公司自写；编号前缀 DEMO，不进正式中枢）。
+version: demo-2201
+controls:
+  - id: DEMO.SOC.01
+    name: 告警分级与响应时限
+    product: SOC
+    domain: 监测与告警
+    checkpoints:
+      - {id: a, objective: BANK-A 的告警分级规则已书面发布，并按级别约定了响应时限, methods: [examine, interview]}
+  - id: DEMO.SOC.02
+    name: 夜间值班与升级
+    product: SOC
+    domain: 监测与告警
+    checkpoints:
+      - {id: a, objective: BANK-A 夜间出现高级别告警时，有明确的升级链路且能联系到轮值负责人, methods: [examine, interview, test]}
+  - id: DEMO.SOC.03
+    name: 值班交接
+    product: SOC
+    domain: 监测与告警
+    checkpoints:
+      - {id: a, objective: BANK-A 每次换班都留有交接记录，写明未关闭告警和待办, methods: [examine]}
+  - id: DEMO.SOC.04
+    name: 对照：工控侧告警处置
+    product: SOC
+    domain: 监测与告警
+    checkpoints:
+      - {id: a, objective: GRID-B 生产网告警处置前有现场确认环节, methods: [examine, interview]}

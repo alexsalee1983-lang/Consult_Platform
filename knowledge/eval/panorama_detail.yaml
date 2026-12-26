@@ -1,0 +1,63 @@
+# 六期 #2220：知识全景条目详情（版本标识 / 被引用 / 已换版 / 待认可）与热力、映射口径评测题（总成 v3.5 6.1、6.10，AC-kpano-09），平台规则题，不调模型。样例在 knowledge/samples/_panorama/。
+# check：version 法律版本标识 / state 状态与“参考”标签 / cited 被引用次数 / heat 热力层归属 / mapping 热力与映射口径。
+# expect：version → label；state → state、reference、citations；cited → citations；heat → layer、cell（该域该层条数）；mapping → domains、layers、groups。
+- id: PD-V01
+  check: version
+  sample: pano-law-amended
+  expect: {label: "2021-06-10通过，2024-09-01修正"}
+  note: 法律版本标识 = 通过日期 + 最新修正日期。
+- id: PD-V02
+  check: version
+  sample: pano-law-passed-only
+  expect: {label: "2019-03-05通过"}
+  note: 没有修正记录只写通过日期。
+- id: PD-S01
+  check: state
+  sample: pano-superseded
+  expect: {state: 已换版, reference: false, citations: 0}
+  note: 依据被新版替代，状态标已换版。
+- id: PD-S02
+  check: state
+  sample: pano-pending-practice
+  expect: {state: 待认可, reference: false, citations: 0}
+  note: 实践层来自项目、未到可信等级，标待认可。
+- id: PD-S03
+  check: state
+  sample: pano-draft-ref
+  expect: {state: 现行, reference: true, citations: 0}
+  note: 征求意见稿标灰色参考标签。
+- id: PD-S04
+  check: state
+  sample: pano-current-uncited
+  expect: {state: 现行, reference: false, citations: 0}
+  note: 现行条目无参考标签，未被引用次数为 0。
+- id: PD-C01
+  check: cited
+  sample: pano-cited-2
+  expect: {citations: 2}
+  note: 两次对话引用计 2，详情与知识全景同口径。
+- id: PD-H01
+  check: heat
+  sample: pano-heat-basis
+  expect: {layer: 依据, cell: 1}
+  note: 依据类条目落依据层。
+- id: PD-H02
+  check: heat
+  sample: pano-heat-method
+  expect: {layer: 方法, cell: 1}
+  note: 方法类条目落方法层。
+- id: PD-H03
+  check: heat
+  sample: pano-heat-practice
+  expect: {layer: 实践, cell: 1}
+  note: 案例落实践层。
+- id: PD-H04
+  check: heat
+  sample: pano-heat-industry
+  expect: {layer: 行业参考, cell: 1}
+  note: 行业参考要点单列一层。
+- id: PD-M01
+  check: mapping
+  sample: pano-mapping
+  expect: {domains: 12, layers: [依据, 方法, 实践, 样例, 行业参考], groups: [MLPS, REG, ISO, CSF]}
+  note: 热力 12 域，层按固定顺序；标准映射环四组，覆盖率在 0～100。

@@ -8,11 +8,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { bjDayAfter, fmtTime } from "../localDate.js";
+import { useVirtual } from "../speed.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip } from "./kit.jsx";
 import { CHART_H } from "./charts.jsx";
+
+const px = (n) => `${n}px`;   // 虚拟化占位行高（只经自定义属性传，issue 1406 口径）
 
 export const COLLECT_SUBS = [["ledger", "台账"], ["survey", "问卷汇总"], ["interview", "访谈汇总"], ["observe", "观察汇总"], ["asks", "追问清单"]];
 const MAX_SCORE = 5;   // 问卷自评满分 5（与后端 collect_summary.score 一致）
@@ -238,9 +241,13 @@ export function Ledger({ code }) {
   const [pop, setPop] = useState(null);   // {kind: "nudge" | "import", row}
   const src = sp.get("src");   // issue 1811：场次角标“应收 N”进来只看来源 = 本场（5.15.6）
   const clearSrc = () => setSp((cur) => { const n = new URLSearchParams(cur); n.delete("src"); return n; });
+  const items = v?.items || [];
+  const { counts, groups } = src ? ledgerView(items.filter((x) => x.source === src), "all", g) : ledgerView(items, f, g);
+  // issue 2195（总成 2.7）：分组标题行与台账行摊平后一起切片，超 100 行只渲染可见窗口
+  const flat = groups.flatMap(([name, rows]) => [{ name, n: rows.length }, ...rows.map((x) => ({ x }))]);
+  const vr = useVirtual(flat.length, { rowH: 40, height: 640 });
   if (bad) return <LoadFail what="回收台账" onRetry={load} />;
   if (!v) return <Loading inline />;
-  const { counts, groups } = src ? ledgerView((v.items || []).filter((x) => x.source === src), "all", g) : ledgerView(v.items || [], f, g);
   const tomorrow = bjDayAfter(1);
   return (
     <section className="pnl pad mb8" aria-label="回收台账">
@@ -253,20 +260,22 @@ export function Ledger({ code }) {
         </span></div>
       {src && <div className="row g8 mb8 sub" aria-label="只看本场应收">只看 场次 {src} 的应收<button type="button" className="u-btn sm" onClick={clearSrc}>清除</button></div>}
       {groups.length ? (
-        <div className="tbl-wrap">
+        <div className="tbl-wrap" {...vr.box}>
           <table className="tbl" aria-label="回收台账清单">
             <thead><tr><th align="left">编号</th><th align="left">名称</th><th align="left">{g === "dept" ? "来源" : "提供部门"}</th><th align="left">约定</th><th align="left">状态</th><th align="left">操作</th></tr></thead>
-            <tbody>{groups.map(([name, rows]) => [
-              <tr key={`g-${name}`} className="grp"><td colSpan={6}><b>{name}</b> <span className="sub mono">{rows.length}</span></td></tr>,
-              ...rows.map((x) => (
-                <tr key={x.code}><td className="mono">{x.code}</td><td>{x.name}</td>
+            <tbody>
+              {vr.padTop > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padTop) }} />}
+              {flat.slice(vr.start, vr.end).map(({ name, n, x }) => (!x
+                ? <tr key={`g-${name}`} className="grp"><td colSpan={6}><b>{name}</b> <span className="sub mono">{n}</span></td></tr>
+                : <tr key={x.code}><td className="mono">{x.code}</td><td>{x.name}</td>
                   <td>{g === "dept" ? (x.source ? `场次 ${x.source}` : "资料清单") : x.provider || "—"}</td>
                   <td className="mono">{x.due_on ? x.due_on.slice(5) : "—"}</td>
                   <td>{ledgerChip(x)}{x.nudged_on && <span className="sub mono" aria-label={`${x.code} 已催`}> 已催 {x.nudged_on.slice(5)}</span>}</td>
                   <td className="row g4">
                     {TODO(x) && <button type="button" className="u-btn sm" disabled={!!v.refusal} onClick={() => setPop({ kind: "import", row: x })}>导入这份</button>}
                     {canNudge(x, tomorrow) && <button type="button" className="u-btn sm" onClick={() => setPop({ kind: "nudge", row: x })}>催办</button>}
-                  </td></tr>))])}
+                  </td></tr>))}
+              {vr.padBottom > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padBottom) }} />}
             </tbody>
           </table>
         </div>

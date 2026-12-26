@@ -36,7 +36,7 @@ from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, require_any, require_business
 from ..kb import ask as kb_ask
 from ..kb import autopublish, citations, labels
-from ..kb import cite_archive, item_batch
+from ..kb import agree_agent, cite_archive, item_batch
 from ..kb import meta as kb_meta
 from ..kb import refs as kb_refs
 from ..kb import review as rv
@@ -651,6 +651,19 @@ def ingest_batch(body: IngestBatchIn, db: Session = Depends(get_db), user: User 
             continue
         done.append(rid)
     return {"done": done, "skipped": skipped}
+
+
+class AgreeAgentIn(BaseModel):
+    version_ids: list[int] = Field(min_length=1, max_length=agree_agent.LIMIT)
+    comment: str = Field("", max_length=500)
+
+
+@router.post("/versions/agree-agent")
+def agree_agent_batch(body: AgreeAgentIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #2227（总成 6.5 步 7、6.0 第 5 条）：在审与待抽检版本批量“同意 Agent 意见”，限知识专家、知识管理员；
+    逐条走 review / sample_check，Agent 拿不准、冲突与逐条规则拒绝的写进 skipped。返回与例外清单批量条同形。"""
+    _knowledge_only(db, user)
+    return agree_agent.batch(db, user, body.version_ids, body.comment)
 
 
 @router.post("/versions/{version_id}/sample", response_model=VersionOut)

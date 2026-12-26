@@ -46,7 +46,7 @@ from ..core.config import get_settings
 from ..core.db import aware, utcnow
 from ..models import KbAlarm, KbGap, KbItem, KbSource, KbVersion
 from . import acquisition as acq
-from . import gap_pool, parse, refs, sources
+from . import gap_pool, parse, refs
 
 logger = logging.getLogger(__name__)
 
@@ -458,7 +458,7 @@ def recommend_stats(db: Session) -> dict[str, Any]:
 def _acceptable(url: str, prefixes: set[str], whitelist: tuple[str, ...]) -> bool:
     """推荐网址的程序硬校验：官方域名、在正式来源前缀内、不是来源登记的栏目页本身或目录。"""
     norm = url.strip()
-    return (sources.is_official(norm) and acq.in_whitelist(norm, whitelist)
+    return (acq.in_whitelist(norm, whitelist)        # #2186：官方来源即正式来源白名单，一份口径
             and norm.rstrip("/") not in prefixes and not urlsplit(norm).path.endswith("/"))
 
 

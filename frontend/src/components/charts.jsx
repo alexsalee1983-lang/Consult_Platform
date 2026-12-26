@@ -136,13 +136,14 @@ export function Radar({ items = [], size = CHART_H.main, pad = 26, warn = 60, la
 }
 
 // 六期 #2009（60-v10 auditlog 近 7 天事件 · 按类别）：逐日堆叠柱。days: ["01-02", …]；series: [{ label, values, color }]
-export function StackBars({ days = [], series = [], w = 980, h = 200, label }) {
+// #2189：tier="detail" 用详情档（300～400px，总成 2.5），默认主图档
+export function StackBars({ days = [], series = [], w = 980, h = 200, label, tier }) {
   const tot = days.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0));
   const max = Math.max(1, ...tot);
   const top = 12, bot = 22, slot = w / Math.max(1, days.length), bw = Math.min(56, slot * 0.5);
   const sy = (v) => ((h - top - bot) * v) / max;
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="ch-main" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${w} ${h}`} className={tier === "detail" ? "ch-detail" : "ch-main"} role="img" aria-label={label}>
       <line x1="0" x2={w} y1={h - bot} y2={h - bot} stroke="var(--ln2)" />
       {days.map((d, i) => {
         const x = slot * i + (slot - bw) / 2;

@@ -272,3 +272,17 @@ def count_sql():
 def pytest_collection_modifyitems(items):
     """全接口模糊测试会真改共享库（跳过复盘、删模板等），排到最后跑，免得污染其他测试（#1124 W-01 修好后它才真正跑遍接口）。"""
     items.sort(key=lambda i: "test_pentest_fuzz" in i.nodeid)
+
+
+# #2186：官方来源白名单只读来源登记表的正式来源；测试库里没有登记，统一垫一份测试用正式来源（含库里实际登记的），
+# 专测白名单口径的用例用 sources.official_whitelist(...) 或 monkeypatch 覆盖。
+TEST_OFFICIAL_SOURCES = ("https://gov.cn/", "https://nist.gov/", "https://jdih.komdigi.go.id/", "https://gov.za/")
+
+
+@pytest.fixture(autouse=True)
+def _official_sources(monkeypatch):
+    from app.kb import sources
+
+    real = sources._registry_whitelist
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: TEST_OFFICIAL_SOURCES + real())
+    yield

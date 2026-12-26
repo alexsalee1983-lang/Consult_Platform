@@ -1,0 +1,278 @@
+"""知识在审逐条定去向（六期 #2186，负责人 2026-12-25 拍板）。
+
+每个在审版本（含非 SRC）只算一个去向，五种之一：
+  auto_publish 自动发布（照常抽检）/ agent_fill Agent 补全 / refetch 重采 / reject 驳回 / manual 人工卡。
+不变式：各去向条数之和 == 在审总数，“无去向” == 0（tests/test_kb_disposition.py）。
+
+classify 只判去向、出理由（人工卡上写 Agent 已做什么、卡在哪）；execute（P1，worker 每小时）按去向执行，
+每个版本只在去向变化的那一小时动作一次（状态记在 reviewer=platform:disposition 的审核记录里）：
+  驳回 → 平台驳回；重采 → 原网址记一条缺口信号进下发包（拍板 3），超过 REFETCH_DAYS 仍找不到原件即驳回下线；
+  Agent 补全 → SRC 排积压回扫（机密级卡点先按现行 guard 重检放回），非 SRC 排知识审核 Agent；
+  人工卡 → 理由写进记录；自动发布 → 排积压回扫走同一发布口径。
+Agent 补全 / 自动发布停留超过 STALE_DAYS 仍没进展的升级：SRC 原件找不到 → 重采，其余 → 人工卡，不会永远停在在审。
+审计、日志不记原文，只记条数。
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import logging
+import re
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from ..core import audit
+from ..core.db import utcnow
+from ..models import AuditLog, Job, KbReview, KbVersion
+from ..services import guard, jobs
+from . import acquisition, agent_review, autopublish, gap_pool, source_fill, sources
+
+AUTO, AGENT, REFETCH, REJECT, MANUAL = "auto_publish", "agent_fill", "refetch", "reject", "manual"
+KINDS = (AUTO, AGENT, REFETCH, REJECT, MANUAL)
+LABELS = {AUTO: "自动发布（照常抽检）", AGENT: "Agent 补全", REFETCH: "重采", REJECT: "驳回", MANUAL: "人工卡"}
+
+# 原件找不到（拍板 3：自动发采集机重采一次，再失败下线）
+REFETCH_STUCK = ("no_file", "missing", "no_manifest")
+REVIEWER, ROLE = "platform:disposition", "disposition"   # 去向状态记录（platform 前缀算自动，不算人工动过）
+ACTION = "kb.disposition"
+STALE_DAYS = 2           # Agent 补全 / 自动发布停这么多天没进展即升级（积压回扫每日一轮，留两轮）
+REFETCH_DAYS = 7         # 发采集机重采后这么多天仍找不到原件：再失败，驳回下线（拍板 3）
+_URL = re.compile(r"https?://[^\s，。；、）)]+")
+log = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass(frozen=True)
+class Disposition:
+    kind: str
+    why: str                     # 人工卡上写：Agent 已做什么、卡在哪；不含原文
+
+
+def _fill(rows: list[dict | None]) -> dict:
+    """最近一条补全记录的 source_fill 段（没有为空）。"""
+    for f in reversed(rows):
+        sf = (f or {}).get("source_fill")
+        if sf:
+            return dict(sf)
+    return {}
+
+
+def _url(v: KbVersion) -> str:
+    """来源说明里白名单内的原网址（重采用）；没有返回空串。"""
+    m = _URL.search(v.source_detail or "")
+    return m.group(0) if m and sources.is_official(m.group(0)) else ""
+
+
+def _age(st: dict, key: str, now: datetime) -> float:
+    try:
+        return (now - datetime.fromisoformat(str(st[key]))).total_seconds() / 86400
+    except (KeyError, ValueError, TypeError):
+        return 0.0
+
+
+def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict | None = None,
+             now: datetime | None = None) -> Disposition:
+    """一个在审版本的去向。fill_rows：该版本 agent_fill 记录的 findings（按 id 升序）；reviewers：全部审核人；
+    st：上一轮去向状态（kind、since、refetch_at），用于停滞升级与重采二次失败。"""
+    d = _base(v, fill_rows, reviewers)
+    st, now = st or {}, now or utcnow()
+    if d.kind in (REJECT, MANUAL):
+        return d
+    if st.get("refetch_at") and d.kind in (AGENT, REFETCH) and _age(st, "refetch_at", now) > REFETCH_DAYS:
+        return Disposition(REJECT, f"已发采集机重采 {REFETCH_DAYS} 天仍找不到原件，驳回下线（拍板 3）")
+    if d.kind == REFETCH:
+        if st.get("refetch_at"):
+            return d
+        if _url(v):
+            return d
+        return Disposition(MANUAL, "原件找不到，来源说明里没有白名单内的原网址可重采，请人补原件或驳回")
+    if st.get("kind") == d.kind and _age(st, "since", now) > STALE_DAYS:
+        if d.kind == AGENT and v.item.doc_type == "SRC" and not st.get("refetch_at") and _url(v):
+            return Disposition(REFETCH, f"排补全 {STALE_DAYS} 天仍没找到原件（清单或文件缺），发采集机重采一次")
+        return Disposition(MANUAL, f"{LABELS[d.kind]}排了 {STALE_DAYS} 天没有进展（{d.why}），请人看")
+    return d
+
+
+def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str]) -> Disposition:
+    g = guard.check("\n".join((v.title or "", v.summary or "", v.body or "")))
+    if g.blocked:
+        return Disposition(REJECT, "现行机密级检测仍命中（两档都不收，拍板 2）")
+    human = any(not r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers)
+    if v.candidate_result == "returned" or v.item.retired or human:
+        return Disposition(MANUAL, "抽检退回、已有人工意见或条目已下线，留人工定")
+    sf = _fill(fill_rows)
+    stuck = list(sf.get("stuck") or [])
+    if not sf:
+        if v.item.doc_type == "SRC":
+            return Disposition(AGENT, "还没有补全记录，排 Agent 依据原文补全")
+        if not (v.ref_document or "").strip():
+            return Disposition(MANUAL, "依据为空（#2055），Agent 无从补全，请人补依据或驳回")
+        if (agent_review.eligible(v) or agent_review.advisory(v)) and not any(
+                r == agent_review.REVIEWER for r in reviewers):
+            return Disposition(AGENT, "排知识审核 Agent 审核")
+        return Disposition(MANUAL, "Agent 已审过或不适用 Agent，等知识专家审核")
+    if not stuck:
+        return Disposition(AUTO, "依据原文核验已全过，照常抽检发布")
+    done = "；".join(str(x) for x in (sf.get("done") or [])) or "补全未完成"
+    where = "、".join(source_fill.STUCK.get(k, k) for k in stuck)
+    if any(k in REFETCH_STUCK for k in stuck):
+        return Disposition(REFETCH, f"原件找不到（{where}），发采集机重采一次，再失败下线")
+    if source_fill.temporary({"source_fill": sf}):
+        if source_fill._attempt({"source_fill": sf}) <= source_fill.FILL_RETRY:
+            return Disposition(AGENT, f"临时卡点（{where}），恢复后重排补全")
+        return Disposition(MANUAL, f"Agent 已做：{done}；临时卡点重排 {source_fill.FILL_RETRY} 次仍卡在：{where}")
+    if "confidential" in stuck and sf.get("guard"):
+        return Disposition(REJECT, "补全时原件经现行机密级检测命中（已记类别），两档都不收（拍板 2）")
+    if "confidential" in stuck:
+        return Disposition(AGENT, "补全时机密级卡点，现行检测未命中，放回补全（拍板 2）")
+    if "code" in stuck and source_fill._stale_code({"source_fill": sf}):
+        return Disposition(AGENT, "旧口径文号卡点，按 B87 无文号口径重排补全")
+    return Disposition(MANUAL, f"Agent 已做：{done}；卡在：{where}")
+
+
+def _whitelist(db: Session) -> tuple[str, ...]:
+    return gap_pool.whitelist(db)
+
+
+def disposition_all(db: Session, now: datetime | None = None) -> dict[int, Disposition]:
+    """全部在审版本 → 去向（批量查补全记录、审核人与去向状态，不逐条查库；白名单整轮只读一次）。"""
+    fills: dict[int, list[dict | None]] = defaultdict(list)
+    who: dict[int, list[str]] = defaultdict(list)
+    states: dict[int, dict] = {}
+    for vid, role, reviewer, f in db.execute(
+            select(KbReview.version_id, KbReview.review_role, KbReview.reviewer, KbReview.findings)
+            .join(KbVersion, KbVersion.id == KbReview.version_id)
+            .where(KbVersion.status == "in_review").order_by(KbReview.id)):
+        who[vid].append(reviewer or "")
+        if role == source_fill.ROLE:
+            fills[vid].append(f)
+        elif role == ROLE and reviewer == REVIEWER:
+            states[vid] = dict((f or {}).get("disposition") or {})
+    out: dict[int, Disposition] = {}
+    now = now or utcnow()
+    with sources.official_whitelist(_whitelist(db)):
+        for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
+                            .where(KbVersion.status == "in_review").order_by(KbVersion.id)):
+            out[v.id] = classify(v, fills.get(v.id, []), who.get(v.id, []), states.get(v.id), now)
+    return out
+
+
+def summary(db: Session) -> dict[str, int | dict[str, int]]:
+    """按去向报条数；none 恒为 0（不变式），total 为在审总数。"""
+    got = disposition_all(db)
+    counts = {k: 0 for k in KINDS}
+    for d in got.values():
+        counts[d.kind] += 1
+    total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
+    return {"total": total, "none": total - sum(counts.values()), "by_kind": counts}
+
+
+# ---- P1：按去向执行（worker 每小时 _kb_disposition） ----
+
+def _state_row(db: Session, vid: int) -> KbReview | None:
+    return db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.reviewer == REVIEWER,
+                                            KbReview.review_role == ROLE))
+
+
+def state(db: Session, vid: int) -> dict:
+    r = _state_row(db, vid)
+    return dict(((r.findings if r else None) or {}).get("disposition") or {})
+
+
+def _reject(db: Session, v: KbVersion, why: str) -> None:
+    """平台驳回（同 autopublish._recollect 口径：reviewer=role=platform 一条记录）。"""
+    r = db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == autopublish.PLATFORM,
+                                         KbReview.review_role == autopublish.PLATFORM))
+    if r is None:
+        r = KbReview(version_id=v.id, reviewer=autopublish.PLATFORM, review_role=autopublish.PLATFORM)
+        db.add(r)
+    r.decision, r.comment, v.status = "reject", why[:1000], "rejected"
+
+
+def _pending_agent_reviews(db: Session) -> set[int]:
+    out: set[int] = set()
+    for p in db.scalars(select(Job.payload).where(Job.kind == "kb.agent_review",
+                                                  Job.status.in_((jobs.QUEUED, jobs.RUNNING)))):
+        try:
+            out.add(int(json.loads(p or "{}").get("version_id") or 0))
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return out
+
+
+def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None = None) -> dict:
+    """全部在审版本定去向并执行；每个版本只在去向变化时动作一次。返回 summary 同口径计数 + acted（本轮动作数）。"""
+    now = now or utcnow()
+    got = disposition_all(db, now)
+    vs = {v.id: v for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
+                                      .where(KbVersion.id.in_(list(got))))} if got else {}
+    acted = {k: 0 for k in KINDS}
+    counts = {k: 0 for k in KINDS}
+    need_backfill = need_recheck = False
+    busy = _pending_agent_reviews(db)
+    signals: list[acquisition.Signal] = []
+    for vid, d in got.items():
+        counts[d.kind] += 1
+        v = vs[vid]
+        r = _state_row(db, vid)
+        old = dict(((r.findings if r else None) or {}).get("disposition") or {})
+        changed = old.get("kind") != d.kind
+        if changed and d.kind in (AGENT, AUTO) and v.item.doc_type == "SRC":
+            need_backfill = True                       # 只在去向变化时排一次；平时回扫仍是 worker 每日 _kb_backlog
+        new = {**old, "kind": d.kind, "why": d.why, "since": old.get("since") if not changed else now.isoformat()}
+        if changed:
+            acted[d.kind] += 1
+            if d.kind == REJECT:
+                _reject(db, v, d.why)
+            elif d.kind == REFETCH:
+                u = _url(v)
+                if u and not old.get("refetch_at"):        # 只重采一次（拍板 3）
+                    signals.append(acquisition.Signal(u, "external", f"refetch-{vid}", impact=3))
+                    new["refetch_at"] = now.isoformat()
+            elif d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy:
+                agent_review.enqueue(db, v, actor)
+            elif d.kind == AGENT and "机密级" in d.why:
+                need_recheck = True
+        if r is None:
+            r = KbReview(version_id=vid, reviewer=REVIEWER, review_role=ROLE, decision="flag")
+            db.add(r)
+        if new != old:
+            r.comment, r.findings = f"在审去向：{LABELS[d.kind]}；{d.why}"[:1000], {"disposition": new}
+    db.commit()
+    if signals:
+        with sources.official_whitelist(_whitelist(db)):
+            gap_pool.record(db, signals)
+    if need_recheck:
+        source_fill.guard_recheck(db, actor, apply=True)       # 放回补全并排积压回扫
+    elif need_backfill:
+        source_fill.enqueue_daily(db)
+        db.commit()
+    total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
+    total += sum(1 for d in got.values() if d.kind == REJECT)       # 本轮驳回的已不在审，按本轮开始时计
+    out = {"total": total, "none": total - sum(counts.values()), "by_kind": counts, "acted": acted,
+           "published_2h": source_fill.progress(db, 2)["published"]}
+    stalled = stall(db, out)
+    audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
+                 published_2h=out["published_2h"], stalled=stalled)
+    if stalled:
+        log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布", "、".join(LABELS[k] for k in stalled))
+    out["stalled"] = stalled
+    return out
+
+
+def stall(db: Session, cur: dict) -> list[str]:
+    """看门狗：与上一轮比，条数不变、本轮无动作且近 2 小时无新发布的去向（自动发布、Agent 补全、重采）记停滞。"""
+    if cur["published_2h"]:
+        return []
+    detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == ACTION).order_by(AuditLog.id.desc()).limit(1))
+    try:
+        prev = (json.loads(detail or "{}").get("by_kind") or {}) if detail else {}
+    except ValueError:
+        return []
+    return [k for k in (AUTO, AGENT, REFETCH)
+            if cur["by_kind"][k] and prev.get(k) == cur["by_kind"][k] and not cur["acted"][k]]
+
