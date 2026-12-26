@@ -181,7 +181,7 @@ def default_combo(rules: Rules, db: Session | None = None) -> tuple[str, str, st
         return base
     from ..services import rule_set
 
-    lead = rule_set.writable_default(db)
+    lead = rule_set.writable_default()   # 不在每次对账里 sync（缺口页 SQL 预算 15 条）；多进程由 runtime_config.follow 追版本
     return ((lead["product"] or "").upper() or base[0], lead["industry"] or base[1],
             region_code(lead["region"]) or base[2])
 
