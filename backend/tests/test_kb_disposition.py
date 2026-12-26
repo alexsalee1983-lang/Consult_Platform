@@ -196,6 +196,19 @@ def test_execute_enqueues_agent_review_once_for_non_src(monkeypatch):
         assert len(jobs_) == 1
 
 
+def test_execute_enqueues_src_backfill_only_on_transition(monkeypatch):
+    """#2222：SRC 补全去向没变的后续每小时轮次不再调 enqueue_daily（回扫频率仍由 worker 每日决定）。"""
+    calls = []
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: calls.append(1) or 0)
+    with SessionLocal() as db:
+        _make(db, _v(), _sf(stuck=["code"]))
+        dp.execute(db, "platform")
+        assert len(calls) == 1
+        dp.execute(db, "platform")
+        dp.execute(db, "platform")
+        assert len(calls) == 1
+
+
 def test_worker_hourly_runs_disposition():
     from app import worker
 
