@@ -220,9 +220,9 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         v = vs[vid]
         r = _state_row(db, vid)
         old = dict(((r.findings if r else None) or {}).get("disposition") or {})
-        if d.kind in (AGENT, AUTO) and v.item.doc_type == "SRC":
-            need_backfill = True                       # 积压回扫自带去重（已有在跑不重复排）
         changed = old.get("kind") != d.kind
+        if changed and d.kind in (AGENT, AUTO) and v.item.doc_type == "SRC":
+            need_backfill = True                       # 只在去向变化时排一次；平时回扫仍是 worker 每日 _kb_backlog
         new = {**old, "kind": d.kind, "why": d.why, "since": old.get("since") if not changed else now.isoformat()}
         if changed:
             acted[d.kind] += 1
