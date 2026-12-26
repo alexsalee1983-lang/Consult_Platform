@@ -65,7 +65,7 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
 });
 
 const PJ_HEALTH = {
-  code: "BANK-A", light: "r", thresholds_note: "阈值待专家复核",
+  code: "BANK-A", light: "r", thresholds_note: "阈值按规则集 r3", rule_version: "r3",
   lights: [
     { axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" },
     { axis: "范围", light: "y", score: 60, why: "1 条待判定、0 条待签认", link: "change" },
@@ -177,7 +177,7 @@ const PM_PLAN = { plan: { start: "2026-12-07", week: 5, today: "2027-01-08", lat
     { stage: "分析", what: "中期汇报", predicted: "2027-01-14" }] }, summary: { finish: {}, change_candidates: 0, risks: 0, issues: 0 }, issues: { items: [] }, change_orders: { items: [] } };
 const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" }, { axis: "范围", light: "y", score: 60, why: "1 条待判定", link: "change" },
   { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" }, { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-  { axis: "投入", light: "ok", score: 90, why: "工期未变", link: "plan" }], thresholds_note: "阈值待专家复核",
+  { axis: "投入", light: "ok", score: 90, why: "工期未变", link: "plan" }], thresholds_note: "阈值按规则集 r3", rule_version: "r3",
   issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
     { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
 
@@ -214,6 +214,7 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   const hl = c.querySelector('section[aria-label="项目健康"]');
   expect([...hl.querySelectorAll("svg text")].map((t) => t.textContent)).toEqual(["进度", "范围", "证据", "客户", "投入"]);
   expect(hl.querySelector('a[href="/project/BANK-A/change"]').textContent).toContain("1 条待判定");
+  expect(hl.querySelector('[aria-label="阈值来源"]').textContent).toContain("阈值按规则集 r3");   // #1536 页脚记规则版本
   const find = c.querySelector('section[aria-label="关键发现"]');
   expect([...find.querySelectorAll("li")].map((li) => li.textContent.trim())).toEqual(["数据出境：出境自评估未报（高）", "数据共享：缺合同约束（中）"]);
   expect(find.textContent).toContain("不是测评或认证结论");
