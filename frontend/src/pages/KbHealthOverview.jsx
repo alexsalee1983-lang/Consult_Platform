@@ -376,6 +376,8 @@ export default function KbHealthOverview({ fill = false }) {
       <section className="pnl pad" aria-label="健康总览">
         <div className="sb wrap g8">
           <Filters d={d} q={q} set={update} />
+          {/* #2224 总成 6.2：默认组合由业务负责人在 规则与阈值 › 知识规则 设定，其他角色只读 */}
+          {hasRole(user, "project_lead") && <RelLink to="/settings/rules?tab=kb">设定默认组合</RelLink>}
         </div>
         <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
         <div className="row g12 ai-b wrap" aria-label="可写率">

@@ -29,6 +29,7 @@ export const GAP_KINDS = [
 ];
 const REVIEW_FIX = new Set(["来源确认", "手动下载"]);
 const FILTERS = [["product", "产品"], ["industry", "行业"], ["region", "地区"]];
+const ALL = "*";   // #2224 筛选下拉里“全部”（有默认组合时）的取值，写进地址为空值
 export const GAP_VIEW_KEYS = ["product", "industry", "region", "kind", "scope", "cell", "q"];   // 六期 A200：可存成视图的地址参数
 
 // #1907 AC-kact-11：缺口清单搜索（?q=，格子、缺什么、补法、谁）与分页（?p=，每页 GAP_PAGE 条），都写进地址、带地址打开即还原
@@ -451,7 +452,8 @@ export default function KbGaps() {
   const knowledge = isKnowledge(user);
   const kind = GAP_KINDS.some((k) => k.id === params.get("kind")) ? params.get("kind") || "" : "";
   const mine = expert && !isKnowledgeAdmin(user) && params.get("scope") !== "all";
-  const q = { ...Object.fromEntries([...FILTERS.map(([k]) => k), "cell"].filter((k) => params.get(k)).map((k) => [k, params.get(k)])),
+  // #2224：地址里带空值（?product=）= 明确选“全部”，不套业务负责人定的默认组合
+  const q = { ...Object.fromEntries([...FILTERS.map(([k]) => k), "cell"].filter((k) => params.has(k)).map((k) => [k, params.get(k)])),
     ...(mine ? { mine: 1 } : {}) };
   const qKey = JSON.stringify(q);
 
@@ -467,7 +469,7 @@ export default function KbGaps() {
   // 改筛选 replace；切类别页签 push（A187）
   const update = useCallback((k, v, push = false) => {
     const next = new URLSearchParams(params);
-    if (v) next.set(k, v); else next.delete(k);
+    if (v === ALL) next.set(k, ""); else if (v) next.set(k, v); else next.delete(k);
     if (k !== "p") next.delete("p");               // 换筛选、搜索回到第 1 页
     setParams(next, { replace: !push });
   }, [params, setParams]);
@@ -516,8 +518,10 @@ export default function KbGaps() {
           <div className="row g10 wrap mb8" aria-label="筛选">
             {FILTERS.map(([key, label]) => (
               <label key={key} className="sub">{label}{" "}
-                <select className="sm" aria-label={label} value={params.get(key) || ""} onChange={(e) => update(key, e.target.value)}>
-                  <option value="">全部</option>
+                <select className="sm" aria-label={label} value={d.default?.[key] && params.has(key) && !params.get(key) ? ALL : params.get(key) || ""}
+                  onChange={(e) => update(key, e.target.value)}>
+                  <option value="">{d.default?.[key] ? `默认 · ${d.default[key]}` : "全部"}</option>
+                  {d.default?.[key] && <option value={ALL}>全部</option>}
                   {(d.options?.[`${key === "industry" ? "industries" : key + "s"}`] || []).map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
               </label>
