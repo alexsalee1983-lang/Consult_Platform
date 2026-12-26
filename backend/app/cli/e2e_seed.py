@@ -99,7 +99,10 @@ def _gate1(db: Session, pm: User, p: Project) -> None:
 
 
 def _collect(db: Session, pm: User, p: Project) -> None:
-    from ..project import collect_summary, materials
+    from ..project import collect_summary, evidence, materials
+    # issue 2202：没有任何访谈纪要、已上传资料时，事实清单运行停在“证据不足”卡上，段 4 的 D3 生成不了；补一条虚拟现场观察
+    _step("evidence", evidence.add_note, db, pm, p, "observation", "值班室巡查（虚拟）",
+          "值班台交接记录为纸质，夜间无人值守，告警由白班次日集中处理。")
     for i in materials.items(p):
         if i.required:
             _step("materials", materials.mark, db, pm, p, i.code, "substitute", NOTE)

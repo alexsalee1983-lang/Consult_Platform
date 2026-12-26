@@ -250,8 +250,13 @@ def facts_skip(db: Session, project: Project) -> str:
 
 
 def start_facts(db: Session, user: User, project: Project, trigger: str = "") -> AgentRun | None:
-    """只生成 D3：从写 D3 那一步开始、到它为止；不能发起时返回 None（不报错，平台规则调用）。"""
-    if facts_skip(db, project):
+    """只生成 D3：从写 D3 那一步开始、到它为止；不能发起时返回 None（不报错，平台规则调用）。
+    issue 2202：不发起也落审计（run.start result=skipped reason=…），D3 页由 facts_hint 给一行原因，不再静默。"""
+    reason = facts_skip(db, project)
+    if reason:
+        audit.record(db, actor=user.username, action="run.start", result="skipped", project_code=project.code,
+                     only=FACTS_DELIVERABLE, reason=reason, **({"trigger": trigger} if trigger else {}))
+        db.commit()
         return None
     chain = steps(db, project)
     idx = next(i for i, s in enumerate(chain) if s.deliverable == FACTS_DELIVERABLE)
@@ -267,6 +272,40 @@ def start_facts(db: Session, user: User, project: Project, trigger: str = "") ->
     _enqueue(db, run, project)
     db.refresh(run)
     return run
+
+
+FACTS_SKIP_TEXT = {
+    "closed": "项目已结束", "practice": "练习项目不自动发起", "no_consent": "严格保护项目没有有效的客户书面同意",
+    "catalog": "服务产品配置有问题", "no_step": "交付链里没有写 D3 的步骤", "agent_not_ready": "写 D3 的 Agent 暂不可用",
+}
+
+
+def facts_hint(db: Session, project: Project) -> str:
+    """issue 2202：回收完成关口放行后 D3 还没有正文时，D3 页的一行说明（为什么还没生成、卡在哪）；其余情况空串。"""
+    from . import collect_summary
+
+    d = deliverables.get_deliverable(db, project, FACTS_DELIVERABLE)
+    if d is None or d.status == "signed" or _has_body(d) or collect_summary.released(db, project) is None:
+        return ""
+    run = db.scalar(select(AgentRun).where(AgentRun.project_id == project.id, AgentRun.status.in_(ACTIVE))
+                    .order_by(AgentRun.id.desc()).limit(1))
+    if run is not None and run.status == "waiting":
+        cards = list(db.scalars(select(Confirmation).where(Confirmation.id.in_(run.waiting_cards or [-1]),
+                                                           Confirmation.status == "open")))
+        what = "；".join(f"{c.kind}：{c.title}" for c in cards[:2]) or "确认卡"
+        return f"事实清单运行在等确认卡（{what}），处理确认卡后继续生成 D3"
+    if run is not None:
+        return f"交付链运行中（运行 {run.id}），D3 生成后显示在这里"
+    last = db.scalar(select(AgentRun).where(AgentRun.project_id == project.id, AgentRun.chain == FACTS_ONLY)
+                     .order_by(AgentRun.id.desc()).limit(1))
+    if last is not None and last.status == "failed":
+        return f"事实清单运行失败：{last.error or '原因未记录'}"
+    if last is not None and last.status == "cancelled":
+        return "事实清单运行已取消，可在交付链里重新发起"
+    reason = facts_skip(db, project)
+    if reason:
+        return f"回收完成关口已放行，未发起事实清单运行：{FACTS_SKIP_TEXT.get(reason, reason)}"
+    return "回收完成关口已放行，事实清单运行排队中"
 
 
 @jobs.handler(FACTS_JOB, with_db=True)
