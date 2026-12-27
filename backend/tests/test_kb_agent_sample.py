@@ -112,14 +112,42 @@ def test_unsure_and_same_family_go_to_humans(tmp_path, monkeypatch):
         assert r.decision == "flag" and "同家族" in r.comment
 
 
-def test_agent_drafted_versions_stay_manual(tmp_path):
-    _model(OK)
+def test_agent_reviewed_basis_by_agent_other_layers_manual(tmp_path):
+    """#2308（负责人 12-28）：依据层 auto_review=agent 的候选也由 Agent 抽检；方法层、经验层仍人工抽检。"""
+    m = _model(OK)
     with SessionLocal() as db:
         vs, _ = _published(tmp_path, db)
-        vs[0].auto_review = "agent"                     # 模型起草、知识审核 Agent 自动发布的：仍人工抽检
+        vs[0].auto_review = "agent"                     # 依据层（SRC）、知识审核 Agent 自动发布的
+        vs[1].auto_review = "agent"
+        vs[1].item.doc_type = "MTD"                     # 方法层：仍人工
         db.commit()
-        assert not agent_sample.eligible(vs[0]) and vs[0] not in agent_sample.due(db)
-        assert agent_sample.check(db, vs[0]) == "skipped" and vs[0].sample_state == "pending"
+        assert agent_sample.eligible(vs[0]) and vs[0] in agent_sample.due(db)
+        assert not agent_sample.eligible(vs[1]) and vs[1] not in agent_sample.due(db)
+        assert agent_sample.check(db, vs[1]) == "skipped" and vs[1].sample_state == "pending"
+        assert agent_sample.check(db, vs[0]) == "passed" and vs[0].sample_state == "passed"
+        assert m.requests[-1]["model"] == "glm-s"
+
+
+def test_agent_reviewed_basis_avoids_review_families(tmp_path, monkeypatch):
+    """#2308：抽检模型须避开起草家族和知识审核 Agent 审过的家族；没有不同家族的模型仍转人工。"""
+    m = _model(OK)
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        for v in vs[:2]:
+            v.auto_review = "agent"
+        vs[0].reviews.append(KbReview(reviewer="agent:kb-reviewer", review_role="agent", decision="approve",
+                                      comment="知识审核 Agent", findings={"model_family": "deepseek"}))
+        vs[1].model_family = "deepseek"
+        vs[1].reviews.append(KbReview(reviewer="agent:kb-reviewer", review_role="agent", decision="approve",
+                                      comment="知识审核 Agent", findings={"model_family": "deepseek",
+                                                                      "dual": {"second": {"family": "glm"}}}))
+        db.commit()
+        assert agent_sample.avoid_families(vs[0]) == {"deepseek"}
+        assert agent_sample.avoid_families(vs[1]) == {"deepseek", "glm"}
+        assert agent_sample.check(db, vs[0]) == "passed" and m.requests[-1]["model"] == "glm-s"
+        assert agent_sample.check(db, vs[1]) == "unsure" and vs[1].sample_state == "pending"   # 两家都审过：转人工
+        r = next(x for x in vs[1].reviews if x.review_role == agent_sample.ROLE)
+        assert r.decision == "flag" and "同家族" in r.comment and not agent_sample.eligible(vs[1])
 
 
 def test_disabled_by_default(tmp_path, monkeypatch):
