@@ -33,7 +33,8 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
     start = end - timedelta(days=days)
     speed, success = success_metrics.blocks(db, start, end)
     base = indicators.compute(db, start, end)
-    return {"days": days, **base, "v4": indicators_v4.summary(db, start, end),  # 四期 F2③
+    base["metrics"] = [_slim_metric(m) for m in base["metrics"]]
+    return {"days": days, **base, "v4": _slim_v4(indicators_v4.summary(db, start, end)),  # 四期 F2③
             "quality_incidents": quality_incidents.summary(db, end),   # 四期 F3：质量事件只出计数
             "automation": {**automation_ledger.acceptance(db, start, end),     # 四期 F5：三条验收与自适应抽检
                            "spot": automation_ledger.adaptive_spot_rate(db, _base_rate())},
@@ -66,6 +67,20 @@ def archive_quarter(db: Session = Depends(get_db), user: User = Depends(current_
     if PROJECT_LEAD not in roles_of(db, user.id):
         raise HTTPException(403, "季度评审只给业务负责人")
     return quarter_review.archive(db, user)
+
+
+# #2290：响应体积（性能预算 12KB）。只裁看板不用的字段，口径与服务层、CLI 报告不变：
+# 指标去掉 redline（status 已带红线判定）和空的 note、detail；v4 去掉可写率格（看板写明“见知识健康”），
+# 格子只留表格列（key 已是“产品·行业”）。
+GRID_COLS = ("key", "signed", "fabricated_clauses", "published", "auto_publish_rate")
+
+
+def _slim_metric(m: dict) -> dict:
+    return {k: v for k, v in m.items() if k != "redline" and not (k in ("note", "detail") and not v)}
+
+
+def _slim_v4(rep: dict) -> dict:
+    return {"extraction_skip": rep["extraction_skip"], "grids": [{k: g[k] for k in GRID_COLS} for g in rep["grids"]]}
 
 
 def _base_rate() -> float:

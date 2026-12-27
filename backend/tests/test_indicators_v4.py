@@ -141,7 +141,13 @@ def test_summary_shape_and_api(library):  # noqa: F811
     lead = create_user(("consultant", "project_lead"), {})
     with logged_in_client(app, lead) as c:
         body = c.get("/api/indicators?days=30").json()
-        assert set(body["v4"]) == {"extraction_skip", "grids", "writable_grids"}
+        # #2290：看板不用的可写率格（看知识健康）和格子的产品、行业、自动发布数不进接口，CLI 报告仍有
+        assert set(body["v4"]) == {"extraction_skip", "grids"}
+        assert all(set(g) == {"key", "signed", "fabricated_clauses", "published", "auto_publish_rate"}
+                   for g in body["v4"]["grids"]) and len(body["v4"]["grids"]) == len(rep["grids"])
+        m = {x["key"]: x for x in body["metrics"]}
+        assert all("redline" not in x for x in m.values())       # 看板不用；服务层 compute 仍有
+        assert all(x.get("note", "x") and x.get("detail", {"x": 1}) for x in m.values())   # 空说明、空明细不出
 
 
 def test_cli_v4(capsys):

@@ -222,3 +222,10 @@ def test_page_main_p95(clients, path, who):
     limit = P95_KNOWN_OVER.get((path, who), P95_MS)
     REPORT.append(f"| `{path}` P95 | {who} | {p95:.0f}（{limit}，目标 {P95_MS}） | - | - | {'超出' if p95 > limit else '通过'} |")
     assert p95 <= limit, f"{path}（{who}）页面主接口 P95 {p95:.0f}ms > {limit}ms（总成 2.7：目标 ≤{P95_MS}ms）"
+
+
+def test_indicators_slim(clients):
+    """#2290：指标看板响应按当前全部行业格 ≤10KB（12KB 预算不动，给后续加格留余量）；每多一个格子另给 100 字节。"""
+    r = clients["lead"].get("/api/indicators?days=30")
+    extra = max(0, len(r.json()["v4"]["grids"]) - 8) * 100
+    assert len(r.content) <= 10 * 1024 + extra, f"/api/indicators {len(r.content)} 字节 > {10 * 1024 + extra}"
