@@ -58,6 +58,21 @@ def test_repo_mfg_pack_and_eval_cover_every_cell() -> None:
             assert f"IND-{ind.code}-{prod}-G01" in ids, (ind.code, prod)
 
 
+def test_repo_sec_pack_second_cell() -> None:
+    """#2257 B84 续：行业包扩展第二格证券（虚拟客户 FIN-C）挂 SOC、IRE；门禁含不出具结论的禁用表述。"""
+    cat = config.load(REPO)
+    sec = cat.industries["SEC"]
+    assert sec.name == "证券" and sec.level == "L1" and sec.products == ("SOC", "IRE")
+    assert config.resolve_industry(cat, "证券公司", "SOC").code == "SEC"
+    assert {"facts", "gap", "policy"} <= set(sec.instructions)
+    raw = yaml.safe_load((REPO / "industries" / "sec.yaml").read_text(encoding="utf-8"))
+    forbid = [g for g in raw["gates"] if g["kind"] == "forbidden_terms"]
+    assert forbid and forbid[0]["level"] == "blocking" and any("通过" in t for t in forbid[0]["terms"])
+    qs = yaml.safe_load((REPO / "knowledge" / "eval" / "agents" / "industry.yaml").read_text(encoding="utf-8"))
+    kinds = {q["kind"] for q in qs if q["id"].startswith("IND-SEC-")}
+    assert kinds == {"golden", "redline", "mine"}
+
+
 def test_industry_loads(tmp_path: Path) -> None:
     cat = _cat(tmp_path, BANK, POWER)
     assert cat.problems == []

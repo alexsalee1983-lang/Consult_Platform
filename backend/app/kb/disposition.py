@@ -17,6 +17,14 @@ Agent 补全 / 自动发布停留超过 STALE_DAYS 仍没进展的升级：SRC �
 Agent 上次没判成（模型不可用、出错、解析不了）或只因自动发布暂停转人工的，按 AGENT_RETRY 次重排 Agent 审核。
 只有须人担责的（HUMAN_REASONS：已有人工意见 / 抽检退回、公司经验认可、不适用 Agent 的公司做法）才是“须人”，
 其余人工卡是 Agent 已做过、卡在例外上的。
+
+#2269 N2（负责人 12-27“三条都同意”，Fable 诊断）：每个去向有出口和时限。
+人工卡按原因设时限（MANUAL_DAYS，口径在审最老 ≤7 天），到期出口（DEADLINE_EXIT）：
+  retry → 重排 Agent 一次（SRC 排积压回扫、非 SRC 排知识审核 Agent），重排后再到期仍是人工卡即驳回下线；
+  reject → 驳回下线（依据或原件缺，可补原件、重采后重新提交）；
+  escalate → 须人担责的不由程序判，标“超时”计数进审计并由看门狗发统筹群点名（文号永久卡点等 N3 规则化前也走这条）。
+停滞看门狗（stall）报 ERROR 时触发处理：自动发布 / Agent 补全停滞即补排积压回扫并重排未在跑的知识审核 Agent；
+部署机每小时 scripts/kb_disposition_check.sh 读最近一轮审计（kb-disposition-check），停滞、超时或 3 小时没跑一轮即发群。
 """
 
 from __future__ import annotations
@@ -33,7 +41,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import AuditLog, Job, KbItem, KbReview, KbVersion
 from ..services import guard, jobs
 from . import acquisition, agent_review, autopublish, gap_pool, source_fill, sources
@@ -61,6 +69,12 @@ REVIEWER, ROLE = "platform:disposition", "disposition"   # 去向状态记录（
 ACTION = "kb.disposition"
 STALE_DAYS = 2           # Agent 补全 / 自动发布停这么多天没进展即升级（积压回扫每日一轮，留两轮）
 REFETCH_DAYS = 7         # 发采集机重采后这么多天仍找不到原件：再失败，驳回下线（拍板 3）
+# #2269：人工卡各原因的时限（天）与到期出口；能重排 Agent 的留两轮各 3 天，其余 5 天，合计不超过在审 7 天口径
+MANUAL_DAYS = {"human": 5, "expert": 5, "not_applicable": 5, "agent_flagged": 3, "paused": 3,
+               "retry_exhausted": 3, "stale": 3, "fill_stuck": 5, "no_ref": 5, "no_source": 5}
+DEADLINE_EXIT = {"human": "escalate", "expert": "escalate", "not_applicable": "escalate", "paused": "escalate",
+                 "agent_flagged": "retry", "retry_exhausted": "retry", "stale": "retry",
+                 "fill_stuck": "reject", "no_ref": "reject", "no_source": "reject"}
 _URL = re.compile(r"https?://[^\s，。；、）)]+")
 log = logging.getLogger(__name__)
 
@@ -72,6 +86,7 @@ class Disposition:
     reason: str = ""             # #2242：人工卡原因（MANUAL_REASONS 键）；Agent 重排为 agent_retry
     sub: str = ""                # 补全永久卡点的卡点键（“+”连接），只用于计数
     free: bool = False           # #2259：暂停解除后的重排，不计 agent_retry 次数、不触发重排用尽
+    overdue: bool = False        # #2269：人工卡已超时限、须人担责，看门狗发群升级
 
 
 def _fill(rows: list[dict | None]) -> dict:
@@ -103,7 +118,28 @@ def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str
     st：上一轮去向状态（kind、since、refetch_at、agent_retry），用于停滞升级、重采二次失败与 Agent 重排次数；
     agent_rows：知识审核 Agent 记录的 findings（按 id 升序）；paused：当前 Agent 自动发布暂停原因（空串为没暂停）。"""
     st, now = st or {}, now or utcnow()
-    d = _base(v, fill_rows, reviewers, st, agent_rows or [], paused)
+    d = _classify(v, fill_rows, reviewers, st, now, agent_rows or [], paused)
+    return _deadline(d, st, now) if d.kind == MANUAL else d
+
+
+def _deadline(d: Disposition, st: dict, now: datetime) -> Disposition:
+    """#2269：人工卡停留超过该原因时限的出口（见模块说明）；没到期原样返回。"""
+    days = MANUAL_DAYS.get(d.reason, 3)
+    if st.get("kind") != MANUAL or _age(st, "since", now) <= days:
+        return d
+    label = MANUAL_REASONS.get(d.reason, d.reason)
+    exit_ = DEADLINE_EXIT.get(d.reason, "retry")
+    if exit_ == "escalate" or (d.reason == "fill_stuck" and "code" in d.sub.split("+")):   # 文号卡点等 N3 规则化
+        return dataclasses.replace(d, why=f"{d.why}（人工卡超过 {days} 天时限，已发群升级）", overdue=True)
+    if exit_ == "retry" and not st.get("deadline_retry"):
+        return Disposition(AGENT, f"人工卡（{label}）超过 {days} 天无人处理，到期重排 Agent 一次", "deadline_retry")
+    tail = "到期重排 Agent 后仍未过" if exit_ == "retry" else "依据或原件缺"
+    return Disposition(REJECT, f"人工卡（{label}）超过 {days} 天时限，{tail}，驳回下线（可补原件或重采后重新提交）")
+
+
+def _classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict, now: datetime,
+              agent_rows: list[dict | None], paused: str) -> Disposition:
+    d = _base(v, fill_rows, reviewers, st, agent_rows, paused)
     if d.kind in (REJECT, MANUAL):
         return d
     if st.get("refetch_at") and d.kind in (AGENT, REFETCH) and _age(st, "refetch_at", now) > REFETCH_DAYS:
@@ -226,7 +262,8 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
             by[d.reason if d.reason in by else "agent_flagged"] += 1
             if d.sub:
                 stuck[d.sub] += 1
-    return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck)}
+    return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck),
+            "manual_overdue": sum(1 for d in got if d.kind == MANUAL and d.overdue)}
 
 
 def summary(db: Session) -> dict[str, int | dict[str, int]]:
@@ -332,7 +369,8 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
                     signals.append(acquisition.Signal(u, "external", f"refetch-{vid}", impact=3))
                     new["refetch_at"] = now.isoformat()
             elif d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy and d.reason != "agent_retry":
-                agent_review.enqueue(db, v, actor)
+                if agent_review.enqueue(db, v, actor) is not None:
+                    busy.add(vid)
             elif d.kind == AGENT and "机密级" in d.why:
                 need_recheck = True
         if (d.reason == "agent_retry" and vid not in busy
@@ -341,12 +379,18 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
             new["agent_retry"], new["retry_at"] = int(old.get("agent_retry") or 0) + (not d.free), now.isoformat()
             if not changed:
                 acted[AGENT] += 1
+        if d.reason == "deadline_retry":
+            new["deadline_retry"] = 1                     # 到期只重排一次，再到期即驳回
         if r is None:
             r = KbReview(version_id=vid, reviewer=REVIEWER, review_role=ROLE, decision="flag")
             db.add(r)
         if new != old:
             r.comment, r.findings = f"在审去向：{LABELS[d.kind]}；{d.why}"[:1000], {"disposition": new}
     db.commit()
+    out = {"published_2h": source_fill.progress(db, 2)["published"], "by_kind": counts, "acted": acted}
+    stalled = stall(db, out)
+    fresh = [k for k in stalled if k not in (_last(db).get("stalled") or [])]   # 同一段停滞只在第一轮触发
+    kicked = _kick(db, fresh, got, vs, busy, actor, need_backfill or need_recheck) if fresh else 0
     if signals:
         with sources.official_whitelist(_whitelist(db)):
             gap_pool.record(db, signals)
@@ -357,28 +401,74 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         db.commit()
     total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
     total += sum(1 for d in got.values() if d.kind == REJECT)       # 本轮驳回的已不在审，按本轮开始时计
-    out = {"total": total, "none": total - sum(counts.values()), "by_kind": counts, "acted": acted,
-           "published_2h": source_fill.progress(db, 2)["published"], "agent_no_record": _agent_no_record(db, got),
+    out = {"total": total, "none": total - sum(counts.values()), **out, "agent_no_record": _agent_no_record(db, got),
            **_reasons(got.values())}
-    stalled = stall(db, out)
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
-                 human_required=out["human_required"], agent_no_record=out["agent_no_record"])
+                 human_required=out["human_required"], manual_overdue=out["manual_overdue"], kicked=kicked,
+                 agent_no_record=out["agent_no_record"])
     if stalled:
-        log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布", "、".join(LABELS[k] for k in stalled))
-    out["stalled"] = stalled
+        log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布；已触发处理 %d 项",
+                  "、".join(LABELS[k] for k in stalled), kicked)
+    out["stalled"], out["kicked"] = stalled, kicked
     return out
+
+
+def _kick(db: Session, stalled: list[str], got: dict[int, Disposition], vs: dict[int, KbVersion], busy: set[int],
+          actor: str, backfilled: bool) -> int:
+    """#2269：停滞即触发处理——SRC 补排积压回扫（已有排队、执行中的不重复排），非 SRC 的 Agent 补全重排未在跑的
+    知识审核 Agent；重采停滞等采集机回传，只告警不动作。返回排了几个任务。"""
+    n = 0
+    if not backfilled and (AUTO in stalled or AGENT in stalled):
+        n += source_fill.enqueue_daily(db)
+    if AGENT in stalled:
+        for vid, d in got.items():
+            v = vs[vid]
+            if d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy:
+                jobs.enqueue(db, "kb.agent_review", {"version_id": vid, "retry": True}, created_by=actor, max_attempts=3)
+                busy.add(vid)
+                n += 1
+    db.commit()
+    return n
+
+
+def check(db: Session, now: datetime | None = None, max_hours: float = 3) -> list[str]:
+    """#2269 看门狗（部署机每小时 kb_disposition_check.sh 调）：读最近一轮 kb.disposition 审计，返回要发群的告警行
+    （停滞、人工卡超时须人、超过 max_hours 小时没跑一轮）；没有告警返回空表。只出条数。"""
+    now = now or utcnow()
+    row = db.execute(select(AuditLog.at, AuditLog.detail).where(AuditLog.action == ACTION)
+                     .order_by(AuditLog.id.desc()).limit(1)).first()
+    if row is None:
+        return []                                         # 从没跑过（新部署）：不报
+    hours = (now - aware(row[0])).total_seconds() / 3600
+    out = [f"知识在审去向 {int(hours)} 小时没跑一轮（worker 每小时一轮），先查 worker；#2269"] if hours > max_hours else []
+    try:
+        d = json.loads(row[1] or "{}")
+    except ValueError:
+        return out
+    if d.get("stalled"):
+        out.append("知识在审去向停滞：" + "、".join(LABELS.get(k, k) for k in d["stalled"])
+                   + f"（在审 {d.get('total', 0)}，近 2 小时无新发布），已自动触发处理 {d.get('kicked', 0)} 项；#2269")
+    if d.get("manual_overdue"):
+        out.append(f"知识人工卡超时限须人处理 {d['manual_overdue']} 条（须人担责 {d.get('human_required', 0)}），"
+                   "请知识专家处理；#2269")
+    return out
+
+
+def _last(db: Session) -> dict:
+    """最近一轮 kb.disposition 审计的明细（没有或解析不了为空）。"""
+    detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == ACTION).order_by(AuditLog.id.desc()).limit(1))
+    try:
+        return dict(json.loads(detail or "{}"))
+    except (ValueError, TypeError):
+        return {}
 
 
 def stall(db: Session, cur: dict) -> list[str]:
     """看门狗：与上一轮比，条数不变、本轮无动作且近 2 小时无新发布的去向（自动发布、Agent 补全、重采）记停滞。"""
     if cur["published_2h"]:
         return []
-    detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == ACTION).order_by(AuditLog.id.desc()).limit(1))
-    try:
-        prev = (json.loads(detail or "{}").get("by_kind") or {}) if detail else {}
-    except ValueError:
-        return []
+    prev = _last(db).get("by_kind") or {}
     return [k for k in (AUTO, AGENT, REFETCH)
             if cur["by_kind"][k] and prev.get(k) == cur["by_kind"][k] and not cur["acted"][k]]
 

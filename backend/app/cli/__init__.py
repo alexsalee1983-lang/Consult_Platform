@@ -106,6 +106,7 @@ from .kb import (  # noqa: F401
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
     kb_disposition,
+    kb_disposition_check,
     kb_reject_reconcile,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
@@ -433,6 +434,12 @@ def main(argv: list[str] | None = None) -> int:
     kfl.add_argument("--hours", type=int, default=24, help="统计窗口小时数，默认 24")
     kfl.add_argument("--json", action="store_true", help="输出 JSON（看门狗、日报转发用）")
     kfl.set_defaults(func=kb_flow)
+
+    kdc = sub.add_parser("kb-disposition-check", help="#2269：在审去向停滞、人工卡超时须人或几小时没跑一轮的告警，"
+                         "有告警逐行打印并返回 1（kb_disposition_check.sh 发群用）")
+    kdc.add_argument("--hours", type=float, default=3, help="超过几小时没跑一轮算告警，默认 3")
+    kdc.set_defaults(func=kb_disposition_check)
+
     krr = sub.add_parser("kb-reject-reconcile", help="#2243：已有驳回记录、状态却仍在审的版本改为已驳回；默认只列出，--apply 才写"
                          "（worker 每小时去向执行前也会自动做）")
     krr.add_argument("--apply", action="store_true", help="写入：改为已驳回并记审计")
