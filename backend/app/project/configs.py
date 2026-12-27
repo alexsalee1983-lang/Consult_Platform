@@ -216,7 +216,8 @@ def _fieldlist(p: config.Product) -> dict[str, Any]:
 def create(db: Session, *, actor: str, code: str, tier: str, manager: User | None, product: str,
            modules: list[str] | tuple[str, ...] = (), industry: str = "", weeks: int = 12,
            service: str = "", org_type: str = "", intake: bool = False, early_start: bool = False,
-           depth: str = "standard", practice: bool = False) -> Project:
+           depth: str = "standard", practice: bool = False, predecessor: str = "",
+           creator: User | None = None) -> Project:
     """立项。成功时已提交；失败抛 CreateError，不写库。practice 只给练习项目（app/project/practice.py）用。"""
     code = code.strip().upper()
     if code.startswith("PRACTICE-") != practice:    # 六期 #1251：PRACTICE- 前缀留给练习项目
@@ -242,6 +243,13 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
         raise CreateError(422, f"不能按这个产品立项：{e}") from e
     snap = {**snap, "depth": depth,
             "template_pack": packs.default_for(snap["product"])}   # 六期 A218：只记版本号，不存副本
+    if predecessor.strip():                          # #1299：承接上一期项目，只记代号（app/project/carryover.py）
+        from . import carryover
+
+        try:
+            snap["predecessor"] = carryover.resolve(db, creator or manager, predecessor)
+        except ValueError as e:
+            raise CreateError(422, str(e)) from None
     from ..services import rule_set
 
     p = Project(code=code, service=(service.strip() or snap["product_name"])[:64], industry=industry.strip()[:32],

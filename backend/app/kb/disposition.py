@@ -307,9 +307,29 @@ def _pending_agent_reviews(db: Session) -> set[int]:
     return out
 
 
+# #2243：这几类审核记录的“驳回”一律伴随版本退回；抽检（sample / recheck）不通过退回人工是正常在审，不在此列
+REJECT_ROLES = (autopublish.PLATFORM, agent_review.ROLE, "content", "compliance")
+RECONCILE = "kb.reject_reconcile"
+
+
+def reconcile_rejected(db: Session, actor: str, apply: bool = False) -> dict:
+    """已有驳回记录（平台去向、审核 Agent 先判、人工退回）、状态却仍为 in_review 的版本改为 rejected。
+    apply=False 只列出；审计只记条数与版本编号。"""
+    vids = sorted(set(db.scalars(select(KbReview.version_id).join(KbVersion, KbVersion.id == KbReview.version_id)
+                                 .where(KbVersion.status == "in_review", KbReview.decision == "reject",
+                                        KbReview.review_role.in_(REJECT_ROLES)))))
+    if apply and vids:
+        for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids))):
+            v.status = "rejected"
+        db.commit()
+        audit.record(db, actor=actor, action=RECONCILE, result="allowed", fixed=len(vids), versions=vids[:200])
+    return {"total": len(vids), "versions": vids, "applied": bool(apply and vids)}
+
+
 def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None = None) -> dict:
     """全部在审版本定去向并执行；每个版本只在去向变化时动作一次。返回 summary 同口径计数 + acted（本轮动作数）。"""
     now = now or utcnow()
+    reconcile_rejected(db, actor, apply=True)       # #2243：存量驳回未落状态的先修正，再定去向
     got = disposition_all(db, now)
     vs = {v.id: v for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
                                       .where(KbVersion.id.in_(list(got))))} if got else {}
@@ -327,7 +347,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         if changed and d.kind in (AGENT, AUTO) and v.item.doc_type == "SRC":
             need_backfill = True                       # 只在去向变化时排一次；平时回扫仍是 worker 每日 _kb_backlog
         new = {**old, "kind": d.kind, "why": d.why, "since": old.get("since") if not changed else now.isoformat()}
-        if changed:
+        if changed or d.kind == REJECT:              # #2243：去向已记驳回、版本却仍在审的，照样驳回
             acted[d.kind] += 1
             if d.kind == REJECT:
                 _reject(db, v, d.why)
