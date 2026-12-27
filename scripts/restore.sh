@@ -12,6 +12,7 @@ SRC="${1:?用法：bash scripts/restore.sh <备份目录>}"
 SRC="${SRC%/}"
 PASS_FILE="${BACKUP_PASSPHRASE_FILE:-}"
 stamp="$(basename "$SRC")"
+. "$ROOT/scripts/db_names.sh"   # 恢复到本机后端实际连的库（#2266），不用备份机的库名
 
 die() { echo "恢复失败：$*" >&2; exit 2; }
 [ -f "$SRC/manifest.json" ] && [ -f "$SRC/db.dump.gpg" ] || die "$SRC 不是完整的备份目录"
@@ -50,13 +51,13 @@ started_at="$(date +%s)"
 docker compose stop backend worker frontend >/dev/null
 
 # 数据库：删库重建后还原（审计表的只追加触发器随备份一起还原）
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -d postgres -qc 'DROP DATABASE IF EXISTS consult WITH (FORCE)'
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -d postgres -qc 'CREATE DATABASE consult OWNER consult'
-docker compose exec -T postgres pg_restore -U consult -d consult --exit-on-error < "$tmp/db.dump"
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -d postgres -qc "DROP DATABASE IF EXISTS \"$MAIN_DB\" WITH (FORCE)"
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -d postgres -qc "CREATE DATABASE \"$MAIN_DB\" OWNER consult"
+docker compose exec -T postgres pg_restore -U consult -d "$MAIN_DB" --exit-on-error < "$tmp/db.dump"
 docker compose exec -T postgres app-init.sh >/dev/null   # 主库和库内对象归应用账号（v1.0 之前的备份里属超级用户）
 # 知识区数据库（M5 ③）：同样删库重建；账号是集群级的，不随库删除。最后重跑 kb-init.sh 补回库级权限（pg_dump 不带）
 if [ -f "$tmp/kb.dump" ]; then
-  kbdb="$(manifest kb_db)"; kbdb="${kbdb:-consult_kb}"
+  kbdb="${KB_DB:-$(manifest kb_db)}"; kbdb="${kbdb:-consult_kb}"
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -d postgres -qc "DROP DATABASE IF EXISTS \"$kbdb\" WITH (FORCE)"
   docker compose exec -T postgres kb-init.sh >/dev/null   # 建空库、装扩展
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -d "$kbdb" -qc     "DROP TEXT SEARCH CONFIGURATION IF EXISTS zh; DROP EXTENSION IF EXISTS zhparser; DROP EXTENSION IF EXISTS vector"

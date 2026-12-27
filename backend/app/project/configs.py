@@ -271,4 +271,8 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
                  version=snap["product_version"], org_type=org_type or None, intake=p.intake or None,
                  early_start=bool(p.early_start_on) or None, depth=depth,
                  industry_pack=(snap.get("industry") or {}).get("code"))
+    if snap.get("predecessor"):
+        from . import carryover
+
+        carryover.record_at_create(db, actor, p, snap["predecessor"])
     return p

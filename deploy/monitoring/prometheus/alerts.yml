@@ -62,6 +62,11 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "超过 2 小时没有完成审计链校验（worker 未运行或校验出错）"}
+      - alert: 知识流水线停滞
+        # #2272 N5：worker 每小时看五环节（采集、入库、初审、抽检、发布）近 6 小时是否零流出；同时出知识管理员报警卡
+        expr: max by (stage) (cp_kb_flow_stalled{job="worker"}) == 1
+        labels: {severity: warning}
+        annotations: {summary: "知识流水线 {{ $labels.stage }} 环节近 6 小时零流出，运行 python -m app.cli kb-flow 查五环节流入流出"}
       - alert: 每日自检未通过
         expr: (cp_selfcheck_ok{job="worker"} == 0) and on(instance) (cp_selfcheck_timestamp_seconds{job="worker"} > 0)
         labels: {severity: critical}

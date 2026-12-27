@@ -90,6 +90,7 @@ from .kb import (  # noqa: F401
     kb_batch_rollback,
     kb_ingest_exceptions,
     kb_grade_scan,
+    kb_flow,
     kb_health_snapshot,
     kb_discovery_clean,
     kb_slot_check,
@@ -428,6 +429,12 @@ def main(argv: list[str] | None = None) -> int:
     kdp.add_argument("--json", action="store_true", help="输出 JSON（看门狗用）")
     kdp.add_argument("--apply", action="store_true", help="立即按去向执行一轮（worker 每小时自动做）")
     kdp.set_defaults(func=kb_disposition)
+    kfl = sub.add_parser("kb-flow", help="#2272 N5：知识流水线五环节（采集、入库、初审、抽检、发布）流入流出与存量、"
+                         "近 6 小时零流出环节（只读现算；worker 每小时告警、北京时间 09:00 记日报）；有停滞返回 1")
+    kfl.add_argument("--hours", type=int, default=24, help="统计窗口小时数，默认 24")
+    kfl.add_argument("--json", action="store_true", help="输出 JSON（看门狗、日报转发用）")
+    kfl.set_defaults(func=kb_flow)
+
     kdc = sub.add_parser("kb-disposition-check", help="#2269：在审去向停滞、人工卡超时须人或几小时没跑一轮的告警，"
                          "有告警逐行打印并返回 1（kb_disposition_check.sh 发群用）")
     kdc.add_argument("--hours", type=float, default=3, help="超过几小时没跑一轮算告警，默认 3")

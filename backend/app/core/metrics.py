@@ -55,6 +55,8 @@ AUDIT_CHAIN_OK = Gauge("cp_audit_chain_ok", "worker 最近一次校验审计哈�
                        registry=REGISTRY)
 AUDIT_CHAIN_VERIFIED = Gauge("cp_audit_chain_verified_timestamp_seconds", "worker 最近一次校验审计哈希链的时间",
                              registry=REGISTRY)
+KB_FLOW_STALLED = Gauge("cp_kb_flow_stalled", "worker 每小时看知识流水线各环节近 6 小时是否零流出（1 停滞，#2272）",
+                        ["stage"], registry=REGISTRY)
 SELFCHECK_OK = Gauge("cp_selfcheck_ok", "worker 最近一次每日自检的结果（1 通过，0 失败）", registry=REGISTRY)
 SELFCHECK_DONE = Gauge("cp_selfcheck_timestamp_seconds", "worker 最近一次完成每日自检的时间（通过或失败）",
                        registry=REGISTRY)
