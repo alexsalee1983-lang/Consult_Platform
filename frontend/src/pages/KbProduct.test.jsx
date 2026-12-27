@@ -76,3 +76,8 @@ test("知识管理员：待审基线候选 N 链到 版本与审批", async () =
   const a = [...el.querySelectorAll("a")].find((x) => x.textContent === "→ 去版本与审批");
   expect(a.getAttribute("href")).toBe("/settings/rules?tab=ver");
 });
+
+test("#2310 页头标视角：能力视角产品显示“视角：能力”，未给时按依据", async () => {
+  await render();
+  expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
+});
