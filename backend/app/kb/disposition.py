@@ -69,6 +69,7 @@ class Disposition:
     why: str                     # 人工卡上写：Agent 已做什么、卡在哪；不含原文
     reason: str = ""             # #2242：人工卡原因（MANUAL_REASONS 键）；Agent 重排为 agent_retry
     sub: str = ""                # 补全永久卡点的卡点键（“+”连接），只用于计数
+    free: bool = False           # #2259：暂停解除后的重排，不计 agent_retry 次数、不触发重排用尽
 
 
 def _fill(rows: list[dict | None]) -> dict:
@@ -127,6 +128,9 @@ def _agent_after_review(v: KbVersion, st: dict, agent_rows: list[dict | None], p
     n = int(st.get("agent_retry") or 0)
     if due == "paused" and paused:
         return Disposition(MANUAL, f"知识审核 Agent 已审通过，自动发布暂停中（{paused}），恢复后重排", "paused")
+    if due == "paused":
+        return Disposition(AGENT, "知识审核 Agent 上次审过但因自动发布暂停转人工，暂停已解除，重排审核（不计重排次数）",
+                           "agent_retry", free=True)
     if due:
         what = "上次没判成（模型不可用、出错或返回解析不了）" if due == "failed" else "上次审过但因自动发布暂停转人工"
         if n < AGENT_RETRY:
@@ -302,7 +306,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         if (d.reason == "agent_retry" and vid not in busy
                 and (not old.get("retry_at") or _age(old, "retry_at", now) * 24 >= RETRY_HOURS)):
             jobs.enqueue(db, "kb.agent_review", {"version_id": vid, "retry": True}, created_by=actor, max_attempts=3)
-            new["agent_retry"], new["retry_at"] = int(old.get("agent_retry") or 0) + 1, now.isoformat()
+            new["agent_retry"], new["retry_at"] = int(old.get("agent_retry") or 0) + (not d.free), now.isoformat()
             if not changed:
                 acted[AGENT] += 1
         if r is None:
