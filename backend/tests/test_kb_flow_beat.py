@@ -1,0 +1,130 @@
+"""#2272 N5：知识流水线持续节拍与每日对账——五环节流入流出、连续 6 小时零流出告警、每日 09:00 日报、周计划按存量触发。"""
+import json
+import secrets
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import select
+
+from app import worker
+from app.core.db import SessionLocal
+from app.kb import flow_beat as fb
+from app.kb import gap_loop
+from app.models import AuditLog, KbAlarm, KbDispatchPack, KbItem, KbReview, KbVersion
+
+FUTURE = datetime(2099, 3, 1, 4, 0, tzinfo=timezone.utc)    # 远期时间窗：别的用例写的行都落在窗外
+
+
+def _version(db, **kw) -> KbVersion:
+    item = KbItem(doc_id=f"L1-TST-FLW-{secrets.token_hex(3)}", layer="L1", domain="TST", product="SOC",
+                  doc_type="SRC", stage="通用", import_key=f"flw-{secrets.token_hex(3)}")
+    v = KbVersion(version=1, status=kw.pop("status", "in_review"), title="虚拟办法 第一条", body="第一条 虚拟条款",
+                  source_type="public", **kw)
+    v.item = item
+    db.add(item)
+    db.add(v)
+    db.flush()
+    return v
+
+
+def _flows(**out: int) -> dict:
+    return {s: {"in": 1, "out": out.get(s, 1), "stock": 1} for s in fb.STAGES}
+
+
+def test_flows_count_each_stage_in_window():
+    t = FUTURE - timedelta(hours=1)
+    with SessionLocal() as db:
+        db.add(KbDispatchPack(code=f"T{secrets.token_hex(5)}", batch="2099-W09", urls=["https://a.example/1", "https://a.example/2"],
+                              created_at=t))
+        db.add(KbDispatchPack(code=f"T{secrets.token_hex(5)}", batch="2099-W09", status="passed",
+                              urls=["https://a.example/3"] * 3, created_at=t - timedelta(days=9), returned_at=t))
+        v = _version(db, created_at=t)
+        db.add(KbReview(version_id=v.id, reviewer="agent:kb-reviewer", review_role="agent_fill", decision="approve", created_at=t))
+        db.add(KbReview(version_id=v.id, reviewer="platform:disposition", review_role="disposition", decision="flag", created_at=t))
+        c = _version(db, status="candidate", candidate_since=t, sample_state="passed", created_at=t - timedelta(days=9))
+        db.add(KbReview(version_id=c.id, reviewer="agent:kb-sampler", review_role="sample_agent", decision="approve", created_at=t))
+        _version(db, status="published", published_at=t, created_at=t - timedelta(days=9))
+        db.commit()
+        got = fb.flows(db, 6, now=FUTURE)
+    assert got["collect"]["in"] == 2 and got["collect"]["out"] == 3
+    assert got["ingest"]["in"] == 3 and got["ingest"]["out"] == 1
+    assert got["review"]["in"] == 1 and got["review"]["out"] == 1          # 去向状态记录不算初审流出
+    assert got["sample"]["in"] == 1 and got["sample"]["out"] == 1
+    assert got["publish"]["in"] == 1 and got["publish"]["out"] == 1
+    assert got["review"]["stock"] >= 1 and got["collect"]["stock"] >= 2
+    assert set(got) == set(fb.STAGES)
+
+
+def test_stalled_is_any_stage_with_zero_outflow():
+    assert fb.stalled(_flows()) == []
+    assert fb.stalled(_flows(sample=0, publish=0)) == ["sample", "publish"]
+
+
+@pytest.fixture
+def no_card():
+    with SessionLocal() as db:
+        for a in db.scalars(select(KbAlarm).where(KbAlarm.kind == fb.ALARM_KIND, KbAlarm.status == "open")):
+            a.status = "resolved"
+        db.commit()
+    yield
+
+
+def test_watch_opens_one_card_then_resolves(monkeypatch, no_card):
+    monkeypatch.setattr(fb, "flows", lambda db, hours, now=None: _flows(publish=0))
+    with SessionLocal() as db:
+        assert fb.watch(db, now=FUTURE)["stalled"] == ["publish"]
+        fb.watch(db, now=FUTURE)
+        cards = list(db.scalars(select(KbAlarm).where(KbAlarm.kind == fb.ALARM_KIND, KbAlarm.status == "open")))
+        assert len(cards) == 1 and cards[0].counts["stages"] == ["发布"] and cards[0].count == 1
+        monkeypatch.setattr(fb, "flows", lambda db, hours, now=None: _flows(publish=0, collect=0))
+        fb.watch(db, now=FUTURE)
+        db.refresh(cards[0])
+        assert cards[0].count == 2 and cards[0].counts["stages"] == ["采集", "发布"]
+        a = db.scalar(select(AuditLog).where(AuditLog.action == fb.STALL_ACTION).order_by(AuditLog.id.desc()).limit(1))
+        assert a is not None and json.loads(a.detail)["stalled"] == ["collect", "publish"]
+        monkeypatch.setattr(fb, "flows", lambda db, hours, now=None: _flows())
+        assert fb.watch(db, now=FUTURE)["stalled"] == []
+        db.refresh(cards[0])
+        assert cards[0].status == "resolved" and cards[0].resolved_by == "platform"
+    assert fb.ALARM_KIND in gap_loop.ALARM_KINDS                       # 知识管理员报警卡有中文名
+
+
+def test_daily_report_once_per_beijing_day_after_nine(monkeypatch):
+    monkeypatch.setattr(fb, "flows", lambda db, hours, now=None: _flows(sample=0))
+    day = datetime(2099, 5, 6, tzinfo=timezone(timedelta(hours=8)))
+    with SessionLocal() as db:
+        assert fb.daily_report(db, now=day.replace(hour=8, minute=59)) is None       # 北京时间 09:00 前不报
+        got = fb.daily_report(db, now=day.replace(hour=9, minute=1))
+        assert got is not None and got["day"] == "2099-05-06" and got["stalled_6h"] == ["sample"]
+        assert fb.daily_report(db, now=day.replace(hour=15)) is None                 # 同日只报一次
+        a = db.scalar(select(AuditLog).where(AuditLog.action == fb.DAILY_ACTION).order_by(AuditLog.id.desc()).limit(1))
+        assert a is not None and json.loads(a.detail)["flows"]["review"]["out"] == 1
+        assert fb.daily_report(db, now=day.replace(hour=9) + timedelta(days=1)) is not None
+
+
+@pytest.mark.parametrize(("pending", "direct", "waiting", "due"), [
+    (False, 0, 5, True),              # 在途直接采集已消化、还有待排缺口 → 立刻排计划，不等一周
+    (False, fb.gap_pool.DEFAULT_CAP, 5, False),   # 在途已满额 → 等采集机消化
+    (False, 0, 0, False),             # 没有待排缺口
+    (True, 0, 5, False),              # 已有没做完的计划任务
+])
+def test_plan_due_by_stock(pending, direct, waiting, due):
+    assert fb.plan_due(pending=pending, direct=direct, waiting=waiting) is due
+
+
+def test_beat_plan_enqueues_gap_week_when_due(monkeypatch):
+    monkeypatch.setattr(fb, "_plan_stock", lambda db: (False, 0, 3))
+    with SessionLocal() as db:
+        jid = fb.beat_plan(db)
+        assert jid is not None
+        monkeypatch.setattr(fb, "_plan_stock", lambda db: (True, 0, 3))
+        assert fb.beat_plan(db) is None
+
+
+def test_worker_hourly_beat_calls_tick_and_swallows_errors(monkeypatch):
+    calls = []
+    monkeypatch.setattr(fb, "tick", lambda db: calls.append(1) or {})
+    worker._kb_flow()
+    monkeypatch.setattr(fb, "tick", lambda db: 1 / 0)
+    worker._kb_flow()                  # 出错只记日志，不打断 worker 循环
+    assert calls == [1]

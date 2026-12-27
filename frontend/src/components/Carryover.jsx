@@ -9,7 +9,7 @@ export default function Carryover({ code }) {
   if (!d || !d.predecessor) return null;
   return (
     <section className="pnl pad mt8" aria-label="承接上一期">
-      <div className="sb"><span className="cap">承接上一期 · {d.predecessor}</span><span className="mono">{d.cards.length} 条</span></div>
+      <div className="sb"><span className="cap">承接上一期 · {d.predecessor}</span><span className="mono">{d.withheld || d.cards.length} 条</span></div>
       <div className="sub">{d.note}{d.skipped ? `；另有 ${d.skipped} 张去标识检查未通过，不承接` : ""}</div>
       {d.cards.length > 0 && (
         <ul className="lst">
