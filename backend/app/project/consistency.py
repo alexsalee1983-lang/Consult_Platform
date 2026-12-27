@@ -173,7 +173,11 @@ def check(db: Session, project: Project, d: Deliverable) -> list[Issue]:
     terms = [r for r in rows if r.kind == "term" and r.category in ("部门", "系统")]
     out: list[Issue] = []
     seen: set[str] = set()
+    from . import multifile                    # #2273：多文件交付件的文件名来自产品配置，不是正文写法，不比对
+    files = sorted((r.title for r in multifile.rows(db, project, d.code) if r.title), key=len, reverse=True)
     for seq, text in _texts(db, project, d.code):
+        for t in files:
+            text = text.replace(t, "")
         for label, _cat, value in numbers_in(text):
             r = nums.get(label)
             key = f"num:{label}"
