@@ -97,6 +97,12 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
   const reasons = so?.gate ? [] : (so?.reasons || []);
   for (const r of reasons) {
     if (cards > 0 && /影响正文的待确认卡/.test(r)) continue;   // A54：已有“处理待确认卡”一行
+    // issue 2301（#2263-6）：只读交付件（D3）评审有“重要”项，人改不了正文也不能带着签，只能由项目经理重新生成
+    if (/须重新生成/.test(r)) {
+      out.push({ key: `gate-${r}`, act: isManager ? "regenerate" : undefined, wait: !isManager, text: r,
+        hint: isManager ? "按现有调研资料重新生成，生成后自动重新评审；“重要”清零才能签" : "等项目经理重新生成" });
+      continue;
+    }
     const act = /阻断问题未处理/.test(r) ? "blocking" : /还没有完成的质量评审|重新评审/.test(r) ? "review" : undefined;
     out.push({ key: `gate-${r}`, act, text: r, hint: act === "blocking" ? "逐条改正，或由项目经理写理由驳回" : "" });
   }

@@ -5,6 +5,7 @@ GET  /api/projects/{code}/chain                本项目交付链的步骤（驾
 GET  /api/projects/{code}/runs                 本项目的运行列表（新的在前）
 GET  /api/projects/{code}/runs/{rid}           某次运行：状态、每步记录、发过的确认卡、差距分析产出
 POST /api/projects/{code}/runs/{rid}/cancel    取消未结束的运行
+POST /api/projects/{code}/runs/facts           项目经理重新生成只读的 D3（issue 2301：评审有“重要”项须重新生成再签）
 
 严格保护 422；已有未结束的运行 409；Agent 未就绪 409。规则见 app/project/runs.py。
 四期 A29（《平台规划刷新设计》2.2）：发起（重跑）、取消（暂停）只给项目经理，项目成员只读（403）；
@@ -97,6 +98,21 @@ def start(code: str, db: Session = Depends(get_db), user: User = Depends(current
         run = svc.start(db, user, project)
     except svc.RunError as e:
         raise HTTPException(e.status, str(e)) from e
+    return _out(db, project, run)
+
+
+REGEN = "d3-regenerate"
+
+
+@router.post("/{code}/runs/facts", response_model=RunOut, status_code=202)
+def regenerate_facts(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """issue 2301（#2263-6）：项目经理重新生成只读的 D3（评审有“重要”项不能带着签，只能重新生成后重新评审）。"""
+    project = project_for_member(db, code, user)
+    _require_manager(db, project, user)
+    run = svc.start_facts(db, user, project, trigger=REGEN, regenerate=True)
+    if run is None:
+        reason = svc.facts_skip(db, project, regenerate=True)
+        raise HTTPException(409, svc.FACTS_SKIP_TEXT.get(reason, reason) or "现在不能重新生成")
     return _out(db, project, run)
 
 
