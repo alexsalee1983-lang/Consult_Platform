@@ -529,6 +529,10 @@ def kb_disposition(args: argparse.Namespace) -> int:
         assert isinstance(mr, dict)
         print(f"人工卡按原因（须人担责 {got.get('human_required', 0)}）："
               + "、".join(f"{disposition.MANUAL_REASONS[k]} {n}" for k, n in mr.items() if n))
+        cb = got.get("fill_code_by") or {}
+        assert isinstance(cb, dict)
+        print(f"文号永久卡点重采 / 驳回 {sum(cb.values())}（#2270）："
+              + ("、".join(f"{disposition.source_fill.CODE_CHECKS.get(k, k)} {n}" for k, n in sorted(cb.items())) or "无"))
     return 1 if got["none"] else 0
 
 

@@ -27,7 +27,7 @@ def _sf(**sf) -> dict:
     (_v(), [_sf(stuck=[], filled=["code"])], [source_fill.REVIEWER], dp.AUTO),  # 核验已全过 → 自动发布
     (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], dp.MANUAL),        # 原件找不到、无白名单原网址 → 人工卡
     (_v(), [_sf(stuck=["code"], code_check={}, code_rule=source_fill.CODE_RULE, done=["查了正文开头"])],
-     [source_fill.REVIEWER], dp.MANUAL),                                          # 现行口径文号仍卡 → 人工卡
+     [source_fill.REVIEWER], dp.REJECT),                                          # #2270 现行口径文号仍卡、无原网址 → 驳回
     (_v(), [_sf(stuck=["code"])], [source_fill.REVIEWER], dp.AGENT),           # 旧口径文号卡点 → 按 B87 重排
     (_v(), [_sf(stuck=["confidential"])], [source_fill.REVIEWER], dp.AGENT),   # 现行 guard 未命中 → 放回补全
     (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=1)], [source_fill.REVIEWER], dp.AGENT),
@@ -327,6 +327,59 @@ def test_summary_and_audit_report_manual_by_reason(monkeypatch):
                     if f'"version_id": {vid}' in (j.payload or "")]) == 1
 
 
+# ---- #2270 N3：文号永久卡点规则化 ----
+
+_URL_DETAIL = "虚拟来源 https://www.tc260.org.cn/front/x.pdf"
+
+
+def _code_sf(cc: str = "empty", **kw) -> dict:
+    return _sf(stuck=["code"], code_check=cc, code_rule=source_fill.CODE_RULE, done=["已读原件正文"], **kw)
+
+
+@pytest.fixture
+def _wl(monkeypatch):
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: ("https://www.tc260.org.cn/",))
+
+
+def test_code_stuck_with_url_goes_refetch_not_manual(_wl):
+    d = dp.classify(_v(source_detail=_URL_DETAIL), [_code_sf("not_in_text")], [source_fill.REVIEWER])
+    assert d.kind == dp.REFETCH and d.reason == dp.CODE and d.sub == "code:not_in_text"
+    assert source_fill.CODE_CHECKS["not_in_text"] in d.why
+
+
+def test_code_stuck_without_url_rejected():
+    d = dp.classify(_v(), [_code_sf("shape")], [source_fill.REVIEWER])
+    assert d.kind == dp.REJECT and d.reason == dp.CODE
+
+
+def test_code_stuck_refetched_then_rejected_after_window(_wl):
+    from datetime import timedelta
+
+    from app.core.db import utcnow
+
+    now = utcnow()
+    v, rows = _v(source_detail=_URL_DETAIL), [_code_sf()]
+    st = {"kind": dp.REFETCH, "since": (now - timedelta(days=1)).isoformat(),
+          "refetch_at": (now - timedelta(days=1)).isoformat()}
+    assert dp.classify(v, rows, [source_fill.REVIEWER], st, now).kind == dp.REFETCH
+    st["refetch_at"] = (now - timedelta(days=dp.REFETCH_DAYS + 1)).isoformat()
+    d = dp.classify(v, rows, [source_fill.REVIEWER], st, now)
+    assert d.kind == dp.REJECT and d.reason == dp.CODE
+
+
+def test_code_stuck_with_boundary_stays_manual_and_old_rule_reruns():
+    d = dp.classify(_v(), [_sf(stuck=["code", "boundary"], code_check="empty", code_rule=source_fill.CODE_RULE)],
+                    [source_fill.REVIEWER])
+    assert d.kind == dp.MANUAL and d.reason == "fill_stuck"
+    assert dp.classify(_v(), [_sf(stuck=["code"], code_check="empty")], [source_fill.REVIEWER]).kind == dp.AGENT
+
+
+def test_summary_reports_code_distribution_and_no_code_in_manual():
+    got = [dp.classify(_v(), [_code_sf(cc)], [source_fill.REVIEWER]) for cc in ("empty", "empty", "shape")]
+    r = dp._reasons(got)
+    assert r["fill_code_by"] == {"empty": 2, "shape": 1}
+    assert not any("code" in k for k in r["fill_stuck_by"])
+    assert r["manual_by_reason"]["fill_stuck"] == 0
 # ---- #2269 N2：人工卡按原因设时限、到期有出口；停滞触发处理并接群告警 ----
 
 def _man(days: float, **kw) -> dict:
@@ -352,9 +405,9 @@ def test_data_missing_manual_card_rejected_after_deadline():
 
 
 def test_code_stuck_and_human_cards_escalate_not_rejected():
-    rows = [_sf(stuck=["code"], code_check={}, code_rule=source_fill.CODE_RULE)]
+    rows = [_sf(stuck=["code", "boundary"], code_check={}, code_rule=source_fill.CODE_RULE)]
     d = dp.classify(_v(), rows, [source_fill.REVIEWER], _man(30))
-    assert d.kind == dp.MANUAL and d.overdue                                        # 文号卡点等 N3 规则化
+    assert d.kind == dp.MANUAL and d.overdue                                # 文号+资质用语卡点（N3 后仍留人工）
     d = dp.classify(_v(candidate_result="returned"), [], [], _man(30))
     assert d.kind == dp.MANUAL and d.reason == "human" and d.overdue
 

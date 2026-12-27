@@ -172,12 +172,16 @@ def test_codeless_guide_published_as_reference(tmp_path, _env):
     with SessionLocal() as db:
         r = db.scalar(select(KbReview).where(KbReview.version_id == vs[0].id, KbReview.review_role == source_fill.ROLE))
         assert r.findings["source_fill"]["code_check"] == "codeless"
+        assert r.findings["source_fill"]["has_code"] is False        # #2270：记 Agent 答的真假，取分布用
 
 
 def test_codeless_without_explicit_answer_goes_manual(tmp_path, _env):
     title = f"示范数据安全指南{uuid.uuid4().hex[:6]}"
     vs = _run(tmp_path, title, {k: v for k, v in REPLY.items() if k != "has_code"})
     assert vs and {(v.status, v.ref_status) for v in vs} == {("in_review", "current")}
+    with SessionLocal() as db:
+        r = db.scalar(select(KbReview).where(KbReview.version_id == vs[0].id, KbReview.review_role == source_fill.ROLE))
+        assert "has_code" not in r.findings["source_fill"]
 
 
 def test_retry_code_reruns_new_style_code_flag_once(tmp_path, _env):

@@ -385,6 +385,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     carried: dict = {}                                 # 核验全过时沿用的上次补全字段：照记进 findings，prior 才接得上
     model = ""
     checked = ""
+    has_code: bool | None = None
     guard_hits: dict[str, int] = {}
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
@@ -419,6 +420,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                 checked = ("law_version" if "version" in filled else "codeless" if "code_exempt" in filled
                            else "program" if "code" in filled and not acode.strip()
                            else code_check(acode, text))
+                if isinstance(reply.get("has_code"), bool):
+                    has_code = reply["has_code"]
             from ..project.quality import qualification_hits
 
             if any(qualification_hits(v.body) for _, v in targets):
@@ -438,6 +441,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         done.append("补全并在原文定位：" + "、".join(filled))
     findings = {"source_fill": {"filled": filled or carried, "stuck": stuck, "done": done, "rules": failed,
                                 "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
+    if has_code is not None:                           # #2270：Agent 答原文有没有文号，只记真假，取分布用
+        findings["source_fill"]["has_code"] = has_code
     if guard_hits:                                     # #2143：机密级卡点只记命中类别与次数，不记原文
         findings["source_fill"]["guard"] = guard_hits
     if stuck and temporary(findings):                  # #2117：临时卡点记第几次，重排满 FILL_RETRY 次后不再排
