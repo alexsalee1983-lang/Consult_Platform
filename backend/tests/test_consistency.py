@@ -4,7 +4,7 @@
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.models import AuditLog, Confirmation, Project, ProjectTerm
+from app.models import AuditLog, Confirmation, DeliverableFile, Project, ProjectTerm
 from app.project import consistency, deliverables, quality
 
 from .test_quality import team  # noqa: F401  项目成员、项目经理夹具
@@ -109,3 +109,24 @@ def test_d1_d2_not_checked_and_delete(team):  # noqa: F811
         assert consistency.delete_for_project(db, p.id) > 0
         db.commit()
         assert db.scalars(select(ProjectTerm).where(ProjectTerm.project_id == p.id)).all() == []
+
+
+def test_multifile_titles_not_compared(team):  # noqa: F811
+    """#2273：多文件交付件的章名是产品配置的文件名，不是正文写法，文件名里的称呼不与术语表比对。"""
+    code, member, _, _ = team
+    _write(member, code, "D1", [D1])
+    _write(member, code, "D3", [D3])
+    title = "信息科技处值班管理办法"
+    assert member.put(f"/api/projects/{code}/deliverables/D6/outline", json={"titles": [title]}).status_code == 200
+    r = member.put(f"/api/projects/{code}/deliverables/D6/sections/1", json={"body": "值班长每班核对执行情况 [O-01]。"})
+    assert r.status_code == 201, r.text
+    with SessionLocal() as db:
+        p = _project(db, code)
+        consistency.build(db, p)
+        d = deliverables.get_deliverable(db, p, "D6")
+        assert [i.subject for i in consistency.check(db, p, d)] == ["D6:term:信息科技处"]    # 普通章名照常比对
+        db.add(DeliverableFile(project_id=p.id, deliverable_code="D6", component_id="docs", file_key="F-01",
+                               title=title, action="新建", section_seq=1))
+        db.flush()
+        assert consistency.check(db, p, d) == []
+        db.rollback()
