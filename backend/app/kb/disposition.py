@@ -29,6 +29,9 @@ summary 的 fill_code_by 按 code_check 类别报这批的分布（只记类别�
   escalate → 须人担责的不由程序判，标“超时”计数进审计并由看门狗发统筹群点名（文号与资质用语同时卡的仍留人工，也走这条）。
 停滞看门狗（stall）报 ERROR 时触发处理：自动发布 / Agent 补全停滞即补排积压回扫并重排未在跑的知识审核 Agent；
 部署机每小时 scripts/kb_disposition_check.sh 读最近一轮审计（kb-disposition-check），停滞、超时或 3 小时没跑一轮即发群。
+#2299 N11（#2263-4，负责人 12-27“按建议”）：派包为 0（没有已下发、采集中或待核对的下发包）的期间，重采 REFETCH_DAYS
+驳回暂停计时：去向状态记 refetch_tick（上一轮记点）与 refetch_paused（累计暂停天数），每轮派包为 0 即把记点以来的时长
+记为暂停；存量重采状态没有记点的，派包为 0 时整段不计。
 """
 
 from __future__ import annotations
@@ -46,7 +49,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
 from ..core.db import aware, utcnow
-from ..models import AuditLog, Job, KbItem, KbReview, KbVersion
+from ..models import AuditLog, Job, KbDispatchPack, KbItem, KbReview, KbVersion
 from ..services import guard, jobs
 from . import acquisition, agent_review, autopublish, gap_pool, source_fill, sources
 
@@ -116,14 +119,28 @@ def _age(st: dict, key: str, now: datetime) -> float:
         return 0.0
 
 
+def dispatch_idle(db: Session) -> bool:
+    """#2299：派包为 0——没有已下发、采集中或已回传待核对的下发包（重采计时暂停）。"""
+    return db.scalar(select(KbDispatchPack.id).where(KbDispatchPack.status.in_(gap_pool.PACK_OPEN)).limit(1)) is None
+
+
+def _refetch_paused(st: dict, now: datetime, idle: bool) -> float:
+    """#2299：重采计时累计暂停天数（含本轮派包为 0 时上次记点以来的时长；没有记点的存量状态整段计）。"""
+    p = float(st.get("refetch_paused") or 0)
+    if idle:
+        p += _age(st, "refetch_tick" if st.get("refetch_tick") else "refetch_at", now)
+    return p
+
+
 def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict | None = None,
              now: datetime | None = None, agent_rows: list[dict | None] | None = None,
-             paused: str = "") -> Disposition:
+             paused: str = "", dispatch_idle: bool = False) -> Disposition:
     """一个在审版本的去向。fill_rows：该版本 agent_fill 记录的 findings（按 id 升序）；reviewers：全部审核人；
     st：上一轮去向状态（kind、since、refetch_at、agent_retry），用于停滞升级、重采二次失败与 Agent 重排次数；
-    agent_rows：知识审核 Agent 记录的 findings（按 id 升序）；paused：当前 Agent 自动发布暂停原因（空串为没暂停）。"""
+    agent_rows：知识审核 Agent 记录的 findings（按 id 升序）；paused：当前 Agent 自动发布暂停原因（空串为没暂停）；
+    dispatch_idle：本轮派包为 0（#2299，重采计时暂停）。"""
     st, now = st or {}, now or utcnow()
-    d = _classify(v, fill_rows, reviewers, st, now, agent_rows or [], paused)
+    d = _classify(v, fill_rows, reviewers, st, now, agent_rows or [], paused, dispatch_idle)
     return _deadline(d, st, now) if d.kind == MANUAL else d
 
 
@@ -143,12 +160,13 @@ def _deadline(d: Disposition, st: dict, now: datetime) -> Disposition:
 
 
 def _classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict, now: datetime,
-              agent_rows: list[dict | None], paused: str) -> Disposition:
+              agent_rows: list[dict | None], paused: str, idle: bool = False) -> Disposition:
     d = _base(v, fill_rows, reviewers, st, agent_rows, paused)
     if d.kind in (REJECT, MANUAL):
         return d
-    if st.get("refetch_at") and d.kind in (AGENT, REFETCH) and _age(st, "refetch_at", now) > REFETCH_DAYS:
-        return Disposition(REJECT, f"已发采集机重采 {REFETCH_DAYS} 天仍找不到原件，驳回下线（拍板 3）",
+    if (st.get("refetch_at") and d.kind in (AGENT, REFETCH)
+            and _age(st, "refetch_at", now) - _refetch_paused(st, now, idle) > REFETCH_DAYS):
+        return Disposition(REJECT, f"已发采集机重采 {REFETCH_DAYS} 天（派包为 0 期间不计）仍找不到原件，驳回下线（拍板 3）",
                            *((CODE, d.sub) if d.reason == CODE else ()))
     if d.kind == REFETCH:
         if st.get("refetch_at"):
@@ -257,11 +275,12 @@ def disposition_all(db: Session, now: datetime | None = None) -> dict[int, Dispo
     out: dict[int, Disposition] = {}
     now = now or utcnow()
     paused = autopublish.suspended(db, agent_review.KIND)
+    idle = dispatch_idle(db)
     with sources.official_whitelist(_whitelist(db)):
         for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
                             .where(KbVersion.status == "in_review").order_by(KbVersion.id)):
             out[v.id] = classify(v, fills.get(v.id, []), who.get(v.id, []), states.get(v.id), now,
-                                 agents.get(v.id, []), paused)
+                                 agents.get(v.id, []), paused, idle)
     return out
 
 
@@ -366,6 +385,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     counts = {k: 0 for k in KINDS}
     need_backfill = need_recheck = False
     busy = _pending_agent_reviews(db)
+    idle = dispatch_idle(db)
     signals: list[acquisition.Signal] = []
     for vid, d in got.items():
         counts[d.kind] += 1
@@ -396,6 +416,9 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
             new["agent_retry"], new["retry_at"] = int(old.get("agent_retry") or 0) + (not d.free), now.isoformat()
             if not changed:
                 acted[AGENT] += 1
+        if new.get("refetch_at") and d.kind != REJECT:     # #2299：派包为 0 的时长记为暂停，记点推到本轮
+            new["refetch_paused"] = round(_refetch_paused(old, now, idle), 4) if old.get("refetch_at") else 0.0
+            new["refetch_tick"] = now.isoformat()
         if d.reason == "deadline_retry":
             new["deadline_retry"] = 1                     # 到期只重排一次，再到期即驳回
         if r is None:
