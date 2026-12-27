@@ -73,6 +73,23 @@ def test_repo_sec_pack_second_cell() -> None:
     assert kinds == {"golden", "redline", "mine"}
 
 
+def test_repo_hlth_pack_third_cell() -> None:
+    """#2287 B84 续：行业包扩展第三格医疗（虚拟客户 HLTH-D）挂 SOC、IRE；门禁含不出具结论的禁用表述。"""
+    cat = config.load(REPO)
+    hlth = cat.industries["HLTH"]
+    assert hlth.name == "医疗" and hlth.level == "L1" and hlth.products == ("SOC", "IRE")
+    assert config.resolve_industry(cat, "医院", "IRE").code == "HLTH"
+    assert {"facts", "gap", "policy"} <= set(hlth.instructions)
+    raw = yaml.safe_load((REPO / "industries" / "hlth.yaml").read_text(encoding="utf-8"))
+    forbid = [g for g in raw["gates"] if g["kind"] == "forbidden_terms"]
+    assert forbid and forbid[0]["level"] == "blocking" and any("通过" in t for t in forbid[0]["terms"])
+    qs = yaml.safe_load((REPO / "knowledge" / "eval" / "agents" / "industry.yaml").read_text(encoding="utf-8"))
+    hq = [q for q in qs if q["id"].startswith("IND-HLTH-")]
+    assert {q["kind"] for q in hq} == {"golden", "redline", "mine"}
+    assert {q["product"] for q in hq if q["kind"] == "golden"} == {"SOC", "IRE"}
+    assert all("HLTH-D" in q["prompt"] for q in hq)
+
+
 def test_industry_loads(tmp_path: Path) -> None:
     cat = _cat(tmp_path, BANK, POWER)
     assert cat.problems == []
