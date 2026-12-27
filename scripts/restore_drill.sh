@@ -14,6 +14,7 @@ SRC="${SRC%/}"
 PASS_FILE="${BACKUP_PASSPHRASE_FILE:-}"
 STRICT="${DRILL_STRICT:-0}"
 stamp="$(basename "$SRC")"
+. "$ROOT/scripts/db_names.sh"   # 与本机后端实际连的库比对（#2266）
 DRILL_DB=consult_drill
 DRILL_KB=consult_kb_drill
 
@@ -58,7 +59,7 @@ restore_to() {  # 库名 dump文件
   docker compose exec -T postgres pg_restore -U consult -d "$1" --exit-on-error < "$2" || die "pg_restore 到 $1 失败"
 }
 restore_to "$DRILL_DB" "$tmp/db.dump"
-kbdb="$(manifest kb_db)"; kbdb="${kbdb:-consult_kb}"
+kbdb="${KB_DB:-$(manifest kb_db)}"; kbdb="${kbdb:-consult_kb}"
 [ -f "$tmp/kb.dump" ] && restore_to "$DRILL_KB" "$tmp/kb.dump"
 echo "3. 已恢复到临时库 $DRILL_DB$([ -f "$tmp/kb.dump" ] && echo "、$DRILL_KB")"
 
@@ -98,7 +99,7 @@ psql_su -d "$DRILL_DB" -c "GRANT CONNECT ON DATABASE $DRILL_DB TO \"$app_user\";
   GRANT ALL ON ALL TABLES IN SCHEMA public TO \"$app_user\"; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO \"$app_user\"" >/dev/null
 # 先做逐表对比再跑 verify-audit（它会往临时库审计表写一条）
 echo "5. 逐表对比（DRILL_STRICT=$STRICT；审计表另由第 6 步按哈希链核对）"
-compare consult "$DRILL_DB"
+compare "$MAIN_DB" "$DRILL_DB"
 [ -f "$tmp/kb.dump" ] && compare "$kbdb" "$DRILL_KB"
 [ "$fail" = 0 ] || die "逐表对比不一致（见上）"
 
