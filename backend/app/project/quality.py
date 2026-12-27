@@ -247,8 +247,13 @@ def list_reviews(db: Session, d: Deliverable) -> list[QualityReview]:
                            .order_by(QualityReview.id.desc())))
 
 
+SAMPLE_ACTIONS = ("sample_pick", "sample_pass", "sample_issue")   # 与 expert_sample 同口径
+
+
 def list_signoffs(db: Session, d: Deliverable) -> list[SignOff]:
-    return list(db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id).order_by(SignOff.id)))
+    # 六期 #1308：签署后抽检记录（sample_*）不算签署历史，抽检状态另见 sample_pending
+    return list(db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id, SignOff.action.notin_(SAMPLE_ACTIONS))
+                           .order_by(SignOff.id)))
 
 
 def list_waivers(db: Session, r: QualityReview) -> list[ReviewWaiver]:

@@ -80,6 +80,7 @@ def test_sampled_pass(team, model, expert, always):  # noqa: F811
     name, ec = expert
     r = mgr_b.post(_url(code, "D4", "signoff/sign"), json={})
     assert r.status_code == 200 and r.json()["status"] == "signed" and r.json()["sample_pending"] is True
+    assert [x["action"] for x in r.json()["history"]] == ["submit", "sign"]  # 抽检不混进签署历史
     assert _audit(code, "deliverable.expert_sample.pick")
     cards = _tasks(name)
     assert [t.project_code for t in cards] == [code] and cards[0].link.endswith("/docs?d=D4")
