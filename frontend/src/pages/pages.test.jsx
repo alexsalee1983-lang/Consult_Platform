@@ -1151,7 +1151,7 @@ test("单 1232 新建项目一步完成（54-v4 M6.new）：不再出四步条�
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "创建并进入项目")).toBe(true);
 });
 
-test("#1299 立项可选上一期项目；承接块只列去标识通过的结论，不显示现场证据编号", async () => {
+test("单 1299 立项可选上一期项目；承接块只列去标识通过的结论，不显示现场证据编号", async () => {
   stub.projects = async () => [{ code: "BANK-A" }, { code: "GRID-B" }];
   const { default: NewProject } = await import("../components/NewProject.jsx");
   const c = await render(<NewProject onClose={() => {}} />);
