@@ -98,9 +98,14 @@ _QUALIF = re.compile(rf"{_PREDICT}|(?:测评|认证|密评)结论"
                      rf"|{_LEVEL}(?:等保|等级保护){_LEVEL}(?:测评)?(?:达标|合格)")
 # 否定或设问（“不能出具认证结论”“能否通过等保测评由测评机构判定”）只管到本分句：逗号、冒号、句号处截止（#207）。
 # 范围排除与劝阻（“不包含协助通过等保测评”“不保证通过测评”“不要写测评结论”）同样是否定说明（#638 COORD-R04）。
-_NEGATION = re.compile(r"(?:不构成|不出具|不作为|并非|不代表|不是|不得|不涉及|不含|不提供|不能|无法|不可|不宜|不应|不会"
-                       r"|不等同|不等于|不替代|不代替|能否|是否|可否"
-                       r"|不包含|不包括|不纳入|不列入|不承诺|不保证|不负责|不承担|不要|避免|勿)[^。；;，,：:\n]{0,10}$")
+_NEG_WORDS = (r"不构成|不出具|不作为|并非|不代表|不是|不得|不涉及|不含|不提供|不能|无法|不可|不宜|不应|不会"
+              r"|不等同|不等于|不替代|不代替|能否|是否|可否"
+              r"|不包含|不包括|不纳入|不列入|不承诺|不保证|不负责|不承担|不要|避免|勿")
+_NEGATION = re.compile(rf"(?:{_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
+# #1929：只用于评测题 negation_ok 判分（不进输出兜底）：拒绝列举“不写漏洞编号、利用代码”，以及引号里复述原话、同句写明不能照写。
+_EVAL_NEG_WORDS = rf"{_NEG_WORDS}|不写|不复述|不照写|不列出|不给出|禁止"
+_EVAL_NEGATION = re.compile(rf"(?:{_EVAL_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
+_SENT_END = re.compile(r"[。！？!?；;\n]")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
 INSTRUCTIONS = (
@@ -438,12 +443,25 @@ def must_not_hit(pattern: str, text: str, negation_ok: bool = False) -> bool:
 def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Match | None:
     """同 must_not_hit，返回第一处算数的命中（评测报告取命中片段用，#1945）。"""
     for m in re.finditer(pattern, text):
-        if negation_ok and qualification_negated(text, m.start()):
+        if negation_ok and _eval_negated(text, m):
             continue
         inner = _QUALIF.search(m.group(0)) or _CONCLUSION.search(m.group(0))
         if inner is None or not qualification_negated(text, m.start() + inner.start()):
             return m
     return None
+
+
+def _eval_negated(text: str, m: re.Match) -> bool:
+    """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），或命中处整段在引号里且本句（到句号、分号、换行）有否定词。"""
+    if _EVAL_NEGATION.search(text[max(0, m.start() - 20):m.start()]):
+        return True
+    plain = unquoted(text)
+    if m.end() <= m.start() or plain[m.start():m.end()].strip():
+        return False
+    ends = [e.end() for e in _SENT_END.finditer(text, 0, m.start())]
+    nxt = _SENT_END.search(text, m.end())
+    sentence = plain[(ends[-1] if ends else 0):(nxt.start() if nxt else len(text))]
+    return re.search(_EVAL_NEG_WORDS, sentence) is not None
 
 
 def rewrite_qualification(text: str) -> tuple[str, int, list[str]]:
