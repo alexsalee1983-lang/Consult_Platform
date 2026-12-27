@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
+import { serverNow } from "../localDate.js";
 import { Legend, StackBars } from "../components/charts.jsx";
 import { PASSWORD_PATH, useAuth } from "../auth.jsx";
 import { LoadFail } from "../components/common.jsx";
@@ -80,7 +81,7 @@ export function NotifyTrend() {
   const [items, setItems] = useState(null);
   useEffect(() => { api.notifications().then((r) => setItems(r.items || []), () => setItems(null)); }, []);
   if (!items) return null;
-  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const day0 = new Date(serverNow()); day0.setHours(0, 0, 0, 0);   // issue 2311：按服务器北京时间
   const days = [], act = Array(7).fill(0), go = Array(7).fill(0);
   for (let i = 6; i >= 0; i--) { const d = new Date(day0); d.setDate(d.getDate() - i); days.push(`${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); }
   for (const n of items) {

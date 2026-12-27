@@ -12,6 +12,7 @@ import NewProject from "../components/NewProject.jsx";
 import Deletions from "./Deletions.jsx";
 import Portfolio from "./Portfolio.jsx";
 import { weekday, weekMeetings } from "./portfolioView.js";
+import TimePoint from "../components/TimePoint.jsx";
 import { legacyProjectsTab } from "../onsiteLegacy.js";
 import { track } from "../speed.js";
 
@@ -129,6 +130,7 @@ function ProjectList({ tabs }) {
   return (
     <>
       <PageHeader cap={`我的项目 · ${projects.length} 个项目`} title="项目列表" desc="只列你参与的项目；点进去落到驾驶舱（会议时间线）">
+        <TimePoint />
         {projects.length > 0 && <SavedViews page="projects" keys={FILTER_KEYS} />}
         {lead
           ? <button className="u-btn pri" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
