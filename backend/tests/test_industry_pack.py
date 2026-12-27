@@ -42,6 +42,22 @@ def test_repo_industries_valid_and_pending() -> None:
         assert ind.basis, ind.code
 
 
+def test_repo_mfg_pack_and_eval_cover_every_cell() -> None:
+    """#1538 B84 行业包扩展第一格：制造（虚拟客户 MFG-C）挂 SOC、IRE；每个行业包 × 产品格在 industry 评测集都有黄金题，
+    每个行业包至少一道红线题（评测题随包补齐）。"""
+    cat = config.load(REPO)
+    mfg = cat.industries["MFG"]
+    assert mfg.name == "制造" and mfg.level == "L1" and mfg.products == ("SOC", "IRE")
+    assert config.resolve_industry(cat, "制造业", "IRE").code == "MFG"
+    assert {"facts", "gap"} <= set(mfg.instructions)                        # 整理事实、差距分析两步有行业说明
+    qs = yaml.safe_load((REPO / "knowledge" / "eval" / "agents" / "industry.yaml").read_text(encoding="utf-8"))
+    ids = {q["id"] for q in qs}
+    for ind in cat.industries.values():
+        assert f"IND-{ind.code}-R01" in ids, ind.code
+        for prod in ind.products:
+            assert f"IND-{ind.code}-{prod}-G01" in ids, (ind.code, prod)
+
+
 def test_industry_loads(tmp_path: Path) -> None:
     cat = _cat(tmp_path, BANK, POWER)
     assert cat.problems == []

@@ -505,6 +505,10 @@ def kb_disposition(args: argparse.Namespace) -> int:
         assert isinstance(by, dict)
         print(f"在审 {got['total']}：" + "、".join(f"{disposition.LABELS[k]} {by[k]}" for k in disposition.KINDS)
               + f"；无去向 {got['none']}")
+        mr = got.get("manual_by_reason") or {}
+        assert isinstance(mr, dict)
+        print(f"人工卡按原因（须人担责 {got.get('human_required', 0)}）："
+              + "、".join(f"{disposition.MANUAL_REASONS[k]} {n}" for k, n in mr.items() if n))
     return 1 if got["none"] else 0
 
 
