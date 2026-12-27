@@ -509,6 +509,15 @@ test("提交送签后提示等项目经理签署，并给下一份未起草的�
   expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/n4-plan?d=D5"], ["回驾驶舱", "/project/BANK-A"]]);
 });
 
+test("D3 核对并签署：门禁 0 问题才给合并签；有问题回到逐条核对（走提交签署），不留灰按钮死路（issue 1962 r15）", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const ready = nowTodos({ d, so: { status: "drafting", gate: true, reasons: [], merged: true, merged_ready: true }, isManager: true });
+  expect(ready.map((x) => x.act)).toContain("merged");
+  const notReady = nowTodos({ d, so: { status: "drafting", gate: true, reasons: [], merged: true, merged_ready: false }, isManager: true });
+  expect(notReady.map((x) => x.act)).not.toContain("merged");
+  expect(notReady.find((x) => x.act === "submit")).toMatchObject({ text: "提交项目经理签署", wait: false });
+});
+
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {
   const signed = [];
   stubDeliverable({ ...DELIV, code: "D3", title: "访谈纪要", status: "drafting" },

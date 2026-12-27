@@ -353,7 +353,8 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       });
       await act(`${name} 提交签署`, async () => {
         const s = await signoff(d);
-        if (s.status !== "drafting" || s.merged) return;   // 已提交 / 已签，或走核对并签署（D3）
+        // D3 门禁 0 问题走核对并签署；有问题（merged_ready=false，如平台规则“重要”项）回到逐条核对走提交签署（r15 缺口）
+        if (s.status !== "drafting" || (s.merged && s.merged_ready)) return;
         await click(btn("提交签署"), "提交签署");
         await noAlert("提交签署");
       });
@@ -390,7 +391,9 @@ test("SOC 虚拟项目全链：立项 → 工序页 → 导出 → 收尾四步 
       await act(`${name} 签署`, async () => {
         const s = await signoff(d);
         if (s.status === "signed") return;
-        await click(btn(s.merged ? "核对并签署" : "签署"), "签署");
+        const lr = s.latest_review;
+        const why = `状态 ${s.status}；门禁 ${s.gate ? "通过" : (s.reasons || []).join("；") || "不通过"}${lr ? `；评审 阻断 ${lr.blocking} 重要 ${lr.major} 已驳回 ${lr.waived}` : "；无评审"}${s.sign_block ? `；${s.sign_block}` : ""}${s.expert_block ? `；${s.expert_block}` : ""}`;
+        await click(btn(s.merged && s.merged_ready && s.status === "drafting" ? "核对并签署" : "签署"), `签署｜未满足：${why.slice(0, 200)}`);
         await okDialog();
         await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         await noAlert("签署");
