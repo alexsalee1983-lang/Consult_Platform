@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { Loading, ProjectLoading } from "./common.jsx";
-import { Drawer, StatusChip } from "./kit.jsx";
+import { Drawer, PageHeader, StatusChip } from "./kit.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, WbEntry } from "./SlidesPage.jsx";
@@ -212,6 +212,7 @@ export default function KickoffPack({ code }) {
 
   return (
     <section className="desk" aria-label="启动会材料">
+      <PageHeader title="材料" />
       {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
       {msg && <div className="note-amber" role="alert">{msg}</div>}
       <ReadyBar d={d} tabs={benchTabs("kick")} />{/* issue 2008：材料就绪条（60-v10 p59-kickoff-pack） */}
