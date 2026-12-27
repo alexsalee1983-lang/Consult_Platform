@@ -241,7 +241,7 @@ CHECK_LABEL = {"manifest": "缺回传清单", "path": "文件路径不合规", "
 
 def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: str = "cli") -> dict[str, Any]:
     """本周计划为 direct（白名单内外部变化）的未关闭缺口出下发包；白名单外的 build_dispatch 直接拒绝。"""
-    return dispatch_with_pack(db, rule, actor=actor)[0]
+    return dispatch_with_pack(db, rule, limit=dispatch_limit(db), actor=actor)[0]
 
 
 def dispatch_limit(db: Session) -> int:
