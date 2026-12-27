@@ -101,7 +101,8 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     out.push({ key: `gate-${r}`, act, text: r, hint: act === "blocking" ? "逐条改正，或由项目经理写理由驳回" : "" });
   }
   for (const n of so?.notes || []) out.push({ key: `note-${n}`, wait: true, text: n, hint: "提示卡只提醒，不拦提交签署" });
-  if (so?.merged && isManager) out.push({ key: "merged", act: "merged", text: "核对并签署", hint: so.merged_ready ? separationNote(so) : "门禁还有问题，先逐条核对" });
+  // 四期 A26：门禁 0 问题（merged_ready）才合并核对与签署；有问题（如平台规则“重要”项不能驳回）回到逐条核对，即走提交签署（issue 1962 r15：灰按钮死路）
+  if (so?.merged && so.merged_ready && isManager) out.push({ key: "merged", act: "merged", text: "核对并签署", hint: separationNote(so) });
   else out.push({ key: "submit", act: "submit", wait: !so?.gate, text: so?.gate ? "提交项目经理签署" : `提交签署（还差 ${reasons.length} 项）`,
     hint: separationNote(so) || "写签分离：另一位项目经理签" });
   return out;

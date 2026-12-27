@@ -14,8 +14,8 @@
 - 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
-- 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
-  排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
+- 每 SCAN_SECONDS 秒排候选影子期扫描任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①；#2248 起由每日改每小时）；
+- 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）；
   按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
   本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
@@ -328,6 +328,16 @@ def _kb_disposition() -> None:
         log.warning("知识在审去向执行出错：%s", type(e).__name__)
 
 
+def _candidate_scan() -> None:
+    """#2248：候选影子期扫描每小时排一次（原每日一次，晋级与补排抽检要等一整天）；已有没做完的不重复排，
+    同一时刻只跑一轮（candidate.scan_lock）。"""
+    try:
+        with SessionLocal() as db:
+            candidate.enqueue(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("候选扫描排队出错：%s", type(e).__name__)
+
+
 def _verify_audit() -> None:
     """每小时校验一次审计哈希链，结果进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）。
     六期 A152：结果也记一条 audit.verify（操作人 platform），审计页显示“最近自动校验”；
@@ -348,7 +358,7 @@ def _verify_audit() -> None:
 
 
 def _daily() -> None:
-    """O5：排一个自检任务（已有没做完的不重复排）；O7：停用长期未登录的账号；B24①：排候选晋级任务。"""
+    """O5：排一个自检任务（已有没做完的不重复排）；O7：停用长期未登录的账号（B24① 候选晋级 #2248 起改每小时 _candidate_scan）。"""
     from sqlalchemy import select
 
     from .models import Job
@@ -360,7 +370,6 @@ def _daily() -> None:
             if pending is None:
                 jobs.enqueue(db, "system.selfcheck", created_by="platform", max_attempts=1)
             made = ops.disable_inactive(db)
-            candidate.enqueue(db)          # 候选影子期晋级（三期 B24①），已有没做完的不重复排
             revision_monthly.enqueue_due(db)   # 六期 B51：本月还没汇总就排一次人改动回流月度汇总
         if made:
             log.info("停用长期未登录的账号 %d 个", len(made))
@@ -584,6 +593,7 @@ def main() -> None:
             _scan_reconfirm()
             _auto_flow()
             _kb_disposition()
+            _candidate_scan()
             _verify_audit()
         if time.monotonic() - last_release >= RELEASE_SECONDS:
             last_release = time.monotonic()
