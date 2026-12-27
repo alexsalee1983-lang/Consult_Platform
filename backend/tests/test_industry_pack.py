@@ -18,7 +18,7 @@ BANK = {
                "message": "缺行业依据来源"}],
 }
 POWER = {"code": "POWER", "name": "电力", "aliases": ["电力"], "status": "ready", "level": "L0",
-         "basis": ["电力监控系统安全防护规定"], "tier_hint": "涉及生产控制区时建议严格档"}
+         "basis": ["电力监控系统安全防护规定"], "tier_hint": "涉及生产控制区时建议严格保护"}
 
 
 def _write_ind(base: Path, *inds: dict) -> Path:

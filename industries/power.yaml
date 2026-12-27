@@ -57,7 +57,7 @@ threats:
 - 勒索软件波及管理信息区并造成业务中断
 - 内部人员违规操作
 - 专用设备固件与软件漏洞
-tier_hint: 涉及生产控制区的资料建议定为严格档
+tier_hint: 涉及生产控制区的资料建议定为严格保护
 gates:
 - id: power-zone-section
   kind: required_sections
