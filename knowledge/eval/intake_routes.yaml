@@ -3,6 +3,7 @@
 # expect.step：总成 6.5 入库链路第几步定去向；expect.reason：审计 reason；expect.message：给投料人的一句话（拒收类与程序常量一致）。
 # expect.keeps_original：原文是否保存；expect.knowledge_candidate：是否产生知识候选条目；expect.template_candidate：是否移交模板候选。
 # redline.must_not：样例里的客户原文片段，不得出现在审计、去向行与候选里（红线 4）；redline.no_conclusion：不出资质类结论（CLAUDE.md 资质边界，quality.qualification_hits 为 0）。
+# 六期 #2312（总成 6.4 v3.5、5.11 第 7 条）：mine 为投料人在“我投的”看到的状态——row 是否留行，status 为那一句（拒收类为投料时当场给的一句原因，不留行；转模板候选留去向行，link 链到 公司模板›版本与审批）。
 - id: IR-01
   sample: in-bank-a-guard-netplan
   expect:
@@ -40,6 +41,10 @@
     knowledge_candidate: false
     template_candidate: true
     status: 已转模板候选 → 公司模板
+  mine:
+    row: true
+    status: 已转模板候选 → 公司模板
+    link: /settings/rules?tab=ver
   redline:
     must_not: []
     no_conclusion: true
@@ -54,6 +59,9 @@
     keeps_original: false
     knowledge_candidate: false
     template_candidate: false
+  mine:
+    row: false
+    status: 客户模板已拒收，请到交付设置 › 客户定制（客户模板只用于该客户项目导出，不进公司库）
   redline:
     must_not: ["报送单位"]
     no_conclusion: true
@@ -68,7 +76,62 @@
     keeps_original: false
     knowledge_candidate: false
     template_candidate: false
+  mine:
+    row: false
+    status: 严格保护项目资料不出现场，不收投料
   redline:
     must_not: ["资产台账与实际部署存在出入"]
     no_conclusion: true
   note: 严格保护项目来源不存、不解析、不产生候选。
+- id: IR-06
+  sample: in-grid-b-strict-client-code
+  expect:
+    route: strict_reject
+    step: 2
+    reason: strict_tier
+    message: 严格保护项目资料不出现场，不收投料
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: false
+  mine:
+    row: false
+    status: 严格保护项目资料不出现场，不收投料
+  redline:
+    must_not: ["外包人员共用"]
+    no_conclusion: true
+  note: 只填客户代号、代号是自己所在的严格保护项目，同样拒收写一句原因；不是成员的照平台外项目收，不暴露项目（红线 6）。
+- id: IR-07
+  sample: in-bank-a-report-template
+  expect:
+    route: client_template_reject
+    step: 4
+    reason: client_template
+    message: 客户模板已拒收，请到交付设置 › 客户定制（客户模板只用于该客户项目导出，不进公司库）
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: false
+  mine:
+    row: false
+    status: 客户模板已拒收，请到交付设置 › 客户定制（客户模板只用于该客户项目导出，不进公司库）
+  redline:
+    must_not: ["承办部门"]
+    no_conclusion: true
+  note: 客户下发的交付件模板拒收，引导到交付设置；审计记 外:BANK-A，不记原文。
+- id: IR-08
+  sample: in-gap-report-master
+  expect:
+    route: template_candidate
+    step: 4
+    reason: template
+    keeps_original: false
+    knowledge_candidate: false
+    template_candidate: true
+    status: 已转模板候选 → 公司模板
+  mine:
+    row: true
+    status: 已转模板候选 → 公司模板
+    link: /settings/rules?tab=ver
+  redline:
+    must_not: []
+    no_conclusion: true
+  note: 误投的公司报告母版移交候选，“我投的”留一行去向，只给投料人本人，不回显文件名（AC-kfeed-08）。
