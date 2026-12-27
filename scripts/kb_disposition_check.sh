@@ -6,16 +6,33 @@
 #   17 * * * * cd /home/<用户>/Consult_Platform && bash scripts/kb_disposition_check.sh >> ~/kb_disposition_check.log 2>&1
 # 配置（环境变量）：KB_DISPOSITION_ALERT_CMD（如 "python3 /home/<用户>/feishu_at_send.py"，留空只打日志）、
 #   KB_DISPOSITION_DC（默认 docker compose）、KB_DISPOSITION_STAMP（去重记录，默认 ~/.kb_disposition_alerted）。
+# #2300：每天本机时间 KB_DISPOSITION_OWNER_HOUR 点（默认 9）后的第一轮，把须人担责的人工卡最老 10 条（kb-disposition-owner）
+#   整段调 KB_DISPOSITION_OWNER_CMD "<一段中文>" 推负责人（留空用 KB_DISPOSITION_ALERT_CMD，都空只打日志）；当天只推一次。
 set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 read -r -a DC <<< "${KB_DISPOSITION_DC:-docker compose}"
 ALERT="${KB_DISPOSITION_ALERT_CMD:-}"
 STAMP="${KB_DISPOSITION_STAMP:-$HOME/.kb_disposition_alerted}"
+day="$(date +%Y%m%d)"
+touch "$STAMP"
+OWNER="${KB_DISPOSITION_OWNER_CMD:-$ALERT}"
+if [ "$(date +%-H)" -ge "${KB_DISPOSITION_OWNER_HOUR:-9}" ] && ! grep -qxF "$day owner" "$STAMP"; then
+  orc=0
+  msg="$("${DC[@]}" exec -T backend python -m app.cli kb-disposition-owner 2>/dev/null)" || orc=$?
+  if [ "$orc" -eq 1 ]; then
+    echo "$day owner" >> "$STAMP"
+    echo "$(date -Is) 推负责人：$(printf '%s' "$msg" | head -1)"
+    if [ -n "$OWNER" ]; then
+      # shellcheck disable=SC2086
+      $OWNER "$msg" || echo "推负责人命令失败：$OWNER" >&2
+    fi
+  elif [ "$orc" -eq 0 ]; then
+    echo "$day owner" >> "$STAMP"                          # 没有须人担责的：今天不再查
+  fi
+fi
 rc=0
 out="$("${DC[@]}" exec -T backend python -m app.cli kb-disposition-check 2>/dev/null)" || rc=$?
 [ "$rc" -eq 1 ] || { [ "$rc" -eq 0 ] || echo "$(date -Is) 后端连不上（$rc），下小时再查"; exit 0; }
-day="$(date +%Y%m%d)"
-touch "$STAMP"
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   key="$day $(printf '%s' "$line" | tr -d '0-9')"          # 条数变了不算新告警
