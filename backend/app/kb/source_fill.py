@@ -52,7 +52,12 @@ STUCK = {"agent": "Agent 不可用或拿不准", "no_file": "原件在 worker �
          "no_target": "切出的条目对不上在审版本", "code": "文号或标准号原文里找不到", "timely": "施行日期或现行状态核不过",
          "ocr_confidence": "文字识别件 Agent 也读不清", "confidential": "原件含机密级内容，未发送给模型",
          "boundary": "条款含测评 / 认证结论用语", "verify": "补全后程序复核仍未通过", "changed": "原件与待审版本不一致",
-         "paused": "Agent 已补全，因自动发布暂停转人工"}
+         "paused": "Agent 已补全，因自动发布暂停转人工",
+         # #2268 N1：积压回扫不交 Agent 的原因（跳过记录 skip=True，定去向按它分到重采或人工）
+         "no_manifest": "清单里找不到这份原件（按名称、原网址）", "missing": "原件文件不存在", "parse": "原件解析失败",
+         "sha256": "原件 sha256 与清单不一致或清单没写", "official_source": "原网址不在官方白名单",
+         "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
+         "error": "回扫解析或核对出错"}
 # #2117 B86：临时卡点（自动发布暂停、模型不可用类）恢复后允许回扫重排，每条最多再排 FILL_RETRY 次；
 # 其余卡点（文号、机密级、资质用语、复核、原件变了、对不上、Agent 拿不准）是永久卡点，转人工不再重排
 FILL_RETRY = 3
@@ -519,6 +524,9 @@ class Backfill:
     reasons: dict[str, int] = dataclasses.field(default_factory=dict)   # 不交 Agent 的份数，按原因
     left: dict[str, int] = dataclasses.field(default_factory=dict)      # 库内回扫（#2059）：不交 Agent 的在审条数，按原因
     cursor: str = ""                               # #2106 库内分段回扫：还有下一段时是本段最后一份的名称
+    marks: dict[int, str] = dataclasses.field(default_factory=dict)     # #2268 库内回扫：不交 Agent 的版本 → 原因
+    touched: set[int] = dataclasses.field(default_factory=set)          # _judge 切出的条款对上的在审版本
+    todo: dict[str, list[int]] = dataclasses.field(default_factory=dict)   # 进 queue 的原件名称 → 待补全版本
 
     def skip(self, key: str, n: int = 1) -> None:
         self.reasons[key] = self.reasons.get(key, 0) + n
@@ -530,6 +538,9 @@ class Backfill:
             self.skip(k, n)
         for k, n in other.left.items():
             self.left[k] = self.left.get(k, 0) + n
+        self.marks.update(other.marks)
+        self.touched |= other.touched
+        self.todo.update(other.todo)
 
 
 def _reason(d: sources.Doc, failed: list[str]) -> str:
@@ -568,10 +579,15 @@ def _requeued(findings: dict | None) -> bool:
     return bool(((findings or {}).get("source_fill") or {}).get("requeue"))
 
 
+def skipped(findings: dict | None) -> bool:
+    """#2268：积压回扫写的跳过记录（没交 Agent，只记原因）；不算已处理，回扫照扫，补全时覆盖。"""
+    return bool(((findings or {}).get("source_fill") or {}).get("skip"))
+
+
 def done_rows(rows: list[dict | None], retry_code: bool) -> bool:
     """#2117：一个版本的 agent_fill 记录算不算“已处理”：通过或永久卡点，或临时卡点已重排满 FILL_RETRY 次。
-    #2152：重检放回的不算已处理，回扫会重排。"""
-    return any(False if _requeued(f) else _attempt(f) > FILL_RETRY if temporary(f)
+    #2152：重检放回的不算已处理，回扫会重排。#2268：跳过记录不算已处理。"""
+    return any(False if _requeued(f) or skipped(f) else _attempt(f) > FILL_RETRY if temporary(f)
                else not (retry_code and _stale_code(f)) for f in rows)
 
 
@@ -630,6 +646,7 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
                                                 .order_by(KbVersion.version.desc()).limit(1))
         if v is None or v.status != "in_review":
             continue
+        out.touched.add(v.id)
         has = _has_fill(db, v.id, retry_code)
         filled, pending = filled + has, pending + (not has)
         if not has:
@@ -645,6 +662,7 @@ def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool
     if pending and (not failed or (fillable(d, failed)
                                    and not (d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256))):
         out.queue.append((d, f, failed, pending))
+        out.todo[d.title] = [v.id for v in todo]
     else:
         out.skip(_reason(d, failed))
 
@@ -773,16 +791,29 @@ def src_backlog_db(db: Session, root: Path, retry_code: bool = False, after: str
         if not cands:
             out.skip("no_manifest")
             out.left["no_manifest"] = out.left.get("no_manifest", 0) + len(vs)
+            out.marks.update((v.id, "no_manifest") for v in vs)
             continue
         d, f = _pick(cands)
         if d.title[:200] != title:                 # 按原网址找到、清单名称改过：按库里的名称切，key 才对得上
             d = dataclasses.replace(d, title=title)
         before = dict(out.reasons)
         _judge_safe(db, out, d, f, retry_code)
+        why = ""
         for k, n in out.reasons.items():
             if n != before.get(k, 0):
                 out.left[k] = out.left.get(k, 0) + len(vs)
+                why = k
+        _mark(out, vs, why)
     return out
+
+
+def _mark(out: Backfill, vs: list[KbVersion], why: str) -> None:
+    """#2268 N1：一份原件不交 Agent 时，它名下每个在审版本记下原因（原件类问题整份记；切出的条款对不上的记 no_target）。
+    已有补全记录、留给人工（passed）的不记；进 queue 的由补全任务写记录。"""
+    if why in STUCK:
+        out.marks.update((v.id, why) for v in vs)
+        return
+    out.marks.update((v.id, "no_target") for v in vs if v.id not in out.touched)
 
 
 def ingest_backlog(db: Session, root: Path, retry_code: bool = False) -> Backfill:
@@ -907,12 +938,18 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
             r.skip("queued", len(r.queue) - len(keep))
         r.queue = keep
         stalled = _stalled_titles(db, [q[0].title for q in r.queue])
+        for q in r.queue:
+            if q[0].title in stalled:
+                r.marks.update((i, "no_file") for i in r.todo.get(q[0].title, []))
         keep = [q for q in r.queue if q[0].title not in stalled]
         if len(keep) < len(r.queue):
             r.skip("stalled", len(r.queue) - len(keep))
         r.queue = keep
     if r.queue:                                    # #2106：原件在本进程（worker）里不存在的不排，计“原件文件不存在”
         keep = [q for q in r.queue if Path(q[1]).is_file()]
+        for q in r.queue:
+            if not Path(q[1]).is_file():
+                r.marks.update((i, "missing") for i in r.todo.get(q[0].title, []))
         if len(keep) < len(r.queue):
             r.skip("missing", len(r.queue) - len(keep))
             log.warning("SRC 积压回扫：%d 份原件在 worker 里不存在，未排补全", len(r.queue) - len(keep))
@@ -922,6 +959,7 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
     if not dry_run:
         for d, f, failed, _ in r.queue:
             enqueue(db, operator, d, f, failed, retry_code=retry_code)
+        write_skips(db, r.marks)
         if r.reasons.get("error"):
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
             audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["error"], scope=scope)
@@ -929,6 +967,31 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
                      versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope,
                      passed=sum(1 for q in r.queue if not q[2]))
     return r
+
+
+def write_skips(db: Session, marks: dict[int, str]) -> int:
+    """#2268 N1：回扫不交 Agent 的版本逐条写跳过记录（decision=flag，findings.source_fill 记 stuck=[原因]、skip=True），
+    定去向按卡点分到重采（原件类）或人工，不再一律算“Agent 补全”。已有非跳过补全记录的不覆盖（补全结论优先）；
+    已排进补全队列（排过还没跑完）的不写，由补全任务写。只记原因键，不记原文。返回写了几条。"""
+    if not marks:
+        return 0
+    ids = list(marks)
+    old: dict[int, list[dict | None]] = defaultdict(list)
+    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings)
+                             .where(KbReview.review_role == ROLE, KbReview.version_id.in_(ids))):
+        old[vid].append(f)
+    busy = pending_titles(db)
+    refs = dict(db.execute(select(KbVersion.id, KbVersion.ref_document).where(KbVersion.id.in_(ids))).all())
+    n = 0
+    for vid, why in marks.items():
+        if any(not skipped(f) for f in old.get(vid, [])) or (refs.get(vid) or "") in busy:
+            continue
+        label = STUCK.get(why, why)
+        _write(db, vid, "flag", f"积压回扫未交 Agent：{label}",
+               {"source_fill": {"stuck": [why], "skip": True, "done": [f"积压回扫未交 Agent：{label}"],
+                                "at": utcnow().isoformat(timespec="seconds")}})
+        n += 1
+    return n
 
 
 def backfill_payload(mode: str, operator: str, *, path: str = "", src_dir: str = "", limit: int | None = None,

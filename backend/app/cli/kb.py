@@ -523,6 +523,8 @@ def kb_disposition(args: argparse.Namespace) -> int:
         assert isinstance(by, dict)
         print(f"在审 {got['total']}：" + "、".join(f"{disposition.LABELS[k]} {by[k]}" for k in disposition.KINDS)
               + f"；无去向 {got['none']}")
+        if "agent_no_record" in got:
+            print(f"Agent 补全中没有补全记录的 SRC {got['agent_no_record']}（#2268 口径应为 0）")
         mr = got.get("manual_by_reason") or {}
         assert isinstance(mr, dict)
         print(f"人工卡按原因（须人担责 {got.get('human_required', 0)}）："
