@@ -531,8 +531,11 @@ def kb_disposition(args: argparse.Namespace) -> int:
               + "、".join(f"{disposition.MANUAL_REASONS[k]} {n}" for k, n in mr.items() if n))
         cb = got.get("fill_code_by") or {}
         assert isinstance(cb, dict)
-        print(f"文号永久卡点重采 / 驳回 {sum(cb.values())}（#2270）："
-              + ("、".join(f"{disposition.source_fill.CODE_CHECKS.get(k, k)} {n}" for k, n in sorted(cb.items())) or "无"))
+        cd = got.get("fill_code_docs") or {}
+        assert isinstance(cd, dict)
+        print(f"文号永久卡点重采 / 驳回 {sum(cb.values())} 条、原件 {sum(cd.values())} 份（#2270、#2298）："
+              + ("、".join(f"{disposition.source_fill.CODE_CHECKS.get(k, k)} {n} 条 / {cd.get(k, 0)} 份"
+                          for k, n in sorted(cb.items())) or "无"))
     return 1 if got["none"] else 0
 
 

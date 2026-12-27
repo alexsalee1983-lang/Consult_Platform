@@ -1122,3 +1122,32 @@ def test_backfill_skip_reasons_map_to_refetch_or_manual(tmp_path, monkeypatch):
                             [source_fill.REVIEWER])
         assert d.kind == kind, stuck
         assert stuck in source_fill.STUCK
+
+
+def test_settled_code_releases_whole_doc(tmp_path, monkeypatch):
+    """#2298 N10：同一原件（名称、sha256 相同）文号核定一次，其余只卡文号的条款回扫时一起放行，不逐条重采驳回。"""
+    _model({**GOOD, "code": "示范令第99号"})
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        vs = _versions(db, title)
+        assert not source_fill.src_backlog(db, manifest, src).queue           # 只卡文号、原件没核定：不重排
+        r = _fill(db, vs[0])                                                    # 第一条后来核定了文号并发布
+        sf = dict(r.findings["source_fill"])
+        r.decision, r.findings = "approve", {"source_fill": {**sf, "stuck": [], "filled": {"code": "示范令第9号"},
+                                                             "code_check": "ok"}}
+        vs[0].status = "published"
+        r2 = _fill(db, vs[1])                                                   # 第二条同时卡资质用语：仍留人工
+        r2.findings = {"source_fill": {**sf, "stuck": ["code", "boundary"]}}
+        for j in db.scalars(select(Job).where(Job.kind == source_fill.JOB, Job.payload.contains(title))):
+            j.status = "done"                                                   # 上一轮补全任务已跑完
+        db.commit()
+        assert [n for *_, n in source_fill.src_backlog_db(db, tmp_path).queue] == [1]
+        dry = source_fill.src_backlog(db, manifest, src)
+        assert [(failed, n) for _, _, failed, n in dry.queue] == [([], 1)]       # 沿用核定的文号，核验已全过
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert source_fill.run(db, _job_payload(db))["published"] == 1
+        db.expire_all()
+        assert [v.status for v in _versions(db, title)] == ["published", "in_review", "published"]
+        assert _versions(db, title)[2].ref_code == "示范令第9号"
