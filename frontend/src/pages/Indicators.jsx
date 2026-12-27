@@ -167,6 +167,36 @@ function show(m) {
   return `${m.value} ${m.unit}`;
 }
 
+// 六期 F8（#1537）：同业对标。数只来自知识库已发布的行业参考条目（公开报告要点，经知识审核发布），没有就不出数
+export function Peer({ rows, metrics }) {
+  const m = byKey(metrics);
+  const list = (rows || []).filter((r) => m[r.key]);
+  return (
+    <section className="pnl pad" aria-label="同业对标">
+      <h2 className="h2">同业对标</h2>
+      {list.length === 0 ? (
+        <div className="sub">暂无公开对标：知识库里还没有已发布的行业参考对标数</div>
+      ) : (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>指标</th><th>本平台</th><th>公开对标</th><th>出处</th></tr></thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={`${r.key}-${r.doc_id}`} data-k={r.key}>
+                  <td>{m[r.key].name}</td>
+                  <td className="mono">{show(m[r.key])}</td>
+                  <td className="mono">{show({ ...m[r.key], value: r.value })}</td>
+                  <td className="sub">{r.title} · <span className="mono">{r.doc_id}</span>（{r.note}）</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // 口径说明：原来的整张指标表，收进“验收与口径”
 function Basis({ metrics }) {
   return (
@@ -514,6 +544,7 @@ export default function Indicators() {
           <QualityEvents items={incidents} />
           <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
           <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
+          <Peer rows={data.peer_benchmark} metrics={data.metrics} />
           {data.success && <Success s={data.success} />}
           {data.agent_results && <AgentResults r={data.agent_results} />}
           {data.speed && <Speed sp={data.speed} />}
