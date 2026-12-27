@@ -525,6 +525,7 @@ def kb_disposition_check(args: argparse.Namespace) -> int:
         print("知识在审去向无停滞、无超时人工卡")
     return 1 if lines else 0
 
+
 def kb_reject_reconcile(args: argparse.Namespace) -> int:
     """#2243：驳回已记、状态仍在审的版本，只报条数和版本编号，不记原文。"""
     from ..kb import disposition
