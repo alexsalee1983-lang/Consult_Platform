@@ -553,6 +553,17 @@ def kb_disposition_check(args: argparse.Namespace) -> int:
     return 1 if lines else 0
 
 
+def kb_disposition_owner(args: argparse.Namespace) -> int:
+    """#2300：须人担责的人工卡挑最老的 --n 条（默认 10）打印成一段推负责人（kb_disposition_check.sh 每天调一次）；
+    有条目返回 1，没有返回 0。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.owner_digest(db, n=args.n)
+    print(json.dumps(got, ensure_ascii=False) if args.json else disposition.owner_text(got))
+    return 1 if got["items"] else 0
+
+
 def kb_reject_reconcile(args: argparse.Namespace) -> int:
     """#2243：驳回已记、状态仍在审的版本，只报条数和版本编号，不记原文。"""
     from ..kb import disposition

@@ -508,3 +508,80 @@ def test_disposition_all_reads_settled_docs():
         vid = _make(db, _v(ref=ref), _code_sf(sha256="s9"))
         assert (ref, "s9") in source_fill.settled_docs(db)
         assert dp.disposition_all(db)[vid].kind == dp.AGENT
+
+
+# ---- #2300 N12：人工卡超 30 天无人处理按类别批量驳回；须人担责的每天挑 10 条推负责人 ----
+
+def _old(days: float, **kw) -> KbVersion:
+    return _v(submitted_at=utcnow() - timedelta(days=days), **kw)
+
+
+def test_manual_card_over_30_days_rejected_by_category_even_human():
+    d = dp.classify(_old(31, candidate_result="returned"), [], [], _man(31))
+    assert d.kind == dp.REJECT and d.reason == dp.EXPIRED and d.sub == "human"
+    assert "30 天" in d.why and "不删除" in d.why
+    rows = [_sf(stuck=["code", "boundary"], code_check={}, code_rule=source_fill.CODE_RULE)]
+    d = dp.classify(_old(40), rows, [source_fill.REVIEWER], None)         # 存量老卡首轮即批量驳回
+    assert d.kind == dp.REJECT and d.sub == "fill_stuck"
+    d = dp.classify(_old(20, candidate_result="returned"), [], [], _man(20))
+    assert d.kind == dp.MANUAL and d.overdue                              # 不到 30 天：仍只升级
+
+
+def test_recent_human_action_restarts_30_day_clock():
+    v = _old(40, candidate_result="returned")
+    d = dp.classify(v, [], ["expert1"], _man(10), human_at=utcnow() - timedelta(days=3))
+    assert d.kind == dp.MANUAL
+    d = dp.classify(v, [], ["expert1"], _man(10), human_at=utcnow() - timedelta(days=31))
+    assert d.kind == dp.REJECT and d.reason == dp.EXPIRED
+
+
+def test_non_manual_old_versions_not_expired():
+    d = dp.classify(_old(40), [], [], None)                                # Agent 补全不是人工卡
+    assert d.kind == dp.AGENT
+
+
+def test_execute_expired_rejects_and_audits_only_category_counts(monkeypatch):
+    from app.models import AuditLog
+
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: 0)
+    with SessionLocal() as db:
+        a = _make(db, _old(35, candidate_result="returned"))
+        b = _make(db, _old(5, candidate_result="returned"))
+        out = dp.execute(db, "platform")
+        assert out["manual_expired_by"].get("human", 0) >= 1
+        assert db.get(KbVersion, a).status == "rejected"                      # 驳回不删除
+        assert db.get(KbVersion, b).status == "in_review"
+        detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == dp.ACTION).order_by(AuditLog.id.desc()))
+        assert '"manual_expired_by"' in detail and "虚拟办法" not in detail
+        assert any("30 天" in x and "批量驳回" in x for x in dp.check(db))
+
+
+def test_owner_digest_picks_oldest_human_required_up_to_10(monkeypatch):
+    from app.models import AuditLog
+
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: 0)
+    with SessionLocal() as db:
+        for vid in db.scalars(select(KbVersion.id).where(KbVersion.status == "in_review")):
+            db.get(KbVersion, vid).status = "rejected"                       # 只看本测试造的数
+        db.commit()
+        ids = [_make(db, _old(20 - i, candidate_result="returned")) for i in range(12)]
+        _make(db, _old(25, doc_type="SOP", ref=""))                           # no_ref 不是须人担责
+        got = dp.owner_digest(db)
+        assert [x["version_id"] for x in got["items"]] == ids[:10]           # 最老的先推，至多 10 条
+        assert got["total"] == 12 and got["items"][0]["reason"] == "human"
+        assert got["items"][0]["days_left"] == 10
+        text = dp.owner_text(got)
+        assert "须人担责" in text and "12" in text and len(text.splitlines()) == 11
+        detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == dp.OWNER_ACTION)
+                           .order_by(AuditLog.id.desc()))
+        assert '"pushed": 10' in detail and "虚拟办法" not in detail
+
+
+def test_cli_owner_prints_digest(monkeypatch, capsys):
+    import argparse
+
+    from app.cli import kb as cli_kb
+
+    monkeypatch.setattr(dp, "owner_digest", lambda db, n=10: {"total": 0, "items": [], "by_reason": {}})
+    assert cli_kb.kb_disposition_owner(argparse.Namespace(n=10, json=False)) == 0
+    assert "没有" in capsys.readouterr().out
