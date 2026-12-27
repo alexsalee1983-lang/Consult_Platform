@@ -32,6 +32,8 @@ from app.services import gateway, jobs, storage
 from .conftest import create_user, logged_in_client
 from .test_quality import REVIEW
 
+REVIEW_CLEAN = REVIEW.replace("重要 1 项", "重要 0 项").replace("| 建议质量 | 重要 |", "| 建议质量 | 建议 |")
+
 CLIENTS = Path(__file__).resolve().parents[2] / "knowledge" / "virtual-clients"
 MARK = "端到端样例正文"
 PROGRAM_TABLES = {"配套表单", "新旧制度对照", "制度与差距映射"}
@@ -68,6 +70,7 @@ class _Model:
 
     def __init__(self, snap: dict):
         self.requests: list[dict] = []
+        self.d3_regenerated = False
         self.snap = snap
         self.steps = runs.chain_of(snap)
         self.outlines = {d["code"]: list(d.get("outline") or []) or FALLBACK_OUTLINE for d in snap["deliverables"]}
@@ -88,7 +91,8 @@ class _Model:
         self.requests.append(body)
         msg = body["messages"][-1]["content"]
         if msg.startswith(quality.INSTRUCTIONS):
-            text = REVIEW
+            # issue 2301：D3 只读，首轮评审有“重要”项须重新生成；重新生成后的评审只剩建议
+            text = REVIEW_CLEAN if self.d3_regenerated and "# 交付件 D3 " in msg else REVIEW
         else:
             step = max((s for s in self.steps if s.instruction and msg.startswith(s.instruction)),
                        key=lambda s: len(s.instruction))
@@ -255,6 +259,13 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
             if dcode in ("D6", "D8"):
                 assert st["status"] == "review" and st["history"][-1]["actor"] == "platform", (dcode, st)
             else:
+                if dcode == "D3":                                   # issue 2301：只读件带“重要”项不能签，重新生成
+                    assert not st["gate"] and any("须重新生成" in x for x in st["reasons"]), st
+                    model.d3_regenerated = True
+                    assert mgr.post(f"/api/projects/{code}/runs/facts").status_code == 202
+                    _work()
+                    st = _state(mgr, code, dcode)
+                    assert st["latest_review"]["revision"] == st["revision"], st
                 assert st["status"] == "drafting" and st["gate"], (dcode, st)
 
         # D1：交付链不写，项目经理按大纲手写，评审后由顾问手动提交（五期 A54 起 L2）；D2 由平台在 D1 签署后程序生成（五期 A58）
@@ -345,3 +356,4 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
     finally:
         lead.__exit__(None, None, None)
         mgr.__exit__(None, None, None)
+

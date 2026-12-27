@@ -694,6 +694,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/runs/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/runs", None),       (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/runs/999999/cancel", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/runs/facts", None), (404, 404, 403, 403, 403)),   # issue 2301 重新生成 D3：非成员 404
     (("GET", "/api/confirmations", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/confirmations", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/gateway/check", {"text": "问题"}),  (200, 200, 403, 403, 403)),

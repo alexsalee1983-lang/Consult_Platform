@@ -430,7 +430,7 @@ function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
 }
 
 const ACT_LABEL = { submit: "提交签署", sign: "签署", "accept-all": "全部按推荐处理", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题",
-  "section-review": "看修订痕迹", expert: "审阅", sample: "抽检" };
+  "section-review": "看修订痕迹", expert: "审阅", sample: "抽检", regenerate: "重新生成" };
 
 // 五期 A83：复核某章当前版本——看修订痕迹（与上一版的差异；只有第 1 版时看全文），再点“复核通过”
 function SectionReview({ code, dcode, seq, version, onChanged }) {
@@ -489,6 +489,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       if (a === "merged") await api.signMerged(code, dcode);
       else if (a === "accept-all") await api.acceptRecommended(code, dcode);
       else if (a === "review") await api.startReview(code, dcode);
+      else if (a === "regenerate") await api.regenerateFacts(code);
       else if (a === "expert-approve" || a === "expert-return") await api.expertReview(code, dcode, a.slice(7), text);
       else if (a === "sample-pass" || a === "sample-issue") await api.sampleReview(code, dcode, a.slice(7), text, a === "sample-issue" ? category : "");
       else await api.signoffAction(code, dcode, a, text);

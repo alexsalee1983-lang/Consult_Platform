@@ -527,6 +527,35 @@ test("D3 核对并签署：门禁 0 问题才给合并签；有问题回到逐�
   expect(notReady.find((x) => x.act === "submit")).toMatchObject({ text: "提交项目经理签署", wait: false });
 });
 
+const REGEN = "评审有 1 项“重要”问题：D3 只读，须重新生成后重新评审再签，不能带“重要”项签署";
+
+test("D3 只读评审有“重要”项：不给签、不给提交，只给项目经理“重新生成”（issue 2301 / issue 2263 第 6 项）", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "drafting", gate: false, reasons: [REGEN], merged: true, merged_ready: false };
+  const pm = nowTodos({ d, so, isManager: true, edit: "tool" });
+  expect(pm.map((x) => x.act)).not.toContain("merged");
+  expect(pm.find((x) => x.act === "regenerate")).toMatchObject({ text: REGEN, wait: false });
+  expect(pm.find((x) => x.act === "submit")).toMatchObject({ wait: true });          // 提交签署是灰的，出路是“重新生成”
+  const member = nowTodos({ d, so, isManager: false, edit: "tool" });
+  expect(member.map((x) => x.act)).not.toContain("regenerate");
+  expect(member.find((x) => x.text === REGEN)).toMatchObject({ wait: true, hint: "等项目经理重新生成" });
+});
+
+test("D3 页点“重新生成”发起只生成 D3 的运行（issue 2301）", async () => {
+  const calls = [];
+  stubDeliverable({ ...DELIV, code: "D3", title: "事实清单", status: "drafting", edit: "tool" },
+    { ...SO, deliverable: "D3", status: "drafting", gate: false, reasons: [REGEN], separation_exempt: true, merged: true, merged_ready: false, sign_block: "" });
+  stub.batchCandidates = async () => [];
+  stub.regenerateFacts = async (code) => { calls.push(code); return { id: 9, chain: "facts-only", status: "queued" }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
+  const btns = () => [...c.querySelectorAll('[aria-label="现在要你做"] button')];
+  expect(btns().some((b) => b.textContent === "核对并签署")).toBe(false);
+  const regen = btns().find((b) => b.textContent === "重新生成");
+  expect(regen.disabled).toBe(false);
+  await act(async () => { regen.click(); });
+  expect(calls).toEqual(["BANK-A"]);
+});
+
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {
   const signed = [];
   stubDeliverable({ ...DELIV, code: "D3", title: "访谈纪要", status: "drafting" },
