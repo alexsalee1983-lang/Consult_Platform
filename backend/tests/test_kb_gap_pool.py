@@ -55,7 +55,7 @@ def test_run_week_plans_by_whitelist_threshold_and_cap():
                              Signal("GB/T 99999", "external", "EV-11", impact=1),
                              Signal("GB/T 88888", "usage", "EV-12", impact=1),
                              Signal("GB/T 77777", "business", "EV-13", impact=0)])
-        out = gap_pool.run_week(db, TODAY, thresholds={"usage": 2}, cap=2)
+        out = gap_pool.run_week(db, TODAY, thresholds={"usage": 2}, cap=1)   # #2246：cap 只限来源确认，直接采集不占
         assert out == {"direct": 1, "confirm": 1, "deferred": 1, "waiting": 1}
         plans = {g.gap_key: g.plan for g in db.scalars(select(KbGap))}
         assert plans[url] == "direct" and plans["GB/T 88888"] == "waiting"
@@ -243,7 +243,7 @@ def test_weekly_job_patrols_active_sources_into_dispatch():
 
 
 def test_first_collect_only_never_seen_sources():
-    """立即全量（负责人 11-27）：只给从没登记过缺口的正式来源记首采信号，已采过、已关闭的不重开；cap 放大一次排进 direct。"""
+    """立即全量（负责人 11-27）：只给从没登记过缺口的正式来源记首采信号，已采过、已关闭的不重开；白名单内首采都排进 direct（#2246 起不占 cap）。"""
     with SessionLocal() as db:
         gap_pool.first_collect(db, TODAY, cap=2000)      # 先消化其他测试留下的正式来源，下面只数本测试的
         for k in db.scalars(select(KbGap.gap_key).where(KbGap.status == "open")).all():
@@ -254,9 +254,9 @@ def test_first_collect_only_never_seen_sources():
         gap_pool.record(db, [Signal("https://gp.example.gov.cn/old/", "schedule", "EV-OLD")])
         gap_pool.close(db, "https://gp.example.gov.cn/old/", "collected")
         out = gap_pool.first_collect(db, TODAY, cap=2)
-        assert out["new"] == 3 and out["direct"] >= 2
+        assert out["new"] == 3 and out["direct"] >= 3
         plans = sorted(db.scalars(select(KbGap.plan).where(KbGap.gap_key.like("https://gp.example.gov.cn/new%"))).all())
-        assert plans.count("direct") == 2 and len(plans) == 3     # 只数本测试的：cap=2 排进两条，一条顺延
+        assert plans == ["direct"] * 3     # 只数本测试的：直接采集不占 cap=2（#2246），三条都排进
         old = db.scalar(select(KbGap).where(KbGap.gap_key == "https://gp.example.gov.cn/old/"))
         assert old.status == "closed"
         assert gap_pool.first_collect(db, TODAY, cap=2000)["new"] == 0      # 再跑不重复登记

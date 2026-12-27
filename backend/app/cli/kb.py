@@ -1115,7 +1115,7 @@ def kb_acquire_dispatch(args: argparse.Namespace) -> int:
     from ..kb import gap_pool
     with SessionLocal() as db:
         try:
-            pkg, code = gap_pool.dispatch_with_pack(db)
+            pkg, code = gap_pool.dispatch_with_pack(db, limit=args.max or gap_pool.dispatch_limit(db))
         except ValueError as e:
             print(str(e), file=sys.stderr)
             return 1
