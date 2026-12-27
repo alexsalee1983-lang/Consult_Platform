@@ -17,6 +17,11 @@ Agent 补全 / 自动发布停留超过 STALE_DAYS 仍没进展的升级：SRC �
 Agent 上次没判成（模型不可用、出错、解析不了）或只因自动发布暂停转人工的，按 AGENT_RETRY 次重排 Agent 审核。
 只有须人担责的（HUMAN_REASONS：已有人工意见 / 抽检退回、公司经验认可、不适用 Agent 的公司做法）才是“须人”，
 其余人工卡是 Agent 已做过、卡在例外上的。
+
+#2270 N3（负责人 2026-12-27“三条都同意”）：文号永久卡点规则化，不再进人工卡。原文确实没有文号的已由 B87 口径
+（Agent 答原文没有、程序 codeless_ok 复核）标“参考，不作现行依据”发布；现行口径下仍卡在文号上的，
+有白名单原网址发采集机重采一次（REFETCH_DAYS 内仍不过即驳回下线），没有原网址的驳回。资质用语卡点仍留人工。
+summary 的 fill_code_by 按 code_check 类别报这批的分布（只记类别与条数）。
 """
 
 from __future__ import annotations
@@ -50,6 +55,7 @@ MANUAL_REASONS = {
     "no_ref": "依据为空且不适用 Agent", "no_source": "原件找不到且没有白名单原网址", "stale": "排 Agent 或自动发布后停滞升级",
 }
 HUMAN_REASONS = ("human", "expert", "not_applicable")
+CODE = "code_stuck"                       # #2270：文号永久卡点去重采 / 驳回的原因键（不算人工卡）
 AGENT_RETRY = source_fill.FILL_RETRY      # Agent 审核没判成 / 暂停转人工的最多重排次数
 RETRY_HOURS = 6                           # 两次重排至少间隔（worker 每小时跑一轮）
 
@@ -104,12 +110,15 @@ def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str
     if d.kind in (REJECT, MANUAL):
         return d
     if st.get("refetch_at") and d.kind in (AGENT, REFETCH) and _age(st, "refetch_at", now) > REFETCH_DAYS:
-        return Disposition(REJECT, f"已发采集机重采 {REFETCH_DAYS} 天仍找不到原件，驳回下线（拍板 3）")
+        return Disposition(REJECT, f"已发采集机重采 {REFETCH_DAYS} 天仍找不到原件，驳回下线（拍板 3）",
+                           *((CODE, d.sub) if d.reason == CODE else ()))
     if d.kind == REFETCH:
         if st.get("refetch_at"):
             return d
         if _url(v):
             return d
+        if d.reason == CODE:
+            return Disposition(REJECT, "文号永久卡点且来源说明里没有白名单内的原网址可重采，驳回下线（#2270）", CODE, d.sub)
         return Disposition(MANUAL, "原件找不到，来源说明里没有白名单内的原网址可重采，请人补原件或驳回", "no_source")
     if st.get("kind") == d.kind and _age(st, "since", now) > STALE_DAYS:
         if d.kind == AGENT and v.item.doc_type == "SRC" and not st.get("refetch_at") and _url(v):
@@ -176,6 +185,10 @@ def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], 
         return Disposition(AGENT, "补全时机密级卡点，现行检测未命中，放回补全（拍板 2）")
     if "code" in stuck and source_fill._stale_code({"source_fill": sf}):
         return Disposition(AGENT, "旧口径文号卡点，按 B87 无文号口径重排补全")
+    if "code" in stuck and "boundary" not in stuck:
+        cc = str(sf.get("code_check") or "") or "unknown"
+        return Disposition(REFETCH, f"Agent 已做：{done}；文号永久卡点（{source_fill.CODE_CHECKS.get(cc, cc)}），"
+                           "原文没有可核的文号又不合无文号参考口径，发采集机重采一次，再不过驳回（#2270）", CODE, f"code:{cc}")
     return Disposition(MANUAL, f"Agent 已做：{done}；卡在：{where}", "fill_stuck", "+".join(sorted(map(str, stuck))))
 
 
@@ -212,15 +225,20 @@ def disposition_all(db: Session, now: datetime | None = None) -> dict[int, Dispo
 
 
 def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
-    """#2242：人工卡按原因计数（各原因之和 == 人工卡条数）、须人担责条数、补全永久卡点按卡点键计数。"""
+    """#2270：fill_code_by 文号永久卡点（重采 / 驳回）按 code_check 类别计数。
+    #2242：人工卡按原因计数（各原因之和 == 人工卡条数）、须人担责条数、补全永久卡点按卡点键计数。"""
     by = {k: 0 for k in MANUAL_REASONS}
     stuck: dict[str, int] = defaultdict(int)
+    code: dict[str, int] = defaultdict(int)
     for d in got:
+        if d.reason == CODE:
+            code[d.sub.removeprefix("code:")] += 1
         if d.kind == MANUAL:
             by[d.reason if d.reason in by else "agent_flagged"] += 1
             if d.sub:
                 stuck[d.sub] += 1
-    return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck)}
+    return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck),
+            "fill_code_by": dict(code)}
 
 
 def summary(db: Session) -> dict[str, int | dict[str, int]]:
