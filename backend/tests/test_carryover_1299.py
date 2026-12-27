@@ -123,3 +123,43 @@ def test_standard_predecessor_carries_nothing():
     out = lead.get(f"/api/projects/{new}/carryover").json()
     assert out["cards"] == [] and "标准保护" in out["note"]
     lead.__exit__(None, None, None)
+
+
+def _carry_logs(code: str) -> list[AuditLog]:
+    with SessionLocal() as db:
+        return db.scalars(select(AuditLog).where(AuditLog.project_code == code,
+                                                 AuditLog.action == "project.carryover")).all()
+
+
+def test_reader_must_still_be_predecessor_member(prev):
+    """issue 2280：读取时再核对上一期成员资格；立项后退出上一期（或新项目里其他成员不是上一期成员）只给计数与说明。"""
+    from app.models import ProjectMember, User
+
+    code, pm, lead, outsider, lead_name = prev
+    new = _code("CO")
+    assert _new(lead, new, predecessor=code).status_code == 201
+    with SessionLocal() as db:
+        p_prev = db.scalar(select(Project).where(Project.code == code))
+        u = db.scalar(select(User).where(User.username == lead_name))
+        db.delete(db.get(ProjectMember, (p_prev.id, u.id)))
+        db.commit()
+    out = lead.get(f"/api/projects/{new}/carryover").json()
+    assert out["predecessor"] == code and out["cards"] == []
+    assert out["withheld"] == 2 and "不是上一期项目" in out["note"]
+    assert "特权账号" not in str(out)
+
+
+def test_carryover_audited_once_at_create_not_per_get(prev):
+    """issue 2280：承接审计只在立项承接时记一次，每次 GET 不再写。"""
+    code, pm, lead, outsider, lead_name = prev
+    new = _code("CO")
+    assert _new(lead, new, predecessor=code).status_code == 201
+    assert len(_carry_logs(new)) == 1
+    for _ in range(3):
+        assert lead.get(f"/api/projects/{new}/carryover").status_code == 200
+    logs = _carry_logs(new)
+    assert len(logs) == 1 and code in (logs[0].detail or "")
+    plain = _code("CO")
+    assert _new(lead, plain).status_code == 201
+    lead.get(f"/api/projects/{plain}/carryover")
+    assert _carry_logs(plain) == []
