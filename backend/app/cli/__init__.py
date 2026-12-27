@@ -105,6 +105,7 @@ from .kb import (  # noqa: F401
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
     kb_disposition,
+    kb_disposition_check,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
     kb_fill_guard_stats,
@@ -426,6 +427,10 @@ def main(argv: list[str] | None = None) -> int:
     kdp.add_argument("--json", action="store_true", help="输出 JSON（看门狗用）")
     kdp.add_argument("--apply", action="store_true", help="立即按去向执行一轮（worker 每小时自动做）")
     kdp.set_defaults(func=kb_disposition)
+    kdc = sub.add_parser("kb-disposition-check", help="#2269：在审去向停滞、人工卡超时须人或几小时没跑一轮的告警，"
+                         "有告警逐行打印并返回 1（kb_disposition_check.sh 发群用）")
+    kdc.add_argument("--hours", type=float, default=3, help="超过几小时没跑一轮算告警，默认 3")
+    kdc.set_defaults(func=kb_disposition_check)
     kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
     kfg.set_defaults(func=kb_fill_guard_stats)
     kfr = sub.add_parser("kb-fill-guard-recheck", help="#2152：卡在机密级的在审 SRC 按现行机密级检测重检，未命中放回补全；"

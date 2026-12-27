@@ -200,6 +200,7 @@ def test_execute_enqueues_src_backfill_only_on_transition(monkeypatch):
     """#2222：SRC 补全去向没变的后续每小时轮次不再调 enqueue_daily（回扫频率仍由 worker 每日决定）。"""
     calls = []
     monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: calls.append(1) or 0)
+    monkeypatch.setattr(source_fill, "progress", lambda db, h: {"published": 1})   # 有发布不算停滞（#2269 停滞另有触发）
     with SessionLocal() as db:
         _make(db, _v(), _sf(stuck=["code"]))
         dp.execute(db, "platform")
@@ -324,3 +325,99 @@ def test_summary_and_audit_report_manual_by_reason(monkeypatch):
         dp.execute(db, "platform")                                  # 同一时段内不重复排
         assert len([j for j in db.scalars(select(Job).where(Job.kind == "kb.agent_review"))
                     if f'"version_id": {vid}' in (j.payload or "")]) == 1
+
+
+# ---- #2269 N2：人工卡按原因设时限、到期有出口；停滞触发处理并接群告警 ----
+
+def _man(days: float, **kw) -> dict:
+    return {"kind": dp.MANUAL, "since": _ago(days), **kw}
+
+
+def test_every_manual_reason_has_deadline_and_exit():
+    assert set(dp.MANUAL_DAYS) == set(dp.MANUAL_REASONS) == set(dp.DEADLINE_EXIT)
+    assert all(0 < n <= 7 for n in dp.MANUAL_DAYS.values())
+    assert all(dp.DEADLINE_EXIT[k] == "escalate" for k in dp.HUMAN_REASONS)      # 须人担责的不由程序判
+
+
+def test_manual_card_within_deadline_stays_manual():
+    d = dp.classify(_v(), [_sf(stuck=["timely"], done=["补了施行日期"])], [source_fill.REVIEWER], _man(1))
+    assert d.kind == dp.MANUAL and not d.overdue
+
+
+def test_data_missing_manual_card_rejected_after_deadline():
+    d = dp.classify(_v(), [_sf(stuck=["timely"])], [source_fill.REVIEWER], _man(dp.MANUAL_DAYS["fill_stuck"] + 1))
+    assert d.kind == dp.REJECT and "时限" in d.why
+    d = dp.classify(_v(doc_type="SOP", ref=""), [], [], _man(dp.MANUAL_DAYS["no_ref"] + 1))
+    assert d.kind == dp.REJECT
+
+
+def test_code_stuck_and_human_cards_escalate_not_rejected():
+    rows = [_sf(stuck=["code"], code_check={}, code_rule=source_fill.CODE_RULE)]
+    d = dp.classify(_v(), rows, [source_fill.REVIEWER], _man(30))
+    assert d.kind == dp.MANUAL and d.overdue                                        # 文号卡点等 N3 规则化
+    d = dp.classify(_v(candidate_result="returned"), [], [], _man(30))
+    assert d.kind == dp.MANUAL and d.reason == "human" and d.overdue
+
+
+def test_agent_flagged_card_retried_once_then_rejected(monkeypatch):
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])]
+    v, who, days = _v(doc_type="REF"), [ar.REVIEWER], dp.MANUAL_DAYS["agent_flagged"] + 1
+    d = dp.classify(v, [], who, _man(days), agent_rows=flagged)
+    assert d.kind == dp.AGENT and d.reason == "deadline_retry"
+    d = dp.classify(v, [], who, _man(days, deadline_retry=1), agent_rows=flagged)
+    assert d.kind == dp.REJECT
+
+
+def test_execute_deadline_retry_enqueues_agent_and_marks_state(monkeypatch):
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    with SessionLocal() as db:
+        vid = _make(db, _v(doc_type="REF"))
+        db.add(KbReview(version_id=vid, reviewer=ar.REVIEWER, review_role=ar.ROLE, decision="flag", comment="虚拟",
+                        findings=_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])))
+        db.add(KbReview(version_id=vid, reviewer=dp.REVIEWER, review_role=dp.ROLE, decision="flag", comment="虚拟",
+                        findings={"disposition": _man(9)}))
+        db.commit()
+        dp.execute(db, "platform")
+        assert dp.state(db, vid).get("deadline_retry") == 1
+        assert any(f'"version_id": {vid}' in (j.payload or "")
+                   for j in db.scalars(select(Job).where(Job.kind == "kb.agent_review")))
+
+
+def test_stall_kicks_handling_once_per_episode(monkeypatch):
+    calls: list[int] = []
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: calls.append(1) or 1)
+    monkeypatch.setattr(source_fill, "progress", lambda db, h: {"published": 0})
+    with SessionLocal() as db:
+        _make(db, _v(), _sf(stuck=["code"]))
+        dp.execute(db, "platform")                                   # 去向变化：正常排一次回扫
+        first = len(calls)
+        out = dp.execute(db, "platform")                             # 条数不变、无动作、无发布 → 停滞，触发处理
+        assert dp.AGENT in out["stalled"] and out["kicked"] >= 1 and len(calls) == first + 1
+        again = dp.execute(db, "platform")                           # 同一段停滞不重复触发
+        assert dp.AGENT in again["stalled"] and again["kicked"] == 0 and len(calls) == first + 1
+
+
+def test_check_reports_stall_overdue_and_missed_rounds():
+    from app.core import audit
+
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=dp.ACTION, result="allowed", total=5, stalled=[dp.AGENT],
+                     kicked=2, manual_overdue=3, human_required=4)
+        lines = dp.check(db)
+        assert any("停滞" in x and "Agent 补全" in x for x in lines) and any("3 条" in x for x in lines)
+        assert not any("没跑一轮" in x for x in lines)
+        assert any("没跑一轮" in x for x in dp.check(db, now=utcnow() + timedelta(hours=5)))
+        audit.record(db, actor="platform", action=dp.ACTION, result="allowed", total=5, stalled=[], manual_overdue=0)
+        assert dp.check(db) == []
+
+
+def test_cli_check_returns_1_on_alert(monkeypatch, capsys):
+    import argparse
+
+    from app.cli import kb as cli_kb
+
+    monkeypatch.setattr(dp, "check", lambda db, max_hours=3: ["知识在审去向停滞：虚拟"])
+    assert cli_kb.kb_disposition_check(argparse.Namespace(hours=3)) == 1
+    monkeypatch.setattr(dp, "check", lambda db, max_hours=3: [])
+    assert cli_kb.kb_disposition_check(argparse.Namespace(hours=3)) == 0
