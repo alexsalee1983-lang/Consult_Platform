@@ -1,0 +1,42 @@
+# 测试机环境 K：常驻知识生产（决策记录 2026-12-27，#2264 / #2265）。
+# 不测 PR；资源有上限、CPU 权重低于 A～D 四套 PR 测试环境，争用时 PR 测试优先。
+# 不复制到仓库根目录：在环境 K 的 .env 里设
+#   COMPOSE_FILE=docker-compose.yml:deploy/kb-host/docker-compose.override.yml
+# 限值取自 .env 的 KB_HOST_*（示例见同目录 env.kb-host.example），调值只改 .env，不改本文件、不改脚本。
+# 模型并发上限是应用配置 LLM_MAX_CONCURRENCY，也写在 .env。
+services:
+  postgres:
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: "${KB_HOST_POSTGRES_CPUS:-2}"
+          memory: "${KB_HOST_POSTGRES_MEMORY:-4g}"
+  backend:
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: "${KB_HOST_BACKEND_CPUS:-2}"
+          memory: "${KB_HOST_BACKEND_MEMORY:-4g}"   # 含 /tmp 内存盘（BACKEND_TMP_SIZE）
+  worker:
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: "${KB_HOST_WORKER_CPUS:-4}"
+          memory: "${KB_HOST_WORKER_MEMORY:-6g}"    # 含 /tmp 内存盘（BACKEND_TMP_SIZE）
+  embed:
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: "${KB_HOST_EMBED_CPUS:-2}"
+          memory: "${KB_HOST_EMBED_MEMORY:-3g}"
+  rerank:
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: "${KB_HOST_RERANK_CPUS:-2}"
+          memory: "${KB_HOST_RERANK_MEMORY:-3g}"
