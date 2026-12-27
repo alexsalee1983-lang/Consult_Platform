@@ -598,7 +598,7 @@ def done_rows(rows: list[dict | None], retry_code: bool) -> bool:
 
 def _rows(db: Session, version_id: int) -> list[dict | None]:
     return list(db.scalars(select(KbReview.findings).where(KbReview.version_id == version_id,
-                                                           KbReview.review_role == ROLE)))
+                                                           KbReview.review_role == ROLE).order_by(KbReview.id)))
 
 
 def _record(db: Session, version_id: int) -> dict | None:
@@ -619,15 +619,57 @@ def _write(db: Session, version_id: int, decision: str, comment: str, findings: 
         r.decision, r.comment, r.findings, r.created_at = decision, comment, findings, utcnow()
 
 
+SETTLED = ("code", "version", "code_exempt")    # #2298：补全通过时补了其中一项即算这份原件的文号已核定
+
+
+def code_only(findings: dict | None) -> bool:
+    """补全记录只卡在文号一项（文号与资质用语同卡的仍留人工，不按原件放行）。"""
+    return (((findings or {}).get("source_fill") or {}).get("stuck") or []) == ["code"]
+
+
+def settled_docs(db: Session, title: str | None = None) -> set[tuple[str, str]]:
+    """#2298 N10：文号已核定的原件（名称、sha256）——同一原件有补全通过的记录且补了文号、法律版本或无文号归类
+    （无文号归类本就按这份原件的 codeless_ok 复核过，放行范围不扩大）。title 给定时只查这一份。"""
+    q = (select(KbVersion.ref_document, KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
+         .where(KbReview.review_role == ROLE, KbReview.decision == "approve"))
+    if title is not None:
+        q = q.where(KbVersion.ref_document == title)
+    out: set[tuple[str, str]] = set()
+    for ref, f in db.execute(q):
+        sf = (f or {}).get("source_fill") or {}
+        if sf.get("sha256") and any((sf.get("filled") or {}).get(k) for k in SETTLED):
+            out.add((ref or "", str(sf["sha256"])))
+    return out
+
+
+def released(ref: str | None, findings: dict | None, settled: set[tuple[str, str]]) -> bool:
+    """#2298：只卡文号的补全记录，且同一原件文号已核定——不算已处理，回扫时随整份原件一起放行。"""
+    sha = str(((findings or {}).get("source_fill") or {}).get("sha256") or "")
+    return code_only(findings) and bool(sha) and (ref or "", sha) in settled
+
+
 def _done_ids(db: Session, retry_code: bool) -> set[int]:
     by: dict[int, list] = defaultdict(list)
-    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)):
+    for vid, f in db.execute(select(KbReview.version_id, KbReview.findings).where(KbReview.review_role == ROLE)
+                             .order_by(KbReview.id)):
         by[vid].append(f)
-    return {vid for vid, rows in by.items() if done_rows(rows, retry_code)}
+    done = {vid for vid, rows in by.items() if done_rows(rows, retry_code)}
+    stuck = {vid for vid in done if code_only(by[vid][-1])}
+    if stuck:
+        settled = settled_docs(db)
+        refs = dict(db.execute(select(KbVersion.id, KbVersion.ref_document).where(KbVersion.id.in_(stuck))).all())
+        done -= {vid for vid in stuck if released(refs.get(vid), by[vid][-1], settled)}
+    return done
 
 
 def _has_fill(db: Session, version_id: int, retry_code: bool) -> bool:
-    return done_rows(_rows(db, version_id), retry_code)
+    rows = _rows(db, version_id)
+    if not done_rows(rows, retry_code):
+        return False
+    if not code_only(rows[-1]):
+        return True
+    ref = db.scalar(select(KbVersion.ref_document).where(KbVersion.id == version_id))
+    return not released(ref, rows[-1], settled_docs(db, ref or ""))
 
 
 def _judge(db: Session, out: Backfill, d: sources.Doc, f: Path, retry_code: bool = False) -> None:
