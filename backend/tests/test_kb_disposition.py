@@ -177,7 +177,7 @@ def test_execute_acts_once_per_transition_and_keeps_invariant(monkeypatch):
         assert len(gap.events) == n_events
         # 重采超期仍找不到原件 → 驳回（下线）
         r = dp._state_row(db, ref)
-        r.findings = {"disposition": {**st, "refetch_at": _ago(9), "since": _ago(9)}}
+        r.findings = {"disposition": {**st, "refetch_at": _ago(9), "since": _ago(9), "refetch_tick": _ago(0.04)}}
         db.commit()
         dp.execute(db, "platform")
         assert db.get(KbVersion, ref).status == "rejected"
@@ -474,6 +474,57 @@ def test_cli_check_returns_1_on_alert(monkeypatch, capsys):
     assert cli_kb.kb_disposition_check(argparse.Namespace(hours=3)) == 1
     monkeypatch.setattr(dp, "check", lambda db, max_hours=3: [])
     assert cli_kb.kb_disposition_check(argparse.Namespace(hours=3)) == 0
+
+
+# ---- #2299 N11：派包为 0 / 没有待回传的期间，重采 REFETCH_DAYS 驳回暂停计时 ----
+
+def test_refetch_window_excludes_paused_days(_wl):
+    v, rows = _v(source_detail=_URL_DETAIL), [_sf(stuck=["no_file"])]
+    st = {"kind": dp.REFETCH, "since": _ago(9), "refetch_at": _ago(9), "refetch_tick": _ago(0.04)}
+    assert dp.classify(v, rows, [], st).kind == dp.REJECT
+    st["refetch_paused"] = 3                                     # 9 天里 3 天派包为 0：只算 6 天，不驳回
+    assert dp.classify(v, rows, [], st).kind == dp.REFETCH
+
+
+def test_refetch_window_paused_while_no_open_pack(_wl):
+    v, rows = _v(source_detail=_URL_DETAIL), [_sf(stuck=["no_file"])]
+    st = {"kind": dp.REFETCH, "since": _ago(9), "refetch_at": _ago(9), "refetch_tick": _ago(5)}
+    assert dp.classify(v, rows, [], st, dispatch_idle=True).kind == dp.REFETCH    # 上次记点以来派包为 0，不计
+    assert dp.classify(v, rows, [], st, dispatch_idle=False).kind == dp.REJECT
+    legacy = {"kind": dp.REFETCH, "since": _ago(9), "refetch_at": _ago(9)}         # 存量状态没有记点：派包为 0 时整段不计
+    assert dp.classify(v, rows, [], legacy, dispatch_idle=True).kind == dp.REFETCH
+
+
+def test_execute_accumulates_pause_only_when_no_open_pack(monkeypatch):
+    from app.kb import gap_pool
+    from app.models import KbDispatchPack
+
+    host = f"dsp-{secrets.token_hex(3)}.example.gov.cn"
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: (f"https://{host}/",))
+    monkeypatch.setattr(dp, "_whitelist", lambda db: (f"https://{host}/",))
+    with SessionLocal() as db:
+        for p in db.scalars(select(KbDispatchPack).where(KbDispatchPack.status.in_(gap_pool.PACK_OPEN))):
+            p.status = "passed"
+        db.commit()
+        assert dp.dispatch_idle(db)
+        vid = _make(db, _v(source_detail=f"原网址 https://{host}/a.pdf"), _sf(stuck=["no_file"]))
+        dp.execute(db, "platform")
+        r = dp._state_row(db, vid)
+        st = dp.state(db, vid)
+        r.findings = {"disposition": {**st, "refetch_at": _ago(9), "since": _ago(9), "refetch_tick": _ago(3)}}
+        db.commit()
+        dp.execute(db, "platform")                                   # 派包为 0：这 3 天记为暂停，9-3 < 7 不驳回（别卡在 7 天边界上）
+        assert db.get(KbVersion, vid).status == "in_review"
+        st = dp.state(db, vid)
+        assert 2.9 < st["refetch_paused"] < 3.1 and st["refetch_tick"]
+        db.add(KbDispatchPack(code=f"PK-T{secrets.token_hex(3)}", batch="2026-W52", gap_ids=[], urls=[]))
+        db.commit()
+        assert not dp.dispatch_idle(db)
+        r = dp._state_row(db, vid)
+        r.findings = {"disposition": {**st, "refetch_paused": 1, "refetch_tick": _ago(1)}}
+        db.commit()
+        dp.execute(db, "platform")                                   # 有待回传的包：照常计时，9-1 > 7 驳回
+        assert db.get(KbVersion, vid).status == "rejected"
 
 
 # ---- #2298 N10：文号卡点按原件一次处置 ----
