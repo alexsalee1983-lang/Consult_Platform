@@ -81,15 +81,21 @@ def _blocked_by_feedback(db: Session, v: KbVersion) -> bool:  # noqa: ARG001
 
 @contextmanager
 def scan_lock(db: Session) -> Iterator[bool]:
-    """候选扫描同一时刻只跑一轮（worker 任务与 CLI 应急并发时）：PostgreSQL 用会话级 advisory lock，其他用进程内锁。"""
-    if db.get_bind().dialect.name == "postgresql":
-        got = bool(db.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": _LOCK_ID}))
-        try:
-            yield got
-        finally:
-            if got:
-                db.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID})
-                db.commit()
+    """候选扫描同一时刻只跑一轮（worker 任务与 CLI 应急并发时）：PostgreSQL 用会话级 advisory lock，其他用进程内锁。
+    锁拿在一条专用连接上、加锁解锁同一连接：扫描中途 commit 会把 Session 的连接还回连接池，
+    若在 Session 上加锁，解锁可能落到另一条连接、锁随池里的连接泄漏，之后每轮都判“在跑”（#2248 CI PG 片）。"""
+    bind = db.get_bind()
+    if bind.dialect.name == "postgresql":
+        engine = getattr(bind, "engine", bind)
+        with engine.connect() as conn:
+            got = bool(conn.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": _LOCK_ID}))
+            conn.commit()
+            try:
+                yield got
+            finally:
+                if got:
+                    conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID})
+                    conn.commit()
         return
     got = _local_lock.acquire(blocking=False)
     try:
