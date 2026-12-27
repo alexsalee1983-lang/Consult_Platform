@@ -48,6 +48,7 @@ from ..models import Project, QualityReview, ReviewWaiver, SignOff, User
 from ..project import ask_now, basis_lock, card_model
 from ..project import confirmations as conf_svc
 from ..project import deliverables as dsvc
+from ..project import expert_sample
 from ..project import quality as svc
 from ..project import review_tier
 from ..project import revise as revise_svc
@@ -133,7 +134,9 @@ class SignOffState(BaseModel):
     # 六期 #1133 深度交付知识专家审阅
     expert_required: bool = False     # 本件签署前须知识专家审阅（深度交付的对客户交付件）
     expert_block: str = ""            # 还没审阅通过的原因；空 = 不需要或已通过
-    can_expert_review: bool = False   # 当前用户现在可以审阅
+    can_expert_review: bool = False   # 当前用户现在可以审阅（深度）
+    sample_pending: bool = False      # 六期 #1308：标准深度签署后被抽中、等知识专家事后审阅
+    can_sample_review: bool = False   # 当前用户现在可以审阅
     # 六期 #1888（总成 6.8 第 5 条）：审阅看什么。严格保护项目只看摘要卡版本（占位符正文 + 摘要卡 S-xx，无客户原文入口）
     review_basis: str = "evidence"    # evidence = 项目证据；summary_cards = 去标识摘要卡
 
@@ -250,6 +253,8 @@ def _state(db: Session, d, user: User) -> SignOffState:
                         submitted_by=svc.last_submit_actor(db, d) if d.status == "review" else "",
                         expert_required=svc.expert_required(db, p, d), expert_block=svc.expert_block(db, p, d),
                         can_expert_review=svc.expert_refusal(db, p, d, user) is None,
+                        sample_pending=expert_sample.pending(db, d) is not None,
+                        can_sample_review=expert_sample.refusal(db, d, user) is None,
                         review_basis="summary_cards" if p.tier == "strict" else "evidence")
 
 
@@ -326,6 +331,24 @@ def signoff_expert(code: str, dcode: str, body: ExpertReviewIn, db: Session = De
         _raise(e)
     db.refresh(d)
     return _state(db, d, user)
+
+
+class SampleReviewIn(BaseModel):
+    result: str = Field(max_length=10)
+    comment: str = Field(default="", max_length=2000)
+    category: str = Field(default="", max_length=32)
+
+
+@router.post("/{code}/deliverables/{dcode}/signoff/sample")
+def signoff_sample(code: str, dcode: str, body: SampleReviewIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    """六期 #1308：标准深度签署后抽检，知识专家事后审阅（pass 通过 / issue 发现问题，登记质量事件）。"""
+    p, d = _load(db, code, dcode, user)
+    try:
+        incident = expert_sample.review(db, user, p, d, body.result, body.comment, body.category)
+    except expert_sample.SampleError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail) from None
+    return {"result": body.result, "incident": incident}
 
 
 @router.post("/{code}/deliverables/{dcode}/signoff/merged", response_model=SignOffState)

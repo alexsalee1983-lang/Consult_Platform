@@ -73,6 +73,7 @@ KINDS: dict[str, str] = {
     "confirmation": "确认卡",
     "deliverable_review": "待签署",
     "expert_review": "专家审阅",                         # 六期 #1133：深度交付签署前知识专家审阅（app/project/quality.py）
+    "deliv_sample": "交付件抽检",                        # 六期 #1308：标准深度签署后按比例抽给知识专家事后审阅（app/project/expert_sample.py）
     "kb_content": "知识内容审核",
     "kb_compliance": "知识合规审核",
     "recheck": "待复审",
@@ -132,7 +133,7 @@ KINDS: dict[str, str] = {
     "material_chase": "资料催收",                       # issue 1681（E4）：约定日期为明天、今天刚到期的资料，给项目经理（app/project/materials.py reminders）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
-ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "kb_content": "去审核", "kb_compliance": "去审核",
+ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "deliv_sample": "去抽检", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可", "benchmark": "去认可", "kb_overdue": "去督办",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
@@ -141,7 +142,7 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "kb_purchase": "去决定", "material_chase": "去催收", "kb_recheck": "去处理"}
-MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
+MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "deliv_sample": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "kb_pack": 5, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "model_down": 5, "model_expired": 2, "backup_overdue": 10, "audit_chain": 10,
@@ -150,7 +151,8 @@ MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_r
            "template_approval": 5, "template_layout": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
            "kb_purchase": 3, "material_chase": 2, "kb_recheck": 15}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
-             "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
+             "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署",
+             "deliv_sample": "标准深度交付件已签署并被抽中，请事后审阅；发现问题会登记质量事件", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可", "benchmark": "基准数据待认可",
              "kb_overdue": "知识审批卡超过 7 天没人处理",
@@ -192,7 +194,7 @@ LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
 GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign",
             "early_start": "approve", "kb_tradeoff": "approve",   # issue 2071：总成 5.x 我的任务›审批与认可
-            "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
+            "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve", "deliv_sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
             "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
@@ -1221,6 +1223,23 @@ def _src_expert_review(c: Ctx) -> list[Task]:
     return tasks
 
 
+def _src_deliv_sample(c: Ctx) -> list[Task]:
+    """六期 #1308：本人是成员的项目里，已签署、被抽中待审、本人可审（非起草 / 修改人）的交付件。"""
+    db, user, roles, codes = c.db, c.user, c.roles, c.codes
+    from ..models import SignOff
+    from . import expert_sample
+
+    ids = set(db.scalars(select(SignOff.deliverable_id).where(SignOff.action == expert_sample.PICK,
+                                                              SignOff.project_id.in_(codes))))
+    tasks: list[Task] = []
+    for d in db.scalars(select(Deliverable).where(Deliverable.id.in_(ids)).order_by(Deliverable.id)) if ids else ():
+        if expert_sample.refusal(db, d, user, roles) is None:
+            code = codes[d.project_id]
+            tasks.append(Task(kind="deliv_sample", ref_id=d.id, title=d.title, project_code=code,
+                              link=f"/project/{code}/docs?d={d.code}", impact=1.0))
+    return tasks
+
+
 def _src_kb_review(c: Ctx) -> list[Task]:
     db, me, roles, routed = c.db, c.me, c.roles, c.routed
     tasks: list[Task] = []
@@ -1661,6 +1680,7 @@ SOURCES: tuple[Source, ...] = (
            lambda c: bool(c.codes)),
     Source("retro_team", _src_retro_team, {"retro_team"}, lambda c: bool(c.codes)),
     Source("expert_review", _src_expert_review, {"expert_review"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
+    Source("deliv_sample", _src_deliv_sample, {"deliv_sample"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
     Source("kb_review", _src_kb_review, {*CONTENT_KINDS, "kb_compliance"}, lambda c: bool(c.roles & rv.KNOWLEDGE_ROLES)),
     Source("kb_published", _src_kb_published, {"sample", "recheck"}, lambda c: bool(KNOWLEDGE_EXPERT in c.roles)),
     Source("poison", _src_poison, {"poison"}, None),

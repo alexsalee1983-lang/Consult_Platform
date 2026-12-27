@@ -247,8 +247,13 @@ def list_reviews(db: Session, d: Deliverable) -> list[QualityReview]:
                            .order_by(QualityReview.id.desc())))
 
 
+SAMPLE_ACTIONS = ("sample_pick", "sample_pass", "sample_issue")   # 与 expert_sample 同口径
+
+
 def list_signoffs(db: Session, d: Deliverable) -> list[SignOff]:
-    return list(db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id).order_by(SignOff.id)))
+    # 六期 #1308：签署后抽检记录（sample_*）不算签署历史，抽检状态另见 sample_pending
+    return list(db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id, SignOff.action.notin_(SAMPLE_ACTIONS))
+                           .order_by(SignOff.id)))
 
 
 def list_waivers(db: Session, r: QualityReview) -> list[ReviewWaiver]:
@@ -1213,6 +1218,8 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     db.flush()
     from . import freeze                       # 五期 A66：上游签署后给受影响的下游发影响卡
     freeze.on_signed(db, project, d)
+    from . import expert_sample                # 六期 #1308：标准深度签署后按比例抽给知识专家事后审阅
+    expert_sample.on_signed(db, project, d)
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=s.versions, review_id=g.review.id,
                  submit_id=sub.id, waived=g.waived, comment_length=len(comment),
