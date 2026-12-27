@@ -120,7 +120,7 @@ NAMES: dict[str, str] = {
     "kb.batch_import": "批次导入", "kb.batch_rollback": "回滚入库批次", "kb.batch_rollback_undo": "撤销批次回滚",
     "kb.batch_start": "开始入库批次", "kb.bench_answer": "专家工作台作答",
     "kb.candidate": "候选条目", "kb.candidate_promote": "候选晋级", "kb.candidate_return": "候选退回",
-    "kb.candidate_scan": "候选扫描", "kb.chat_gap": "对话发现知识缺口", "kb.compliance_auto": "合规自动审核",
+    "kb.candidate_scan": "候选扫描", "kb.flow_daily": "知识流水线日报", "kb.flow_stall": "知识流水线停滞告警", "kb.chat_gap": "对话发现知识缺口", "kb.compliance_auto": "合规自动审核",
     "kb.control_link": "挂接控制项", "kb.control_link_agent": "Agent 挂接控制项", "kb.control_relink": "重挂控制项",
     "kb.deid": "去标识", "kb.deid_agent": "Agent 去标识", "kb.deid_decision": "去标识确认",
     "kb.deid_sample_timeout": "去标识抽检超时", "kb.domain_review": "统一域复核", "kb.draft": "起草条目",

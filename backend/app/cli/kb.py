@@ -490,6 +490,24 @@ def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
     return source_fill._queue(db, r, "cli", args.limit, True)
 
 
+def kb_flow(args: argparse.Namespace) -> int:
+    """#2272 N5：五环节流入 / 流出 / 存量与近 6 小时停滞环节（只读、只出条数）；有停滞返回 1。"""
+    import json
+
+    from ..kb import flow_beat
+
+    with SessionLocal() as db:
+        fl = flow_beat.flows(db, args.hours)
+        bad = flow_beat.stalled(flow_beat.flows(db, flow_beat.STALL_HOURS))
+    if args.json:
+        print(json.dumps({"hours": args.hours, "flows": fl, "stalled_6h": bad}, ensure_ascii=False))
+    else:
+        for s in flow_beat.STAGES:
+            print(f"{flow_beat.LABELS[s]}：入 {fl[s]['in']}、出 {fl[s]['out']}、存量 {fl[s]['stock']}")
+        print("近 6 小时零流出：" + ("、".join(flow_beat.LABELS[s] for s in bad) or "无"))
+    return 1 if bad else 0
+
+
 def kb_disposition(args: argparse.Namespace) -> int:
     """#2186：在审逐条定去向报数，不记原文；无去向（不变式破坏）返回 1。"""
     import json
