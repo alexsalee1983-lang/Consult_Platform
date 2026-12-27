@@ -278,6 +278,14 @@ def blocking_of(db: Session, r: QualityReview) -> Blocking:
                     unlisted=max(agent - (len(listed) - soft_rule), 0), waived=waived)
 
 
+READONLY_REGEN = "D3"   # issue 2301（#2263-6）：只读、由平台按依据重新生成的交付件（事实清单，同 runs.FACTS_DELIVERABLE）
+
+
+def regen_reason(d: Deliverable, major: int) -> str:
+    """只读交付件评审出“重要”项：人改不了正文，也不能带着签，只能重新生成后重新评审。"""
+    return f"评审有 {major} 项“重要”问题：{d.code} 只读，须重新生成后重新评审再签，不能带“重要”项签署"
+
+
 def gate(db: Session, d: Deliverable) -> Gate:
     """提交签署 / 签署的门禁。reasons 为空才放行。"""
     reasons: list[str] = []
@@ -321,6 +329,8 @@ def gate(db: Session, d: Deliverable) -> Gate:
             reasons.append(f"评审 Agent 提出 {b.agent_open} 项阻断问题未处理：修改后重新评审，或由项目经理写理由驳回")
         if b.unlisted:
             reasons.append(f"评审 Agent 统计的阻断比问题清单多 {b.unlisted} 项，无法逐条驳回，请重新评审")
+        if r.revision == d.revision and r.major and d.code == READONLY_REGEN:
+            reasons.append(regen_reason(d, r.major))
         waived = b.waived
         custom = customizations.gate_reason(db, d.project, d, r.created_at)   # 四期 A30：定制项变更须重新评审
         if custom:

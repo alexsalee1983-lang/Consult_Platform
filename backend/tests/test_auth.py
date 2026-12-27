@@ -521,6 +521,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/chain"),
     ("GET", "/api/projects/BANK-A/runs/1"),
     ("POST", "/api/projects/BANK-A/runs/1/cancel"),
+    ("POST", "/api/projects/BANK-A/runs/facts"),
     ("PUT", "/api/projects/BANK-A/members/x"),
     ("DELETE", "/api/projects/BANK-A/members/x"),
     ("POST", "/api/projects/BANK-A/acceptance"),
