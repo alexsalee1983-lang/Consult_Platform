@@ -511,12 +511,12 @@ def test_execute_accumulates_pause_only_when_no_open_pack(monkeypatch):
         dp.execute(db, "platform")
         r = dp._state_row(db, vid)
         st = dp.state(db, vid)
-        r.findings = {"disposition": {**st, "refetch_at": _ago(9), "since": _ago(9), "refetch_tick": _ago(2)}}
+        r.findings = {"disposition": {**st, "refetch_at": _ago(9), "since": _ago(9), "refetch_tick": _ago(3)}}
         db.commit()
-        dp.execute(db, "platform")                                   # 派包为 0：这 2 天记为暂停，不驳回
+        dp.execute(db, "platform")                                   # 派包为 0：这 3 天记为暂停，9-3 < 7 不驳回（别卡在 7 天边界上）
         assert db.get(KbVersion, vid).status == "in_review"
         st = dp.state(db, vid)
-        assert 1.9 < st["refetch_paused"] < 2.1 and st["refetch_tick"]
+        assert 2.9 < st["refetch_paused"] < 3.1 and st["refetch_tick"]
         db.add(KbDispatchPack(code=f"PK-T{secrets.token_hex(3)}", batch="2026-W52", gap_ids=[], urls=[]))
         db.commit()
         assert not dp.dispatch_idle(db)
