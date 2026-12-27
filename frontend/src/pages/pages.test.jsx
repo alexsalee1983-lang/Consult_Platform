@@ -529,7 +529,7 @@ test("D3 核对并签署：门禁 0 问题才给合并签；有问题回到逐�
 
 const REGEN = "评审有 1 项“重要”问题：D3 只读，须重新生成后重新评审再签，不能带“重要”项签署";
 
-test("D3 只读评审有“重要”项：不给签、不给提交，只给项目经理“重新生成”（issue 2301 / #2263-6）", () => {
+test("D3 只读评审有“重要”项：不给签、不给提交，只给项目经理“重新生成”（issue 2301 / issue 2263 第 6 项）", () => {
   const d = { sections: [{ seq: 1 }] };
   const so = { status: "drafting", gate: false, reasons: [REGEN], merged: true, merged_ready: false };
   const pm = nowTodos({ d, so, isManager: true, edit: "tool" });
