@@ -213,3 +213,107 @@ def test_worker_hourly_runs_disposition():
     from app import worker
 
     assert hasattr(worker, "_kb_disposition")
+
+
+# ---- #2242：人工卡按原因分类，可由 Agent 按清单判的改回 Agent 先判 ----
+
+from app.kb import agent_review as ar  # noqa: E402
+
+_OK_CHECKS = {k: {"pass": True, "reason": "虚拟"} for k in ar.CHECKS}
+
+
+def _agent_f(**kw) -> dict:
+    return {"agent": "ok", "conclusion": "通过", "checks": _OK_CHECKS, "issues": [], "rules_failed": [],
+            "verdict": {"verdict": "include"}, **kw}
+
+
+@pytest.mark.parametrize(("v", "rows", "who", "reason"), [
+    (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], "no_source"),
+    (_v(), [_sf(stuck=["timely"], done=["补了施行日期"])], [source_fill.REVIEWER], "fill_stuck"),
+    (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], "retry_exhausted"),
+    (_v(candidate_result="returned"), [], [], "human"),
+    (_v(), [_sf(stuck=[])], ["expert1"], "human"),
+    (_v(retired=True), [], [], "human"),
+    (_v(doc_type="SOP", ref=""), [], [], "no_ref"),
+    (_v(doc_type="SOP"), [], [], "not_applicable"),
+])
+def test_every_manual_card_has_a_reason_category(v, rows, who, reason):
+    d = dp.classify(v, rows, who)
+    assert d.kind == dp.MANUAL and d.reason == reason and reason in dp.MANUAL_REASONS
+
+
+def test_eligible_non_src_with_empty_ref_goes_to_agent_first(monkeypatch):
+    """依据为空的第二级条目先交知识审核 Agent（Agent 审核里先补依据，#2055），不直接扔人工。"""
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    d = dp.classify(_v(doc_type="REF", ref=""), [], [])
+    assert d.kind == dp.AGENT
+
+
+def test_agent_failed_record_is_retried_then_exhausted(monkeypatch):
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    v, who = _v(doc_type="REF"), [ar.REVIEWER]
+    failed = [_agent_f(agent="failed", conclusion="")]
+    d = dp.classify(v, [], who, agent_rows=failed)
+    assert d.kind == dp.AGENT and d.reason == "agent_retry"
+    d = dp.classify(v, [], who, {"kind": dp.AGENT, "since": _ago(0.5), "agent_retry": dp.AGENT_RETRY},
+                    agent_rows=failed)
+    assert d.kind == dp.MANUAL and d.reason == "retry_exhausted"
+
+
+def test_agent_passed_but_paused_is_retried_once_resumed(monkeypatch):
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    v, who, rows = _v(doc_type="REF"), [ar.REVIEWER], [_agent_f()]
+    assert dp.classify(v, [], who, agent_rows=rows, paused="抽检不通过率超限").reason == "paused"
+    d = dp.classify(v, [], who, agent_rows=rows)
+    assert d.kind == dp.AGENT and d.reason == "agent_retry"
+
+
+def test_agent_flagged_and_expert_cards_stay_manual(monkeypatch):
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])]
+    d = dp.classify(_v(doc_type="REF"), [], [ar.REVIEWER], agent_rows=flagged)
+    assert d.kind == dp.MANUAL and d.reason == "agent_flagged" and "1" in d.why
+    monkeypatch.setattr(ar, "eligible", lambda v: False)
+    monkeypatch.setattr(ar, "advisory", lambda v: True)
+    d = dp.classify(_v(doc_type="CAS"), [], [ar.REVIEWER], agent_rows=[_agent_f()])
+    assert d.kind == dp.MANUAL and d.reason == "expert" and "expert" in dp.HUMAN_REASONS
+
+
+def test_retry_due_reads_agent_record():
+    assert ar.retry_due(_agent_f(agent="failed")) == "failed"
+    assert ar.retry_due(_agent_f()) == "paused"
+    assert ar.retry_due(_agent_f(conclusion="存疑")) == ""
+    assert ar.retry_due({}) == ""
+
+
+def test_summary_and_audit_report_manual_by_reason(monkeypatch):
+    """去向守恒：人工卡各原因之和 == 人工卡条数；看门狗（审计 kb.disposition）按新口径报原因计数。"""
+    from app.models import AuditLog
+
+    monkeypatch.setattr(ar, "eligible", lambda v: v.item.doc_type == "REF")
+    with SessionLocal() as db:
+        _make(db, _v(doc_type="SOP", ref=""))
+        _make(db, _v(doc_type="SOP"))
+        _make(db, _v(), _sf(stuck=["timely"], done=["补了施行日期"]))
+        vid = _make(db, _v(doc_type="REF"))
+        db.add(KbReview(version_id=vid, reviewer=ar.REVIEWER, review_role=ar.ROLE, decision="flag",
+                        comment="虚拟", findings=_agent_f(agent="failed")))
+        db.commit()
+        s = dp.summary(db)
+        assert s["none"] == 0 and sum(s["by_kind"].values()) == s["total"]
+        mr = s["manual_by_reason"]
+        assert set(mr) == set(dp.MANUAL_REASONS) and sum(mr.values()) == s["by_kind"][dp.MANUAL]
+        assert s["human_required"] == sum(mr[k] for k in dp.HUMAN_REASONS)
+        assert s["fill_stuck_by"].get("timely", 0) >= 1
+        assert dp.disposition_all(db)[vid].reason == "agent_retry"
+        out = dp.execute(db, "platform")
+        assert sum(out["manual_by_reason"].values()) == out["by_kind"][dp.MANUAL]
+        detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == dp.ACTION).order_by(AuditLog.id.desc()))
+        assert "manual_by_reason" in (detail or "")
+        jobs_ = [j for j in db.scalars(select(Job).where(Job.kind == "kb.agent_review"))
+                 if f'"version_id": {vid}' in (j.payload or "")]
+        assert len(jobs_) == 1 and '"retry": true' in jobs_[0].payload
+        assert dp.state(db, vid)["agent_retry"] == 1
+        dp.execute(db, "platform")                                  # 同一时段内不重复排
+        assert len([j for j in db.scalars(select(Job).where(Job.kind == "kb.agent_review"))
+                    if f'"version_id": {vid}' in (j.payload or "")]) == 1
