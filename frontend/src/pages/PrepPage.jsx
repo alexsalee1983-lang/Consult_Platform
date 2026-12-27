@@ -18,6 +18,7 @@ import QuestionnaireEditor from "../components/QuestionnaireEditor.jsx";
 import { Drawer, EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
+import Carryover from "../components/Carryover.jsx";
 import { useProject } from "./ProjectPages.jsx";
 import Workbench from "../components/Workbench.jsx";
 import { BENCHES, benchTabs } from "../bench/benches.js";
@@ -256,6 +257,7 @@ function SurveyAlign({ code, strict }) {
           <div className="pnl pad sub mt6" role="note">问卷题量随档位；按部门裁题，不问与该部门业务无关的题。</div>
         </div>
       </div>
+      <Carryover code={code} />
       {strict ? (
         <>
           <div className="pnl pad sub mt8" role="note">严格保护不发客户自评包：客户在现场去标识后按摘要卡提交，先登记书面同意再导入。</div>

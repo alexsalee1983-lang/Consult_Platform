@@ -218,7 +218,7 @@ NAMES: dict[str, str] = {
     "project.opportunity_add": "登记后续机会", "project.opportunity_handover": "后续机会转商务",
     "project.opportunity_remove": "删除后续机会", "closeout.archive": "生成归档包", "closeout.archive_download": "下载归档包",
     "project.sign_proof": "签署凭证", "project.stage_pack": "阶段包",
-    "project.summary_card": "摘要卡", "project.summary_card.withdraw": "撤回摘要卡",
+    "project.summary_card": "摘要卡", "project.carryover": "查看承接上一期结论", "project.summary_card.withdraw": "撤回摘要卡",
     "project.survey_prep_rewrite": "调研准备重写", "project.survey_q_draft": "问卷 Agent 出题", "project.terminate": "终止项目", "project.tradeoffs": "取舍建议", "project.tradeoff_rewrite": "按决策卡重写目标方案",
     "project.weekly_report_export": "导出周报",
     "quality.check": "质量检查", "quality.request": "申请质量审核", "quality.review": "质量审核", "quality.waive": "质量项豁免",

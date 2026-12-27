@@ -1161,6 +1161,7 @@ export const api = {
   kbTradeoffNote: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/note`,
     { method: "POST", body: JSON.stringify({ text }) }),
   kbTradeoffs: () => request("/api/kb-tradeoffs"),
+  carryover: (code) => request(`/api/projects/${encodeURIComponent(code)}/carryover`),   // #1299
   projectDepth: (code) => request(`/api/projects/${encodeURIComponent(code)}/depth`),
   changeDepth: (code, depth, reason) => request(`/api/projects/${encodeURIComponent(code)}/depth`,
     { method: "POST", body: JSON.stringify({ depth, reason }) }),
