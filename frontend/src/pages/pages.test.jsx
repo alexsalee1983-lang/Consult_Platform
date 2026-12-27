@@ -1160,6 +1160,31 @@ test("单 1232 新建项目一步完成（54-v4 M6.new）：不再出四步条�
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "创建并进入项目")).toBe(true);
 });
 
+test("单 1299 立项可选上一期项目；承接块只列去标识通过的结论，不显示现场证据编号", async () => {
+  stub.projects = async () => [{ code: "BANK-A" }, { code: "GRID-B" }];
+  const { default: NewProject } = await import("../components/NewProject.jsx");
+  const c = await render(<NewProject onClose={() => {}} />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const sel = c.querySelector('[aria-label="上一期项目"]');
+  expect([...sel.options].map((o) => o.value)).toEqual(["", "BANK-A", "GRID-B"]);
+  expect(sel.closest("label").textContent).toContain("不承接原文");
+
+  const { default: Carryover } = await import("../components/Carryover.jsx");
+  stub.carryover = async () => ({ predecessor: "", cards: [], skipped: 0, note: "" });
+  const none = await render(<Carryover code="BANK-B" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(none.querySelector('[aria-label="承接上一期"]')).toBeNull();
+  stub.carryover = async () => ({ predecessor: "BANK-A", skipped: 1, note: "只承接去标识结论",
+    cards: [{ item: "特权账号复核", finding: "近 12 个月未复核", magnitude: "约 30 个", deid: "通过" }] });
+  const d = await render(<Carryover code="BANK-B" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const box = d.querySelector('[aria-label="承接上一期"]');
+  expect(box.textContent).toContain("承接上一期 · BANK-A");
+  expect(box.textContent).toContain("特权账号复核");
+  expect(box.textContent).toContain("1 张去标识检查未通过");
+  delete stub.projects; delete stub.carryover;
+});
+
 test("六期 A100 交付件逐条、培训标项目管理任务、存疑与初版主计划", async () => {
   const st = { card: { status: "draft" },
     items: [{ name: "现状评估与差距分析报告", acceptance: "经甲方确认", codes: ["D4"], titles: ["D4 现状评估报告"], pm_task: false, mapped_to: "D4", source: "合同第 4 条" },

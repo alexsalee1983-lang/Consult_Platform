@@ -106,6 +106,7 @@ from .kb import (  # noqa: F401
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
     kb_disposition,
+    kb_reject_reconcile,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
     kb_fill_guard_stats,
@@ -432,6 +433,10 @@ def main(argv: list[str] | None = None) -> int:
     kfl.add_argument("--hours", type=int, default=24, help="统计窗口小时数，默认 24")
     kfl.add_argument("--json", action="store_true", help="输出 JSON（看门狗、日报转发用）")
     kfl.set_defaults(func=kb_flow)
+    krr = sub.add_parser("kb-reject-reconcile", help="#2243：已有驳回记录、状态却仍在审的版本改为已驳回；默认只列出，--apply 才写"
+                         "（worker 每小时去向执行前也会自动做）")
+    krr.add_argument("--apply", action="store_true", help="写入：改为已驳回并记审计")
+    krr.set_defaults(func=kb_reject_reconcile)
     kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
     kfg.set_defaults(func=kb_fill_guard_stats)
     kfr = sub.add_parser("kb-fill-guard-recheck", help="#2152：卡在机密级的在审 SRC 按现行机密级检测重检，未命中放回补全；"

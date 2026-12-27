@@ -55,7 +55,11 @@ def stage(db: Session, v: KbVersion, actor: str) -> None:
 
 
 def return_to_review(db: Session, v: KbVersion, actor: str, reason: str) -> None:
-    """抽检不通过：退回人工两项审核队列（in_review），删掉候选切片；人工发布时重新切片。"""
+    """抽检不通过：退回人工两项审核队列（in_review），删掉候选切片；人工发布时重新切片。
+    #2243：会话不在提交后过期，先从库里重读状态；已被别的任务驳回、发布的不再改回在审。"""
+    db.refresh(v, ["status"])
+    if v.status != STATUS:
+        return
     db.execute(delete(KbChunk).where(KbChunk.version_id == v.id))
     v.status, v.candidate_result = "in_review", "returned"
     db.commit()

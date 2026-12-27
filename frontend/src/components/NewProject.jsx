@@ -26,12 +26,14 @@ export default function NewProject({ onClose }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const [products, setProducts] = useState(null);
-  const [f, setF] = useState({ code: "", product: "", modules: [], tier: "", manager: "", industry: "", org_type: "", weeks: 12, early_start: false, depth: "standard" });
+  const [f, setF] = useState({ code: "", product: "", modules: [], tier: "", manager: "", industry: "", org_type: "", weeks: 12, early_start: false, depth: "standard", predecessor: "" });
   const [basis, setBasis] = useState({ kind: "contract", file: null, presales: null });   // 第 1 步：上传合同（售前材料选填）
+  const [mine, setMine] = useState([]);   // #1299 上一期项目候选：本人所在的项目
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    api.projects().then((ps) => setMine(Array.isArray(ps) ? ps : [])).catch(() => setMine([]));
     api.catalogProducts().then((ps) => {
       setProducts(ps);
       const first = ps.find((p) => p.ready);
@@ -145,6 +147,12 @@ export default function NewProject({ onClose }) {
         </label>
         <label className="sub">计划周数<input className="inp" type="number" min={1} max={104} value={f.weeks} onChange={set("weeks")} /></label>
       </div>
+      <label className="sub">上一期项目（选填；只承接上一期严格保护项目去标识摘要卡的结论，不承接原文）
+        <select className="inp" aria-label="上一期项目" value={f.predecessor} onChange={set("predecessor")}>
+          <option value="">不承接</option>
+          {mine.map((x) => <option key={x.code} value={x.code}>{x.code}</option>)}
+        </select>
+      </label>
       {error && <div className="sub err">{error}</div>}
       <div className="row"><button className="u-btn pri" disabled={busy || !f.code.trim() || !prod?.ready || !f.tier || !f.industry} onClick={submit}>创建并进入项目</button>
         <span className="sub">立项后产品和模块不能再改；配置改版只影响之后立项的项目。</span></div>
