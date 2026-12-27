@@ -155,3 +155,9 @@ test("issue 1528：定稿去启动包签字（D1）；首次作业指导默认�
   await act(async () => { btn(c, "定稿").click(); });
   expect(c.querySelector("dialog[aria-label^='定稿']")).not.toBeNull();
 });
+
+test("页头：有 level 1 标题“材料”（每页四层的页头层）", async () => {
+  stub.kickoffPack = async () => pack();
+  const c = await render(<KickoffPack code="BANK-A-1" />);
+  expect(c.querySelector("h1")?.textContent).toBe("材料");
+});

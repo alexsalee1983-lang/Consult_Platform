@@ -12,7 +12,8 @@ backend/tests/test_mock_llm_contract_n7.py 逐条断言剧本过各 Agent 的输
 用它从立项走到处置完成；改剧本或改平台解析任一侧，契约测试当场红。
 - 合同要点卡（系统提示含“抽取合同要点卡”）：一个 JSON 对象，虚拟客户的固定要点
 - 交付链各步（问题含“交付链第”）：D3 按能力域分章 + 待补证据；差距分析给差距分析表（含不符合、部分符合）
-  和成熟度初判表；D4～D8 按 SOC 大纲逐章起草；来源取问题里出现的证据编号（严格档只用 S-xx），没有写 [推断]
+  和成熟度初判表；D4～D8 按 SOC 大纲逐章起草；来源取问题里的证据编号
+  （有平台数据块“<<<资料开始>>>…<<<资料结束>>>”时只取块内的；严格档只用 S-xx），没有写 [推断]
 - 多文件逐份起草（问题含“本次只起草”）：条款章 + 配套表单 + 对应差距
 - 质量评审（问题含“做质量评审”）：问题表、统计行、评审结论三者一致；正文有资质边界用语时判阻断、不通过
 - 脱敏审查（系统提示含 residual_terms）：固定 JSON 审查结果
@@ -42,6 +43,7 @@ def models():
 _CODE = re.compile(r"(?<![A-Za-z0-9-])([SIDO]-\d{2,4})(?![0-9-])")
 _DOMAINS = re.compile(r"[能力评估]+域（([^）]+)）")
 _FILE = re.compile(r"本次只起草“本次文件清单”里的一份文件：《([^》]+)》")
+_DATA = re.compile(r"<<<资料开始>>>(.*?)<<<资料结束>>>", re.S)
 _SAMPLES = ("[I-01] [D-02] [O-01]", "[I-xx] [D-xx] [O-xx]", "来源标注写 [S-02]", "写成“现场 D-03”")
 DEFAULT_DOMAINS =["组织与人员", "流程", "技术平台与数据源", "度量与改进"]
 # 资质边界用语（与平台规则同口径的最小集合）：评审时正文出现、前面没有否定词（“不出具测评结论”）就判阻断
@@ -84,6 +86,9 @@ def _reply(question: str) -> str:
 
 def _codes(question: str) -> list[str]:
     """问题里出现的证据编号；严格档（出现 S-xx）只用摘要卡编号。"""
+    blocks = _DATA.findall(question)                 # 有平台数据块时只取块内编号（issue 1962）
+    if blocks:
+        question = "\n".join(blocks)
     for sample in _SAMPLES:                          # 输出规则里举例的编号不是本项目证据，不引用
         question = question.replace(sample, "")
     codes = list(dict.fromkeys(_CODE.findall(question)))
