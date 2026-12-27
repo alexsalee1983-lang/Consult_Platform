@@ -10,6 +10,7 @@
   模板正文与基线文字变了的，标题出现在变化行里的章标“需更新”（loops.on_upstream_change，读时比对，不建依赖图），
   不改正文、不调用模型。
 - 客户模板不受公司升版影响：项目上传了客户模板时不出角标。
+- issue 2048：all 列全部交付件所用模板名与版本（模板版本表），不论有无新版。
 - 审计只记版本号与计数，不记模板或正文文字。
 """
 from __future__ import annotations
@@ -101,12 +102,14 @@ def _diff(old: dict[str, str], new: dict[str, str]) -> list[dict[str, Any]]:
 
 
 def updates(db: Session, user: User, p: Project) -> dict[str, Any]:
-    latest = None if _client_in_use(p) else _active()
-    out: dict[str, Any] = {"client_template": _client_in_use(p), "latest": latest,
-                           "can_rebase": is_manager(db, p, user), "items": []}
+    client = _client_in_use(p)
+    latest = None if client else _active()
+    used, sent = _events(db, p)
+    out: dict[str, Any] = {"client_template": client, "latest": latest,
+                           "can_rebase": is_manager(db, p, user), "items": [],
+                           "all": [_used_row(d, client, latest, used.get(d.code)) for d in p.deliverables]}
     if latest is None:
         return out
-    used, sent = _events(db, p)
     cache: dict[int, dict[str, str]] = {}
     for d in p.deliverables:
         v = used.get(d.code)
@@ -118,6 +121,17 @@ def updates(db: Session, user: User, p: Project) -> dict[str, Any]:
                              "hint": f"{why}，{LOCK_HINT}" if why else "",
                              "diff": _diff(_parts(v, cache), _parts(latest, cache))})
     return out
+
+
+def _used_row(d: Deliverable, client: bool, latest: int | None, v: int | None) -> dict[str, Any]:
+    """issue 2048：模板版本表一行——客户模板 / 公司模板 vN（导出过记的版本；未导出过 = 生成时用的生效版）/ 内置模板。"""
+    if client:
+        name, v = "客户模板", None
+    elif v is not None or latest is not None:
+        name = f"公司模板 v{v if v is not None else latest}"
+    else:
+        name = "内置模板"
+    return {"code": d.code, "title": d.title, "template": name, "used": v}
 
 
 def _targets(d: Deliverable, changed: list[dict[str, str]]) -> list[tuple[str | None, int | None]]:

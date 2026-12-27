@@ -38,11 +38,13 @@ class Settings(BaseSettings):
     llm_model_catalog: str = ""
     llm_connect_timeout_seconds: float = 5        # 建立连接超时
     llm_timeout_seconds: int = 120                # 等待模型回复（非流式整体 / 流式两段输出之间）的超时
+    llm_call_deadline_seconds: float = 300        # #2142 单次请求墙钟总时限（非流式到读完、流式到开始输出；0 = 关），慢速吐字也会截断
     llm_max_retries: int = 2                      # 连接失败、超时、429、5xx 时重试次数（流式只在开始输出前重试）
     llm_retry_backoff_seconds: float = 1.0        # 指数退避基数：1s、2s、4s……
     llm_max_concurrency: int = 0                  # 四期 A31⑪：同时在途的模型调用上限（0 = 不限），满了按 对话>交付链>知识后台 排队
     llm_queue_alert: int = 20                     # 六期 #922：网关排队数达到这个数，给系统管理员出“网关排队超过阈值”卡
     llm_queue_alert_seconds: int = 120            # 六期 #922：最久的排队调用等了这么多秒，也出卡
+    api_p95_alert_ms: int = 1000                  # #2043：运行状况“接口 p95 · 近 24 小时”告警线（毫秒），超过的小时标红
     llm_max_continuations: int = 3                # 输出被截断（finish_reason=length）时最多续写几次，仍不完整按失败处理
     llm_health_ttl_seconds: int = 30              # 模型可用性检查结果缓存时间
     # 自动假名化：把项目卡中登记的客户名、人名、系统名替换成占位符再发给模型，回复里再换回来。
@@ -72,6 +74,8 @@ class Settings(BaseSettings):
     push_heartbeat_seconds: float = 15.0  # 推送通道心跳（秒），同时复核会话是否还在
     push_stream_seconds: float = 300.0  # 一条推送连接最长保持（秒），到时断开由浏览器自动重连
     tasks_store_ttl_seconds: int = 600  # 六期 A195：“我的任务”待办表兜底时长（秒），超过即重算；worker 也按它定时全量刷新
+    tasks_read_stale: bool = True       # #1998：读请求遇到过期的来源不当场重算，先给旧数据（标“刷新中”）并排 tasks.refresh；从没算过的来源仍当场算
+    tasks_summary_cache_seconds: int = 60  # #1998：排序结果按人缓存的最长秒数（依赖表版本号变了即失效；提醒阶段等随时间变的按它兜底）
 
     # 向量服务（OpenAI 兼容 /embeddings），同样只经网关调用。决策记录 2026-11-08：公司模型平台的 embedding
     # 接口就绪前，用 CPU 上的小型中文向量模型（docker compose 的 embed 服务）；就绪后只改这里并重新向量化。
@@ -147,6 +151,23 @@ class Settings(BaseSettings):
     # 六期 G3（#1239，总成第六节第 7 步）：知识审核两家模型各审一遍（第二家避开第一家的家族），两家都通过才自动发布；
     # 一家通过一家存疑出裁决卡（知识专家“我的任务”里归“裁决冲突”）。关掉回到单模型审核。
     kb_dual_review: bool = True
+    # #1927 后台任务分道：这些种类走长任务道（worker 单独一个线程领取），其余走日常道，长任务占槽时日常任务照常执行；
+    # 长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试、不续租）。
+    job_long_kinds: str = "eval_gate.run,kb.batch_eval,kb.trial_calibration"
+    job_long_timeout_seconds: int = 7200
+    # #2142 限时：日常道、补全道、批量道所有种类超过 JOB_SHORT_TIMEOUT_SECONDS 秒即判失败（JobTimeout，不重试），
+    # 释放槽位并写审计，卡住的任务不再堵死队列；0 = 关。JOB_TIMEOUT_OVERRIDES 按“种类=秒,…”单独设时限（0 = 该种类不限）。
+    job_short_timeout_seconds: int = 900
+    job_timeout_overrides: str = ""
+    # #2106 知识补全道：这些种类（Agent 从原件补全 SRC 元数据）由 worker 另起 JOB_FILL_WORKERS 个线程并行领取，
+    # 不占日常道；单线程约 20 份/小时，默认 10 个约 200 份/小时、24 小时可消化 4419 条在审 SRC；同时在途的模型调用仍受
+    # LLM_MAX_CONCURRENCY 约束（知识后台优先级最低），自动发布照常受抽检与暂停约束。设 0 回到日常道串行。
+    job_fill_kinds: str = "kb.source_fill"
+    job_fill_workers: int = 10
+    # #2110 批量道：这些批量回扫种类（单条几分钟模型调用）由 worker 另开 JOB_BULK_WORKERS 个线程并发领取，不堵日常道；
+    # 并发数按私有化模型可用并发调（同时受 LLM_MAX_CONCURRENCY 限制），0 = 不开批量道、仍走日常道。
+    job_bulk_kinds: str = "kb.evidence_fill"
+    job_bulk_workers: int = 3
     # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
     kb_collector_screen: bool = True
@@ -174,6 +195,8 @@ class Settings(BaseSettings):
     # kb-ingest-run；两项都配了才跑。题集默认同回归评测门；比上一批下降超过 DROP_MAX 或低于 KB_EVAL_MIN_ACCURACY 整批撤回
     kb_ingest_dir: str = ""
     kb_ingest_user: str = ""
+    # #1928 回传即排：worker 每隔多少秒扫一次 KB_INGEST_DIR，见到新批次就排 kb.ingest_run（不等每日）
+    kb_ingest_scan_seconds: int = 900
     kb_ingest_eval_questions: str = ""
     kb_ingest_eval_drop_max: float = 0.0
     # 有无知识库对比评测（二期 B1 补充）：kb-eval --compare 用知识库的准确率达标线；开启门禁时最近一次对比评测
@@ -197,8 +220,6 @@ class Settings(BaseSettings):
     kb_assembly_evalsets: str = ""
     # 四格可写率目标（B70 对账口径，六期 #914 由原就绪度目标改名）：如 "SOC·银行=0.7,IRE·电力=0.6"；没配的格看板显示“未校准”
     kb_writable_targets: str = ""
-    # 官方来源白名单之外再认哪些网站（逗号分隔的域名，例如 tc260.org.cn）；内置 gov.cn、nist.gov
-    kb_source_hosts: str = ""
     # 四期 B41 缺口闭环：一批回传导入后正文率（正文页 ÷ 非栏目页文件）低于此值或入库数为 0 推入库报警卡给知识管理员
     kb_body_rate_min: float = 0.5
     # 来源推荐 Agent 命中率（推荐的网址最终采到 ÷ 已有结果的推荐）低于此值、且样本不少于下一项时自动停用（近 90 天）
@@ -298,6 +319,10 @@ class Settings(BaseSettings):
     test_lead_username: str = ""
     test_lead_password: str = ""
     test_lead_totp_secret: str = ""
+    # 第二位业务负责人（#1934）：处置终确认须由发起人以外的业务负责人确认
+    test_lead2_username: str = ""
+    test_lead2_password: str = ""
+    test_lead2_totp_secret: str = ""
 
     # TOTP 密钥加密存储（core/secretbox.py）：编号:base64(32 字节)，逗号分隔，第一把加密、其余只解密；生产必须配置
     totp_keys: str = ""

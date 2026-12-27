@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import tempfile
 import zipfile
 from datetime import date
@@ -51,6 +52,16 @@ def _check_zip(data: bytes) -> None:
             raise reg.SourceError(422, f"回传批次缺 {acq.RETURN_MANIFEST}")
 
 
+def _zip_urls(data: bytes) -> set[str]:
+    """回传批次 zip 里 manifest.json 的网址（_check_zip 已查过有 manifest）；读不出就空集，不影响上传。"""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            rows = json.loads(z.read(acq.RETURN_MANIFEST).decode("utf-8"))["files"]
+        return {str(r["url"]) for r in rows if isinstance(r, dict) and r.get("url")}
+    except (KeyError, TypeError, ValueError, zipfile.BadZipFile):
+        return set()
+
+
 def upload(db: Session, user: User, data: bytes) -> dict[str, Any]:
     if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
         raise reg.SourceError(403, "只有知识管理员能导入回传批次")
@@ -64,6 +75,8 @@ def upload(db: Session, user: User, data: bytes) -> dict[str, Any]:
     storage.put(AREA, key, data)
     job_id = jobs.enqueue(db, JOB_KIND, {"key": key, "user": user.username}, created_by=user.username,
                           max_attempts=1)
+    from . import gap_pool                      # #1977：收到回传批次，网址对上的在途下发包标已回传（核对在后台任务里跑）
+    gap_pool.mark_returned(db, _zip_urls(data))
     audit.record(db, actor=user.username, action="kb.gap.return_upload", result="allowed", size=len(data),
                  sha256=sha[:16], job_id=job_id)
     return {"job_id": job_id}
@@ -75,24 +88,34 @@ def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
 
     actor = str(payload["user"])
     data = storage.get(AREA, str(payload["key"]))
-    with SessionLocal() as db, tempfile.TemporaryDirectory() as tmp:
-        user = db.scalar(select(User).where(User.username == actor))
-        if user is None:
-            raise RuntimeError("导入人已不存在")
-        _check_zip(data)
-        batch = Path(tmp) / "batch"
-        batch.mkdir()
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            for info in z.infolist():
-                if not info.is_dir():
-                    (batch / info.filename).write_bytes(z.read(info))
-        r = ingest_run.run(db, user, batch, questions=ingest_run.questions_path())
-        if r.status == "error":
-            raise RuntimeError(r.reason or "入库流水线出错")
-        if r.report is None or not r.report.ok:
-            return                                  # 已处理过的批次 / 整批拒收（审计 kb.gap.return、kb.ingest_batch 已记）
-        gap_loop.check_intake(db, batch, r.report, r.stored, actor=actor)
-        if r.stored and r.status != ingest_run.ROLLED_BACK:
-            from . import basis_downgrade          # 六期 B59：回传入库当天再跑法规生命周期（与命令行一致）
-            jobs.enqueue(db, basis_downgrade.SWEEP_KIND, {"day": date.today().isoformat()}, created_by=actor,
-                         max_attempts=2)
+    from . import gap_pool
+
+    urls = _zip_urls(data)
+    try:
+        with SessionLocal() as db, tempfile.TemporaryDirectory() as tmp:
+            user = db.scalar(select(User).where(User.username == actor))
+            if user is None:
+                raise RuntimeError("导入人已不存在")
+            _check_zip(data)
+            batch = Path(tmp) / "batch"
+            batch.mkdir()
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                for info in z.infolist():
+                    if not info.is_dir():
+                        (batch / info.filename).write_bytes(z.read(info))
+            r = ingest_run.run(db, user, batch, questions=ingest_run.questions_path())
+            if r.status == "skipped":                  # #1977：已处理过的批次没进核对，已回传的包退回原状态
+                gap_pool.revert_returned(db, urls)
+            if r.status == "error":
+                raise RuntimeError(r.reason or "入库流水线出错")
+            if r.report is None or not r.report.ok:
+                return                                  # 已处理过的批次 / 整批拒收（审计 kb.gap.return、kb.ingest_batch 已记）
+            gap_loop.check_intake(db, batch, r.report, r.stored, actor=actor)
+            if r.stored and r.status != ingest_run.ROLLED_BACK:
+                from . import basis_downgrade          # 六期 B59：回传入库当天再跑法规生命周期（与命令行一致）
+                jobs.enqueue(db, basis_downgrade.SWEEP_KIND, {"day": date.today().isoformat()}, created_by=actor,
+                             max_attempts=2)
+    except Exception:
+        with SessionLocal() as db:          # 任务异常：包不留在已回传，转整包拒收并出例外卡
+            gap_pool.fail_returned(db, urls, actor=actor)
+        raise

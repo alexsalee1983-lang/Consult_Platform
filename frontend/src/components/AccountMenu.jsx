@@ -72,9 +72,12 @@ export default function AccountMenu() {
           )}
           <button type="button" role="menuitem" className="acct-help" aria-expanded={help} onClick={() => setHelp((v) => !v)}>帮助与快捷键</button>
           {help && (
-            <dl className="acct-keys sub" aria-label="快捷键">
-              {KEYS.map(([k, v]) => [<dt key={`k:${k}`}><kbd>{k}</kbd></dt>, <dd key={`v:${k}`}>{v}</dd>])}
-            </dl>
+            <>
+              <dl className="acct-keys sub" aria-label="快捷键">
+                {KEYS.map(([k, v]) => [<dt key={`k:${k}`}><kbd>{k}</kbd></dt>, <dd key={`v:${k}`}>{v}</dd>])}
+              </dl>
+              <Link role="menuitem" className="acct-help" to="/help">帮助页（含练习项目）</Link>{/* issue 2071：练习项目入口 */}
+            </>
           )}
           <div className="acct-ver sub" aria-label="版本" title={ver?.built_at ? `构建时间 ${ver.built_at}` : undefined}>
             版本 <span className="mono">{shortSha(FRONTEND_SHA)}</span>

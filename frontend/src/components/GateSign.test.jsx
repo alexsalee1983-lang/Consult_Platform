@@ -32,7 +32,7 @@ test("点签署先弹确认，列出交付件与责任声明，取消不发请�
 
 test("确认后才合签", async () => {
   await act(async () => btnIn(host, "签 2 份").click());
-  await act(async () => btnIn(dlg(), "确认签署").click());
+  await act(async () => btnIn(dlg(), "签署").click());
   await act(async () => {});
   expect(api.gateSign).toHaveBeenCalledTimes(1);
 });

@@ -247,7 +247,7 @@ def test_draft_refuses_confidential_source_and_demo_mode(tmp_path):
 
 def test_eval_questions_file_is_valid():
     qs = evaluate.load_questions(QUESTIONS)
-    sample_keys = {f.stem for f in SAMPLES.glob("*.md")}
+    sample_keys = {f.stem for f in SAMPLES.glob("*.md")} | {f.stem for f in (SAMPLES / "_relations").rglob("*.md")}
     assert {k for q in qs for k in q.get("expect", [])} <= sample_keys
     assert sum(1 for q in qs if q["mode"] == "basis") >= 8 and any(not q["expect"] for q in qs)
 

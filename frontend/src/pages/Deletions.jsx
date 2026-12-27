@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import ClientFileBench from "../components/ClientFileBench.jsx";
+import DeletionHero from "../components/DeletionHero.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { fmtDate } from "../components/kb.jsx";
@@ -39,6 +40,16 @@ function Record({ rec }) {
   );
 }
 
+// 六期 2009（60-v10）：范围计数后一句结论；法定须保留底稿按份数单列，不随删除
+function ScopeNote({ counts }) {
+  const held = counts?.statutory_held || 0;
+  return (
+    <div className="sub" aria-label="范围计数结论"><b>结论：</b>
+      {held ? `以上全部在删除范围内；法定须保留底稿 ${held} 份按清单单列，不随删除。` : "以上全部在删除范围内；没有标注法定须保留的底稿。"}
+    </div>
+  );
+}
+
 // 六期 A166：发起与终确认都要输入项目代号并勾确认声明
 export function DeclareInputs({ code, value, setValue, declared, setDeclared, text }) {
   return (
@@ -53,7 +64,7 @@ export function DeclareInputs({ code, value, setValue, declared, setDeclared, te
   );
 }
 
-function Detail({ id, onChange, readOnly }) {
+function Detail({ id, onChange, readOnly, back }) {
   const [d, setD] = useState(null);
   const [flowback, setFlowback] = useState("");
   const [refs, setRefs] = useState("");
@@ -70,6 +81,8 @@ function Detail({ id, onChange, readOnly }) {
     setRefs(pre.join(", "));
   }).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
+  const reasonRef = useRef(null);
+  useEffect(() => { if (back && d) reasonRef.current?.focus?.(); }, [back, d]);   // issue 2032：英雄区“退回”聚焦撤销理由
   const certLedger = useCallback(() => api.deletionCertificateExports(id), [id]);
 
   async function act(fn) {
@@ -95,12 +108,14 @@ function Detail({ id, onChange, readOnly }) {
         <>
           <div className="sub">待业务负责人终确认。将删除：</div>
           <Counts counts={d.pending_counts} />
+          <ScopeNote counts={d.pending_counts} />
         </>
       )}
       {d.status === "pending" && !readOnly && (
         <>
           <div className="sub">确认后平台删除以下内容（不可恢复）。已签署的交付件也会删除，客户需要的版本请提前导出。</div>
           <Counts counts={d.pending_counts} />
+          <ScopeNote counts={d.pending_counts} />
           <label className="sub">经验回流情况（必选，不影响删除）
             <select className="inp" value={flowback} disabled={!d.flowback_allowed} onChange={(e) => setFlowback(e.target.value)}>
               <option value="">请选择</option>
@@ -128,7 +143,7 @@ function Detail({ id, onChange, readOnly }) {
           {!can(d, "confirm") && <div className="sub" role="note">{blockedReason(d, "confirm")}</div>}
           {d.kind !== "expiry" && (
             <div className="row">
-              <input aria-label="撤销理由" className="inp f1" maxLength={200} value={reason}
+              <input ref={reasonRef} aria-label="撤销理由" className="inp f1" maxLength={200} value={reason}
                 placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
               <button className="u-btn" disabled={busy || reason.trim().length < 4}
                 onClick={() => act(() => api.cancelDeletion(d.id, reason.trim()))}>撤销申请</button>
@@ -184,6 +199,12 @@ export default function Deletions({ embedded = false, readOnly = false }) {
   const [params] = useSearchParams();
   const want = Number(params.get("id")) || null;  // 六期 F2（LD9）：任务卡带 ?id= 直接展开该申请
   const [openId, setOpenId] = useState(want);
+  const [back, setBack] = useState(false);
+  const openFrom = (id, b) => {                   // issue 2032：英雄区按钮展开该申请并滚到它
+    setOpenId(id);
+    setBack(b);
+    setTimeout(() => document.querySelector(`[aria-label="删除申请 ${id}"]`)?.scrollIntoView?.({ block: "start" }), 0);
+  };
   const [error, setError] = useState("");
 
   const load = useCallback(() => api.deletions(filter).then(setRows).catch((e) => setError(e.message)), [filter]);
@@ -203,6 +224,7 @@ export default function Deletions({ embedded = false, readOnly = false }) {
       {!rows && !error && <Loading inline />}
       {want && rows && filter === "open" && !rows.some((d) => d.id === want) && (
         <section className="pnl pad sub" role="status">删除申请 #{want} 已处理，不在待处理里。</section>)}
+      {rows?.length > 0 && <DeletionHero rows={rows} readOnly={readOnly} onOpen={openFrom} />}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}
       {rows?.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;
@@ -222,12 +244,12 @@ export default function Deletions({ embedded = false, readOnly = false }) {
               </div>
               <div className="row">
                 {d.status === "done" && !readOnly && <ExportButton code={d.project_code} />}
-                <button className="u-btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
+                <button className="u-btn sm" onClick={() => { setBack(false); setOpenId(openId === d.id ? null : d.id); }}>
                   {openId === d.id ? "收起" : "查看"}
                 </button>
               </div>
             </div>
-            {openId === d.id && <Detail id={d.id} onChange={() => { load(); notifyTodos(); }} readOnly={readOnly} />}
+            {openId === d.id && <Detail id={d.id} onChange={() => { load(); notifyTodos(); }} readOnly={readOnly} back={back} />}
           </section>
         );
       })}

@@ -20,7 +20,7 @@ export default function GateSign({ code, g, i = 0, onSigned }) {
   const sign = async () => {
     const names = g.items.map(nameOf).join("、");
     if (!(await askConfirm({ title: `签署关口 ${g.phase + 1} · ${g.name} 的 ${g.items.length} 份？`,
-      risk: `将签：${names}；阻断问题 0。${SIGN_PLEDGE}`, okText: "确认签署" }))) return;
+      risk: `将签：${names}；阻断问题 0。${SIGN_PLEDGE}`, okText: "签署" }))) return;
     setBusy(true);
     setError(null);
     api.gateSign(code, g.phase, `关口 ${g.phase + 1} · ${g.name} 合签`)

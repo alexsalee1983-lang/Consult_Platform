@@ -23,6 +23,16 @@ export function LoadFail({ what = "", onRetry }) {
   );
 }
 
+// issue 2194（总成 2.7）：乐观更新失败回滚后的一行提示“没保存上 · 原因 · 重试”；msg 用 speed.js optimistic() 返回的 message
+export function SaveFail({ msg, onRetry }) {
+  if (!msg) return null;
+  return (
+    <div className="err sub mt6" role="alert">
+      {msg}{onRetry && <>{" · "}<button type="button" className="u-btn sm" onClick={onRetry}>重试</button></>}
+    </div>
+  );
+}
+
 // 取数小工具：load(键, 承诺, 设值)；成功清掉该键的失败标记，失败只记标记（页面状态保持“未取到”），由 LoadFail 提示重试
 // issue 1426（A185 BS03）：p 可以是承诺，也可以是 () => api.xxx(...)；后者在组件卸载（换页）时取消在飞请求。
 // 卸载后回来的结果一律丢弃，取消不算失败。

@@ -19,6 +19,9 @@ export const PAGES = {
   health: { kinds: ["rule_calibration", "rule_change", "kb_tradeoff", "kb_overdue"], max: 5, next: "点热力图的格子看缺口与补齐" },
   panorama: { kinds: ["sample", "recheck", "kb_content", "kb_compliance"], max: 5, next: "点领域行看本域缺口" },
   intake: { kinds: ["intake_fields", "deid"], max: 5, next: "拖资料进来，或补“现在最缺”" },
+  // issue 2188：产品页放本产品基线的槽位认可、统一域复核；版本与审批放待我审 / 批 / 认可的模板与规则变更
+  product: { kinds: ["slot_signoff", "domain_review"], max: 5, next: "看下方页签的范围与选题" },
+  ver: { kinds: ["template_approval", "template_layout", "approval", "rule_change"], max: 5, next: "看下方版本记录" },
 };
 
 // 待办 → 本页的卡（保持“我的任务”的排序）、总数、多出的张数、分组计数

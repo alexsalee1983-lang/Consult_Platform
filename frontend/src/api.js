@@ -4,11 +4,30 @@ import { CONFLICT_EVENT, conflictOf } from "./undo.js";
 import { proxyHeader } from "./proxy.js";
 
 let csrfToken = "";
+let csrfUser = "";   // #2000：令牌属于哪个账号；刷新令牌时换了人就不重放
 // 401 处理（六期 A184）：返回 Promise<boolean>，true = 弹层重新登录成功，调用方重放原请求一次；页面不卸载
 let onUnauthorized = async () => false;
 
-export function setCsrfToken(token) {
+export function setCsrfToken(token, username = "") {
   csrfToken = token || "";
+  csrfUser = token ? username || "" : "";
+}
+
+// #2000：别的标签页重新登录 / 改口令后服务端会话令牌已换，本页内存令牌过期，修改类请求得 403“CSRF”。
+// 取回服务端当前令牌（不走缓存），同一账号且令牌确有变化才返回 true，调用方重放一次。
+const CSRF_STALE = "登录状态已变化，请刷新页面后重试";
+const csrfRejected = (status, data) => status === 403 && /CSRF/.test(String(data?.detail ?? data ?? ""));
+async function refreshCsrf() {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" });
+    const me = res.ok ? await res.json() : null;
+    if (!me?.csrf_token || me.csrf_token === csrfToken) return false;
+    if (csrfUser && me.username !== csrfUser) return false;   // 别的账号登录了：不能以他人身份重放
+    setCsrfToken(me.csrf_token, me.username);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function setUnauthorizedHandler(fn) {
@@ -207,6 +226,10 @@ async function send(path, options = {}) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
       return send(path, { ...options, replayed: true });
     }
+    if (csrfRejected(res.status, data) && !options.csrfReplayed) {
+      if (await refreshCsrf()) return send(path, { ...options, csrfReplayed: true });
+      throw new ApiError(403, CSRF_STALE);
+    }
     const cf = conflictOf(method, headers, res.status, data?.detail ?? data);   // issue 1731：保存冲突出冲突条，不覆盖对方
     if (cf) globalThis.window?.dispatchEvent?.(new CustomEvent(CONFLICT_EVENT, { detail: cf }));
     throw new ApiError(res.status, data?.detail ?? data);
@@ -254,17 +277,17 @@ export function assistSection(code, dcode, seq, body, onDelta, signal) {
   return streamPost(`${dpath(code, dcode)}/sections/${seq}/assist`, body, onDelta, undefined, signal);
 }
 
-async function streamPost(url, body, onDelta, onTool, signal, replayed = false) {
-  const res = await fetch(url, {
-    method: "POST",
-    signal,
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-    body: JSON.stringify(body),
-  });
+async function streamPost(url, body, onDelta, onTool, signal, replayed = false, csrfReplayed = false) {
+  const headers = { "Content-Type": "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;   // #2000：令牌为空不发空头，与 send() 一致
+  const res = await fetch(url, { method: "POST", signal, credentials: "same-origin", headers, body: JSON.stringify(body) });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    if (res.status === 401 && !replayed && await onUnauthorized()) return streamPost(url, body, onDelta, onTool, signal, true);
+    if (res.status === 401 && !replayed && await onUnauthorized()) return streamPost(url, body, onDelta, onTool, signal, true, csrfReplayed);
+    if (csrfRejected(res.status, data) && !csrfReplayed) {
+      if (await refreshCsrf()) return streamPost(url, body, onDelta, onTool, signal, replayed, true);
+      throw new ApiError(403, CSRF_STALE);
+    }
     throw new ApiError(res.status, data?.detail ?? data);
   }
   const reader = res.body.getReader();
@@ -566,6 +589,7 @@ export const api = {
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
   auditMeta: () => request("/api/audit/meta"),
+  auditTrend: () => request("/api/audit/trend"),
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),
@@ -710,6 +734,7 @@ export const api = {
     if (base) fd.append("base", base);
     return request(`/api/projects/${encodeURIComponent(code)}/client-files/${kind}/import`, { method: "POST", body: fd });
   },
+  acceptanceCheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/acceptance-check`),   // issue 2035：合同验收条款逐条对照（已有接口）
   acceptanceExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/acceptance-check/export`),
   disposalExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/disposal/export`),
   disposal: (code) => request(`/api/projects/${encodeURIComponent(code)}/disposal`),   // issue 1334 处置清单（类别、数量、处置方式）
@@ -863,7 +888,9 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   // #1403：同页共用一次请求；{ brief: true } 只要条目与计数（不带卡内明细），左栏、抽屉、驾驶舱、返回条用
-  myTasks: (o) => (o?.brief ? briefMyTasks() : request("/api/my-tasks")),
+  // issue 1999：我的任务页分页取（brief + offset/limit，计数照旧按全部）
+  myTasks: (o) => (o?.limit ? request(`/api/my-tasks?brief=true&offset=${o.offset || 0}&limit=${o.limit}`)
+    : o?.brief ? briefMyTasks() : request("/api/my-tasks")),
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   notifications: () => request("/api/notifications"),            // 六期 A198 通知中心：推送给本人的卡与未读数
   readNotifications: (keys) => request("/api/notifications/read", { method: "POST", body: JSON.stringify(keys ? { keys } : {}) }),
@@ -949,8 +976,10 @@ export const api = {
   kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
+  kbItemList: (q = {}) => request(`/api/kb/items?${new URLSearchParams(q)}`),   // 2036 知识全景条目列表（只读，后端最多 500 条）
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
+  kbBatchScreen: () => request("/api/kb/batches/screen"),            // #2176：初筛例外小表（总成 6.5）
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),
   // 六期 A64（含 A98）：健康总览只取 B70 对账结果（docs/知识中心开发计划v3.3.md 第四节）
   kbHealthOverview: (q = {}) => request(`/api/kb/health/overview?${new URLSearchParams(q)}`),
@@ -994,6 +1023,8 @@ export const api = {
   kbDecidePurchase: (id, choice) => request(`/api/kb/gaps/${id}/purchase`, { method: "POST", body: JSON.stringify({ choice }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  kbBaselineReview: () => request("/api/kb/baseline-review"),             // 六期 C8：产品基线差异审阅卡
+  kbDecideBaselineReview: (id, decision, reason) => request(`/api/kb/baseline-review/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>
@@ -1038,6 +1069,7 @@ export const api = {
   kbSamples: (p = {}) => request(`/api/kb/samples?${new URLSearchParams(p)}`),
   kbIngestExceptions: () => request("/api/kb/ingest/exceptions"),           // #1249：入库流水线例外清单
   kbIngestRetry: (batch) => request("/api/kb/ingest/exceptions/retry", { method: "POST", body: JSON.stringify({ batch }) }),   // #1860：入库出错的批次重新提交
+  kbIngestBatch: (body) => request("/api/kb/ingest/exceptions/batch", { method: "POST", body: JSON.stringify(body) }),   // #2040：例外清单批量 确认 / 退回
   kbIngestResolve: (versionId, body) => request(`/api/kb/ingest/exceptions/${versionId}/resolve`, { method: "POST", body: JSON.stringify(body) }),   // AC-kact-16：逐条补来源 / 撤回 / 放行
   kbConfirmQueue: () => request("/api/kb/sources/confirm-queue"),
   kbConfirmDecide: (gapIds, decision, source = null) => request("/api/kb/sources/confirm-queue/decide", { method: "POST", body: JSON.stringify({ gap_ids: gapIds, decision, ...(source ? { source } : {}) }) }),
@@ -1059,6 +1091,7 @@ export const api = {
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
+  kbReturnsWeekly: () => request("/api/kb/sources/returns/weekly"),   // #2189 采集量近 8 周
   // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
   kbDispatch: () => download("/api/kb/sources/dispatch"),
   kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）
@@ -1144,6 +1177,9 @@ export const api = {
   // 六期 #1133：深度交付知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
   expertReview: (code, dcode, decision, comment = "") =>
     request(`${dpath(code, dcode)}/signoff/expert`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  // 六期 #1308：标准深度签署后抽检，知识专家事后审阅（pass 通过 / issue 发现问题，登记质量事件）
+  sampleReview: (code, dcode, result, comment = "", category = "") =>
+    request(`${dpath(code, dcode)}/signoff/sample`, { method: "POST", body: JSON.stringify({ result, comment, category }) }),
   // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）
   reviewSection: (code, dcode, seq, version) =>
     request(`${dpath(code, dcode)}/signoff/review`, { method: "POST", body: JSON.stringify({ seq, version }) }),
@@ -1193,6 +1229,10 @@ export const api = {
   tradeoffChoose: (code, id, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // issue 1273：客户自定义方案提交前 Agent 初评（可行性、人日、是否超出合同范围基线；超出的带“记为变更”预填）
+  tradeoffCustomAssess: (code, id, text) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/custom-assess`,
+      { method: "POST", body: JSON.stringify({ text }) }),
   // 六期 A244 取舍决策卡：联动预览（将重写的目标方案章节、路线图任务数、进附录的未选项）；五项行内改；建议项 + 理由；须谁定
   tradeoffPreview: (code, id, choice) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}/preview?choice=${encodeURIComponent(choice)}`),

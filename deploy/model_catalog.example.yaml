@@ -1,6 +1,7 @@
 # 模型目录 v1 示例（三期 G2，4A 架构 5.3）。复制一份按模型平台的实际模型 ID 改，
 # 在 .env 里设 LLM_MODEL_CATALOG=<容器内的文件路径>（或直接填一段 JSON）。留空则照旧单模型。
-# 所有模型走同一个 LLM_BASE_URL；下面的模型 ID 是占位值。
+# 默认都走 LLM_BASE_URL / LLM_API_KEY；另一家模型平台上的模型写 base_url 和 api_key_env（密钥放 .env 的该变量，不写进目录）。
+# 下面的模型 ID 是占位值。
 models:
   - id: deepseek-reasoning-model      # 模型平台上的模型 ID
     family: deepseek                  # 家族：评审 / 仲裁据此强制与生成方不同
@@ -12,6 +13,8 @@ models:
   - id: glm-standard-model
     family: glm
     tier: standard
+    # base_url: https://glm.example.internal/v4   # 可选：这个模型自己的接口地址（OpenAI 兼容）
+    # api_key_env: LLM_API_KEY_GLM               # 可选：存它密钥的环境变量名，须以 LLM_ 开头
   - id: kimi-standard-model
     family: kimi
     tier: standard

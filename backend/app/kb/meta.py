@@ -99,7 +99,8 @@ DEID_STATUSES = {"pending": "未脱敏", "passed": "已脱敏", "not_needed": "�
 # 可见角色（第一期售前只定义，不开放）
 VISIBLE_ROLES = {"consultant": "顾问", "presales": "售前", "admin": "管理员"}
 # 依据（L4）的生效状态
-REF_STATUSES = {"current": "现行", "upcoming": "即将实施", "repealed": "已废止", "superseded": "已被替代"}
+REF_STATUSES = {"current": "现行", "upcoming": "即将实施", "repealed": "已废止", "superseded": "已被替代",
+                "reference": "参考（无文号公开资料，不作现行依据）"}       # reference：六期 B87
 
 # 版本状态：草稿 → 待审 →（双人审核）→ 已发布；新版本发布后旧版本为“已替代”；下线后为“已下线”
 # 自动发布（B10、B11）在候选影子期开启时先为“候选”，达标后晋级为已发布（三期 B24①，app/kb/candidate.py）

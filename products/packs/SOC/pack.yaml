@@ -18,4 +18,5 @@ files:
 - {key: "03", title: 访谈提纲, level: 看, kind: interview, file: 03-访谈提纲.md}
 - {key: "04", title: 现场观察与资料清单, level: 审, file: 04-现场观察与资料清单.md}
 - {key: "05", title: 报告框架与汇报大纲, level: 签, kind: report, file: 05-报告框架与汇报大纲.md}
+- {key: "06", title: 启动、方案与结项材料大纲, level: 审, file: 06-启动与方案材料大纲.md}
 - {key: R1, title: 示例报告 · BANK-A（虚拟）, level: 签, kind: sample, file: BANK-A-现状评估与差距分析报告.md}

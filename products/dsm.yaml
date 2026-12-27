@@ -237,6 +237,19 @@ chain:
   - {id: d8-ch3-method, chapter: DSM.D8.ch3, type: MTD, query: 数据安全 建设重点 路线图 概览 汇报, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 方法, scope: {industries: [通用]}}
   - {id: d8-ch4-method, chapter: DSM.D8.ch4, type: MTD, query: 数据安全负责人 任命 管理层决策事项 资源投入, need: 1, required: false, expert_review: pending, checkpoint: DSM.ORG.01, layer: 方法, scope: {industries: [通用]}}
 gates:
+- id: dsm-sections-d4   # issue 1926（负责人 12-22 同意）：D4 七章为必备章节，同 D5 做成自动门禁
+  kind: required_sections
+  deliverable: D4
+  sections:
+  - 评估范围与方法
+  - 数据安全组织与职责
+  - 数据资产与分类分级
+  - 数据全生命周期安全
+  - 数据出境与共享
+  - 监测与事件处置
+  - 风险与整改建议方向
+  level: blocking
+  message: 数据安全现状评估报告缺少必备章节（七章见产品大纲）
 - id: dsm-sections
   kind: required_sections
   deliverable: D5
@@ -318,7 +331,7 @@ inputs:
      hint: "汇报里不宜展开的话题，例如 上一次外包人员事件；没有就留空"}
 # 四期 C22（草稿，待产品专家复核）：输出包组件清单默认值，输出页、阶段包导出与改稿（A33、A35）读取，
 # 自检 backend/tests/test_product_outputs.py。组件按黄金样例与 docs/交付链输入输出方案.md 第六节起草；
-# 定制项可增减组件（default: false 为可选组件），增删须项目经理确认。严格档输出一律占位符，沿用摘要卡约定。
+# 定制项可增减组件（default: false 为可选组件），增删须项目经理确认。严格保护输出一律占位符，沿用摘要卡约定。
 # kind：data 数据表 / doc 文稿 / deck 汇报 / form 客户用表单；gen：program 程序 / model 模型 / mixed 程序校验渲染 + 模型；
 # truth：结构化真源（D8 与按组件改稿从此同步）；per：persona 每受访角色一份、document 每份文件一份。
 outputs:

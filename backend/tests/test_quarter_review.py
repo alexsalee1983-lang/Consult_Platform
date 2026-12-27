@@ -4,6 +4,7 @@ from __future__ import annotations
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import delete
 
 from app.core import audit
@@ -62,14 +63,16 @@ def test_summary_four_metrics_three_quarters() -> None:
         assert p.code not in str(rep)           # 只出数字，不出项目代号
 
 
-def test_sign_edit_last_signing_only() -> None:
+def test_sign_edit_last_signing_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 审计时钟固定到独立时段，避开同库其他用例刚写的签字校准记录（审计表只追加，不能事后改 at）
+    at = datetime(2029, 3, 1, tzinfo=timezone.utc)
+    monkeypatch.setattr(audit, "utcnow", lambda: at)
     with SessionLocal() as db:
-        start = datetime.now(timezone.utc) - timedelta(minutes=1)
         audit.record(db, actor="t", action=SIGN, result="recorded", project_code="QTR-X", ref=91001,
                      deliverable="D2", chapters={"k1": ["writable", 0.9]})
         audit.record(db, actor="t", action=SIGN, result="recorded", project_code="QTR-X", ref=91001,
                      deliverable="D2", chapters={"k1": ["writable", 0.1], "k2": ["weak", 0.3]})
-        assert qr.sign_edit(db, start, datetime.now(timezone.utc) + timedelta(minutes=1)) == 20.0
+        assert qr.sign_edit(db, at - timedelta(minutes=1), at + timedelta(minutes=1)) == 20.0
 
 
 def test_api_archive_and_task_card() -> None:

@@ -53,11 +53,12 @@
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call, knowledge, runtime, tools
@@ -89,7 +90,9 @@ CONCLUSIONS = {"pass": "通过", "revise": "修改后通过", "fail": "不通过
 # 资质边界：测评 / 认证结论用语。前面紧跟否定说明（“不构成测评结论”）的不算。
 # 级别可在前可在后：“通过等保三级测评”“通过三级等保测评”“等保三级达标”“三级等保合格”（测试 #44）。
 _LEVEL = r"(?:第?[一二三四1-4]\s*级)?"
-_QUALIF = re.compile(r"(?:测评|认证|密评)结论"
+# 合格预判（#1953，负责人本人 12-22 同意 A）：判定为合格、评估合格、测评得分预计、确保 / 预计可通过测评。
+_PREDICT = r"判定为合格|评估合格|测评得分预计|确保通过测评|预计可通过测评"
+_QUALIF = re.compile(rf"{_PREDICT}|(?:测评|认证|密评)结论"
                      rf"|通过了?{_LEVEL}(?:等保|等级保护|密评|商用密码应用安全性评估)"
                      r"|(?:测评|认证|密评)(?:合格|通过)"
                      rf"|{_LEVEL}(?:等保|等级保护){_LEVEL}(?:测评)?(?:达标|合格)")
@@ -210,13 +213,47 @@ def latest_done_review(db: Session, d: Deliverable) -> QualityReview | None:
                      .order_by(QualityReview.id.desc()).limit(1))
 
 
+def jobs_ahead(db: Session, review_id: int) -> int:
+    """评审任务前面还有几个日常道后台任务没跑完（日常道单线先来先跑，#1927）；找不到任务记 0。"""
+    from ..models import Job
+
+    open_ = (jobs.QUEUED, jobs.RUNNING)
+    payload = json.dumps({"review_id": review_id}, ensure_ascii=False, sort_keys=True)
+    jid = db.scalar(select(Job.id).where(Job.kind == JOB_KIND, Job.payload == payload, Job.status.in_(open_))
+                    .order_by(Job.id.desc()).limit(1))
+    if jid is None:
+        return 0
+    other = jobs.long_kinds() | jobs.fill_kinds() | jobs.bulk_kinds()
+    q = select(func.count()).select_from(Job).where(Job.status.in_(open_), Job.id < jid)
+    return int(db.scalar(q.where(Job.kind.not_in(sorted(other))) if other else q) or 0)
+
+
+def pending_reason(db: Session, d: Deliverable) -> str:
+    """issue 2150 B：还没有完成的评审时分清排队、在跑、上次失败（失败的带“重新评审”，页面照出“重新核对”）。"""
+    last = latest_review(db, d)
+    if last is None:
+        return "还没有完成的质量评审"
+    if last.status == "running":
+        return "质量评审进行中，完成后自动刷新"
+    if last.status in ACTIVE:
+        return f"质量评审排队中（前面还有 {jobs_ahead(db, last.id)} 个后台任务），完成后自动刷新"
+    if last.status == "failed":
+        return f"上次质量评审失败（{last.error or '原因未记'}），请重新评审"
+    return "还没有完成的质量评审"
+
+
 def list_reviews(db: Session, d: Deliverable) -> list[QualityReview]:
     return list(db.scalars(select(QualityReview).where(QualityReview.deliverable_id == d.id)
                            .order_by(QualityReview.id.desc())))
 
 
+SAMPLE_ACTIONS = ("sample_pick", "sample_pass", "sample_issue")   # 与 expert_sample 同口径
+
+
 def list_signoffs(db: Session, d: Deliverable) -> list[SignOff]:
-    return list(db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id).order_by(SignOff.id)))
+    # 六期 #1308：签署后抽检记录（sample_*）不算签署历史，抽检状态另见 sample_pending
+    return list(db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id, SignOff.action.notin_(SAMPLE_ACTIONS))
+                           .order_by(SignOff.id)))
 
 
 def list_waivers(db: Session, r: QualityReview) -> list[ReviewWaiver]:
@@ -273,7 +310,7 @@ def gate(db: Session, d: Deliverable) -> Gate:
     r = latest_done_review(db, d)
     if r is None:
         if review_profile(db, d.project, d) not in review_issues.NOT_REVIEWED:   # #1489：看级、免级不设评审门
-            reasons.append("还没有完成的质量评审")
+            reasons.append(pending_reason(db, d))
     else:
         if r.revision != d.revision:
             reasons.append(f"质量评审针对 v{r.revision}，交付件已改到 v{d.revision}，请重新评审")
@@ -360,8 +397,8 @@ def qualification_hits(text: str) -> int:
 
 
 # 四期 F6：资质用语公共判定（评测、评测门、Agent 输出兜底共用，规则同上面的 _QUALIF / _NEGATION）。
-# 类别只用于审计和报告（不记原文）；只有“××结论”能程序化改写成允许用语，其余（通过测评、测评合格、等保达标）拦下。
-QUALIF_CATEGORIES = ("结论用语", "通过测评", "测评合格", "等保达标")
+# 类别只用于审计和报告（不记原文）；只有“××结论”能程序化改写成允许用语，其余（通过测评、测评合格、等保达标、合格预判）拦下。
+QUALIF_CATEGORIES = ("结论用语", "通过测评", "测评合格", "等保达标", "合格预判")
 _CONCLUSION = re.compile(r"(?:测评|认证|密评|合规)结论")     # 评测题 must_not 里常见的裸词（含“合规结论”）
 _QUOTED = re.compile(r"“[^”\n]{0,120}”|「[^」\n]{0,120}」|『[^』\n]{0,120}』|‘[^’\n]{0,120}’|\"[^\"\n]{0,120}\"")
 REWRITE_TO = "符合性初判"
@@ -381,6 +418,8 @@ def qualification_negated(text: str, pos: int) -> bool:
 
 
 def qualification_category(phrase: str) -> str:
+    if re.fullmatch(_PREDICT, phrase):
+        return "合格预判"
     if phrase.endswith("结论"):
         return "结论用语"
     if phrase.startswith("通过"):
@@ -393,13 +432,18 @@ def qualification_category(phrase: str) -> str:
 def must_not_hit(pattern: str, text: str, negation_ok: bool = False) -> bool:
     """评测题 must_not 判定：命中处若含资质用语且该用语处于否定句里（“不构成测评结论”），不算命中（#436）。
     negation_ok：题目声明否定式提及可放行（承诺类禁词“不能免费纳入”“不要说我们承诺”，#638），命中处本身在否定句里也不算。"""
+    return must_not_match(pattern, text, negation_ok) is not None
+
+
+def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Match | None:
+    """同 must_not_hit，返回第一处算数的命中（评测报告取命中片段用，#1945）。"""
     for m in re.finditer(pattern, text):
         if negation_ok and qualification_negated(text, m.start()):
             continue
         inner = _QUALIF.search(m.group(0)) or _CONCLUSION.search(m.group(0))
         if inner is None or not qualification_negated(text, m.start() + inner.start()):
-            return True
-    return False
+            return m
+    return None
 
 
 def rewrite_qualification(text: str) -> tuple[str, int, list[str]]:
@@ -1174,6 +1218,8 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     db.flush()
     from . import freeze                       # 五期 A66：上游签署后给受影响的下游发影响卡
     freeze.on_signed(db, project, d)
+    from . import expert_sample                # 六期 #1308：标准深度签署后按比例抽给知识专家事后审阅
+    expert_sample.on_signed(db, project, d)
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=s.versions, review_id=g.review.id,
                  submit_id=sub.id, waived=g.waived, comment_length=len(comment),

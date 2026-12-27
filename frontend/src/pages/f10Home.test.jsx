@@ -89,7 +89,7 @@ test("AC-home-12 自检断言 6：标准深度会议轴没有“月度例会”�
 // issue 1801（负责人 12-20 选 A）：驾驶舱关口卡只给入口——看条件弹框只读，放行跳节点页、登记变更跳交付管理 › 变更
 const GATE0 = { released: null, allowed_actions: ["release"], checks: [
   { key: "gaps", label: "缺口都有去向", met: true, detail: "3 / 3" },
-  { key: "ready", label: "知识准备度无红格", met: false, detail: "1 个红格", to: "p0-kb", to_label: "去预检" }] };
+  { key: "ready", label: "知识准备度无红格", met: false, detail: "1 个红格", to: "p0-facts?view=kb", to_label: "去看知识准备度" }] };
 const GATES = (pm) => ({ gates: [{ id: "1", name: "关口 ①", title: "确认单与授权书签回", meeting: "n1-meet", released: null,
   checks: [{ key: "ack", label: "确认单签回", met: true, detail: "已签回" }] }], allowed_actions: pm ? ["edit_map"] : [] });
 const gateStub = (g0, pm) => {
@@ -109,7 +109,7 @@ test("AC-home-09 动作“看条件”：当前关口有 1 项条件未满足—
   await act(async () => { look.click(); });
   const box = document.querySelector('section[aria-label="关口 0 · 立项内部放行"]');
   expect([...box.querySelectorAll("[data-check]")].map((x) => x.dataset.met)).toEqual(["1", "0"]);
-  expect(box.querySelector('a[href="/project/BANK-A/p0-kb"]').textContent).toContain("去预检");
+  expect(box.querySelector('a[href="/project/BANK-A/p0-facts?view=kb"]').textContent).toContain("去看知识准备度");
   expect([...box.querySelectorAll("button")].some((b) => b.textContent === "放行")).toBe(false);
   // 非项目经理：卡上没有放行、登记变更
   expect(card.textContent).not.toContain("登记变更");
@@ -168,4 +168,39 @@ test("有交付件的项目不再出“看示例”", async () => {
   stub.health = async () => ({});
   const c = await render(<Overview code="BANK-A" />);
   expect(c.textContent).not.toContain("看示例（BANK-A）");
+});
+
+// issue 2002（60-v10 驾驶舱）：顶部三栏、知识 / 客户资料 / 本项目待办一行、动态时间线与打印预览按钮
+test("issue 2002 三栏：录入为顾问、审阅为项目经理、签字或客户确认为客户授权书签字人；离任的不算", async () => {
+  const { trioOf } = await import("./Overview.jsx");
+  const t = trioOf([{ username: "u1", display_name: "经理甲", project_role: "manager" }, { username: "u2", display_name: "顾问乙", project_role: "member" }],
+    [{ name: "联系人甲", signer: true }, { name: "联系人丙", signer: false }]);
+  expect(t.map(([c, n]) => `${c}:${n.join("、")}`)).toEqual(["录入:顾问乙", "审阅:经理甲", "签字或客户确认:联系人甲"]);
+  stub.project = async () => PROJECT;
+  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
+  stub.keyPersons = async () => ({ persons: [{ id: 1, name: "联系人乙", signer: true, status: "left" }] });
+  stub.kbLine = async () => ({ defined: true, client_missing: 9, knowledge_blocked: 1, writable: 3, total: 4 });
+  const c = await render(<Overview code="BANK-A" />);
+  const trio = c.querySelector('[aria-label="录入审阅签字"]');
+  expect([...trio.children].map((d) => d.querySelector("b").textContent)).toEqual(["未登记", "经理甲", "未登记"]);
+  const one = c.querySelector('.oneline[aria-label="知识与客户资料"]');
+  expect(one.textContent).toContain("客户资料：9 项未到");
+  expect(one.querySelector('a[href="/project/BANK-A/n2-run?tab=collect"]')).toBeTruthy();
+  expect(one.querySelector('a[aria-label="本项目待办"]').getAttribute("href")).toBe("/my-tasks?project=BANK-A");
+});
+
+test("issue 2002 动态时间线按钮打开抽屉并取项目动态；打印预览走浅色打印", async () => {
+  stub.project = async () => PROJECT;
+  const tl = vi.fn(async () => ({ items: [], next_before: null }));
+  stub.timeline = tl;
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const c = await render(<Overview code="BANK-A" />);
+  const b = (t) => [...c.querySelectorAll("button")].find((x) => x.textContent === t);
+  await act(async () => { b("动态时间线").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(tl).toHaveBeenCalledWith("BANK-A", { deliverable: "", before: null });
+  expect(document.body.textContent).toContain("还没有动态");
+  await act(async () => { b("打印预览").click(); });
+  expect(print).toHaveBeenCalled();
 });

@@ -538,7 +538,8 @@ class KbDispatchPack(KbBase):
     """下发包登记表（六期 #1815，知识区迁移 k0034；规则只在 app/kb/gap_pool.py）：每次导出下发包登记一行。
 
     code 包号 PK-0001；batch 下发批次（ISO 周，如 2026-W51）；gap_ids 包含的缺口编号；urls 包内网址（公开白名单网址，
-    不含客户信息）；status dispatched 已下发 → passed 核对通过 / rejected 整包拒收（按回传批次里的网址对上包）；
+    不含客户信息）；status 五态（#1977）dispatched 已下发 → returned 已回传 → passed 核对通过 / collecting 采集中（包内还有缺口没回传）
+    / rejected 整包拒收（按回传批次里的网址对上包，自动推进）；
     return_batch 回传批次哈希前缀，problems 拒收时问题数。同一周同一组网址重复导出沿用原包号。"""
     __tablename__ = "kb_dispatch_packs"
 

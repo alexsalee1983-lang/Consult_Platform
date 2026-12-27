@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
 import { onChange } from "../push.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { fmtTime } from "../localDate.js";
+import KbTable, { useKbList } from "../components/KbTable.jsx";
 
 // 入库批次（三期 B18①；#978 改为只看结果与重跑）：资料仓同步后由定时任务自动导入（scripts/kb_acquire_sync.sh），
 // 这里列出切条、导入、起草、评测、依据核对等批次的结果；失败的页面批次可重跑，手动发起降为兜底。
@@ -138,20 +140,128 @@ function Rollback({ b, onDone, setMsg }) {
   );
 }
 
+// 六期 #2176（总成 6.5 初筛，走查 B3）：入库批次页签前的“初筛”小表，只列有例外（候选、待核对、页面含指令性文字）的回传批次；
+// “丢弃”只计数；候选按批进例外清单（点“看候选”把下方例外清单筛到该批）。无例外时整块不出现。数据只有计数与文件哈希。
+function ScreenTable({ data, error, onBatch }) {
+  if (error) return <div className="err" role="alert">初筛结果加载失败：{error}</div>;
+  if (!data?.items?.length) return null;
+  const n = (v, cls) => (v > 0 ? <span className={`u-chip ${cls}`}>{v}</span> : <span className="sub">0</span>);
+  return (
+    <section className="pnl pad" aria-label="初筛">
+      <div className="sb"><h2 className="h2">初筛</h2>
+        <span className="sub">只列例外 · 近 30 天丢弃 {data.dropped} 条（只计数）</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>回传批次</th><th>条数</th><th>候选</th><th>待核对</th><th>含指令性文字</th><th>丢弃</th><th>初筛</th><th /></tr></thead>
+          <tbody>
+            {data.items.map((r) => (
+              <tr key={r.batch}>
+                <td className="mono">{r.batch}</td>
+                <td className="mono">{r.items}</td>
+                <td>{n(r.candidate, "c-a")}</td>
+                <td>{n(r.pending, "c-a")}</td>
+                <td>{n(r.instruction, "c-r")}</td>
+                <td className="mono sub">{r.dropped}</td>
+                <td className="mono sub">{when(r.at)}</td>
+                <td>{r.candidate > 0 && <button className="u-btn sm" type="button" onClick={() => onBatch(r.batch)}>看候选</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// 六期 #2036（v10 data-kc-exc）：例外清单——入库流水线自动处理不了的事，默认按 Agent 建议；
+// 例外（核验失败等）、下发包异常、投毒三类 + 未处理 / 全部筛选；批量 确认（按 Agent 建议放行）/ 退回（撤回）走 #2040 批量接口，
+// 只处理版本例外；归档 / 转派不适用于例外，置灰并说明。
+// 后端字段约定（/api/kb/ingest/exceptions 的 items 逐条）：id 编号、done 是否已处理、agent_advice Agent 建议；缺则显示“待后端补字段”。
+// #2040：后端每项带 group（exc / pack / poison；整批拒收归下发包异常），没有时按 kind 推断
+const excKind = (r) => r.group || (/pack/.test(r.kind || "") ? "pack" : /poison/.test(r.kind || "") ? "poison" : "exc");
+const EXC_FILTERS = [
+  ["exc", "例外", (r) => excKind(r) === "exc"], ["pack", "下发包异常", (r) => excKind(r) === "pack"], ["poison", "投毒", (r) => excKind(r) === "poison"],
+  ["open", "未处理", (r) => !r.done], ["all", "全部", () => true],
+];
+
+// #2163（总成 6.0 第 6 条）：改用知识中心公用列表组件——筛选、搜索、页码写进地址（eq / ef / ep），刷新或分享不丢
+const EXC_ACTIONS = ["确认", "退回", "归档", "转派"];
+
+function ExceptionList({ items, error, batch, onBatch, onReload }) {
+  const rowsAll = (items || []).map((r, i) => ({ ...r, _id: r.id ?? `E-${i + 1}` }));
+  const rows = batch ? rowsAll.filter((r) => r.batch === batch) : rowsAll;
+  const list = useKbList({ rows, prefix: "e", filters: EXC_FILTERS, defaultFilter: "open",
+    text: (r) => `${r._id} ${r.batch || ""} ${r.doc_id || ""} ${r.reason || ""} ${r.label || ""}` });
+  const bulk = (run, label, action, picked) => run(`批量${label}`, picked.length, async () => {
+    const r = await api.kbIngestBatch({ action, ids: picked });
+    const skip = r.skipped?.length ? `，跳过 ${r.skipped.length} 条（${r.skipped.map((x) => `${x.id}：${x.reason}`).join("；")}）` : "";
+    return `已${label} ${r.done.length} 条${skip}`;
+  });
+  return (
+    <section className="pnl pad" aria-label="例外清单">
+      <div className="sb"><h2 className="h2">例外清单</h2><span className="sub">知识入库唯一人工入口 · 默认按 Agent 建议</span></div>
+      {error && <div className="err" role="alert">{error}</div>}
+      <KbTable list={list} label="例外清单表" rowKey={(r) => r._id} pickable={() => true} pickAllLabel="全选当前筛选结果"
+        pickLabel={(r) => `选择例外 ${r._id}`} actions={EXC_ACTIONS} onDone={onReload}
+        search={{ label: "搜索例外", placeholder: "搜索批次、条目" }}
+        tools={batch && <><span className="u-chip c-a">只看批次 {batch}</span><button type="button" className="u-btn sm ghost" onClick={() => onBatch("")}>清除</button></>}
+        batch={({ rows: sel, run, busy }) => {
+          // 只有未处理的版本例外能批量放行 / 撤回（6.10“处理例外”：放行 / 撤回）；批次例外逐条处理；归档、转派不适用于例外，置灰说明
+          const picked = sel.filter((r) => r && r.version_id && !r.done).map((r) => r._id);
+          return <>
+            <button type="button" className="u-btn sm" disabled={busy || !picked.length} title="按 Agent 建议放行；只处理版本例外"
+              onClick={() => bulk(run, "确认", "confirm", picked)}>确认</button>
+            <button type="button" className="u-btn sm" disabled={busy || !picked.length} title="撤回；只处理版本例外"
+              onClick={() => bulk(run, "退回", "return", picked)}>退回</button>
+            <button type="button" className="u-btn sm" disabled title="例外不归档：放行或撤回后自然出清单">归档</button>
+            <button type="button" className="u-btn sm" disabled title="例外只由知识管理员处理，不转派">转派</button>
+          </>;
+        }}
+        head={<><th>编号</th><th>批次</th><th>条</th><th>原因</th><th>Agent 建议</th><th /></>}
+        empty={items ? <EmptyState title="没有符合条件的例外">例外已处理完，或换个筛选再看。</EmptyState> : <Loading what="例外清单" />}
+        row={(r, pick) => (
+          <tr key={r._id}>
+            {pick}
+            <td className="mono">{r._id}</td>
+            <td className="mono">{r.batch || "—"}</td>
+            <td className="mono">{r.doc_id ? `${r.doc_id}${r.version ? ` v${r.version}` : ""}` : "—"}</td>
+            <td><span className="u-chip c-n">{r.label}</span>{r.reason && <div className="sub">{r.reason}</div>}</td>
+            <td>{r.done ? <span className="u-chip c-g">已处理</span> : r.agent_advice || <span className="sub">待后端补字段</span>}</td>
+            <td>
+              <Link className="u-btn sm pri" to={r.version_id ? `/kb/card/version?${r.tab ? `tab=${r.tab}&` : ""}version=${r.version_id}` : "/my-tasks"}>处理</Link>
+              {excKind(r) === "pack" && <>{" "}<Link className="u-btn sm" to={`/kb/sources?pack=${encodeURIComponent(r.batch || "")}`}>看包</Link></>}
+              {excKind(r) === "poison" && <>{" "}<Link className="u-btn sm" to="/kb/poison">评估</Link></>}
+            </td>
+          </tr>
+        )} />
+    </section>
+  );
+}
+
 export default function KbBatches() {
   const [list, setList] = useState(null);
   const [sources, setSources] = useState({ dirs: [], questions: [] });
   const [sourcesError, setSourcesError] = useState("");
   const [error, setError] = useState(null);
+  const [exc, setExc] = useState(null);
+  const [excErr, setExcErr] = useState("");
+  const [excBatch, setExcBatch] = useState("");
+  const [screen, setScreen] = useState(null);
+  const [screenErr, setScreenErr] = useState("");
 
   const load = useCallback(() => api.kbBatches().then(setList).catch(setError), []);
 
   const [rerunMsg, setRerunMsg] = useState(null);
 
+  const loadExc = useCallback(() => api.kbIngestExceptions().then((d) => setExc(d?.items || []))
+    .catch((e) => setExcErr(`例外清单加载失败：${e.message}`)), []);
+
   useEffect(() => {
     load();
+    loadExc();
+    api.kbBatchScreen().then(setScreen).catch((e) => setScreenErr(e.message));
     api.kbBatchSources().then(setSources).catch((e) => setSourcesError(e.message));   // A158：失败不当成“没有可选目录”
-  }, [load]);
+  }, [load, loadExc]);
 
   async function rerun(b) {
     setRerunMsg(null);
@@ -171,20 +281,23 @@ export default function KbBatches() {
   }, [active, load]);
 
   if (!list) return <Loading error={error} />;
+  const nExc = (b) => (b.path ? (exc || []).filter((r) => !r.done && r.batch === b.path).length : 0);
 
   return (
     <>
-      <PageHeader cap="知识中心 · 知识管理员" title="入库批次" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
+      <PageHeader cap="知识中心 · 知识管理员" title="知识运营" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
         <button className="u-btn sm" type="button" onClick={load}>刷新</button>
       </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
+      <ScreenTable data={screen} error={screenErr} onBatch={setExcBatch} />
+      <ExceptionList items={exc} error={excErr} batch={excBatch} onBatch={setExcBatch} onReload={loadExc} />
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
-          <div className="sb"><h2 className="h2">最近批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>
+          <div className="sb"><h2 className="h2">入库批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>
           {rerunMsg && <div className={rerunMsg.ok ? "sub" : "err"} role="status">{rerunMsg.text}</div>}
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>种类</th><th>状态</th><th>资料</th><th>计数</th><th>发起人</th><th>发起</th><th>完成</th><th /></tr></thead>
+              <thead><tr><th>种类</th><th>状态</th><th>批次</th><th>条数</th><th>回归评测</th><th>Agent 抽检</th><th>例外</th><th>计数</th><th>发起人</th><th>发起</th><th>完成</th><th /></tr></thead>
               <tbody>
                 {list.map((b, i) => {
                   const [label, cls] = STATUS[b.status] || [b.status, "c-n"];
@@ -195,17 +308,22 @@ export default function KbBatches() {
                       <td><span className={`u-chip ${cls}`}>{label}</span>
                         {b.error && <div className="sub err">{b.error}</div>}</td>
                       <td className="mono sub">{b.path || "—"}</td>
+                      <td className="mono">{b.counts?.entries ?? b.counts?.total ?? "—"}</td>
+                      <td>{b.regression_label || <span className="sub">{b.kind === "eval" ? "—" : "待后端补字段"}</span>}</td>
+                      <td className="mono">{b.counts?.sampled ?? <span className="sub">—</span>}</td>
+                      <td>{nExc(b) > 0 ? <span className="u-chip c-a">例外 {nExc(b)}</span> : <span className="sub">0</span>}</td>
                       <td><Counts b={b} /></td>
                       <td>{b.created_by}</td>
                       <td className="mono sub">{when(b.created_at)}</td>
                       <td className="mono sub">{when(b.finished_at)}</td>
-                      <td>{b.status === "failed" && b.source === "page" && b.path && b.kind === "import"
+                      <td>{nExc(b) > 0 && <><button className="u-btn sm" type="button" onClick={() => setExcBatch(b.path)}>处理例外</button>{" "}</>}
+                        {b.status === "failed" && b.source === "page" && b.path && b.kind === "import"
                         && <button className="u-btn sm" type="button" onClick={() => rerun(b)}>重跑</button>}
                         <Rollback b={b} onDone={load} setMsg={setRerunMsg} /></td>
                     </tr>
                   );
                 })}
-                {list.length === 0 && <tr><td colSpan={8}><EmptyState title="还没有批次记录">资料仓同步后会自动导入；急用时在下方手动发起一个批次。</EmptyState></td></tr>}
+                {list.length === 0 && <tr><td colSpan={12}><EmptyState title="还没有批次记录">资料仓同步后会自动导入；急用时在下方手动发起一个批次。</EmptyState></td></tr>}
               </tbody>
             </table>
           </div>

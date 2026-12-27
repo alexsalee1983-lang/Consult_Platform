@@ -12,6 +12,9 @@
   - article 外文按条：境外法律（英、法、葡、阿拉伯、印尼、越南、泰文）按“Article 3”“Article (3):”“Artigo 3.º”
     “Art. 3”“Section 3”“Pasal 3”“Điều 3.”“มาตรา ๓”“المادة (3)”或行首“3.”“3.—(1)”切，条号必须从 1 起逐条递增；从每个“第 1 条”起各切一遍，取正文最多的
     一遍（跳过目录、颁布条款），SCHEDULE / ANNEX / ANEXO 起为附件、不并进最后一条；
+  - notice 通知类公文（#2038）：没有“第 X 条”、以“一、（一）1.”分级的通知、意见，按“一、”切，大项下有“（一）”的
+    按“一、（一）”再切，条号取原文序号；落款、日期、附件清单不并入条款正文，附件（“附件1”起）按附件单独切；
+    切分方式留空（law）切不出“第 X 条”时先认通知类公文，再按境外法律 article 切；
   - catalog 条款目录：国家标准、行业标准、国际标准（GB / GB/T / GB/Z / JR/T / GM/T / DL/T / YD/T、ISO / IEC / ISO/IEC /
     IEEE / ETSI / EN / BS / ANSI / ITU-T 开头的不填也按目录）
     只收条款号和条款标题，**不收正文**（二期开发计划第六节：标准原文版权），原件只留在下载目录供审改对照。
@@ -35,6 +38,9 @@ import hashlib
 import io
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -71,7 +77,7 @@ STATUS = {"现行": "current", "现行有效": "current", "有效": "current", "
 MODES = {"law": "law", "按条": "law", "条": "law", "item": "item", "按项": "item", "项": "item",
          "section": "section", "按章节": "section", "章节": "section",
          "catalog": "catalog", "条款目录": "catalog", "目录": "catalog",
-         "article": "article", "外文按条": "article"}
+         "article": "article", "外文按条": "article", "notice": "notice", "按通知": "notice", "通知": "notice"}
 # 国内标准与国际标准（B44：ISO、IEC、ISO/IEC、IEEE、ETSI、EN、BS、ANSI，可带 TS / TR / PAS 等；ITU-T X.509 这类）；
 # NIST 等美国政府出版物不在此列（可收原文，按 section）
 STANDARD_CODE = re.compile(r"^\s*(?:(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d"
@@ -141,6 +147,7 @@ class Doc:
     replaced_by: str = ""
     sha256: str = ""
     license: str = ""      # 版权授权依据（B44）：标准有它才收正文
+    code_exempt: bool = False   # 六期 B87：Agent 明确答原文没有文号（has_code=false）；放不放行由 codeless_ok 复核
 
 
 @dataclass
@@ -229,6 +236,16 @@ def read_manifest(data: bytes) -> tuple[list[Doc], list[str]]:
 
 # ---- 切分 ----
 
+# #2038：网页版公文的页脚残留（打印本页、关闭窗口、留言咨询、分享到、扫码……），整行只由这些词组成的才去掉
+_WEB_WORD = (r"(?:打印本页|打印本文|打印页面|打印|关闭本页|关闭窗口|关闭|返回顶部|返回|收藏|分享到|分享|字号|[大中小]"
+             r"|扫一扫在手机(?:上)?(?:打开|查看)当前页|政策性文件留言咨询|留言咨询|我要纠错|【|】|\[|\]|[:：|｜/·\s])")
+_WEB_RESIDUE = re.compile(rf"^(?:{_WEB_WORD})+$")
+
+
+def _drop_web_residue(lines: list[str]) -> list[str]:
+    return [ln for ln in lines if not (_WEB_RESIDUE.match(ln.strip()) and re.search(r"[一-鿿]{2}", ln))]
+
+
 def _lines(doc: parse.ParsedDoc) -> list[str]:
     """正文行。PDF 去掉“— 5 —”“- 31 -”这类页码（公文版式页码常夹在行中间）。"""
     out: list[str] = []
@@ -238,7 +255,7 @@ def _lines(doc: parse.ParsedDoc) -> list[str]:
         out += [ln.strip() for ln in s.text.splitlines()]
     if doc.kind == "pdf":
         out = [_PAGE_NO.sub("", ln) for ln in out]
-    return [ln.lstrip("#").strip() for ln in out if ln.strip()]
+    return _drop_web_residue([ln.lstrip("#").strip() for ln in out if ln.strip()])
 
 
 def _body(lines: list[str]) -> list[str]:
@@ -322,6 +339,123 @@ def split_items(lines: list[str]) -> list[Piece]:
         if cur:
             buf.append(ln)
     flush()
+    return pieces
+
+
+_SUB = re.compile(rf"^\s*[（(]([{_NUM}]+)[）)][\s　]*(.*)$")
+_CN_DATE = re.compile(rf"^\s*(?:\d{{4}}|[{_NUM}]{{4}})\s*年\s*[{_NUM}\d]{{1,3}}\s*月\s*[{_NUM}\d]{{1,3}}\s*日\s*$")
+_ATT_LIST = re.compile(r"^\s*附\s*件\s*[:：]")                      # 正文末的附件清单“附件：1.××表”
+_ATT_HEAD = re.compile(rf"^\s*附\s*件\s*([{_NUM}\d]{{0,3}})\s*[:：]?\s*([^。；，:：]{{0,40}})$")
+
+
+def _cn_sub(n: int) -> str:
+    return f"（{_cn_label(n)[:-1]}）"
+
+
+def _items_raw(lines: list[str]) -> list[tuple[int, list[str]]]:
+    """按“一、”逐项递增切大项 [(项号, 行)]，项号行自带的正文算第一行；第一项之前的行不要。"""
+    out: list[tuple[int, list[str]]] = []
+    for ln in lines:
+        m = _ITEM.match(ln)
+        if m and cn_int(m.group(1)) == len(out) + 1:
+            out.append((len(out) + 1, [m.group(2)] if m.group(2) else []))
+        elif out:
+            out[-1][1].append(ln)
+    return out
+
+
+def _item_pieces(lines: list[str], prefix: str = "", key_prefix: str = "") -> list[Piece]:
+    """按“一、”切大项；大项下“（一）”从一起逐项递增的，再按“一、（一）”切，大项开头的引言单独一条。
+    大项第一行是短标题（不以标点结尾）的作本项标题，与 split_items 同口径。"""
+    out: list[Piece] = []
+    for n, raw in _items_raw(lines):
+        heading = raw.pop(0) if len(raw) > 1 and len(raw[0]) <= 30 and not raw[0].endswith(_END) else ""
+        intro: list[str] = []
+        subs: list[list[str]] = []
+        for ln in raw:
+            m = _SUB.match(ln)
+            if m and cn_int(m.group(1)) == len(subs) + 1:
+                subs.append([m.group(2)] if m.group(2) else [])
+            elif subs:
+                subs[-1].append(ln)
+            else:
+                intro.append(ln)
+        label, key = f"{prefix}{_cn_label(n)}", f"{key_prefix}{n}"
+        if intro or not subs:
+            out.append(Piece(clause=label, key_part=key, heading=heading, text=_join(intro)))
+        out += [Piece(clause=f"{label}{_cn_sub(k)}", key_part=f"{key}-{k}", heading=heading, text=_join(buf))
+                for k, buf in enumerate(subs, 1)]
+    return out
+
+
+_ORG = re.compile(r"(局|部|委|办|厅|院|会|司|中心|公司|银行|集团|处|室|所|组|校|站)\s*(（[^）]*）)?$")
+
+
+def _item_follows(rest: list[str], n: int) -> bool:
+    """后文是否还有第 n 个大项（有则前面的日期行属正文）。"""
+    for ln in rest:
+        if _ATT_LIST.match(ln) or ((h := _ATT_HEAD.match(ln)) and h.group(1) and not h.group(2)):
+            return False        # 到附件起点截断，附件里的“二、”不算正文
+        if (m := _ITEM.match(ln)) and cn_int(m.group(1)) == n:
+            return True
+    return False
+
+
+def _notice_parts(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str]]]]:
+    """通知正文（到附件清单、落款日期或附件为止，去掉日期前的落款单位）和各附件 [(附件号, 行)]。
+    正文里只认单独一行的“附件1”为附件起点（“附件2所列单位”是正文），落款之后“附件：××”也算。"""
+    body: list[str] = []
+    atts: list[tuple[str, list[str]]] = []
+    state = "body"          # body 正文 → tail 附件清单与落款 → att 附件
+    started = False         # 正文已到“一、”
+    n_items = 0             # 正文已见的大项数
+    for i, ln in enumerate(lines):
+        h = None if _ATT_LIST.match(ln) and state != "tail" else _ATT_HEAD.match(ln)
+        if h and (state == "tail" or (h.group(1) and (state == "att" or (started and not h.group(2))))):
+            atts.append((str(cn_int(h.group(1)) or len(atts) + 1) if h.group(1) else str(len(atts) + 1),
+                         [h.group(2)] if h.group(2) else []))
+            state = "att"
+        elif state == "body":
+            # 大项内单独成行的日期（其后还有下一大项）是正文，不是落款
+            is_date = bool(_CN_DATE.match(ln)) and not _item_follows(lines[i + 1:], n_items + 1)
+            if started and (_ATT_LIST.match(ln) or is_date):
+                if is_date:
+                    for k in range(3):      # 日期前的落款单位（联合发文最多 3 行；短行、不以标点结尾、名称像单位）
+                        if (len(body) >= 2 and len(body[-1]) <= 30 and not body[-1].endswith(_END)
+                                and not _ITEM.match(body[-1]) and not _ITEM.match(body[-2])
+                                and _ORG.search(body[-1])
+                                and (k == 0 or (len(body[-1]) <= 12 and not re.search("[为于按应须将对的和与及，,]", body[-1])))):
+                            body.pop()
+                        else:
+                            break
+                state = "tail"
+            else:
+                body.append(ln)
+                m = _ITEM.match(ln)
+                started = started or bool(m)
+                if m and cn_int(m.group(1)) == n_items + 1:
+                    n_items += 1
+        elif state == "att" and not _CN_DATE.match(ln):
+            atts[-1][1].append(ln)
+    return body, atts
+
+
+def is_notice(lines: list[str]) -> bool:
+    """通知类公文：正文有从“一、”起的大项、没有“第一条”。"""
+    return not any(_ARTICLE.match(ln) for ln in lines) and bool(_items_raw(_notice_parts(lines)[0]))
+
+
+def split_notice(lines: list[str]) -> list[Piece]:
+    """#2038：通知类公文按中文序号切，附件按附件单独切（附件内有“一、”的再按项切，没有的整份一条）。"""
+    body, atts = _notice_parts(lines)
+    pieces = _item_pieces(body)
+    for no, att in atts:
+        if not att:
+            continue
+        title = att[0] if len(att) > 1 and len(att[0]) <= 40 and not att[0].endswith(_END) and not _ITEM.match(att[0]) else ""
+        rest = att[1:] if title else att
+        sub = _item_pieces(rest, prefix=f"附件{no} ", key_prefix=f"a{no}-")
+        pieces += sub or [Piece(clause=f"附件{no}", key_part=f"a{no}", heading=title, text=_join(rest))]
     return pieces
 
 
@@ -611,7 +745,7 @@ def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
     """ocr：原件来自文字识别（A50），来源说明标“文字识别”。"""
     head = f"{p.clause} {p.heading}".strip()
     # 标准条款号前带标准号：条款号 8.1.4.1 形似 IP，机密级检测据“GB/T ××× 8.1.4.1”认作条款号
-    shown = f"{d.code} {head}" if d.mode not in ("law", "item", "article") and d.code else head
+    shown = f"{d.code} {head}" if d.mode not in ("law", "item", "article", "notice") and d.code else head
     text = CATALOG_NOTE if d.mode == "catalog" else p.text[:MAX_CLAUSE_CHARS]
     body = f"## {shown}\n\n{text}" + (f"\n\n{LICENSED_NOTE}" if d.license and d.mode != "catalog" else "")
     label = "公司授权标准" if d.license else "公开资料"
@@ -623,7 +757,7 @@ def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
                             capabilities=["管理"], industries=d.industries),
               content=VersionContent(title=f"{d.title} {shown}"[:200], body=body, source_type="public",
                                      source_detail=detail[:300], summary=summary[:1000], ref_document=d.title[:200],
-                                     ref_version=(d.version or "未注明")[:64], ref_status=d.status, ref_code=d.code[:100],
+                                     ref_version=(d.version or "未注明")[:64], ref_status=REFERENCE if codeless(d) else d.status, ref_code=d.code[:100],
                                      ref_replaced_by=d.replaced_by[:200], effective_date=d.effective))
     return parse_entry(format_entry(e))        # 走一遍条目文件格式，保证 kb-import 能原样读回
 
@@ -668,12 +802,17 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
     fallback = ""
     if d.mode == "law":
         pieces = split_law(_body(lines))
-        if not pieces and (pieces := split_articles(lines)):    # #1832：切分方式留空默认 law，境外法律改按 article
+        if not pieces and is_notice(lines):       # #2038：通知类公文没有“第 X 条”，按中文序号切，不落到 article
+            pieces = split_notice(lines)
+            d, fallback = replace(d, mode="notice"), "已按通知类公文 notice 方式切分"
+        elif not pieces and (pieces := split_articles(lines)):    # #1832：切分方式留空默认 law，境外法律改按 article
             d, fallback = replace(d, mode="article"), "已按境外法律 article 方式切分"
     elif d.mode == "item":
         pieces = split_items(lines)
     elif d.mode == "article":
         pieces = split_articles(lines)
+    elif d.mode == "notice":
+        pieces = split_notice(lines)
     else:
         pieces = split_sections(lines, with_text=d.mode == "section")
     entries: list[Entry] = []
@@ -702,7 +841,7 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
 # ---- 核验（二期 B10） ----
 
 VERIFY_RULES = {
-    "official_source": "原网址在官方网站白名单里",
+    "official_source": "原网址在来源登记表正式来源（即采集机白名单）之下",
     "sha256": "清单写了原件 sha256，与文件一致",
     "code": "清单写了文号或标准号",
     "complete": "切出了条款（机密级检测退回的条款不入库，单列）",
@@ -710,35 +849,63 @@ VERIFY_RULES = {
     "timely": "现行有效：已施行（施行日期不晚于今天）且没有废止、被替代（三期 B20；不满足的转人工确认）",
     "ocr_confidence": "不是文字识别件，或文字识别平均置信度不低于 KB_OCR_MIN_CONFIDENCE（四期 A50；低的转人工核对）",
 }
-# 境外（决策记录 2026-11-16）：南非、尼日利亚、马来西亚政府域名，塞内加尔 vie-publique.sn；
-# 原法规库拒绝脚本下载的替代来源：新加坡公报和监管机构、印尼部委法规库、越南法规库和政府公报、
-# 香港私隐专员公署和宪报、澳门个人资料保护局、科特迪瓦电信监管局；只收发布机关或其官方法规库的网站；
-# 另加新加坡总检察署法规库 SSO、香港律政司电子版香港法例（负责人在浏览器下载或复制的原件）
-OFFICIAL_HOSTS = ("gov.cn", "nist.gov", "gov.za", "gov.ng", "gov.my", "vie-publique.sn",
-                  "egazette.gov.sg", "pdpc.gov.sg", "csa.gov.sg", "sso.agc.gov.sg",
-                  "jdih.komdigi.go.id", "jdih.setneg.go.id", "ratchakitcha.soc.go.th",
-                  "vbpl.vn", "chinhphu.vn",
-                  "pcpd.org.hk", "gld.gov.hk", "elegislation.gov.hk",
-                  "dspdp.gov.mo",
-                  "artci.ci")
+# #2186（负责人 12-25 拍板 1）：官方来源白名单只有一份——来源登记表里正式（active）的来源网址，
+# 即采集机派发白名单（gap_pool.whitelist / acquisition.in_whitelist 同一口径）；不再硬编码域名。
+# 新官方网站先登记来源（kb-source-add → 负责人或规则转正式），平台核验与采集机同时生效。
+_WHITELIST: ContextVar[tuple[str, ...] | None] = ContextVar("kb_official_whitelist", default=None)
 
 
-def official_hosts() -> tuple[str, ...]:
-    from ..core.config import get_settings
+@contextmanager
+def official_whitelist(urls: tuple[str, ...] | list[str]) -> Iterator[None]:
+    """在这一段里用给定白名单（同一会话批量核验时先查一次库）。"""
+    token = _WHITELIST.set(tuple(urls))
+    try:
+        yield
+    finally:
+        _WHITELIST.reset(token)
 
-    extra = [h.strip().lower().lstrip(".") for h in get_settings().kb_source_hosts.split(",") if h.strip()]
-    return OFFICIAL_HOSTS + tuple(extra)
+
+def _registry_whitelist() -> tuple[str, ...]:
+    from ..core.db import SessionLocal
+    from .gap_pool import whitelist
+
+    with SessionLocal() as db:
+        return whitelist(db)
 
 
-def is_official(url: str) -> bool:
+def official_whitelist_urls() -> tuple[str, ...]:
+    wl = _WHITELIST.get()
+    return _registry_whitelist() if wl is None else wl
+
+
+def official_hosts(exclude: str = "") -> tuple[str, ...]:
+    """exclude：不算这一条正式来源网址（来源登记表判某来源本身时用，防自证）。"""
+    from urllib.parse import urlsplit
+
+    out = []
+    for u in official_whitelist_urls():
+        if exclude and u.strip() == exclude.strip():
+            continue
+        try:
+            h = (urlsplit(u.strip()).hostname or "").lower()
+        except ValueError:
+            continue
+        if h:
+            out.append(h)
+    return tuple(dict.fromkeys(out))
+
+
+def is_official(url: str, exclude: str = "") -> bool:
+    """原网址的主机是某个正式来源的主机或其子域名（与 compliance_auto.whitelisted 同按主机认）。"""
     from urllib.parse import urlsplit
 
     try:
         u = urlsplit(url.strip())
+        host = (u.hostname or "").lower()
     except ValueError:
         return False
-    host = (u.hostname or "").lower()
-    return u.scheme in ("http", "https") and any(host == h or host.endswith("." + h) for h in official_hosts())
+    return (u.scheme in ("http", "https") and bool(host)
+            and any(host == h or host.endswith("." + h) for h in official_hosts(exclude)))
 
 
 def _law_versioned(d: Doc) -> bool:
@@ -748,14 +915,72 @@ def _law_versioned(d: Doc) -> bool:
     return is_law(d.title) and "通过" in d.version
 
 
+# ---- 无文号公开资料（六期 B87，决策记录 2026-12-12，负责人 12-24 C1） ----
+
+REFERENCE = "reference"           # ref_status：参考，不作现行依据
+CODELESS_KINDS = ("指南", "白皮书", "研究报告", "通知", "征求意见稿")
+_STD_TITLE = re.compile(r"^\s*(信息安全技术|网络安全技术|数据安全技术|信息技术|密码技术)[\s　]")
+_QUOTED = re.compile(r"《([^《》]+)》")
+_FORWARD = re.compile(r"印发|转发|发布|颁布|公布|下发")
+_RULE_DOC = re.compile(r"法律|法规|条例|办法|规定|细则|规则|标准|规范|决定|(?<!方)法(?=的通知|$)")
+_STD_HEAD = re.compile(r"(国家|行业|地方|团体)标准|(?<![A-Za-z])ICS\s*\d")
+
+
+def codeless(d: Doc) -> bool:
+    return d.code_exempt and not d.code.strip()
+
+
+def codeless_kind(title: str) -> str:
+    """可豁免文号的类别（指南、白皮书、研究报告、无号通知、征求意见稿）；法律、国标式命名的不算。"""
+    from .prereview import is_law
+
+    title = title or ""
+    if is_law(title) or _STD_TITLE.match(title):
+        return ""
+    inner = _QUOTED.findall(title)
+    if inner:                           # #2131：印发、转发《××》的按书名号内文件判断，全部可豁免才算
+        kinds = [codeless_kind(t) for t in inner]
+        return kinds[0] if all(kinds) else ""
+    kind = next((k for k in CODELESS_KINDS if k in title), "")
+    if kind == "通知" and _FORWARD.search(title) and _RULE_DOC.search(title):
+        return ""                       # #2131：无书名号的“关于印发××办法的通知”“关于发布××标准的通知”不算无号通知
+    return kind
+
+
+def _date_located(d: Doc, text: str) -> bool:
+    from .source_fill import _norm, date_in_text
+
+    if d.effective is not None and date_in_text(d.effective, text):
+        return True
+    p = d.published.strip()
+    if not p:
+        return False
+    try:
+        return date_in_text(date.fromisoformat(p), text)
+    except ValueError:
+        return _norm(p) in _norm(text)
+
+
+def codeless_ok(d: Doc, text: str) -> bool:
+    """无文号公开资料豁免文号：Agent 明确答原文没有文号，程序复核标题、文件名、正文开头确实抽不到文号或标准号，
+    不是标准（国标、行标、地标必有标准号），且发布机关非空、日期（发布或施行）原文能定位、来源网址在白名单。"""
+    from . import doc_code
+
+    head = text[:doc_code.HEAD_CHARS]
+    return (codeless(d) and bool(codeless_kind(d.title)) and d.mode != "catalog" and not _STD_HEAD.search(head)
+            and bool(d.publisher.strip()) and _date_located(d, text) and is_official(d.url)
+            and not doc_code.extract_code(d.title, text, d.file))
+
+
 def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, str]]) -> list[str]:
     """返回核验没通过的规则。全部通过（空列表）才能由平台自动发布。"""
     failed: list[str] = []
+    lines = _lines(parse.parse(d.file, data))
     if not is_official(d.url):
         failed.append("official_source")
     if not d.sha256 or hashlib.sha256(data).hexdigest() != d.sha256:
         failed.append("sha256")
-    if not d.code.strip() and not _law_versioned(d):
+    if not d.code.strip() and not _law_versioned(d) and not codeless_ok(d, "\n".join(lines)):
         failed.append("code")
     if not entries:
         failed.append("complete")
@@ -764,9 +989,15 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
     conf = parse.ocr_confidence(data)
     if conf is not None and conf < ocr.min_confidence():
         failed.append("ocr_confidence")
-    if d.mode == "law":
+    if d.mode == "notice" or (d.mode == "law" and is_notice(lines)):
+        got = {e.key for e in entries} | {k for k, _ in rejected}      # 每个大项都切出来了（本身或其下第一小项）
+        for n, _ in _items_raw(_notice_parts(lines)[0]):
+            if not {_key(d, str(n)), _key(d, f"{n}-1")} & got:
+                failed.append("continuous")
+                break
+    elif d.mode == "law":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
-        for ln in _body(_lines(parse.parse(d.file, data))):
+        for ln in _body(lines):
             m = _ARTICLE.match(ln)
             if m and cn_int(m.group(1)):
                 part = f"{cn_int(m.group(1))}" + (f"-{cn_int(m.group(2))}" if m.group(2) else "")

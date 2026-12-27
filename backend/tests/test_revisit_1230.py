@@ -1,9 +1,9 @@
-"""六期 #1230（D14）：收尾 › 复盘的客户回访固定 5 题 + 人日累积线数据。
+"""六期 #1230（D14）：收尾 › 复盘的客户回访固定 5 题（#2012 人日累积线数据下线）。
 
 - 回访固定 5 题（专业度、交付件能直接用、响应与沟通、对日常工作的打扰 1～5 分；是否愿意推荐 是/否）；
 - 由交付总监（咨询业务负责人角色）或项目经理登记；成员只能看，非成员 404；
 - 只存评分与去标识要点（固定选项），不存客户原文：审计明细里没有任何自由文本；
-- 复盘数字加人日：档位基准人日、已生效变更人日；实际人日未接入时为 None。
+- #2012（总成 9.2 人日全部下线）：复盘数字不再带人日。
 """
 from __future__ import annotations
 
@@ -61,16 +61,16 @@ def test_revisit_audit_has_no_free_text(pm):  # noqa: F811
     assert set(d) <= {"scores", "recommend", "points"}
 
 
-def test_retro_summary_mandays(pm):  # noqa: F811
+def test_retro_summary_has_no_mandays(pm):  # noqa: F811
     code, c, _ = pm
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         db.add(ChangeOrder(project_id=p.id, request="加一份制度", source="会议纪要", status="effective",
                            created_by="u", days=6))
         db.commit()
-    md = c.get(f"/api/projects/{code}/closeout").json()["retro_summary"]["mandays"]
-    assert md["base"] > 0 and md["changes"] == 6 and md["actual"] is None
-    assert md["weeks"] >= 1
+    s = c.get(f"/api/projects/{code}/closeout").json()["retro_summary"]
+    assert "mandays" not in s and set(s) == {"cycle", "edit_rate", "change_orders"}
+    assert "人日" not in c.get(f"/api/projects/{code}/retro/answers").text
 
 
 def test_archive_counts(pm):  # noqa: F811

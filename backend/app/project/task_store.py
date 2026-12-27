@@ -211,23 +211,37 @@ def scan(db: Session) -> int | None:
         return None
     from ..models import Job
 
-    if db.scalar(select(Job.id).where(Job.kind == REFRESH_JOB, Job.status == jobs.QUEUED).limit(1)):
-        return None
+    if db.scalar(select(Job.id).where(Job.kind == REFRESH_JOB, Job.status == jobs.QUEUED, Job.payload == "{}").limit(1)):
+        return None                                    # 只看全量的；读请求排的单人刷新（#1998）不算
     _last["versions"] = cur
     if due:
         _last["at"] = now
     return jobs.enqueue(db, REFRESH_JOB, {}, created_by="system")
 
 
+def request(db: Session, user_id: int) -> int | None:
+    """#1998：读请求遇到过期的来源时排一个只刷本人的刷新（本人或全量的已在排队就不重复排），读请求先给旧数据。"""
+    from ..models import Job
+
+    mine = json.dumps({"user_id": user_id}, sort_keys=True)
+    if db.scalar(select(Job.id).where(Job.kind == REFRESH_JOB, Job.status == jobs.QUEUED,
+                                      Job.payload.in_(["{}", mine])).limit(1)):
+        return None
+    return jobs.enqueue(db, REFRESH_JOB, {"user_id": user_id}, created_by="system")
+
+
 @jobs.handler(REFRESH_JOB)
 def _refresh(payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
-    """在用账号逐人只重算过期的来源（与人无关的读取共用一次）。"""
+    """在用账号逐人只重算过期的来源（与人无关的读取共用一次）；payload 带 user_id 的只刷这一人（#1998）。"""
     from ..core.db import SessionLocal
     from ..models import User
     from . import my_tasks as mt
 
     with SessionLocal() as db:
-        users = list(db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.id)))
+        q = select(User).where(User.is_active.is_(True)).order_by(User.id)
+        if payload.get("user_id"):
+            q = q.where(User.id == int(payload["user_id"]))
+        users = list(db.scalars(q))
         done = 0
         with mt.shared_reads():
             for u in users:

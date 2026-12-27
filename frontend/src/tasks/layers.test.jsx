@@ -47,35 +47,59 @@ test("三层按急缓、层内按四类顺序排（57-v3：同一个“待办”
   const todo = c.querySelector('section.pnl[aria-label="待办"]');
   expect(c.querySelectorAll("section[data-layer]")).toHaveLength(0);
   const layers = [...todo.querySelectorAll("[data-layer]")];
-  expect(layers.map((s) => s.querySelector(".tier").textContent)).toEqual([expect.stringContaining("今天必须"),
-    expect.stringContaining("本周"), expect.stringContaining("可以等")]);
+  // issue 1999（60-v10）：层名“今天 / 本周”，“以后再说”没有卡时不出
+  expect(layers.map((s) => s.querySelector(".tier").textContent)).toEqual([expect.stringContaining("今天"), expect.stringContaining("本周")]);
   expect(layers[0].textContent.indexOf("D4 现状评估报告")).toBeLessThan(layers[0].textContent.indexOf("投毒事件"));
   expect(layers[0].textContent).toContain("投毒事件");
-  expect(layers[2].textContent).toContain("这一层没有待办");
+  expect(todo.querySelector('[data-layer="wait"]')).toBeNull();
 });
 
-test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识卡固定 5 项、排序值在 title", async () => {
+test("卡片带项目 / 知识标签，点“知识”只看知识卡；紧凑单行不列卡内 5 项（进处理页看），排序值在 title", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   const c = await render();
   const cards = () => [...c.querySelectorAll('li[aria-label="任务卡"]')];
   expect(cards()).toHaveLength(3);
   expect(cards()[0].textContent).toContain("项目");
   const kb = cards().find((li) => li.textContent.includes("告警分级"));
-  expect([...kb.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["做什么", "为什么", "初稿", "预计耗时", "截止"]);
+  expect(kb.querySelectorAll("dt")).toHaveLength(0);
+  expect(kb.querySelector(".tk .tt").textContent).toContain("知识");
   expect(kb.querySelector('[title^="排序值 24"]')).not.toBeNull();   // 六期 F2：排序值收进 title，不在卡面
-  const seg = c.querySelector('[role=group][aria-label="项目 / 知识"]');
-  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识")).click());
+  const seg = c.querySelector('[role=group][aria-label="按项目筛选"]');
+  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识中心")).click());
   expect(cards()).toHaveLength(2);
   expect(c.textContent).not.toContain("D4 现状评估报告");
   const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
-  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批认可")).click());
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批与认可")).click());
   expect(cards()).toHaveLength(1);
 });
 
-test("A84 补充：超出每人上限的知识卡只给一行“另有 X 条已排队”", async () => {
+// issue 2032（60-v10 tasks A-4-1）：类型条带“全部”、用“审批与认可”；第二条按项目：全部项目 / 各项目代号 / 知识中心
+test("60-v10 切换项：全部 + 四类；全部项目 + 项目代号 + 知识中心，点项目代号只看该项目", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const names = (lab) => [...c.querySelector(`[role=group][aria-label="${lab}"]`).querySelectorAll("button")].map((b) => b.textContent.replace(/\s*\d+$/, ""));
+  expect(names("按类型筛选")).toEqual(["全部", "签署与确认", "审批与认可", "例外与处置", "补资料"]);
+  expect(names("按项目筛选")).toEqual(["全部项目", "BANK-A", "知识中心"]);
+  const seg = c.querySelector('[role=group][aria-label="按项目筛选"]');
+  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("BANK-A")).click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect([...c.querySelectorAll('li[aria-label="任务卡"]')].map((li) => li.textContent.includes("D4 现状评估报告"))).toEqual([true]);
+  const seg2 = c.querySelector('[role=group][aria-label="按项目筛选"]');
+  expect(seg2.querySelector('[aria-pressed="true"]').textContent).toContain("BANK-A");
+  await act(async () => [...seg2.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部项目")).click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
+  const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("签署与确认")).click());
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(1);
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部")).click());
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
+});
+
+test("issue 2071（60-v10 无）：超出每人上限的知识卡排队照旧，但界面不再显示“已排队”一行", async () => {
   stub.myTasks = () => Promise.resolve({ ...MINE, queued: 4756 });
   const c = await render();
-  expect(c.querySelector('[aria-label="已排队"]').textContent).toContain("另有 4756 条知识任务已排队，由平台按序派发");
+  expect(c.querySelector('[aria-label="已排队"]')).toBeNull();
   expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
 });
 

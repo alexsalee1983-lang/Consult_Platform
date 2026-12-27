@@ -7,10 +7,10 @@ import { stepName } from "./cockpit/navTree.js";
 const u = (...roles) => ({ username: "u1", roles });
 const flat = (user) => navGroups(user, 0).map((g) => [g.name, g.items.map((it) => it.label)]);
 
-test("A139 左栏五块：业务负责人有我的任务、我的项目（不展开）、知识中心 4 项、系统两项", () => {
+test("A139 → issue 2071 左栏五块：业务负责人有我的任务、我的项目三项（60-v10）、知识中心 4 项、系统两项", () => {
   assert.deepEqual(flat(u("consultant", "project_lead")), [
     ["我的任务", ["我的任务"]],
-    ["我的项目", ["我的项目"]],
+    ["我的项目", ["项目列表", "项目总览", "资料删除"]],
     ["知识中心", ["知识全景", "健康总览", "缺口与补齐", "投料箱"]],
     ["系统", ["指标看板", "质量事件"]],
   ]);
@@ -18,7 +18,7 @@ test("A139 左栏五块：业务负责人有我的任务、我的项目（不展
 
 test("A139 顾问：知识全景、投料箱；没有系统块，看不到指标看板、质量事件", () => {
   const g = flat(u("consultant"));
-  assert.deepEqual(g, [["我的任务", ["我的任务"]], ["我的项目", ["我的项目"]], ["知识中心", ["知识全景", "健康总览", "投料箱"]]]);
+  assert.deepEqual(g, [["我的任务", ["我的任务"]], ["我的项目", ["项目列表"]], ["知识中心", ["知识全景", "健康总览", "投料箱"]]]);
   assert.ok(!JSON.stringify(g).includes("指标看板") && !JSON.stringify(g).includes("质量事件"));
 });
 
@@ -29,11 +29,15 @@ test("A139 知识专家、知识管理员、审计员、系统管理员按角色
   assert.deepEqual(flat(u("sys_admin")), [["我的任务", ["我的任务"]], ["系统", ["平台管理"]]]);
 });
 
-test("A139 左栏不再有运行与审计中转、设置、项目总览、资料删除子项", () => {
-  for (const r of [["consultant", "project_lead"], ["knowledge_admin"], ["sys_admin"]]) {
+test("A139 左栏不再有运行与审计中转、设置；项目总览、资料删除只给业务负责人（issue 2071）", () => {
+  for (const r of [["consultant", "project_lead"], ["consultant"], ["knowledge_admin"], ["sys_admin"]]) {
     const s = JSON.stringify(flat(u(...r)));
-    assert.ok(!/运行与审计|"设置"|项目总览|"资料删除"/.test(s), s);
+    assert.ok(!/运行与审计|"设置"/.test(s), s);
+    assert.equal(/项目总览|"资料删除"/.test(s), r.includes("project_lead"), s);
   }
+  const ld = navGroups(u("project_lead"), 0).find((g) => g.key === "proj");
+  assert.deepEqual(ld.items.map((it) => it.to), ["/projects", "/portfolio", "/deletions"]);
+  assert.equal(ld.cap, true);
 });
 
 test("A139 账户区菜单按角色：人人个人设置；负责人加规则与阈值、保留期", () => {
@@ -63,7 +67,7 @@ test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节�
     { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
   assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场调研", to: "/project/BANK-A/n2-run" });
   assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
-  assert.deepEqual(crumbs("/project/BANK-A/n3-facts").at(-1), { label: stepName("n3-facts"), to: "/project/BANK-A/n3-facts" });
+  assert.deepEqual(crumbs("/project/BANK-A/n3-report").at(-1), { label: stepName("n3-report"), to: "/project/BANK-A/n3-report" });
   // #1236：独立交付件页下线（旧地址转工序页工作台），面包屑只到 交付管理 › 交付件
   assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [{ label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }]);
   assert.deepEqual(crumbs("/chat/GRID-B"), []);   // #1236：全屏对话页下线，旧地址转驾驶舱开抽屉
@@ -81,8 +85,8 @@ test("A124 图标一图一义：全部角色合起来，入口图标两两不重
     seen.set(icon, what);
   };
   for (const g of navGroups(all, 0)) {
-    for (const it of g.items) put(it.icon, it.label);
-    if (g.items.length === 1 && g.items[0].icon === g.icon) continue;
+    for (const it of g.items) put(it.icon, it.label.replace("（只读）", ""));   // 资料删除：负责人与审计员（只读）是同一页
+    if (g.items[0]?.icon === g.icon) continue;   // 分组图标与首项共用（我的任务；issue 2071 起我的项目首项“项目列表”，60-v10 同图）
     put(g.icon, `分组 ${g.name}`);
   }
   for (const [k, icon] of Object.entries(RAIL_ICONS)) put(icon, `项目栏 ${k}`);

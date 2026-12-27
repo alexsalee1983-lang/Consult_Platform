@@ -14,7 +14,7 @@ vi.mock("../api.js", () => ({
   DELETION_STATUS: {}, DELIV_STATUS: {}, RETENTION: { active: {} }, TIER: { standard: {} },
 }));
 import { api } from "../api.js";
-import Portfolio from "./Portfolio.jsx";
+import { EarlyStarts } from "../components/ApproveCards.jsx";   // issue 2071：从项目总览迁到我的任务抽屉
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host, root;
@@ -23,7 +23,7 @@ const btnIn = (el, t) => [...el.querySelectorAll("button")].find((b) => b.textCo
 beforeEach(async () => {
   api.approveEarlyStart.mockClear();
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => root.render(<MemoryRouter><Portfolio /></MemoryRouter>));
+  await act(async () => root.render(<MemoryRouter><EarlyStarts only="BANK-A-2026" /></MemoryRouter>));
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); await act(async () => {}); });
 
@@ -38,7 +38,7 @@ test("确认先行启动先弹确认，写明项目与商务风险，取消不�
 
 test("确认后才调用确认接口", async () => {
   await act(async () => btnIn(host, "确认先行启动").click());
-  await act(async () => btnIn(dlg(), "确认先行启动").click());
+  await act(async () => btnIn(dlg(), "先行启动").click());
   await act(async () => {});
   expect(api.approveEarlyStart).toHaveBeenCalledWith("BANK-A-2026");
 });

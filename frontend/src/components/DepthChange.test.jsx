@@ -11,7 +11,7 @@ vi.mock("../api.js", async (orig) => ({
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
 }));
 const { default: DepthChange } = await import("./DepthChange.jsx");
-const { KbTradeoffs } = await import("../pages/Portfolio.jsx");
+const { KbTradeoffs } = await import("./ApproveCards.jsx");   // issue 2071：迁到我的任务抽屉
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -63,12 +63,13 @@ test("业务负责人决定知识取舍，项目经理意见附在卡上", async
   stub.kbTradeoffDecide = decide;
   stub.kbTradeoffs = async () => [{ code: "BANK-A", service: "SOC", manager: "pm1", blocked: 2, expected_by: null, late: false,
     notes: [{ by: "pm1", text: "第 3 章可延后" }], options: [{ key: "wait", label: "等补齐" }, { key: "go", label: "不等，按勉强写" }],
-    allowed_actions: ["decide"] }];
-  const c = await render(<KbTradeoffs focus="BANK-A" />);
+    allowed_actions: ["decide"] }, { code: "GRID-B", service: "SOC", manager: "pm2", blocked: 1, expected_by: null, late: false,
+    notes: [], options: [], allowed_actions: [] }];
+  const c = await render(<KbTradeoffs only="BANK-A" />);
   expect(c.textContent).toContain("项目经理 pm1 补充：第 3 章可延后");
   expect(c.textContent).toContain("等补齐还是不等");   // issue 1889：总成 6.8 第 4 条按钮文案
   expect(c.textContent).not.toContain("先开工");
-  expect(c.querySelector('[data-focus="true"]')).not.toBeNull();
+  expect(c.textContent).not.toContain("GRID-B");   // 抽屉里只列这张卡的项目
   await act(async () => btn(c, "不等，按勉强写").click());
   expect(decide).toHaveBeenCalledWith("BANK-A", "go");
 });

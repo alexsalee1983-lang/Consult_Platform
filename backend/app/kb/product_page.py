@@ -120,7 +120,17 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
         head["candidates"] = pending_candidates(db, code)
     return {"code": code, "name": prod.name, "view_kind": prod.view_kind, **head,
             "tabs": {"scope": scope, "roles": roles, "questions": slots, "observe": observe, "docs": docs, "outputs": outputs},
-            "samples": [{"key": f["key"], "title": f["title"]} for f in files if f["kind"] == "sample"]}
+            "samples": [_sample(f, pack) for f in files if f["kind"] == "sample"]}
+
+
+SAMPLE_PURPOSE = "示范报告结构与写法"
+
+
+def _sample(f: dict[str, Any], pack: dict[str, Any] | None) -> dict[str, Any]:
+    """#2040 产品页黄金样例：来源、用途取 pack.yaml 登记值；没登记时来源写模板包现行版本，用途写默认。"""
+    cur = (pack or {}).get("current") or {}
+    src = f.get("source") or (f"产品模板包 {cur.get('label')}" if cur.get("label") else "产品模板包")
+    return {"key": f["key"], "title": f["title"], "source": src, "purpose": f.get("purpose") or SAMPLE_PURPOSE}
 
 
 def _channel(q: SurveyQuestion) -> str:

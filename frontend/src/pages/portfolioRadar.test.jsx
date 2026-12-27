@@ -1,9 +1,10 @@
-// 单 1250（54-v4 PORT）：项目总览每项目一张雷达卡（五维健康、下一关口、专家队列、进度%），下方知识可写情况每项目一行；
-// 接口打桩，只用虚拟客户
+// issue 2007（60-v10 portfolio）：项目总览 = 分段 + 四个 KPI + 项目与关口甘特 + 项目五灯表（+ 团队负载）；
+// 取代单 1250 的组合卡与知识可写情况表（v10 没有）。接口打桩，只用虚拟客户
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
+import { delayedGate, ganttSpan, iso, monthTicks, weekMeetings, weekOf } from "./portfolioView.js";
 
 const AX = ["进度", "范围", "证据", "客户", "投入"];
 const radar = (lights) => AX.map((axis, i) => ({ axis, light: lights[i], score: { ok: 90, y: 60, r: 35, g: 50 }[lights[i]] }));
@@ -12,16 +13,20 @@ const row = (code, is_member, extra) => ({
   managers: ["pm1"], member_count: 3, deliverables: {}, retention_state: "active", deletion_status: "", deleted: false, is_member,
   ...extra,
 });
+const TODAY = iso(new Date());
 const ROWS = [
-  row("BANK-A", true, { radar: radar(["ok", "y", "y", "r", "ok"]), next_gate: "中期 01-14", progress: 42, expert_queue: 3,
-    kb: { product: "SOC", defined: true, chapters: 46, knowledge_blocked: 5, client_missing: 1, rate: 89, industry: "银行", region: "", cell: "SOC:监测" } }),
-  row("GRID-B", false, { radar: radar(["ok", "g", "y", "ok", "ok"]), next_gate: "启动", progress: 9, expert_queue: 0,
-    kb: { product: "DSM", defined: false, chapters: 0, knowledge_blocked: 0, client_missing: 0, rate: null, industry: "", region: "", cell: "" } }),
-  row("MFG-C", false, { deleted: true, radar: [], kb: null }),
+  row("BANK-A", true, { radar: radar(["ok", "y", "y", "r", "ok"]), next_gate: "中期 01-14", depth: "standard",
+    plan: { start: "2026-11-16", end: "2027-03-12", gates: [
+      { stage: "①", planned: "2026-12-03", predicted: "2026-12-03", done: true },
+      { stage: "③", planned: "2027-02-25", predicted: "2027-03-03", done: false }] },
+    week_meetings: [{ date: TODAY, name: "中期会" }] }),
+  row("GRID-B", false, { tier: "strict", radar: radar(["ok", "g", "y", "ok", "ok"]), next_gate: "启动", depth: "deep" }),
+  row("INS-D", true, { retention_state: "retained", deletion_status: "pending", radar: radar(["ok", "ok", "ok", "ok", "ok"]) }),
+  row("MFG-C", false, { deleted: true, radar: [] }),
 ];
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
-  api: { portfolio: async () => ROWS, earlyStarts: async () => [], kbTradeoffs: async () => [] },
+  api: { portfolio: async () => ROWS, earlyStarts: async () => [], kbTradeoffs: async () => [], teamLoad: async () => null },
 }));
 const { default: Portfolio } = await import("./Portfolio.jsx");
 
@@ -30,40 +35,67 @@ let root, el;
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; });
 const render = async () => {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><Portfolio embedded /></MemoryRouter>); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><Portfolio /></MemoryRouter>); });
 };
+const kpi = (cap) => el.querySelector(`[aria-label="${cap}"]`);
 
-test("组合视图：每个未删除项目一张卡，五维雷达 + 进度% + 下一关口 + 专家队列，红灯计数", async () => {
+test("KPI：进行中（含严格保护）、本周客户会、关口预测延后、待删除终确认；已删除项目不计", async () => {
   await render();
-  const view = el.querySelector('[aria-label="组合视图"]');
-  expect(view.textContent).toContain("红虚线是警戒线");
-  const cards = [...view.querySelectorAll('[aria-label^="组合卡 "]')];
-  expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["组合卡 BANK-A", "组合卡 GRID-B"]);
-  const bank = cards[0];
-  expect(bank.querySelector("svg[role=img]").getAttribute("aria-label")).toContain("客户要处理");
-  expect(bank.querySelector('[role="meter"]').getAttribute("aria-valuenow")).toBe("42");
-  expect(bank.textContent).toContain("42%");
-  expect(bank.textContent).toContain("中期 01-14");
-  expect(bank.textContent).toContain("专家队列3 条");
-  expect(bank.textContent).toContain("红灯 1");
-  expect(cards[1].textContent).toContain("专家队列—");
-  expect(cards[1].textContent).not.toContain("红灯");
-  // 成员项目点卡进驾驶舱；非成员只看元数据，卡不是链接
-  expect(bank.matches('a[href="/project/BANK-A"]')).toBe(true);
-  expect(cards[1].matches("a") || cards[1].querySelector("a")).toBeFalsy();
-  expect(cards[1].getAttribute("aria-disabled")).toBe("true");
+  expect(el.querySelector("h1").textContent).toBe("项目总览");
+  expect(kpi("进行中").querySelector(".n").textContent).toBe("2");
+  expect(kpi("进行中").textContent).toContain("含 1 个严格保护");
+  expect(kpi("本周客户会").querySelector(".n").textContent).toBe("1");
+  expect(kpi("关口预测延后").querySelector(".n").textContent).toBe("1");
+  expect(kpi("关口预测延后").textContent).toContain("BANK-A ③");
+  expect(kpi("待删除终确认").textContent).toContain("INS-D");
+  expect(el.textContent).not.toContain("组合视图");
+  expect(el.textContent).not.toContain("知识可写情况");
 });
 
-test("知识可写情况：每项目一行，可写章数 / 总章数，需求未定义灰标，点开到健康总览", async () => {
+test("项目与关口甘特：每项目一行，关口菱形，预测延后画虚线并写进结论；未排期的写明", async () => {
   await render();
-  const sec = el.querySelector('[aria-label="知识可写情况"]');
-  expect(sec.querySelector(".tbl-wrap table")).toBeTruthy();
-  const rows = [...sec.querySelectorAll("tbody tr")];
-  expect(rows.map((r) => r.querySelector("td").textContent)).toEqual(["BANK-A", "GRID-B"]);
-  expect(rows[0].textContent).toContain("可写 41 / 46 章");
-  expect(rows[0].querySelector(".u-chip.c-a")).toBeTruthy();
-  expect(rows[0].textContent).toContain("5 章不能写");
-  expect(rows[0].querySelector("a").getAttribute("href")).toContain("/kb/health?product=SOC");
-  expect(rows[1].textContent).toContain("需求未定义");
-  expect(rows[1].querySelector(".u-chip.c-n")).toBeTruthy();
+  const g = el.querySelector('[aria-label="项目与关口"]');
+  expect([...g.querySelectorAll('[aria-label^="甘特 "]')].map((x) => x.getAttribute("aria-label"))).toEqual(["甘特 BANK-A", "甘特 GRID-B", "甘特 INS-D"]);
+  const bank = g.querySelector('[aria-label="甘特 BANK-A"]');
+  expect(bank.querySelectorAll('[aria-label^="关口 "]').length).toBe(2);
+  expect(bank.querySelector('[aria-label="关口 ③ 2027-02-25 预测 2027-03-03"] line[stroke-dasharray]')).not.toBeNull();
+  expect(g.querySelector('[aria-label="甘特 GRID-B"]').getAttribute("role")).toBeNull();   // 非成员不可点
+  expect(g.querySelector('[aria-label="甘特 GRID-B"]').textContent).toContain("未排期");
+  expect(g.textContent).toContain("BANK-A ③ 由 02-25 顺延到 03-03");
+});
+
+test("项目五灯表：代号 / 产品 / 交付深度 / 数据保护 / 五灯 / 下一关口；非成员灰显不可进", async () => {
+  await render();
+  const t = el.querySelector('[aria-label="项目明细"] table');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["代号", "产品", "交付深度", "数据保护", "五灯", "下一关口"]);
+  const [bank, grid] = [...t.querySelectorAll("tbody tr")];
+  expect(bank.querySelector("a").getAttribute("href")).toBe("/project/BANK-A");
+  expect(bank.querySelectorAll(".l").length).toBe(5);
+  expect(bank.querySelector(".l-r")).not.toBeNull();
+  expect(bank.textContent).toContain("标准");
+  expect(grid.getAttribute("aria-disabled")).toBe("true");
+  expect(grid.textContent).toContain("非成员");
+  expect(grid.textContent).toContain("深度");
+});
+
+test("分段：进行中 / 收尾 过滤甘特与表", async () => {
+  await render();
+  const seg = [...el.querySelectorAll('[aria-label="项目分段"] button')];
+  expect(seg.map((b) => b.textContent)).toEqual(["全部 3", "进行中 2", "收尾 1"]);
+  await act(async () => { seg[2].click(); });
+  expect([...el.querySelectorAll('[aria-label="项目明细"] tbody tr')].map((r) => r.querySelector("td").textContent)).toEqual(["INS-D"]);
+});
+
+test("纯函数：本周范围、本周会、延后判定、横轴", () => {
+  expect(weekOf(new Date(2027, 0, 13))).toEqual(["2027-01-11", "2027-01-17"]);   // 周三 → 周一～周日
+  expect(weekOf(new Date(2027, 0, 17))).toEqual(["2027-01-11", "2027-01-17"]);   // 周日仍是本周
+  const ps = [{ code: "A" }, { code: "B" }, { code: "C" }];
+  const h = { A: { next_meeting: { date: "2027-01-14" } }, B: { next_meeting: { date: "2027-01-11" } }, C: { next_meeting: { date: "2027-01-18" } } };
+  expect(weekMeetings(ps, h, new Date(2027, 0, 13)).map((x) => x.p.code)).toEqual(["B", "A"]);
+  expect(delayedGate({ plan: { gates: [{ stage: "②", planned: "2027-01-14", predicted: "2027-01-14" }] } })).toBeNull();
+  expect(delayedGate({ next_gate: "中期", radar: [{ axis: "进度", light: "y" }] })).toEqual({ stage: "中期" });
+  expect(delayedGate({ radar: [{ axis: "进度", light: "ok" }] })).toBeNull();
+  expect(ganttSpan([{ plan: { start: "2026-11-16", end: "2027-03-12", gates: [{ planned: "2027-02-25", predicted: "2027-03-20" }] } }], "2027-01-08"))
+    .toEqual(["2026-11-16", "2027-03-20"]);
+  expect(monthTicks(["2026-11-16", "2027-02-01"])).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
 });

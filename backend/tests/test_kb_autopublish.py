@@ -64,9 +64,11 @@ def test_verify_rules():
     bad = sources.Doc(file="a.txt", title="示范条例", url="https://example.com.cn.evil.com/gov.cn", sha256="00")
     assert sources.verify(bad, LAW.encode(), entries, rejected) == ["official_source", "sha256", "code"]
     assert not sources.is_official("ftp://www.gov.cn/x") and sources.is_official("http://csrc.nist.gov/pubs")
-    assert sources.is_official("https://www.gov.za/a") and sources.is_official("https://lom.agc.gov.my/x")
-    assert sources.is_official("https://sso.agc.gov.sg/Act/CA2018")
-    assert sources.is_official("https://www.elegislation.gov.hk/hk/cap486")
+    with sources.official_whitelist(("https://gov.za/", "https://gov.my/", "https://sso.agc.gov.sg/",
+                                      "https://www.elegislation.gov.hk/")):     # #2186：口径即登记的正式来源
+        assert sources.is_official("https://www.gov.za/a") and sources.is_official("https://lom.agc.gov.my/x")
+        assert sources.is_official("https://sso.agc.gov.sg/Act/CA2018")
+        assert sources.is_official("https://www.elegislation.gov.hk/hk/cap486")
     assert not sources.is_official("https://gov.za.evil.com/a") and not sources.is_official("https://196.188.1.2/x")
     gap = sources.Doc(file="b.txt", title="示范条例", code="示范令第1号", url="https://www.gov.cn/1",
                       sha256=hashlib.sha256(SKIP.encode()).hexdigest())
@@ -80,18 +82,19 @@ def test_publish_sample_and_manual(tmp_path):
                                               ("gap.txt", SKIP, {})])
     with SessionLocal() as db:
         r = autopublish.run(db, db.merge(op), manifest, src)
-        assert [(d.published, d.manual, d.failed) for d in r.docs] == [(3, 0, []), (0, 3, ["sha256"]),
+        assert [(d.published, d.manual, d.failed) for d in r.docs] == [(3, 0, []), (0, 0, ["sha256"]),
                                                                          (0, 2, ["continuous"])]
+        assert r.docs[1].route == "recollect"             # issue 1986：sha 不一致退回重采，不进人工队列
         ok = _versions(db, titles["ok.txt"])
         assert {(v.status, v.auto_review) for v in ok} == {("published", "platform")}
         assert [(x.reviewer, x.review_role) for x in ok[0].reviews] == [("platform", "platform")]
-        assert {v.status for v in _versions(db, titles["bad.txt"])} == {"in_review"}
+        assert _versions(db, titles["bad.txt"]) == []
         assert len(r.sampled) == 1 and sum(v.sample_state == "pending" for v in ok) == 1
         logs = db.scalars(select(AuditLog).where(AuditLog.action == "kb.auto_publish")
                           .order_by(AuditLog.id.desc()).limit(3)).all()
         assert all(titles["ok.txt"] not in str(x.detail) and "制定本条例" not in str(x.detail) for x in logs)
         again = autopublish.run(db, db.merge(op), manifest, src)          # 原件没变：跳过
-        assert again.docs[0].unchanged == 3 and again.docs[0].published == 0 and again.docs[1].manual == 3
+        assert again.docs[0].unchanged == 3 and again.docs[0].published == 0 and again.docs[1].manual == 0
 
         target = next(v for v in ok if v.sample_state == "pending")
         with pytest.raises(rv.ReviewError, match="不能抽检自己导入的版本"):
@@ -186,10 +189,13 @@ def test_samples_api(tmp_path):
 
 
 def test_overseas_official_hosts():
-    assert sources.is_official("https://jdih.komdigi.go.id/produk_hukum/view/id/832")
-    assert sources.is_official("https://www.pcpd.org.hk/x.pdf") and sources.is_official("https://egazette.gov.sg/a")
-    assert not sources.is_official("https://legis-palop.org/x") and not sources.is_official("https://evilvbpl.vn/x")
-    assert sources.is_official("https://ratchakitcha.soc.go.th/documents/1.pdf") and not sources.is_official("https://soc.go.th/x")
+    wl = ("https://jdih.komdigi.go.id/", "https://www.pcpd.org.hk/", "https://egazette.gov.sg/", "https://vbpl.vn/",
+          "https://ratchakitcha.soc.go.th/")                                   # #2186：境外来源同样先登记为正式来源
+    with sources.official_whitelist(wl):
+        assert sources.is_official("https://jdih.komdigi.go.id/produk_hukum/view/id/832")
+        assert sources.is_official("https://www.pcpd.org.hk/x.pdf") and sources.is_official("https://egazette.gov.sg/a")
+        assert not sources.is_official("https://legis-palop.org/x") and not sources.is_official("https://evilvbpl.vn/x")
+        assert sources.is_official("https://ratchakitcha.soc.go.th/documents/1.pdf") and not sources.is_official("https://soc.go.th/x")
     assert "网页原件sha256" in sources.COLUMNS["sha256"]   # batch13 清单的列名
 
 
@@ -340,3 +346,66 @@ def test_sample_stats_excludes_superseded(tmp_path, monkeypatch):
         db.commit()
         s = autopublish.sample_stats(db)
         assert (s["checked"], s["failed"]) == (3, 1)
+
+
+def test_retired_item_skipped_rest_imported(tmp_path, monkeypatch, capsys):
+    """#2100：回传批次里有一份的条目已下线 → 这份记“已下线跳过”（审计只记条目编号），同批其余照常入库，命令返回 0。"""
+    from app import cli
+
+    op = _users()[0]
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_src", 0.0)
+    manifest, src, titles = _batch(tmp_path, [("old.txt", LAW, {})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+        old = _versions(db, titles["old.txt"])
+        for v in old:
+            v.item.retired = True
+        doc_ids = {v.item.doc_id for v in old}
+        db.commit()
+    (src / "old.txt").write_text((src / "old.txt").read_text(encoding="utf-8").replace("管理制度", "管理制度和应急预案"),
+                                 encoding="utf-8")                          # 要修订已下线条目
+    lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+    lines[1] = lines[1].rsplit(",", 1)[0] + "," + hashlib.sha256((src / "old.txt").read_bytes()).hexdigest() + "\n"
+    fresh = f"示范条例{uuid.uuid4().hex[:6]}"
+    data = LAW.replace("第一条 ", f"第一条 （{fresh}）", 1).encode()
+    (src / "new.txt").write_bytes(data)
+    lines.append(f"new.txt,{fresh},示范令第1号,现行,https://www.example.gov.cn/1,已下载,{hashlib.sha256(data).hexdigest()}\n")
+    manifest.write_text("".join(lines), encoding="utf-8")
+    rc = cli.main(["kb-source-publish", str(manifest), "--dir", str(src), "--as", op.username])
+    out = capsys.readouterr().out
+    assert rc == 0 and "已下线跳过 1" in out and "无变化 2" in out    # 只有改了内容的那条要修订
+    with SessionLocal() as db:
+        assert [v.status for v in _versions(db, fresh)] == ["published"] * 3
+        assert len(_versions(db, titles["old.txt"])) == 3                      # 已下线条目不建新版本
+        rows = list(db.scalars(select(AuditLog).where(AuditLog.action == "kb.import_retired_skip")
+                               .order_by(AuditLog.id.desc()).limit(1)))
+        assert {json.loads(r.detail)["doc_id"] for r in rows} <= doc_ids
+        assert all("管理制度" not in r.detail for r in rows)
+
+
+def test_single_entry_review_error_skipped_rest_published(tmp_path, monkeypatch):
+    """#2099：某条导入时抛 ReviewError / MetaError → 只这条记跳过并回滚，同份、同批其余照常入库，不拖垮整片。"""
+    from app.kb import importer
+    from app.kb.meta import MetaError
+
+    op = _users()[0]
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_src", 0.0)
+    manifest, src, titles = _batch(tmp_path, [("a.txt", LAW, {}), ("b.txt", LAW, {})])
+    real, seen = importer.import_entry, []
+
+    def flaky(db, user, e, *a, **k):
+        seen.append(e.key)
+        if len(seen) == 1:
+            raise rv.ReviewError(409, "这个条目已有未完成的草稿或待审版本，请先处理它")
+        if len(seen) == 4:
+            raise MetaError("条目已下线，不能再修订")
+        return real(db, user, e, *a, **k)
+
+    monkeypatch.setattr(importer, "import_entry", flaky)
+    with SessionLocal() as db:
+        r = autopublish.run(db, db.merge(op), manifest, src)
+        assert sum(d.published for d in r.docs) == 4
+        skipped = [s for d in r.docs for s in d.skipped]
+        assert len(skipped) == 2 and any("请先处理它" in s for s in skipped) and any("已下线" in s for s in skipped)
+        assert [v.status for v in _versions(db, titles["a.txt"])] == ["published"] * 2
+        assert [v.status for v in _versions(db, titles["b.txt"])] == ["published"] * 2

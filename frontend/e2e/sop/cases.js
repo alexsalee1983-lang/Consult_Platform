@@ -105,30 +105,28 @@ export const CASES = {
   ],
   PM: [
     {
-      id: "P1", title: "立项 › 预检可达（驾驶舱只留摘要）", anchors: ["/project/:code/p0-kb"],
+      id: "P1", title: "立项 › 知识准备度视图可达（项目全景 ?view=kb）", anchors: ["/project/:code/p0-facts"],
       async run({ page, expect, project, open }) {
-        await open(`/project/${encodeURIComponent(project)}/p0-kb`);
-        await expect(page.getByRole("heading", { level: 1 })).toContainText("预检");
+        await open(`/project/${encodeURIComponent(project)}/p0-facts?view=kb`);
+        await expect(page.getByRole("button", { name: "知识准备度" })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("region", { name: "预检结论" })).toBeVisible();
         await expect(page.getByRole("status", { name: "待上线" })).toHaveCount(0);
       },
     },
     {
-      id: "P2", title: "立项 › 团队可达，链到团队与转交", anchors: ["/project/:code/p0-team"],
+      id: "P2", title: "立项 › 团队可达（交付设置 ?tab=team，我方成员与客户关键人）", anchors: ["/project/:code/settings"],
       async run({ page, expect, project, open }) {
-        await open(`/project/${encodeURIComponent(project)}/p0-team`);
-        await expect(page.getByRole("region", { name: "我方团队" })).toBeVisible();
-        await page.getByRole("tablist", { name: "团队页签" }).getByRole("tab", { name: "客户接口人（通讯录）" }).click();
-        await expect(page.getByRole("region", { name: "客户接口人" })).toBeVisible();
+        await open(`/project/${encodeURIComponent(project)}/settings?tab=team`);
+        await expect(page.getByRole("region", { name: "项目成员" })).toBeVisible();
+        await expect(page.getByRole("region", { name: "客户关键人" })).toBeVisible();
       },
     },
     {
-      id: "P3", title: "立项 › 合同可达", anchors: ["/project/:code/p0-contract"],
+      id: "P3", title: "立项 › 合同包视图可达（项目全景 ?view=contract）", anchors: ["/project/:code/p0-facts"],
       async run({ page, expect, project, open }) {
-        await open(`/project/${encodeURIComponent(project)}/p0-contract`);
-        // 54-v4：要点卡 ｜ 范围基线两页签互斥渲染，“范围怎么改”只在范围基线页签下
-        await page.getByRole("tablist", { name: "合同页签" }).getByRole("tab", { name: "范围基线" }).click();
-        await expect(page.getByRole("region", { name: "范围基线" })).toBeVisible();
-        await expect(page.getByRole("region", { name: "范围怎么改" })).toBeVisible();
+        await open(`/project/${encodeURIComponent(project)}/p0-facts?view=contract`);
+        await expect(page.getByRole("button", { name: "合同包" })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("region", { name: "合同要点卡" })).toBeVisible();
       },
     },
     {

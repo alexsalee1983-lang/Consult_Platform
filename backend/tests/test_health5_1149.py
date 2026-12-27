@@ -39,7 +39,7 @@ def test_shape_five_axes_three_groups_and_grey_without_data():
     assert lt["进度"] == "g" and lt["证据"] == "g"          # 没有排期、还没有事实：灰，不冒充绿灯
     assert lt["范围"] == "ok" and lt["投入"] == "ok"
     assert all(0 <= x["score"] <= 100 and x["why"] for x in h["lights"])
-    assert h["thresholds_note"] == "阈值待专家复核"
+    assert h["thresholds_note"] == f"阈值按规则集 {h['rule_version']}"
 
 
 def test_late_plan_and_change_orders_light_up_and_group_issues():
@@ -85,3 +85,18 @@ def test_health_light_single_source():
     trio = lambda xs: [(x["axis"], x["light"], x["score"]) for x in xs]   # noqa: E731
     assert trio(one["lights"]) == trio(bulk["lights"]) == trio(port["radar"])
     assert one["light"] == bulk["light"]
+
+
+def test_input_light_by_duration_not_mandays():
+    """#2012（总成 9.2 人日全部下线）：“投入”灯按变更工期（天）占合同工期，文字不出人日；老的人日影响不再计入。"""
+    code = _new_project()
+    _store(code, _card(period=PERIOD, milestones=MILESTONES))
+    with SessionLocal() as db:
+        pid = db.scalar(select(Project.id).where(Project.code == code))
+        db.add(ChangeOrder(project_id=pid, request="老条目（人日）", source="会议纪要", status="effective", created_by="t",
+                           days=50))
+        db.commit()
+    h = _health(code, date(2027, 1, 6))
+    inp = next(x for x in h["lights"] if x["axis"] == "投入")
+    assert inp["light"] == "ok" and inp["why"] == "工期未变"
+    assert "人日" not in str(h)

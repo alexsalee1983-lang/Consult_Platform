@@ -195,3 +195,24 @@ test("v4 自检：单卡页文案不出现禁用词", async () => {
   const src = (await import("./KbCard.jsx?raw")).default;
   expect(src).not.toMatch(/可写率|商机|⛔|够写|有短板|把握不大|够不够|(?<![A-Z])D[1-8]|运行与审计|项目首页/);
 });
+
+test("产品基线差异审阅（C8）：左现行基线右候选，认可后回我的任务；退回带理由", async () => {
+  const card = { ref_id: 77, title: "产品基线差异审阅：DSG · 问卷", product: "DSG", baseline: "问卷", trigger: "项目里改过",
+    basis: ["DSG.A1"], diff: ["-是否制定分类分级制度？", "+是否制定并发布分类分级制度？"], experts: ["u1"] };
+  stub.kbBaselineReview = vi.fn(async () => ({ cards: [card, { ...card, ref_id: 78, title: "产品基线差异审阅：DSG · 资料清单" }] }));
+  stub.kbDecideBaselineReview = vi.fn(async () => ({}));
+  let c = await render("/kb/card/baseline?ref=77");
+  expect(c.textContent).toContain("左 现行基线 · 右 候选");
+  expect(c.querySelector('[aria-label="现行基线"]').textContent).toContain("是否制定分类分级制度？");
+  expect(c.querySelector('[aria-label="候选"]').textContent).toContain("并发布");
+  expect(c.textContent).not.toContain("资料清单");
+  expect(c.textContent).toContain("不阻塞发布");
+  await act(async () => btn(c, "认可").click());
+  expect(stub.kbDecideBaselineReview).toHaveBeenCalledWith(77, "accept", "");
+  expect(c.textContent).toContain("我的任务页 已收 1 张");
+  act(() => root.unmount()); el.remove();
+  c = await render("/kb/card/baseline?ref=78");
+  await type(c.querySelector("textarea"), "改写只适用本项目");
+  await act(async () => btn(c, "退回").click());
+  expect(stub.kbDecideBaselineReview).toHaveBeenLastCalledWith(78, "return", "改写只适用本项目");
+});

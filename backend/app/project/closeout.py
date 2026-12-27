@@ -229,8 +229,7 @@ def retro_summary(db: Session, p: Project) -> dict:
 
     status = list(db.scalars(select(ChangeOrder.status).where(ChangeOrder.project_id == p.id)))
     return {"cycle": _cycle(p), "edit_rate": _edit_rate(db, p),
-            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)},
-            "mandays": _mandays(db, p)}
+            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)}}
 
 
 def _archive(db: Session, p: Project, dels: list[Deliverable], proofs: list[dict]) -> dict:
@@ -239,18 +238,6 @@ def _archive(db: Session, p: Project, dels: list[Deliverable], proofs: list[dict
 
     return {"deliverables_signed": sum(d.status == "signed" for d in dels), "deliverables_total": len(dels),
             "sign_proofs": len(proofs), "exports": len(client_files.ledger(db, p)["exports"])}
-
-
-def _mandays(db: Session, p: Project) -> dict:
-    """#1230 复盘人日累积线：档位基准人日（计划线）、已生效变更人日（合同 + 变更线）；
-    实际人日要等人日确认（#1229）接入，未接入时 actual 为 None，界面只画计划与合同线。"""
-    from ..models import ChangeOrder
-    from . import depth, quote
-
-    base = float(quote.params()["base_days"].get(depth.get(db, p)) or 0)
-    changes = sum(float(d or 0) for d in db.scalars(select(ChangeOrder.days).where(
-        ChangeOrder.project_id == p.id, ChangeOrder.status == "effective")))
-    return {"base": base, "changes": changes, "weeks": max(1, p.total_weeks or 12), "actual": None}
 
 
 # ---- #1230（D14，负责人 2026-12-06 / 12-11）：客户回访固定 5 题，交付总监回访 ----

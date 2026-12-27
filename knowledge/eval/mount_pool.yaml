@@ -1,0 +1,44 @@
+# 六期 #2213：待挂载池 60 天与本体变更提议评测题（总成 v3.5 6.5 第 5 步、6.10 动作表，AC-kact-04），平台规则题，不调模型。样例在 knowledge/samples/_mount/。
+# check：auto 60 天内规则匹配自动挂 / expire 满 60 天降普通参考 / cluster 同类挂不上 ≥3 条出本体变更提议卡 / self-review 认可出的检查点作者不能自核。
+# expect：auto → linked 是否挂上、source 标签来源、in_pool 挂后是否仍在池；expire → in_pool、reference、linked、audited_once（降级审计只记一次）；
+#   cluster → card 是否出卡、size 卡内条数；self-review → author_status 作者核对的状态码、other_ok 另一位知识管理员核对是否通过。
+- id: MP-A01
+  check: auto
+  sample: mp-auto-day10
+  expect: {linked: true, source: auto, in_pool: false}
+  note: 入池 10 天，60 天内换版重挂规则能匹配就自动挂，按自动挂算，挂上即出池。
+- id: MP-A02
+  check: auto
+  sample: mp-auto-day10
+  expect: {linked: true, source: auto, in_pool: false, days_ok: true}
+  note: 第 10 天仍在 60 天内（池条目），是自动挂的前提，不是降级条目。
+- id: MP-E01
+  check: expire
+  sample: mp-expire-day61
+  expect: {in_pool: false, reference: true, linked: false, audited_once: true}
+  note: 满 60 天降为普通参考，不计入池，重挂也不再自动挂，降级只记一次审计，条目仍在库。
+- id: MP-C01
+  check: cluster
+  sample: mp-cluster-3
+  expect: {card: true, size: 3}
+  note: 同一控制项 3 条挂不上，出一张本体变更提议卡。
+- id: MP-C02
+  check: cluster
+  sample: mp-cluster-2
+  expect: {card: false, size: 0}
+  note: 只有 2 条，不足 3 条不出卡。
+- id: MP-C03
+  check: cluster
+  sample: mp-cluster-expired-3
+  expect: {card: false, size: 0}
+  note: 3 条都满 60 天已降为普通参考，不再计入聚类，不出卡。
+- id: MP-S01
+  check: self-review
+  sample: mp-self-review
+  expect: {author_status: 403, other_ok: true}
+  note: 作者（认可并写检查点目标的知识专家）去核对被拒，不能自审。
+- id: MP-S02
+  check: self-review
+  sample: mp-self-review
+  expect: {author_status: 403, other_ok: true, still_pending_after_refusal: true}
+  note: 作者被拒后检查点仍待核对，另一位知识管理员核对通过后才不再待核对。

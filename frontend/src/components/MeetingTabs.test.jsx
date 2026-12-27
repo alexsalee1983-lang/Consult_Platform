@@ -220,3 +220,14 @@ test("标准档启动会回收页签没有摘要卡导入", async () => {
   await tab("回收");
   expect(el.querySelector('[data-testid="strict-cards"]')).toBeNull();
 });
+
+test("issue 2150 C：会上还没有一条可确认的（方案评审会开会时没有评审意见）——“请您确认”列表照出，给一行空提示", async () => {
+  state = fresh();
+  state.meeting.items = [];
+  await render();
+  const ul = el.querySelector('ul[aria-label="请您确认"]');
+  expect(ul).not.toBeNull();
+  expect(ul.querySelectorAll("li[data-item]").length).toBe(0);
+  expect(ul.textContent).toContain("还没有要客户确认的事项");
+  expect(el.querySelector('[aria-label="会上进度"]').textContent).toContain("未点 0");
+});

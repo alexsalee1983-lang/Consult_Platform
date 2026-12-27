@@ -129,6 +129,7 @@ PROTECTED = [
     ("GET", "/api/audit/meta"),
     ("GET", "/api/audit/export"),
     ("GET", "/api/audit/status"),
+    ("GET", "/api/audit/trend"),                                    # 六期 #2009 近 7 天事件按类别
     ("GET", "/api/audit/heads"),
     ("GET", "/api/audit/chain-status"),
     ("GET", "/api/audit/deletions"),
@@ -310,6 +311,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
     ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1/custom-assess"),   # issue 1273 自定义方案初评
     ("POST", "/api/projects/BANK-A/tradeoffs/1/option"),   # 六期 A244 决策卡
     ("POST", "/api/projects/BANK-A/tradeoffs/1/recommend"),
     ("POST", "/api/projects/BANK-A/tradeoffs/1/decider"),
@@ -331,6 +333,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/resign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/review"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/expert"),   # 六期 #1133 深度档知识专家审阅
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sample"),   # 六期 #1308 标准档签署后专家抽检
     ("GET", "/api/projects/BANK-A/deliverables/D4/review-tier"),      # 六期 #1523 审阅分级
     ("POST", "/api/projects/BANK-A/deliverables/D4/review-tier"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/review/bulk-pass"),
@@ -477,6 +480,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings/启动会"),
+    ("POST", "/api/projects/BANK-A/client-meetings/export"),        # issue 2048 导出客户会议表
+    ("POST", "/api/projects/BANK-A/docs/export"),                   # issue 2048 导出交付件总表
     ("GET", "/api/projects/BANK-A/handovers"),
     ("POST", "/api/projects/BANK-A/handovers"),
     ("POST", "/api/projects/BANK-A/handovers/1/confirm"),
@@ -585,6 +590,7 @@ PROTECTED = [
     ("GET", "/api/deletions/1/certificate/exports"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
+    ("POST", "/api/deletions/1/signed"),
     ("POST", "/api/deletions/1/cancel"),
     ("GET", "/api/projects/BANK-A/deletions"),
     ("POST", "/api/projects/BANK-A/deletions"),
@@ -621,6 +627,7 @@ PROTECTED = [
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
     ("GET", "/api/kb/sources/returns"),
+    ("GET", "/api/kb/sources/returns/weekly"),
     ("POST", "/api/kb/sources/returns"),
     ("GET", "/api/kb/sources/dispatch"),
     ("GET", "/api/kb/sources/packs"),
@@ -654,7 +661,9 @@ PROTECTED = [
     ("GET", "/api/kb/ingest/exceptions"),
     ("POST", "/api/kb/ingest/exceptions/retry"),
     ("POST", "/api/kb/ingest/exceptions/1/resolve"),
+    ("POST", "/api/kb/ingest/exceptions/batch"),
     ("POST", "/api/kb/versions/1/sample"),
+    ("POST", "/api/kb/versions/agree-agent"),      # 六期 #2227 批量同意 Agent 意见
     ("GET", "/api/kb/search"),
     ("GET", "/api/kb/basis"),
     ("GET", "/api/kb/meta"),
@@ -674,6 +683,7 @@ PROTECTED = [
     ("POST", "/api/kb/archive/KB-000001/restore"),
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
+    ("GET", "/api/kb/batches/screen"),             # 六期 6.5 初筛例外小表
     ("POST", "/api/kb/batches"),
     ("POST", "/api/kb/batches/1/rollback"),        # 六期 #1689 回滚批次
     ("POST", "/api/kb/batches/1/rollback/undo"),
@@ -700,6 +710,9 @@ PROTECTED = [
     ("GET", "/api/kb/health/trial"),           # 六期 B57
     ("POST", "/api/kb/health/trial/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61
+    ("GET", "/api/kb/backfill"),                # 六期 B85 专家认可后补清单
+    ("GET", "/api/kb/baseline-review"),         # 六期 C8 产品基线差异审阅卡
+    ("POST", "/api/kb/baseline-review/1"),
     ("POST", "/api/kb/health/golden/1"),
     ("GET", "/api/kb/health/revision-monthly"),  # 六期 B51
     ("GET", "/api/kb/health/month-plan"),       # 六期 B50

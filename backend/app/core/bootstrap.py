@@ -5,7 +5,8 @@
   之后再启动不会重复创建或修改。也可以用命令行：python -m app.cli create-user。
   系统管理员角色在“角色与项目隔离”合入后授予（见 docs/开发计划.md S1）。
 - 测试账号：只在 APP_ENV=dev / test 时按 TEST_ACCOUNT_* 创建或同步，供冒烟测试使用。
-- 角色测试种子账号（#1855）：同样只在 dev / test，按 TEST_KB_ADMIN_*、TEST_LEAD_* 建知识管理员、业务负责人，角色直接种好。
+- 角色测试种子账号（#1855）：同样只在 dev / test，按 TEST_KB_ADMIN_*、TEST_LEAD_*、TEST_LEAD2_* 建知识管理员、业务负责人，角色直接种好
+  （TEST_LEAD2_* 是第二位业务负责人，#1934：处置终确认须由发起人以外的业务负责人确认）。
 代码里没有任何默认账号或默认口令。
 """
 from __future__ import annotations
@@ -45,8 +46,8 @@ def check_settings(s: Settings) -> None:
     if s.is_prod and (s.test_account_username or s.test_account_password):
         raise BootstrapError("生产环境不得配置测试账号（TEST_ACCOUNT_*），请从 .env 删除")
     if s.is_prod and any((s.test_kb_admin_username, s.test_kb_admin_password, s.test_lead_username,
-                          s.test_lead_password)):
-        raise BootstrapError("生产环境不得配置测试账号（TEST_KB_ADMIN_*、TEST_LEAD_*），请从 .env 删除")
+                          s.test_lead_password, s.test_lead2_username, s.test_lead2_password)):
+        raise BootstrapError("生产环境不得配置测试账号（TEST_KB_ADMIN_*、TEST_LEAD_*、TEST_LEAD2_*），请从 .env 删除")
     if s.is_prod and not s.cookie_secure:
         raise BootstrapError("生产环境必须开启 COOKIE_SECURE（只经 HTTPS 发送会话 Cookie）")
     if s.is_prod and not s.minio_endpoint:
@@ -167,7 +168,9 @@ def ensure_initial_users(db: Session, s: Settings) -> None:
             ("TEST_KB_ADMIN", s.test_kb_admin_username, s.test_kb_admin_password, s.test_kb_admin_totp_secret,
              KNOWLEDGE_ADMIN, "测试知识管理员"),
             ("TEST_LEAD", s.test_lead_username, s.test_lead_password, s.test_lead_totp_secret,
-             PROJECT_LEAD, "测试业务负责人")):
+             PROJECT_LEAD, "测试业务负责人"),
+            ("TEST_LEAD2", s.test_lead2_username, s.test_lead2_password, s.test_lead2_totp_secret,
+             PROJECT_LEAD, "测试业务负责人二")):
         if username or password:
             _seed_role_account(db, s, label, username, password, totp, role, display)
 

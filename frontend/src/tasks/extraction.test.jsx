@@ -46,7 +46,7 @@ test("点卡打开抽屉，一键认可后关抽屉并收卡，不跳页", async
   const c = await render();
   expect(c.querySelector("dialog")).toBeNull();
   expect(c.querySelector('a[href^="/kb/extraction"]')).toBeNull();
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去认可").click(); });
+  await act(async () => { c.querySelector('button.tk[title="去认可"]').click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="认可候选做法"]');
   expect(dlg.textContent).toContain("先补日志源");

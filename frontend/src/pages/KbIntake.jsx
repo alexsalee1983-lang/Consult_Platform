@@ -37,14 +37,13 @@ export function intakeSummary(ups) {
 
 function IntakeSummary({ ups }) {
   const s = intakeSummary(ups);
-  if (!s.total) return null;
   const parts = [{ label: "已发布", value: s.published, color: "var(--ok)" },
     { label: "处理中", value: s.busy, color: "var(--cyan)" },
     { label: "退回", value: s.rejected, color: "var(--crim)" }];
   return (
     <section className="pnl pad mb8 row g14" aria-label="进展汇总">
       <Ring parts={parts} size={CHART_H.card} center={String(s.total)} label={`我投的 ${s.total} 份`} />
-      <div><div className="cap">进展汇总 · 只读</div><Legend parts={parts} /></div>
+      <div><div className="cap">进展汇总 · 只读</div><Legend parts={parts} />{!s.total && <div className="sub">{/* 环图旁说明，非空态 */}暂无投料份数</div>}</div>
     </section>
   );
 }
@@ -235,10 +234,10 @@ function DeidReport({ upload, report, reload }) {
           </label>
           <div className="row">
             <button type="button" className="u-btn pri" disabled={busy || report.conclusion === "退回"}
-              onClick={async () => (await askConfirm({ title: "确认去标识通过？", risk: "通过后原件和未去标识的解析结果会被删除，不能恢复。" }))
+              onClick={async () => (await askConfirm({ title: "去标识通过？", risk: "通过后原件和未去标识的解析结果会被删除，不能恢复。", okText: "去标识通过" }))
                 && act(() => api.kbDeidDecide(upload.id, "pass", comment))}>{canOwner ? "批准通过" : "去标识通过"}</button>
             <button type="button" className="u-btn" disabled={busy}
-              onClick={async () => (await askConfirm({ title: "退回这份资料？", risk: "原件和全部解析结果都会被删除，不能恢复。" }))
+              onClick={async () => (await askConfirm({ title: "退回这份资料？", risk: "原件和全部解析结果都会被删除，不能恢复。", okText: "退回资料" }))
                 && act(() => api.kbDeidDecide(upload.id, "reject", comment))}>退回</button>
           </div>
           {report.conclusion === "退回" && <div className="sub">Agent 结论为退回：请补充替换词重跑，或直接退回。</div>}
@@ -286,7 +285,7 @@ function SourceFields({ upload, reload }) {
         <button type="button" className="u-btn pri" disabled={busy || (needIndustry && !industry.trim())}
           onClick={() => send("allowed")}>我已核对：保密协议允许脱敏复用</button>
         <button type="button" className="u-btn" disabled={busy}
-          onClick={async () => (await askConfirm({ title: "保密协议不允许复用？", risk: "这份投料起草的草稿将全部退回。" })) && send("denied")}>不允许复用，退回草稿</button>
+          onClick={async () => (await askConfirm({ title: "保密协议不允许复用？", risk: "这份投料起草的草稿将全部退回。", okText: "不允许复用" })) && send("denied")}>不允许复用，退回草稿</button>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
     </section>

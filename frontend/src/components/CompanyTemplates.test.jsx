@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
@@ -18,7 +19,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 async function render(node) {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(node); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter>{node}</MemoryRouter>); });
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
@@ -52,7 +53,7 @@ test("知识管理员：上传须选文件并写修订说明；锁定区拒收�
   stub.uploadCompanyTemplate = vi.fn(async () => { throw Object.assign(new Error("x"), { status: 422, detail: { summary: "缺少程序锁定区：资质边界页脚，拒收", missing: ["资质边界页脚"] } }); });
   const c = await render(<CompanyTemplates />);
   expect(c.textContent).toContain("还没有公司模板");
-  expect(btn(c, "上传新版本").disabled).toBe(true);
+  expect(btn(c, "提交修订（走审批）").disabled).toBe(true);
   expect(btn(c, "批准")).toBeUndefined();
   const input = c.querySelector('input[aria-label="模板文件"]');
   Object.defineProperty(input, "files", { value: [new File(["x"], "母版.docx")] });
@@ -62,7 +63,7 @@ test("知识管理员：上传须选文件并写修订说明；锁定区拒收�
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(note, "改页眉");
     note.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(async () => btn(c, "上传新版本").click());
+  await act(async () => btn(c, "提交修订（走审批）").click());
   expect(stub.uploadCompanyTemplate).toHaveBeenCalled();
   expect(c.textContent).toContain("缺少程序锁定区：资质边界页脚，拒收");
 });
@@ -122,32 +123,32 @@ test("版本与审批：候选按后端顺序（涉及项目多的在前）显�
 test("两级审批按钮按角色显隐：知识管理员只审候选、负责人只批已审、版式变更等专家认可", async () => {
   cand("maintain");
   let c = await render(<TemplateCandidates />);
-  expect(btnIn(rowOf(c, 5), "审核通过")).toBeTruthy();
-  expect(btnIn(rowOf(c, 4), "审核通过")).toBeUndefined();
-  expect(btnIn(c, "批准")).toBeUndefined();
+  expect(btnIn(rowOf(c, 5), "审")).toBeTruthy();
+  expect(btnIn(rowOf(c, 4), "审")).toBeUndefined();
+  expect(btnIn(c, "批")).toBeUndefined();
   stub.reviewCompanyTemplate = vi.fn(async () => ({}));
-  await act(async () => btnIn(rowOf(c, 5), "审核通过").click());
+  await act(async () => btnIn(rowOf(c, 5), "审").click());
   expect(stub.reviewCompanyTemplate).toHaveBeenCalledWith(5, true);
   act(() => root.unmount()); el.remove();
 
   cand("approve");
   c = await render(<TemplateCandidates />);
-  expect(btnIn(rowOf(c, 5), "批准")).toBeUndefined();
-  expect(btnIn(rowOf(c, 4), "批准").disabled).toBe(true);          // 版式变更没有专家认可
-  expect(btnIn(rowOf(c, 3), "批准").disabled).toBe(false);
-  expect(btnIn(c, "审核通过")).toBeUndefined();
+  expect(btnIn(rowOf(c, 5), "批")).toBeUndefined();
+  expect(btnIn(rowOf(c, 4), "批").disabled).toBe(true);          // 版式变更没有专家认可
+  expect(btnIn(rowOf(c, 3), "批").disabled).toBe(false);
+  expect(btnIn(c, "审")).toBeUndefined();
   act(() => root.unmount()); el.remove();
 
   cand("expert");
   c = await render(<TemplateCandidates />);
-  expect(btnIn(rowOf(c, 4), "认可版式")).toBeTruthy();
-  expect(btnIn(rowOf(c, 3), "认可版式")).toBeUndefined();
+  expect(btnIn(rowOf(c, 4), "认可（版式）")).toBeTruthy();
+  expect(btnIn(rowOf(c, 3), "认可（版式）")).toBeUndefined();
   act(() => root.unmount()); el.remove();
 
   cand("readonly");
   c = await render(<TemplateCandidates />);
   expect(c.textContent).toContain("只读");
-  for (const t of ["审核通过", "批准", "退回", "认可版式"]) expect(btnIn(c, t)).toBeUndefined();
+  for (const t of ["审", "批", "退回", "认可（版式）"]) expect(btnIn(c, t)).toBeUndefined();
 });
 
 test("差异视图逐处列出新增与删去", async () => {
@@ -158,7 +159,7 @@ test("差异视图逐处列出新增与删去", async () => {
     { part: "程序锁定区（资质边界页脚、密级、修订说明位）", changed: false, locked: true },
   ] }));
   const c = await render(<TemplateCandidates />);
-  await act(async () => btnIn(rowOf(c, 5), "差异").click());
+  await act(async () => btnIn(rowOf(c, 5), "看差异").click());
   const box = c.querySelector('[aria-label="版本对比"]');
   expect(box.textContent).toContain("v2026.5 与 v2026.2");
   expect(box.querySelector('[data-op="-"]').textContent).toContain("删去");
@@ -166,7 +167,7 @@ test("差异视图逐处列出新增与删去", async () => {
   expect(box.textContent).toContain("锁定");
 });
 
-test("页签切到版本与审批；组件无硬编码颜色", async () => {
+test("公司模板页（60-v10）：模板库清单、新版候选四种触发、去版本与审批；组件无硬编码颜色", async () => {
   const src = readFileSync(join(process.cwd(), "src/components/CompanyTemplates.jsx"), "utf-8");
   // 去掉注释再查（注释里的 #985 等是工作项号，不是颜色）
   expect(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
@@ -174,8 +175,11 @@ test("页签切到版本与审批；组件无硬编码颜色", async () => {
   cand("approve");
   const c = await render(<CompanyTemplates />);
   expect(c.textContent).toContain("待业务负责人审批");
-  await act(async () => [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "版本与审批").click());
-  expect(c.textContent).toContain("新版候选");
+  expect(c.querySelector('[role="tablist"]')).toBeNull();   // 不再套内层页签
+  const h3 = [...c.querySelectorAll("h3")].map((h) => h.textContent);
+  expect(h3).toEqual(expect.arrayContaining(["模板库清单 v1 · 41 项", "新版候选 · 4 种触发"]));
+  expect(c.querySelector('a[href="/settings/rules?tab=ver"]').textContent).toBe("→ 去 版本与审批");
+  expect(c.textContent).toContain("3 条候选待审，其中 1 条含版式变更");
   expect(stub.companyTemplateCandidates).toHaveBeenCalled();
 });
 

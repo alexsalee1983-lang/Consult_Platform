@@ -4,7 +4,7 @@
 
 export const VIEW_MAX = 10;
 export const VIEW_NAME_MAX = 20;
-export const DENSITIES = [["cozy", "舒适"], ["compact", "紧凑"]];
+export const DENSITIES = [["cozy", "标准"], ["compact", "紧凑"]];
 const DENSITY_KEY = "cp.density";
 
 function storage(s) {

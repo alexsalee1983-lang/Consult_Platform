@@ -15,7 +15,6 @@ import csv
 import hashlib
 import io
 import zipfile
-from datetime import date, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -70,17 +69,13 @@ def _clean(db: Session, user: User, p: Project, action: str, text: str, limit: i
 # ---- 三问与团队补充 ----
 
 def prefill(db: Session, p: Project) -> str:
-    """“哪里和预期不一样”的预填：复盘数字（周期、人日、变更单、签字前改动率），只出数字。"""
-    from . import closeout, plan_mandays
+    """“哪里和预期不一样”的预填：复盘数字（周期、变更单、签字前改动率；#2012 人日下线），只出数字。"""
+    from . import closeout
 
     s = closeout.retro_summary(db, p)
     c, co, er = s["cycle"], s["change_orders"], s["edit_rate"]
     parts = [f"周期实际 {c['actual_days']} 天、计划 {c['planned_days']} 天"
              + (f"（{'超' if c['delta_days'] > 0 else '提前'} {abs(c['delta_days'])} 天）" if c["delta_days"] else "")]
-    used = sum(plan_mandays.logged_days(db, p, plan_mandays.monday(date.today()) + timedelta(days=7)).values())
-    plan = s["mandays"]["base"] + s["mandays"]["changes"]
-    if plan:
-        parts.append(f"人日已用 {plan_mandays._num(used)} / 计划 {plan_mandays._num(plan)}")
     if co["total"]:
         parts.append(f"变更单 {co['total']} 张（已生效 {co['effective']}）")
     if er["rate"] is not None:

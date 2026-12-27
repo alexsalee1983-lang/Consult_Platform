@@ -3,11 +3,14 @@
 // 加题三种：从题库挑（按本部门检查点过滤）/ 让 Agent 按检查点出题（后台起草，草稿确认后生效）/ 手写（必须挂检查点）；
 // 删题只靠问卷取证时弹“覆盖会下降，改成访谈吗？”三选；人改过的标“人改”；已发放后页签头“v2 · 改动 N 题 · 只增量补发”，
 // “生成增量补发件”只含改动的题。数据只来自 survey/q 接口（survey_prep_items 唯一源），不另存。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { WAIT_TEXT, useModelDown } from "../modelStatus.js";
-import { LoadFail, Loading } from "./common.jsx";
+import { optimistic, useVirtual } from "../speed.js";
+import { LoadFail, Loading, SaveFail } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
+
+const px = (n) => `${n}px`;   // 虚拟化占位行高（只经自定义属性传，issue 1406 口径）
 
 const optText = (opts) => (opts || []).map((o) => o.text || o.label).filter(Boolean).join(" / ");
 const splitOpts = (s) => s.split(/\s*[/／]\s*/).map((x) => x.trim()).filter(Boolean);
@@ -114,11 +117,16 @@ export default function QuestionnaireEditor({ code }) {
   const [drag, setDrag] = useState(null);
   const [msg, setMsg] = useState({});
   const down = useModelDown();
+  const dRef = useRef(d);
+  dRef.current = d;   // 回滚点取提交时的当前值
   const load = useCallback(() => {
     setBad(false);
     Promise.resolve().then(() => api.surveyQ(code)).then(setD).catch(() => setBad(true));
   }, [code]);
   useEffect(load, [load]);
+  // issue 2195（总成 2.7）：本部门超 100 题只渲染可见窗口；拖动 / 键盘排序仍按全表下标（start + i）
+  const curRows = ((d?.depts || []).find((t) => t.dept === at) || d?.depts?.[0])?.rows || [];
+  const vr = useVirtual(curRows.length, { rowH: 64, height: 640 });
   if (bad) return <LoadFail what="问卷" onRetry={load} />;
   if (!d) return <Loading />;
   const tabs = d.depts || [];
@@ -126,7 +134,18 @@ export default function QuestionnaireEditor({ code }) {
   const cur = tabs.find((t) => t.dept === at) || tabs[0];
   const done = (v) => { if (v?.depts) setD(v); else load(); setEdit(null); setAdd(""); setDel(null); };
   const fail = (e) => setMsg({ err: e.message || "保存失败" });
-  const save = (row, body) => api.surveyQEdit(code, row.id, body).then((v) => { setMsg({ ok: `已保存 ${row.code}，标“人改”` }); done(v); }).catch(fail);
+  // issue 2194（总成 2.7）：改题乐观更新——行内先显示新题并标“人改”，服务端返回整份问卷再覆盖；失败回滚并给“没保存上 · 原因 · 重试”
+  const save = (row, body) => {
+    setEdit(null); setMsg({});
+    const opts = body.options ? body.options.map((t, i) => ({ key: String.fromCharCode(65 + i), level: i + 1, text: t })) : null;
+    const patch = (r) => (r.id === row.id ? { ...r, ...body, options: opts || r.options, human: true } : r);
+    return optimistic({
+      prev: dRef.current, page: `/project/${code}/prep`, action: "survey.edit",
+      set: (v) => { if (v?.depts) setD(v); else load(); },
+      apply: (x) => ({ ...x, depts: x.depts.map((t) => ({ ...t, rows: t.rows.map(patch) })) }),
+      commit: () => api.surveyQEdit(code, row.id, body),
+    }).then((r) => setMsg(r.ok ? { ok: `已保存 ${row.code}，标“人改”` } : { err: r.message, retry: () => save(row, body) }));
+  };
   const move = (ids) => api.surveyQOrder(code, cur.dept, ids).then(done).catch(fail);
   const ids = cur.rows.map((r) => r.id);
   const shift = (i, k) => {
@@ -167,10 +186,12 @@ export default function QuestionnaireEditor({ code }) {
       </div>
       <div className="sub mb8">一题一行；点题直接改：题干、闭合选项、建议填写角色、跳题条件；拖动左侧把手排序（键盘 Alt+↑/↓）。</div>
       {msg.ok && <div className="sub ok-msg mb8" role="status">{msg.ok}</div>}
-      {msg.err && <div className="err sub mb8" role="alert">{msg.err}</div>}
+      {msg.err && (msg.retry ? <SaveFail msg={msg.err} onRetry={msg.retry} />
+        : <div className="err sub mb8" role="alert">{msg.err}</div>)}
       {cur.rows.length === 0 && <div className="sub mb8">本部门还没有题，用下面三种方式加题。</div>}
-      <ol className="qe-list">
-        {cur.rows.map((r, i) => (
+      <ol className="qe-list" {...vr.box}>
+        {vr.padTop > 0 && <li aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padTop) }} />}
+        {cur.rows.slice(vr.start, vr.end).map((r, k) => { const i = vr.start + k; return (
           <li key={r.id} className={`qe-row${drag === i ? " drag" : ""}`} draggable={!r.draft}
             onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i)}>
             <span role="button" tabIndex={0} className="qe-hd" title="拖动排序（Alt+↑/↓）" aria-label={`排序 ${r.code}`} onKeyDown={onKey(i)}>⋮⋮</span>
@@ -197,7 +218,8 @@ export default function QuestionnaireEditor({ code }) {
             </div>
             {del?.row.id === r.id && <DeleteAsk code={code} row={r} impact={del.imp} onDone={done} onCancel={() => setDel(null)} setMsg={setMsg} />}
           </li>
-        ))}
+        ); })}
+        {vr.padBottom > 0 && <li aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padBottom) }} />}
       </ol>
       {add && <AddPanel code={code} dept={cur.dept} kind={add} onDone={done} onCancel={() => setAdd("")} setMsg={setMsg} />}
       <div className="row mt8 qe-acts">

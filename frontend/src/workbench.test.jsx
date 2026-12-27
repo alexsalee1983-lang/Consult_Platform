@@ -64,7 +64,7 @@ test("纯逻辑：重开四种与范围基线、只看待我处理、分页", ()
 test("三栏与页签：页签按给定依赖顺序，角标待处理数与需更新，首次作业指导默认展开", async () => {
   await render(<Workbench title="启动材料" tabs={TABS} members={MEMBERS} guide={{ text: "先核待确认事项。", to: "/project/BANK-A/n1-mat?guide=1" }} />);
   const tabs = [...el.querySelectorAll("[role=tab]")];
-  expect(tabs.map((t) => t.textContent.replace(/\s+/g, ""))).toEqual(["待确认事项表格1", "范围与计划确认单文档1"]);
+  expect(tabs.map((t) => t.textContent.replace(/\s+/g, ""))).toEqual(["待确认事项1", "范围与计划确认单1"]);
   expect(tabs[1].querySelector("[aria-label=需更新]")).not.toBeNull();
   expect(el.querySelector("[aria-label=目录]")).not.toBeNull();
   expect(el.querySelector("[aria-label=编辑区] table")).not.toBeNull();

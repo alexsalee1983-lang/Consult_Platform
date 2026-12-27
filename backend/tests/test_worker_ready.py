@@ -46,11 +46,14 @@ def test_startup_defers_scan_jobs_until_grace(monkeypatch) -> None:
     for name in ("_sync_runtime_config", "_scan_due", "_scan_selfeval", "_scan_loops", "_scan_reconfirm",
                  "_auto_flow", "_verify_audit"):
         monkeypatch.setattr(worker, name, lambda: None)
-    for name in ("_daily", "_weekly", "_scan_recheck"):
+    for name in ("_daily", "_weekly", "_scan_recheck", "_scan_ingest"):
         monkeypatch.setattr(worker, name, lambda n=name: calls.append(n))
     monkeypatch.setattr(worker, "_redis", lambda: None)
     monkeypatch.setattr(worker.metrics, "start_server", lambda port: None)
-    monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid: calls.append("run_once"))
+    monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid, lane=None: calls.append(f"run_once:{lane}"))
+    monkeypatch.setattr(worker, "start_long_lane", lambda wid: _Ev())   # #1927 长任务道线程另测（test_job_lanes）
+    monkeypatch.setattr(worker, "start_fill_lanes", lambda wid: [])     # #2106 补全道线程另测（test_job_lanes）
+    monkeypatch.setattr(worker, "start_bulk_lanes", lambda wid: [])   # #2110 批量道线程另测（test_jobs_2110）
     monkeypatch.setattr(worker, "start_heartbeat", lambda r, wid, interval=0: _Ev())
     monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 120)
 
@@ -60,17 +63,54 @@ def test_startup_defers_scan_jobs_until_grace(monkeypatch) -> None:
     monkeypatch.setattr(worker, "_wait", _wait)
     monkeypatch.setattr(worker, "_stop", False)
     worker.main()
-    assert calls == ["run_once"]   # 首轮不排扫描类任务，先领用户任务
+    assert calls == ["run_once:short"]   # 首轮不排扫描类任务，先领用户任务
 
     calls.clear()
     monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 0)
     monkeypatch.setattr(worker, "_stop", False)
     worker.main()
-    assert calls[:3] == ["_daily", "_weekly", "_scan_recheck"] and calls[-1] == "run_once"
+    assert calls[:4] == ["_scan_ingest", "_daily", "_weekly", "_scan_recheck"] and calls[-1] == "run_once:short"
+
+
+def test_ingest_scan_runs_every_interval(monkeypatch) -> None:
+    """#1928：入库扫描按 KB_INGEST_SCAN_SECONDS 周期跑（不等每日），每轮到期就扫一次。"""
+    calls: list[str] = []
+    for name in ("_sync_runtime_config", "_scan_due", "_scan_selfeval", "_scan_loops", "_scan_kb_remind",
+                 "_scan_reconfirm", "_auto_flow", "_verify_audit", "_release_model_jobs", "_scan_tasks",
+                 "_scan_assign", "_daily", "_weekly", "_scan_recheck", "_scan_auto_renew"):
+        monkeypatch.setattr(worker, name, lambda: None)
+    monkeypatch.setattr(worker, "_scan_ingest", lambda: calls.append("ingest"))
+    monkeypatch.setattr(worker, "_redis", lambda: None)
+    monkeypatch.setattr(worker.metrics, "start_server", lambda port: None)
+    monkeypatch.setattr(worker.jobs, "run_once", lambda db, wid, lane=None: "done")
+    monkeypatch.setattr(worker, "start_long_lane", lambda wid: _Ev())
+    monkeypatch.setattr(worker, "start_fill_lanes", lambda wid: [])     # #2106 补全道线程另测（test_job_lanes）
+    monkeypatch.setattr(worker, "start_bulk_lanes", lambda wid: [])   # #2110 批量道线程另测（test_jobs_2110）
+    monkeypatch.setattr(worker, "start_heartbeat", lambda r, wid, interval=0: _Ev())
+    monkeypatch.setattr(worker, "STARTUP_GRACE_SECONDS", 0)
+    monkeypatch.setattr(worker.get_settings(), "kb_ingest_scan_seconds", 900)
+    now = [1000.0]
+    monkeypatch.setattr(worker.time, "monotonic", lambda: now[0])
+    rounds = [0]
+
+    def _run_once(db, wid, lane=None) -> str:  # noqa: ARG001
+        rounds[0] += 1
+        now[0] += 300                                     # 每轮过 5 分钟
+        if rounds[0] >= 7:
+            worker._stop = True
+        return "done"
+
+    monkeypatch.setattr(worker.jobs, "run_once", _run_once)
+    monkeypatch.setattr(worker, "_stop", False)
+    worker.main()
+    assert calls == ["ingest"] * 3                        # 35 分钟内：0、15、30 分钟各一次
 
 
 class _Ev:
     def set(self) -> None:
+        pass
+
+    def join(self, timeout: float | None = None) -> None:
         pass
 
 

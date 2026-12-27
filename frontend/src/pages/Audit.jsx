@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { ListBar } from "../components/ListTools.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 import { Loading } from "../components/common.jsx";
+import { Legend, StackBars } from "../components/charts.jsx";
 import { fmtTime } from "../localDate.js";
 
 const PAGE = 50;
@@ -114,6 +115,27 @@ function VerifyPanel({ status, onDone }) {
   );
 }
 
+// 六期 #2009（60-v10 auditlog）：近 7 天事件 · 按类别（堆叠柱 + 一句结论），只有计数，不含原文
+const TREND_COLOR = { auth: "var(--tx3)", llm: "var(--cyan)", guard: "var(--crim)", rules: "var(--amber)" };
+export function TrendPanel() {
+  const [d, setD] = useState(null);
+  useEffect(() => { api.auditTrend().then(setD, () => setD(null)); }, []);
+  if (!d) return null;
+  const series = d.series.map((s) => ({ ...s, color: TREND_COLOR[s.key] || "var(--tx3)" }));
+  const sum = (k) => (d.series.find((s) => s.key === k)?.values || []).reduce((a, b) => a + b, 0);
+  const g = sum("guard");
+  return (
+    <section className="pnl pad" aria-label="近 7 天事件">
+      <div className="sb"><h2 className="h2">近 7 天事件</h2><span className="sub">按类别</span></div>
+      <StackBars days={d.days} series={series} label={`近 7 天事件按类别（${d.days[0]}～${d.days[d.days.length - 1]}）`} />
+      <div className="row wrap ai-s">
+        <Legend parts={series.map((s) => ({ label: s.label, value: s.values.reduce((a, b) => a + b, 0), color: s.color }))} />
+        <div className="sub"><b>结论：</b>{g ? `机密级命中 ${g} 次，均已拦截，原文未保存。` : "近 7 天没有机密级命中。"}</div>
+      </div>
+    </section>
+  );
+}
+
 // 六期 A200：生效的筛选写在地址里（可存成视图）；起止日期不写时默认近 7 天
 export const AUDIT_KEYS = ["from", "to", "actor", "action", "result", "project_code"];
 
@@ -196,6 +218,7 @@ export default function Audit() {
     <>
       <PageHeader cap="系统 · 审计员只读" title="审计日志" desc="只记长度、摘要哈希、命中类别，不记客户原文" />
       <ChainAlert alert={status?.alert} />
+      <TrendPanel />
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
         <ListBar page="audit" keys={AUDIT_KEYS} />

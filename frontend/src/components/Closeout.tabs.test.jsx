@@ -30,7 +30,7 @@ const QS = [["pro", "专业度"], ["usable", "交付件能直接用"], ["comm", 
 const RV = { questions: QS, points: [{ key: "training", text: "希望增加宣贯或培训" }], record: null, can_edit: true };
 const LIST = { sign_proofs: [], acceptance_proof_missing: true, unsigned: [], open_cards: [], stale_sections: [],
   open_customizations: [], contract: null, retro: null, ready: false, terminated_on: null, terminate_kind: "", paused_on: null,
-  retro_summary: { mandays: { base: 96, changes: 6, weeks: 12, actual: null },
+  retro_summary: {
     cycle: { actual_days: 70, planned_days: 63, delta_days: 7, end_source: "closed", plan_source: "立项" },
     edit_rate: { rate: 0.28, chapters: 12, deliverables: [] }, change_orders: { total: 2, effective: 1 } }, revisit: RV,
   archive: { deliverables_signed: 7, deliverables_total: 8, sign_proofs: 5, exports: 41 } };
@@ -79,14 +79,14 @@ test("issue 1334 整页模式（异常处理）仍是“结项清单”分节", 
   expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["验收对照", "复盘与沉淀", "归档", "数据处置"]);
 });
 
-test("issue 1334 复盘页签：① 计划 vs 实际数字卡 + 回访空态（issue 1531 起加计划与实际对比线），登记回访只传评分与固定要点", async () => {
+test("issue 1334 复盘页签：① 计划 vs 实际数字卡 + 回访空态（issue 2012 人日卡与对比线下线），登记回访只传评分与固定要点", async () => {
   stub.revisit = vi.fn(async () => ({}));
   const c = await setup("retro");
   expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["复盘与沉淀"]);
-  expect(c.querySelector('[aria-label="计划与实际对比线"]')).not.toBeNull();   // issue 1531：v7 p59-wrapup 复盘图
+  expect(c.querySelector('[aria-label="计划与实际对比线"]')).toBeNull();      // #2012：人日累积线下线
   expect(c.querySelector('[aria-label="回访雷达"]')).toBeNull();               // 没回访不画雷达
   const pa = c.querySelector('[aria-label="计划 vs 实际"]').textContent;
-  expect(pa).toContain("— / 96");
+  expect(pa).not.toContain("人日");
   expect(pa).toContain("70 / 63");
   expect(c.textContent).toContain("还没有回访");
   const sel = c.querySelector('select[aria-label="交付件能直接用"]');
@@ -174,8 +174,8 @@ test("issue 1690 收尾无演示开关：四步只按真实状态推进", async 
 
 test("issue 1334 纯函数：计划 vs 实际卡、处置状态", () => {
   expect(planActual(null)).toEqual([]);
-  const [md] = planActual({ mandays: { base: 96, changes: 6, weeks: 12, actual: [0, 50, 102] } });
-  expect(md).toEqual({ cap: "人日", num: "102 / 96", sub: "超 6%：已生效变更 +6" });
+  // #2012 人日下线：老接口带 mandays 也不出人日卡
+  expect(planActual({ mandays: { base: 96, changes: 6, weeks: 12, actual: [0, 50, 102] } })).toEqual([]);
   expect(disposalStatus(INV.items[2], INV)).toEqual(["保留", "c-n"]);
   expect(disposalStatus(INV.items[1], { ...INV, archived: true })[0]).toBe("已归档");
   expect(disposalStatus(INV.items[0], { ...INV, retention: {} })[0]).toBe("验收后起算");

@@ -26,7 +26,7 @@ GET  /api/kb/basis?q=                    依据查询（只查 L4 依据库）�
 """
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -36,7 +36,7 @@ from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, require_any, require_business
 from ..kb import ask as kb_ask
 from ..kb import autopublish, citations, labels
-from ..kb import cite_archive, item_batch
+from ..kb import agree_agent, cite_archive, item_batch
 from ..kb import meta as kb_meta
 from ..kb import refs as kb_refs
 from ..kb import review as rv
@@ -215,6 +215,12 @@ class ItemOut(BaseModel):
     retired: bool
     title: str = ""
     current: VersionBrief | None = None
+    # #2040 知识全景“条目”表（列表接口填；详情另按 issue 1837 口径填 citations、state）
+    citations: int = 0
+    state: str = ""                     # 现行 / 已换版 / 已废止 / 待认可 / 即将生效 / 待复查 / 已下线；没有现行版本为空
+    source: str = ""                    # 来源 · 认可：现行版本来源类别 · 分级，如“公开资料 · 可用”
+    archive_candidate: bool = False     # 六期 B80 180 天零引用归档候选（cite_archive.candidates 同口径）
+    superseded: bool = False            # 已换版（state == 已换版）
 
 
 class ItemDetail(ItemOut):
@@ -222,8 +228,6 @@ class ItemDetail(ItemOut):
     aliases: list[str] = []             # 旧编号等别名（B15）；doc_id 是现行编号
     products: list[str] = []            # 全部服务产品（B15 标签表），主产品在前
     # issue 1837（总成 6.1 条目详情 v3.5，AC-kpano-09）：被引用次数（与知识全景同口径）、状态、征求意见稿“参考”
-    citations: int = 0
-    state: str = ""                     # 现行 / 已换版 / 已废止 / 待认可 / 即将生效 / 待复查 / 已下线；没有现行版本为空
     reference: bool = False             # 征求意见稿：只作参考，界面灰色“参考”标签
 
 
@@ -240,7 +244,8 @@ def _brief(v: KbVersion) -> VersionBrief:
 def _item_out(db: Session, item: KbItem, cls=ItemOut, versions: list[KbVersion] | None = None):
     cur = db.get(KbVersion, item.current_version_id) if item.current_version_id else None
     latest = cur or (item.versions[-1] if item.versions else None)
-    data = {c: getattr(item, c) for c in ItemOut.model_fields if hasattr(item, c) and c not in ("current", "title")}
+    data = {c: getattr(item, c) for c in ItemOut.model_fields
+            if hasattr(item, c) and c not in ("current", "title", "citations", "state", "source", "archive_candidate", "superseded")}
     out = cls(**data, title=latest.title if latest else "", current=_brief(cur) if cur else None)
     if versions is not None:
         out.versions = [_brief(v) for v in versions]
@@ -290,10 +295,16 @@ def _version_out(db: Session, v: KbVersion, user: User) -> VersionOut:
     return out
 
 
+ITEM_PAGE_MAX = 500
+
+
 @router.get("/items", response_model=list[ItemOut])
-def list_items(layer: str = "", product: str = "", stage: str = "", doc_type: str = "", status: str = "",
-               q: str = Query("", max_length=100), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    stmt = select(KbItem).order_by(KbItem.doc_id).limit(500)
+def list_items(response: Response, layer: str = "", product: str = "", stage: str = "", doc_type: str = "", status: str = "",
+               q: str = Query("", max_length=100), limit: int = Query(ITEM_PAGE_MAX, ge=1, le=ITEM_PAGE_MAX),
+               offset: int = Query(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """#2040：分页（limit ≤ 500、offset），可见条目总数放响应头 X-Total-Count；每条带来源、被引用次数（与知识全景同口径，
+    cite_archive 累计）、归档候选、状态与已换版。"""
+    stmt = select(KbItem).order_by(KbItem.doc_id)
     for col, val in ((KbItem.layer, layer), (KbItem.stage, stage), (KbItem.doc_type, doc_type)):
         if val:
             stmt = stmt.where(col == val)
@@ -311,7 +322,31 @@ def list_items(layer: str = "", product: str = "", stage: str = "", doc_type: st
         stmt = stmt.where(or_(KbItem.doc_id.contains(q),
                               KbItem.id.in_(select(KbVersion.item_id).where(KbVersion.title.contains(q))),
                               KbItem.id.in_(select(KbItemAlias.item_id).where(KbItemAlias.alias.contains(q)))))
-    return [_item_out(db, i) for i in db.scalars(stmt) if rv.can_view(db, user, i)]
+    seen = [i for i in db.scalars(stmt) if rv.can_view(db, user, i)]
+    response.headers["X-Total-Count"] = str(len(seen))
+    page = seen[offset:offset + limit]
+    if not page:
+        return []
+    from ..kb import grade as kb_grade
+    from ..kb import reconcile
+
+    cites = cite_archive.citations(db)
+    cand = {c["doc_id"] for c in cite_archive.candidates(db, cites=cites)}
+    rules, today = reconcile.load_rules(), utcnow().date()
+    out = []
+    for i in page:
+        o = _item_out(db, i)
+        c = cites.get(i.doc_id)
+        o.citations = c.count if c else 0
+        o.archive_candidate = i.doc_id in cand
+        o.state, _ = _state(db, i, rules, today)
+        o.superseded = o.state == "已换版"
+        cur = db.get(KbVersion, i.current_version_id) if i.current_version_id else None
+        if cur is not None:
+            st = kb_meta.SOURCE_TYPES.get(cur.source_type or "", "")
+            o.source = " · ".join(x for x in (st, kb_grade.GRADES.get(i.grade or "", "")) if x)
+        out.append(o)
+    return out
 
 
 @router.post("/items", response_model=VersionOut, status_code=201)
@@ -344,18 +379,25 @@ def _detail_marks(db: Session, item: KbItem) -> tuple[int, str, bool]:
     from ..kb import reconcile
 
     cites = feedback.item_citations(db, item.doc_id, pn.CITE_DAYS)
+    state, reference = _state(db, item, reconcile.load_rules(), utcnow().date())
+    return cites, state, reference
+
+
+def _state(db: Session, item: KbItem, rules: object, today: date) -> tuple[str, bool]:
+    """条目状态与“参考”标签（详情、列表共用一份口径，#2040）。"""
+    from ..kb import reconcile
+
     cur = db.get(KbVersion, item.current_version_id) if item.current_version_id else None
     if cur is None:
-        return cites, "已下线" if item.retired else "", False
+        return "已下线" if item.retired else "", False
     reference = "征求意见" in f"{cur.ref_document}{cur.ref_version}{cur.title}"
     if item.retired:
-        return cites, "已下线", reference
-    rules = reconcile.load_rules()
-    s = reconcile.supply_of(item, cur, utcnow().date(), rules)
+        return "已下线", reference
+    s = reconcile.supply_of(item, cur, today, rules)  # type: ignore[arg-type]
     layer = kb_meta.layer_of(item.doc_type, item.knowledge_kind or "")
     if cur.ref_status == "superseded" or cur.ref_replaced_by:
         state = "已换版"
-    elif cur.ref_status == "repealed" or (cur.repeal_date is not None and cur.repeal_date <= utcnow().date()):
+    elif cur.ref_status == "repealed" or (cur.repeal_date is not None and cur.repeal_date <= today):
         state = "已废止"
     elif s.state == "stale":
         state = "待复查"
@@ -365,7 +407,7 @@ def _detail_marks(db: Session, item: KbItem) -> tuple[int, str, bool]:
         state = "待认可"
     else:
         state = "现行"
-    return cites, state, reference
+    return state, reference
 
 
 class UsageOut(BaseModel):
@@ -578,6 +620,52 @@ def ingest_resolve(version_id: int, body: IngestResolveIn, db: Session = Depends
     return {"status": status, "doc_id": v.item.doc_id}
 
 
+class IngestBatchIn(BaseModel):
+    """#2040 例外清单批量条：确认 = 按 Agent 建议放行，退回 = 撤回；ids 为例外编号（V+版本号）。"""
+    action: str = Field(pattern="^(confirm|return)$")
+    ids: list[str] = Field(min_length=1, max_length=50)
+
+
+BATCH_DECISIONS = {"confirm": "release", "return": "withdraw"}
+
+
+@router.post("/ingest/exceptions/batch", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def ingest_batch(body: IngestBatchIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """#2040：例外清单批量 确认 / 退回，逐条走 resolve（同一份发布前检查与审计），限知识管理员。
+    只处理版本例外（V+版本号）；批次例外（B-…）与处理失败的逐条写进 skipped，不中断其余。"""
+    from ..kb import ingest_run
+
+    done: list[str] = []
+    skipped: list[dict] = []
+    for rid in dict.fromkeys(body.ids):
+        vid = rid[1:] if rid.startswith("V") else ""
+        v = db.get(KbVersion, int(vid)) if vid.isdigit() else None
+        if v is None:
+            skipped.append({"id": rid[:64], "reason": "不是版本例外，请逐条处理"})
+            continue
+        try:
+            ingest_run.resolve(db, v, user.username, BATCH_DECISIONS[body.action])
+        except (ingest_run.ResolveError, rv.ReviewError) as e:
+            db.rollback()
+            skipped.append({"id": rid, "reason": str(e)[:200]})
+            continue
+        done.append(rid)
+    return {"done": done, "skipped": skipped}
+
+
+class AgreeAgentIn(BaseModel):
+    version_ids: list[int] = Field(min_length=1, max_length=agree_agent.LIMIT)
+    comment: str = Field("", max_length=500)
+
+
+@router.post("/versions/agree-agent")
+def agree_agent_batch(body: AgreeAgentIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #2227（总成 6.5 步 7、6.0 第 5 条）：在审与待抽检版本批量“同意 Agent 意见”，限知识专家、知识管理员；
+    逐条走 review / sample_check，Agent 拿不准、冲突与逐条规则拒绝的写进 skipped。返回与例外清单批量条同形。"""
+    _knowledge_only(db, user)
+    return agree_agent.batch(db, user, body.version_ids, body.comment)
+
+
 @router.post("/versions/{version_id}/sample", response_model=VersionOut)
 def sample(version_id: int, body: SampleIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:
@@ -683,8 +771,14 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
                                                        AuditLog.result == "allowed", AuditLog.at >= month_ago)).all()
     zero = sum(1 for d in searches if '"results": 0' in (d or ""))
     from ..kb import feedback as kb_feedback
-    from ..kb import auto_renew, kbmap
+    from ..kb import auto_renew, autopublish, kbmap
     from ..services import calibration
+
+    # #1960：护栏抽检不通过率与自动发布暂停门禁同源（autopublish.sample_stats，各类最近窗口、pending 与 #1675
+    # 作废旧版不计），platform 平台核验 + agent 知识审核 Agent 合计并给分项；只出计数
+    spot = {k: autopublish.sample_stats(db, k) for k in (autopublish.PLATFORM, autopublish.AGENT)}
+    guard_spot = {"checked": sum(x["checked"] for x in spot.values()), "failed": sum(x["failed"] for x in spot.values()),
+                  **{k: {"checked": x["checked"], "failed": x["failed"]} for k, x in spot.items()}}
 
     out = {
         **kbmap.overview(db, [(item, v) for item, v in rows], month_ago),
@@ -692,6 +786,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
         "archive": cite_archive.summary(db),       # 六期 B80：180 天零引用归档候选与已归档数（不判红绿）
         "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
         "renew": auto_renew.summary(db),            # #1188 D27：近 30 天到期续期 / 转复核计数（运营指标“保鲜”）
+        "guard_spot": guard_spot,                  # #1960：运营指标“护栏抽检不通过率”
         "published": len(rows),
         "by_source": by_source,
         "coverage": coverage,

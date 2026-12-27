@@ -44,7 +44,8 @@ const PACKS = [
   { code: "PK-0002", batch: "2026-W51", gaps: 1, urls: 1, status: "rejected", status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z" },
 ];
 const DETAIL = { code: "PK-0002", batch: "2026-W51", gap_ids: [7], urls: ["https://kact.example.gov/x/a.html"], status: "rejected",
-  status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z", returned_at: "2026-12-20T02:00:00Z", redispatched: "" };
+  status_label: "整包拒收", return_batch: "ab12cd34", problems: 1, created_at: "2026-12-19T02:00:00Z", returned_at: "2026-12-20T02:00:00Z", redispatched: "",
+  check: { ok: false, reason: "整包拒收：白名单外网址 1 处", categories: [{ key: "offlist", label: "白名单外网址", count: 1 }] } };
 const ALARMS = [{ id: 5, label: "入库数为 0", count: 2, batches: ["abc123"] }, { id: 6, label: "正文率低", count: 1, batches: ["def456"] }];
 function sources() {
   Object.assign(stub, { kbSources: () => Promise.resolve([]), kbReturns: () => Promise.resolve([]),
@@ -60,7 +61,7 @@ test("AC-kact-06 我的任务“下发包整包拒收”卡点进来到 #kopsk �
     kinds: { kb_pack: { name: "下发包整包拒收", count: 1 } }, quota: 10, pending: 1, minutes: 5, auto_done: 0, member_projects: 0, week: null });
   const c = await render("/my-tasks");
   expect(c.textContent).toContain("下发包 PK-0002 整包拒收");
-  const go = [...c.querySelectorAll("a, button")].find((b) => b.textContent === "看包");
+  const go = c.querySelector('a.tk[title="看包"]');
   await act(async () => { go.click(); });
   await tick();
   expect(where()).toBe("/kb/sources?pack=PK-0002");
@@ -87,6 +88,7 @@ test("AC-kact-15 知识运营下发包行点开 → 下发包详情（网址、�
   expect(dlg.querySelector('[aria-label="包内网址"]').textContent).toContain("https://kact.example.gov/x/a.html");
   expect(dlg.textContent).toContain("整包拒收 · 1 处问题");
   expect(dlg.textContent).toContain("ab12cd34");
+  expect(dlg.querySelector('[aria-label="核对命中"]').textContent).toBe("整包拒收：白名单外网址 1 处");   // issue 1983：只给类别与计数
   expect(dlg.textContent).toContain("重新导出下发包");
   expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);   // 只读，没有写操作
   await act(async () => { dlg.querySelector('[aria-label="关闭"]').click(); });
@@ -121,12 +123,33 @@ test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即
     box.dispatchEvent(new Event("input", { bubbles: true }));
   });
   expect(where()).toBe("/kb/gaps?q=IR.99");                          // 搜索回到第 1 页
-  expect(listed()).toEqual(["SOC.IR.99 · 实践"]);
-  expect(c.querySelector('[aria-label="分页"]')).toBeNull();
+  expect(listed()).toEqual(["SOC.IR.99"]);
+  expect(c.querySelector('[aria-label="分页"]').textContent).toContain("第 1 / 1 页");
   expect(stub.kbGapBoard).toHaveBeenCalledTimes(1);                 // 搜索、翻页在已取的清单上做，不重取
   act(() => root.unmount()); el.remove(); root = null;
   await render("/kb/gaps?q=GV&p=2");                                 // 带地址打开即还原
   expect(el.querySelector('[aria-label="搜索缺口"]').value).toBe("GV");
   expect(el.querySelector('[aria-label="分页"]').textContent).toContain("第 2 / 2 页 · 共 54 个");
   expect(listed().length).toBe(4);
+});
+
+test("issue 1977 下发包五态：采集中、已回传有各自的标色，采集中详情写还在采几个缺口（只读）", async () => {
+  sources();
+  stub.kbPacks = () => Promise.resolve([
+    { ...PACKS[0], code: "PK-0003", status: "collecting", status_label: "采集中", problems: 0 },
+    { ...PACKS[0], code: "PK-0004", status: "returned", status_label: "已回传", problems: 0, return_batch: "" }]);
+  stub.kbPack = vi.fn(() => Promise.resolve({ ...DETAIL, code: "PK-0003", status: "collecting", status_label: "采集中",
+    problems: 0, pending: 1, redispatched: "" }));
+  const c = await render("/kb/sources");
+  const chips = [...c.querySelectorAll('[aria-label="下发包"] tbody .u-chip')];
+  expect(chips.map((s) => s.textContent)).toEqual(["采集中", "已回传"]);
+  expect(chips[0].className).toContain("c-c");
+  expect(chips[1].className).toContain("c-n");
+  const row = [...c.querySelectorAll('[aria-label="下发包"] tbody tr')].find((r) => r.cells[0].textContent === "PK-0003");
+  await act(async () => { row.click(); });
+  await tick();
+  const dlg = c.querySelector('dialog[aria-label="下发包 · PK-0003"]');
+  expect(dlg.textContent).toContain("还在采 1 个缺口");
+  expect(dlg.textContent).not.toContain("重新导出下发包");
+  expect([...dlg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["✕"]);
 });

@@ -84,7 +84,8 @@ def test_change_depth_only_by_manager_with_reason_and_audit():
     assert [r for r, _ in _audits(code, "project.depth.change") if r == "denied"] == ["denied"]
 
 
-def test_quote_falls_back_to_project_depth_when_card_has_no_tier():
+def test_intake_has_no_quote_after_mandays_offline():
+    """#2012（总成 9.2 人日全部下线）：立项总览不再带报价估算（人日 × 规模系数）。"""
     lead = create_user((PROJECT_LEAD,))
     code, mgr = _create(lead, depth="deep")
     with SessionLocal() as db:
@@ -93,8 +94,8 @@ def test_quote_falls_back_to_project_depth_when_card_has_no_tier():
                             fields={"amount": {"value": "60 万元"}}))
         db.commit()
     with logged_in_client(app, mgr) as c:
-        q = c.get(f"/api/projects/{code}/intake").json()["quote"]
-    assert q["tier"] == "deep" and q["base_days"] == 120
+        r = c.get(f"/api/projects/{code}/intake")
+    assert r.status_code == 200 and "quote" not in r.json() and "人日" not in r.text
 
 
 # ---------- ② 知识取舍卡归属 ----------
@@ -134,7 +135,7 @@ def test_tradeoff_card_goes_to_lead_not_manager(blocked):
     with SessionLocal() as db:
         lt = [t for t in mt.collect(db, _uid(other_lead[0]), routed=True) if t.kind == "kb_tradeoff"]
         mine = [t for t in lt if t.project_code == code]
-        assert len(mine) == 1 and mine[0].link == f"/projects?tab=overview&focus=kb:{code}" and mine[0].action == "去决定"
+        assert len(mine) == 1 and mine[0].link == f"/my-tasks?focus=kb_tradeoff:{mine[0].ref_id}" and mt.GROUP_OF["kb_tradeoff"] == "approve" and mine[0].action == "去决定"
         assert "意见" in mine[0].situation
         assert not [t for t in mt.collect(db, _uid(mgr[0]), routed=True) if t.kind == "kb_tradeoff"]
     with logged_in_client(app, other_lead) as c:

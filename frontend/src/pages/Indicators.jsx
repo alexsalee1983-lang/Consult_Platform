@@ -17,7 +17,7 @@ const STATUS = {
   trend: { label: "看趋势", cls: "c-c" },
   na: { label: "暂无数据", cls: "c-n" },
 };
-const WINDOWS = [[7, "近 7 天"], [30, "近 30 天"], [90, "近 90 天"]];
+const WINDOWS = [[7, "7 天"], [30, "30 天"], [90, "90 天"]];   // #2037：60-v10 metrics 页头 u-seg
 const DETAIL = {
   signed: "签署", deliverables: "交付件", eval: "评测", questions: "评测题", edits: "改稿次数",
   all_sections: "全部章节平均", published: "发布", auto: "自动发布", human_reviews_per_100: "人工审核次数 / 百条",
@@ -167,6 +167,36 @@ function show(m) {
   return `${m.value} ${m.unit}`;
 }
 
+// 六期 F8（#1537）：同业对标。数只来自知识库已发布的行业参考条目（公开报告要点，经知识审核发布），没有就不出数
+export function Peer({ rows, metrics }) {
+  const m = byKey(metrics);
+  const list = (rows || []).filter((r) => m[r.key]);
+  return (
+    <section className="pnl pad" aria-label="同业对标">
+      <h2 className="h2">同业对标</h2>
+      {list.length === 0 ? (
+        <div className="sub">暂无公开对标：知识库里还没有已发布的行业参考对标数</div>
+      ) : (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>指标</th><th>本平台</th><th>公开对标</th><th>出处</th></tr></thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={`${r.key}-${r.doc_id}`} data-k={r.key}>
+                  <td>{m[r.key].name}</td>
+                  <td className="mono">{show(m[r.key])}</td>
+                  <td className="mono">{show({ ...m[r.key], value: r.value })}</td>
+                  <td className="sub">{r.title} · <span className="mono">{r.doc_id}</span>（{r.note}）</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // 口径说明：原来的整张指标表，收进“验收与口径”
 function Basis({ metrics }) {
   return (
@@ -209,7 +239,7 @@ function North({ m, prev, days, series }) {
           <b className="mono ind-big">{m?.value ?? 0}</b>
           <span className="sub">近 {days} 天累计 · 上一窗口 {prev}</span>
         </div>
-        <div className="f1 mw0"><Spark values={series?.qualified_cum || []} w={560} h={90} label="合格交付件累计线" /></div>
+        <div className="f1 mw0"><Spark values={series?.qualified_cum || []} w={560} h={90} tier="main" label="合格交付件累计线" /></div>
       </div>
       <div className="sub tx2">{northConclusion(m?.value ?? 0, prev, days)}</div>
     </section>
@@ -219,7 +249,7 @@ function North({ m, prev, days, series }) {
 function Lights({ lights }) {
   return (
     <section className="pnl pad ind-card" aria-label="三条红线">
-      <b>三条红线</b>
+      <h3 className="h2">三条红线</h3>
       {lights.map((l) => {
         const body = (
           <>
@@ -234,6 +264,19 @@ function Lights({ lights }) {
           ? <Link key={l.key} to={l.to} data-light={l.tone} className="light">{body}</Link>
           : <div key={l.key} data-light={l.tone} className="light">{body}</div>;
       })}
+    </section>
+  );
+}
+
+// #2037（60-v10 metrics）：质量事件 P1～P3 未关闭数，去质量事件页处理
+function QualityEvents({ items }) {
+  const n = (lv) => (items || []).filter((i) => i.level === lv).length;
+  return (
+    <section className="pnl pad ind-card" aria-label="质量事件">
+      <div className="sb"><h3 className="h2">质量事件</h3><RelLink to="/quality-incidents">质量事件</RelLink></div>
+      <div className="row g12">
+        {["P1", "P2", "P3"].map((lv) => <span key={lv}><b className="kpi-v">{n(lv)}</b> <span className="sub">{lv}</span></span>)}
+      </div>
     </section>
   );
 }
@@ -260,7 +303,7 @@ function Quad({ m, series, ledger, spot, health }) {
       <section className="pnl pad ind-card" aria-label="质量">
         <b>质量 · 门禁一次通过率</b>
         <Big>{show(m.gate_first_pass || {})}</Big>
-        <Spark values={series?.first_pass || []} h={70} label="门禁一次通过率分段" />
+        <Spark values={series?.first_pass || []} h={70} tier="card" label="门禁一次通过率分段" />
         <div className="sub ind-sep">
           建议类章节改稿幅度 <b className="mono">{show(m.advice_edit_magnitude || {})}</b>
         </div>
@@ -268,7 +311,7 @@ function Quad({ m, series, ledger, spot, health }) {
       <section className="pnl pad ind-card" aria-label="效率">
         <b>效率 · 初稿时长（中位数）</b>
         <Big>{show(m.draft_hours || {})}</Big>
-        <Spark values={series?.draft_hours || []} h={70} label="初稿时长分段" />
+        <Spark values={series?.draft_hours || []} h={70} tier="card" label="初稿时长分段" />
         <div className="sub">证据齐到初稿齐的日历小时，含 Agent 自动起草</div>
       </section>
       <section className="pnl pad ind-card" aria-label="知识">
@@ -481,16 +524,15 @@ export default function Indicators() {
   const na = data ? naList(data.metrics) : [];
   return (
     <div className="col g12">
-      <PageHeader cap="业务负责人 · 仅负责人" title="指标看板" />
-      <div className="row g14 wrap">
-        <div className="u-tabs" role="tablist" aria-label="时间窗">
+      <PageHeader cap="业务负责人 · 仅负责人" title="指标看板">
+        <span className="u-seg" role="group" aria-label="时间窗">
           {WINDOWS.map(([d, label]) => (
-            <button key={d} type="button" role="tab" aria-selected={d === days} className={d === days ? "on" : undefined}
+            <button key={d} type="button" aria-pressed={d === days} className={d === days ? "on" : undefined}
               onClick={() => setDays(d)}>{label}</button>
           ))}
-        </div>
-        <span className="sub">按时间窗现算，只有数字和口径，不含项目代号和内容</span>
-      </div>
+        </span>
+      </PageHeader>
+      <div className="sub">近 {days} 天 · 按时间窗现算，只有数字和口径，不含项目代号和内容</div>
       {error && <div className="err" role="alert">{error}</div>}
       {!data && !error && <Loading />}
       {data && (
@@ -499,8 +541,10 @@ export default function Indicators() {
             <North m={m.qualified_deliverables} prev={data.prev_qualified ?? 0} days={days} series={data.series} />
             <Lights lights={redLights(data.metrics, incidents)} />
           </div>
+          <QualityEvents items={incidents} />
           <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
           <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
+          <Peer rows={data.peer_benchmark} metrics={data.metrics} />
           {data.success && <Success s={data.success} />}
           {data.agent_results && <AgentResults r={data.agent_results} />}
           {data.speed && <Speed sp={data.speed} />}

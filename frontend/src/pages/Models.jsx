@@ -52,7 +52,7 @@ export default function Models() {
 
   return (
     <>
-      <PageHeader cap="系统 · 系统管理员只读" title="模型与网关">
+      <PageHeader cap="系统 · 系统管理员只读" title="平台管理" desc="模型与网关">
         <button type="button" className="u-btn" disabled={busy} onClick={load}>刷新</button>
       </PageHeader>
       <div className="sub">配置在部署机的 .env 里修改，重启后端生效；页面不显示密钥。连通状态有约 30 秒缓存；重排最近一次调用失败时直接显示异常。</div>

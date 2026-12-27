@@ -65,13 +65,13 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
 });
 
 const PJ_HEALTH = {
-  code: "BANK-A", light: "r", thresholds_note: "阈值待专家复核",
+  code: "BANK-A", light: "r", thresholds_note: "阈值按规则集 r3", rule_version: "r3",
   lights: [
     { axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" },
     { axis: "范围", light: "y", score: 60, why: "1 条待判定、0 条待签认", link: "change" },
     { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" },
     { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-    { axis: "投入", light: "g", score: 50, why: "人日未变", link: "plan" },
+    { axis: "投入", light: "g", score: 50, why: "工期未变", link: "plan" },
   ],
   issues: [
     { group: "客户", items: [{ light: "r", text: "资料：R-15 第三方共享协议清单，01-05 到期（已逾期）", link: "plan" }, { light: "y", text: "2 条事实待客户补证", link: "n3-facts" }] },
@@ -177,7 +177,7 @@ const PM_PLAN = { plan: { start: "2026-12-07", week: 5, today: "2027-01-08", lat
     { stage: "分析", what: "中期汇报", predicted: "2027-01-14" }] }, summary: { finish: {}, change_candidates: 0, risks: 0, issues: 0 }, issues: { items: [] }, change_orders: { items: [] } };
 const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" }, { axis: "范围", light: "y", score: 60, why: "1 条待判定", link: "change" },
   { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" }, { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
-  { axis: "投入", light: "ok", score: 90, why: "人日未变", link: "plan" }], thresholds_note: "阈值待专家复核",
+  { axis: "投入", light: "ok", score: 90, why: "工期未变", link: "plan" }], thresholds_note: "阈值按规则集 r3", rule_version: "r3",
   issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
     { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
 
@@ -214,6 +214,7 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   const hl = c.querySelector('section[aria-label="项目健康"]');
   expect([...hl.querySelectorAll("svg text")].map((t) => t.textContent)).toEqual(["进度", "范围", "证据", "客户", "投入"]);
   expect(hl.querySelector('a[href="/project/BANK-A/change"]').textContent).toContain("1 条待判定");
+  expect(hl.querySelector('[aria-label="阈值来源"]').textContent).toContain("阈值按规则集 r3");   // #1536 页脚记规则版本
   const find = c.querySelector('section[aria-label="关键发现"]');
   expect([...find.querySelectorAll("li")].map((li) => li.textContent.trim())).toEqual(["数据出境：出境自评估未报（高）", "数据共享：缺合同约束（中）"]);
   expect(find.textContent).toContain("不是测评或认证结论");
@@ -245,7 +246,7 @@ test("确认卡深链：⌖ 带 focus=card 直接在抽屉打开，Esc 关闭", 
   stubOverview();
   const c = await render(<Overview code="BANK-A" focus="card:7" />);
   expect(c.querySelector('dialog[aria-label="确认卡"]')?.textContent).toContain("组织与人员矛盾");
-  expect(c.querySelector('dialog a[href="/project/BANK-A/n3-facts"]')).toBeTruthy();
+  expect(c.querySelector('dialog a[href="/project/BANK-A/n3-report?part=facts"]')).toBeTruthy();
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(c.querySelector("dialog")).toBeNull();
 });
@@ -276,13 +277,13 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
   expect(nodes.map((b) => b.textContent.replace("▸", ""))).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = [...rail.querySelectorAll('[aria-label="工序"] .kids a')];
-  expect(kids).toHaveLength(18);   // issue 1595：调研段只 调研准备 / 现场调研
+  expect(kids).toHaveLength(12);   // issue 1595：调研段只 调研准备 / 现场调研；issue 2013：立项只剩项目全景；issue 2024：中期、方案段各只剩 材料 / 会议
   expect(kids.every((a) => [...a.textContent].length <= 5)).toBe(true);
   expect(kids.every((a) => !/[①-⑳]|D\d/.test(a.textContent))).toBe(true);   // 不显示节点编号与内部编号
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯
   expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
-  expect([lamp("p0-contract"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
+  expect([lamp("p0-facts"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-report"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
   // issue 1223：只展开一个节点——交付件页不在工序里，展开项目当前节点（调研 → 现场访谈）；点别的节点换成它，再点收起
   expect(nodes.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "true", "false", "false", "false"]);
   await act(async () => nodes[3].click());
@@ -307,7 +308,7 @@ test("issue 1223 项目栏：节点后带会议日期（从主计划来），切
   stub.panorama = async () => PANO;
   stub.pm = async () => PM_PLAN;
   const c = await render(
-    <Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/n3-facts");
+    <Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/n3-report?part=facts");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pjt").textContent).toBe("深度 · 严格保护");
@@ -336,7 +337,7 @@ test("交付件总表（A33 输出包）：类型取组件格式，组件编号�
   const t = c.querySelector('table[aria-label="交付件总表"]');
   expect(c.innerHTML).not.toContain("D1-C0");
   expect([...c.querySelectorAll(".mono")].map((m) => m.textContent)).not.toContain("D1");
-  expect(t.querySelector("tbody tr td:nth-child(2)").textContent).toBe("Word · PPT");
+  expect(t.querySelector("tbody tr td:nth-child(6)").textContent).toBe("Word · PPT");   // issue 2033：前面加了 所在节点 / 起草 / 复核 / 签署
   await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包 · 启动").click());
   expect(stub.exportStage).toHaveBeenCalledWith("BANK-A", "启动");
   expect(c.textContent).toContain("已导出 BANK-A-启动阶段包.zip");
@@ -445,6 +446,15 @@ test("六期 1133 深度交付：知识专家看到审阅行，项目经理签�
   expect(sign.hint).toContain("知识专家审阅");
   expect(nowTodos({ d, so }).find((x) => x.key === "sign").text).toBe("等知识专家审阅");
   expect(nowTodos({ d, so: { ...so, expert_block: "", expert_required: false } }).find((x) => x.key === "sign").text).toBe("等项目经理签署");
+});
+
+test("六期 1308 标准深度签署后抽检：被抽中且本人可审的知识专家看到抽检行，其他人不显示", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "signed", gate: false, reasons: [], sample_pending: true };
+  const row = nowTodos({ d, so: { ...so, can_sample_review: true } }).find((x) => x.act === "sample");
+  expect(row.text).toBe("知识专家事后抽检");
+  expect(row.hint).toContain("质量事件");
+  expect(nowTodos({ d, so }).some((x) => x.act === "sample")).toBe(false);
 });
 
 test("六期 1888 严格保护项目签署前审阅：审阅行标明只看摘要卡版本，标准保护不标", () => {
@@ -807,6 +817,16 @@ test("A56 D5 页：项目画像已填的自动带入，只存改过的项", asyn
   expect(saved).toEqual([{ budget: "首年 300～500 万" }]);
 });
 
+// ---- issue 2202：回收完成关口放行后 D3 还没生成，页面给一行原因，不再静默 ----
+test("issue 2202 D3 未生成：显示事实清单运行卡在哪", async () => {
+  stubDeliverable({ ...DELIV, code: "D3", title: "事实清单", status: "not_started", sections: [],
+    facts_hint: "事实清单运行在等确认卡（证据不足：本项目还没有访谈纪要或客户资料），处理确认卡后继续生成 D3" },
+  { ...SO, deliverable: "D3", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
+  expect(c.querySelector('[aria-label="事实清单未生成原因"]').textContent).toContain("证据不足");
+});
+
 // ---- 五期 A57 定制项整份去掉：项目经理确认后变灰只读，不出“现在要你做” ----
 test("A57 去掉的交付件：状态“已去掉”、说明定制项，无待办、无改稿入口", async () => {
   stubDeliverable({ ...DELIV, code: "D6", title: "实施计划", status: "not_started", dropped: 3,
@@ -1165,7 +1185,7 @@ test("六期 我的项目去确认块：从任务卡进入交付件有“回到�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')?.textContent).toBe("回到我的任务");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
-  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "签署").click(); });
   await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(acts).toEqual(["sign"]);
@@ -1180,7 +1200,7 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')).toBeNull();
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
-  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "签署").click(); });
   await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).not.toContain("我的任务页");

@@ -126,6 +126,14 @@ def test_dsm_config_loads_with_boundary_gate():
     assert dsm.status == "ready" and [d.code for d in dsm.deliverables] == [f"D{i}" for i in range(1, 9)]
     g = next(g for g in dsm.gates if g.id == "no-assessment-claim")
     assert g.deliverable == "" and g.level == "blocking"
+
+def test_dsm_d4_has_required_sections_gate_matching_outline():
+    """issue 1926（负责人 12-22 同意）：D4 与 D5 一样有必备章节门禁，章节即 D4 七章大纲，缺章即阻断。"""
+    dsm = config.load().products["DSM"]
+    g = next(g for g in dsm.gates if g.id == "dsm-sections-d4")
+    d4 = next(d for d in dsm.deliverables if d.code == "D4")
+    assert g.kind == "required_sections" and g.level == "blocking" and g.deliverable == "D4"
+    assert g.params["sections"] == list(d4.outline)
 def test_ire_config_loads_with_boundary_gate():
     """D3：事件后 E2E 产品草稿可加载；D4 必须有时间线和根因章节，全部交付件禁止责任认定说法。"""
     cat = config.load()

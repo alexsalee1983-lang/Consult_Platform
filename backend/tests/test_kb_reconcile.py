@@ -45,7 +45,7 @@ def test_repo_rules(rules):
     """B78（口径 v3.4 X21）：去掉项目加权（近期天数、开工远近权重），默认组合 SOC × 银行 × 中国大陆；
     B75 r2（规则版本 r4）：严重度必填 4 / 可选 1 / 兜底 0.5。"""
     assert rules.version == "r4" and not hasattr(rules, "recent_days") and not hasattr(rules, "start_weights")
-    assert rules.contexts == (("银行", "CN"), ("电力", "CN")) and rules.basis_banner_rate == 95
+    assert rules.contexts == (("银行", "CN"), ("电力", "CN"), ("制造", "CN")) and rules.basis_banner_rate == 95
     assert rules.default_combo == ("SOC", "银行", "CN") and rules.fabricated_days == 90
     assert rules.severity == {"required": 4, "optional": 1, "fallback": 0.5}
     with pytest.raises(ValueError, match="trusted_grades"):
@@ -125,11 +125,11 @@ def test_reconcile_rates_and_cells(rules):
     assert (r["chapters"], r["defined"], r["writable"], r["rate"], r["defined_rate"]) == (3, 1, 1, 100, 67)
     assert r["basis_rate"] == 100 and r["cells"] == {"GOV": {"status": "writable", "ok": 2, "weak": 0, "missing": 0,
                                                        "chapters": {"writable": 1, "weak": 0, "blocked": 0},
-                                                       "reasons": {}}}
+                                                       "reasons": {}, "layers": {"依据": "writable", "方法": "writable"}}}
     r = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
     assert (r["defined"], r["writable"], r["rate"]) == (2, 1, 50)
     assert r["cells"]["MON"] == {"status": "blocked", "ok": 0, "weak": 0, "missing": 1,
-                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}, "reasons": {"none": 1}}
+                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}, "reasons": {"none": 1}, "layers": {"实践": "blocked"}}
     # A137：格子角标原因换页面键（没有 / 过时 / 不可信），灰格不带
     assert rc._chapter_counts({**r["cells"]["MON"], "chapters": {"blocked": 1}}) == {
         "writable": 0, "weak": 0, "blocked": 1, "reasons": {"missing": 1}}
@@ -289,7 +289,7 @@ def test_gap_runs_default_combo_main(rules, monkeypatch):
         runs = rc._gap_runs(rc.Engine(db))
     main = [(p, r["industry"], r["jurisdiction"]) for p, r, m in runs if m]
     assert main == [("SOC", "银行", "CN")]
-    assert {(r["industry"], r["jurisdiction"]) for _, r, _ in runs} == {("银行", "CN"), ("电力", "CN")}
+    assert {(r["industry"], r["jurisdiction"]) for _, r, _ in runs} == {("银行", "CN"), ("电力", "CN"), ("制造", "CN")}
 
 
 def test_repo_config_runs_and_overview_shape():
@@ -313,7 +313,41 @@ def test_repo_config_runs_and_overview_shape():
     assert ov["basis_target"] == 95                     # K3：依据层可用率常驻指标的门槛
     assert ov["cells"][0]["product"] == "SOC" and set(ov["cells"][0]["domains"]) == set(ov["heat"]["SOC"])
     assert "中国大陆" in ov["filters"]["regions"] and ov["applied"]["region"] == "中国大陆"
-    assert set(ov["trend"]) == {"points", "eta", "target", "slowing"} and "outlook" in ov["trend_v33"]
+    assert set(ov["trend"]) == {"points", "eta", "target", "slowing", "fill_month"} and "outlook" in ov["trend_v33"]
+    # #2040 四态 · 域 × 层：按层状态放格子详情（/api/kb/health/cell），不进总览首屏（G12 字节预算）
+    assert "layers" not in ov["cells"][0]
+    dom = next(k for k, c in ov["heat"]["SOC"].items() if c["status"] != "grey")
+    with SessionLocal() as db:
+        lay = rc.cell(db, "SOC", dom, industry="银行", region="CN")["layers"]
+    assert lay and set(lay.values()) <= {"writable", "weak", "blocked"}
+
+
+def test_2040_trend_defined_rate_and_month_fill():
+    """#2040 v10 健康总览两条趋势线：每点带需求已定义率（各产品平均）与当月至该日已补齐缺口数 fill。"""
+    import uuid
+    from datetime import datetime
+
+    from app.core.db import utcnow
+    from app.models import KbGap
+
+    t = rc._page_trend({"points": [
+        {"date": "2031-06-01", "rules_version": "r1", "products": {"A": {"rate": 40, "defined_rate": 50}, "B": {"rate": 60, "defined_rate": 70}}},
+        {"date": "2031-06-02", "rules_version": "r1", "products": {"A": {"rate": 40}}},
+    ]})
+    assert [p["defined_rate"] for p in t["points"]] == [60, None]
+    today = utcnow().date()
+    key = f"t2040-{uuid.uuid4().hex[:8]}"
+    with SessionLocal() as db:
+        before = rc._month_fill(db, {"points": [{"date": str(today)}]})
+        db.add(KbGap(gap_key=key, status="closed", close_reason="published",
+                     closed_at=datetime.combine(today, datetime.min.time()), opened_at=datetime.combine(today, datetime.min.time())))
+        db.add(KbGap(gap_key=key + "x", status="closed", close_reason="dismissed",
+                     closed_at=datetime.combine(today, datetime.min.time()), opened_at=datetime.combine(today, datetime.min.time())))
+        db.commit()
+        after = rc._month_fill(db, {"points": [{"date": str(today)}]})
+        db.execute(delete(KbGap).where(KbGap.gap_key.in_([key, key + "x"])))
+        db.commit()
+    assert after["fill_month"] == before["fill_month"] + 1 and after["points"][0]["fill"] == before["points"][0]["fill"] + 1
 
 
 def test_page_helpers():

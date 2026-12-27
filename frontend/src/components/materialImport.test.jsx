@@ -159,6 +159,28 @@ test("逐项登记：改状态（替代须写说明、已入库须给资料编�
   ]);
 });
 
+test("issue 2194（总成 2.7）：台账改状态先显示新状态；失败回滚并给“没保存上 · 原因 · 重试”", async () => {
+  stub.materials = async () => LEDGER;
+  let release;
+  stub.markMaterial = vi.fn(() => new Promise((ok, no) => { release = { ok, no }; }));
+  const c = await render(<MaterialImport code="BANK-A" />);
+  await click(btn(c, "逐项登记"));
+  const cap = () => c.querySelector('table[aria-label="逐项登记"] .cap').textContent;
+  expect(cap()).toBe("未提供");
+  const sel = c.querySelector('select[aria-label="R-07 状态"]');
+  await act(async () => { sel.value = "offline"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await click(btn(c, "保存状态"));
+  expect(cap()).toBe("已收未传");                                         // 服务端还没回，本地先变
+  await act(async () => { release.no(new Error("网络不通")); }); await tick();
+  expect(cap()).toBe("未提供");                                           // 回滚
+  const alert = c.querySelector('[aria-label="逐项登记"] [role="alert"]');
+  expect(alert.textContent).toContain("没保存上 · 网络不通");
+  stub.markMaterial = vi.fn(async () => ({}));
+  await click(btn(alert, "重试"));
+  expect(stub.markMaterial).toHaveBeenCalledWith("BANK-A", "R-07", { status: "offline", note: "", evidence_code: "" });
+  expect(c.querySelector('[aria-label="逐项登记"] [role="alert"]')).toBeNull();
+});
+
 test("资料回流（issue 1336）：基线表 清单项/提供人/截止/状态常显；没挂项的资料列为待你确认，选清单项确认归入", async () => {
   stub.materials = async () => LEDGER;
   const calls = [];

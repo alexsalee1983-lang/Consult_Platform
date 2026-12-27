@@ -63,7 +63,7 @@ test("AC-kact-11 缺口与补齐“与我相关 / 全部”写进地址，带地
   const board = vi.fn(() => Promise.resolve(BOARD));
   Object.assign(stub, { kbGapBoard: board });
   const c = await render(<><KbGaps /><Where /></>, "/kb/gaps?product=SOC");
-  const btn = (t) => [...c.querySelectorAll("button")].find((b) => b.textContent === t);
+  const btn = (t) => [...c.querySelectorAll("button")].find((b) => b.textContent.replace(/\s*\d+$/, "") === t);
   expect(btn("与我相关").getAttribute("aria-pressed")).toBe("true");
   expect(board).toHaveBeenLastCalledWith({ product: "SOC", mine: 1 });
   await act(async () => { btn("全部").click(); });

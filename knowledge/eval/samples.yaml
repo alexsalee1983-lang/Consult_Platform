@@ -101,3 +101,47 @@
   mode: search
   question: 新能源汽车电池的回收补贴政策
   expect: []
+
+# ---- 条目关系、换版与待认可（六期 #2177，总成 6.9 第 4 条 AC-onto-04/05、6.7、6.0 第 3 条）----
+# 对应 knowledge/samples/_relations/（先导入顶层示范条目，再导入该目录及其 _pending/，用法见该目录 README）。
+# category: relation 的题现有判分只看“期望条目进前 3”；注释里“未判”的点要线 1 / 线 3 补判分（见 PR 评论）。
+- id: R001
+  mode: basis
+  question: 网络安全事件分级现在按哪个标准？分几级？
+  expect: [evt-grading-gbt-2023]
+  category: relation          # 未判：已换版的 evt-grading-gbz-2007 不应出现在结果里
+- id: R002
+  mode: basis
+  question: GB/Z 20986-2007 信息安全事件分类分级指南还能作为依据引用吗？
+  expect: [evt-grading-gbt-2023]
+  category: relation          # 未判：旧版不应排在现行版前面，命中旧版时应提示已被替代
+- id: R003
+  mode: search
+  question: 告警怎么分级？有没有业界做法佐证？
+  expect: [soc-alert-grading]
+  category: relation          # 未判：soc-alert-grading 命中项的 corroborated_by 应带出 soc-alert-grading-practice-note
+- id: R004
+  mode: search
+  question: 告警分级超过五级会有什么问题？
+  expect: [soc-alert-grading-practice-note]
+  category: relation
+- id: R005
+  mode: search
+  question: 托管方夜间升级的服务水平约定要写哪几项？
+  expect: [soc-night-escalation-sla]
+  category: relation          # 未判：细化的上位条目 soc-night-duty 应同时可见
+- id: R006
+  mode: search
+  question: 没有夜班的客户，托管方夜里联系不上轮值负责人怎么办？
+  expect: [soc-night-duty, soc-night-escalation-sla]
+  category: relation          # 未判：两条应同时进前 5（细化关系互相可见）
+- id: R007
+  mode: search
+  question: 制造业生产网告警夜里能不能远程阻断？
+  expect: [ot-alert-night-practice]
+  category: relation          # 未判：命中项应带“待认可”标记
+- id: R008
+  mode: basis
+  question: 生产线停机前要不要现场确认，有法定依据吗？
+  expect: []
+  category: relation          # 待认可的实践层条目不进依据查询（只查 L4）

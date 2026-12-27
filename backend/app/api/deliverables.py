@@ -46,6 +46,7 @@ from ..project import form_import
 from ..project import outward
 from ..project import outputs as outputs_svc
 from ..project import provenance, timeline
+from ..project import runs as runs_svc
 from ..project import forms as forms_svc
 from ..project import contract_checks, intake, kb_draft_gap, kb_impact, kb_precheck, kb_writable, loops
 from ..products import config as product_config
@@ -81,6 +82,7 @@ class DeliverableDetail(BaseModel):
     tabs: list[dict] = []        # 五期 A55 预览页签：按产品配置 outputs 的组件格式分（规则见 app/project/outputs.page）
     statutory_hold: bool = False  # 六期 #1237 G2 第 8 条：法定须保留的工作底稿，删除时保留
     statutory_basis: str = ""
+    facts_hint: str = ""          # issue 2202：D3 放行后还没生成时的一行原因（runs.facts_hint）
 
 
 class StatutoryHoldIn(BaseModel):
@@ -150,6 +152,7 @@ def _detail(db: Session, d: Deliverable) -> DeliverableDetail:
                              code=d.code, title=d.title, status=d.status, revision=d.revision,
                              updated_at=d.updated_at, updated_by=d.updated_by,
                              statutory_hold=d.statutory_hold, statutory_basis=d.statutory_basis,
+                             facts_hint=runs_svc.facts_hint(db, d.project) if d.code == runs_svc.FACTS_DELIVERABLE else "",
                              sections=[SectionRow(**r, knowledge_updates=updates.get(r["seq"], []))
                                        for r in svc.outline(d)],
                              totals={**svc.totals(d), "knowledge_updates": sum(len(x) for x in updates.values())})

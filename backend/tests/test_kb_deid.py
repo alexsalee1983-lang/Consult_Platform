@@ -392,3 +392,18 @@ def test_b62_admin_reject_is_one_step_and_weekly_summary_counts(model):
     finally:
         for c in (uploader, admin2, lead, consultant):
             c.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize("verb", ["介绍", "表示", "提出", "补充", "认为", "说明", "指出", "强调"])
+@pytest.mark.parametrize("name", ["王建国处长", "李晓梅主任", "赵敏经理"])
+def test_2165_name_title_followed_by_verb_replaced(name, verb):
+    r = deid.deidentify([("", f"访谈中，{name}{verb}：夜间值班由外包承担。")], "a.md")
+    text = _all(r)
+    assert name not in text and "【人员1】" + verb in text
+    report = json.dumps([x.to_json() for x in r.replacements], ensure_ascii=False)
+    assert name not in report
+
+
+def test_2165_title_compound_words_not_taken_as_names():
+    src = "由处长级别以上人员审批；报主任委员会审议；和主任科员沟通。"
+    assert _all(deid.deidentify([("", src)], "a.md")) == "\n" + src + "a.md"

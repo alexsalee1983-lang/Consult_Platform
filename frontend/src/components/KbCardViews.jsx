@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { api, RUN_STATUS } from "../api.js";
 import { Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
-import PoolEntry from "./PoolEntry.jsx";
+import { PoolTable } from "./PoolEntry.jsx";
 import { Group } from "./SourceConfirm.jsx";
 import { CHECK_LABEL, Findings, ReviewActions, SampleActions } from "../pages/KbReview.jsx";
 
@@ -380,13 +380,8 @@ export function LowView({ onAllDone }) {
   if (!data.entries.length) return <EmptyState title="这张卡已处理或已不在待办里">待挂载池里没有等你确认的条目。</EmptyState>;
   return (
     <section className="pnl pad g8" aria-label="确认低置信标签">
-      <div className="sub">待挂载 {data.pool.count} 条{data.pool.oldest ? ` · 最早 ${data.pool.oldest.slice(5, 10)} 进池` : ""}；Agent 只给了中低置信候选，选一个控制项挂上，挂上即出池。</div>
-      <div className="tbl-wrap">
-        <table className="tbl" aria-label="待挂载池">
-          <thead><tr><th>产品</th><th>条目</th><th>挂到控制项</th><th /></tr></thead>
-          <tbody>{data.entries.map((e) => <PoolEntry key={e.version_id} e={e} onDone={done} />)}</tbody>
-        </table>
-      </div>
+      <div className="sub">待挂载 {data.pool.count} 条{data.pool.oldest ? ` · 最早 ${data.pool.oldest.slice(5, 10)} 进池` : ""}；Agent 只给了中低置信候选，选一个控制项挂上，挂上即出池；可勾选多条按所选候选一次确认。</div>
+      <PoolTable entries={data.entries} onDone={done} />
     </section>
   );
 }

@@ -62,10 +62,10 @@ test("合并：选并入的会、写理由后提交，只列要开的会作为�
   await act(async () => { n.querySelectorAll("tbody tr")[0].querySelectorAll("button")[1].click(); });
   const sel = n.querySelector('select[aria-label="并入"]');
   expect([...sel.options].map((o) => o.value)).toEqual(["", "中期汇报"]);
-  expect(btn(n, "确定").disabled).toBe(true);
+  expect(btn(n, "保存会议").disabled).toBe(true);
   await act(async () => { type(sel, "中期汇报"); });
   await act(async () => { type(n.querySelector('input[aria-label="理由"]'), "客户希望一次汇报"); });
-  await act(async () => { btn(n, "确定").click(); });
+  await act(async () => { btn(n, "保存会议").click(); });
   await flush();
   expect(calls).toEqual([["BANK-A", "启动会", { reason: "客户希望一次汇报", date: "2026-12-10", action: "merge", into: "中期汇报" }]]);
   expect(n.textContent).toContain("计划版本 +1");
@@ -121,7 +121,7 @@ test("issue 1504 会议往后改日期：出“调整计划”关联，带起点
   type(el.querySelector('input[aria-label="日期"]'), "2027-01-21");
   const why = el.querySelector('input[aria-label="理由"], textarea[aria-label="理由"]') || [...el.querySelectorAll("input")].find((i) => i.type !== "date");
   type(why, "客户推迟");
-  await act(async () => { btn(el, "确定").click(); });
+  await act(async () => { btn(el, "保存会议").click(); });
   await flush();
   const a = [...el.querySelectorAll("a.rel")].find((x) => x.textContent.includes("调整计划"));
   expect(a.getAttribute("href")).toBe("/project/BANK-A?adjust=1&reason=client&from=2027-01-14&days=5");

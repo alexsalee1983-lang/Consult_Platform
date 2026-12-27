@@ -344,7 +344,6 @@ def overview(db: Session, p: Project) -> dict:
         "early_start": early_start(db, p), "promise": promise(db, p),
         # 六期 A100：交付件逐条、“请您确认”A 类存疑、初版主计划（按最新草稿或已核对卡现算）
         **contract_plan.outputs(db, p, next((c for c in all_cards if c.status in ("draft", "checked")), None)),
-        "quote": _quote(db, p, all_cards[0] if all_cards else None),
         "inconsistencies": inconsistencies(all_cards), "decision_choices": DECISIONS,
     }
 
@@ -419,24 +418,6 @@ def lock_baseline(db: Session, user: User, p: Project) -> None:
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, version=card.version,
                  diff=len(rows), client=sum(1 for x in rows if x["choice"] == "client"))
-
-
-def _quote(db: Session, p: Project, card: ContractCard | None) -> dict | None:
-    """#1090 C10：报价估算（只作对照）；产品配置 quote: 覆盖试行数值。"""
-    from ..products import config
-    from . import configs, quote
-
-    if card is None:
-        return None
-    try:
-        override = config.product(configs.product(db, p)).raw.get("quote")
-    except config.CatalogError:
-        override = None
-    fields = dict(card.fields or {})
-    if not quote.parse_tier(quote._value(fields, "consult_tier")):     # #1128 要点卡没写档位时按立项选的档位估算
-        from . import depth
-        fields["consult_tier"] = depth.get(db, p)
-    return quote.estimate(fields, override if isinstance(override, dict) else None)
 
 
 def ledger_view(db: Session, p: Project) -> dict:

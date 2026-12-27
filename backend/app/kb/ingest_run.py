@@ -15,7 +15,7 @@ python -m app.cli kb-ingest-exceptions                                       例
 
 撤回（withdraw）：版本退回人工审核（in_review，candidate_result 记 rolled_back / withdrawn），删检索切片；
 本批之前的现行版本恢复为现行，没有就让条目暂时没有现行版本（检索查不到）。
-同一批次（清单哈希相同）只处理一次；worker 每日扫 KB_INGEST_DIR 下的批次目录排任务 kb.ingest_run。
+同一批次（清单哈希相同）只处理一次；worker 每 KB_INGEST_SCAN_SECONDS 秒（默认 15 分钟，#1928）扫 KB_INGEST_DIR 下的批次目录排任务 kb.ingest_run。
 单批出错（#1860，如 ReviewError）按批次隔离：本批已发布的整批撤回、记 error 进例外清单（“入库出错”，说明记 status 和平台说明），
 后面的批次照常处理；同一批次不再自动重跑，由知识管理员在例外清单里重新提交（retry_batch，排 kb.ingest_run {"retry": 批次号}）。
 退出码：0 发布（或无新资料、已处理过）/ 1 出错 / 2 核对不过整批拒收 / 3 评测退化整批撤回。
@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -41,6 +42,7 @@ from ..models import AuditLog, Job, KbChunk, KbItem, KbReview, KbVersion, User
 from ..services import jobs
 from . import acquisition as acq
 from . import autopublish
+from . import candidate
 
 log = logging.getLogger(__name__)
 
@@ -52,8 +54,17 @@ PREFIX = "G-"
 ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
 EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROLLED_BACK: 3}
 EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
-                   "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常"}
+                   "batch_rejected": "整批拒收", "batch_error": "入库出错", "expire_flag": "到期异常",
+                   "source_url": "补依据后缺白名单来源网址", "sample_overdue": "候选抽检超 3 天",
+                   "screen_candidate": "初筛候选", "url_failed": "同一网址连续采集失败"}
 REJECTED_DAYS = 30
+# #2040 v10 例外清单：分组（exc 例外 / pack 下发包异常 / poison 投毒）与 Agent 建议（默认按建议处理）
+EXCEPTION_GROUPS = {"batch_rejected": "pack", "url_failed": "pack"}
+AGENT_ADVICE = {"verify_failed": "补来源后发布", "unsure": "抽检复核后放行", ROLLED_BACK: "确认撤回，不再入库",
+                WITHDRAWN: "确认撤回，不再入库", "batch_rejected": "核对下发包与白名单后重新投料",
+                "batch_error": "重新提交本批次", "expire_flag": "核对实施 / 废止日期后放行",
+                "sample_overdue": "知识专家抽检后放行", "screen_candidate": "核对许可与相关度，随本批入库审核",
+                "url_failed": "核对来源网址是否改版或下线，改址后重新下发或转人工下载"}
 
 
 class IngestError(ValueError):
@@ -90,7 +101,7 @@ def batch_id(ref: str) -> str:
 
 
 def is_ingest(v: KbVersion) -> bool:
-    return (v.batch_key or "").startswith(PREFIX) and v.auto_review == autopublish.PLATFORM
+    return (v.batch_key or "").startswith(PREFIX) and v.auto_review in (autopublish.PLATFORM, autopublish.AGENT)
 
 
 def _batch_logs(db: Session, batch: str) -> list[AuditLog]:
@@ -114,6 +125,9 @@ def _why(e: Exception) -> str:
 
     if isinstance(e, ReviewError):
         return f"{e.status}：{e}"[:200]
+    if isinstance(e, IntegrityError):   # #1941：只追加约束名，便于定位撞了哪个唯一约束；SQL 与参数原文不记
+        name = getattr(getattr(e.orig, "diag", None), "constraint_name", None)
+        return f"IntegrityError：{name}"[:200] if name else "IntegrityError"
     return type(e).__name__
 
 
@@ -186,10 +200,10 @@ def withdraw(db: Session, v: KbVersion, actor: str, reason: str) -> bool:
 
 
 def rollback(db: Session, batch: str, actor: str, reason: str = ROLLED_BACK) -> int:
-    """整批撤回：本批平台核验发布、仍是已发布的版本逐个撤回。返回撤回数。"""
+    """整批撤回：本批平台核验发布（含知识审核 Agent 补全后发布，#1986）、仍是已发布的版本逐个撤回。返回撤回数。"""
     batch = batch_id(batch)
     rows = db.scalars(select(KbVersion).where(KbVersion.batch_key == batch,
-                                              KbVersion.auto_review == autopublish.PLATFORM)
+                                              KbVersion.auto_review.in_((autopublish.PLATFORM, autopublish.AGENT)))
                       .order_by(KbVersion.id.desc()))
     return sum(1 for v in rows if withdraw(db, v, actor, reason))
 
@@ -209,7 +223,7 @@ def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, 
     out = IngestResult(batch=batch)
     rep = autopublish.run(db, user, manifest, src_dir, batch=batch, sample=False)
     out.published = len(rep.version_ids)
-    out.manual = sum(d.manual for d in rep.docs)
+    out.manual = sum(d.manual + d.agent for d in rep.docs)   # 批次内 Agent 补全已同步做完（#1986），转人工的计入 manual
     out.unchanged = sum(d.unchanged for d in rep.docs)
     out.manual_reasons = rep.manual_reasons()
     if rep.suspended:
@@ -260,7 +274,7 @@ def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None, ret
         return IngestResult(batch=batch, status="error", reason="回归题集文件不存在，不入库")
     try:
         return _run(db, user, batch_dir, batch, questions)
-    except (ValueError, OSError) as e:   # #1860：单批出错按批次隔离，记档进例外清单，不让整个任务失败
+    except (ValueError, OSError, SQLAlchemyError) as e:   # #1860/#1941：单批出错（含撞约束）按批次隔离，记档进例外清单，不让整个任务失败
         db.rollback()
         log.warning("入库批次 %s 出错（%s），记入例外清单", batch, type(e).__name__)
         rollback(db, batch, user.username)       # 出错前已发布的不能留成“已发布却没评测”
@@ -310,17 +324,46 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
         out.append(_row(kind, v))
     flagged = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.review_role == agent_sample.ROLE,
                                          KbReview.decision == "flag").exists())
-    unsure = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)
-                        .where(KbVersion.status == "published", KbVersion.sample_state == "pending", flagged)
+    unsure = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)   # 六期 B88：候选拿不准的也列
+                        .where(KbItem.retired.is_(False), KbVersion.status.in_(("published", candidate.STATUS)),
+                               KbVersion.sample_state == "pending", flagged)
                         .order_by(KbVersion.id.desc()).limit(limit))
     out += [_row("unsure", v) for v in unsure]
+    overdue = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)  # 六期 B88：候选抽检超 3 天（拿不准的已列，不重复）
+                         .where(KbItem.retired.is_(False), candidate.sample_overdue(), ~flagged)
+                         .order_by(KbVersion.id.desc()).limit(limit))
+    out += [_row("sample_overdue", v) for v in overdue]
     out += _expire_rows(db, limit)
+    from . import evidence_fill        # issue 2055 第 4 条：非 SRC 补依据后仍缺白名单来源网址的单列（只列出，到审核页处理）
+    out += [{"kind": "source_url", "label": EXCEPTION_KINDS["source_url"], **r} for r in evidence_fill.missing_source(db, limit)]
     since = utcnow() - timedelta(days=REJECTED_DAYS)
     for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.result == "blocked",
                                                AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):
         out.append({"kind": "batch_rejected", "label": EXCEPTION_KINDS["batch_rejected"],
                     "batch": str(_detail(a).get("batch", "")), "at": a.at.isoformat() if a.at else ""})
-    return out + error_batches(db)
+    from . import batches        # 六期 #2176（总成 6.5）：初筛“候选”按批进例外清单，只给批次名与条数
+    out += [{"kind": "screen_candidate", "label": EXCEPTION_KINDS["screen_candidate"], "batch": r["batch"],
+             "count": r["candidate"], "at": r["at"].isoformat() if r["at"] else ""}
+            for r in batches.screen_rows(db) if r["candidate"]]
+    from . import url_streak     # 六期 #2231（总成 6.5）：同一网址连续采集失败满 3 次，只给网址哈希、次数与原因类别
+    out += [{"kind": "url_failed", "label": EXCEPTION_KINDS["url_failed"],
+             "reason_label": acq.MANUAL_REASONS.get(r["reason"], ""), **r} for r in url_streak.cards(db)]
+    return _marked(out + error_batches(db))
+
+
+def _marked(rows: list[dict]) -> list[dict]:
+    """#2040：每项补编号 id（版本例外 V+版本号，批次例外 B+批次名 / 时间）、done（清单只列未处理的，恒为 False）、
+    group 分组与 agent_advice。编号只用版本号与批次名，不含原文。"""
+    seen: set[str] = set()
+    for r in rows:
+        base = f"V{r['version_id']}" if r.get("version_id") else f"B-{r.get('batch') or r.get('at', '')}"
+        rid, n = base, 1
+        while rid in seen:
+            n += 1
+            rid = f"{base}-{n}"
+        seen.add(rid)
+        r.update(id=rid, done=False, group=EXCEPTION_GROUPS.get(r["kind"], "exc"), agent_advice=AGENT_ADVICE.get(r["kind"], ""))
+    return rows
 
 
 RESOLVE_DECISIONS = {"source": "补来源", "withdraw": "撤回", "release": "放行"}
@@ -336,7 +379,14 @@ def exception_kind(db: Session, v: KbVersion) -> str:
     """这个版本在例外清单里的类别（与 exceptions 同口径）；不在清单里返回空串。"""
     from . import agent_sample
 
-    if v.item.retired or not (v.item.import_key or "").startswith("src-"):
+    if v.item.retired:
+        return ""
+    if v.status == candidate.STATUS and v.sample_state == "pending":     # 六期 B88：候选不限 SRC，与 exceptions 同口径
+        flagged = db.scalar(select(KbReview.id).where(KbReview.version_id == v.id, KbReview.review_role == agent_sample.ROLE,
+                                                      KbReview.decision == "flag").limit(1))
+        overdue = db.scalar(select(KbVersion.id).where(KbVersion.id == v.id, candidate.sample_overdue()))
+        return "unsure" if flagged else ("sample_overdue" if overdue else "")
+    if not (v.item.import_key or "").startswith("src-"):
         return ""
     if v.status == "in_review":
         if v.candidate_result in (ROLLED_BACK, WITHDRAWN, "returned"):
@@ -355,6 +405,7 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     """AC-kact-16：知识管理员逐条处理一个版本例外。补来源（写来源说明与文号后发布，只限待审的版本）/ 撤回（退出知识库）/
     放行（待审的直接发布；Agent 拿不准的判抽检通过）。审计只记决定、类别、条目编号与版本，不记补的来源原文。返回处理后的状态。"""
     from .review import publish as rv_publish
+    from .review import publish_gate
 
     kind = exception_kind(db, v)
     if not kind:
@@ -362,6 +413,8 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     if decision not in RESOLVE_DECISIONS:
         raise ResolveError(422, "decision 只能是 source / withdraw / release")
     pending = v.status == "in_review"
+    if pending and decision != "withdraw":      # #1923：先过发布前检查再写 approve；拦截审计会提交会话，不能带上半截改动
+        publish_gate(db, v)
     if decision == "source":
         if not pending:
             raise ResolveError(422, "只有待审的版本可以补来源")
@@ -378,8 +431,12 @@ def resolve(db: Session, v: KbVersion, actor: str, decision: str, source: str = 
     elif pending:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="admin", decision="approve",
                         comment="例外清单" + RESOLVE_DECISIONS[decision]))
-        db.commit()
-        rv_publish(db, v)
+        try:                                    # #1923：发布失败整体回滚，不残留 approve 记录和来源说明
+            db.flush()
+            rv_publish(db, v)                   # 发布内部一并提交（检查已先过，这里不会再因拦截提交半截改动）
+        except Exception:
+            db.rollback()
+            raise
     else:
         db.add(KbReview(version_id=v.id, reviewer=actor, review_role="sample", decision="approve",
                         comment="例外清单放行"))
@@ -455,7 +512,7 @@ def pending_dirs(db: Session) -> list[Path]:
 
 
 def enqueue_due(db: Session) -> int | None:
-    """worker 每日调用：配了 KB_INGEST_DIR、KB_INGEST_USER 且有新批次时排一个任务；已有没做完的不重复排。"""
+    """worker 周期扫描调用（#1928）：配了 KB_INGEST_DIR、KB_INGEST_USER 且有新批次时排一个任务；已有没做完的不重复排。"""
     s = get_settings()
     if not s.kb_ingest_dir or not s.kb_ingest_user or not pending_dirs(db):
         return None

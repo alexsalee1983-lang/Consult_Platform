@@ -173,7 +173,7 @@ export function Opportunities({ code }) {
             <div className="row mt8">
               <input className="inp" aria-label="机会名" placeholder="机会名，如 整改实施" maxLength={100} value={name}
                 onChange={(e) => setName(e.target.value)} />
-              <input className="inp" aria-label="规模" placeholder="规模，如 约 60 人日" maxLength={50} value={scale}
+              <input className="inp" aria-label="规模" placeholder="规模，如 约 3 个月" maxLength={50} value={scale}
                 onChange={(e) => setScale(e.target.value)} />
               <button className="u-btn sm" disabled={busy || !name.trim()} onClick={add}>登记机会</button>
             </div>

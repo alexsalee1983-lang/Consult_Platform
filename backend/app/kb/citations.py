@@ -5,6 +5,10 @@
   - 《文件名》第 X 条 / 第 X 条之一（文件名后可带“（2016）”这类年份括注）；
   - 标准号 + 条款号：GB/T 22239-2019 8.1.4.1、JR/T 0071 第 6.2 条（标准号可不带年份）；
   - 条目自己写了 ref_document（L4 解读、映射）时，没写文件名的“第 X 条”、标题里没写标准号的条款号，算引用它自己的依据。
+- 否认句不算引用（六期 B89 #2120）：Agent 正确回答“第九十条不存在”“原文没有该条”“查不到第九十九条”时，
+  这些条款号不是引用，不核对；同一文件（按文件名+条号，别的文件同号照核）同一条号只要有一处在否认语境里，整段都不核（复述题面的那处也不算编造）。
+  否认语境只认紧挨条款号的说法（前面“没有/不存在/查不到…”，后面紧跟（只容“：”“，”“均”“已”“在…中”等虚词）“不存在/未检索到/待核实…”，
+  或同句里“没有该条/无此条”），肯定语气的引用照样核。
 - 怎么核（check）：在已发布、未下线的 SRC 条目里按文件名（去书名号、空格和“中华人民共和国”前缀）或标准号（不带年份时
   优先取现行的那一版）找到文件，再按 B7 的 key 规则（src-<文件名哈希>-<条号>）找条款。找到的带回原文摘录和现行状态，
   供审核页并排显示；条款目录只有条款标题，摘录为空、注明“请查阅原件”。
@@ -33,6 +37,10 @@ _BARE_ART = re.compile(_ART)
 _HEAD = re.compile(r"^#{1,6}\s+(.+)$", re.M)
 _HEAD_STD = re.compile(rf"(?<![\d./-]){_STD_CLAUSE}(?![\d.])")
 EXCERPT = 300
+_DENY_PRE = re.compile(r"(?:不存在|没有|并无|查无|查不到|未检索到|未见|找不到|无)\s*(?:所谓的?|该|此|这一?)?\s*$")
+_DENY_FILL = r"\s*(?:[：:，,]\s*)?(?:均|已|也|并|确实?|实际上?|在[^，,。！？!?；;\n]{0,10}中)?\s*"
+_DENY_POST = re.compile(rf"^{_DENY_FILL}(?:不存在|查不到|查无|未检索到|检索不到|找不到|无法核实|待核实|未规定|无此条(?![件例理]))"
+                        r"|^[^。！？!?；;\n]{0,25}?(?:没有|无|不含|未包含)(?:该|此|这一?)条(?![件例理])")
 
 
 @dataclass
@@ -91,12 +99,38 @@ def find(body: str, own_document: str = "", own_code: str = "") -> list[tuple[st
                     pos = h.start(1) + m.start()
                     if not any(a <= pos < b for a, b in spans):
                         found.append((pos, own, m.group(1), re.sub(r"[^a-z0-9]+", "-", m.group(1).lower())))
+    denied = _denied(body, own)
     out: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str]] = set()
     for _, doc, clause, part in sorted(found):
-        if (doc, part) not in seen:
+        if (_key_doc(doc), part) not in denied and (doc, part) not in seen:
             seen.add((doc, part))
             out.append((doc, clause, part))
+    return out
+
+
+def _key_doc(doc: str) -> str:
+    return _norm_code(doc) if _is_code(doc) else _norm_doc(doc)
+
+
+def _denied(body: str, own: str) -> set[tuple[str, str]]:
+    """处在否认语境里的 (文件, 条号)：条号前紧挨“没有/不存在/查不到”，或紧跟“不存在/未检索到/待核实”，或同句“没有该条”。
+
+    没写文件名的“第 X 条”算前文最近一个《文件》的（都没有时算条目自己的依据），免得否认 A 法第九条牵连 B 法第九条。
+    """
+    books = [(m.start(), m.group(1).strip()) for m in _BOOK.finditer(body)]
+    marks: list[tuple[int, int, str, str]] = []
+    for m in _BARE_ART.finditer(body):
+        doc = next((d for p, d in reversed(books) if p <= m.start()), own)
+        marks.append((m.start(), m.end(), doc, _law_part(m.group(1), m.group(2))))
+    for m in _STD.finditer(body):
+        marks.append((m.start(), m.end(), m.group(1), re.sub(r"[^a-z0-9]+", "-", m.group(2).lower())))
+    for m in _BOOK.finditer(body):      # 《文件》第 X 条：前文从书名号算起
+        marks.append((m.start(), m.end(), m.group(1).strip(), _law_part(m.group(2), m.group(3))))
+    out: set[tuple[str, str]] = set()
+    for a, b, doc, part in marks:
+        if doc and (_DENY_PRE.search(body[max(0, a - 12):a]) or _DENY_POST.search(body[b:b + 40])):
+            out.add((_key_doc(doc), part))
     return out
 
 

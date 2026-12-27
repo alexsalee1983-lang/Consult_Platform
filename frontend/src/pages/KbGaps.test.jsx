@@ -132,7 +132,7 @@ test("知识专家默认“与我相关”，可切全部", async () => {
   const c = await render(<KbGaps />);
   expect(board).toHaveBeenLastCalledWith({ mine: 1 });
   expect(c.textContent).toContain("与我相关、卡在人身上的 2 个");
-  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "全部").click());
+  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部 ")).click());
   expect(board).toHaveBeenLastCalledWith({});
 });
 
@@ -303,7 +303,7 @@ test("A200：业务负责人看不到批量勾选列", async () => {
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
   const c = await render(<KbGaps />);
   expect(c.querySelector('[aria-label="全选可批量处理的"]')).toBeNull();
-  expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("格子");
+  expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("编号");
 });
 
 // ---- issue 1788：总成附录 F.10 示范三（AC-gap-*）；AC-gap-01 的卡片渲染在 kbPending.test.jsx ----
@@ -332,4 +332,19 @@ test("AC-gap-06：顾问访问缺口与补齐 → 无权限页，带回首页链
   const box = c.querySelector('[aria-label="无权限"]');
   expect(box).toBeTruthy();
   expect([...box.querySelectorAll("a")].some((a) => a.textContent === "回首页")).toBe(true);
+});
+
+test("2224 号：无参数按业务负责人定的默认组合筛，下拉标“默认”，可明确选全部（地址写空值）", async () => {
+  const board = vi.fn(() => Promise.resolve({ ...BOARD, default: { product: "SOC", industry: "银行", region: "" } }));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<><KbGaps /><Where /></>);
+  expect(board).toHaveBeenCalledWith({});
+  const sel = c.querySelector('select[aria-label="产品"]');
+  expect(sel.options[0].textContent).toBe("默认 · SOC");
+  expect([...sel.options].map((o) => o.textContent)).toContain("全部");
+  expect(c.querySelector('select[aria-label="地区"]').options[0].textContent).toBe("全部");   // 地域没设：仍是全部
+  await act(async () => { sel.value = "*"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(c.querySelector('[aria-label="当前地址"]').textContent).toBe("/kb/gaps?product=");
+  expect(board).toHaveBeenLastCalledWith({ product: "" });
+  expect(c.querySelector('select[aria-label="产品"]').value).toBe("*");
 });

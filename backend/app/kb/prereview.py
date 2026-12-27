@@ -61,9 +61,13 @@ def is_law(ref_document: str) -> bool:
 
 
 def ref_code_ok(v: KbVersion) -> bool:
-    """有文号或标准号；法律文号可空，但须有版本标识（通过日期 + 最新修正日期，写在 ref_version）。"""
+    """有文号或标准号；法律文号可空，但须有版本标识（通过日期 + 最新修正日期，写在 ref_version）；无文号公开资料标参考（B87）。"""
     if (v.ref_code or "").strip():
         return True
+    if v.ref_status == "reference":          # 六期 B87：无文号公开资料（补全时已按 sources.codeless_ok 复核），标参考
+        from .sources import codeless_kind
+
+        return bool(codeless_kind(v.ref_document))
     return is_law(v.ref_document) and bool((v.ref_version or "").strip())
 
 

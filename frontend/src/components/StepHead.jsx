@@ -20,6 +20,7 @@ export default function StepHead({ code, seg }) {
   const [tick, setTick] = useState(0);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);   // issue 1952：项目 404 时页头整块不显示，只留页面的统一 404 出口
   const { bad, load } = useFails();
   const isStep = raci(seg, []) !== null;
   useEffect(() => {
@@ -31,13 +32,14 @@ export default function StepHead({ code, seg }) {
     if (!isStep) return undefined;
     let live = true;
     const put = (k) => (v) => live && setD((o) => ({ ...o, [k]: v }));
-    load("p", () => api.project(code), put("p"));
+    load("p", () => api.project(code).catch((e) => { if (e?.status === 404 && live) setGone(true); throw e; }), put("p"));
     load("ns", () => api.nodeStates(code), put("ns"));
     load("ms", () => api.members(code), put("ms"));
     return () => { live = false; };
   }, [code, isStep, tick, load]);
+  useEffect(() => { setGone(false); }, [code]);   // issue 1957：切项目时重置 404 状态
   const retry = useCallback(() => setTick((t) => t + 1), []);
-  if (!isStep) return null;
+  if (!isStep || gone) return null;
   const failed = bad.p || bad.ns || bad.ms;
   const { p, ns, ms } = d;
   const r = raci(seg, ms);
@@ -47,7 +49,7 @@ export default function StepHead({ code, seg }) {
   const signed = st === "done" ? reopenable(seg, p) : [];
   const reopen = async () => {
     const why = await askConfirm({
-      title: `重新打开 · ${stepName(seg, p.depth)}`,
+      title: `重新打开「${stepName(seg, p.depth)}」？`,
       risk: "基于已签定稿新建 v+1 草稿，原定稿保留只读；下游已引用的交付件会收到“上游已变”提示，涉及范围的改动在重新定稿时登记变更。",
       reason: "重新打开的原因（必填）", okText: "重新打开",
     });

@@ -106,7 +106,7 @@ def test_open_deletion_links_to_projects_deletions_tab(monkeypatch):
                             lambda db, pid: SimpleNamespace(status="pending", due_by="2026-12-31"))
         out = _invoke(username, "help.why_blocked", code)
         item = next(x for x in out["other"] if x["reasons"][0]["kind"] == "deletion_open")
-        assert item["link"] == "/projects?tab=deletions"
+        assert item["link"] == "/deletions"
         refusal = next(x for x in out["other"] if x["reasons"][0]["kind"] == "data_refusal")
         assert refusal["link"] == f"/project/{code}/n2-run?tab=collect"
     finally:

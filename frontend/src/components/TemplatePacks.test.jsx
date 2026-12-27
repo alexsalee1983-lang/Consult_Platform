@@ -2,6 +2,7 @@
 // 模板页与交付件页都能打开报告、问卷、访谈提纲三类预览。接口打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
@@ -16,7 +17,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 async function render(node) {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(node); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter>{node}</MemoryRouter>); });
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
@@ -43,15 +44,21 @@ function stubAll() {
 
 test("公司模板 › 产品模板包：SOC/IRE v1 已生效、待专家复核，版本记录含首版与来源", async () => {
   stubAll();
-  const c = await render(<CompanyTemplates />);
-  await click(btn(c, "产品模板包"));
-  const t = c.textContent;
+  let c = await render(<CompanyTemplates />);   // 公司模板页签只出模板包列表（60-v10 p59-templates）
+  let t = c.textContent;
   expect(t).toContain("SOC 运营体系设计 · 模板包");
   expect(t).toContain("IRE 事件后评估与整改 · 模板包");
   expect(t).toContain("已生效 v1");
   expect(t).toContain("待专家复核");
+  expect([...c.querySelectorAll("section[aria-label='产品模板包'] th")].map((x) => x.textContent))
+    .toEqual(["产品", "文件", "签 · 审 · 看", "示例项目", "版本", ""]);
+  expect(t).not.toContain("统筹首稿 · 通用模型补");
+  act(() => root.unmount()); el.remove();
+  c = await render(<TemplatePacks part="versions" />);   // 版本记录在 版本与审批 页签（60-v10 rules-ver）
+  t = c.textContent;
   expect(t).toContain("v1 首版");
   expect(t).toContain("统筹首稿 · 通用模型补");
+  expect(btn(c, "预览")).toBeTruthy();
 });
 
 test("模板页可打开报告、问卷、访谈提纲三类预览", async () => {

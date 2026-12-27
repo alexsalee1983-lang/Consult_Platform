@@ -123,8 +123,8 @@ test("改字段前看影响：有影响先列出，点“确认保存”才保�
   await click(btn(dlg, "确认保存"));
   await flush();
   expect(stub.saveFact).toHaveBeenCalledWith("BANK-A", "drivers.reasons", { value: "监管检查" }, 2);
-  await click(btn(c, "信息源地图"));
-  expect(c.querySelector('[aria-label="信息源地图"]')).not.toBeNull();
+  await click(btn(c, "数据源头表"));
+  expect(c.querySelector('[aria-label="数据源头表"]')).not.toBeNull();
   expect(c.querySelector('[data-key="drivers.reasons"]')).toBeNull();
 });
 

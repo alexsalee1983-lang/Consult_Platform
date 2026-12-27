@@ -17,7 +17,7 @@ vi.mock("../auth.jsx", async (orig) => ({
 
 const { default: Users } = await import("./Users.jsx");
 const { default: Projects } = await import("./Projects.jsx");
-const { default: Portfolio } = await import("./Portfolio.jsx");
+const { EarlyStarts } = await import("../components/ApproveCards.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -114,10 +114,10 @@ test("我的项目：接口失败时显示加载失败", async () => {
   expect(c.textContent).toContain("加载失败：服务暂不可用");
 });
 
-test("项目总览：先行启动清单加载失败时提示，不当成没有", async () => {
+test("先行启动卡（我的任务抽屉）：清单加载失败时提示，不当成没有", async () => {
   me.roles = ["project_lead"];
   stub.portfolio = async () => [];
   stub.earlyStarts = async () => { throw new Error("超时"); };
-  const c = await render(<Portfolio />);
+  const c = await render(<EarlyStarts only="BANK-A" />);
   expect(c.textContent).toContain("先行启动清单加载失败：超时");
 });

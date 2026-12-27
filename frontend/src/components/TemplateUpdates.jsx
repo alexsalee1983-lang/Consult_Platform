@@ -49,19 +49,34 @@ export default function TemplateUpdates({ code }) {
   }
 
   const items = st?.items || [];
-  if (!items.length && !done.length) return null;
   const cur = items.find((x) => x.code === open);
+  const kind = st?.client_template ? "客户模板" : "公司模板";
+  // issue 2033（60-v10 交付管理 › 交付件 › 模板版本）：常驻一块表——交付件 | 所用模板 | 版本 | 操作；没有新版时一行说明
   return (
-    <section className="pnl pad" aria-label="模板新版">
-      <div className="sb"><h3 className="h2">公司模板有新版</h3><span className="sub">项目只记所用版本号；已外发、已签的不动</span></div>
-      {items.map((x) => (
-        <div key={x.code} className="row" data-code={x.code}>
-          <b>{x.code} {x.title}</b>
-          <UpdateBadge label={x.label} onClick={() => setOpen(x.code)} />
-          <span className="sub">当前用 v{x.used}</span>
-          {x.locked && <span className="sub" role="note">{x.hint}</span>}
-        </div>
-      ))}
+    <section className="pnl pad" aria-label="模板版本">
+      <div className="sb"><h3 className="h2">模板版本</h3><span className="sub">项目只记所用版本号，不存副本；已外发、已签的不动</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl" aria-label="模板版本表">
+          <thead><tr><th>交付件</th><th>所用模板</th><th>版本</th><th /></tr></thead>
+          <tbody>
+            {items.map((x) => (
+              <tr key={x.code} data-code={x.code}>
+                <td>{x.title}</td><td className="sub">{kind}</td>
+                <td><span className="row g6"><span className="mono">v{x.used}</span><UpdateBadge label={x.label} onClick={() => setOpen(x.code)} /></span></td>
+                <td>{x.locked ? <span className="sub" role="note">{x.hint}</span>
+                  : st.can_rebase ? <button type="button" className="u-btn sm" disabled={busy} onClick={() => setOpen(x.code)}>按新版重套</button>
+                    : <span className="sub">项目经理可重套</span>}</td>
+              </tr>
+            ))}
+            {!items.length && (
+              <tr><td className="sub">本项目交付件</td><td className="sub">{st ? kind : "…"}</td>
+                <td className="mono">{st?.latest ? `v${st.latest}` : "—"}</td>
+                <td className="sub">{st ? (st.client_template ? "客户模板不受公司模板升版影响" : "所用模板都是生效版") : "正在读取…"}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="sub mt6">公司模板升版不会自动替换；客户模板不受影响。</div>
       {done.map((x) => (
         <div key={`done-${x.code}`} className="row" role="status">
           <span className="u-chip c-a"><span className="dot a" aria-hidden="true" /> 需更新</span>

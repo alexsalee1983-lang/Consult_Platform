@@ -1,6 +1,6 @@
 """三期 B17②“我的任务”接口（规则见 app/project/my_tasks.py）。业务角色可用。
 
-GET  /api/my-tasks          （?brief=true 只给条目与计数，#1403）各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
+GET  /api/my-tasks          （rechecking：走查 C5 本人认可后等单格重算的；?brief=true 只给条目与计数，#1403）各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目、主计划会议节点预计日落在本周），点项进对应会议节点
 GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露；只给业务角色）
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
+from ..kb import cell_recheck
 from ..core.permissions import (BUSINESS_ROLES, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, SYS_ADMIN, require_any,
                                 require_business)
 from ..models import User
@@ -100,6 +101,11 @@ class WeekOut(BaseModel):
     planned_minutes: int
 
 
+class RecheckOut(BaseModel):
+    job: int
+    doc_id: str
+
+
 class MyTasksOut(BaseModel):
     quota: int
     folded: int
@@ -116,6 +122,9 @@ class MyTasksOut(BaseModel):
     queued: int = 0            # A84：超出每人知识卡上限、排队由平台按序派发的条数（只给计数）
     week: WeekOut | None = None  # 六期 A97：知识专家本周工时（上限、已排），我的任务右栏；其他角色为空
     total: int = 0             # 六期 A195：排好序的卡片总数（分页时 tasks 只是其中一页）
+    counts: dict[str, int] = {}  # #1998：按全部卡片计（分页不影响）today / week / later / overdue / done_this_week（本周已完成，后端真数）/ total
+    refreshing: bool = False   # #1998：有来源过期、刷新已排队，本次先给的是上次算好的数据
+    rechecking: list[RecheckOut] = []  # 走查 C5：本人认可 / 通过后“已处理 · 等重算”（单格增量重算排队或进行中）
 
 
 class GroupRow(BaseModel):
@@ -154,7 +163,7 @@ class ReturnOut(BaseModel):
 def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=500),
              db: Session = Depends(get_db), user: User = Depends(current_user)) -> MyTasksOut:
     """brief=true（#1403 计数参数）：左栏角标、顾问抽屉、驾驶舱只要条目与计数，不带卡内预填字段、知识卡 5 项、超期明细。
-    offset / limit（六期 A195）：只给排好序的其中一页，计数照旧按全部；不给 limit 为全部。"""
+    offset / limit（六期 A195）：只给排好序的其中一页，计数照旧按全部（#1998 counts 含逾期与本周已完成）；不给 limit 为全部。"""
     s = mt.summary(db, user)
     page = s["tasks"][offset:None if limit is None else offset + limit]
     today = date.today()
@@ -174,7 +183,9 @@ def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: in
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
                       auto_done=s["auto_done"], layers={k: NamedCount(**v) for k, v in s["layers"].items()},
                       groups={k: NamedCount(**v) for k, v in s["groups"].items()}, domains=s["domains"],
-                      queued=s["queued"], week=s["week"], total=len(s["tasks"]))
+                      queued=s["queued"], week=s["week"], total=len(s["tasks"]),
+                      counts=s["counts"], refreshing=s["refreshing"],
+                      rechecking=[RecheckOut(**r) for r in cell_recheck.rechecking(db, user.username)])
 
 
 GROUP_LIMIT = 200                                      # #1403：全组表默认只给前 200 条

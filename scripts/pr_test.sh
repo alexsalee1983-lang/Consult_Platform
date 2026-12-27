@@ -77,6 +77,22 @@ env_fail() {  # 环境问题：写 summary 并退出
   exit 3
 }
 
+# >>> git_fetch_retry
+# git_fetch_retry <git fetch 参数…>：最多 PR_TEST_FETCH_RETRIES 次（默认 5），间隔 PR_TEST_FETCH_SLEEP 秒（默认 15）；
+# 每次失败把次数和退出码写到输出（调用方重定向进 git.log），WSL 网络抖动不再一次就判环境问题。
+git_fetch_retry() {
+  local n="${PR_TEST_FETCH_RETRIES:-5}" i=1 rc
+  while :; do
+    git fetch "$@" && return 0
+    rc=$?
+    echo "git fetch $* 第 $i/$n 次失败，退出码 $rc"
+    [ "$i" -ge "$n" ] && return "$rc"
+    i=$((i+1))
+    sleep "${PR_TEST_FETCH_SLEEP:-15}"
+  done
+}
+# <<< git_fetch_retry
+
 [ -e "$ENV_DIR/.git" ] || env_fail "环境目录 $ENV_DIR 不存在"
 cd "$ENV_DIR" || env_fail "进不了 $ENV_DIR"
 command -v gh >/dev/null || env_fail "缺 gh"
@@ -85,8 +101,7 @@ command -v docker >/dev/null || env_fail "缺 docker"
 # 1. 检出 PR 头提交
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then CLEAN="否"; env_fail "工作区有未提交改动"; fi
 HEAD_OID="$(gh pr view "$PR" --json headRefOid -q .headRefOid 2>"$LOGDIR/gh.log")" || env_fail "gh pr view 失败"
-git fetch origin >"$LOGDIR/git.log" 2>&1 || env_fail "git fetch 失败"
-git fetch origin "pull/$PR/head" >>"$LOGDIR/git.log" 2>&1 || env_fail "git fetch pull/$PR/head 失败"
+git_fetch_retry origin main "pull/$PR/head" >"$LOGDIR/git.log" 2>&1 || env_fail "git fetch 失败（重试用尽，见 git.log）"
 git checkout --detach "$HEAD_OID" >>"$LOGDIR/git.log" 2>&1 || env_fail "检出 $HEAD_OID 失败"
 HEAD_SHORT="$(git rev-parse --short HEAD)"
 if [ "$(git rev-parse HEAD)" = "$HEAD_OID" ]; then row "检出 PR 头提交" 通过 "$HEAD_SHORT"; else env_fail "HEAD 与 PR 头不一致"; fi

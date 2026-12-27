@@ -69,7 +69,7 @@ export default function NotifyCenter() {
       {open && (
         <div className="ntf-p" role="dialog" aria-label="通知中心">
           <div className="ntf-h">
-            <b>通知</b><span className="sub">{n > 0 ? `${n} 条未读` : "都已读"}{quiet ? " · 勿扰中" : ""}</span>
+            <b>通知</b><span className="sub">要你动手的才提醒 · {n > 0 ? `${n} 条未读` : "都已读"}{quiet ? " · 勿扰中" : ""}</span>
             <button type="button" className="u-btn sm ml-a" disabled={!n} onClick={readAll}>全部标为已读</button>
           </div>
           {error && <div className="err" role="alert">{error}</div>}

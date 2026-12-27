@@ -24,6 +24,7 @@ async function render(node) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; calls.length = 0; });
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith(t));
+const btnIn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const click = async (b) => { await act(async () => { b.click(); }); await tick(); };
 async function drop(c, files) {
   const input = c.querySelector('[aria-label="导入面板"] input[type="file"]');
@@ -54,12 +55,12 @@ test("材料编辑稿：逐处接受 / 拒绝后带同一份文件写回，只�
   expect(diff.textContent).toContain("值班 3 人");
   expect(diff.textContent).toContain("EX-0001");
   expect(diff.textContent).toContain("平台里也改过");
-  expect(btn(c, "写回已接受的").disabled).toBe(true);
+  expect(btn(c, "应用到").disabled).toBe(true);
   const row = (w) => c.querySelector(`[aria-label="变更 ${w}"]`);
   await click([...row("第 1 章 现状").querySelectorAll("button")].find((b) => b.textContent === "接受"));
   await click([...row("第 2 章 差距").querySelectorAll("button")].find((b) => b.textContent === "拒绝"));
   expect(diff.textContent).toContain("接受 1 · 拒绝 1");
-  await click(btn(c, "写回已接受的 1 处"));
+  await click(btnIn(c, "已接受 1 处"));
   expect(sent).toEqual(["BANK-A", "abc123", f, ["s1"], ["s2"]]);
   expect(changed).toHaveBeenCalled();
   expect(c.textContent).toContain("已写回：第 1 章 v3；已自动发起质量评审");
@@ -71,7 +72,7 @@ test("写回遇并发修改（409）给出原因；全部接受一键", async ()
   const c = await render(<ImportPanel code="BANK-A" />);
   await drop(c, [new File(["x"], "a.docx")]);
   await click(btn(c, "全部接受"));
-  await click(btn(c, "写回已接受的 2 处"));
+  await click(btnIn(c, "已接受 2 处"));
   expect(c.querySelector('[role="alert"]').textContent).toContain("导出后平台里已改过第 2 章");
 });
 
@@ -93,7 +94,7 @@ test("客户 Excel 按隐藏编号对上：显示类型与去哪写回，不出�
   await drop(c, [new File(["x"], "问卷.xlsx")]);
   expect(c.textContent).toContain("问卷回填");
   expect(c.textContent).toContain("旧版条目也照样对上");
-  expect(btn(c, "写回已接受的")).toBeUndefined();
+  expect(btn(c, "应用到")).toBeUndefined();
 });
 
 test("页头“导入”打开的是同一个导入面板", async () => {
@@ -132,7 +133,7 @@ test("issue 1687：项目全景导出件逐项列改动，只读与冲突带说�
   expect(diff.textContent).toContain("走变更登记册");
   const row = c.querySelector('[aria-label="变更 风险假设 › 假设"]');
   await click([...row.querySelectorAll("button")].find((b) => b.textContent === "接受"));
-  await click(btn(c, "写回已接受的 1 处"));
+  await click(btnIn(c, "已接受 1 处"));
   expect(sent[3]).toEqual(["risks.assumptions"]);
   expect(c.textContent).toContain("已写回：项目全景 1 项");
 });
@@ -152,7 +153,7 @@ test("AC-p59-onsite-06（issue 1789）：回收页签导入场次离线记录表
   expect(c.textContent).toContain("归属 场次 03 信息科技部");
   expect(c.querySelector('[aria-label="导入变更集"]').textContent).toContain("漏洞扫描报告 2026Q3.xlsx");
   await click(btn(c, "全部接受"));
-  await click(btn(c, "写回已接受的 2 处"));
+  await click(btnIn(c, "已接受 2 处"));
   expect(sent).toEqual(["BANK-A", "s0001", f, ["N-01", "C-11"], []]);
   expect(c.textContent).toContain("已写回：场次 03 速记 1 条、标记 1 处，场次待收尾");
 });
@@ -199,7 +200,7 @@ test("AC-p59-onsite-collect-11 书面追问表写回闭合追问", async () => {
   await drop(c, [f]);
   expect(c.textContent).toContain("书面追问回复");
   await click(btn(c, "全部接受"));
-  await click(btn(c, "写回已接受的"));
+  await click(btn(c, "应用到"));
   expect(sent.slice(0, 4)).toEqual(["BANK-A", "w1", f, ["Z-01", "Z-03"]]);   // 只读的后端不写回
   expect(c.textContent).toContain("已写回：书面追问已闭合 1 条");
 });

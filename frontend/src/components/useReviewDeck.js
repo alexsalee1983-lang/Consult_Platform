@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
-const tabTo = (code, tab) => `/project/${encodeURIComponent(code)}/n4-slides?tab=${tab}`;
+const tabTo = (code, tab) => `/project/${encodeURIComponent(code)}/n4-plan?part=slides&tab=${tab}`;
 
 // 数据与当前页：SlidesPage 调用，把目录、批注、来源交给外壳，把本体交给中间栏
 export function useReviewDeck(code, on = true) {

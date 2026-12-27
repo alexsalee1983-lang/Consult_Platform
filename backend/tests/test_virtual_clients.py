@@ -17,7 +17,7 @@ def test_material_passes_guard(path: Path):
     assert quality.qualification_hits(text) == 0
 
 
-@pytest.mark.parametrize("product", ["ire", "dsm", "iso", "nsg"])
+@pytest.mark.parametrize("product", ["ire", "dsm", "iso", "nsg", "soc"])
 def test_each_product_has_notes_and_documents(product: str):
     names = [p.name for p in (ROOT / product).iterdir()]
     assert any(n.startswith("notes-") for n in names) and any(n.startswith("doc-") for n in names)

@@ -39,6 +39,13 @@ class GuardResult:
         """命中类别名（不含原文），可进错误信息和审计。"""
         return "、".join(sorted({f.label for f in self.findings}))
 
+    def counts(self) -> dict[str, int]:
+        """#2143：命中类别名 → 命中次数（不含原文），可落进审核记录供判误报。"""
+        out: dict[str, int] = {}
+        for f in self.findings:
+            out[f.label] = out.get(f.label, 0) + 1
+        return dict(sorted(out.items()))
+
 
 def mask(text: str) -> str:
     """只保留首尾各 2 个字符，中间打码。"""

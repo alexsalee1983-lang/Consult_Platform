@@ -45,10 +45,10 @@ import json
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
-from typing import TypeVar
+from typing import Any, TypeVar
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import Select, delete, func, inspect, select, type_coerce
+from sqlalchemy import Select, and_, delete, func, inspect, or_, select, type_coerce
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.types import NullType
@@ -65,13 +65,15 @@ from ..services import jobs
 from . import task_store
 from .card_model import OWNER_OF
 from .loops import remind_text
-from ..core.db import aware
+from ..core.db import aware, utcnow
+from ..models.tasks import TaskItem
 from ..core.errors import ServiceError
 
 KINDS: dict[str, str] = {
     "confirmation": "确认卡",
     "deliverable_review": "待签署",
     "expert_review": "专家审阅",                         # 六期 #1133：深度交付签署前知识专家审阅（app/project/quality.py）
+    "deliv_sample": "交付件抽检",                        # 六期 #1308：标准深度签署后按比例抽给知识专家事后审阅（app/project/expert_sample.py）
     "kb_content": "知识内容审核",
     "kb_compliance": "知识合规审核",
     "recheck": "待复审",
@@ -79,6 +81,7 @@ KINDS: dict[str, str] = {
     "deletion": "资料删除确认",
     "sample": "抽检",
     "practice": "公司做法确认",
+    "kb_recheck": "认可后格子没变好",                   # 走查 C5：认可 / 通过后单格重算没变好，卡回到认可人待处理（app/kb/cell_recheck.py）
     "source_confirm": "来源确认",
     "benchmark": "基准数据认可",                       # #1151 D32：BMK 条目单列，专家认可
     "kb_overdue": "知识待办超时",                     # #1151 D31：知识审批卡 7 天未处理，升级给业务负责人
@@ -130,7 +133,7 @@ KINDS: dict[str, str] = {
     "material_chase": "资料催收",                       # issue 1681（E4）：约定日期为明天、今天刚到期的资料，给项目经理（app/project/materials.py reminders）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
-ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "kb_content": "去审核", "kb_compliance": "去审核",
+ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "deliv_sample": "去抽检", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可", "benchmark": "去认可", "kb_overdue": "去督办",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
@@ -138,17 +141,18 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
-          "kb_purchase": "去决定", "material_chase": "去催收"}
-MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
+          "kb_purchase": "去决定", "material_chase": "去催收", "kb_recheck": "去处理"}
+MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "deliv_sample": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "kb_pack": 5, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "model_down": 5, "model_expired": 2, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "template_layout": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
-           "kb_purchase": 3, "material_chase": 2}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "kb_purchase": 3, "material_chase": 2, "kb_recheck": 15}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
-             "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
+             "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署",
+             "deliv_sample": "标准深度交付件已签署并被抽中，请事后审阅；发现问题会登记质量事件", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可", "benchmark": "基准数据待认可",
              "kb_overdue": "知识审批卡超过 7 天没人处理",
@@ -171,7 +175,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "template_layout": "公司模板新版本改了版式，认可后才交业务负责人批",
              "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）",
              "kb_purchase": "付费标准，采集机拿不到原件",
-             "material_chase": "资料约定的提供日期快到或刚到，客户还没提供"}
+             "material_chase": "资料约定的提供日期快到或刚到，客户还没提供",
+             "kb_recheck": "认可后只重算了受影响检查点的格子，格子没变好"}
 UNAVAILABLE: set[str] = set()                         # #1151 D30：公司做法确认、来源确认已出卡
 CONTENT_KINDS = ("kb_content", "practice", "benchmark")   # 内容审核卡：公司做法、基准数据单列类别，同一入口（专家工作台）
 KB_REVIEW_KINDS = (*CONTENT_KINDS, "kb_compliance")
@@ -187,8 +192,9 @@ KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_
 # 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
 LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
-GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
-            "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
+GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sign", "expert_review": "sign", "deletion": "sign",
+            "early_start": "approve", "kb_tradeoff": "approve",   # issue 2071：总成 5.x 我的任务›审批与认可
+            "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve", "deliv_sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
             "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
@@ -197,11 +203,11 @@ GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sig
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "model_down": "exception", "model_expired": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
-            "material_chase": "material"}
+            "material_chase": "material", "kb_recheck": "exception"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_pack", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
-                   "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase"}
+                   "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase", "kb_recheck"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 # 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "benchmark": "认可", "extraction": "认可",
@@ -775,8 +781,13 @@ def published_queue(db: Session, state: str) -> list[KbVersion]:
     cond = {"sample": KbVersion.sample_state.in_(("pending", "failed")),
             "recheck": KbVersion.recheck_state.in_(("pending", "failed")),
             "single": KbVersion.single_review.is_(True)}[state]
-    ids = (select(KbVersion.id).join(KbItem, KbItem.current_version_id == KbVersion.id)
-           .where(KbItem.retired.is_(False), cond))
+    live = and_(KbItem.current_version_id == KbVersion.id, cond)
+    if state == "sample":                               # 六期 B88：候选不是现行版本，抽检超 3 天的另并入（每版本一张）
+        from ..kb import candidate
+
+        live = or_(live, candidate.sample_overdue())
+    ids = (select(KbVersion.id).join(KbItem, KbItem.id == KbVersion.item_id)
+           .where(KbItem.retired.is_(False), live))
     if state != "recheck":
         return _once(db, ("queue", state), lambda: version_rows(db, ids))  # type: ignore[return-value]
     from ..kb import auto_renew                         # #1586 总成 6.7：依据层到期异常归知识管理员例外清单
@@ -1064,7 +1075,7 @@ def _src_auth_signback(c: Ctx) -> list[Task]:
     for p, due in signback_reminders(db, managed, today):
         code = codes[p.id]
         tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
-                          link=f"/project/{code}/p0-contract",
+                          link=f"/project/{code}/p0-facts?view=contract",
                           title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
                           impact=1.0, situation="客户资料入口在授权书签回前关闭",
                           impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
@@ -1209,6 +1220,23 @@ def _src_expert_review(c: Ctx) -> list[Task]:
             code = codes[d.project_id]
             tasks.append(Task(kind="expert_review", ref_id=d.id, title=d.title, project_code=code,
                               link=f"/project/{code}/docs?d={d.code}", impact=2.0))
+    return tasks
+
+
+def _src_deliv_sample(c: Ctx) -> list[Task]:
+    """六期 #1308：本人是成员的项目里，已签署、被抽中待审、本人可审（非起草 / 修改人）的交付件。"""
+    db, user, roles, codes = c.db, c.user, c.roles, c.codes
+    from ..models import SignOff
+    from . import expert_sample
+
+    ids = set(db.scalars(select(SignOff.deliverable_id).where(SignOff.action == expert_sample.PICK,
+                                                              SignOff.project_id.in_(codes))))
+    tasks: list[Task] = []
+    for d in db.scalars(select(Deliverable).where(Deliverable.id.in_(ids)).order_by(Deliverable.id)) if ids else ():
+        if expert_sample.refusal(db, d, user, roles) is None:
+            code = codes[d.project_id]
+            tasks.append(Task(kind="deliv_sample", ref_id=d.id, title=d.title, project_code=code,
+                              link=f"/project/{code}/docs?d={d.code}", impact=1.0))
     return tasks
 
 
@@ -1543,7 +1571,7 @@ def _src_kb_admin(c: Ctx) -> list[Task]:
                           link="/kb/card/version", impact=1.0 + min(len(exc), 20) * 0.05,
                           situation="、".join(f"{k} {n}" for k, n in by.most_common())))
     for a in _once(db, "kb_alarm", lambda: list(db.scalars(select(KbAlarm).where(KbAlarm.status == "open")))):
-        tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
+        tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=_alarm_title(a),
                           link=f"/kb/sources?alarm={a.id}", impact=1.0, created_ts=_ts(a.created_at)))
     from ..kb import gap_pool                      # #1907 AC-kact-06：整包拒收的下发包，卡点进来直达下发包那一行
 
@@ -1551,6 +1579,16 @@ def _src_kb_admin(c: Ctx) -> list[Task]:
         tasks.append(Task(kind="kb_pack", ref_id=p.id, title=f"下发包 {p.code} 整包拒收 · {p.problems} 处问题",
                           link=f"/kb/sources?pack={p.code}", impact=1.0, created_ts=_ts(p.returned_at or p.created_at)))
     return tasks
+
+
+def _alarm_title(a: Any) -> str:
+    """issue 1976：自动发布暂停 / 已恢复卡与入库报警共用 kb_alarms，标题按类别写。"""
+    c = a.counts or {}
+    if a.kind.startswith("pause_"):
+        return f"自动发布暂停（{c.get('label', '')}）：最近 {c.get('checked', 0)} 次抽检不通过 {c.get('failed', 0)} 次"
+    if a.kind.startswith("resume_"):
+        return f"自动发布已恢复（{c.get('label', '')}）：抽检回到阈值内"
+    return f"入库报警 #{a.id}（{a.count} 批）"
 
 
 def _src_gateway_queue(c: Ctx) -> list[Task]:
@@ -1586,7 +1624,7 @@ def _src_lead_cards(c: Ctx) -> list[Task]:
     for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.status == "pending")
                         .options(selectinload(ProjectDeletion.project))):
         tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除终确认：{d.project.code}", project_code=d.project.code,
-                          link=f"/projects?tab=deletions&id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),
+                          link=f"/deletions?id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),
                           blocked="你是发起人，需另一位业务负责人确认" if d.requested_by == me else ""))
     from ..services import rule_set                # 六期 C2：负责人审批卡（规则与阈值、运行层敏感项）
 
@@ -1607,7 +1645,7 @@ def _src_early_start(c: Ctx) -> list[Task]:
             continue                                # 已确认、只是合同超期的，在组合看板提示，不再出确认卡
         tasks.append(Task(kind="early_start", ref_id=x["id"], project_code=x["code"],
                           title=f"{x['code']} 合同未签先行启动，第 {x['days']} 天待确认",
-                          link=f"/projects?tab=overview&focus=early:{x['code']}", impact=1.0 + bool(x["overdue"]),
+                          link=f"/my-tasks?focus=early_start:{x['id']}", impact=1.0 + bool(x["overdue"]),
                           urgent=True, late=bool(x["overdue"]), situation="合同未签，已投入人力",
                           impact_text="确认前项目不收客户资料；不签约则已投工时无法收回（商务风险）"))
     return tasks
@@ -1621,7 +1659,7 @@ def _src_kb_tradeoff(c: Ctx) -> list[Task]:
     for x in depth.pending(db, user):
         tasks.append(Task(kind="kb_tradeoff", ref_id=x["id"], project_code=x["code"],
                           title=f"{x['code']} {x['blocked']} 章知识不能写，是否等补齐",
-                          link=f"/projects?tab=overview&focus=kb:{x['code']}", impact=1.0 + bool(x["late"]),
+                          link=f"/my-tasks?focus=kb_tradeoff:{x['id']}", impact=1.0 + bool(x["late"]),
                           late=bool(x["late"]), created_ts=_ts(datetime.fromisoformat(x["since"]) if x["since"] else None),
                           situation="预计补齐" + (f"日期 {x['expected_by']}" if x["expected_by"] else "日期未排")
                                     + (f"；项目经理补充 {len(x['notes'])} 条意见" if x["notes"] else ""),
@@ -1642,6 +1680,7 @@ SOURCES: tuple[Source, ...] = (
            lambda c: bool(c.codes)),
     Source("retro_team", _src_retro_team, {"retro_team"}, lambda c: bool(c.codes)),
     Source("expert_review", _src_expert_review, {"expert_review"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
+    Source("deliv_sample", _src_deliv_sample, {"deliv_sample"}, lambda c: bool(c.codes and KNOWLEDGE_EXPERT in c.roles)),
     Source("kb_review", _src_kb_review, {*CONTENT_KINDS, "kb_compliance"}, lambda c: bool(c.roles & rv.KNOWLEDGE_ROLES)),
     Source("kb_published", _src_kb_published, {"sample", "recheck"}, lambda c: bool(KNOWLEDGE_EXPERT in c.roles)),
     Source("poison", _src_poison, {"poison"}, None),
@@ -1664,6 +1703,8 @@ SOURCES: tuple[Source, ...] = (
     Source("gateway_queue", _src_gateway_queue, {"gateway_queue"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_down", lambda c: _model_down(c.db), {"model_down"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_expired", lambda c: _model_expired(c.db, c.me), {"model_expired"}, None),
+    # 走查 C5：读后台任务结果现算（jobs 不记表版本号，不进待办表）
+    Source("kb_recheck", lambda c: _kb_recheck(c.db, c.me), {"kb_recheck"}, None, live=True),
     Source("backup_overdue", _src_backup_overdue, {"backup_overdue"}, lambda c: bool(SYS_ADMIN in c.roles)),
     Source("kb_overdue", _src_kb_overdue, {"kb_overdue"}, lambda c: bool(PROJECT_LEAD in c.roles)),
     Source("audit_chain", _src_audit_chain, {"audit_chain"}, lambda c: bool(PROJECT_LEAD in c.roles)),
@@ -1710,6 +1751,29 @@ def _model_expired(db: Session, me: str) -> list[Task]:
                  situation="模型持续不可用，这项 Agent 工作已停止排队",
                  supplement="重新提交：按原内容再排队 24 小时；改为手写：自己完成，这张卡消失")
             for j in _once(db, "model_expired", lambda: _expired_by_user(db)).get(me[:64], [])]
+
+
+def _kb_recheck(db: Session, me: str) -> list[Task]:
+    """走查 C5（总成第四节“完成”）：知识卡等格子重算变好才关——本人认可 / 通过后单格重算没变好的，卡回到待处理并写明原因。"""
+    from ..kb import cell_recheck, gap_plan
+    from ..kb.link_pool import LOW_LINK
+
+    out = []
+    for j, p in _once(db, "kb_recheck", lambda: cell_recheck.returned_by_user(db)).get(me[:64], []):
+        reason = str(p.get("reason") or "none")
+        act, text = gap_plan.NEXT.get(reason, gap_plan.NEXT["none"])
+        link = LOW_LINK if reason == "notfound" else f"/kb/card/version?version={int(p.get('version') or 0)}"
+        out.append(Task(kind="kb_recheck", ref_id=j.id, title=f"{p.get('doc') or '条目'} 认可后格子没变好", link=link,
+                        impact=1.0, created_ts=_ts(j.finished_at), act=act,
+                        situation=f"认可后只重算了受影响检查点的格子，仍{rc_reason(reason)}：{text}",
+                        supplement="之后再认可或补料让格子变好，这张卡自动收"))
+    return out
+
+
+def rc_reason(code: str) -> str:
+    from ..kb.reconcile import REASONS
+
+    return REASONS.get(code, REASONS["none"])
 
 
 def _expired_by_user(db: Session) -> dict[str, list[Job]]:
@@ -1893,26 +1957,63 @@ def proxied(db: Session, user: User, have: set[tuple[str, int]]) -> list[Task]:
 
 
 def summary(db: Session, user: User) -> dict:
+    """排序结果按人缓存（#1998）：键 = 本人待办表各行的计算时刻 + 计算时读到的各表版本号 + 北京日期与设置指纹 + 现算来源；
+    任一变了或超过 tasks_summary_cache_seconds 即重排。返回的 tasks 是新列表，卡片对象只读。"""
+    st = get_settings()
+    have = task_store.rows(db, user.id)
+    current, stamp = task_store.versions(db), task_store.stamp()
+    live = _live(db, user)
+    own = (stamp, _rows_key(have), json.dumps([_dump(t) for t in live], ensure_ascii=False, sort_keys=True, default=str))
+    hit = _SUMMARY.get(user.id) if st.tasks_summary_cache_seconds > 0 else None
+    now = _utcnow()
+    if (hit is not None and hit[0] == own and (now - hit[2]).total_seconds() < st.tasks_summary_cache_seconds
+            and all(current.get(t, 0) == v for t, v in hit[1].items())):
+        return {**hit[3], "tasks": list(hit[3]["tasks"])}
+    with task_store.capture() as seen:
+        out = _summary(db, user, have, current, stamp, live)
+    if st.tasks_summary_cache_seconds > 0:
+        have2 = task_store.rows(db, user.id)               # 当场补算过的来源计算时刻变了：按补算后的行记键
+        own = (stamp, _rows_key(have2), own[2])
+        if len(_SUMMARY) >= DECODED_MAX:
+            _SUMMARY.clear()
+        _SUMMARY[user.id] = (own, {t: current.get(t, 0) for t in task_store._deps(seen)}, now, out)
+    return {**out, "tasks": list(out["tasks"])}
+
+
+_SUMMARY: dict[int, tuple] = {}
+
+
+def _rows_key(have: dict) -> tuple:
+    """待办表各行的计算时刻（刚写入的带时区、从库里读回的可能不带：统一去掉时区再比）。"""
+    return tuple(sorted((n, r.computed_at.replace(tzinfo=None).isoformat()) for n, r in have.items()))
+
+
+def _summary(db: Session, user: User, have: dict, current: dict[str, int], stamp: str, live: list[Task]) -> dict:
     w = weights()
     st = get_settings()
     expert = KNOWLEDGE_EXPERT in roles_of(db, user.id)
     week_cap = st.tasks_expert_week_minutes if expert else None
     with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
-        own = stored(db, user)                         # 六期 A195：只查待办表，过期的来源当场只重算本类
+        own, refreshing = _stored(db, user, have, current, stamp, live)   # 六期 A195：只查待办表；#1998 过期的排刷新、先给旧数据
         items = split_long(own + proxied(db, user, {(t.kind, t.ref_id) for t in own}))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = _tally(ranked)                            # #1275：一律按卡数；#1652 一遍数齐各维度
     from .panorama import auto_done
 
-    live = _memberships(db, user)
+    live_m = _memberships(db, user)
+    today = date.today()                               # 与接口里卡片的 overdue 同一口径
     return {"pending": len(counts["all"]), "minutes": sum(t.minutes for t in ranked),
-            "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
+            "auto_done": auto_done(db, {m.project_id for m in live_m}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": len(counts["kind", k])} for k, n in KINDS.items()},
             "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
             "layers": {k: {"name": n, "count": len(counts["layer", k])} for k, n in LAYERS.items()},
             "groups": {k: {"name": n, "count": len(counts["group", k])} for k, n in GROUPS.items()},
             "domains": {d: len(counts["domain", d]) for d in ("project", "knowledge")},
+            "counts": {"today": len(counts["layer", "today"]), "week": len(counts["layer", "week"]),
+                       "later": len(counts["layer", "wait"]), "overdue": sum(1 for t in ranked if t.overdue_on(today)),
+                       "done_this_week": done_this_week(db, user.id), "total": len(ranked)},
+            "refreshing": refreshing,
             "week": None if week_cap is None else {
                 "cap_minutes": week_cap, "planned_minutes": sum(t.minutes for t in ranked if t.know_type)}}
 
@@ -1998,18 +2099,60 @@ def _decode(payload: str) -> list[dict]:
     return got
 
 
+DONE = "_done_week"                                    # #1998：待办表里每人一行，记本周（北京）从清单里办掉的条目（不是来源）
+
+
+def _week() -> str:
+    y, w, _ = beijing(_utcnow()).isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def _done_track(db: Session, user_id: int, have: dict, gone: set[str], back: set[str]) -> None:
+    """本周已完成（#1998 取后端真数）：重算时上次在清单里、这次不在了的条目记为办掉；又回到清单的去掉。跨周清零。"""
+    row = have.get(DONE)
+    got = json.loads(row.payload) if row is not None else {}
+    keys = set(got.get("keys") or ()) if isinstance(got, dict) and got.get("week") == _week() else set()
+    new = (keys | gone) - back
+    if new == keys and row is not None and got.get("week") == _week():
+        return
+    if row is None:
+        row = have[DONE] = TaskItem(user_id=user_id, source=DONE)
+        db.add(row)
+    row.payload = json.dumps({"week": _week(), "keys": sorted(new)[:5000]}, ensure_ascii=False)
+    row.computed_at = utcnow()
+
+
+def done_this_week(db: Session, user_id: int) -> int:
+    payload = db.scalar(select(TaskItem.payload).where(TaskItem.user_id == user_id, TaskItem.source == DONE))
+    got = json.loads(payload) if payload else {}
+    return len(got.get("keys") or ()) if isinstance(got, dict) and got.get("week") == _week() else 0
+
+
+def _keys(items: list[dict]) -> set[str]:
+    return {f"{d.get('kind')}:{r}" for d in items if not d.get("blocked") for r in (d.get("refs") or (d.get("ref_id"),))}
+
+
 def _recompute(db: Session, user: User, names: set[str], have: dict, current: dict[str, int], st: str) -> dict[str, list[Task]]:
     """只重算 names 这几类来源并写回待办表；依赖 = 上下文（本人角色、在办项目）读到的表 + 本来源读到的表。"""
     with task_store.capture() as base:
         c = _ctx(db, user, True)
     out: dict[str, list[Task]] = {}
+    gone: set[str] = set()
+    back: set[str] = set()
     for s in STORED:
         if s.name not in names:
             continue
         with task_store.capture() as seen:
             got = s.fn(c) if s.guard is None or s.guard(c) else []
         out[s.name] = got
-        task_store.save(db, user.id, have, s.name, [_dump(t) for t in got], task_store._deps(seen | base), current, st)
+        dumped = [_dump(t) for t in got]
+        if s.name in have:
+            new = _keys(dumped)
+            gone |= _keys(_decode(have[s.name].payload)) - new
+            back |= new
+        task_store.save(db, user.id, have, s.name, dumped, task_store._deps(seen | base), current, st)
+    if gone or DONE in have:
+        _done_track(db, user.id, have, gone, back)
     try:
         db.commit()
     except IntegrityError:                              # 同一人两个请求同时补算：以先写入的为准，本次结果照用
@@ -2033,20 +2176,40 @@ def refresh(db: Session, user: User) -> int:
 
 
 def stored(db: Session, user: User) -> list[Task]:
-    """“我的任务”读路径：按来源读待办表（聚合、提醒、退回在读时做）；过期的来源当场只重算本类再写回。
-    进程内状态的来源（网关排队）不进表，读时现算、不查库。"""
-    have = task_store.rows(db, user.id)
-    current, st = task_store.versions(db), task_store.stamp()
+    """“我的任务”读路径（见 _stored）。"""
+    return _stored(db, user)[0]
+
+
+def _live(db: Session, user: User) -> list[Task]:
+    """进程内状态的来源（网关排队）不进表，读时现算。"""
+    lite = Ctx(db=db, user=user, routed=True, me=user.username, roles=set(roles_of(db, user.id)))
+    return [t for s in SOURCES if s.live for t in (s.fn(lite) if s.guard is None or s.guard(lite) else [])]
+
+
+def _stored(db: Session, user: User, have: dict | None = None, current: dict[str, int] | None = None,
+            st: str | None = None, live: list[Task] | None = None) -> tuple[list[Task], bool]:
+    """按来源读待办表（聚合、提醒、退回在读时做）。从没算过的来源当场只算本类再写回；
+    过期的（#1998，tasks_read_stale）不当场重算：给旧数据、排一个只刷本人的 tasks.refresh，返回 refreshing=True。"""
+    have = task_store.rows(db, user.id) if have is None else have
+    if current is None or st is None:
+        current, st = task_store.versions(db), task_store.stamp()
+    for n, row in have.items():                          # 读到的各行依赖也记给外层（summary 缓存键、代理人的卡）
+        task_store.note(json.loads(row.deps or "{}"))
     names = _stale(have, current, st)
+    refreshing = False
+    if names and get_settings().tasks_read_stale:
+        old = names & have.keys()
+        names -= old
+        if old:
+            refreshing = True
+            task_store.request(db, user.id)
     by = _recompute(db, user, names, have, current, st) if names else {}
     for n, row in have.items():
-        if n not in by:
+        if n not in by and n != DONE:
             by[n] = [_load(d) for d in _decode(row.payload)]
-    lite = Ctx(db=db, user=user, routed=True, me=user.username, roles=set(roles_of(db, user.id)))
-    for s in SOURCES:
-        if s.live:
-            by[s.name] = s.fn(lite) if s.guard is None or s.guard(lite) else []
-    out = _group_kb(finish(db, [t for s in SOURCES for t in by.get(s.name, [])]))
+    live_tasks = _live(db, user) if live is None else [replace(t) for t in live]
+    by.update({s.name: [] for s in SOURCES if s.live})
+    out = _group_kb(finish(db, [t for s in SOURCES for t in by.get(s.name, [])] + live_tasks))
     for t in out:
         t.fill()
-    return out + by.get(CAPACITY.name, [])
+    return out + by.get(CAPACITY.name, []), refreshing

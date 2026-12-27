@@ -11,7 +11,7 @@ from sqlalchemy import Engine, text
 
 from ..core.config import get_settings
 from ..core.db import KB_SPLIT, engine, kb_engine
-from ..services import storage
+from ..services import model_catalog, storage
 from ..services.gateway import availability, embed_availability, rerank_availability, uses_external_model
 
 router = APIRouter(tags=["health"])
@@ -59,6 +59,7 @@ def _probes() -> dict[str, Callable[[], str]]:
         "llm": availability,
         "embedding": embed_availability,    # 向量服务（知识检索的向量部分）；未启用时只用全文检索
         "rerank": rerank_availability,      # 重排服务；未启用或不可用时检索只用 RRF 排序
+        "review_family": model_catalog.review_family_status,   # issue 2055：缺第二家族告警（不影响 status）
     }
     if KB_SPLIT:   # 知识区单独的库（M5 ③）
         probes["kb_database"] = lambda: _db(kb_engine)

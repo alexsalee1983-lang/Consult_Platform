@@ -12,11 +12,11 @@ export function applyDensity(d) {
   if (typeof document !== "undefined") document.documentElement.dataset.density = d;
 }
 
-export function DensityToggle() {
+export function DensityToggle({ label = "列表密度" }) {
   const [d, setD] = useState(loadDensity);
   useEffect(() => { applyDensity(d); }, [d]);
   return (
-    <div className="u-seg" role="group" aria-label="列表密度">
+    <div className="u-seg" role="group" aria-label={label}>
       {DENSITIES.map(([k, label]) => (
         <button key={k} type="button" className={d === k ? "on" : undefined} aria-pressed={d === k}
           onClick={() => setD(saveDensity(k))}>{label}</button>

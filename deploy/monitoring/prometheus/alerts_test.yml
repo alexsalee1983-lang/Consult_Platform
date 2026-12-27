@@ -38,3 +38,41 @@ tests:
               route: /api/my-tasks
             exp_annotations:
               summary: "接口 /api/my-tasks 的 p95 超过 3 秒（持续 10 分钟）"
+  # #2095 知识快照：失败比最近一次成功新 → 报失败；从没成功过不报超时（没跑快照的环境不误报）
+  - interval: 1m
+    input_series:
+      - series: 'cp_kb_snapshot_last_timestamp_seconds{job="backend",state="fail"}'
+        values: '60x20'
+      - series: 'cp_kb_snapshot_last_timestamp_seconds{job="backend",state="ok"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: 知识快照失败
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "scripts/kb_snapshot.sh 最近一次知识快照失败且还没恢复（审计 kb.snapshot.fail 的 stage 为失败阶段），资料仓异地备份停在上一份，看 kb_snapshot 日志（#2095）"
+      - eval_time: 10m
+        alertname: 知识快照超过26小时
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'cp_kb_snapshot_last_timestamp_seconds{job="backend",state="ok"}'
+        values: '60x1700'
+      - series: 'cp_kb_snapshot_last_timestamp_seconds{job="backend",state="fail"}'
+        values: '0x1700'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: 知识快照超过26小时
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: 知识快照超过26小时
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "超过 26 小时没有成功的知识快照（只在跑过快照的部署机上报），检查 scripts/kb_snapshot.sh 的定时任务（#2095）"
+      - eval_time: 28h
+        alertname: 知识快照失败
+        exp_alerts: []

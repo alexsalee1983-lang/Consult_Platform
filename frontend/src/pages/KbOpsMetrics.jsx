@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
 import { CHART_H, Ring, Spark } from "../components/charts.jsx";
 import { Loading } from "../components/common.jsx";
@@ -51,7 +52,9 @@ function Renew({ r }) {
   ];
   return (
     <section className="pnl pad" aria-label="到期复核">
-      <h2 className="h2">到期：自动续期 {r.renewed} · 待复核 {r.flagged}</h2>
+      {/* #2189（60-v10 kopsk）：标题旁“看待复核”去审核台待复审（到期异常复核卡在那里办） */}
+      <div className="sb"><h2 className="h2">到期：自动续期 {r.renewed} · 待复核 {r.flagged}</h2>
+        <Link className="u-btn sm" to="/kb/card/version?tab=recheck">看待复核</Link></div>
       <div className="row mt6">
         <Ring parts={parts} size={CHART_H.main} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期处理构成" />
         <div className="sub">
@@ -77,7 +80,8 @@ export default function KbOpsMetrics() {
   }, [reload]);
   if (!s) return <Loading error={error} what={error ? "运营指标" : ""} onRetry={() => { setError(null); setReload((n) => n + 1); }} />;
   const total = Object.values(s.by_source || {}).reduce((a, b) => a + b, 0);
-  const guard = s.guard_spot;   // 专家抽检上线后由后端给出 { checked, failed }
+  // #1960：后端 guard_spot 与自动发布暂停门禁同源（sample_stats），{ checked, failed, platform, agent }；无样本按暂无数据
+  const guard = s.guard_spot?.checked ? s.guard_spot : null;
   return (
     <>
       <PageHeader cap="知识 · 运营" title="运营指标" desc="近 30 天的入库、审核与检索计数；能不能写看健康总览" />
@@ -94,6 +98,7 @@ export default function KbOpsMetrics() {
             <>
               <div className="kpi-v">{pct(guard.failed, guard.checked)}</div>
               <div className="sub">抽检 {guard.checked} 条，不通过 {guard.failed} 条</div>
+              <div className="sub">平台核验 {guard.platform?.checked ?? 0} · Agent 审核 {guard.agent?.checked ?? 0}</div>
             </>
           ) : (
             <><div className="kpi-v">—</div><div className="sub">暂无数据：自动发布后的专家抽检开始派卡后在这里显示。</div></>

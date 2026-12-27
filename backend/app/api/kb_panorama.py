@@ -80,6 +80,10 @@ def get_domain(key: str, view: str = Query("ontology", pattern="^(ontology|produ
     out = pn.domain_detail(rows, onto, pn.mappings_doc(), key.upper(), citations=_citations(db), in_view=in_view)
     if out is None:
         raise HTTPException(404, "没有这个控制域")
+    # #2005：控制项“状态”列与健康总览同一口径（产品视图按所选产品，本体视图按全部产品）
+    states = reconcile.control_states(db, [product.upper()] if view == "product" and product else None, industry, region)
+    for c in out["controls"]:
+        c["state"] = states.get(c["id"])
     return out
 
 

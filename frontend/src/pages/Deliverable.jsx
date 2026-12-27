@@ -22,6 +22,7 @@ import DocBody from "../components/DocBody.jsx";
 import OutputMarks from "../components/OutputMarks.jsx";   // 六期 A197：Agent 产出统一标识
 import Timeline from "../components/Timeline.jsx";         // 六期 A197：对象动态时间线
 import { sectionMark, tocDot } from "../kbWritable.js";
+import { CATEGORIES as INCIDENT_CATEGORIES } from "../qualityIncidents.js";   // 六期 #1308 抽检发现问题的类别
 import UpdateBadge from "../components/UpdateBadge.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
@@ -429,7 +430,7 @@ function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
 }
 
 const ACT_LABEL = { submit: "提交签署", sign: "签署", "accept-all": "全部按推荐处理", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题",
-  "section-review": "看修订痕迹", expert: "审阅" };
+  "section-review": "看修订痕迹", expert: "审阅", sample: "抽检" };
 
 // 五期 A83：复核某章当前版本——看修订痕迹（与上一版的差异；只有第 1 版时看全文），再点“复核通过”
 function SectionReview({ code, dcode, seq, version, onChanged }) {
@@ -472,9 +473,12 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   const [showBlocking, setShowBlocking] = useState(false);
   const [reviewing, setReviewing] = useState(null);
   const [expertOpen, setExpertOpen] = useState(false);
+  const [sampleOpen, setSampleOpen] = useState(false);
+  const [category, setCategory] = useState("");
 
   async function act(a, text = "", row = null) {
     if (a === "expert") { setExpertOpen((x) => !x); return; }
+    if (a === "sample") { setSampleOpen((x) => !x); return; }
     if (a === "blocking") { setShowBlocking((x) => !x); return; }
     if (a === "section-review") { setReviewing((x) => (x === row.seq ? null : row.seq)); return; }
     const ask = signConfirm(a, delivName(dcode), row?.n || 0);
@@ -486,10 +490,13 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       else if (a === "accept-all") await api.acceptRecommended(code, dcode);
       else if (a === "review") await api.startReview(code, dcode);
       else if (a === "expert-approve" || a === "expert-return") await api.expertReview(code, dcode, a.slice(7), text);
+      else if (a === "sample-pass" || a === "sample-issue") await api.sampleReview(code, dcode, a.slice(7), text, a === "sample-issue" ? category : "");
       else await api.signoffAction(code, dcode, a, text);
       setComment("");
       setReturning(false);
       setExpertOpen(false);
+      setSampleOpen(false);
+      setCategory("");
       await onChanged(a);
     } catch (e) {
       setError(e.message);
@@ -516,7 +523,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
               {t.act && (
                 <div className="row wrap">
                   <button className={["blocking", "section-review", "accept-all"].includes(t.act) ? "u-btn sm" : "u-btn pri"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
-                    {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) || (t.act === "expert" && expertOpen) ? "收起" : ACT_LABEL[t.act]}</button>
+                    {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) || (t.act === "expert" && expertOpen) || (t.act === "sample" && sampleOpen) ? "收起" : ACT_LABEL[t.act]}</button>
                   {t.act === "sign" && isManager && !returning && <button className="u-btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
                 </div>
               )}
@@ -536,6 +543,19 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
                   <div className="row">
                     <button className="u-btn pri" disabled={busy} onClick={() => act("expert-approve", comment.trim())}>审阅通过</button>
                     <button className="u-btn" disabled={busy || !comment.trim()} onClick={() => act("expert-return", comment.trim())}>驳回，回到起草</button>
+                  </div>
+                </div>
+              )}
+              {t.act === "sample" && sampleOpen && (
+                <div className="col g6" aria-label="事后抽检">
+                  <textarea className="inp" rows={3} maxLength={2000} aria-label="抽检说明" value={comment} placeholder="抽检说明（发现问题必填）" onChange={(e) => setComment(e.target.value)} />
+                  <select className="inp" aria-label="问题类别" value={category} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="">问题类别（发现问题必选）</option>
+                    {Object.entries(INCIDENT_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <div className="row">
+                    <button className="u-btn pri" disabled={busy} onClick={() => act("sample-pass", comment.trim())}>抽检通过</button>
+                    <button className="u-btn" disabled={busy || !comment.trim() || !category} onClick={() => act("sample-issue", comment.trim())}>发现问题，登记质量事件</button>
                   </div>
                 </div>
               )}
@@ -720,6 +740,7 @@ export default function Deliverable({ code, dcode }) {
         </div>
       )}
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：驾驶舱不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
+      {!dropped && d.facts_hint && <div className="pnl pad sub" role="note" aria-label="事实清单未生成原因">{d.facts_hint}</div>}
       <div className={`kb3${dropped ? " op5" : ""}`}>
         <div className="col g14 mw0">
           {!dropped && !signed && <BasisChangedBar sections={d.sections} onPick={(n) => { setSeq(n); setTab(docTab); }} />}

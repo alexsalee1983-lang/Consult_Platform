@@ -20,6 +20,7 @@ vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="�
 vi.mock("../components/OnsiteResearch.jsx", () => ({
   SessionsTab: ({ code }) => <div aria-label="场次页签">{code}</div>,
   ResearchOverview: () => <div aria-label="取证矩阵主图" />,
+  OnsiteActs: () => <div aria-label="现场调研动作" />,
 }));
 const { ReportPage, OnsiteRunPage, parseSample } = await import("./StepPages2.jsx");
 const { arrivalLines, ledgerView } = await import("../components/CollectSummary.jsx");
@@ -60,7 +61,7 @@ test("报告：工作台嵌差距分析报告；判定例外、专家审阅页�
     { key: "x3", source: "expert", seq: null, text: "全文口径统一", status: "adopted" },
   ] });
   const c = await render(<ReportPage code="BANK-A" />, "/project/BANK-A/n3-report");
-  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["工作台", "判定例外", "专家审阅"]);
+  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["工作台", "判定例外", "专家审阅", "导入刷新"]);
   expect(c.querySelector('[aria-label="交付件工作台"]').textContent).toBe("D4");
   await click(tab(c, "专家审阅"));
   const ex = c.querySelector('[aria-label="专家审阅"]').textContent;
@@ -116,7 +117,7 @@ test("issue 1595：现场调研三页签 总览 · 场次 · 回收，默认场�
   stub.evidences = async () => EVS;
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
   expect(c.querySelector("h1").textContent).toContain("现场调研");
-  expect(tabsOf(c)).toEqual(["总览", "场次", "回收与汇总"]);
+  expect(tabsOf(c)).toEqual(["总览", "场次", "回收"]);
   expect(tab(c, "场次").getAttribute("aria-selected")).toBe("true");
   expect(c.querySelector('[aria-label="场次页签"]')).toBeTruthy();
   expect(c.textContent).not.toContain("驻场日报");

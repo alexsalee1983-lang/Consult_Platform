@@ -92,7 +92,9 @@ def rules_view(db: Session = Depends(get_db), user: User = Depends(current_user)
     if not (lead or km or pm is not None):
         raise HTTPException(403, "规则与阈值只给项目经理（只读）、知识管理员、业务负责人")
     mode = "approve" if lead else "propose" if km else "readonly"
-    return {**rule_set.view(db), "mode": mode, "can_propose": km, "can_approve": lead, "can_set_default": lead,
+    from ..kb import autopublish
+
+    return {**rule_set.view(db), "guard_samples": autopublish.guard_samples(db), "mode": mode, "can_propose": km, "can_approve": lead, "can_set_default": lead,
             "me": user.username}
 
 

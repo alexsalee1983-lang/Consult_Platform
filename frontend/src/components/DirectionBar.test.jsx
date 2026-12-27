@@ -58,7 +58,7 @@ test("方向条：每个方向一格，标已定 / 待定 / 需更新，未定�
   expect(d2).toContain("候选 改造现有平台 / 先管住三级以上 / 管理措施先行");
   expect(bar).toContain("方向 1（目标方案、路线图）要按新取舍更新");
   const link = [...c.querySelectorAll("a")].find((a) => a.textContent.includes("待您决定的取舍点"));
-  expect(link.getAttribute("href")).toBe("/project/BANK-A/n4-slides");
+  expect(link.getAttribute("href")).toBe("/project/BANK-A/n4-plan?part=slides");
 });
 
 test("抽屉：看客户约束与候选利弊影响；不选推荐须写理由再选定", async () => {
@@ -89,6 +89,7 @@ test("自定义方案：不选候选、写方案；已定方向改选带 change"
   stub.tradeoffs = async () => VIEW;
   const sent = [];
   stub.tradeoffChoose = async (code, id, body) => { sent.push([id, body]); return {}; };
+  stub.tradeoffCustomAssess = async () => IN_SCOPE;
   const c = await render(<DirectionBar code="BANK-A" />);
   await act(async () => c.querySelector('[aria-label="方向 1 牵头部门"]').click());
   let dlg = c.querySelector("dialog");
@@ -96,6 +97,7 @@ test("自定义方案：不选候选、写方案；已定方向改选带 change"
   expect(btn(dlg, "带到评审会")).toBeUndefined();                         // 已定的不再带到评审会
   await act(async () => btn(dlg, "自定义").click());
   await type(dlg.querySelector('textarea[aria-label="自定义方案"]'), "风险部统筹、科技部设专岗执行");
+  await act(async () => btn(dlg, "请 Agent 初评").click());          // issue 1273：改成自定义同样先初评
   await act(async () => btn(dlg, "改选").click());
   expect(sent).toEqual([[11, { choice: "", reason: "风险部统筹、科技部设专岗执行", change: true }]]);
   expect(c.textContent).toContain("已标“需更新”");
@@ -149,6 +151,7 @@ test("还没有方向时请 Agent 出题；取数失败给重试", async () => {
 test("单 1232 客户自定义方案（54-v4 MD.custom）：说明“候选只是起点”，写方案后作为第 N+1 个选项加入并选定", async () => {
   stub.tradeoffs = async () => VIEW;
   const sent = [];
+  stub.tradeoffCustomAssess = async () => IN_SCOPE;
   stub.tradeoffChoose = async (code, id, body) => { sent.push([id, body]); return {}; };
   const c = await render(<DirectionBar code="BANK-A" />);
   await act(async () => c.querySelector('[aria-label="方向 2 分级与访问控制联动"]').click());
@@ -160,6 +163,73 @@ test("单 1232 客户自定义方案（54-v4 MD.custom）：说明“候选只�
   const add = btn(box, "作为第 4 个选项加入");
   expect(add.disabled).toBe(true);
   await type(box.querySelector('textarea[aria-label="自定义方案"]'), "集中管控，两家分行保留本地审批，过渡期 6 个月");
+  expect(btn(box, "作为第 4 个选项加入").disabled).toBe(true);     // issue 1273：先出 Agent 初评
+  await act(async () => btn(box, "请 Agent 初评").click());
   await act(async () => btn(box, "作为第 4 个选项加入").click());
   expect(sent).toEqual([[12, { choice: "", reason: "集中管控，两家分行保留本地审批，过渡期 6 个月", change: false }]]);
+});
+
+const IN_SCOPE = { id: 12, feasible: "yes", feasible_name: "可行", effort_days: 3, duration_days: 0, in_scope: true, need_change: false,
+  reason: "过渡期在合同周期内", line: "可行；人日 +3，在合同范围内，不需变更单。", change: null };
+const OUT = { id: 12, feasible: "conditional", feasible_name: "有条件可行", effort_days: 12, duration_days: 20, in_scope: false,
+  need_change: true, reason: "分行本地审批需另建流程", line: "有条件可行；人日 +12，超出合同范围基线，需记为变更（变更单）。",
+  change: { request: "方向 2 自定义方案：分行自建审批平台", kind: "scope", duration_days: 20, commercial: true } };
+
+async function openCustom(c) {
+  await act(async () => c.querySelector('[aria-label="方向 2 分级与访问控制联动"]').click());
+  const dlg = c.querySelector("dialog");
+  await act(async () => btn(dlg, "自定义").click());
+  return dlg;
+}
+
+test("issue 1273 自定义方案 Agent 初评：在范围内显示可行与人日，改了方案要重评", async () => {
+  stub.tradeoffs = async () => VIEW;
+  const asked = [];
+  stub.tradeoffCustomAssess = async (code, id, text) => { asked.push([code, id, text]); return IN_SCOPE; };
+  const c = await render(<DirectionBar code="BANK-A" />);
+  const dlg = await openCustom(c);
+  const box = dlg.querySelector('[aria-label="客户自定义方案"]');
+  expect(box.textContent).toContain("Agent 评估与合同、现状的差距与成本");
+  await type(box.querySelector('textarea[aria-label="自定义方案"]'), "集中管控，过渡期 6 个月");
+  await act(async () => btn(box, "请 Agent 初评").click());
+  expect(asked).toEqual([["BANK-A", 12, "集中管控，过渡期 6 个月"]]);
+  const note = box.querySelector('[aria-label="Agent 初评"]');
+  expect(note.textContent).toContain("Agent 初评：可行；人日 +3，在合同范围内，不需变更单。");
+  expect(btn(note, "记为变更")).toBeUndefined();
+  expect(btn(box, "作为第 4 个选项加入").disabled).toBe(false);
+  await type(box.querySelector('textarea[aria-label="自定义方案"]'), "集中管控，过渡期 9 个月");
+  expect(box.querySelector('[aria-label="Agent 初评"]')).toBeNull();
+  expect(btn(box, "作为第 4 个选项加入").disabled).toBe(true);
+});
+
+test("issue 1273 初评超出范围：一键转“记为变更”，预填说明、类型、工期与超合同", async () => {
+  stub.tradeoffs = async () => VIEW;
+  stub.tradeoffCustomAssess = async () => OUT;
+  const reg = [];
+  stub.registerChange = async (code, body) => { reg.push(body); return { reg_code: "BG-07" }; };
+  const c = await render(<DirectionBar code="BANK-A" />);
+  const dlg = await openCustom(c);
+  const box = dlg.querySelector('[aria-label="客户自定义方案"]');
+  await type(box.querySelector('textarea[aria-label="自定义方案"]'), "分行自建审批平台");
+  await act(async () => btn(box, "请 Agent 初评").click());
+  expect(box.textContent).toContain("超出合同范围基线，需记为变更（变更单）");
+  await act(async () => btn(box, "超出范围 → 记为变更").click());
+  const form = dlg.querySelector('form[aria-label="记为变更"]');
+  expect(form.querySelector('textarea[aria-label="变更说明"]').value).toBe("方向 2 自定义方案：分行自建审批平台");
+  expect(form.querySelector('input[aria-label="工期影响"]').value).toBe("20");
+  await act(async () => btn(form, "提交项目经理审批").click());
+  expect(reg).toEqual([{ request: "方向 2 自定义方案：分行自建审批平台", kind: "scope", origin: "方案取舍 · 方向 2",
+    duration_days: 20, deliverables_add: [], deliverables_remove: [], commercial: true }]);
+});
+
+test("issue 1273 初评不可用：说明原因，仍可先加入", async () => {
+  stub.tradeoffs = async () => VIEW;
+  stub.tradeoffCustomAssess = async () => { throw new Error("Agent 初评暂时不可用，请稍后再评"); };
+  const c = await render(<DirectionBar code="BANK-A" />);
+  const dlg = await openCustom(c);
+  const box = dlg.querySelector('[aria-label="客户自定义方案"]');
+  await type(box.querySelector('textarea[aria-label="自定义方案"]'), "集中管控");
+  await act(async () => btn(box, "请 Agent 初评").click());
+  expect(box.querySelector('[role="alert"]').textContent).toContain("可先加入，项目经理判定时再核范围");
+  expect(btn(box, "作为第 4 个选项加入").disabled).toBe(false);
 });

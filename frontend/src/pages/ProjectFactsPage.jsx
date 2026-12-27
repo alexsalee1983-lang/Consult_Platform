@@ -5,7 +5,8 @@
 // 右栏（issue 1502）：关口 0 清单 + 放行（GateChecklist，只给项目经理）、知识准备度卡、团队摘要（只读 + 维护 →）。
 // 缺口三去向（我来补 / 问客户 / 不需要，“不需要”必填理由）；预分类 A 内部能定 / B 已定需告知 / C 要客户定由后端程序规则给。
 // issue 1529：“信息源地图”视图（五条同步规则、13 类主数据、干系人部门与停用）；改字段值前先看影响（有影响才要再点确认）。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { offerUndo } from "../undo.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
@@ -13,8 +14,11 @@ import { RelLink, StatusChip } from "../components/kit.jsx";
 import { Legend } from "../components/charts.jsx";
 import GateChecklist from "../components/GateChecklist.jsx";
 import KbReadiness from "../components/KbReadiness.jsx";
+import KbPrecheck from "../components/KbPrecheck.jsx";
+import Intake from "../components/Intake.jsx";
+import ProjectProfile from "../components/ProjectProfile.jsx";
 import { ImpactTable, SourceMapPanel } from "../components/SourceMap.jsx";
-import { stepName } from "../cockpit/navTree.js";
+import { pageTitle } from "../cockpit/navTree.js";
 import { head, useProject } from "./ProjectPages.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
@@ -86,7 +90,7 @@ function GapChoices({ f, busy, save, cls }) {
           <input className="inp" aria-label={`${f.label}不需要的理由`} placeholder="写一句理由" maxLength={200} value={why}
             onChange={(e) => setWhy(e.target.value)} />
           <button type="button" className="u-btn sm" disabled={busy || !why.trim()}
-            onClick={() => save({ status: "gap_na", reason: why.trim() }).then((ok) => ok && setWhy(null))}>确定</button>
+            onClick={() => save({ status: "gap_na", reason: why.trim() }).then((ok) => ok && setWhy(null))}>标为不适用</button>
         </span>
       )}
     </>
@@ -98,6 +102,7 @@ function FieldCard({ code, f, cls, locked, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [impact, setImpact] = useState(null);
+  const box = useRef(null);
   const gapish = !f.value && (f.group === "gap" || f.status === "gap_na");
   useEffect(() => { setText(f.value || ""); }, [f.value, f.revision]);
   const save = async (body) => {
@@ -136,16 +141,20 @@ function FieldCard({ code, f, cls, locked, onSaved }) {
       </div>
       {f.readonly ? (
         <>
-          <div className="sub mt8">{f.value || "合同未写明"}{f.source_type === "contract" && <> · <RelLink to={`${base(code)}/p0-contract`}>看原文</RelLink></>}</div>
+          <div className="sub mt8">{f.value || "合同未写明"}{f.source_type === "contract" && <> · <RelLink to={`${base(code)}/p0-facts?view=contract`}>看原文</RelLink></>}</div>
           {gapish && !locked && <div className="row g6 mt8"><GapChoices f={f} busy={busy} save={save} cls={cls} /></div>}
         </>
       ) : (
         <>
-          <textarea className="inp w-full mt8" rows={2} aria-label={`${f.label}的值`} value={text} disabled={busy}
+          <textarea ref={box} className="inp w-full mt8" rows={2} aria-label={`${f.label}的值`} value={text} disabled={busy}
             onChange={(e) => setText(e.target.value)} />
           <div className="row g6 mt8">
             <button type="button" className="u-btn sm" disabled={busy || text.trim() === (f.value || "")}
               onClick={preview}>保存</button>
+            {f.group === "pending" && f.value && text.trim() === f.value && <>   {/* issue 2034（v10 p59-overview）：Agent 抽取待核 → 核对无误 / 改 */}
+              <button type="button" className="u-btn sm pri" disabled={busy} onClick={() => save({ value: f.value, status: "confirmed" })}>核对无误</button>
+              <button type="button" className="u-btn sm" disabled={busy} onClick={() => box.current?.focus()}>改</button>
+            </>}
             {gapish && !text.trim() && <GapChoices f={f} busy={busy} save={save} cls={cls} />}
             {f.revision > 0 && <span className="sub mono">修订 {f.revision}</span>}
           </div>
@@ -191,10 +200,29 @@ function Inconsistencies({ code, items, onDone }) {
   );
 }
 
-function TeamSummary({ code, members }) {
+// issue 2034（v10 p59-overview“关口 0 之前：先行启动”）：合同未签回时的四步；本项目是否走过先行启动读关口 0 的放行记录。
+const PRE_STEPS = [
+  ["合同未签回", "商务已定、签章在途，写明预计签回日"],
+  ["项目经理申请先行启动", "只做内部准备：组队、计划、知识准备度、启动材料草稿"],
+  ["业务负责人批准", "在“我的任务 · 审批与认可”卡里批"],
+  ["合同签回 → 转正式，放行关口 0", "先行期间不收客户资料、不联系客户、不外发"],
+];
+export function PreStart({ gate }) {
+  return (
+    <section className="pnl pad mb8" aria-label="先行启动">
+      <div className="sb"><h3 className="cap">关口 0 之前：先行启动</h3><span className="sub">合同未签回时</span></div>
+      <ol className="lst mt8">
+        {PRE_STEPS.map(([t, d], i) => <li key={t}><b>{i + 1} · {t}</b><div className="sub">{d}</div></li>)}
+      </ol>
+      <div className="sub mt8">{gate?.released ? "本项目关口 0 已放行，未走或已结束先行启动。" : "申请先行启动在新建项目时勾选（须部门负责人确认）。"}</div>
+    </section>
+  );
+}
+
+export function TeamSummary({ code, members }) {
   return (
     <section className="pnl pad" aria-label="团队摘要">
-      <div className="sb"><span className="cap">团队摘要</span><RelLink to={`${base(code)}/settings?tab=team`}>维护 →</RelLink></div>
+      <div className="sb"><h3 className="cap">团队摘要</h3><RelLink to={`${base(code)}/settings?tab=team`}>维护 →</RelLink></div>
       {members === null ? <div className="sub mt8">正在取数…</div> : (
         <ul className="lst mt8">
           {members.map((m) => <li key={m.username}>{m.display_name || m.username} <span className="sub">{m.project_role === "manager" ? "项目经理" : "项目成员"}</span></li>)}
@@ -204,6 +232,10 @@ function TeamSummary({ code, members }) {
     </section>
   );
 }
+
+// issue 2013（总成 9.2“立项三页 → 项目全景一页”）：原 立项 › 合同（要点卡、授权台账、项目画像，新建项目第 2～4 步）、立项 › 预检（逐章知识准备度）
+// 并成本页两个视图；团队只读摘要在右栏，维护只在 交付设置 › 团队与转交
+export const VIEWS = [["fields", "字段卡"], ["sources", "数据源头表"], ["contract", "合同包"], ["kb", "知识准备度"]];
 
 export function ProjectFactsPage({ code }) {
   const { p, error, load } = useProject(code);
@@ -219,7 +251,9 @@ export function ProjectFactsPage({ code }) {
   const [members, setMembers] = useState(null);
   const [bad, setBad] = useState(false);
   const [dim, setDim] = useState("");
-  const [view, setView] = useState("fields");
+  const [q, setQ] = useSearchParams();
+  const view = VIEWS.some(([k]) => k === q.get("view")) ? q.get("view") : "fields";   // 视图进地址：旧合同、预检地址兼容跳到这里
+  const setView = (k) => setQ((cur) => { const n = new URLSearchParams(cur); if (k === "fields") n.delete("view"); else n.set("view", k); n.delete("new"); return n; }, { replace: true });
   const [smap, setSmap] = useState(null);
   const reload = useCallback(() => {
     setBad(false);
@@ -239,7 +273,7 @@ export function ProjectFactsPage({ code }) {
   const parts = GROUPS.map(([g, name, color]) => ({ label: name, value: t[g] || 0, color }));
   return (
     <>
-      {head(p, stepName("p0-facts", p.depth) || "项目全景")}
+      {head(p, pageTitle("p0-facts", p.depth, view === "sources" ? "sources" : ""))}
       {bad && <LoadFail what="项目全景" onRetry={reload} />}
       {!data && !bad && <Loading inline />}
       {data && (
@@ -259,12 +293,18 @@ export function ProjectFactsPage({ code }) {
               {exp.ok && <div className="sub mt6" role="status">{exp.ok}</div>}
               {exp.err && <div className="err mt6" role="alert">{exp.err}</div>}
               <div className="u-seg mt8" role="group" aria-label="视图">
-                <button type="button" className={view === "fields" ? "on" : ""} aria-pressed={view === "fields"} onClick={() => setView("fields")}>字段卡</button>
-                <button type="button" className={view === "sources" ? "on" : ""} aria-pressed={view === "sources"} onClick={() => setView("sources")}>信息源地图</button>
+                {VIEWS.map(([k, n]) => <button key={k} type="button" className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => setView(k)}>{n}</button>)}
               </div>
             </div>
           </section>
           {view === "sources" && <div className="fx-wide"><SourceMapPanel code={code} data={smap} onChanged={reload} /></div>}
+          {view === "contract" && (
+            <div className="fx-wide" aria-label="合同包">
+              <Intake code={p.code} step={q.get("new") ? 2 : 0} onChange={() => { load(); reload(); }} />
+              <ProjectProfile code={p.code} />
+            </div>
+          )}
+          {view === "kb" && <div className="fx-wide"><KbPrecheck code={p.code} /></div>}
           {view === "fields" && <>
           <nav className="fx-l pnl pad" aria-label="9 维度目录">
             <ul className="lst">
@@ -282,7 +322,7 @@ export function ProjectFactsPage({ code }) {
             {shown.map((d) => (
               <div key={d.key} aria-label={d.name} role="group">
                 <div className="sb mb8"><span className="cap">{d.name}</span>
-                  {d.readonly && <span className="sub">合同要点预览 · 只读，改动走 <RelLink to={`${base(code)}/change`}>交付管理 › 变更</RelLink></span>}
+                  {d.readonly && <span className="sub">合同要点预览 · 只读，改动走 <RelLink to={`${base(code)}/change`}>变更登记册</RelLink></span>}
                 </div>
                 {d.key === "scope" && <Inconsistencies code={code} items={data.inconsistencies} onDone={reload} />}
                 {d.fields.map((f) => <FieldCard key={f.key} code={code} f={f} onSaved={reload}
@@ -293,12 +333,13 @@ export function ProjectFactsPage({ code }) {
           </>}
           <aside className="fx-r">
             {gate && (
-              <GateChecklist code={code} title="关口 0 · 放行清单" checks={gate.checks} released={gate.released}
+              <GateChecklist code={code} title="关口 0：全景放行" checks={gate.checks} released={gate.released}
                 canRelease={(gate.allowed_actions || []).includes("release")} blockedReason={gate.blocked_reason}
                 onRelease={() => api.releaseGate0(code).then(setGate).then(reload)} />
             )}
-            {gate?.released && <div className="sub mb8">合同要点基线已锁定（基线 v{gate.released.baseline_version}），改动走 <RelLink to={`${base(code)}/change`}>交付管理 › 变更</RelLink></div>}
+            {gate?.released && <div className="sub mb8">合同要点基线已锁定（基线 v{gate.released.baseline_version}），改动走 <RelLink to={`${base(code)}/change`}>变更登记册</RelLink></div>}
             <KbReadiness code={code} pre={pre} />
+            <PreStart gate={gate} />
             <TeamSummary code={code} members={members} />
           </aside>
         </div>

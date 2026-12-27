@@ -142,9 +142,9 @@ def test_deletion_card_links_to_the_request_and_early_start_card_for_lead():
     with SessionLocal() as db:
         tasks = mt.collect(db, _user(lead), routed=True)
     dl = next(t for t in tasks if t.kind == "deletion" and t.ref_id == did)
-    assert dl.link == f"/projects?tab=deletions&id={did}"   # A193：旧地址 /deletions 已下线
+    assert dl.link == f"/deletions?id={did}"   # issue 2071：60-v10 左栏三项入口，资料删除单独一页
     es = next(t for t in tasks if t.kind == "early_start" and t.ref_id == pid)
-    assert es.link == f"/projects?tab=overview&focus=early:{code}" and mt.GROUP_OF[es.kind] == "sign"
+    assert es.link == f"/my-tasks?focus=early_start:{pid}" and mt.GROUP_OF[es.kind] == "approve"   # issue 2071：总成 5.x 我的任务›审批与认可
     assert es.minutes <= mt.CARD_MAX_MINUTES and es.action == "去确认"
 
 
@@ -176,7 +176,7 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
     allowed = {"focus", "id", "trade", "tab", "batch", "gap", "fill", "q", "topic",
                "trial", "pool", "golden", "discovery", "calibration", "domains", "card", "approval",
                "extraction", "interview", "ask", "kind", "d", "ref", "project", "pn",
-               "day", "stage", "alarm", "pack"}   # alarm、pack：来源与采集页入库报警行、下发包行（#1907 AC-kact-06）
+               "day", "stage", "alarm", "pack", "view"}   # view：项目全景视图（issue 2013，ProjectFactsPage 读 ?view=）；alarm、pack：来源与采集页入库报警行、下发包行（#1907 AC-kact-06）
                   # stage：会议页三段（MeetingTabs 读 ?stage=，A222 回流卡落 post）；day：驻场日报日期（issue 1345，OnsiteDaily 读 ?day=）   # 我的任务抽屉直开参数（#923、B49）；d：交付件，docs 页按它转到所属工序页（工作项 1236）；ref/project 单卡处理页（#1234，卡面读 project）；pn 计划与人日子页签（#1298）
     src = "".join((root / "backend/app" / f).read_text(encoding="utf-8") for f in
                   ("project/my_tasks.py", "project/capacity_trade.py", "agents/chat_help.py"))

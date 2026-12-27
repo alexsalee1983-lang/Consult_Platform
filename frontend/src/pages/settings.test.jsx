@@ -6,18 +6,19 @@ import { afterEach, expect, test, vi } from "vitest";
 
 let roles = ["consultant"];
 let prefs = null;
+let notesFn = null;
 const savePrefs = vi.fn(async () => {});
 const refresh = vi.fn(async () => {});
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
-  api: new Proxy({}, { get: () => () => new Promise(() => {}) }),
+  api: new Proxy({}, { get: (_, k) => (k === "notifications" && notesFn ? notesFn : () => new Promise(() => {})) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
   useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs, refresh }),
 }));
 
-const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
+const { default: Settings } = await import("./Settings.jsx");
 const { systemPagesFor } = await import("./SystemHub.jsx");
 const { default: Sidebar } = await import("../components/Sidebar.jsx");
 
@@ -30,42 +31,16 @@ async function render(node, path = "/") {
   return el;
 }
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); refresh.mockClear(); });
-const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
-test("A88 平台设置按角色显示", () => {
-  expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["knowledge_expert"])).toEqual([]);
-  expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
-  expect(labels(["sys_admin"])).toEqual(["保留期"]);   // 其余在“平台管理”页签
-  // #1092 走查：保留期登记在 结项汇报 › 收尾（原“设置 · 验收与保留期”已挪走）
-  const keep = platformSettingsFor({ roles: ["project_lead"] }).find((p) => p.label === "保留期");
-  expect(keep.desc).toContain("结项汇报 › 收尾");
-  expect(keep.desc).not.toContain("设置 · 验收与保留期");
-});
-
-test("A88 设置页：个人设置人人有修改口令；顾问没有平台设置", async () => {
-  const c = await render(<Settings />, "/settings");
-  const personal = c.querySelector('[aria-label="个人设置"]');
-  expect(personal.querySelector('a[href="/account/password"]').textContent).toContain("修改口令");
-  expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
-});
-
-test("P20 设置页：系统管理员只剩保留期只读，用户、模型、运行配置在平台管理", async () => {
-  roles = ["sys_admin"];
-  const c = await render(<Settings />, "/settings");
-  const pf = c.querySelector('[aria-label="平台设置"]');
-  expect(pf.querySelectorAll("a").length).toBe(0);
-  expect(pf.textContent).toContain("只读");
-});
-
-test("A88 设置页：咨询业务负责人看到保留期只读说明，资料删除单独链接（六期 A151）", async () => {
-  roles = ["consultant", "project_lead"];
-  const c = await render(<Settings />, "/settings");
-  const pf = c.querySelector('[aria-label="平台设置"]');
-  const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-  expect(links).toEqual([["资料删除", "/projects?tab=deletions"]]);   // 保留期不再落到删除队列
-  expect(pf.textContent).toContain("保留期只读");
+test("六期 2009 设置页按 60-v10 个人设置：各角色都不再有“平台设置”区块（保留期在账户区、资料删除在我的项目，总成 2.3）", async () => {
+  for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
+    roles = r;
+    const c = await render(<Settings />, "/settings");
+    expect(c.querySelector('[aria-label="个人设置"] a[href="/account/password"]').textContent).toContain("修改口令");
+    expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
+    expect(c.textContent).not.toContain("资料删除");
+    act(() => root.unmount()); el.remove();
+  }
 });
 
 test("A142 系统块不再列用户、模型、运行层，系统管理员只有平台管理一项", () => {
@@ -135,4 +110,32 @@ test("单1199余项：偏好没取到时个人设置给“没取到 · 重试”
   expect(retry).toBeTruthy();
   await act(async () => retry.click());
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test("六期 2009 个人设置对齐 60-v10：有“界面密度”标准/紧凑开关，全平台一个，切换写 <html data-density>", async () => {
+  prefs = PREFS;
+  localStorage.clear();
+  const c = await render(<Settings />);
+  const g = c.querySelector('[aria-label="界面密度"]');
+  expect(g).not.toBeNull();
+  expect([...g.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["标准", "紧凑"]);
+  await act(async () => { [...g.querySelectorAll("button")].find((b) => b.textContent === "紧凑").click(); });
+  expect(document.documentElement.dataset.density).toBe("compact");
+  expect(localStorage.getItem("cp.density")).toBe("compact");
+});
+
+test("六期 2009 个人设置补“近 7 天通知”：按要你动手/推进分日堆叠，只统计通知条数", async () => {
+  const now = Date.now() / 1000;
+  const { NotifyTrend } = await import("./Settings.jsx");
+  notesFn = async () => ({ unread: 1, items: [
+    { key: "a", layer: "today", ts: now }, { key: "b", layer: "note", ts: now }, { key: "c", layer: "note", ts: now - 86400 },
+    { key: "old", layer: "today", ts: now - 30 * 86400 },
+  ] });
+  const c = await render(<NotifyTrend />, "/settings");
+  notesFn = null;
+  const sec = c.querySelector('[aria-label="近 7 天通知"]');
+  expect(sec).not.toBeNull();
+  expect(sec.textContent).toContain("要你动手");
+  expect(sec.textContent).toContain("推进");
+  expect(sec.querySelectorAll("svg rect").length).toBe(3);   // 7 天窗口外的 old 不计
 });

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { fmtTime } from "../localDate.js";
 import GateChecklist from "./GateChecklist.jsx";
-import { StatusChip } from "./kit.jsx";
+import { RelLink, StatusChip } from "./kit.jsx";
 
 export default function MeetingGate({ code, gid }) {
   const [v, setV] = useState(null);
@@ -20,10 +20,14 @@ export default function MeetingGate({ code, gid }) {
       .catch((e) => { setMsg(e.detail?.message || e.message || "没改成"); load(); });
   };
   return (
-    <div className="mt8" data-gate={g.id}>
+    <div className="mt8" data-gate={g.id} aria-label="会后关口">
+      <h3 className="h3">会后关口</h3>{/* issue 2034（60-v10 会后关口）：区块标题与“通过关口 ①”按钮 */}
       <GateChecklist code={code} title={`${g.name} · ${g.title}（${g.after}）`} checks={g.checks} released={g.released}
-        canRelease={(g.allowed_actions || []).includes("release")} blockedReason={g.blocked_reason}
+        canRelease={(g.allowed_actions || []).includes("release")} blockedReason={g.blocked_reason} okText={`通过${g.name}`}
         onRelease={() => api.releaseGate(code, g.id).then(setV)} />
+      {g.id === "1" && !g.released && (
+        <div className="sub mb8">范围与计划确认单、授权与告知书签回在启动材料页登记 · <RelLink to={`/project/${encodeURIComponent(code)}/n1-mat`}>去处理</RelLink></div>
+      )}
       {g.id === "3" && v.accepted_on && <div className="sub mb8">验收日 {v.accepted_on}，收尾倒计时由此起算（保留期到 {v.deletion_due_on || "—"}）</div>}
       {g.id === "3" && <ContractMap v={v} canEdit={(v.allowed_actions || []).includes("edit_map")} onSet={setMap} />}
       {msg && <div className="sub" role="alert">{msg}</div>}

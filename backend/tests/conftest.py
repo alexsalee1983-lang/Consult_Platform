@@ -71,6 +71,8 @@ os.environ["KB_OCR_ENABLED"] = "false"   # 四期 A50：默认不识别，扫描
 os.environ["AGENTS_DIR"] = str(Path(__file__).resolve().parents[2] / "agents")
 os.environ["LLM_TOOL_CALLING"] = "false"   # 对话工具调用（A7）默认关，test_chat_tools.py 里打开
 os.environ["AUTO_FLOW"] = "false"   # 交付流程自动推进（C5）默认关，test_autoflow.py 里按需打开
+os.environ["TASKS_READ_STALE"] = "false"   # #1998：已有用例写完即读要见新卡；先给旧数据的读路径在 test_my_tasks_speed_1998.py 打开
+os.environ["TASKS_SUMMARY_CACHE_SECONDS"] = "0"   # 同上：排序结果缓存只在该文件打开
 os.environ["KB_CITATION_GATE"] = "false"   # 二期 B8：已有测试的示范解读没有依据原文；test_kb_citations 单独打开
 os.environ["KB_CANDIDATE_SHADOW"] = "false"   # 三期 B24①：已有测试按自动发布直接 published（即开关关闭等价现状）；test_kb_candidate 单独打开
 os.environ["LLM_BASE_URL"] = ""
@@ -270,3 +272,17 @@ def count_sql():
 def pytest_collection_modifyitems(items):
     """全接口模糊测试会真改共享库（跳过复盘、删模板等），排到最后跑，免得污染其他测试（#1124 W-01 修好后它才真正跑遍接口）。"""
     items.sort(key=lambda i: "test_pentest_fuzz" in i.nodeid)
+
+
+# #2186：官方来源白名单只读来源登记表的正式来源；测试库里没有登记，统一垫一份测试用正式来源（含库里实际登记的），
+# 专测白名单口径的用例用 sources.official_whitelist(...) 或 monkeypatch 覆盖。
+TEST_OFFICIAL_SOURCES = ("https://gov.cn/", "https://nist.gov/", "https://jdih.komdigi.go.id/", "https://gov.za/")
+
+
+@pytest.fixture(autouse=True)
+def _official_sources(monkeypatch):
+    from app.kb import sources
+
+    real = sources._registry_whitelist
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: TEST_OFFICIAL_SOURCES + real())
+    yield

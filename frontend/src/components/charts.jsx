@@ -57,7 +57,7 @@ export function Spark({ values = [], w = 300, h = 60, area = true, label, tier }
 }
 
 // parts: [{ label, value, color }]；中间写合计
-export function Ring({ parts = [], size = 104, center, label }) {
+export function Ring({ parts = [], size = CHART_H.card, center, label }) {
   const r = 40;
   const c = 2 * Math.PI * r;
   const total = parts.reduce((s, p) => s + p.value, 0);
@@ -102,7 +102,7 @@ export function radarPt(i, n, v, c, R) {
   const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
   return [+(c + (R * v) / 100 * Math.cos(a)).toFixed(1), +(c + (R * v) / 100 * Math.sin(a)).toFixed(1)];
 }
-export function Radar({ items = [], size = 150, pad = 26, warn = 60, label }) {
+export function Radar({ items = [], size = CHART_H.main, pad = 26, warn = 60, label }) {
   const n = items.length;
   if (!n) return null;
   const c = size / 2;
@@ -129,6 +129,36 @@ export function Radar({ items = [], size = 150, pad = 26, warn = 60, label }) {
           <circle key={x.axis} cx={px} cy={py} r="3.5" fill={LIGHT_COLOR[x.light] || "var(--tx3)"} data-light={x.light}>
             <title>{`${x.axis}：${LIGHT_NAME[x.light] || ""}${x.why ? ` · ${x.why}` : ""}`}</title>
           </circle>
+        );
+      })}
+    </svg>
+  );
+}
+
+// 六期 #2009（60-v10 auditlog 近 7 天事件 · 按类别）：逐日堆叠柱。days: ["01-02", …]；series: [{ label, values, color }]
+// #2189：tier="detail" 用详情档（300～400px，总成 2.5），默认主图档
+export function StackBars({ days = [], series = [], w = 980, h = 200, label, tier }) {
+  const tot = days.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0));
+  const max = Math.max(1, ...tot);
+  const top = 12, bot = 22, slot = w / Math.max(1, days.length), bw = Math.min(56, slot * 0.5);
+  const sy = (v) => ((h - top - bot) * v) / max;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={tier === "detail" ? "ch-detail" : "ch-main"} role="img" aria-label={label}>
+      <line x1="0" x2={w} y1={h - bot} y2={h - bot} stroke="var(--ln2)" />
+      {days.map((d, i) => {
+        const x = slot * i + (slot - bw) / 2;
+        let y = h - bot;
+        return (
+          <g key={d}>
+            {series.map((s) => {
+              const v = s.values[i] || 0;
+              if (!v) return null;
+              const hh = Math.max(1, sy(v));
+              y -= hh;
+              return <rect key={s.label} x={x} y={y} width={bw} height={hh} fill={s.color}><title>{`${d} ${s.label}：${v}`}</title></rect>;
+            })}
+            <text x={x + bw / 2} y={h - 6} textAnchor="middle" fontSize="11" fill="var(--tx3)">{d}</text>
+          </g>
         );
       })}
     </svg>

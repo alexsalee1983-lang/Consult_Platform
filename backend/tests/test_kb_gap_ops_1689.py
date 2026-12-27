@@ -36,7 +36,7 @@ def _gap(**kw) -> int:
 
 def _audits(action: str) -> list[dict]:
     with SessionLocal() as db:
-        return [json.loads(a.detail) for a in db.scalars(select(AuditLog).where(AuditLog.action == action))]
+        return [json.loads(a.detail) for a in db.scalars(select(AuditLog).where(AuditLog.action == action).order_by(AuditLog.id))]
 
 
 # ---- 需求定义 ----

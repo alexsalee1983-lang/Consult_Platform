@@ -48,7 +48,7 @@ test("点卡打开抽屉，点选项即答，重算后收卡", async () => {
   stub.askNowAnswer = (id, i) => { sent.push([id, i]); tasks = []; return Promise.resolve({}); };
   const c = await render();
   expect(c.querySelector("dialog")).toBeNull();                       // 不自动弹
-  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去回答").click(); });
+  await act(async () => { c.querySelector('button.tk[title="去回答"]').click(); });
   await tick();
   const dlg = c.querySelector('dialog[aria-label="补经验"]');
   expect(dlg.textContent).toContain("范围确认");

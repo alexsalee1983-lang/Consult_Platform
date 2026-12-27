@@ -177,7 +177,6 @@ export default function Intake({ code, step, onChange }) {
         </>
       )}
 
-      <QuoteBlock q={st.quote} />
       <ContractOutputs st={st} />
       {step > 0 && isManager && card?.status === "checked" && (
         <div className="row wrap">
@@ -311,17 +310,3 @@ export function ContractOutputs({ st }) {
   );
 }
 
-// #1090 C10：报价估算（只作对照，以合同为准）；偏差超阈值提示项目经理核对档位
-export function QuoteBlock({ q }) {
-  if (!q) return null;
-  return (
-    <div className="card" aria-label="报价估算">
-      <div className="row wrap">
-        <b>报价估算</b>
-        <span className="u-chip c-n">咨询档位 {q.tier_name}</span>
-        <span className={q.alert ? "u-chip c-a" : "sub"} role={q.alert ? "alert" : undefined}>{q.text}</span>
-      </div>
-      <div className="sub">档位基准 {q.base_days} 人日 × 规模系数 {q.factor}；偏差超 {Math.round(q.threshold * 100)}% 会提示。{q.note}</div>
-    </div>
-  );
-}

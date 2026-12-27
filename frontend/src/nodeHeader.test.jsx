@@ -106,7 +106,7 @@ test("NodeHeader：需更新琥珀小点，点开展开变更说明入口", asyn
 });
 
 const NS = { depth: "standard", mine_total: 2, nodes: [
-  { id: "n0", name: "立项", steps: [{ seg: "p0-contract", state: "done", stale: [] }, { seg: "p0-team", state: "done", stale: [] }, { seg: "p0-kb", state: "done", stale: [] }] },
+  { id: "n0", name: "立项", steps: [{ seg: "p0-facts", state: "done", stale: [] }] },
   { id: "n1", name: "启动会", steps: [{ seg: "n1-mat", state: "done", stale: [] }, { seg: "n1-meet", state: "client", stale: [] }] },
   { id: "n2", name: "现场访谈", steps: [{ seg: "n2-prep", state: "review", stale: [{ what: "x", why: "y", to: "n1-mat?d=D1" }] }, { seg: "n2-run", state: "drafting", stale: [] }, { seg: "n2-back", state: "blocked", stale: [] }] },
   { id: "n3", name: "中期汇报", steps: [{ seg: "n3-facts", state: "blocked", stale: [] }, { seg: "n3-report", state: "blocked", stale: [] }, { seg: "n3-slides", state: "blocked", stale: [] }, { seg: "n3-meet", state: "blocked", stale: [] }] },

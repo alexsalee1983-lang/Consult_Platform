@@ -5,7 +5,13 @@
   并更新本地文件 /tmp/worker.alive 的时间（容器健康检查用，不依赖 Redis）；长任务执行期间心跳照常续（#1031）。
 - 启动后先等 STARTUP_GRACE_SECONDS 秒（环境变量 WORKER_STARTUP_GRACE，默认 120）再做每日、每周、复查扫描，
   它们排的长任务（如 kb.trial_calibration）不占启动后第一个任务窗口，用户任务先领（#1031）。
-- 收到 SIGTERM / SIGINT 时做完当前任务再退出。
+- #1927 分道：主循环只领日常道（jobs.LANE_SHORT），另起长任务道线程只领 JOB_LONG_KINDS 里的长任务（评测门、批次评测等），
+  长任务占槽时入库、知识审核等日常任务照常执行；长任务超过 JOB_LONG_TIMEOUT_SECONDS 秒由 jobs 判失败、释放槽位。
+- #2106 知识补全道：另起 JOB_FILL_WORKERS 个线程只领 JOB_FILL_KINDS（kb.source_fill），多份原件并行补全，不占日常道。
+- #2110 批量道：另起 JOB_BULK_WORKERS 个线程只领 JOB_BULK_KINDS（kb.evidence_fill 等批量回扫），几百条积压并发消化、不堵日常道。
+- #2142 卡住定位：收到 SIGUSR1 把所有线程调用栈打到日志（docker compose kill -s SIGUSR1 worker）；任务道一次执行超过
+  JOB_STUCK_DUMP_SECONDS 秒（默认 600，0 关闭）自动转储一次并记 WARNING（app/services/stuck_dump.py）。
+- 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
 - 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
@@ -13,6 +19,7 @@
   按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
   本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
+- 每 KB_INGEST_SCAN_SECONDS 秒（默认 900，启动宽限期后先做一次）扫 KB_INGEST_DIR，有新回传批次就排 kb.ingest_run（app/kb/ingest_run.py，#1928 回传即排）。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 同一节奏扫描有效期到期的知识条目，无异常自动续期、有异常转复核（app/kb/auto_renew.py，六期 B81）。
 - 每 WEEKLY_SECONDS 秒（启动宽限期后先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
@@ -26,14 +33,15 @@ import signal
 import socket
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, agent_sample, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, gap_return, ingest_run, intake, month_plan, reconfirm_agent, revision_monthly, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .kb import agent_review, agent_sample, basis_downgrade, batches, candidate, cell_recheck, control_link, deid_flow, evidence_fill, gap_manual, gap_pool, gap_return, ingest_run, intake, month_plan, reconfirm_agent, revision_monthly, search, source_fill, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, deletion, evidence, form_import, materials, my_tasks, plan_review, task_store, quality, retro, revise, rework, runs, selfeval, stages, survey_prep, survey_qedit  # noqa: F401  注册 project.parse、project.delete 等
-from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
+from .services import eval_gate, jobs, ops, runtime_config, stuck_dump  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
 RELEASE_SECONDS = 60      # 总成附录 F.3：多久看一次模型是否恢复、放出排队任务
@@ -46,11 +54,13 @@ ASSIGN_SECONDS = 300        # 知识待审按专长派卡落库（#902）
 HEARTBEAT_TTL = 30
 HEARTBEAT_INTERVAL = 10    # 心跳线程间隔，小于 TTL 的一半
 STARTUP_GRACE_SECONDS = int(os.environ.get("WORKER_STARTUP_GRACE", "120"))  # 启动后多久再做每日/每周/复查扫描
+LANE_STOP_WAIT = 5          # 退出时等长任务道线程的秒数
 HEARTBEAT_PREFIX = "worker:heartbeat:"
 ALIVE_FILE = Path(os.environ.get("WORKER_ALIVE_FILE", "/tmp/worker.alive"))  # nosec B108  容器内存活标记，不含数据
 
 log = logging.getLogger("worker")
 _stop = False
+_watchdog = stuck_dump.Watchdog()   # #2142 B：一次执行超过 JOB_STUCK_DUMP_SECONDS 秒自动转储线程调用栈
 
 
 def worker_id() -> str:
@@ -89,6 +99,51 @@ def start_heartbeat(r, wid: str, interval: float = HEARTBEAT_INTERVAL) -> thread
 
     threading.Thread(target=_loop, name="worker-heartbeat", daemon=True).start()
     return stop
+
+
+def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], None] | None = None) -> None:
+    """一条任务道的领取循环（#1927）：领到就执行，领不到就等 POLL_SECONDS 秒；stop() 为真时做完当前任务退出。"""
+    while not stop():
+        try:
+            with _watchdog.track(lane, wid), SessionLocal() as db:
+                status = jobs.run_once(db, wid, lane=lane)
+        except Exception as e:  # noqa: BLE001  数据库暂时不可用等：记类型，稍后重试
+            log.warning("%s 道领取或执行任务出错：%s", lane, type(e).__name__)
+            time.sleep(POLL_SECONDS)
+            continue
+        if status is None:
+            (idle or (lambda: time.sleep(POLL_SECONDS)))()
+        else:
+            log.info("%s 道任务完成，状态 %s", lane, status)
+
+
+def start_long_lane(wid: str) -> threading.Thread:
+    t = threading.Thread(target=lane_loop, args=(jobs.LANE_LONG, f"{wid}-long", lambda: _stop),
+                         name="worker-long-lane", daemon=True)
+    t.start()
+    return t
+
+
+def start_fill_lanes(wid: str) -> list[threading.Thread]:
+    """#2106 知识补全道：JOB_FILL_WORKERS 个线程并行领取 JOB_FILL_KINDS（kb.source_fill），不占日常道。"""
+    out = []
+    for i in range(jobs.fill_workers() if jobs.fill_kinds() else 0):
+        t = threading.Thread(target=lane_loop, args=(jobs.LANE_FILL, f"{wid}-fill{i}", lambda: _stop),
+                             name=f"worker-fill-lane-{i}", daemon=True)
+        t.start()
+        out.append(t)
+    return out
+
+
+def start_bulk_lanes(wid: str, n: int | None = None) -> list[threading.Thread]:
+    """#2110 批量道：开 JOB_BULK_WORKERS 个线程并发领批量回扫任务（kb.evidence_fill 等），不占日常道。"""
+    out = []
+    for i in range(jobs.bulk_workers() if n is None else n):
+        t = threading.Thread(target=lane_loop, args=(jobs.LANE_BULK, f"{wid}-bulk{i}", lambda: _stop),
+                             name=f"worker-bulk-lane-{i}", daemon=True)
+        t.start()
+        out.append(t)
+    return out
 
 
 def online_workers() -> int:
@@ -247,6 +302,32 @@ def _scan_tasks() -> None:
         log.warning("待办表扫描出错：%s", type(e).__name__)
 
 
+def _scan_ingest() -> None:
+    """#1928 回传即排：KB_INGEST_DIR 有新回传批次就排 kb.ingest_run（日常道；已有没做完的不重复排，
+    处理过的批次含出错进例外清单的不再自动排，重新提交走例外清单）。"""
+    try:
+        with SessionLocal() as db:
+            job = ingest_run.enqueue_due(db)
+        if job:
+            log.info("见到新回传批次，排入库任务 %d", job)
+    except Exception as e:  # noqa: BLE001
+        log.warning("入库扫描出错：%s", type(e).__name__)
+
+
+def _kb_disposition() -> None:
+    """#2186 P1：全部在审知识版本每小时逐条定去向并执行（驳回、重采、排补全 / Agent、人工卡），
+    无去向 == 0；某去向停滞写错误日志（看门狗按 kb.disposition 审计报条数与近 2 小时发布量）。"""
+    from .kb import disposition
+
+    try:
+        with SessionLocal() as db:
+            r = disposition.execute(db)
+        if r["none"]:
+            log.error("知识在审有 %d 条无去向", r["none"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("知识在审去向执行出错：%s", type(e).__name__)
+
+
 def _verify_audit() -> None:
     """每小时校验一次审计哈希链，结果进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）。
     六期 A152：结果也记一条 audit.verify（操作人 platform），审计页显示“最近自动校验”；
@@ -281,11 +362,11 @@ def _daily() -> None:
             made = ops.disable_inactive(db)
             candidate.enqueue(db)          # 候选影子期晋级（三期 B24①），已有没做完的不重复排
             revision_monthly.enqueue_due(db)   # 六期 B51：本月还没汇总就排一次人改动回流月度汇总
-            ingest_run.enqueue_due(db)         # #1222：KB_INGEST_DIR 有新回传批次就排入库流水线
         if made:
             log.info("停用长期未登录的账号 %d 个", len(made))
     except Exception as e:  # noqa: BLE001
         log.warning("每日运维任务出错：%s", type(e).__name__)
+    _kb_backlog()
     _reg_lifecycle()
     _scan_chases()
     _grade_scan()
@@ -293,6 +374,21 @@ def _daily() -> None:
     _health_snapshot()
     _eval_gate_scan()
     _deid_sample_expire()
+
+
+def _kb_backlog() -> None:
+    """六期 B86（#2117）：知识积压每日补扫，只排队、已有同类在跑不重复排——SRC 积压回扫（回传批次 + 库内）、
+    补依据回扫（已排队、执行中的版本不再排）、平台核验候选 Agent 抽检补排（已在队列的版本不再排）。"""
+    for name, fn in (("SRC 积压回扫", source_fill.enqueue_daily),
+                     ("补依据回扫", lambda db: len(evidence_fill.backfill(db, "platform").queue)),
+                     ("Agent 抽检补排", lambda db: agent_sample.enqueue(db, "platform"))):
+        try:
+            with SessionLocal() as db:
+                n = fn(db)
+            if n:
+                log.info("知识积压每日补扫：%s 已排队", name)
+        except Exception as e:  # noqa: BLE001
+            log.warning("知识积压每日补扫（%s）出错：%s", name, type(e).__name__)
 
 
 def _scan_chases() -> None:
@@ -461,6 +557,11 @@ def main() -> None:
     log.info("worker %s 启动，任务种类：%s", wid, ", ".join(jobs.registered()))
     metrics.start_server(get_settings().metrics_port)
     hb_stop = start_heartbeat(r, wid)
+    stuck_dump.register_signal_dump()   # #2142 A：docker compose kill -s SIGUSR1 worker → 线程调用栈进日志
+    wd_stop = _watchdog.start()
+    long_lane = start_long_lane(wid)
+    fill_lanes = start_fill_lanes(wid)
+    bulk_lanes = start_bulk_lanes(wid)
     last_scan = None
     last_tasks = 0.0
     last_release = 0.0
@@ -470,6 +571,8 @@ def main() -> None:
     last_weekly = start - WEEKLY_SECONDS + STARTUP_GRACE_SECONDS
     last_recheck = start - RECHECK_SECONDS + STARTUP_GRACE_SECONDS
     last_assign = start - ASSIGN_SECONDS + STARTUP_GRACE_SECONDS
+    ingest_every = get_settings().kb_ingest_scan_seconds
+    last_ingest = start - ingest_every + STARTUP_GRACE_SECONDS
     while not _stop:
         if last_scan is None or time.monotonic() - last_scan >= SCAN_SECONDS:
             last_scan = time.monotonic()
@@ -480,6 +583,7 @@ def main() -> None:
             _scan_kb_remind()
             _scan_reconfirm()
             _auto_flow()
+            _kb_disposition()
             _verify_audit()
         if time.monotonic() - last_release >= RELEASE_SECONDS:
             last_release = time.monotonic()
@@ -490,6 +594,9 @@ def main() -> None:
         if time.monotonic() - last_assign >= ASSIGN_SECONDS:
             last_assign = time.monotonic()
             _scan_assign()
+        if time.monotonic() - last_ingest >= ingest_every:
+            last_ingest = time.monotonic()
+            _scan_ingest()
         if time.monotonic() - last_daily >= DAILY_SECONDS:
             last_daily = time.monotonic()
             _daily()
@@ -501,8 +608,8 @@ def main() -> None:
             _scan_recheck()
             _scan_auto_renew()
         try:
-            with SessionLocal() as db:
-                status = jobs.run_once(db, wid)
+            with _watchdog.track(jobs.LANE_SHORT, wid), SessionLocal() as db:
+                status = jobs.run_once(db, wid, lane=jobs.LANE_SHORT)
         except Exception as e:  # noqa: BLE001  数据库暂时不可用等：记类型，稍后重试
             log.warning("领取或执行任务出错：%s", type(e).__name__)
             time.sleep(POLL_SECONDS)
@@ -511,7 +618,11 @@ def main() -> None:
             _wait(r)
         else:
             log.info("任务完成，状态 %s", status)
+    long_lane.join(LANE_STOP_WAIT)
+    for t in fill_lanes + bulk_lanes:
+        t.join(LANE_STOP_WAIT)
     hb_stop.set()
+    wd_stop.set()
     if r is not None:
         try:
             r.delete(HEARTBEAT_PREFIX + wid)

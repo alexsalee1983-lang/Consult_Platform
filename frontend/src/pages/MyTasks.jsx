@@ -9,11 +9,15 @@ import Icon from "../components/Icon.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
+import { EarlyStarts, KbTradeoffs } from "../components/ApproveCards.jsx";
 import TodaySessions from "../components/TodaySessions.jsx";
+import TaskReturn from "../components/TaskReturn.jsx";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
+import { JOBS, onChange } from "../push.js";
+import { finished, finishedText, hidePending, optimistic, recheckRows, settle } from "../tasks/recheck.js";
 import { proxyTag, setActing, signBlocked } from "../proxy.js";
-import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
-  toggleFilter, confirmByProject, dayLabel, greeting, isoDay, layerCount, loadTally, nextMeetings, saveTally, weekKey, weekTally } from "../tasks/view.js";
+import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, filterTasks, findFocus, fromTasks, GROUPS, layerSections, scopeOptions, startTask, taskKey,
+  toggleFilter, confirmByProject, dayLabel, greeting, isoDay, nextMeetings, pageCounts } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
@@ -28,31 +32,9 @@ import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, fi
 // （驾驶舱“本项目待办 · 逾期”跳来）；?focus=类别:引用号 定位并高亮那张卡，不在本人清单里的提示在谁那里。
 // 六期 A180（55-v3 首页 C 页签，负责人 12-13）：仍是唯一待办入口兼默认首页——一行问候；今天 / 本周 / 可以等计数滚动 + 本周完成环；
 // 三个快捷入口（新建项目只给有立项权限的）；今天 / 本周分组、可以等收起，筛选平滑重排；右侧窄栏只放下次会议与按项目的待我确认。首页不放图表。
-
-function Fields({ fields }) {
-  if (!fields?.length) return null;
-  return (
-    <div className="row g6 wrap mt4">
-      {fields.map((f) => (
-        <span key={f.name} className={`u-chip ${f.uncertain ? "c-a" : "c-n"}`} title={f.uncertain ? "拿不准，请核对" : undefined}>
-          {f.label}：{f.value || "待补"}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function KnowCard({ card }) {
-  return (
-    <dl className="dl-kv">
-      {card.map((x) => (
-        <div key={x.name}>
-          <dt className="cap">{x.label}</dt><dd className="sub">{x.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+// 六期 issue 1999（60-v10 data-page="tasks"，负责人 12-22）：去掉快捷入口、待处理概况、预计分钟与每日额度；主栏 1fr + 右栏 300px，
+// 问候与筛选行跨整行；卡片紧凑单行（图标、标题、元信息、到期、箭头），整卡点进处理页，确认与退回都在处理页里做；
+// 右栏 本周进度（后端真数）→ 下次会议 → 待我确认；首屏 brief 分页取 30 条，“以后再说”点开再取，计数一律取后端全量。
 
 // #791（总成 2.3、知识中心 v3.2 4.3、示意 27 d:trade）：专家本周工时排满，负责人就地取舍，办完重算收卡
 const TRADE = [["add", "加人：临时借调其他专家"], ["delay", "延期：在办项目推迟用到这些知识"],
@@ -90,7 +72,7 @@ function TradeDrawer({ t, onClose, onDone }) {
           <span className="sub">已记下决定。</span>
           <Link className="u-btn pri sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
         </div>
-      ) : <div className="mt12"><button className="u-btn pri sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
+      ) : <div className="mt12"><button className="u-btn pri sm" disabled={busy || !choice} onClick={submit}>提交决定</button></div>}
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -154,7 +136,7 @@ function InterviewDrawer({ id, onClose, onDone }) {
 // 六期 A173（54-v4 我的任务›专家抽检卡）：知识运营按规则抽样派给专家，抽检卡就地弹框逐条通过 / 不通过；
 // 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去知识审核“抽检”页签。
 const REASON_MIN = 5;
-function SpotDrawer({ t, onClose, onDone }) {
+function SpotDrawer({ t, onClose, onDone, onOptimistic }) {
   const [rows, setRows] = useState(null);
   const [pick, setPick] = useState({});
   const [busy, setBusy] = useState(false);
@@ -170,6 +152,19 @@ function SpotDrawer({ t, onClose, onDone }) {
   const submit = async () => {
     const bad = rows.filter((v) => at(v.id).decision === "fail" && at(v.id).comment.trim().length < REASON_MIN);
     if (bad.length) { setErr(`不通过须写理由（至少 ${REASON_MIN} 个字）`); return; }
+    if (onOptimistic) {                          // 走查 C5：卡立即移到“已处理 · 等重算”，失败退回并提示
+      const send = [...rows];
+      onClose();
+      onOptimistic(t, async () => {
+        const errs = [];
+        for (const v of send) {
+          const p = at(v.id);
+          try { await api.kbSample(v.id, p.decision, p.decision === "fail" ? p.comment.trim() : ""); } catch (e) { errs.push(`${v.title} ${e.message}`); }
+        }
+        if (errs.length) throw new Error(errs.join("；"));
+      });
+      return;
+    }
     setBusy(true);
     setErr("");
     const left = [];
@@ -220,7 +215,8 @@ function SpotDrawer({ t, onClose, onDone }) {
           </table>
         </div></div>
       )}
-      <div className="mt12"><button className="u-btn pri sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
+      <div className="row g6 mt12"><button className="u-btn pri sm" disabled={busy || !rows?.length} onClick={submit}>提交</button>
+        {t.returnable && <TaskReturn kind={t.kind} refId={t.ref_id} onDone={() => { onClose(); onDone(); }} />}</div>
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -231,7 +227,9 @@ function SpotDrawer({ t, onClose, onDone }) {
 // 只列类别、条目编号和批次号，条目链到知识审核处理。
 // #1860：入库出错的批次带出错说明（平台说明，不含原文），知识管理员在这里重新提交。
 // AC-kact-16：版本例外逐条补来源（只限待审的）/ 撤回 / 放行；到期异常仍到抽检页签了结。
-const RESOLVABLE = new Set(["verify_failed", "rolled_back", "withdrawn", "unsure"]);
+// 六期 B88：候选抽检超 3 天（sample_overdue）同 Agent 拿不准，可撤回或放行（判抽检通过），不补来源。
+const RESOLVABLE = new Set(["verify_failed", "rolled_back", "withdrawn", "unsure", "sample_overdue"]);
+const NO_SOURCE = new Set(["unsure", "sample_overdue"]);
 const RESOLVED = { source: "已补来源", withdraw: "已撤回", release: "已放行" };
 function ResolveCell({ r, onErr }) {
   const [done, setDone] = useState("");
@@ -241,7 +239,7 @@ function ResolveCell({ r, onErr }) {
   if (done) return <td className="sub">{done}</td>;
   return (
     <td>
-      {r.kind !== "unsure" && (src === null
+      {!NO_SOURCE.has(r.kind) && (src === null
         ? <button className="u-btn sm" onClick={() => setSrc("")}>补来源</button>
         : <><input aria-label="来源说明" value={src} maxLength={300} onChange={(e) => setSrc(e.target.value)} />
           {" "}<button className="u-btn pri sm" disabled={!src.trim()} onClick={() => go({ decision: "source", source: src.trim() })}>确认补来源</button></>)}
@@ -290,68 +288,35 @@ function IngestDrawer({ t, onClose }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onInterview, onAsk, onExtract, hl }) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const submit = async () => {
-    setBusy(true);
-    setErr("");
-    try {
-      await api.returnTask(t.kind, t.ref_id, reason.trim());
-      onReturned();
-    } catch (e) {
-      setErr(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+// issue 1999（60-v10 .tk）：紧凑单行，整卡点进处理页（有抽屉的类别开抽屉，其余进 t.link）；签署不可代理的卡不可点
+// issue 2071：先行启动、知识取舍从项目总览迁来（总成 5.x 我的任务›审批与认可），卡内视图在抽屉里办
+const DRAWER_KINDS = new Set(["capacity_trade", "sample", "ingest_exception", "interview", "ask_now", "extraction", "early_start", "kb_tradeoff"]);
+const TIER_NAME = { today: "今天", week: "本周", wait: "以后再说" };
+function TaskRow({ t, kindName, onOpen, hl }) {
+  const blocked = signBlocked(t);
+  const body = (
+    <>
+      <span className="ico"><Icon name={GROUP_ICON[t.group] || "task"} /></span>
+      <span className="mw0">
+        <span className="tt">{t.title}
+          <span className={`u-chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>
+          {t.uncertainty > 0 && <span className="u-chip c-a">存疑</span>}
+          {t.proxy_for && <span className="u-chip c-a" title="代理期内替对方处理的卡（总成附录 F.7）">{proxyTag(t)}</span>}
+        </span>
+        <span className="mt2">{[t.project_code, t.know_type || kindName, blocked ? "签署不可代理，请本人签或由项目经理换签署人" : t.impact_text]
+          .filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className={`due${t.overdue ? " r" : ""}`} title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时`}>{t.overdue ? "逾期" : TIER_NAME[t.layer || "week"]}</span>
+      <span className="arr"><Icon name="arrow" /></span>
+    </>
+  );
+  const go = () => { setActing(t); onOpen(t); };
   return (
-    <li aria-label="任务卡" data-task={taskKey(t)} className={hl ? "flash" : undefined}
-      data-focus={hl || undefined}>
-      <div className="sb">
-        <span>
-          <span className={`u-chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
-          <span className="u-chip c-n">{t.know_type || kindName}</span>{" "}
-          {t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title}
-          {t.uncertainty > 0 && <> <span className="u-chip c-a">存疑</span></>}
-          {t.overdue && <> <span className="u-chip c-r">逾期</span></>}
-          {t.proxy_for && <> <span className="u-chip c-a" title="代理期内替对方处理的卡（总成附录 F.7）">{proxyTag(t)}</span></>}
-        </span>
-        <span className="sub mono" title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
-          约 {t.minutes} 分钟</span>
-      </div>
-      {t.card?.length ? <KnowCard card={t.card} /> : (
-        <div className="g2c mt4">
-          <div><div className="cap">情况</div><div className="sub">{t.situation || "—"}</div></div>
-          <div><div className="cap">补充</div><div className="sub">{t.supplement || "—"}</div></div>
-        </div>
-      )}
-      <Fields fields={t.fields} />
-      <div className="sb mt6">
-        <span className="sub">{t.impact_text}</span>
-        <span className="row g6">
-          {signBlocked(t) ? <span className="sub">签署不可代理，请本人签或由项目经理换签署人</span>
-            : t.kind === "capacity_trade"
-            ? <button className="u-btn sm" onClick={() => { setActing(t); onTrade(t); }}>{t.action || "去取舍"}</button>
-            : t.kind === "sample" ? <button className="u-btn sm" onClick={() => { setActing(t); onSpot(t); }}>{t.action || "去抽检"}</button>
-            : t.kind === "ingest_exception" ? <button className="u-btn sm" onClick={() => { setActing(t); onIngest(t); }}>{t.action || "去查看"}</button>
-            : t.kind === "interview" ? <button className="u-btn sm" onClick={() => { setActing(t); onInterview(t); }}>{t.action || "去处理"}</button>
-            : t.kind === "ask_now" ? <button className="u-btn sm" onClick={() => { setActing(t); onAsk(t); }}>{t.action || "去回答"}</button>
-            : t.kind === "extraction" ? <button className="u-btn sm" onClick={() => { setActing(t); onExtract(t); }}>{t.action || "去回答"}</button>
-            : t.link ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>{t.action || "去处理"}</Link> : null}
-          {t.returnable && <button className="u-btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
-        </span>
-      </div>
-      {open && (
-        <div className="row g6 mt6">
-          <input aria-label="退回意见" className="inp f1" maxLength={200} placeholder="退回意见（交 Agent 重写，勿写客户原文）"
-            value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="u-btn pri sm" disabled={busy || !reason.trim()} onClick={submit}>确认退回</button>
-        </div>
-      )}
-      {err && <div className="err" role="alert">{err}</div>}
+    <li aria-label="任务卡" data-task={taskKey(t)} className={hl ? "flash" : undefined} data-focus={hl || undefined}>
+      {blocked ? <div className="tk off">{body}</div>
+        : DRAWER_KINDS.has(t.kind) ? <button type="button" className="tk" title={t.action || "去处理"} onClick={go}>{body}</button>
+        : t.link ? <Link className="tk" to={fromTasks(t.link)} title={t.action || "去处理"} onClick={() => { startTask(t); setActing(t); }}>{body}</Link>
+        : <div className="tk off">{body}</div>}
     </li>
   );
 }
@@ -361,35 +326,20 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
 function OverdueBubble({ tasks, onFocus }) {
   const over = tasks.filter((t) => t.overdue);
   if (!over.length) return null;
+  const row = (t) => <span>{t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title} <span className="u-chip c-r">逾期</span></span>;
   return (
     <section className="pnl todo" aria-label="逾期冒泡">
       <div className="bd">
         <h3 className="tier"><i className="dot r" />逾期 <span className="cnt mono">{over.length}</span></h3>
         <ul className="lst">{over.map((t) => (
-          <li key={taskKey(t)} className="sb">
-            <span>{t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title} <span className="u-chip c-r">逾期</span></span>
+          <li key={taskKey(t)}>{/* issue 2071（60-v10 整卡点击）：整行点进处理页；没有处理页的定位到下方那张卡 */}
             {t.link && !signBlocked(t)
-              ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>去处理</Link>
-              : <button type="button" className="u-btn sm" onClick={() => onFocus(taskKey(t))}>去处理</button>}
+              ? <Link className="sb" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>{row(t)}</Link>
+              : <button type="button" className="sb btn-plain" onClick={() => onFocus(taskKey(t))}>{row(t)}</button>}
           </li>
         ))}</ul>
       </div>
     </section>
-  );
-}
-
-// 六期 A97（总成 2.2：专家工作台并入任务卡）：知识专家每周可用工时上限放右栏；超出的知识卡排队，由平台按序派发
-const hours = (m) => `${Number((m / 60).toFixed(1))} 小时`;
-function WeekHours({ week }) {
-  const full = week.planned_minutes >= week.cap_minutes;
-  return (
-    <aside className="pnl pad col g4" aria-label="本周工时">
-      <h2 className="h2">本周工时</h2>
-      <div className="sb"><span className="sub">可用（负责人设定）</span><b className="mono">{hours(week.cap_minutes)}</b></div>
-      <div className="sb"><span className="sub">已排</span>
-        <b className={full ? "mono tx-a" : "mono"}>{hours(week.planned_minutes)}{full ? " · 已满" : ""}</b></div>
-      <span className="sub">超出的排队，由平台按序派发。</span>
-    </aside>
   );
 }
 
@@ -526,46 +476,52 @@ function CountUp({ to }) {
   return <>{n}</>;
 }
 
-// A180：首页顶部——问候、三层计数、本周完成环
-const TIERS = [["today", "今天必须", "r"], ["week", "本周", "a"], ["wait", "可以等", "n"]];
+// A180 → issue 1999（60-v10）：首页顶部——问候、今天 / 本周 / 逾期三格计数（后端全量计数）
+const TIERS = [["today", "今天", "a"], ["week", "本周", "c"], ["overdue", "逾期", "r"]];
 const GROUP_ICON = { sign: "sign", approve: "approve", exception: "exc", material: "fill" };
 
-// #1406（57-v3）：“可以等”收起行写明含哪几类、几点汇总提醒
-export function waitLine(L) {
+// #1406（57-v3）→ issue 1999：“以后再说”收起行写明件数、含哪几类、几点汇总提醒
+export function waitLine(L, n = L.count) {
   const parts = L.groups.map((g) => `${g.rows.length} 件${g.name}`);
-  return `可以等 ${L.count} 件已收起${parts.length ? `（含 ${parts.join("、")}）` : ""}，每日 08:30 汇总提醒`;
+  return `以后再说 ${n} 件已收起${parts.length ? `（含 ${parts.join("、")}）` : ""}，每日 08:30 汇总提醒`;
 }
-function Greet({ user, tasks, now, sum }) {
-  const counts = layerCount(tasks);
-  const [tally, setTally] = useState(null);
-  useEffect(() => {
-    const t = weekTally(loadTally(), tasks, weekKey(now));
-    saveTally(t);
-    setTally(t);
-  }, [tasks, now]);
-  const pct = tally?.total ? (tally.done / tally.total) * 100 : 0;
+function Greet({ user, counts, now }) {
   return (
     <div className="greet">
       <div><h1 className="h1">{greeting(now.getHours())}，{user?.displayName || user?.username || "你好"}<span className="sub greet-d">{dayLabel(now)}</span></h1>
-        {sum && <div className="sub greet-sum" aria-label="任务概况">待处理 <b className="mono">{sum.pending}</b> 项 · 预计 <b className="mono">{sum.minutes}</b> 分钟 · 每日额度 <span className="mono">{sum.quota}</span> 项</div>}</div>
+        <div className="sub greet-sum">只列必须由你做的事；Agent 自动完成的不出现</div></div>
       <div className="tiers" aria-label="待办计数">
         {TIERS.map(([k, label, dot]) => (
           <div key={k} className="tierbox" data-tier={k}>
-            <div className={`n${k === "today" && counts.today ? " crim" : k === "wait" ? " dim" : ""}`}><CountUp to={counts[k]} /></div>
+            <div className={`n${k === "overdue" && counts.overdue ? " crim" : ""}`}><CountUp to={counts[k]} /></div>
             <div className="k"><i className={`dot ${dot}`} />{label}</div>
           </div>
         ))}
-        <div className="tierbox row g10" aria-label="本周完成">
-          <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-            <circle cx="22" cy="22" r="19.5" fill="none" stroke="var(--s3)" strokeWidth="5" />
-            <circle className="wk-arc" cx="22" cy="22" r="19.5" fill="none" stroke="var(--ok)" strokeWidth="5" strokeLinecap="round"
-              pathLength="100" strokeDasharray={`${pct} 100`} transform="rotate(-90 22 22)" />
-          </svg>
-          <div><div className="n fs3"><CountUp to={tally?.done || 0} />/{tally?.total || 0}</div>
-            <div className="k"><i className="dot g" />本周已完成</div></div>
-        </div>
       </div>
     </div>
+  );
+}
+
+// issue 1999（60-v10 右栏第一块）：本周进度甜甜圈——已完成（后端真数）/ 待办（后端全量）；后端未给已完成数时只写待办
+function WeekProgress({ done, open }) {
+  const total = (done || 0) + open;
+  const pct = total ? ((done || 0) / total) * 100 : 0;
+  return (
+    <aside className="pnl pad col g6" aria-label="本周进度">
+      <h2 className="h2">本周进度</h2>
+      <div className="row g12">
+        <svg width="96" height="96" viewBox="0 0 44 44" role="img" aria-label="已完成 / 待办">
+          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--amber)" strokeWidth="6" />
+          <circle className="wk-arc" cx="22" cy="22" r="18" fill="none" stroke="var(--ok)" strokeWidth="6"
+            pathLength="100" strokeDasharray={`${pct} 100`} transform="rotate(-90 22 22)" />
+          <text x="22" y="24" textAnchor="middle" fontSize="8" fill="var(--tx)" className="mono">{done == null ? open : `${done}/${total}`}</text>
+        </svg>
+        <div className="sub col g4">
+          {done != null && <span><i className="dot g" /> 已完成 <b className="mono">{done}</b> 项</span>}
+          <span><i className="dot a" /> 待办 <b className="mono">{open}</b> 项</span>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -592,11 +548,12 @@ function useFlip(box, deps) {
   return snap;
 }
 
+const PAGE = 30;                                  // issue 1999：首屏只取 30 条（brief），其余点开再取
 export default function MyTasks() {
   const { user } = useAuth();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
-  const [showFolded, setShowFolded] = useState(false);
+  const [more, setMore] = useState(false);
   const [domain, setDomain] = useState("");
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
@@ -617,9 +574,40 @@ export default function MyTasks() {
   const [extractId, setExtractId] = useState(() => Number(params.get("extraction")) || 0);   // #923：萃取页并入抽屉
   const [spot, setSpot] = useState(null);
   const [ingest, setIngest] = useState(null);
+  const [approve, setApprove] = useState(null);     // issue 2071：先行启动 / 知识取舍抽屉
+  const [pend, setPend] = useState([]);             // 走查 C5：乐观移到“已处理 · 等重算”的卡
+  const [optMsg, setOptMsg] = useState("");         // 提交失败退回 / 重算完关卡的提示
+  const prevRe = useRef(null);
+  const approved = useRef(false);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
-  const load = useCallback(() => { api.myTasks().then((r) => { setError(null); setD(r); }).catch((e) => setError(e.message || "failed")); }, []);
+  const whole = Boolean(focus || project);          // 定位某张卡 / 只看某项目时取全量，免得要找的卡在后面的页
+  const loaded = useRef(PAGE);
+  const load = useCallback(() => {
+    (whole ? api.myTasks() : api.myTasks({ limit: Math.max(PAGE, loaded.current) }))
+      .then((r) => { setError(null); setD(r); }).catch((e) => setError(e.message || "failed"));
+  }, [whole]);
   useEffect(load, [load]);
+  useEffect(() => {                                 // 走查 C5：服务端刷新后收掉已确认的乐观项；离开排队的重算出提示
+    if (!d) return;
+    setPend((p) => settle(p, d.tasks));
+    const now = d.rechecking || [];
+    if (prevRe.current) {
+      const text = finishedText(finished(prevRe.current, now, d.tasks));
+      if (text) setOptMsg(text);
+    }
+    prevRe.current = now;
+  }, [d]);
+  const waiting = (d?.rechecking || []).length > 0;
+  useEffect(() => (waiting ? onChange([JOBS], load) : undefined), [waiting, load]);   // 重算任务结束即刷新（推送，不轮询）
+  const act = (t, run) => optimistic(t, run, setPend, setOptMsg).then(load);   // 成功或部分失败都按服务端实况刷新
+  const rest = d && !whole ? Math.max(0, (d.total ?? d.tasks.length) - d.tasks.length) : 0;
+  const loadMore = () => {                          // 取剩下的（一次最多 500，与接口上限一致）
+    if (!rest || more) return;
+    setMore(true);
+    api.myTasks({ offset: d.tasks.length, limit: 500 }).then((r) => {
+      setD((x) => { loaded.current = x.tasks.length + r.tasks.length; return { ...x, tasks: [...x.tasks, ...r.tasks] }; });
+    }).catch((e) => setError(e.message || "failed")).finally(() => setMore(false));
+  };
   useEffect(clearTaskBack, []);                    // 回到本页即结束“办完自动回”
   useEffect(() => {                                // #1406（57-v3）：首页按“/”问顾问助手（输入框里不拦）
     const f = (e) => {
@@ -644,6 +632,12 @@ export default function MyTasks() {
     api.locateTask(kind, Number.parseInt(ref, 10) || 0).then(setWhere).catch(() => setWhere({ state: "none" }));
   }, [d, focus, hit]);
   const drop = (k) => { const q = new URLSearchParams(params); q.delete(k); setParams(q, { replace: true }); };
+  const pickProject = (code) => {                 // issue 2032：按项目切换走 ?project=（取全量，免得该项目的卡在后面的页）
+    if (code === project) return;
+    const q = new URLSearchParams(params);
+    if (code) q.set("project", code); else q.delete("project");
+    setParams(q, { replace: true });
+  };
   if (!d && error) {
     return (
       <div className="col g12">
@@ -654,38 +648,35 @@ export default function MyTasks() {
   }
   if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
-  const pool = byProject(d.tasks, project);
+  const pool = byProject(hidePending(d.tasks, pend), project);
+  const re = recheckRows(pend, d.rechecking);
   const all = filterTasks(pool);
   const inDomain = filterTasks(pool, domain);
-  const rows = filterTasks(pool, domain, group).filter((t) => showFolded || !t.folded || t === hit);
-  const hidden = filterTasks(pool, domain, group).filter((t) => t.folded && t !== hit).length;
-  const domainCount = countBy(all, "domain");
-  const groupCount = countBy(inDomain, "group");
+  const rows = filterTasks(pool, domain, group);   // issue 2071：超出每日额度不再折叠（v10 无），排序仍用后端额度与工时估算
+  const server = !project && rest > 0;              // 只取了一页时，筛选角标用后端全量计数
+  const domainCount = server && d.domains ? d.domains : countBy(all, "domain");
+  const groupCount = server && !domain && d.groups
+    ? Object.fromEntries(Object.entries(d.groups).map(([k, v]) => [k, v.count])) : countBy(inDomain, "group");
+  const counts = project ? pageCounts({ tasks: pool }) : pageCounts(d, pool);
+  const open = counts.today + counts.week + counts.later;
   const side = d.member_projects > 0;     // A174：项目成员右栏放下次会议
-  const confirms = confirmByProject(inDomain).length > 0;
-  const rail = side || d.week || confirms;
-  const canCreate = hasRole(user, "project_lead");   // 立项需要“业务负责人”角色（与我的项目页同口径）
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
+  const openTask = (t) => {
+    if (t.kind === "capacity_trade") setTradeId(t.ref_id);
+    else if (t.kind === "sample") setSpot(t);
+    else if (t.kind === "ingest_exception") setIngest(t);
+    else if (t.kind === "interview") setInterviewId(t.ref_id);
+    else if (t.kind === "ask_now") setAskId(t.ref_id);
+    else if (t.kind === "extraction") setExtractId(t.ref_id);
+    else if (t.kind === "early_start" || t.kind === "kb_tradeoff") setApprove(t);
+  };
   const list = (rows) => (
-    <ul className="lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} onReturned={load} hl={t === hit}
-      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} onIngest={setIngest} onInterview={(x) => setInterviewId(x.ref_id)} onAsk={(x) => setAskId(x.ref_id)}
-      onExtract={(x) => setExtractId(x.ref_id)} />)}</ul>
+    <ul className="lst tk-lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} hl={t === hit} onOpen={openTask} />)}</ul>
   );
   return (
     <div className="col g12">
-      <Greet user={user} tasks={pool} now={now} sum={d} />
-      <div className="row g10 wrap" aria-label="快捷入口">
-        {canCreate && <Link className="u-btn" to="/projects?new=1"><Icon name="plus" />新建项目</Link>}
-        <button type="button" className="u-btn" onClick={() => window.dispatchEvent(new Event(ADVISOR_OPEN))}><Icon name="chat" />问顾问助手<span className="kbd">/</span></button>
-        <Link className="u-btn" to="/kb/intake"><Icon name="inbox" />投料</Link>
-      </div>
       {notice && <div className="pnl pad sub" role="status">{notice}</div>}
-      {hasRole(user, "knowledge_expert") && (
-        <div className="row g6">
-          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
-          <Link className="u-btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
-        </div>
-      )}
+      {optMsg && <div className="pnl pad sub" role="alert" aria-label="提交提示">{optMsg}</div>}
       {canGroup && (
         <div className="u-seg" role="tablist" aria-label="我的 / 全组">
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (
@@ -694,8 +685,39 @@ export default function MyTasks() {
           ))}
         </div>
       )}
-      {scope === "group" ? <GroupQueue /> : <div className={rail ? "home-grid" : undefined}>
-      <div className="col g12" ref={box}>
+      {scope === "group" ? <GroupQueue /> : <div className="home-grid">
+      <Greet user={user} counts={counts} now={now} />
+      <div className="qa" aria-label="筛选">
+        <div className="u-seg" role="group" aria-label="按类型筛选">
+          <button type="button" className={!group ? "on" : undefined} aria-pressed={!group} onClick={() => { flip(); setGroup(""); }}>
+            全部 <em>{server && !domain ? d.total : inDomain.length}</em>
+          </button>
+          {GROUPS.map(([k, label]) => (
+            <button key={k} type="button" className={group === k ? "on" : undefined} aria-pressed={group === k}
+              onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
+              <Icon name={GROUP_ICON[k]} />{label} <em>{groupCount[k] || 0}</em>
+            </button>
+          ))}
+        </div>
+        <div className="u-seg" role="group" aria-label="按项目筛选">
+          {scopeOptions(d.tasks).map(([k, label]) => {
+            const on = k === "kb" ? domain === "knowledge" && !project : k ? project === k : !project && !domain;
+            const n = k === "kb" ? (server ? domainCount.knowledge || 0 : filterTasks(d.tasks, "knowledge").length) : k ? byProject(d.tasks, k).length : server ? d.total : filterTasks(d.tasks).length;
+            return (
+              <button key={k || "all"} type="button" className={on ? "on" : undefined} aria-pressed={on}
+                onClick={() => { flip(); setDomain(k === "kb" ? "knowledge" : ""); setGroup(""); pickProject(k === "kb" ? "" : k); }}>
+                {label} <em>{n}</em>
+              </button>
+            );
+          })}
+        </div>
+        {hasRole(user, "knowledge_expert") && <>
+          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
+          <Link className="u-btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
+        </>}
+        <span className="more">排序：紧迫度 ÷ 预估工时 · 其余进每日汇总（08:30）</span>
+      </div>
+      <div className="col g12 mw0" ref={box}>
       <OverdueBubble tasks={all} onFocus={(k) => { const q = new URLSearchParams(params); q.set("focus", k); setParams(q, { replace: true }); }} />
       {hasRole(user, "project_lead") && <DeidWeekly />}
       {(project || focus || done || (tradeId > 0 && !trade)) && (
@@ -712,68 +734,71 @@ export default function MyTasks() {
       )}
       {!d.member_projects && (hasRole(user, "consultant") || hasRole(user, "project_lead")) && (   // F2（EX6）：纯知识专家不提示
         <section className="pnl pad">
-          {hasRole(user, "project_lead")
-            ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>
-                <Link className="u-btn pri sm" to="/projects">新建项目</Link></div>
-            : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
+          <span className="sub">{hasRole(user, "project_lead")
+            ? "你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。"
+            : "你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。"}</span>
         </section>
       )}
       {hasBusinessRole(user) && <TodaySessions project={project || ""} />}{/* #1724 走查：sysadmin 无业务角色时不拉取今日场次（该接口要求业务角色；本页对 sysadmin 只显示系统例外卡） */}
       <section className="pnl todo" aria-label="待办">
-        <div className="hd"><h2>待办</h2>
-          <div className="u-seg" role="group" aria-label="项目 / 知识">
-            {DOMAINS.map(([k, label]) => (
-              <button key={k || "all"} type="button" className={domain === k ? "on" : undefined} aria-pressed={domain === k}
-                onClick={() => { flip(); setDomain(k); setGroup(""); }}>
-                {label} <em>{k ? domainCount[k] || 0 : all.length}</em>
-              </button>
-            ))}
-          </div>
-          <div className="u-seg" role="group" aria-label="按类型筛选">
-            {GROUPS.map(([k, label]) => (
-              <button key={k} type="button" className={group === k ? "on" : undefined} aria-pressed={group === k}
-                onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
-                <Icon name={GROUP_ICON[k]} />{label} <em>{groupCount[k] || 0}</em>
-              </button>
-            ))}
-          </div>
-          <span className="more">其余进每日汇总（08:30）</span>
-        </div>
         <div className="bd">
-          {d.tasks.length === 0 ? <EmptyState title="现在没有待办">新的任务出现时会在这里列出。</EmptyState> : layerSections(rows).map((L) => (
-            <div key={L.key} className="tier-sec" data-layer={L.key} aria-label={L.name}>
-              <h3 className="tier"><i className={`dot ${TIERS.find((x) => x[0] === L.key)?.[2] || "n"}`} />{L.name} <span className="cnt mono">{L.count}</span>
-                {L.count > 0 && <span className="min">约 {L.minutes} 分钟</span>}</h3>
-              {L.key === "wait" && L.count > 0 && !showWait ? (
-                <div className="later"><i className="dot n" />{waitLine(L)}
-                  <button type="button" className="u-btn ghost sm" onClick={() => { flip(); setShowWait(true); }}>展开</button></div>
-              ) : L.groups.length ? list(L.groups.flatMap((g) => g.rows)) : <div className="sub">这一层没有待办。</div>}
+          {d.tasks.length === 0 ? <EmptyState title="现在没有待办">新的任务出现时会在这里列出。</EmptyState> : layerSections(rows).map((L) => {
+            const n = L.key === "wait" && !project && !domain && !group ? counts.later : L.count;
+            if (L.key === "wait") {
+              if (!n) return null;
+              return (
+                <div key={L.key} className="tier-sec" data-layer={L.key} aria-label="以后再说">
+                  {!showWait ? (
+                    <div className="later"><Icon name="task" />{waitLine(L, n)}
+                      <button type="button" className="u-btn ghost sm" onClick={() => { flip(); setShowWait(true); loadMore(); }}>展开</button></div>
+                  ) : <>
+                    <h3 className="tier"><i className="dot n" />以后再说 <span className="cnt mono">{n}</span></h3>
+                    {L.groups.length ? list(L.groups.flatMap((g) => g.rows)) : more && <Loading inline />}
+                  </>}
+                </div>
+              );
+            }
+            return (
+              <div key={L.key} className="tier-sec" data-layer={L.key} aria-label={TIER_NAME[L.key]}>
+                <h3 className="tier"><i className={`dot ${L.key === "today" ? "a" : "c"}`} />{TIER_NAME[L.key]} <span className="cnt mono">{L.count}</span></h3>
+                {L.groups.length ? list(L.groups.flatMap((g) => g.rows)) : <div className="sub">这一层没有待办。</div>}
+              </div>
+            );
+          })}
+          {re.length > 0 && (
+            <div className="tier-sec" data-layer="recheck" aria-label="已处理 · 等重算">
+              <h3 className="tier"><i className="dot n" />已处理 · 等重算 <span className="cnt mono">{re.length}</span></h3>
+              <ul className="lst tk-lst">{re.map((r) => (
+                <li key={r.key} aria-label="等重算"><div className="tk off"><span className="ico"><Icon name="approve" /></span>
+                  <span className="mw0"><span className="tt">{r.title}</span>
+                    <span className="mt2">只重算受影响检查点的格子，变好即关卡；没变好会退回并写明原因</span></span>
+                  <span className="due">重算中</span></div></li>
+              ))}</ul>
             </div>
-          ))}
+          )}
+          {rest > 0 && (showWait || !counts.later) && (
+            <div className="row mt12"><button type="button" className="u-btn ghost sm" disabled={more} onClick={loadMore}>加载更多（还有 {rest} 项）</button></div>
+          )}
         </div>
       </section>
-      {d.queued > 0 && domain !== "project" && (
-        <div className="sub" aria-label="已排队">另有 <b className="mono">{d.queued}</b> 条知识任务已排队，由平台按序派发</div>
-      )}
-      {(hidden > 0 || showFolded) && (
-        <div className="row g8">
-          <span className="sub">每日额度 {d.quota} 项{hidden > 0 ? `，另有 ${hidden} 项超出今日额度已折叠` : ""}</span>
-          <button type="button" className="u-btn ghost sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
-        </div>
-      )}
       </div>
-      {rail && <div className="col g12">
+      <div className="col g12 rail5">
+        <WeekProgress done={counts.done} open={open} />
         {side && <NextMeetings today={isoDay(now)} />}
         <ConfirmRail tasks={inDomain} />
-        {d.week && <WeekHours week={d.week} />}
-      </div>}
+      </div>
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
       {askId > 0 && <AskNowDrawer id={askId} onClose={() => setAskId(0)} onDone={load} />}
       {extractId > 0 && <ExtractionDrawer id={extractId} onClose={() => setExtractId(0)} onDone={load} />}
       {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
-      {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
+      {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} onOptimistic={act} />}
       {ingest && <IngestDrawer t={ingest} onClose={() => setIngest(null)} />}
+      {approve && <Drawer title={approve.kind === "early_start" ? "先行启动确认" : "知识取舍"} onClose={() => { setApprove(null); if (approved.current) load(); approved.current = false; }}>
+        {approve.kind === "early_start"
+          ? <EarlyStarts only={approve.project_code} onChange={() => { approved.current = true; }} />
+          : <KbTradeoffs only={approve.project_code} onChange={() => { approved.current = true; }} />}
+      </Drawer>}
     </div>
   );
 }

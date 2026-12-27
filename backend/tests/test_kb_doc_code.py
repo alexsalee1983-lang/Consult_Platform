@@ -136,4 +136,6 @@ def test_auto_manifest_end_to_end_publishes_and_counts_manual_reasons(tmp_path, 
         auto = [v for v in got.values() if v.auto_review == autopublish.PLATFORM]
         assert auto and all(v.ref_code == "国办发〔2023〕1号" for v in auto)
         assert all(v.auto_review != autopublish.PLATFORM for k, v in got.items() if k.startswith("示范通知"))
-    assert "转人工原因：清单写了文号或标准号 1 份" in out
+    # #1986：缺文号不再直接转人工，先交知识审核 Agent 补全
+    assert "示范通知（虚拟）：自动发布 0，转人工 0，无变化 0，交 Agent 补全" in out
+    assert "转人工原因" not in out

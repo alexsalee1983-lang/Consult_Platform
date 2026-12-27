@@ -43,6 +43,10 @@ def same(v: KbVersion, e: Entry) -> bool:
         c.ref_status, c.ref_code, c.ref_replaced_by, c.ref_replaces, c.ref_amends, c.repeal_date)         and (c.effective_date is None or c.effective_date == v.effective_date)
 
 
+RETIRED_SKIP = "条目已下线，跳过"
+RETIRED_SKIP_ACTION = "kb.import_retired_skip"      # 审计只记条目编号与类别，不记原文
+
+
 def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_baseline: bool = False) -> ImportResult:
     r = ImportResult(file="", key=e.key)
     if ai_baseline:
@@ -87,6 +91,11 @@ def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_bas
             notes = (("，检索标签已更新", tags_changed), ("，控制项已更新", controls_changed),
                      ("，产品已更新", products_changed), ("，行业已更新", industries_changed))
             r.action, r.message = "unchanged", "与现行版本相同" + "".join(n for n, hit in notes if hit)
+            return r
+        if item.retired:                   # #2100：已下线条目不再修订，跳过（调用方据此计“已下线跳过”），不整批失败
+            r.action, r.message = "skipped", RETIRED_SKIP
+            audit.record(db, actor=user.username, action=RETIRED_SKIP_ACTION, result="allowed", doc_id=item.doc_id,
+                         reason="retired")
             return r
         v = rv.new_version(db, user, item, e.content, ai_baseline=ai_baseline)
         r.action = "revised"

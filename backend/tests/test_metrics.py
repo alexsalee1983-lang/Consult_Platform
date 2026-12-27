@@ -170,3 +170,27 @@ def test_start_server_port_taken(monkeypatch, tmp_path, caplog):
     monkeypatch.setattr(metrics, "_start", lambda port, addr, registry: calls.append(port))
     metrics.start_server(9998)
     assert calls == [9999, 9999, 9998]
+
+
+def test_api_p95_并发写入时读取不报错() -> None:
+    import threading
+
+    metrics.reset_api_latency()
+    now = 1_800_000_000.0
+    stop = threading.Event()
+
+    def writer() -> None:
+        i = 0
+        while not stop.is_set():
+            metrics.record_api_ms(float(i % 500), now)
+            i += 1
+
+    t = threading.Thread(target=writer)
+    t.start()
+    try:
+        for _ in range(300):
+            metrics.api_p95(now)
+    finally:
+        stop.set()
+        t.join()
+        metrics.reset_api_latency()

@@ -82,7 +82,7 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
   expect(d.open).toBe(false);
   expect(d.textContent).toContain("自动化验收");
   expect(c.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);      // 颜色只用令牌
-  const tab = [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "近 90 天");
+  const tab = [...c.querySelectorAll('.u-seg button')].find((b) => b.textContent === "90 天");
   await act(async () => tab.click());
   expect(stub.indicators).toHaveBeenLastCalledWith(90);
 });
@@ -96,8 +96,8 @@ test("质量事件：分级计数带遏制倒计时、根因环形、八步进�
   expect(stub.qualityIncidents).toHaveBeenCalledWith("", "");
   const p1 = c.querySelector('[data-level="P1"]');
   expect(p1.textContent).toMatch(/1P1 未关闭遏制剩 1 小时 (19|20) 分/);
-  expect(c.textContent).toContain("近 90 天根因");
-  expect(c.textContent).toContain("2 起");
+  expect(c.textContent).toContain("根因近 90 天");
+  expect(c.textContent).toContain("2 件");
   const row = [...c.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("QE-0108-01"));
   expect(c.textContent).not.toMatch(/#2\d/);                 // 54-v4 P17：编号统一 QE-月日-序号
   expect([...row.querySelectorAll("[data-step]")].map((x) => x.dataset.step).join(","))
@@ -185,4 +185,26 @@ test("F.11 1844：JUDGMENT_CAPTURE 关时对应格显示“未开启采集”，
   expect(s.querySelector('[data-k="point_kept"]').textContent).toContain("未开启采集");
   expect(c.querySelector('[aria-label="速度"]').textContent).toContain("未开启采集");
   expect(c.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("F8 1537：同业对标只显示知识库已发布行业参考里的数，注明出处与“非依据”；没有就显示“暂无公开对标”", async () => {
+  stub.indicators = vi.fn(async () => ({ ...DATA, peer_benchmark: [
+    { key: "gate_first_pass", value: 0.75, title: "虚拟行业报告运营指标要点", doc_id: "KB-000901", source_code: "SR-0009",
+      note: "行业参考，非依据", published_at: null },
+  ] }));
+  stub.qualityIncidents = vi.fn(async () => ({ items: [], summary: {} }));
+  stub.kbHealthOverview = vi.fn(async () => ({}));
+  let c = await render(<Indicators />);
+  const peer = c.querySelector('[aria-label="同业对标"]');
+  const row = peer.querySelector('tr[data-k="gate_first_pass"]');
+  for (const t of ["门禁一次通过率", "82%", "75%", "虚拟行业报告运营指标要点", "KB-000901", "行业参考，非依据"]) {
+    expect(row.textContent).toContain(t);
+  }
+  expect(peer.textContent).not.toContain("暂无公开对标");
+  act(() => root.unmount()); el.remove();
+  stub.indicators = vi.fn(async () => ({ ...DATA, peer_benchmark: [] }));
+  c = await render(<Indicators />);
+  const empty = c.querySelector('[aria-label="同业对标"]');
+  expect(empty.textContent).toContain("暂无公开对标");
+  expect(empty.querySelector("table")).toBeNull();
 });

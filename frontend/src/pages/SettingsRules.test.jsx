@@ -84,7 +84,7 @@ test("业务负责人：审批卡含规则和运行层，发起人不能批自�
   expect(box.textContent).toContain("回归评测通过");
   expect(box.querySelector('[aria-current="true"]').textContent).toContain("运行层敏感项改动");
   expect(box.textContent).not.toMatch(/#\d/);   // 六期 #1199 #16：审批卡不带内部编号
-  const approves = [...box.querySelectorAll("button")].filter((b) => b.textContent === "批准");
+  const approves = [...box.querySelectorAll("button")].filter((b) => b.textContent.startsWith("批准"));
   expect(approves.map((b) => b.disabled)).toEqual([false, false, true]);
   const seen = vi.fn();
   window.addEventListener("cockpit:todos", seen);

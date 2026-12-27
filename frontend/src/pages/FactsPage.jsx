@@ -1,4 +1,4 @@
-// 六期 #1180：中期汇报 › 事实 = 事实清单工作台（总成 5.3，示意 54-v4 `#n3-facts`），替换四期分析页。
+// 六期 #1180：中期材料 › 事实清单 = 事实清单工作台（总成 5.3，示意 54-v4 `#n3-facts`），替换四期分析页。
 // 差距判定的唯一输入：问卷、访谈、观察、资料 → 事实。左栏按控制域分大纲，中间事实表（F 编号、来源引用、置信、改 / 确认 / 标缺证），
 // 右栏审阅 / 依据 / 版本三页签。待你确认清零后提交“确认并开始判定”进 报告 › 判定例外（程序自动初判）；缺证不挡提交，报告写缺证说明。
 // #1186 补齐 54-v4：工作台外壳（版本、导入离线修改、导入客户批注、导出——D3 客户确认版 Excel），条件清单，
@@ -24,7 +24,7 @@ export function sourceParts(list) {
     .map((k) => ({ label: SOURCE[k] || "未注明", value: n[k], color: SOURCE_COLOR[k] || "var(--s3)", pct: Math.round((n[k] / total) * 100) }));
 }
 const CHANNEL = { prefill: "资料预填", self: "自评", onsite: "现场", discussion: "座谈", self_assess: "自评", revise: "事实清单更正" };
-const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
+export const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
 const NO_DOMAIN = "未分域";
 const SURVEY = new Set(["self", "self_assess"]), TALK = new Set(["onsite", "discussion"]);
 
@@ -33,7 +33,7 @@ export const level = (f) => (f.credibility >= 3 ? "高" : f.credibility === 2 ? 
 export const fno = (f) => `F-${String(f.id).padStart(2, "0")}`;
 const needsYou = (f) => f.fact_status === "pending" || f.fact_status === "evidence" || f.conflict;
 const domainOf = (f) => f.domain || NO_DOMAIN;
-const current = (facts) => (facts || []).filter((f) => f.kind === "closed" && f.fact_status !== "superseded" && f.fact_status !== "prefill");
+export const current = (facts) => (facts || []).filter((f) => f.kind === "closed" && f.fact_status !== "superseded" && f.fact_status !== "prefill");
 
 // 来源引用：同题的问卷 × n、访谈 × n、资料证据编号、事实清单更正
 export function sourceRefs(f, all) {
@@ -53,6 +53,36 @@ export function deskState(c) {
   if (!c || !c.round) return { key: "draft", ver: "v0 草稿" };
   if (c.status === "confirmed") return c.done ? { key: "done", ver: "v1 已确认" } : { key: "reopen", ver: "v1.1 草稿" };
   return { key: "work", ver: "v0 客户确认中" };
+}
+
+// issue 2008（60-v10 p59-mid-pack）：领域 × 来源热图（问卷 / 访谈 / 资料 / 观察，红框 = 本格有冲突）
+export const HEAT_COLS = ["问卷", "访谈", "资料", "观察"];
+export const heatCol = (f) => (f.source === "evidence" ? "观察" : f.channel === "prefill" || f.source === "document" || f.source === "extract" ? "资料"
+  : SURVEY.has(f.channel) || f.source === "self" ? "问卷" : "访谈");
+export function heatRows(list) {
+  const doms = [...new Set(list.map(domainOf))];
+  return doms.map((d) => {
+    const inD = list.filter((f) => domainOf(f) === d);
+    return [d, HEAT_COLS.map((c) => { const xs = inD.filter((f) => heatCol(f) === c); return [xs.length, xs.some((f) => f.conflict)]; })];
+  });
+}
+function DomSrcHeat({ list }) {
+  const rows = heatRows(list);
+  return (
+    <div aria-label="领域 × 来源热图">
+      <div className="cap mb8">领域 × 来源 · 事实条数（红框 = 有冲突）</div>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead><tr><th>领域</th>{HEAT_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>{rows.map(([d, cells]) => (
+          <tr key={d}><td className="sub">{d}</td>{cells.map(([n, bad], i) => (
+            <td key={HEAT_COLS[i]} title={`${d} · ${HEAT_COLS[i]} ${n} 条${bad ? " · 有冲突" : ""}`}><span className={`heat h${Math.min(4, Math.ceil(n / 3))}${bad ? " over" : ""}`}>{n || ""}</span></td>
+          ))}</tr>
+        ))}</tbody>
+      </table>
+      </div>
+    </div>
+  );
 }
 
 // 回收清单里的缺证事实（现场访谈 › 回收 › 资料 挂这块）
@@ -184,9 +214,10 @@ export function FactsPage({ code }) {
         const parts = sourceParts(list);
         const firm = list.filter((f) => f.source === "evidence" || f.source === "document").length;
         return (
-          <div className="pnl pad row g12 mb8" aria-label="来源构成">
+          <div className="pnl pad row g12 wrap mb8" aria-label="来源构成">
             <Ring parts={parts} center={list.length} label="事实来源构成" />
             <div><Legend parts={parts} /><div className="sub mt6">有资料或现场证据支撑 {Math.round((firm / list.length) * 100)}%，其余靠口述或自评，低置信的在下面确认。</div></div>
+            <DomSrcHeat list={list} />
           </div>
         );
       })()}
@@ -345,7 +376,7 @@ export function FactsPage({ code }) {
           : <Link className="u-btn pri" to={`${b}/n3-report?tab=judge`}>确认并开始判定</Link>}
       </div>
       <div className="row mt8">
-        <RelLink to={`${b}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
+        <RelLink to={`${b}/n3-report?tab=judge`}>中期材料 › 差距报告 › 判定例外</RelLink>
         <RelLink to={`${b}/n2-run?tab=collect`}>现场调研 › 回收（缺证来源、访谈后待确认）</RelLink>
       </div>
     </>

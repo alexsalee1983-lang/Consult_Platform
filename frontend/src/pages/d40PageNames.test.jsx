@@ -16,14 +16,16 @@ const PAGE = {
 };
 afterEach(unmount);
 
-test("平台管理每个页签的页内标题与页签名相同", async () => {
+// #2037：60-v10 padmin 四个页签共用页标题“平台管理”，页签名写在页头说明第一句
+test("平台管理每个页签：页标题为平台管理，页头说明以页签名开头", async () => {
   stub.health = async () => ({ status: "ok", checks: {} });
   expect(ADMIN_TABS.map((t) => t.to).sort()).toEqual(Object.keys(PAGE).sort());
   for (const t of ADMIN_TABS) {
     const { default: Page } = await PAGE[t.to]();
     const c = await mount(<Page />, { path: t.to });
     await vi.waitFor(() => expect(c.querySelector("h1"), t.to).not.toBeNull());
-    expect(c.querySelector("h1").textContent, t.to).toBe(t.label);
+    expect(c.querySelector("h1").textContent, t.to).toBe("平台管理");
+    expect(c.querySelector("h1").nextElementSibling?.textContent || "", t.to).toMatch(new RegExp(`^${t.label}`));
     unmount();
   }
 });

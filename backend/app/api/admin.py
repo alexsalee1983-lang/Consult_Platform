@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core import audit, sessions
+from ..core import audit, metrics, sessions
 from ..services import config_registry, eval_gate, gateway, jobs, ops, owner_gate, runtime_config, usage
 from ..core.auth import current_user, password_expired
 from ..core.config import get_settings
@@ -290,25 +290,39 @@ def _daily(db: Session, col, starts: list[datetime], *where) -> list[int]:
     return [int(x) for x in row]
 
 
-@router.get("/status-trend")
-def status_trend(db: Session = Depends(get_db)) -> dict:
+def guard_hit():
+    """审计里被 guard 判定的记录（带命中类别或 reason=guard）；配 result == "blocked" 即机密级拦截。"""
     from sqlalchemy import or_
 
+    from ..models import AuditLog
+
+    return or_(AuditLog.action == "guard.check", AuditLog.detail.like('%"kinds"%'),
+               AuditLog.detail.like('%"reason": "guard"%'))
+
+
+def bj_week() -> list[datetime]:
+    """北京时间近 7 天（含今天）每天 0 点，UTC 存储口径。"""
+    today = (utcnow() + BJ).replace(hour=0, minute=0, second=0, microsecond=0) - BJ
+    return [today - timedelta(days=6 - i) for i in range(7)]
+
+
+@router.get("/status-trend")
+def status_trend(db: Session = Depends(get_db)) -> dict:
     from ..models import AuditLog, Job
     from ..models.usage import LlmUsage
 
-    today = (utcnow() + BJ).replace(hour=0, minute=0, second=0, microsecond=0) - BJ
-    starts = [today - timedelta(days=6 - i) for i in range(7)]
+    starts = bj_week()
     s = get_settings()
     waiting, _ = gateway.queue_state()
-    guard = or_(AuditLog.action == "guard.check", AuditLog.detail.like('%"kinds"%'),
-                AuditLog.detail.like('%"reason": "guard"%'))
+    guard = guard_hit()
     return {
         "days": [(d + BJ).strftime("%m-%d") for d in starts],
         "queue": {"waiting": waiting, "alert": s.llm_queue_alert},
         "llm_calls": _daily(db, LlmUsage.at, starts),
         "guard_blocks": _daily(db, AuditLog.at, starts, AuditLog.result == "blocked", guard),
         "job_failed": _daily(db, Job.finished_at, starts, Job.status == "failed"),
+        "api_p95": metrics.api_p95(),               # #2043：近 24 小时逐时接口 p95（本进程，只有毫秒数）
+        "p95_alert_ms": s.api_p95_alert_ms,
     }
 
 

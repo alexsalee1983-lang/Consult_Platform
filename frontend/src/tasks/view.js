@@ -2,8 +2,14 @@
 // 五期 A84（负责人 12-04）：第一层按急缓（今天必须 / 本周 / 可以等），第二层按事情类型（四类）；
 // 每张卡带“项目 / 知识”标签可一键筛选；层内顺序沿用后端排序值（紧迫度 ÷ 预估工时），这里不重排。
 export const LAYERS = [["today", "今天必须", "var(--crim)"], ["week", "本周", "var(--amber)"], ["wait", "可以等", "var(--tx3)"]];
-export const GROUPS = [["sign", "签署与确认"], ["approve", "审批认可"], ["exception", "例外与处置"], ["material", "补资料"]];
-export const DOMAINS = [["", "全部"], ["project", "项目"], ["knowledge", "知识"]];
+export const GROUPS = [["sign", "签署与确认"], ["approve", "审批与认可"], ["exception", "例外与处置"], ["material", "补资料"]];
+
+// issue 2032（60-v10 tasks）：第二条切换 = 全部项目 / 各项目代号（按卡片出现顺序）/ 知识中心（有知识卡才出）
+export function scopeOptions(tasks) {
+  const xs = filterTasks(tasks);
+  const codes = [...new Set(xs.filter((t) => t.domain !== "knowledge" && t.project_code).map((t) => t.project_code))];
+  return [["", "全部项目"], ...codes.map((c) => [c, c]), ...(xs.some((t) => t.domain === "knowledge") ? [["kb", "知识中心"]] : [])];
+}
 
 // 本人可处理数 = 侧栏角标
 export function actionableCount(tasks) {
@@ -72,7 +78,7 @@ export function findFocus(tasks, focus) {
 // 从“去处理”出去时记下是哪张卡；办完（这张卡从清单里消失）自动回我的任务。只存在本标签页的会话存储里，不含正文
 const BACK = "cp.taskBack";
 export function startTask(t, store = globalThis.sessionStorage) {
-  try { store?.setItem(BACK, JSON.stringify({ key: taskKey(t), kind: t.kind, ref_id: t.ref_id })); } catch { /* 存不了就不回 */ }
+  try { store?.setItem(BACK, JSON.stringify({ key: taskKey(t), kind: t.kind, ref_id: t.ref_id, returnable: !!t.returnable })); } catch { /* 存不了就不回 */ }
 }
 export function taskBack(store = globalThis.sessionStorage) {
   try { return JSON.parse(store?.getItem(BACK) || "null"); } catch { return null; }
@@ -85,7 +91,7 @@ export const stillOpen = (tasks, back) => (tasks || []).some((t) => t.kind === b
 // F2（LD16）：选定后的落实入口（借调与改计划在组合看板，放弃该章到项目里标注）
 export const TRADE_GO = { add: "去组合看板借调专家", delay: "去组合看板改项目计划", drop: "去我的项目标注该章" };
 export function tradeFollowup(choice) {
-  return choice === "drop" ? "/projects" : "/projects?tab=overview";
+  return choice === "drop" ? "/projects" : "/portfolio";   // issue 2071：项目总览单独一页（60-v10 左栏三项）
 }
 
 // 六期 A180（55-v3 首页 C 页签）：首页一行问候 + 今天 / 本周 / 可以等计数 + 本周完成环 + 右侧窄栏（下次会议、按项目的待我确认）
@@ -108,22 +114,21 @@ export function layerCount(tasks) {
   return out;
 }
 
-// 本周完成环：现有接口不给“本人本周已办完”计数（不加后端），前端按周记下本周在本页出现过的卡键，
-// 现已不在清单里的算办完。只存卡键（类别:引用号），不存标题正文；换周清零。
-export function weekTally(prev, tasks, key) {
-  const now = filterTasks(tasks).map((t) => `${t.kind}:${t.ref_id}`);
-  const seen = prev?.week === key ? [...prev.seen] : [];
-  for (const k of now) if (!seen.includes(k)) seen.push(k);
-  const kept = seen.slice(-500);
-  const open = new Set(now);
-  return { week: key, seen: kept, done: kept.filter((k) => !open.has(k)).length, total: kept.length };
-}
-const TALLY = "cp.weekTally";
-export function loadTally(store = globalThis.localStorage) {
-  try { return JSON.parse(store?.getItem(TALLY) || "null"); } catch { return null; }
-}
-export function saveTally(t, store = globalThis.localStorage) {
-  try { store?.setItem(TALLY, JSON.stringify({ week: t.week, seen: t.seen })); } catch { /* 存不了就只显示本次 */ }
+// issue 1999（60-v10 我的任务）：计数一律取后端全量（分页后本地只有一页）。后端分页计数（issue 1998）给
+// counts.today / week / later / overdue / done_this_week；未上线时 today / week / later 退回 layers 计数，
+// 逾期退回已载入卡，本周已完成没有真数时为 null（界面不显示，不在本地猜）。
+export function pageCounts(d, tasks = d?.tasks || []) {
+  const c = d?.counts || {};
+  const lay = (k) => d?.layers?.[k]?.count;
+  const pick = (...xs) => xs.find((x) => typeof x === "number");
+  const local = layerCount(tasks);
+  const done = pick(c.done_this_week, d?.done_this_week);
+  return {
+    today: pick(c.today, lay("today"), local.today), week: pick(c.week, lay("week"), local.week),
+    later: pick(c.later, lay("wait"), local.wait),
+    overdue: pick(c.overdue, d?.overdue_count, filterTasks(tasks).filter((t) => t.overdue).length),
+    done: done ?? null,
+  };
 }
 
 // 按项目的待我确认：签署与确认类、带项目代号的卡，按项目归并；标题去重，最多列 3 个

@@ -75,7 +75,7 @@ test("五期 A75 驾驶舱待办同源：全景总数 = 四个环节之和；判
   assert.equal(all.length, ["input", "requirements", "analysis", "output"].reduce((n, s) => n + segTodos(all, s).length, 0));
   const card = all.find((t) => t.title === "矛盾");
   assert.equal(card.target, "drawer:card:5");
-  assert.equal(all.find((t) => t.title === "范围待定").target, "/project/BANK-A/n3-facts");
+  assert.equal(all.find((t) => t.title === "范围待定").target, "/project/BANK-A/n3-report?part=facts");
   assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 1, 3, 1]);
   assert.deepEqual(deskCounts(desk), { pend: 3, ok: 1, upd: 0, fz: 1 });
   assert.deepEqual(outputCounts(P), { pend: 2, ok: 0, upd: 0, fz: 1 });

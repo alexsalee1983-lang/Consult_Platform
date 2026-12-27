@@ -8,10 +8,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { bjDayAfter, fmtTime } from "../localDate.js";
+import { useVirtual } from "../speed.js";
 import { LoadFail, Loading } from "./common.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import ImportPanel from "./ImportPanel.jsx";
 import { Drawer, EmptyState, RelLink, StatusChip } from "./kit.jsx";
+import { CHART_H } from "./charts.jsx";
+
+const px = (n) => `${n}px`;   // 虚拟化占位行高（只经自定义属性传，issue 1406 口径）
 
 export const COLLECT_SUBS = [["ledger", "台账"], ["survey", "问卷汇总"], ["interview", "访谈汇总"], ["observe", "观察汇总"], ["asks", "追问清单"]];
 const MAX_SCORE = 5;   // 问卷自评满分 5（与后端 collect_summary.score 一致）
@@ -64,7 +68,8 @@ export function arrivalLines(series, today, w = 460, h = 180, pad = 30) {
 export function ArrivalCurve({ arrival }) {
   const [dept, setDept] = useState("");
   const s = (dept && arrival.by_dept[dept]) || arrival.all;
-  const L = arrivalLines(s, arrival.today);
+  const AH = CHART_H.main;   // 总成 2.5 主图档
+  const L = arrivalLines(s, arrival.today, 460, AH);
   return (
     <div aria-label="累积到货曲线">
       <div className="sb mb6"><span className="row g8"><span className="cap">累积到货曲线</span>
@@ -73,7 +78,7 @@ export function ArrivalCurve({ arrival }) {
         </select></span>
         <span className="sub">已到 <b className="mono">{s.got}</b> / 应收 <b className="mono">{s.total}</b>{s.overdue > 0 && <> · 逾期 <b className="mono">{s.overdue}</b></>}</span></div>
       {!L ? <div className="sub">{s.total ? "还没有约定日期和到货。" : "资料台账还没有应收项。"}</div> : (
-        <svg viewBox="0 0 460 180" width="100%" height="180" role="img" aria-label="计划、实际与逾期">
+        <svg viewBox={`0 0 460 ${AH}`} width="100%" height={AH} role="img" aria-label="计划、实际与逾期">
           <line x1="30" y1={L.base} x2="430" y2={L.base} stroke="var(--ln)" />
           <line x1="30" y1={L.top} x2="430" y2={L.top} stroke="var(--ln)" strokeDasharray="2 3" />
           <text x="26" y={L.top + 4} fontSize="10" textAnchor="end" fill="var(--tx3)">{s.total}</text>
@@ -82,8 +87,8 @@ export function ArrivalCurve({ arrival }) {
           {L.todayX != null && <line x1={L.todayX} y1="16" x2={L.todayX} y2={L.base} stroke="var(--cyan)" strokeDasharray="2 3" />}
           {L.lastPt && Array.from({ length: s.overdue }, (_, i) => (
             <circle key={i} aria-label="逾期" cx={L.lastPt.x - i * 8} cy={Math.min(L.base - 4, L.lastPt.y + 10)} r="4" fill="var(--crim)" />))}
-          <text x="30" y="176" fontSize="10" fill="var(--tx3)">{L.first.slice(5)}</text>
-          <text x="430" y="176" fontSize="10" textAnchor="end" fill="var(--tx3)">{L.end.slice(5)}</text>
+          <text x="30" y={AH - 4} fontSize="10" fill="var(--tx3)">{L.first.slice(5)}</text>
+          <text x="430" y={AH - 4} fontSize="10" textAnchor="end" fill="var(--tx3)">{L.end.slice(5)}</text>
         </svg>)}
       <div className="row g14 sub"><span>┄ 计划</span><span>━ 实际</span><span className="c-r">● 逾期</span></div>
     </div>
@@ -236,9 +241,13 @@ export function Ledger({ code }) {
   const [pop, setPop] = useState(null);   // {kind: "nudge" | "import", row}
   const src = sp.get("src");   // issue 1811：场次角标“应收 N”进来只看来源 = 本场（5.15.6）
   const clearSrc = () => setSp((cur) => { const n = new URLSearchParams(cur); n.delete("src"); return n; });
+  const items = v?.items || [];
+  const { counts, groups } = src ? ledgerView(items.filter((x) => x.source === src), "all", g) : ledgerView(items, f, g);
+  // issue 2195（总成 2.7）：分组标题行与台账行摊平后一起切片，超 100 行只渲染可见窗口
+  const flat = groups.flatMap(([name, rows]) => [{ name, n: rows.length }, ...rows.map((x) => ({ x }))]);
+  const vr = useVirtual(flat.length, { rowH: 40, height: 640 });
   if (bad) return <LoadFail what="回收台账" onRetry={load} />;
   if (!v) return <Loading inline />;
-  const { counts, groups } = src ? ledgerView((v.items || []).filter((x) => x.source === src), "all", g) : ledgerView(v.items || [], f, g);
   const tomorrow = bjDayAfter(1);
   return (
     <section className="pnl pad mb8" aria-label="回收台账">
@@ -251,20 +260,22 @@ export function Ledger({ code }) {
         </span></div>
       {src && <div className="row g8 mb8 sub" aria-label="只看本场应收">只看 场次 {src} 的应收<button type="button" className="u-btn sm" onClick={clearSrc}>清除</button></div>}
       {groups.length ? (
-        <div className="tbl-wrap">
+        <div className="tbl-wrap" {...vr.box}>
           <table className="tbl" aria-label="回收台账清单">
             <thead><tr><th align="left">编号</th><th align="left">名称</th><th align="left">{g === "dept" ? "来源" : "提供部门"}</th><th align="left">约定</th><th align="left">状态</th><th align="left">操作</th></tr></thead>
-            <tbody>{groups.map(([name, rows]) => [
-              <tr key={`g-${name}`} className="grp"><td colSpan={6}><b>{name}</b> <span className="sub mono">{rows.length}</span></td></tr>,
-              ...rows.map((x) => (
-                <tr key={x.code}><td className="mono">{x.code}</td><td>{x.name}</td>
+            <tbody>
+              {vr.padTop > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padTop) }} />}
+              {flat.slice(vr.start, vr.end).map(({ name, n, x }) => (!x
+                ? <tr key={`g-${name}`} className="grp"><td colSpan={6}><b>{name}</b> <span className="sub mono">{n}</span></td></tr>
+                : <tr key={x.code}><td className="mono">{x.code}</td><td>{x.name}</td>
                   <td>{g === "dept" ? (x.source ? `场次 ${x.source}` : "资料清单") : x.provider || "—"}</td>
                   <td className="mono">{x.due_on ? x.due_on.slice(5) : "—"}</td>
                   <td>{ledgerChip(x)}{x.nudged_on && <span className="sub mono" aria-label={`${x.code} 已催`}> 已催 {x.nudged_on.slice(5)}</span>}</td>
                   <td className="row g4">
                     {TODO(x) && <button type="button" className="u-btn sm" disabled={!!v.refusal} onClick={() => setPop({ kind: "import", row: x })}>导入这份</button>}
                     {canNudge(x, tomorrow) && <button type="button" className="u-btn sm" onClick={() => setPop({ kind: "nudge", row: x })}>催办</button>}
-                  </td></tr>))])}
+                  </td></tr>))}
+              {vr.padBottom > 0 && <tr aria-hidden="true" className="vpad" style={{ "--vpad": px(vr.padBottom) }} />}
             </tbody>
           </table>
         </div>
@@ -289,7 +300,7 @@ function Radar({ rows }) {
   if (rows.length < 3) return null;
   const pts = radarPoints(rows);
   return (
-    <svg width="220" height="200" viewBox="0 0 220 200" role="img" aria-label="问卷汇总雷达">
+    <svg width={CHART_H.main} height={CHART_H.main} viewBox="0 0 220 200" role="img" aria-label="问卷汇总雷达">
       {pts.map((p) => <line key={p.label} x1="110" y1="100" x2={p.ax} y2={p.ay} stroke="var(--ln)" />)}
       <polygon points={pts.map((p) => `${p.ax.toFixed(1)},${p.ay.toFixed(1)}`).join(" ")} fill="none" stroke="var(--ln)" />
       <polygon points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")} fill="var(--cyan)" fillOpacity="0.25" stroke="var(--cyan)" />

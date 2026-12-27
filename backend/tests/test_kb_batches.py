@@ -100,6 +100,20 @@ def test_page_eval_is_queued_and_records_accuracy(batch_root, kb_admin):
     counts = listed["counts"]
     assert counts["total"] > 0 and counts["compare"] is False and 0 <= counts["accuracy"] <= 1
     assert set(counts) == {"total", "compare", "accuracy", "passed"}   # 不带题目、答案
+    assert listed["regression_label"].startswith(("达标", "未达标"))     # #2040 回归评测列
+
+
+def test_regression_labels_follow_next_eval_2040():
+    from datetime import datetime, timedelta
+
+    t = datetime(2026, 12, 20)
+    imp = batches.Batch(kind="import", name="导入", status="done", source="page", created_by="x", created_at=t)
+    ev = batches.Batch(kind="eval", name="评测", status="done", source="page", created_by="x",
+                       created_at=t + timedelta(hours=1), counts={"accuracy": 0.9, "passed": True})
+    late = batches.Batch(kind="import", name="导入", status="done", source="page", created_by="x",
+                         created_at=t + timedelta(hours=2))
+    batches.regression_labels([late, ev, imp])
+    assert (ev.regression_label, imp.regression_label, late.regression_label) == ("达标 · 90%", "回归达标 · 90%", "未跑回归")
 
 
 @pytest.mark.parametrize(("body", "status"), [

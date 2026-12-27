@@ -21,7 +21,8 @@ def _seed_env(**kw) -> Settings:
             "test_account_totp_secret": "", "bootstrap_admin_username": "", "bootstrap_admin_password": "",
             "test_kb_admin_username": "kb-admin-t", "test_kb_admin_password": PW,
             "test_kb_admin_totp_secret": new_totp_secret(),
-            "test_lead_username": "lead-t", "test_lead_password": PW, "test_lead_totp_secret": new_totp_secret()}
+            "test_lead_username": "lead-t", "test_lead_password": PW, "test_lead_totp_secret": new_totp_secret(),
+            "test_lead2_username": "lead2-t", "test_lead2_password": PW, "test_lead2_totp_secret": new_totp_secret()}
     return Settings(_env_file=None, **{**base, **kw})
 
 
@@ -64,8 +65,9 @@ def test_reseed_is_idempotent_and_restores_role(db) -> None:
 
 def test_unconfigured_seeds_nothing(db) -> None:
     ensure_initial_users(db, _seed_env(test_kb_admin_username="", test_kb_admin_password="",
-                                       test_lead_username="", test_lead_password=""))
-    assert _user(db, "kb-admin-t") is None and _user(db, "lead-t") is None
+                                       test_lead_username="", test_lead_password="",
+                                       test_lead2_username="", test_lead2_password=""))
+    assert _user(db, "kb-admin-t") is None and _user(db, "lead-t") is None and _user(db, "lead2-t") is None
 
 
 def test_half_configured_rejected(db) -> None:
@@ -74,7 +76,8 @@ def test_half_configured_rejected(db) -> None:
 
 
 @pytest.mark.parametrize("override", [{"test_kb_admin_username": "kb"}, {"test_kb_admin_password": PW},
-                                      {"test_lead_username": "lead"}, {"test_lead_password": PW}])
+                                      {"test_lead_username": "lead"}, {"test_lead_password": PW},
+                                      {"test_lead2_username": "lead2"}, {"test_lead2_password": PW}])
 def test_prod_refuses_seed_accounts(override) -> None:
     with pytest.raises(BootstrapError, match="测试账号"):
         check_settings(Settings(_env_file=None, **{**PROD_OK, **override}))
@@ -84,3 +87,18 @@ def test_prod_seed_guard_in_ensure(db) -> None:
     with pytest.raises(BootstrapError):
         ensure_initial_users(db, _seed_env(app_env="prod"))
     assert _user(db, "kb-admin-t") is None
+
+
+def test_second_lead_seeded_for_disposal_final_confirm(db) -> None:
+    """#1934：处置终确认要另一位业务负责人，第二位业务负责人种子账号同样直接种好角色、写审计。"""
+    ensure_initial_users(db, _seed_env())
+    lead, lead2 = _user(db, "lead-t"), _user(db, "lead2-t")
+    assert lead2 is not None and lead2.id != lead.id
+    assert roles_of(db, lead2.id) == {PROJECT_LEAD}
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == "user.test_account")).all()
+    assert "TEST_LEAD2" in {json.loads(r.detail).get("seed") for r in rows}
+
+
+def test_second_lead_half_configured_rejected(db) -> None:
+    with pytest.raises(BootstrapError):
+        ensure_initial_users(db, _seed_env(test_lead2_totp_secret=""))

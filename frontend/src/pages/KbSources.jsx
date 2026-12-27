@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
+import { Legend, StackBars } from "../components/charts.jsx";
 import { PageHeader, onEnter } from "../components/kit.jsx";
 import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
@@ -177,14 +178,28 @@ export function AlarmPanel({ want = 0 }) {   // #1907 AC-kact-06：want = 我的
       <ul className="lst">
         {(list || []).map((a) => (
           <li key={a.id} className={`sb${a.id === want ? " rowsel" : ""}`} aria-current={a.id === want ? "true" : undefined}>
-            <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
-              <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
+            {/* issue 1976：自动发布暂停 / 已恢复卡（kind pause_* / resume_*）显示抽检计数、近 20 条样本与 Agent 意见摘要 */}
+            {a.kind?.startsWith("pause_") || a.kind?.startsWith("resume_") ? (
+              <span><span className={`u-chip ${a.kind.startsWith("pause_") ? "c-r" : "c-g"}`}>{a.label}</span>
+                {" "}最近 {a.counts?.checked ?? 0} 次抽检不通过 {a.counts?.failed ?? 0} 次（上限 {Math.round((a.counts?.fail_max ?? 0) * 100)}%）
+                {a.counts?.agent && (
+                  <span className="sub"> · Agent 抽检：通过 {a.counts.agent.passed}、不通过 {a.counts.agent.failed}、拿不准 {a.counts.agent.unsure}
+                    {(a.counts.agent.notes || []).length > 0 && `；问题：${a.counts.agent.notes.join("；")}`}</span>
+                )}
+                {(a.counts?.samples || []).length > 0 && (
+                  <span className="sub mono"> {a.counts.samples.map((x) => `${x.doc_id} ${x.state === "failed" ? "不通过" : "通过"}`).join(" · ")}</span>
+                )}</span>
+            ) : (
+              <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
+                <span className="sub mono"> {(a.batches || []).join(" · ")}</span>
+                {a.counts?.reason && <span className="sub"> · {a.counts.reason}</span>}</span>
+            )}
             <button type="button" className="u-btn" onClick={() => resolve(a.id)}>已处理</button>
           </li>
         ))}
       </ul>
       {err && <div className="err" role="alert">{err}</div>}
-      <div className="sub">核对来源是否改版或失效，在下方来源详情里降级、停用或修订后点“已处理”。</div>
+      <div className="sub">核对来源是否改版或失效，在下方来源详情里降级、停用或修订后点“已处理”；自动发布暂停期间新入库的转人工审核，到抽检页补抽检，达标后平台自动恢复。</div>
     </section>
   );
 }
@@ -218,7 +233,8 @@ function CollectActions({ onImported }) {
 }
 
 // 六期 #1815（总成 6.5、F.10 AC-gap-03）：下发包表按包号逐行列出；?pack= 直达该下发包那一行（缺口与补齐“去补”带来）
-const PACK_CHIP = { dispatched: "c-a", passed: "c-g", rejected: "c-r" };
+// #1977 五态（总成 6.5）：已下发 / 采集中 / 已回传 / 核对通过 / 整包拒收，由回传与核对自动推进，界面只读
+const PACK_CHIP = { dispatched: "c-a", collecting: "c-c", returned: "c-n", passed: "c-g", rejected: "c-r" };
 function PacksPanel({ ver }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
@@ -269,6 +285,8 @@ export function PackDetail({ code, onClose }) {
               <tr><th>下发</th><td className="mono">{d.batch} · {fmt(d.created_at)} · {d.urls.length} 个网址 · 缺口 {d.gap_ids.length} 个</td></tr>
               <tr><th>核对结果</th><td><span className={`u-chip ${PACK_CHIP[d.status] || ""}`}>{d.status_label}{d.status === "rejected" && d.problems ? ` · ${d.problems} 处问题` : ""}</span>
                 {d.return_batch && <span className="sub mono"> 回传批次 {d.return_batch}{d.returned_at ? ` · ${fmt(d.returned_at)}` : ""}</span>}</td></tr>
+              {d.check && <tr><th>命中</th><td aria-label="核对命中">{d.check.reason}</td></tr>}
+              {d.pending > 0 && <tr><th>在采</th><td>{d.status === "returned" ? "回传批次核对中" : "已回传部分网址"}，还在采 {d.pending} 个缺口</td></tr>}
               {d.redispatched && <tr><th>处理</th><td>已重新下发为 <span className="mono">{d.redispatched}</span></td></tr>}
             </tbody>
           </table>
@@ -282,6 +300,37 @@ export function PackDetail({ code, onClose }) {
         </div>
       )}
     </Drawer>
+  );
+}
+
+// #2189（60-v10 kopsk“采集量 · 近 8 周”）：每周回传文件数按通过 / 整批拒收堆叠，详情档；结论句数拒收批次（拒收已记审计）
+export function weeklyNote(ws) {
+  const rb = ws.reduce((a, w) => a + w.rejected_batches, 0);
+  const passed = ws.reduce((a, w) => a + w.passed, 0);
+  if (rb) return `近 ${ws.length} 周 ${rb} 批整批拒收（白名单外网址、哈希不符等核对问题），已审计。`;
+  return passed ? `近 ${ws.length} 周回传 ${passed} 份，全部核对通过。` : `近 ${ws.length} 周没有采集回传批次。`;
+}
+
+function WeeklyPanel() {
+  const [ws, setWs] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { api.kbReturnsWeekly().then(setWs).catch(setErr); }, []);
+  const series = [
+    { label: "通过", color: "var(--ok)", values: (ws || []).map((w) => w.passed) },
+    { label: "整批拒收", color: "var(--crim)", values: (ws || []).map((w) => w.rejected) },
+  ];
+  return (
+    <section className="pnl pad" aria-label="采集量近 8 周">
+      <div className="sb"><h2 className="h2">采集量 · 近 8 周</h2><span className="sub">采集机只抓白名单网址；部署机核清单、哈希、白名单</span></div>
+      {!ws ? <Loading error={err} /> : (
+        <>
+          <StackBars days={ws.map((w) => w.week)} series={series} h={340} tier="detail"
+            label={`采集量近 8 周按核对结果（${ws[0]?.week}～${ws[ws.length - 1]?.week}，单位：份）`} />
+          <Legend parts={series.map((s) => ({ label: s.label, color: s.color, value: s.values.reduce((a, b) => a + b, 0) }))} />
+          <div className="chartnote"><b>结论：</b>{weeklyNote(ws)}</div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -348,6 +397,7 @@ export default function KbSources() {
     <>
       <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
       <AlarmPanel want={Number(params.get("alarm")) || 0} />
+      <WeeklyPanel />
       <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">

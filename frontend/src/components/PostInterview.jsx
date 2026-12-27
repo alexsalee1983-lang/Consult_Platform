@@ -72,7 +72,7 @@ export default function PostInterview({ code }) {
       <div className="sb"><span className="cap">访谈后补充 · <span className="mono">{v.open}</span></span>
         <span className="row g6"><span className="sub">只问访谈后才知道的，逐题点选，结果写进事实清单</span>
           <StatusChip tone={v.questions.length ? "warn" : "ok"}>已答 {v.history.length} / {v.history.length + v.questions.length}</StatusChip>
-          <RelLink to={`/project/${encodeURIComponent(code)}/n3-facts`}>去事实清单</RelLink></span></div>
+          <RelLink to={`/project/${encodeURIComponent(code)}/n3-report?part=facts`}>去事实清单</RelLink></span></div>
       {kinds.map(([k, name]) => (
         <section key={k} aria-label={name} className="mt10">
           <div className="cap">{name}</div>

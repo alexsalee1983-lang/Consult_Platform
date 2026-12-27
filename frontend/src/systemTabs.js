@@ -8,6 +8,7 @@ const see = (key) => (u) => canSee(u, key);
 export const KB_OPS_TABS = [
   { to: "/kb/batches", label: "入库批次", show: see("kbBatches") },   // 采集批次也在这里；#1586 总成 v3.5 6.0：默认页签
   { to: "/kb/sources", label: "来源与采集", show: see("kbSources") },
+  { to: "/kb/sources#packs", label: "下发包", show: see("kbSources") },   // #2036 v10 页签；下发包表在来源与采集页，无独立路由
   { to: "/kb/poison", label: "投毒处置", show: (u) => access(u, "kbPoison") === "edit" },
   { to: "/kb/poison", label: "报告疑似投毒", show: (u) => access(u, "kbPoison") === "report" },
   { to: "/kb/ops/metrics", label: "运营指标", show: see("kbMetrics") },   // 护栏抽检不通过率在这里

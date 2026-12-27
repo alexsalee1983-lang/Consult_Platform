@@ -106,7 +106,7 @@ def batch(db: Session, user: User, ids: list[int], action: str, *, to: str = "",
             g.assignee = ""
         g.remind_stage, g.updated_at = 0, now
     db.commit()
-    done = [g.id for g in gaps]
+    done = sorted(g.id for g in gaps)                                    # PG 不保证 IN 查询顺序
     audit.record(db, actor=user.username, action="kb.gap_batch", result="allowed", op=action, n=len(done),
                  skipped=len(ids) - len(done), to=target.username if target else "",
                  reason_len=len(reason), reason_hash=audit.digest(reason) if reason else "",

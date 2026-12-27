@@ -77,6 +77,8 @@ export default function AdvisorDrawer({ code = null }) {
       {open && (
         <Drawer title="顾问对话" onClose={close}>
           <ModelDownBar />
+          {/* #2009 60-v10 顾问对话抽屉说明句（资质边界用语） */}
+          <div className="sub" role="note" aria-label="顾问对话说明">可以问知识口径、请我改写段落、解释差距分析写法；回答只作差距分析、符合性初判和整改建议的参考 · 经网关调用公司私有化模型 · {code ? "只读本项目与知识库" : "只读知识库"}</div>
           {!code ? <KbAsk draft={draft} /> : (
             <>
               <nav className="u-tabs" aria-label="抽屉分类">

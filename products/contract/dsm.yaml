@@ -2,7 +2,8 @@
 # 选项取自同产品黄金样例（资料仓 Consult_Knowledge drafts/golden/dsm，golden 为 golden_id），样例本身待专家认可；
 # 样例为虚拟客户，只借结构与常见取舍，不照抄数字。规则与通用题见 checks.yaml。
 product: DSM
-weeks: {typical: 14, min: 10, source: 公司标准写法初值；黄金样例暂无整项目工期，专家复核时补}
+# issue 1926（负责人 12-22 同意）：按模板包 products/packs/DSM/00 标准交付 10～14 周；深度 14～18 周为通用模型估算、待专家复核，认可前不写进合同配置。
+weeks: {typical: 14, min: 10, source: 模板包标准交付 10～14 周；深度 14～18 周待专家复核，未进合同配置}
 deliverables_min: [D1, D2, D3, D4, D5, D6, D7, D8]
 questions:
 - id: DSM-Q01

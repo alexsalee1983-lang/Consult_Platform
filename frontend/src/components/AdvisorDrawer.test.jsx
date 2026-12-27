@@ -46,6 +46,7 @@ test("沿用本项目最近的咨询师对话，发消息带当前页", async ()
   await render("/project/BANK-A/deliverables/D4");
   expect(byText("待我处理 1")).toBeTruthy();                         // 按钮上带本项目待办数，别的项目不算
   await click(byText("顾问对话"));
+  expect(el.querySelector('[aria-label="顾问对话说明"]').textContent).toContain("经网关调用公司私有化模型");   // #2009 60-v10
   expect(el.textContent).toContain("当前页：交付管理 · 交付件");
   expect(el.textContent).toContain("上次的问题");
   const ta = el.querySelector("textarea");
@@ -63,7 +64,7 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
   stub.conversations = async () => [];
   const created = [];
   stub.createConversation = async (code, page) => { created.push([code, page]); return { id: 11, agent_code: "consult-coordinator", messages: [] }; };
-  await render("/project/BANK-A/n3-facts");
+  await render("/project/BANK-A/n3-report?part=facts");
   await click(byText("顾问对话"));
   expect(created).toEqual([]);
   await click(byText("待我处理（1）"));
@@ -78,8 +79,8 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { el.querySelector("form.composer").requestSubmit(); });
-  expect(created).toEqual([["BANK-A", "中期汇报 · 事实"]]);                      // 不选 Agent：只带当前页，平台路由
-  expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "中期汇报 · 事实" });
+  expect(created).toEqual([["BANK-A", "中期汇报 · 材料"]]);                      // 不选 Agent：只带当前页，平台路由
+  expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "中期汇报 · 材料" });
 });
 
 async function type(text) {
@@ -117,6 +118,7 @@ test("A63：不在项目里时是公司知识问答，答案附依据原文卡",
   await render("/my-tasks", null);
   await click(byText("顾问对话"));
   expect(el.textContent).toContain("公司知识问答");
+  expect(el.querySelector('[aria-label="顾问对话说明"]').textContent).toContain("回答只作差距分析、符合性初判和整改建议的参考");   // #2009 60-v10
   expect(el.textContent).not.toContain("待我处理（");
   await type("夜间值守怎么安排");
   expect(asked).toEqual([["夜间值守怎么安排", []]]);

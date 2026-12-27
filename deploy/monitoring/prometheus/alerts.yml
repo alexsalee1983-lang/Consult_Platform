@@ -90,6 +90,16 @@ groups:
         expr: time() - max(cp_kb_sync_last_timestamp_seconds{job="backend",state="realign"}) < 3600
         labels: {severity: warning}
         annotations: {summary: "部署机资料仓有本地提交或改动，已另存到 KB_SYNC_STALL_DIR 并对齐到上游，同步继续；查明是谁在部署机资料仓里改了东西（审计 kb.sync.realign，#1856）"}
+      - alert: 知识快照失败
+        expr: max(cp_kb_snapshot_last_timestamp_seconds{job="backend",state="fail"}) > max(cp_kb_snapshot_last_timestamp_seconds{job="backend",state="ok"})
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "scripts/kb_snapshot.sh 最近一次知识快照失败且还没恢复（审计 kb.snapshot.fail 的 stage 为失败阶段），资料仓异地备份停在上一份，看 kb_snapshot 日志（#2095）"}
+      - alert: 知识快照超过26小时
+        expr: (time() - max(cp_kb_snapshot_last_timestamp_seconds{job="backend",state="ok"}) > 93600) and max(cp_kb_snapshot_last_timestamp_seconds{job="backend",state="ok"}) > 0
+        for: 30m
+        labels: {severity: warning}
+        annotations: {summary: "超过 26 小时没有成功的知识快照（只在跑过快照的部署机上报），检查 scripts/kb_snapshot.sh 的定时任务（#2095）"}
       - alert: 机密级拦截激增
         expr: sum(increase(cp_guard_blocks_total[1h])) > 30
         labels: {severity: warning}

@@ -202,3 +202,57 @@ def test_example_catalog_is_valid(monkeypatch):
     assert cat is not None
     plan = model_catalog.plan(cat, "review", "standard", {"deepseek"})
     assert plan.models[0].family == "glm" and "minimax-standard-model" not in [m.id for m in plan.models]
+
+
+def test_review_family_status_warns_without_second_family(monkeypatch):
+    """issue 2055（负责人 12-23）：健康检查 review_family 在只有一个家族时告警“缺第二家族”，两家族为 ok。"""
+    s = get_settings()
+    monkeypatch.setattr(s, "llm_model_catalog", json.dumps({"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"}]}))
+    assert model_catalog.review_family_status() == model_catalog.SECOND_FAMILY_MISSING
+    monkeypatch.setattr(s, "llm_model_catalog", json.dumps({"models": [
+        {"id": "ds-s", "family": "deepseek", "tier": "standard"}, {"id": "glm-s", "family": "glm", "tier": "standard"}]}))
+    assert model_catalog.review_family_status() == "ok"
+    monkeypatch.setattr(s, "llm_model_catalog", "")
+    for k in ("llm_model_reasoning", "llm_model_standard", "llm_model_light"):
+        monkeypatch.setattr(s, k, "deepseek-v4.1-flash")
+    assert "缺第二家族" in model_catalog.review_family_status()
+
+
+# ---- 单个模型自带接口地址与密钥（第二家族在另一家模型平台）----
+
+def test_model_with_own_base_url_and_key_env(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "llm_base_url", "http://model.internal/v1")
+    monkeypatch.setattr(s, "llm_api_key", "main-key")
+    monkeypatch.setattr(s, "llm_max_retries", 0)
+    monkeypatch.setenv("LLM_API_KEY_GLM", "glm-key")
+    seen: list[tuple[str, str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append((request.url.host, request.headers.get("authorization", ""), body["model"]))
+        return httpx.Response(200, json={"model": body["model"], "usage": {},
+                                         "choices": [{"message": {"content": "评审意见"}}]})
+
+    gateway.set_transport(httpx.MockTransport(handler))
+    try:
+        _catalog(monkeypatch, {"models": [
+            {"id": "ds-s", "family": "deepseek", "tier": "standard"},
+            {"id": "glm-s", "family": "glm", "tier": "standard",
+             "base_url": "http://glm.internal/v4/", "api_key_env": "LLM_API_KEY_GLM"},
+        ]})
+        assert _call().model == "ds-s"
+        assert _call(role="review", exclude_families={"deepseek"}).model == "glm-s"
+    finally:
+        gateway.set_transport(None)
+    assert seen == [("model.internal", "Bearer main-key", "ds-s"), ("glm.internal", "Bearer glm-key", "glm-s")]
+
+
+@pytest.mark.parametrize("bad", [
+    {"models": [{"id": "x", "family": "glm", "api_key_env": "DATABASE_URL"}]},
+    {"models": [{"id": "x", "family": "glm", "base_url": "glm.internal/v4"}]},
+])
+def test_model_endpoint_fields_validated(monkeypatch, bad):
+    _catalog(monkeypatch, bad)
+    with pytest.raises(model_catalog.CatalogError):
+        model_catalog.load()

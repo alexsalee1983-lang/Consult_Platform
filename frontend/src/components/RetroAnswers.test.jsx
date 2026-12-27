@@ -29,12 +29,12 @@ function type(node, value) {
 const QS = [["diff", "哪里和预期不一样"], ["keep", "做得好、下次保持"], ["next", "下次怎么做"]];
 const ANS = (over = {}) => ({
   questions: QS.map(([key, name]) => ({ key, name, text: "", by: "", at: null })),
-  prefill_diff: "人日超 6%；签字前改动率 28%", started: false,
+  prefill_diff: "周期超 6 天；签字前改动率 28%", started: false,
   team: [{ username: "xuqing", text: "", at: null, done: false }], pending: ["xuqing"], mine: "",
   can_edit: true, can_supplement: false, closed: false, limit: 500, ...over });
 
 test("initialAnswers：diff 为空时用预填，填过的照原文", () => {
-  expect(initialAnswers(ANS())).toEqual({ diff: "人日超 6%；签字前改动率 28%", keep: "", next: "" });
+  expect(initialAnswers(ANS())).toEqual({ diff: "周期超 6 天；签字前改动率 28%", keep: "", next: "" });
   const a = ANS();
   a.questions[0].text = "已改";
   expect(initialAnswers(a).diff).toBe("已改");
@@ -46,13 +46,13 @@ test("项目经理：三问预填可改，保存只传三问；团队待填列�
   const onLoaded = vi.fn();
   const c = await render(<RetroAnswers code="BANK-A" onLoaded={onLoaded} />);
   expect(onLoaded).toHaveBeenCalled();
-  expect(c.querySelector('textarea[aria-label="哪里和预期不一样"]').value).toBe("人日超 6%；签字前改动率 28%");
+  expect(c.querySelector('textarea[aria-label="哪里和预期不一样"]').value).toBe("周期超 6 天；签字前改动率 28%");
   expect(c.textContent).toContain("（已预填，可改）");
   expect(c.textContent).toContain("（会变成候选）");
   await act(async () => type(c.querySelector('textarea[aria-label="下次怎么做"]'), " 启动会挑明牵头部门 "));
   await act(async () => btn(c, "保存三问").click());
   expect(stub.saveRetroAnswers).toHaveBeenCalledWith("BANK-A",
-    { diff: "人日超 6%；签字前改动率 28%", keep: "", next: "启动会挑明牵头部门" });
+    { diff: "周期超 6 天；签字前改动率 28%", keep: "", next: "启动会挑明牵头部门" });
   expect(c.querySelector('[aria-label="团队补充"]').textContent).toContain("xuqing");
   expect(c.querySelector('[aria-label="团队补充"]').textContent).toContain("待填");
 });
@@ -81,7 +81,7 @@ test("复盘已提交：三问只读，不出保存", async () => {
 });
 
 const OPP = (can_edit = true) => ({ can_edit, note: "只记机会名和规模，不带客户原文", items: [
-  { id: 1, name: "整改实施", scale: "约 60 人日", status: "handed", status_name: "已转商务" },
+  { id: 1, name: "整改实施", scale: "约 3 个月", status: "handed", status_name: "已转商务" },
   { id: 2, name: "监管检查前预演", scale: "", status: "draft", status_name: "待确认" }] });
 
 test("后续机会：项目经理登记、确认转商务、删除；已转商务的不出按钮", async () => {
@@ -91,7 +91,7 @@ test("后续机会：项目经理登记、确认转商务、删除；已转商�
   stub.removeOpportunity = vi.fn(async () => null);
   const c = await render(<Opportunities code="BANK-A" />);
   const li = c.querySelectorAll('[aria-label="后续机会列表"] li');
-  expect(li[0].textContent).toContain("整改实施（约 60 人日）");
+  expect(li[0].textContent).toContain("整改实施（约 3 个月）");
   expect(li[0].querySelectorAll("button")).toHaveLength(0);
   await act(async () => btn(li[1], "确认转商务").click());
   expect(stub.handOverOpportunity).toHaveBeenCalledWith("BANK-A", 2);

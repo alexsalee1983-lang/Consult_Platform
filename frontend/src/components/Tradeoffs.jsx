@@ -13,7 +13,7 @@ const COLS = [["text", "做法"], ["cost", "成本量级"], ["period", "周期"]
 const DECIDERS = { exec: "须客户高层定", consultant: "顾问可定" };
 const BADGES = [["D5", "目标方案"], ["D7", "整改建议路线图"], ["review_ppt", "评审 PPT"]];
 
-function DecisionCard({ code, q, manager, qaTo, onDone }) {
+function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
   const [edit, setEdit] = useState(null);          // {key, vals}
   const [rec, setRec] = useState(null);            // {key, why}
   const [pv, setPv] = useState(null);              // {key, data}
@@ -48,7 +48,7 @@ function DecisionCard({ code, q, manager, qaTo, onDone }) {
   const setWho = (d) => run(async () => { await api.tradeoffDecider(code, q.id, d); await onDone(); });
   return (
     <li className="card" aria-label={q.title}>
-      <div className="sb"><span>{q.title}</span>
+      <div className="sb"><h3 className="h3">D-{no} · {q.title}</h3>{/* issue 2035：60-v10 决策卡标题 */}
         <span>{q.decider ? <span className={`u-chip ${exec ? "c-a" : "c-c"}`}>{DECIDERS[q.decider]}</span> : <span className="u-chip c-n">未标须谁定</span>}
           {" "}<span className="sub">{open ? "待选" : `已选 ${q.choice || "自定义"}`}</span></span></div>
       {manager && (
@@ -185,7 +185,7 @@ export default function Tradeoffs({ code, qaTo }) {
   }
   return (
     <section className="pnl pad mb12" aria-label="方案取舍">
-      <div className="sb"><span className="cap">方案取舍 · <span className="mono">{v.questions.length}</span></span>
+      <div className="sb"><h3 className="h3">取舍决策卡 <span className="mono sub">{v.questions.length}</span></h3>
         <button className="u-btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : "请 Agent 出题"}</button></div>
       <section aria-label="已知约束" className="mt10">
         <div className="cap">已知约束</div>
@@ -204,7 +204,7 @@ export default function Tradeoffs({ code, qaTo }) {
       )}
       {v.questions.length > 0 && (
         <ul className="lst mt10">
-          {v.questions.map((q) => <DecisionCard key={q.id} code={code} q={q} manager={!!v.manager} qaTo={qaTo} onDone={done} />)}
+          {v.questions.map((q, i) => <DecisionCard key={q.id} no={i + 1} code={code} q={q} manager={!!v.manager} qaTo={qaTo} onDone={done} />)}
         </ul>
       )}
       {v.rewrites?.length > 0 && (

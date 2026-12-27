@@ -153,7 +153,7 @@ export function ReviewActions({ v, onDone }) {
 
   async function act(role, decision) {
     if (decision === "reject" && !comment.trim()) { setError("退回须写理由：哪里不对、要怎么改"); return; }
-    if (decision === "reject" && !(await askConfirm({ title: "确认退回？", risk: "退回后这个版本不能再改，需要建新版本重新提交。" }))) return;
+    if (decision === "reject" && !(await askConfirm({ title: "退回这个版本？", risk: "退回后这个版本不能再改，需要建新版本重新提交。", okText: "退回" }))) return;
     setBusy(true);
     setError("");
     try {
@@ -214,7 +214,7 @@ function PublishedActions({ v, onDone }) {
       )}
       {hasRole(user, "knowledge_admin") && (
         <button type="button" className="u-btn" disabled={busy}
-          onClick={async () => { const r = await askConfirm({ title: "下线这份知识？", risk: "下线后检索不再命中，Agent 不再引用。", reason: "下线原因" }); if (r) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
+          onClick={async () => { const r = await askConfirm({ title: "下线这份知识？", risk: "下线后检索不再命中，Agent 不再引用。", reason: "下线原因", okText: "下线" }); if (r) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
       )}
       {error && <div className="err" role="alert">{error}</div>}
     </div>
@@ -421,7 +421,7 @@ export default function KbReview() {
                   <span>{c.document} <span className="mono">{c.clause}</span></span>
                   {!c.found ? <span className="u-chip c-a">待核</span>
                     : c.ref_status === "current" ? <span className="u-chip c-g">原文已核对</span>
-                      : <span className="u-chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
+                      : <span className="u-chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代", reference: "参考" }[c.ref_status] || c.ref_status}</span>}
                 </div>
                 {c.found && !c.catalog && <div className="preview mh-140">{c.excerpt}</div>}
                 {c.found && c.catalog && <div className="sub">条款目录（标准原文不入库，请查阅原件）· {c.src_doc_id}</div>}

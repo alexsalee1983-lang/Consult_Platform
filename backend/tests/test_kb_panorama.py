@@ -154,4 +154,47 @@ def test_reuse_top_cited_last_date_zero_and_restricted():
 def test_api_panorama_has_reuse():
     with logged_in_client(app, create_user(("consultant",))) as c:
         body = c.get("/api/kb/panorama").json()
-    assert set(body["reuse"]) == {"top", "zero"} and isinstance(body["reuse"]["zero"], int)
+    assert set(body["reuse"]) == {"top", "zero", "cited_30d", "reuse_rate", "top10_share"} and isinstance(body["reuse"]["zero"], int)
+
+
+def test_reuse_three_numbers_cited_30d_rate_top10():
+    """#2005（60-v10 知识全景“引用与复用”）：近 30 天有效引用次数、复用率（被引用过的条目占比）、集中度（前 10% 条目占引用比例）。"""
+    from datetime import UTC, datetime
+
+    from app.kb.cite_archive import Cite
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    rows = [_row(i) for i in range(1, 21)] + [_row(99, restricted=True, visible_roles=())]
+    old, new = datetime(2026, 10, 1, tzinfo=UTC), datetime(2026, 12, 10, tzinfo=UTC)
+    cites = {"KB-000001": Cite(10, new, [new] * 4 + [old] * 6), "KB-000002": Cite(6, new, [new] * 6),
+             "KB-000003": Cite(4, old, [old] * 4), "KB-000099": Cite(50, new, [new] * 50)}
+    out = pn.reuse(rows, cites, knowledge=False, now=now)
+    assert out["cited_30d"] == 10                 # 4 + 6；受限条目顾问不计
+    assert out["reuse_rate"] == 15                # 3 / 20
+    assert out["top10_share"] == 80               # 前 2 条（20 × 10%）16 / 20
+    empty = pn.reuse([_row(1)], {}, knowledge=False, now=now)
+    assert empty["cited_30d"] == 0 and empty["reuse_rate"] == 0 and empty["top10_share"] is None
+
+
+def test_api_panorama_reuse_has_three_numbers_and_domain_control_state():
+    _publish("SOC.ORG.01")
+    dom = ontology.load().controls["SOC.ORG.01"].domain_key
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        body = c.get("/api/kb/panorama").json()
+        assert {"cited_30d", "reuse_rate", "top10_share"} <= set(body["reuse"])
+        d = c.get(f"/api/kb/panorama/domains/{dom}").json()
+        assert all("state" in x for x in d["controls"])
+        assert {x["state"] for x in d["controls"]} <= {"可写", "勉强", "不能写", None}
+        p = c.get(f"/api/kb/panorama/domains/{dom}", params={"view": "product", "product": "SOC"}).json()
+        assert any(x["state"] for x in p["controls"])         # SOC 产品配置有落在本域的新格式槽位
+
+
+def test_control_states_same_chapter_rule():
+    """控制项状态 = 落在该控制项检查点上的槽位按健康总览章节规则判（缺且必填/依据 → 不能写；有非可用 → 勉强；全可用 → 可写）。"""
+    from app.kb import reconcile
+
+    slots = [{"checkpoint": "SOC.ORG.01.1", "state": "ok", "required": True, "layer": "方法"},
+             {"checkpoint": "SOC.ORG.01.2", "state": "weak", "required": False, "layer": "实践"},
+             {"checkpoint": "SOC.ORG.02.1", "state": "missing", "required": False, "layer": "依据"},
+             {"checkpoint": "SOC.ORG.03.1", "state": "ok", "required": True, "layer": "依据"}]
+    assert reconcile.states_by_control(slots) == {"SOC.ORG.01": "勉强", "SOC.ORG.02": "不能写", "SOC.ORG.03": "可写"}

@@ -93,15 +93,15 @@ test("issue 1531 日程冲突：超每日现场场次上限、超客户排期每
   expect(scheduleConflicts(over, null)).toEqual([]);
 });
 
-test("issue 1531 复盘图：计划与实际对比线、改动率趋势、回访雷达；没数据不画", async () => {
+test("issue 1531 复盘图：改动率趋势、回访雷达；没数据不画", async () => {
   const summary = { mandays: { base: 60, changes: 6, weeks: 12, actual: [5, 12, 20] },
     edit_rate: { rate: 0.2, chapters: 6, deliverables: [{ code: "D2", rate: 0.3 }, { code: "D4", rate: 0.1 }] } };
   const revisit = { questions: [{ key: "pro", text: "专业度" }, { key: "usable", text: "交付件能直接用" }, { key: "comm", text: "响应与沟通" },
     { key: "burden", text: "对日常工作的打扰" }, { key: "recommend", text: "是否愿意推荐" }],
   record: { scores: { pro: 5, usable: 4, comm: 5, burden: 3 }, recommend: true, points: [] } };
   const c = await render(<RetroCharts summary={summary} revisit={revisit} />);
-  const plan = c.querySelector('[aria-label="计划与实际对比线"]');
-  expect(["plan", "contract", "actual"].every((k) => plan.querySelector(`[data-k="${k}"]`))).toBe(true);
+  expect(c.querySelector('[aria-label="计划与实际对比线"]')).toBe(null);   // #2012 人日累积线下线
+  expect(c.textContent).not.toContain("人日");
   const trend = c.querySelector('[aria-label="返工与改动率趋势"]');
   expect(trend.querySelectorAll('[data-k="rate"]').length).toBe(2);
   expect(trend.textContent).toContain("30%");

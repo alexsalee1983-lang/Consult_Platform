@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { SvgLabel } from "./charts.jsx";
-import { StatusChip } from "./kit.jsx";
+import { RelLink, StatusChip } from "./kit.jsx";
+import { TIERS } from "../bench/workbench.js";
 
 export const MODE_TONE = { cascade: "ok", stale: "warn", notify: "muted", keep: "info" };
 const MODE_NAME = { cascade: "级联", stale: "需更新", notify: "只提示", keep: "保留" };
@@ -88,9 +89,9 @@ export function SourceMapPanel({ code, data, onChanged }) {
   if (!data) return null;
   const deps = data.departments || [];
   return (
-    <section aria-label="信息源地图">
+    <section aria-label="数据源头表">
       <div className="pnl pad mb8">
-        <div className="sb"><span className="cap">五条同步规则</span><span className="sub">一处为源、就地可改、改前看影响、改后自动传、停用不删除</span></div>
+        <div className="sb"><h3 className="cap">五条同步规则</h3><span className="sub">一处为源、就地可改、改前看影响、改后自动传、停用不删除</span></div>
         <RuleSteps rules={data.rules || []} />
       </div>
       <div className="pnl pad mb8" aria-label="干系人部门">
@@ -109,7 +110,7 @@ export function SourceMapPanel({ code, data, onChanged }) {
         {retire && <RetireDialog key={retire} code={code} name={retire} onClose={() => setRetire("")} onDone={onChanged} />}
       </div>
       <div className="pnl pad">
-        <div className="sb"><span className="cap">信息源地图</span><span className="sub">{(data.classes || []).length} 类主数据</span></div>
+        <div className="sb"><h3 className="cap">数据源头表</h3><span className="sub">{(data.classes || []).length} 类主数据 · 原称“信息源地图”，该名现指调研准备的取证矩阵</span></div>
         <div className="tbl-wrap">
           <table className="tbl" aria-label="13 类主数据">
             <thead><tr><th>主数据</th><th>唯一源头</th><th>还能在哪改（回写源头）</th><th>谁跟着变</th><th>怎么传</th></tr></thead>
@@ -125,6 +126,36 @@ export function SourceMapPanel({ code, data, onChanged }) {
           </table>
         </div>
       </div>
+      <ReviewTiers />
     </section>
+  );
+}
+
+// issue 2034（v10 p59-sources“审阅分级”）：签 / 审 / 看 / 免 四级，人做什么取 bench/workbench.js 的 TIERS（定稿弹框同源）；
+// 材料分级以 规则与阈值 › 交付规则 为准（项目只能升不能降），这里列默认归级。
+const TIER_DOCS = {
+  sign: "差距报告、目标方案、路线图、制度包、结项 PPT、验收单、范围与计划确认单、授权与告知书、数据处置确认书",
+  review: "问卷、资料清单、观察安排表、日程与通知、事实确认表、纪要客户版、会议 PPT",
+  glance: "访谈提纲、观察记录表、追问清单、预判问答、议程、纪要内部版",
+  exempt: "回收台账、三类汇总、催收文本、日程冲突",
+};
+const TIER_TONE = { sign: "danger", review: "warn", glance: "info", exempt: "muted" };
+
+export function ReviewTiers() {
+  return (
+    <div className="pnl pad mt8">
+      <div className="sb"><h3 className="cap">审阅分级</h3><span className="sub">三问：发不发给客户？有没有结论或承诺？错了能不能随时改？ · <RelLink to="/settings/rules?tab=dlv">规则与阈值 › 交付规则</RelLink></span></div>
+      <div className="tbl-wrap">
+        <table className="tbl" aria-label="审阅分级">
+          <thead><tr><th>级</th><th>人做什么</th><th>材料</th></tr></thead>
+          <tbody>
+            {Object.entries(TIERS).map(([k, t]) => (
+              <tr key={k}><td><StatusChip tone={TIER_TONE[k]}>{t.name}</StatusChip></td><td>{t.rule.replace(/^.：/, "")}</td><td className="sub">{TIER_DOCS[k]}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="sub mt8">Agent 自检不过（资质边界用语、机密级、口径冲突、覆盖不足）自动升一级；“待你处理”只在签、审两级出现。</div>
+    </div>
   );
 }

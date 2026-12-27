@@ -1,5 +1,5 @@
 // 六期 #1230（54-v4 收尾 › 复盘与沉淀）；issue 1334 按底稿 f-retro 改：① 计划 vs 实际（数字卡）+ ③ 客户回访逐项评分，
-// issue 1531（A231，v7 p59-wrapup）起图另放 RetroCharts：计划与实际对比线、改动率趋势、回访雷达（4 个评分项）。回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），
+// issue 1531（A231，v7 p59-wrapup）起图另放 RetroCharts：改动率趋势、回访雷达（4 个评分项）。回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），
 // 交付总监电话回访后登记，只记评分与固定要点，不记客户原文。
 // issue 1339：补 ② 三问 + 团队补充、⑤ 后续机会；④ 沉淀候选（原 Retro.jsx）并入本页，布局按底稿 ① / ②③⑤ 两栏 / ④。
 import { useState } from "react";
@@ -11,20 +11,10 @@ import { Opportunities, RetroAnswers } from "./RetroAnswers.jsx";
 
 const pct = (r) => `${Math.round(r * 100)}%`;
 
-// ① 计划 vs 实际：只用结项清单 retro_summary 已有的数（人日、周期、签字前改动率、变更单），缺的项不出卡
+// ① 计划 vs 实际：只用结项清单 retro_summary 已有的数（周期、签字前改动率、变更单；#2012 人日下线），缺的项不出卡
 export function planActual(s) {
   if (!s) return [];
   const cards = [];
-  const md = s.mandays;
-  if (md && md.base > 0) {
-    const act = Array.isArray(md.actual) && md.actual.length ? md.actual[md.actual.length - 1] : null;
-    const chg = md.changes ? `已生效变更 +${md.changes}` : "没有生效的变更";
-    const over = act == null ? "实际人日确认接入后显示" : (() => {
-      const d = Math.round(((act - md.base) / md.base) * 100);
-      return d > 0 ? `超 ${d}%` : d < 0 ? `少 ${-d}%` : "与计划一致";
-    })();
-    cards.push({ cap: "人日", num: `${act ?? "—"} / ${md.base}`, sub: `${over}：${chg}` });
-  }
   const c = s.cycle;
   if (c) {
     const delta = c.delta_days > 0 ? `超 ${c.delta_days} 天` : c.delta_days < 0 ? `提前 ${-c.delta_days} 天` : "按计划";

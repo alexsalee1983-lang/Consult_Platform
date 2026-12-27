@@ -42,13 +42,13 @@ test("负责人：取舍卡就地打开抽屉，选一项确定后重算收卡",
   const sent = [];
   stub.tradeTask = (id, choice) => { sent.push([id, choice]); tasks = []; return Promise.resolve({ id: 1, choice: "延期" }); };
   const c = await render();
-  const open = [...c.querySelectorAll("button")].find((b) => b.textContent === "去取舍");
+  const open = c.querySelector('button.tk[title="去取舍"]');
   await act(async () => { open.click(); });
   const dlg = c.querySelector('dialog[aria-label="排不上，需取舍"]');
   expect(dlg.textContent).toContain("加人");
   expect(dlg.textContent).toContain("放弃该章");
   await act(async () => { dlg.querySelector('input[value="delay"]').click(); });
-  await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "确定").click(); });
+  await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "提交决定").click(); });
   await tick();
   expect(sent).toEqual([[42, "delay"]]);
   expect(dlg.textContent).toContain("去组合看板改项目计划");      // F2：记下后给落实入口，关抽屉再重算收卡

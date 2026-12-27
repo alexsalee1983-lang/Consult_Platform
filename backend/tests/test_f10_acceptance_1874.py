@@ -174,6 +174,27 @@ def test_ac_kchain_12_pause_rule_last_20_over_10pct_and_auto_resume() -> None:
     assert autopublish.stop_rule(5, 2, limit) is False          # 不满 20、凑满未必超：不提前停
     assert autopublish.stop_rule(5, 3, limit) is True           # 不通过 3 > 上限 × 20 = 2：提前停
     assert autopublish.stop_rule(20, 1, limit) is False         # 新样本挤出旧失败，窗口达标即恢复
+    # issue 1976：暂停给知识管理员出一张例外卡（不重复出），达标平台自动关卡并出“已恢复”通知卡
+    from app.models import KbAlarm
+    kind = autopublish.AGENT
+    with SessionLocal() as db:
+        for a in db.scalars(select(KbAlarm).where(KbAlarm.kind.in_([autopublish.PAUSE_CARDS[kind],
+                                                                    autopublish.RESUME_CARDS[kind]]))):
+            db.delete(a)
+        db.commit()
+    for s in ["failed"] * 3 + ["passed"] * 17:
+        _version(status="published", auto_review=kind, sample_state=s)
+    with SessionLocal() as db:
+        assert autopublish.suspended(db, kind) and autopublish.watch_pause(db, kind) == "paused"
+        assert autopublish.watch_pause(db, kind) == ""
+        assert len(db.scalars(select(KbAlarm).where(KbAlarm.status == "open",
+                                                    KbAlarm.kind == autopublish.PAUSE_CARDS[kind])).all()) == 1
+    for _ in range(2):
+        _version(status="published", auto_review=kind, sample_state="passed")
+    with SessionLocal() as db:
+        assert autopublish.suspended(db, kind) == "" and autopublish.watch_pause(db, kind) == "resumed"
+        assert db.scalar(select(KbAlarm).where(KbAlarm.status == "open",
+                                               KbAlarm.kind == autopublish.RESUME_CARDS[kind])) is not None
 
 
 # ---- 6.5 例外去向 ----
@@ -188,7 +209,7 @@ def test_ac_kchain_13_exceptions_list_is_only_manual_entry() -> None:
         assert ingest_run.withdraw(db, db.get(KbVersion, pub), "kb-admin-x", ingest_run.WITHDRAWN) is True
         v = db.get(KbVersion, pub)
         assert v.status == "in_review" and v.item.current_version_id is None
-        rows = {r["version_id"]: r for r in ingest_run.exceptions(db)}
+        rows = {r["version_id"]: r for r in ingest_run.exceptions(db) if "version_id" in r}   # 批次出错行没有版本号
     assert rows[rolled]["label"] == "整批撤回" and rows[rolled]["batch"] == "G-1874"
     assert rows[failed]["label"] == "核验失败"
     assert rows[pub]["label"] == "单条撤回"
@@ -282,7 +303,7 @@ def test_ac_kchain_14_whitelisted_source_auto_dispatch_new_source_to_confirm() -
 
 def test_ac_kchain_15_return_offlist_or_hash_mismatch_rejected_whole(tmp_path) -> None:
     """AC-kchain-15（链路 A 部署机核对）：回传批次哈希不符或白名单外网址，整包不过；问题只给文件名不给内容。
-    下发包状态含 已下发 / 核对通过 / 整包拒收。"""
+    下发包状态为五态 已下发 / 采集中 / 已回传 / 核对通过 / 整包拒收（#1977，推进见 test_pack_states_1977）。"""
     import hashlib
 
     from app.kb import acquisition as acq
@@ -299,7 +320,7 @@ def test_ac_kchain_15_return_offlist_or_hash_mismatch_rejected_whole(tmp_path) -
     r = acq.verify_return(tmp_path, wl)
     assert not r.ok and {p.split(":")[0] for p in r.problems} == {"sha256", "offlist"}
     assert all("tampered" not in p for p in r.problems)
-    assert {"已下发", "核对通过", "整包拒收"} <= set(gap_pool.PACK_STATUS.values())
+    assert list(gap_pool.PACK_STATUS.values()) == ["已下发", "采集中", "已回传", "核对通过", "整包拒收"]
 
 
 def test_ac_kchain_16_manual_rollback_needs_reason_and_is_revocable() -> None:
@@ -356,6 +377,7 @@ def test_ac_kdeliv_05_tradeoff_card_two_choices_lead_only() -> None:
     from app.project import depth, my_tasks
 
     assert set(depth.CHOICES) == {"wait", "go"} and depth.CHOICES["wait"] == "等补齐"
+    assert depth.CHOICES["go"] == "不等，按勉强写"  # #1883 第 2 项：立项按钮文字
     assert my_tasks.ACTION["kb_tradeoff"] == "去决定"
 
 
@@ -371,6 +393,16 @@ def test_ac_kdeliv_08_presign_expert_review_card_lands_in_workbench() -> None:
 
         why = quality.expert_refusal(db, None, None, u, roles=set())  # type: ignore[arg-type]
         assert why is not None and why[1] == 403
+    # 6.8 第 5 条（#1974 收紧）：审阅依据只有两档——标准保护看项目证据，严格保护只看摘要卡版本
+    # （端到端见 test_strict_expert_review：占位符正文、无原文入口、非成员 404、审计不记原文）
+    from app.api.quality import SignOffState
+
+    assert SignOffState.model_fields["review_basis"].default == "evidence"
+    import inspect
+
+    from app.api import quality as qapi
+
+    assert '"summary_cards" if p.tier == "strict" else "evidence"' in inspect.getsource(qapi._state)
 
 
 def test_ac_kchain_18_misdirected_company_template_becomes_candidate(mem) -> None:  # noqa: F811

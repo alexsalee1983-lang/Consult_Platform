@@ -13,8 +13,10 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import time
+from collections import deque
 from collections.abc import Iterator
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, PlatformCollector, ProcessCollector
@@ -90,6 +92,7 @@ class _StateCollector(Collector):
                 n_open, n_overdue = ops.deletion_counts(db)
                 last = ops.last_backup(db)
                 kb_sync = ops.kb_sync_last(db)
+                kb_snap = ops.kb_snapshot_last(db)
             dels.add_metric([], n_open)
             overdue.add_metric([], n_overdue)
             backup.add_metric([], last.timestamp() if last else 0)
@@ -98,11 +101,17 @@ class _StateCollector(Collector):
                                      labels=["state"])
             for st, t in kb_sync.items():
                 sync.add_metric([st], t.timestamp() if t else 0)
+            snap = GaugeMetricFamily("cp_kb_snapshot_last_timestamp_seconds",
+                                     "知识快照各状态最近一次的时间（kb.snapshot.* 审计，scripts/kb_snapshot.sh；没有为 0）",
+                                     labels=["state"])
+            for st, t in kb_snap.items():
+                snap.add_metric([st], t.timestamp() if t else 0)
             up.add_metric(["database"], 1)
             yield dels
             yield overdue
             yield backup
             yield sync
+            yield snap
         except Exception as e:  # noqa: BLE001  数据库不可用时照样输出其他指标
             log.warning("指标查询数据库状态失败：%s", type(e).__name__)
             up.add_metric(["database"], 0)
@@ -178,7 +187,49 @@ class MetricsMiddleware:
             route = getattr(scope.get("route"), "path", None) or "unmatched"
             method = scope.get("method", "")
             HTTP_REQUESTS.labels(method, route, str(status)).inc()
-            HTTP_LATENCY.labels(method, route).observe(time.perf_counter() - start)
+            elapsed = time.perf_counter() - start
+            HTTP_LATENCY.labels(method, route).observe(elapsed)
+            if route.startswith("/api/"):
+                record_api_ms(elapsed * 1000)
+
+
+# #2043 平台管理 › 运行状况“接口 p95 · 近 24 小时”：本进程内按整点小时留接口耗时（只有毫秒数，无路径、用户、内容），
+# 每小时最多留最近 _HOUR_CAP 个，留 24 小时；多 worker 时各进程各算各的（重启即清空），长期趋势看 Prometheus。
+_HOUR_CAP = 5000
+_KEEP_HOURS = 24
+_hourly: dict[int, deque[float]] = {}
+_BJ_SECONDS = 8 * 3600
+
+
+def record_api_ms(ms: float, now: float | None = None) -> None:
+    hour = int((time.time() if now is None else now) // 3600)
+    q = _hourly.get(hour)
+    if q is None:
+        q = _hourly[hour] = deque(maxlen=_HOUR_CAP)
+        for old in [h for h in _hourly if h <= hour - _KEEP_HOURS]:
+            del _hourly[old]
+    q.append(ms)
+
+
+def _p95(xs: list[float]) -> int:
+    s = sorted(xs)
+    return round(s[max(0, math.ceil(len(s) * 0.95) - 1)])
+
+
+def api_p95(now: float | None = None) -> list[dict]:
+    """近 24 小时逐时（旧的在前，北京时间整点“HH:00”）：p95 毫秒与请求数；没有请求的小时 ms 为 0。"""
+    cur = int((time.time() if now is None else now) // 3600)
+    out = []
+    for h in range(cur - _KEEP_HOURS + 1, cur + 1):
+        q = _hourly.get(h)
+        xs = list(q) if q else []  # 先复制：中间件在事件循环里 append，这里在线程池读，直接迭代 deque 会报 mutated
+        out.append({"hour": time.strftime("%H:00", time.gmtime(h * 3600 + _BJ_SECONDS)),
+                    "ms": _p95(xs) if xs else 0, "count": len(xs) if xs else 0})
+    return out
+
+
+def reset_api_latency() -> None:
+    _hourly.clear()
 
 
 # 六期 A251（#1608）：前端交互耗时，只按路由模板计数（app/api/client_perf.py）；慢 = 超过 SLOW_MS

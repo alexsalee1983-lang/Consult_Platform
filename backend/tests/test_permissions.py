@@ -242,6 +242,8 @@ MATRIX = [
     (("GET", "/api/deletions/999999/certificate", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/deletions/999999/certificate/exports", None), (403, 403, 403, 404, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
+    # #2046：登记客户签收日只给咨询业务负责人，审计员只读 → 403
+    (("POST", "/api/deletions/999999/signed", {"signed_on": "2026-12-02"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
     # 六期 A166：处置节点收尾顺序成员可看；发起只给项目经理，前三步未完成 409
@@ -448,6 +450,7 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/custom-assess", {"text": "x"}), (404, 404, 403, 403, 403)),   # issue 1273
     (("POST", "/api/projects/GRID-B/tradeoffs/1/option", {"key": "A", "cost": "低"}), (404, 404, 403, 403, 403)),   # A244
     (("POST", "/api/projects/GRID-B/tradeoffs/1/recommend", {"key": "A", "reason": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1/decider", {"decider": "exec"}), (404, 404, 403, 403, 403)),
@@ -699,6 +702,7 @@ MATRIX = [
     (("GET", "/api/audit/meta", None),                  (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/export", None),                (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/status", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/trend", None),                 (403, 403, 403, 200, 403)),   # 六期 #2009
     (("GET", "/api/audit/heads", None),                 (403, 403, 403, 200, 403)),
     # D37：哈希链状态只读入口给咨询业务负责人和审计员（业务负责人 200 在 test_audit_page 里测）
     (("GET", "/api/audit/chain-status", None),          (403, 403, 403, 200, 403)),
@@ -758,6 +762,7 @@ MATRIX = [
      (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/sources/manual-queue", None),     (403, 403, 403, 403, 403)),   # 需人工下载（四期 B25），同上
     (("GET", "/api/kb/sources/returns", None),          (403, 403, 403, 403, 403)),   # 最近采集批次（#978），同上
+    (("GET", "/api/kb/sources/returns/weekly", None),   (403, 403, 403, 403, 403)),   # 六期 #2200 采集量周走势，沿用 _staff，同上
     (("GET", "/api/kb/sources/dispatch", None),         (403, 403, 403, 403, 403)),   # 六期 D29 下发包，只限知识管理员
     (("POST", "/api/kb/sources/returns", None),         (403, 403, 403, 403, 403)),   # 六期 D29 导入回传批次，同上
     (("GET", "/api/kb/sources/alarms", None),           (403, 403, 403, 403, 403)),   # 入库报警卡（四期 B41），同上
@@ -776,6 +781,11 @@ MATRIX = [
     # 六期 #1432 全局搜索：业务角色可用，结果只含本人项目（不越权断言在 test_global_search）
     (("GET", "/api/search?q=BANK", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
+    # #2073（#2010 第 1 项拍板 A，按 v10）：月度计划页签所有登录业务角色只读；调优先级仍只限知识管理员
+    (("GET", "/api/kb/health/month-plan", None),        (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/health/month-plan/outcome", None), (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/health/revision-monthly", None),  (200, 200, 403, 403, 403)),
+    (("POST", "/api/kb/health/month-plan/priority", {"gap_id": 1, "rank": 1, "reason": "先补这格"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
@@ -804,6 +814,9 @@ MATRIX = [
     (("GET", "/api/kb/health/trial", None),             (403, 403, 403, 403, 403)),   # 六期 B57：同健康总览
     (("POST", "/api/kb/health/trial/1", {"decision": "accept", "reason": "按建议"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
+    (("GET", "/api/kb/backfill", None),                 (403, 403, 403, 403, 403)),   # 六期 B85：知识管理员、知识专家
+    (("GET", "/api/kb/baseline-review", None),          (403, 403, 403, 403, 403)),   # 六期 C8：知识管理员、知识专家
+    (("POST", "/api/kb/baseline-review/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/health/revision-monthly", None),  (200, 200, 403, 403, 403)),   # 六期 B51 / A170：业务角色只读
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
@@ -812,12 +825,14 @@ MATRIX = [
     (("GET", "/api/kb/ingest/exceptions", None),        (403, 403, 403, 403, 403)),   # 例外清单（#1222），同上
     (("POST", "/api/kb/ingest/exceptions/retry", {"batch": "G-x"}), (403, 403, 403, 403, 403)),   # #1860 重新提交，只限知识管理员
     (("POST", "/api/kb/ingest/exceptions/1/resolve", {"decision": "release"}), (403, 403, 403, 403, 403)),   # AC-kact-16 逐条处理，只限知识管理员
+    (("POST", "/api/kb/ingest/exceptions/batch", {"action": "confirm", "ids": ["V1"]}), (403, 403, 403, 403, 403)),   # #2040 批量确认 / 退回，只限知识管理员
     (("GET", "/api/kb/batches", None),                  (403, 403, 403, 403, 403)),   # 知识批次（三期 B18），只限知识管理员
     (("GET", "/api/kb/batches/sources", None),          (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches", {"kind": "import", "path": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches/1/rollback", {"reason": "x"}), (403, 403, 403, 403, 403)),   # #1689 回滚批次
     (("POST", "/api/kb/batches/1/rollback/undo", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/kb/versions/agree-agent", {"version_ids": [999999]}), (403, 403, 403, 403, 403)),   # #2227 只限知识专家、知识管理员
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("GET", "/api/model-status", None),                (200, 200, 200, 200, 200)),   # 总成附录 F.3：只读，只计本人排队
     (("POST", "/api/model-status/jobs/999999/resubmit", None), (404, 404, 404, 404, 404)),   # 只限发起人本人
@@ -1446,3 +1461,16 @@ def test_intake_template_candidate_only_knowledge_admin(monkeypatch):
                                                      "application/octet-stream")})
         assert r.status_code == code, (roles, r.text)
     assert len(doc_templates.list_candidates()) == 1
+
+
+def test_kb_health_cell_fields_by_role() -> None:
+    """#2236（总成 6.2 第 4 条）：/api/kb/health/cell 状态码不变，字段按角色收窄——顾问（含项目经理）不出槽位、
+    条款、待办与去补入口；知识专家、知识管理员、业务负责人拿完整格。"""
+    url = "/api/kb/health/cell?product=SOC&domain=GOV"
+    for roles, full in ((("consultant",), False), (("knowledge_expert",), True), (("knowledge_admin",), True),
+                        (("project_lead",), True)):
+        with logged_in_client(app, create_user(roles)) as c:
+            r = c.get(url)
+        assert r.status_code == 200, roles
+        assert ({"slots", "basis", "todo", "fill", "contexts"} <= set(r.json())) is full, roles
+        assert {"state", "chapters", "reasons"} <= set(r.json()), roles

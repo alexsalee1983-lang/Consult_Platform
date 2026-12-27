@@ -37,8 +37,8 @@ const labels = (tabs, r) => tabsFor(tabs, { roles: r }).map((t) => t.label);
 const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|运行与审计/;
 
 test("知识运营四页签：知识管理员看全四个，专家只有来源与采集、报告疑似投毒", () => {
-  expect(labels(KB_OPS_TABS, ["knowledge_admin"])).toEqual(["入库批次", "来源与采集", "投毒处置", "运营指标"]);
-  expect(labels(KB_OPS_TABS, ["knowledge_expert"])).toEqual(["来源与采集", "报告疑似投毒"]);
+  expect(labels(KB_OPS_TABS, ["knowledge_admin"])).toEqual(["入库批次", "来源与采集", "下发包", "投毒处置", "运营指标"]);
+  expect(labels(KB_OPS_TABS, ["knowledge_expert"])).toEqual(["来源与采集", "下发包", "报告疑似投毒"]);
   expect(labels(KB_OPS_TABS, ["consultant"])).toEqual([]);
 });
 
@@ -84,7 +84,7 @@ test("旧地址 /system 跳到该角色系统块第一页", async () => {
 test("页签条：当前页高亮，只有一个页签时不出页签条", async () => {
   let c = await render(<SysTabs tabs={KB_OPS_TABS} label="知识运营"><p>批次页</p></SysTabs>, "/kb/batches");
   const tabs = [...c.querySelectorAll('nav[aria-label="知识运营页签"] a')];
-  expect(tabs.map((a) => a.getAttribute("href"))).toEqual(["/kb/batches", "/kb/sources", "/kb/poison", "/kb/ops/metrics"]);
+  expect(tabs.map((a) => a.getAttribute("href"))).toEqual(["/kb/batches", "/kb/sources", "/kb/sources#packs", "/kb/poison", "/kb/ops/metrics"]);
   expect(c.querySelector("a.on").textContent).toBe("入库批次");
   expect(c.textContent).toContain("批次页");
   act(() => root.unmount()); el.remove();

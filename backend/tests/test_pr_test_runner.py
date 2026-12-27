@@ -606,3 +606,48 @@ def test_is_job_rejects_reused_pid(monkeypatch) -> None:
     assert R.is_job(1, 1033) is False
     monkeypatch.setattr(R, "Path", lambda p: P("/usr/bin/sleep 100"))
     assert R.is_job(1, 886) is False
+
+
+# —— #2180：git fetch 重试，失败写 git.log ——
+
+def _fetch_retry(tmp_path: Path, fail_times: int, retries: int) -> tuple[int, str, str]:
+    import shutil
+    import subprocess
+
+    bash = shutil.which("bash")
+    if not bash or os.name == "nt":
+        pytest.skip("需要 Linux bash（CI 上跑）")
+    sh = (SCRIPT.parent / "pr_test.sh").read_text(encoding="utf-8")
+    fn = sh[sh.index("# >>> git_fetch_retry"):sh.index("# <<< git_fetch_retry")]
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    cnt = tmp_path / "cnt"
+    (stub / "git").write_text(
+        "#!/bin/sh\n"
+        f"n=$(cat '{cnt}' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '{cnt}'\n"
+        f"echo \"args: $*\" >> '{tmp_path}/args'\n"
+        f"[ $n -le {fail_times} ] && exit 128\nexit 0\n")
+    (stub / "git").chmod(0o755)
+    log = tmp_path / "git.log"
+    script = fn + f'\ngit_fetch_retry origin main pull/7/head >"{log}" 2>&1\n'
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "PR_TEST_FETCH_RETRIES": str(retries), "PR_TEST_FETCH_SLEEP": "0"}
+    rc = subprocess.run([bash, "-c", script], env=env, check=False).returncode
+    return rc, log.read_text(encoding="utf-8"), (tmp_path / "args").read_text(encoding="utf-8")
+
+
+def test_fetch_retry_succeeds_after_transient_failures(tmp_path: Path) -> None:
+    rc, log, args = _fetch_retry(tmp_path, 2, 5)
+    assert rc == 0 and "第 1/5 次失败，退出码 128" in log and "第 2/5 次失败" in log
+    assert args.count("fetch origin main pull/7/head") == 3  # 一次请求合并 main 与 PR 头
+
+
+def test_fetch_retry_gives_up_with_log(tmp_path: Path) -> None:
+    rc, log, _ = _fetch_retry(tmp_path, 99, 3)
+    assert rc == 128 and "第 3/3 次失败，退出码 128" in log
+
+
+def test_pr_test_sh_uses_fetch_retry() -> None:
+    sh = (SCRIPT.parent / "pr_test.sh").read_text(encoding="utf-8")
+    assert 'git_fetch_retry origin main "pull/$PR/head"' in sh
+    assert "git fetch origin >" not in sh

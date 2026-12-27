@@ -12,6 +12,7 @@ import { precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import PlanAdjust from "../components/PlanAdjust.jsx";
 import TodaySessions from "../components/TodaySessions.jsx";
+import Timeline from "../components/Timeline.jsx";
 import { LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
@@ -20,6 +21,17 @@ import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDat
 import { bjToday } from "../localDate.js";
 import PageTodo from "../components/PageTodo.jsx";
 import { SampleEntry } from "../components/SampleView.jsx";
+
+// issue 2002（60-v10 驾驶舱 .trio）：录入 / 审阅 / 签字或客户确认三栏——项目成员按项目角色分，签字人取客户关键人里的授权书签字人
+export function trioOf(members, persons) {
+  const nm = (m) => m.display_name || m.username;
+  const ms = members || [];
+  return [
+    ["录入", ms.filter((m) => m.project_role !== "manager").map(nm), "顾问 · 现场记录、起草"],
+    ["审阅", ms.filter((m) => m.project_role === "manager").map(nm), "项目经理 · 复核"],
+    ["签字或客户确认", (persons || []).filter((k) => k.signer).map((k) => k.name), "授权书签字人 · 客户确认在关口会"],
+  ];
+}
 
 // 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
 // 健康不健康、在等谁。顶部一行“本项目待办 N · 逾期 M →”（待办只在“我的任务”处理，驾驶舱不列待办，54-v4 规则 7）；
@@ -77,7 +89,7 @@ export default function Overview({ code, focus }) {
   }, [code, track]);
   const load = useCallback(() => {
     setError(null);
-    api.cockpit(code);   // issue 1462：首屏一次取齐（左栏已发过则共用），下面各段取数共用它
+    Promise.resolve(api.cockpit(code)).catch(() => {});   // 可忽略：只预取（api.cockpit 不返回 Promise，同步包一层，不推迟发出），失败由下面各段取数处理（issue 1952）；issue 1462：首屏一次取齐（左栏已发过则共用），下面各段取数共用它
     api.project(code).then(setP).catch(setError);
     loadPano();
     loadSide();
@@ -144,17 +156,30 @@ export default function Overview({ code, focus }) {
       <PageHeader cap={`${p.code} · ${p.service} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格保护" : "标准保护"}`} title="驾驶舱"
         desc="首页只回答四件事：到哪了、现在做什么、健康不健康、在等谁">
         <span className={`u-chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
+        <button type="button" className="u-btn sm" onClick={() => setDrawer("timeline")}>动态时间线</button>
+        <button type="button" className="u-btn sm" title="浅色版打印（A200）" onClick={() => window.print()}>打印预览</button>
       </PageHeader>
       {error && <div className="err">{error.message}</div>}
       {bad.pano && <LoadFail what="工序与关口" onRetry={loadPano} />}
       {(bad.members || bad.kbline || bad.pre || bad.pm || bad.health || bad.gj || bad.kp) && <LoadFail what="驾驶舱部分区块" onRetry={loadSide} />}
 
-      {/* 54-v4 规则 7：驾驶舱不列待办，只给一行数字，跳“我的任务”并只看本项目（六期 F2） */}
-      <Link className="pnl pad row ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
-        <b>本项目待办 <span className="mono">{tally ? tally.n : "…"}</span> · 逾期{" "}
-          <span className={`mono${tally?.overdue ? " tx-r" : ""}`}>{tally ? tally.overdue : "…"}</span> →</b>
-        <span className="sub">待办只在“我的任务”处理，这里只给数</span>
-      </Link>
+      {/* issue 2002（60-v10 .trio）：谁录入、谁审阅、谁签字或客户确认 */}
+      <div className="trio mt8" aria-label="录入审阅签字">
+        {trioOf(members, side.kp?.persons?.filter((k) => k.status !== "left")).map(([cap, names, note], i) => (
+          <div key={cap}><span className="cap">{cap}</span><b>{names.length ? names.join("、") : ((i < 2 ? members : side.kp) ? "未登记" : "…")}</b><div className="sub">{note}</div></div>
+        ))}
+      </div>
+      {/* issue 2002（60-v10 .oneline）：知识 / 客户资料 / 本项目待办 一行。驾驶舱不列待办，只给数，跳“我的任务”并只看本项目（54-v4 规则 7，六期 F2） */}
+      <div className="oneline mt8" aria-label="知识与客户资料">
+        {kbLine ? <KbLine line={kbLine} /> : <span className="sub">知识与客户资料…</span>}
+        {precheckText(pre) && <span className="sub" title={pre.need_by_note}>{precheckText(pre)}</span>}
+        <RelLink to={`${base}/p0-facts?view=kb`}>知识准备度</RelLink>{/* issue 2033（60-v10 .oneline）：知识准备度在项目全景 */}
+        <RelLink to={`${base}/n2-run?tab=collect`}>回收台账</RelLink>
+        <span className="sep">|</span>
+        <Link className="ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
+          本项目待办 <b className="mono">{tally ? tally.n : "…"}</b> · 逾期{" "}
+          <b className={`mono${tally?.overdue ? " tx-r" : ""}`}>{tally ? tally.overdue : "…"}</b> →</Link>
+      </div>
       <PageTodo code={p.code} />{/* 六期 A247（总成 2.10）：第二层“待你处理”，本项目全部、与左栏驾驶舱角标同数 */}
       {alone && <div className="sub mt6"><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>}
       {!ds.length && <div className="row g8 mt6"><span className="sub">新项目：先排定交付件，驾驶舱随工序推进自动填满。</span>
@@ -218,18 +243,12 @@ export default function Overview({ code, focus }) {
           ))}
           {pano && !left.length && <li className="sub">{curGate ? "要人做的事都已办完，等待过关" : "关口已全部通过"}</li>}
         </ul>
-        {kbLine && (
-          <div className="sub mt6" aria-label="知识与客户资料">
-            <KbLine line={kbLine} />
-            {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
-          </div>
-        )}
         {/* 六期 #1147：预检与“是否等补齐”取舍卡在 立项 › 预检，驾驶舱只留摘要 */}
         {pre?.defined && (
           <div className="sub" aria-label="知识取舍">
             {pre.tradeoff && pre.decision?.state === "pending" && <span className={pre.tradeoff.late ? "tx-r" : "tx-a"}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
             {pre.decision?.state === "decided" && <>知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」 </>}
-            <RelLink to={`${base}/p0-kb`}>立项 › 预检</RelLink>
+            <RelLink to={`${base}/p0-facts?view=kb`}>项目全景 › 知识准备度</RelLink>
           </div>
         )}
       </section>
@@ -238,10 +257,10 @@ export default function Overview({ code, focus }) {
 
       <section className="pnl pad mt8" aria-label="项目健康">
         <div className="row g8"><b>③ 项目健康</b><span className="f1" />
-          <span className="sub">平台按规则自动打分（0～100），低于 60 为红；点任一维度看原因{hl?.thresholds_note ? `（${hl.thresholds_note}）` : ""}</span></div>
+          <span className="sub">平台按规则自动打分（0～100），低于 60 为红；点任一维度看原因</span></div>
         {hl ? (
           <div className="ck-hl mt6">
-            <Radar items={hl.lights} size={220} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
+            <Radar items={hl.lights} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
             <ul className="lst g4">
               {hl.lights.map((x) => (
                 <li key={x.axis}><Link to={linkOf(x.link)} className="row g8">
@@ -251,6 +270,8 @@ export default function Overview({ code, focus }) {
             </ul>
           </div>
         ) : !bad.health && <div className="sub">正在计算…</div>}
+        {hl?.rule_version && <div className="sub mt6" aria-label="阈值来源">{/* #1536：页脚记规则集版本 */}
+          阈值按规则集 {hl.rule_version}（设置 › 规则与阈值 › 交付规则，改值经负责人审批）</div>}
       </section>
 
       <div className="ck2 mt8">
@@ -321,10 +342,25 @@ export default function Overview({ code, focus }) {
         </section>
       </div>
 
-      <div className="mt8"><DeliveryBrief code={p.code} /></div>{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
+      <div className="ck2 mt8">
+        <DeliveryBrief code={p.code} depth={depth} />
+        {/* issue 2033（60-v10 驾驶舱 › 团队）：我方团队只读摘要，维护在 交付设置 › 团队与转交 */}
+        <section className="pnl pad" aria-label="团队">
+          <div className="row g8"><h3 className="h2">团队</h3><span className="sub">只读摘要</span><span className="f1" /><RelLink to={`${base}/settings?tab=team`}>维护</RelLink></div>
+          {members?.length > 0 ? (
+            <div className="mt6"><div className="tbl-wrap">
+              <table className="tbl"><tbody>{members.map((m) => (
+                <tr key={m.username}><td>{m.display_name || m.username}</td><td className="sub">{m.project_role === "manager" ? "项目经理" : "顾问"}</td></tr>))}</tbody></table>
+            </div></div>
+          ) : members && <div className="sub mt6">还没有项目成员</div>}
+        </section>
+      </div>{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
 
+      {drawer === "timeline" && (
+        <Drawer title="动态时间线" onClose={close}><Timeline code={p.code} title="项目动态" eager /></Drawer>
+      )}
       {card && (
-        <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-facts`, label: "查看全部待确认" }}>
+        <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-report?part=facts`, label: "查看全部待确认" }}>
           <ul className="lst"><ConfirmCard c={card} onDone={() => { close(); load(); notifyTodos(); }} /></ul>
         </Drawer>
       )}

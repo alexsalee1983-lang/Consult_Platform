@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
-// 六期 #1180：也挂在 中期汇报 › 事实 工作台；onChanged 让工作台跟着刷新。界面不显示题号。
+// 六期 #1180：也挂在 中期材料 › 事实清单 工作台；onChanged 让工作台跟着刷新。界面不显示题号。
 export default function D3Facts({ code, tick, onChanged }) {
   const [facts, setFacts] = useState(null);
   const [spots, setSpots] = useState([]);

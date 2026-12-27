@@ -163,8 +163,10 @@ def card(db: Session, v: RuntimeConfigVersion) -> dict[str, Any]:
                            "old_value": names(i.old_value or []), "sensitive": True}]}
     d = i.value or {}
     if i.key.startswith(TPL):
+        er = d.get("expert_review") or {}       # 六期 C8：产品专家差异审阅结论（不影响能否批）
+        who = f" · 产品专家{'认可' if er.get('decision') == 'accept' else '退回'}" if er else ""
         return {"kind": "template", "title": f"模板与产品基线升版候选（{d.get('trigger', '')}，只采纳不自动生效）",
-                "items": [{"key": i.key, "label": f"{d.get('target', '')} · {d.get('kind', '')}",
+                "items": [{"key": i.key, "label": f"{d.get('target', '')} · {d.get('kind', '')}{who}",
                            "value": d.get("draft", ""), "old_value": "", "sensitive": False}]}
     return {"kind": "ontology", "title": "本体升版（统一域增删、本体大版本）",
             "items": [{"key": i.key, "label": "本体版本", "value": d.get("version"), "old_value": i.old_value or "",

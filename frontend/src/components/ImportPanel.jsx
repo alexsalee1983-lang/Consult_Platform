@@ -11,6 +11,8 @@ import { api } from "../api.js";
 import ImportDiff from "./ImportDiff.jsx";
 import { Drawer, StatusChip } from "./kit.jsx";
 import { bjToday } from "../localDate.js";
+import { Steps } from "./StepHero.jsx";
+import { delivName } from "../delivNames.js";
 
 const PROOF_KINDS = [["scope", "范围确认单"], ["acceptance", "验收单"], ["disposal", "数据处置确认书"]];
 
@@ -68,6 +70,9 @@ function Unmatched({ rows, types, busy, onFile, onSign, done }) {
     </section>
   );
 }
+
+// issue 2008（60-v10 p59-import“应用到中期材料”）：写回按钮写明写到哪；交付件编号显示中文名
+const place = (t) => (/^D\d$/.test(t || "") ? delivName(t) : t || "平台");
 
 export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
   const [rows, setRows] = useState([]);       // [{file, res}|{file, err}]
@@ -137,6 +142,8 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
               <StatusChip tone="ok">{res.type_name}</StatusChip>
               {res.target && <span className="sub">归属 {res.target}</span>}
             </div>
+            {res.type !== "signback" && <Steps label={`${res.filename} 导入流水线`} steps={[["机密级检测", "done", "已通过"], ["编号对位", "done", res.target ? `对上 ${res.target}` : "已对位"],
+              ["逐处比对", res.items?.length ? "done" : "wait", `${res.items?.length || 0} 处改动`], ["写回", ok ? "done" : res.items?.length ? "mine" : "wait", ok ? "已写回" : "逐处接受 / 拒绝后应用"]]} />}{/* issue 2008（60-v10 p59-import） */}
             {res.note && <div className="sub">{res.note}</div>}
             {res.type === "signback" && (ok ? <div className="sub mt6" role="status">{ok.review_note}</div>
               : <SignForm label={`${res.filename} 登记签字凭证`} busy={busy} onSign={(x) => sign(res, x)} />)}
@@ -150,7 +157,7 @@ export default function ImportPanel({ code, onChanged, onIntake, disabled }) {
               <>
                 <ImportDiff items={res.items} pick={p} disabled={busy} onPick={(v) => setPick({ ...pick, [res.batch]: v })} />
                 <button type="button" className="u-btn pri sm mt6" disabled={busy || !Object.values(p).includes("accept")}
-                  onClick={() => apply(r)}>写回已接受的 {Object.values(p).filter((v) => v === "accept").length} 处</button>
+                  onClick={() => apply(r)}>应用到{place(res.target)}（已接受 {Object.values(p).filter((v) => v === "accept").length} 处）</button>
               </>
             ) : <div className="sub">和平台里的一致，没有要写回的改动。</div>)}
           </section>

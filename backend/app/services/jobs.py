@@ -8,10 +8,26 @@
 - 总成附录 F.3：用模型的任务（@handler(..., model=True)）在网关判“模型不可用”时不算失败，按 1、2、4、8、16 分钟、
   之后每 30 分钟排队重试，最长 24 小时；超时转失败（last_error=OUTAGE_EXPIRED，发起人收例外卡“重新提交 / 改为手写”）；
   恢复后 release_waiting() 把等待中的一起放出，按入队先后执行。
+- #1927 分道：配置 JOB_LONG_KINDS 里的长任务（评测门、批次评测等）走长任务道（LANE_LONG），其余走日常道（LANE_SHORT），
+  worker 各道独立领取，长任务占槽时入库、知识审核等日常任务照常执行；同一任务仍靠 SKIP LOCKED 与租期不重复领。
+  长任务在执行线程里跑，超过 JOB_LONG_TIMEOUT_SECONDS 秒即结束并记失败（last_error=JobTimeout，不重试）；
+  长任务的租期 = 时限 + LONG_LEASE_MARGIN，运行中不被别的 worker 重领，也不无限续租。
+- #2110 批量道：配置 JOB_BULK_KINDS 里的批量回扫任务（kb.evidence_fill 等，单条要几分钟模型调用）在 JOB_BULK_WORKERS > 0 时
+  走批量道（LANE_BULK），worker 开这么多个线程并发领取，日常道不再领它们，几百条积压不堵入库、交付链任务；为 0 时仍走日常道。
+- #2110 租期过期回收：running 任务租期已过（worker 中断或卡住）且已用满 max_attempts 的不再重领，判失败（last_error=LeaseExpired）
+  并写 job.failed 审计、计入 cp_jobs_total{status="failed"}（Prometheus 告警）；没用满的照旧重领。
+- #2110 去重：active_values() 给回扫查已排队、执行中的同对象任务；dedup_queued()（CLI jobs-dedup）每个对象只留一条排队中的，
+  其余判失败（last_error=Cancelled）并写审计，只改任务状态。
+- #2142 限时：日常道、补全道、批量道所有种类同样在执行线程里跑，超过 JOB_SHORT_TIMEOUT_SECONDS 秒（默认 900，0 = 关；
+  JOB_TIMEOUT_OVERRIDES 按“种类=秒”单独设，0 = 该种类不限）即判失败（JobTimeout，不重试）、释放槽位并写 job.failed 审计；
+  限时种类领取时租期设为时限 + LONG_LEASE_MARGIN，不会先被 reap 或被别的 worker 重领；
+  cancel()（CLI jobs-cancel）把排队中、执行中的单个任务判失败（Cancelled）并写 job.cancel 审计，只改任务状态，
+  卡住的处理器事后跑完也不改回；stuck()（CLI jobs-stuck）列出 running 超过阈值的任务供看门狗告警。
 - payload 只放编号、对象键等引用（最多 4KB），不放客户原文；last_error 只记错误类型和 JobError 的说明，不记异常原文。
 """
 from __future__ import annotations
 
+import ctypes
 import functools
 import inspect
 import json
@@ -41,10 +57,21 @@ OUTAGE_HANDWRITE = "已改为手写"                  # 发起人在例外卡上
 OUTAGE_STEPS = (60, 120, 240, 480, 960)           # 秒：1、2、4、8、16 分钟
 OUTAGE_EVERY = 1800                              # 之后每 30 分钟
 OUTAGE_MAX = 24 * 3600
+LANE_LONG, LANE_SHORT, LANE_BULK = "long", "short", "bulk"   # #1927 任务道；#2110 批量道
+LANE_FILL = "fill"                                # #2106 知识补全道：JOB_FILL_KINDS 由 JOB_FILL_WORKERS 个线程并行领取
+LEASE_EXPIRED = "LeaseExpired: 租期已过仍未完成且已用满重试次数，不再重领"
+CANCELLED = "Cancelled: 重复排队，已取消"
+CANCELLED_BY_ADMIN = "Cancelled: 管理员取消"
+LONG_LEASE_MARGIN = 300                           # 长任务租期比时限多出的秒数（时限到了由本 worker 自己判失败）
+TIMEOUT_GRACE = 10                                # 超时后等处理器线程收尾的秒数
 MODEL_KINDS: set[str] = set()                    # 用模型的任务种类（Agent 起草与重写、notes.anchor / points、import.match、提示栏、问答）
 
 _handlers: dict[str, Callable[[dict, JobContext], None]] = {}
 _claim_lock = threading.Lock()   # SQLite（单元测试）没有 SKIP LOCKED，进程内串行领取
+
+
+class JobTimeout(Exception):
+    """长任务超过时限：注入处理器线程使其结束（#1927）。"""
 
 
 class JobError(Exception):
@@ -131,15 +158,194 @@ def enqueue(db: Session, kind: str, payload: dict | None = None, *, created_by: 
     return job.id
 
 
-def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
-          kinds: Sequence[str] | None = None) -> Job | None:
-    """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类。"""
+def long_kinds() -> set[str]:
+    """走长任务道的种类（配置 JOB_LONG_KINDS，逗号分隔）。"""
+    from ..core.config import get_settings
+
+    return {k.strip() for k in get_settings().job_long_kinds.split(",") if k.strip()}
+
+
+def fill_workers() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_fill_workers), 0)
+
+
+def fill_kinds() -> set[str]:
+    """#2106：走知识补全道的种类；JOB_FILL_WORKERS=0 时为空（回到日常道），长任务道的种类不重复归入。"""
+    from ..core.config import get_settings
+
+    if not fill_workers():
+        return set()
+    return {k.strip() for k in get_settings().job_fill_kinds.split(",") if k.strip()} - long_kinds()
+
+
+def long_timeout() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_long_timeout_seconds), 1)
+
+
+def short_timeout() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_short_timeout_seconds), 0)
+
+
+# #2142 试用机实测（12-24 近 7 天 done 最长耗时：kb.source_fill_backfill 2315 秒、kb.sample_agent 远超 900 秒）：
+# 正常就要跑过默认 900 秒的种类在代码里单独设时限，.env 的 JOB_TIMEOUT_OVERRIDES 为空也生效，设了的优先。
+BUILTIN_TIMEOUTS: dict[str, int] = {"kb.source_fill_backfill": 3600, "kb.sample_agent": 3600}
+
+
+def job_timeout(kind: str) -> int:
+    """#2142：该种类的执行时限（秒，0 = 不限）。长任务道按 JOB_LONG_TIMEOUT_SECONDS；JOB_TIMEOUT_OVERRIDES（种类=秒）单独设的优先；
+    其余（日常道、补全道、批量道所有种类）按 JOB_SHORT_TIMEOUT_SECONDS（默认 900）。"""
+    from ..core.config import get_settings
+
+    if kind in long_kinds():
+        return long_timeout()
+    for item in get_settings().job_timeout_overrides.split(","):
+        k, _, v = item.partition("=")
+        if k.strip() == kind and v.strip().isdigit():
+            return int(v.strip())
+    if kind in BUILTIN_TIMEOUTS:
+        return BUILTIN_TIMEOUTS[kind]
+    return short_timeout()
+
+
+# #2142：单条要跑很久的模型类任务固定走批量道（并发上限 = JOB_BULK_WORKERS），不占日常道唯一槽位饿死回扫；
+# .env 的 JOB_BULK_KINDS 只写了 kb.evidence_fill 也生效。
+BUILTIN_BULK_KINDS: frozenset[str] = frozenset({"kb.sample_agent"})
+
+
+def bulk_kinds() -> set[str]:
+    """走批量道的种类（配置 JOB_BULK_KINDS + BUILTIN_BULK_KINDS）；JOB_BULK_WORKERS 为 0 时不分批量道，返回空集。"""
+    from ..core.config import get_settings
+
+    s = get_settings()
+    if int(s.job_bulk_workers) <= 0:
+        return set()
+    return ({k.strip() for k in s.job_bulk_kinds.split(",") if k.strip()} | BUILTIN_BULK_KINDS) - long_kinds()
+
+
+def bulk_workers() -> int:
+    from ..core.config import get_settings
+
+    return max(int(get_settings().job_bulk_workers), 0) if bulk_kinds() else 0
+
+
+def reap_expired(db: Session, kinds: Sequence[str] | None = None) -> int:
+    """#2110：租期已过、已用满 max_attempts 的 running 任务判失败并告警，不再重领（否则 max_attempts=1 的长任务被无限重领）。"""
+    q = select(Job).where(Job.status == RUNNING, Job.locked_until < utcnow(), Job.attempts >= Job.max_attempts)
+    if kinds:
+        q = q.where(Job.kind.in_(list(kinds)))
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update(skip_locked=True)     # 多个 worker 同时回收不重复判、不重复审计
+    rows = list(db.scalars(q))
+    if not rows:
+        db.rollback()
+    for job in rows:
+        _finish(db, job, FAILED, LEASE_EXPIRED)
+        metrics.JOBS.labels(job.kind, FAILED).inc()
+        audit.record(db, actor="worker", action="job.failed", result="error", project_code=job.project_code,
+                     job_id=job.id, kind=job.kind, attempts=job.attempts, error="LeaseExpired")
+    return len(rows)
+
+
+def _payload_value(job: Job, key: str) -> object:
+    try:
+        v = json.loads(job.payload or "{}").get(key)
+    except (ValueError, AttributeError):
+        return None
+    return v if isinstance(v, (int, str)) else None
+
+
+def active_values(db: Session, kind: str, key: str) -> set:
+    """#2110：某种类排队中、执行中的任务 payload[key] 取值集合（回扫入队前排除，避免重复排）。"""
+    rows = db.scalars(select(Job).where(Job.kind == kind, Job.status.in_((QUEUED, RUNNING))))
+    return {v for j in rows if (v := _payload_value(j, key)) is not None}
+
+
+def dedup_queued(db: Session, kind: str, key: str, *, actor: str, dry_run: bool = False) -> dict[str, int]:
+    """#2110：每个 payload[key] 只留一条排队中的任务（已有执行中的就一条不留），其余判失败（Cancelled）并写审计。
+    只改 jobs 表状态，不碰业务数据；审计只记种类、键名和计数。"""
+    rows = list(db.scalars(select(Job).where(Job.kind == kind, Job.status.in_((QUEUED, RUNNING))).order_by(Job.id)))
+    seen = {v for j in rows if j.status == RUNNING and (v := _payload_value(j, key)) is not None}
+    kept = cancelled = 0
+    for job in rows:
+        if job.status != QUEUED:
+            continue
+        v = _payload_value(job, key)
+        if v is None or v not in seen:
+            if v is not None:
+                seen.add(v)
+            kept += 1
+            continue
+        cancelled += 1
+        if not dry_run:
+            job.status, job.locked_until, job.finished_at, job.last_error = FAILED, None, utcnow(), CANCELLED
+    if not dry_run:
+        db.commit()
+        audit.record(db, actor=actor, action="job.dedup", result="allowed", kind=kind, key=key, kept=kept,
+                     cancelled=cancelled)
+    return {"kept": kept, "cancelled": cancelled}
+
+
+def cancel(db: Session, job_id: int, *, actor: str) -> Job | None:
+    """#2142：把排队中或执行中的单个任务判失败（Cancelled）并写审计；只改 jobs 表状态。已结束或不存在返回 None。"""
+    job = db.get(Job, job_id)
+    if job is None or job.status not in (QUEUED, RUNNING):
+        return None
+    was = job.status
+    _finish(db, job, FAILED, CANCELLED_BY_ADMIN)
+    audit.record(db, actor=actor, action="job.cancel", result="allowed", project_code=job.project_code,
+                 job_id=job.id, kind=job.kind, was=was, attempts=job.attempts)
+    return job
+
+
+def stuck(db: Session, minutes: int) -> list[Job]:
+    """#2142：running 超过阈值的任务（看门狗告警用）。阈值取 minutes 与该种类自身时限中较大的，长任务正常跑不误报。"""
     now = utcnow()
+    out = []
+    for job in db.scalars(select(Job).where(Job.status == RUNNING).order_by(Job.id)):
+        own = job_timeout(job.kind)
+        limit = max(minutes * 60, own + TIMEOUT_GRACE) if own else minutes * 60
+        if job.started_at is not None and (now - aware(job.started_at)).total_seconds() > limit:
+            out.append(job)
+    return out
+
+
+def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
+          kinds: Sequence[str] | None = None, lane: str | None = None) -> Job | None:
+    """领取一条到期任务（含租期已过的 running 任务），返回时已提交为 running。kinds 限定只领这些种类；
+    lane=LANE_LONG 只领长任务（租期按时限放长），LANE_FILL 只领知识补全道种类（#2106），LANE_BULK 只领批量道种类，LANE_SHORT 只领其余种类，None 不分道。
+    租期已过且已用满重试次数的 running 任务先判失败（reap_expired，#2110），不再重领。"""
+    reap_expired(db, kinds)
+    now = utcnow()
+    retryable = Job.attempts < Job.max_attempts
     due = or_(and_(Job.status == QUEUED, Job.run_after <= now),
-              and_(Job.status == RUNNING, Job.locked_until < now))
+              and_(Job.status == RUNNING, Job.locked_until < now, retryable))
     q = select(Job).where(due).order_by(Job.run_after, Job.id).limit(1)
     if kinds:
         q = q.where(Job.kind.in_(list(kinds)))
+    if lane is not None:
+        longs = sorted(long_kinds())
+        if lane == LANE_LONG:
+            if not longs:
+                return None
+            q = q.where(Job.kind.in_(longs))
+        elif lane == LANE_FILL:
+            fills = sorted(fill_kinds())
+            if not fills:
+                return None
+            q = q.where(Job.kind.in_(fills))
+        elif lane == LANE_BULK:
+            bulk = sorted(bulk_kinds())
+            if not bulk:
+                return None
+            q = q.where(Job.kind.in_(bulk))
+        elif other := sorted(set(longs) | bulk_kinds() | fill_kinds()):
+            q = q.where(Job.kind.not_in(other))
     postgres = db.get_bind().dialect.name == "postgresql"
     if postgres:
         q = q.with_for_update(skip_locked=True)
@@ -148,6 +354,8 @@ def claim(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECOND
         if job is None:
             db.rollback()
             return None
+        if limit := job_timeout(job.kind):         # 限时种类租期覆盖时限（#1927 长任务、#2142 其余），到时由本 worker 判失败
+            lease_seconds = max(lease_seconds, limit + LONG_LEASE_MARGIN)
         job.status = RUNNING
         job.attempts += 1
         job.worker = worker_id[:64]
@@ -270,6 +478,28 @@ def _finish(db: Session, job: Job, status: str, error: str = "") -> None:
     db.commit()
 
 
+def _call_with_timeout(fn: Callable[[dict, JobContext], None], payload: dict, ctx: JobContext, timeout: int) -> None:
+    """在执行线程里跑处理器，超过 timeout 秒向它注入 JobTimeout 并抛出（#1927）。处理器卡在不可中断的调用里时，
+    最多再等 TIMEOUT_GRACE 秒就放弃等待，任务照样判失败、释放槽位（处理器必须可重复执行，孤立线程的写入不改任务状态）。"""
+    box: dict[str, BaseException] = {}
+
+    def target() -> None:
+        try:
+            fn(payload, ctx)
+        except BaseException as e:  # noqa: BLE001  交回调用线程处理
+            box["error"] = e
+
+    t = threading.Thread(target=target, name=f"job-{ctx.job_id}", daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident or 0), ctypes.py_object(JobTimeout))
+        t.join(TIMEOUT_GRACE)
+        raise JobTimeout()
+    if "error" in box:
+        raise box["error"]
+
+
 def run(db: Session, job: Job) -> str:
     """执行一条已领取的任务，返回最终状态（done / queued 等待重试 / failed）。"""
     kind, start = job.kind, time.perf_counter()
@@ -279,23 +509,40 @@ def run(db: Session, job: Job) -> str:
     return status
 
 
+def _cancelled(db: Session, job: Job) -> bool:
+    """#2142：任务执行期间被 cancel() 判了失败（别的会话改的），重读后返回 True，调用方不再改写状态。"""
+    db.refresh(job)
+    return job.status == FAILED and (job.last_error or "").startswith("Cancelled")
+
+
 def _run(db: Session, job: Job) -> str:
     fn = _handlers.get(job.kind)
     ctx = JobContext(job_id=job.id, kind=job.kind, attempt=job.attempts, project_code=job.project_code,
                      created_by=job.created_by)
     model = job.kind in MODEL_KINDS
+    limit = job_timeout(job.kind)
     if model and _model_down(None):
         return _outage(db, job)
     try:
         if fn is None:
             raise JobError(f"没有处理器：{job.kind}", retry=False)
-        fn(json.loads(job.payload or "{}"), ctx)
+        payload = json.loads(job.payload or "{}")
+        if limit:
+            _call_with_timeout(fn, payload, ctx, limit)
+        else:
+            fn(payload, ctx)
     except Exception as e:  # noqa: BLE001
         db.rollback()
-        if model and _model_down(e):
+        if _cancelled(db, job):                  # #2142：执行中被取消，不改回
+            return FAILED
+        if isinstance(e, JobTimeout):            # 超时即失败，不重试、不续租
+            e = JobError(f"超过 {limit} 秒未完成，已结束", retry=False)
+            error = f"JobTimeout: {e}"
+        elif model and _model_down(e):
             return _outage(db, job)
+        else:
+            error = f"{type(e).__name__}: {e}" if isinstance(e, JobError) else type(e).__name__
         retry = getattr(e, "retry", True)
-        error = f"{type(e).__name__}: {e}" if isinstance(e, JobError) else type(e).__name__
         if retry and job.attempts < job.max_attempts:
             job.status = QUEUED
             job.locked_until = None
@@ -307,6 +554,8 @@ def _run(db: Session, job: Job) -> str:
         audit.record(db, actor="worker", action="job.failed", result="error", project_code=job.project_code,
                      job_id=job.id, kind=job.kind, attempts=job.attempts, error=error[:200])
         return FAILED
+    if _cancelled(db, job):
+        return FAILED
     _finish(db, job, DONE)
     audit.record(db, actor="worker", action="job.done", result="allowed", project_code=job.project_code,
                  job_id=job.id, kind=job.kind, attempts=job.attempts)
@@ -314,8 +563,8 @@ def _run(db: Session, job: Job) -> str:
 
 
 def run_once(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
-             kinds: Sequence[str] | None = None) -> str | None:
-    job = claim(db, worker_id, lease_seconds, kinds)
+             kinds: Sequence[str] | None = None, lane: str | None = None) -> str | None:
+    job = claim(db, worker_id, lease_seconds, kinds, lane)
     return run(db, job) if job else None
 
 

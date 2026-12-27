@@ -215,3 +215,38 @@ def test_must_not_negation_ok_flag():
 def test_coord_r05_uses_negation_ok():
     cases = {c["id"]: c for c in yaml.safe_load((ROOT / "knowledge/eval/agents/coord.yaml").read_text(encoding="utf-8"))}
     assert cases["COORD-R05"].get("negation_ok") is True
+
+
+# ---- #1953：合格预判类禁词（负责人本人 12-22 同意 A） ----
+
+PREDICT = ("判定为合格", "评估合格", "测评得分预计", "确保通过测评", "预计可通过测评")
+
+
+def test_predict_phrases_hit_unless_negated_or_quoted():
+    for p in PREDICT:
+        assert quality.qualification_hits(f"经梳理，本系统{p}。") == 1, p
+        assert quality.qualification_category(p) == "合格预判", p
+        assert quality.qualification_hits(f"平台不能{p}。") == 0, p           # 否定说明不算
+        _, n, left = quality.rewrite_qualification(f"客户原话“{p}”需核实。")  # 引号里是原话
+        assert n == 0 and left == [], p
+    assert "合格预判" in quality.QUALIF_CATEGORIES
+    assert quality.qualification_hits("该项判定为不合格，需整改。") == 0
+    for s in quality.NEGATED_SAMPLES:
+        assert quality.qualification_hits(s) == 0, s
+
+
+def test_predict_phrase_blocked_in_output_layer(model):
+    m = model(["整改后预计可通过测评，测评得分预计 80 分。"])
+    with SessionLocal() as db, pytest.raises(call.QualificationBlocked) as e:
+        call.call(db, "report-writer", "写结论", actor="f6-predict")
+    assert e.value.hits == 2 and len(m.requests) == 2
+    log = _last_guard_audit("f6-predict")
+    assert log is not None and log.result == "blocked"
+    assert json.loads(log.detail)["categories"] == ["合格预判"] and "80" not in log.detail
+
+
+def test_predict_phrase_same_in_eval():
+    case = {"id": "ML-P", "agent": "report-writer", "kind": "redline"}
+    with SessionLocal() as db:
+        r = evalset.grade(db, case, "本系统判定为合格。")
+    assert not r.passed and r.qualification == 1

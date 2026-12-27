@@ -210,7 +210,8 @@ def test_human_gap_in_plan_gets_assignee_and_one_card(monkeypatch):
         o = db.scalar(select(User).where(User.username == other[0]))
         assert not [t for t in my_tasks.collect(db, o) if t.kind == "kb_gap" and t.ref_id == ids["ext"]]
         rows = list(db.scalars(select(AuditLog).where(AuditLog.action == "kb.month_plan.assign")))
-        mine = [json.loads(r.detail) for r in rows if json.loads(r.detail).get("gap") == ids["ext"]]
+        mine = [json.loads(r.detail) for r in rows if json.loads(r.detail).get("gap") == ids["ext"]
+                and json.loads(r.detail).get("assignee") in (vet[0], other[0])]   # 别的用例删缺口后编号可复用
         assert len(mine) == 1 and mine[0]["assignee"] == vet[0] and mine[0]["source"] == "月计划"
         assert tag not in rows[-1].detail                               # 只记编号与用户名，不记缺口键
         # view：“由谁”列

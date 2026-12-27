@@ -164,6 +164,37 @@ def options() -> list[dict[str, Any]]:
 
 
 BASELINE_FLOW = "知识管理员审 → 业务负责人批"
+# #2043：升版候选卡（owner_gate TPL）的 kind → 产品基线类别；全景字段清单、报告段落等不算基线候选
+BASELINE_CANDIDATE_KINDS = {"题库": "问卷", "提纲题": "问卷", "资料清单": "资料清单", "观察项": "观察清单"}
+_TARGET_CODE = re.compile(r"[A-Za-z0-9]+")
+
+
+def baseline_candidates(db: Session) -> dict[tuple[str, str], int]:
+    """待审批的产品基线升版候选卡数，按 (产品代号, 基线类别)；产品代号取 target 开头的代号。只给计数，不带正文。"""
+    from ..models import RuntimeConfigItem, RuntimeConfigVersion
+    from ..services import owner_gate
+
+    out: dict[tuple[str, str], int] = {}
+    for (v,) in db.execute(select(RuntimeConfigItem.value)
+                           .join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
+                           .where(RuntimeConfigVersion.status == owner_gate.PENDING,
+                                  RuntimeConfigItem.key.like(owner_gate.TPL + "%"))):
+        d = v or {}
+        kind = BASELINE_CANDIDATE_KINDS.get(str(d.get("kind") or ""))
+        m = _TARGET_CODE.match(str(d.get("target") or ""))
+        if kind and m:
+            key = (m.group(0).upper(), kind)
+            out[key] = out.get(key, 0) + 1
+    return out
+
+
+def with_candidates(products: list[dict[str, Any]], counts: dict[tuple[str, str], int]) -> list[dict[str, Any]]:
+    """产品基线表“候选”列：有待审候选时一句话（“改动 n 处 · 审核中”），无则空串。"""
+    for p in products:
+        for b in p.get("baselines") or []:
+            n = counts.get((p["code"], b["kind"]), 0)
+            b["candidate"] = f"改动 {n} 处 · 审核中" if n else ""
+    return products
 
 
 def _fieldlist(p: config.Product) -> dict[str, Any]:

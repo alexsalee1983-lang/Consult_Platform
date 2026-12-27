@@ -133,7 +133,7 @@ test("用户与权限：批量停用只对已勾选且仍启用的账号逐个�
 
 test("审计日志：筛选写进地址，可存视图；地址里的条件直接生效", async () => {
   const audit = vi.fn(async () => []);
-  Object.assign(stub, { audit, auditMeta: async () => ({ names: {}, detail_keys: {}, prefixes: [], results: [] }), auditStatus: async () => null });
+  Object.assign(stub, { audit, auditMeta: async () => ({ names: {}, detail_keys: {}, prefixes: [], results: [] }), auditStatus: async () => null, auditTrend: async () => null });
   await mount(<><Audit /><Where /></>, "/audit?actor=vx_a&from=2026-12-01&to=2026-12-07");
   expect(audit.mock.calls.at(-1)[0]).toMatchObject({ actor: "vx_a" });
   expect(el.querySelector('[aria-label="保存视图"]')).not.toBeNull();

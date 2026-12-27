@@ -160,10 +160,10 @@ export default function RoadmapTable({ code, onSaved }) {
       </div>
       <Gantt rows={rows} bad={bad} onDrag={(id, q) => setRows((rs) => rs.map((r) => (r.id === id && r.start_q !== q ? applyEdit(r, "start_q", q) : r)))} />
       <div className="sb">
-        <span className="cap">路线图表格</span>
+        <h3 className="h3">路线图表格</h3>
         <button className="u-btn sm" onClick={() => shift(-1)}>勾选行前移一季</button>
         <button className="u-btn sm" onClick={() => shift(1)}>勾选行后移一季</button>
-        <button className="u-btn sm" onClick={() => setSched(!sched)}>排程</button>
+        <button className="u-btn sm" title="按节奏模板与约束排程（可复现），先出原 / 新对照，接受才写回" onClick={() => setSched(!sched)}>Agent 排程</button>
         <button className="u-btn sm" disabled={busy || !t.agent_draft} onClick={() => act(() => api.roadmapRestore(code), "已恢复 Agent 起草版")}>恢复 Agent 起草版</button>
         <button className="u-btn sm pri" disabled={busy || !edits.length || nBad > 0}
           onClick={() => act(() => api.roadmapSave(code, { edits }), `已保存 ${edits.length} 行，路线图新版本已生成`)}>保存</button>
@@ -176,8 +176,8 @@ export default function RoadmapTable({ code, onSaved }) {
           <thead>
             <tr><th><input type="checkbox" aria-label="全选" checked={pick.length === rows.length}
               onChange={(e) => setPick(e.target.checked ? rows.map((r) => r.id) : [])} /></th>
-              <th>整改建议</th><th>阶段</th><th>起始季度</th><th>工期（季度）</th><th>前置依赖</th><th>牵头部门</th>
-              <th>对应差距</th><th>来源决策卡</th><th>优先级</th></tr>
+              <th>整改建议</th><th>阶段</th><th>起始季度</th><th>工期（季度）</th><th>前置依赖</th><th>来源决策卡</th>
+              <th>牵头部门</th><th>对应差距</th><th>优先级</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -194,10 +194,10 @@ export default function RoadmapTable({ code, onSaved }) {
                   {QS.map((q) => <option key={q} value={q}>{q}</option>)}</select></td>
                 <td><Multi label={`${r.id} 前置依赖`} value={r.depends} options={ids.filter(([v]) => v !== r.id)}
                   onChange={(v) => edit(r.id, "depends", v)} /></td>
-                <td><input aria-label={`${r.id} 牵头部门`} value={r.owner} onChange={(e) => edit(r.id, "owner", e.target.value)} /></td>
-                <td><Multi label={`${r.id} 对应差距`} value={r.gaps} options={gaps} onChange={(v) => edit(r.id, "gaps", v)} /></td>
                 <td><select aria-label={`${r.id} 来源决策卡`} value={r.tradeoff} onChange={(e) => edit(r.id, "tradeoff", e.target.value)}>
                   <option value="">—</option>{t.cards.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></td>
+                <td><input aria-label={`${r.id} 牵头部门`} value={r.owner} onChange={(e) => edit(r.id, "owner", e.target.value)} /></td>
+                <td><Multi label={`${r.id} 对应差距`} value={r.gaps} options={gaps} onChange={(v) => edit(r.id, "gaps", v)} /></td>
                 <td><select aria-label={`${r.id} 优先级`} value={r.priority} onChange={(e) => edit(r.id, "priority", e.target.value)}>
                   {["高", "中", "低"].map((x) => <option key={x}>{x}</option>)}</select></td>
               </tr>
