@@ -514,6 +514,20 @@ def kb_disposition(args: argparse.Namespace) -> int:
     return 1 if got["none"] else 0
 
 
+def kb_disposition_check(args: argparse.Namespace) -> int:
+    """#2269：读最近一轮在审去向审计，停滞、人工卡超时须人或超过 --hours 小时没跑一轮的，每条打印一行告警并返回 1
+    （scripts/kb_disposition_check.sh 每小时调，发统筹群）。只出条数。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        lines = disposition.check(db, max_hours=args.hours)
+    for line in lines:
+        print(line)
+    if not lines:
+        print("知识在审去向无停滞、无超时人工卡")
+    return 1 if lines else 0
+
+
 def kb_reject_reconcile(args: argparse.Namespace) -> int:
     """#2243：驳回已记、状态仍在审的版本，只报条数和版本编号，不记原文。"""
     from ..kb import disposition
