@@ -17,3 +17,6 @@ abb47f10ff8fdb68a0a46895a1c268029f9d426f:.gitleaksignore:aws-access-token:4
 
 # 六期 #1363：会议转交摘要机密级拒收测试的虚构云密钥样例，现已改为运行时拼接；本行只覆盖分支历史里的旧提交
 cb033fcb88245ab6d9bd2639efeaf80c0072dc3b:backend/tests/test_client_meetings_handover_1363.py:aws-access-token:147
+
+# 六期 N8（issue 2274）：本机全链脚本测试的虚构 TOTP 样例，现已改为运行时拼接；本行只覆盖分支历史里的旧提交
+fb396514374314334a9f82a8bce2f7176e57491b:backend/tests/test_local_full_chain.py:generic-api-key:35
