@@ -126,7 +126,9 @@ def test_observe_session_marks_written(proj):  # noqa: F811
     o = _mark(lead, code, s["id"], "obs", "CP-9")
     data = _export(lead, code, s["id"])
     filled = _fill(data, {f"O-{o['id']}": ("不符", "")})
-    out = _imp(lead, code, filled).json()
+    r = _imp(lead, code, filled)
+    assert r.status_code == 200, r.text
+    out = r.json()
     assert out["type"] == "observation" and [x["id"] for x in out["items"]] == [f"O-{o['id']}"]
     r = _apply(lead, code, out["batch"], filled, [f"O-{o['id']}"])
     assert r.status_code == 200 and r.json()["status"] == "wrap_pending"

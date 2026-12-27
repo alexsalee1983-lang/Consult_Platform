@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import zipfile
 from collections.abc import Callable
 from datetime import date
@@ -40,6 +41,7 @@ from . import deliverables as dsvc
 from .survey import SurveyError
 
 ACTION = "project.import"
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 MAX_BYTES = component_return.MAX_BYTES          # 沿用现有回传上限（PPT 20MB，Word 在 word_return 里另卡 10MB）
 TYPES = {"questionnaire": "问卷回填", "interview": "访谈记录", "observation": "观察记录", "signback": "签回件",
          "material": "资料", "edit": "材料编辑稿", "panorama": "项目全景", "ask": "书面追问回复"}
@@ -90,7 +92,10 @@ def _text(fmt: str, data: bytes) -> tuple[str, Any]:
             return "\n".join(parts), prs
         if fmt == "xlsx":
             sheets = client_excel.read_sheets(data)
-            return "\n".join("\t".join(r) for _, rows in sheets for r in rows), sheets
+            # issue 2275：隐藏页“校验码”是平台写的 sha256 十六进制摘要，偶含 11 位数字串会被当成手机号整份拒收，检测时跳过这一格
+            return "\n".join("\t".join(c for i, c in enumerate(r) if not (name == client_excel.META and i == 5
+                                                                          and _HEX64.fullmatch(c)))
+                             for name, rows in sheets for r in rows), sheets
     except (word_return.WordReturnError, component_return.ReturnError, SurveyError) as e:
         raise UnifiedImportError(e.status, e.detail) from e
     return data[:MAX_BYTES].decode("utf-8", errors="ignore"), None
