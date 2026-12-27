@@ -1151,3 +1151,70 @@ def test_settled_code_releases_whole_doc(tmp_path, monkeypatch):
         db.expire_all()
         assert [v.status for v in _versions(db, title)] == ["published", "in_review", "published"]
         assert _versions(db, title)[2].ref_code == "示范令第9号"
+
+
+# ---- #2317：知识区 SRC 补全原件只含邮箱 / 手机号的，脱敏后补全；其他类别照旧拒收（红线 3，负责人 12-28 本人同意） ----
+
+CONTACT = "\n联系邮箱 contact@example.gov.cn，联系电话 13800138000\n"
+
+
+def test_contact_only_masked_then_filled(tmp_path, monkeypatch):
+    m = _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    real = source_fill._text
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT)
+    with SessionLocal() as db:
+        n0 = db.scalar(select(AuditLog.id).order_by(AuditLog.id.desc()).limit(1)) or 0
+        autopublish.run(db, _op(db), manifest, src)
+        source_fill.run(db, _job_payload(db))
+        sent = json.dumps(m.requests, ensure_ascii=False)
+        assert m.requests and "〔邮箱〕" in sent and "〔手机号〕" in sent
+        assert "contact@example.gov.cn" not in sent and "13800138000" not in sent
+        sf = _fill(db, _versions(db, title)[0]).findings["source_fill"]
+        assert "confidential" not in sf["stuck"] and sf["masked"] == {"手机号": 1, "电子邮箱": 1}
+        assert "contact@example.gov.cn" not in json.dumps(sf, ensure_ascii=False)
+        details = " ".join(a.detail or "" for a in db.scalars(select(AuditLog).where(AuditLog.id > n0)))
+        assert "contact@example.gov.cn" not in details and "13800138000" not in details
+
+
+def test_contact_plus_secret_still_rejected(tmp_path, monkeypatch):
+    m = _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    real = source_fill._text
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT + "登录 password=Xy#82kLm9qT\n")
+    with SessionLocal() as db:
+        autopublish.run(db, _op(db), manifest, src)
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        sf = _fill(db, _versions(db, title)[0]).findings["source_fill"]
+        assert sf["stuck"] == ["confidential"] and not m.requests and "masked" not in sf
+        assert sf["guard"]["账号口令或密钥"] == 1 and sf["guard"]["电子邮箱"] == 1
+
+
+def test_mask_contacts_rules():
+    assert source_fill.mask_contacts("无命中") == ("无命中", {})
+    t, c = source_fill.mask_contacts("邮箱 13800138000@qq.com 结束")    # 手机号做邮箱前缀：重叠只出一个占位符
+    assert t == "邮箱 〔邮箱〕 结束" and c == {"手机号": 1, "电子邮箱": 1}
+    ip = "a@example.com 10.20.30.40"
+    assert source_fill.mask_contacts(ip) == (ip, {})                 # 有其他类别：原样返回，照旧拒收
+
+
+def test_other_entries_still_block_contacts():
+    """项目区、对话等其他入口经网关：邮箱照旧拒收，不脱敏。"""
+    with pytest.raises(gateway.BlockedError):
+        gateway.complete("客户联系人 contact@example.gov.cn", tier="standard", project_code="BANK-A")
+
+
+def test_guard_recheck_releases_contact_only(tmp_path, monkeypatch):
+    """#2317 存量：补全时已记类别只有邮箱 / 手机号的放回补全；含其他类别的仍卡住。"""
+    with SessionLocal() as db:
+        vs = _stuck_three(tmp_path, monkeypatch, db)
+        r = _fill(db, vs[0])
+        r.findings = {"source_fill": {**r.findings["source_fill"], "guard": {"电子邮箱": 2}}}
+        db.commit()
+        s = source_fill.guard_recheck(db, "op", apply=False)
+        assert s["contacts"] >= 1
+        assert _fill(db, vs[0]).findings["source_fill"]["stuck"] == ["confidential"]   # dry-run 不写
+        source_fill.guard_recheck(db, "op", apply=True)
+        sf = _fill(db, vs[0]).findings["source_fill"]
+        assert "confidential" not in sf["stuck"] and sf["requeue"] == "guard_mask"
+        assert _fill(db, vs[1]).findings["source_fill"]["stuck"] == ["confidential"]
