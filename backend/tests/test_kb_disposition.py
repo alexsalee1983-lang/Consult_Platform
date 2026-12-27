@@ -474,3 +474,37 @@ def test_cli_check_returns_1_on_alert(monkeypatch, capsys):
     assert cli_kb.kb_disposition_check(argparse.Namespace(hours=3)) == 1
     monkeypatch.setattr(dp, "check", lambda db, max_hours=3: [])
     assert cli_kb.kb_disposition_check(argparse.Namespace(hours=3)) == 0
+
+
+# ---- #2298 N10：文号卡点按原件一次处置 ----
+
+def test_code_stuck_of_settled_doc_goes_agent_not_refetch(_wl):
+    v = _v(source_detail=_URL_DETAIL)
+    rows = [_code_sf("not_in_text", sha256="s1")]
+    assert dp.classify(v, rows, [source_fill.REVIEWER]).kind == dp.REFETCH
+    d = dp.classify(v, rows, [source_fill.REVIEWER], settled={("虚拟办法", "s1")})
+    assert d.kind == dp.AGENT and "整份" in d.why
+    assert dp.classify(v, rows, [source_fill.REVIEWER], settled={("虚拟办法", "s2")}).kind == dp.REFETCH
+    both = [_sf(stuck=["code", "boundary"], code_check="empty", code_rule=source_fill.CODE_RULE, sha256="s1")]
+    assert dp.classify(v, both, [source_fill.REVIEWER], settled={("虚拟办法", "s1")}).kind == dp.MANUAL
+
+
+def test_summary_reports_code_stuck_doc_counts():
+    got = [dp.classify(_v(ref=ref), [_code_sf(cc)], [source_fill.REVIEWER])
+           for ref, cc in (("甲", "empty"), ("甲", "empty"), ("乙", "empty"), ("丙", "shape"))]
+    r = dp._reasons(got)
+    assert r["fill_code_by"] == {"empty": 3, "shape": 1}
+    assert r["fill_code_docs"] == {"empty": 2, "shape": 1}
+
+
+def test_disposition_all_reads_settled_docs():
+    with SessionLocal() as db:
+        ref = f"虚拟定号办法{secrets.token_hex(3)}"
+        done = _v(ref=ref)
+        _make(db, done, _sf(stuck=[], filled={"code": "虚拟令第1号"}, sha256="s9"))
+        r = db.scalar(dp.select(KbReview).where(KbReview.version_id == done.id))
+        r.decision, done.status = "approve", "published"
+        db.commit()
+        vid = _make(db, _v(ref=ref), _code_sf(sha256="s9"))
+        assert (ref, "s9") in source_fill.settled_docs(db)
+        assert dp.disposition_all(db)[vid].kind == dp.AGENT

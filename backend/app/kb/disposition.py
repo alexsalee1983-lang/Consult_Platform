@@ -22,6 +22,9 @@ Agent 上次没判成（模型不可用、出错、解析不了）或只因自�
 （Agent 答原文没有、程序 codeless_ok 复核）标“参考，不作现行依据”发布；现行口径下仍卡在文号上的，
 有白名单原网址发采集机重采一次（REFETCH_DAYS 内仍不过即驳回下线），没有原网址的驳回。资质用语卡点仍留人工。
 summary 的 fill_code_by 按 code_check 类别报这批的分布（只记类别与条数）。
+#2298 N10（负责人 12-27“按建议”，#2263 第 3 项）：文号卡点按原件一次处置——同一原件（名称、sha256）有补全通过、
+文号已核定的记录，其余只卡文号的条款不再重采驳回，排积压回扫随整份原件一起放行；无文号放行范围不变。
+fill_code_docs 按 code_check 类别报对应原件份数。
 #2269 N2（负责人 12-27“三条都同意”，Fable 诊断）：每个去向有出口和时限。
 人工卡按原因设时限（MANUAL_DAYS，口径在审最老 ≤7 天），到期出口（DEADLINE_EXIT）：
   retry → 重排 Agent 一次（SRC 排积压回扫、非 SRC 排知识审核 Agent），重排后再到期仍是人工卡即驳回下线；
@@ -92,6 +95,7 @@ class Disposition:
     sub: str = ""                # 补全永久卡点的卡点键（“+”连接），只用于计数
     free: bool = False           # #2259：暂停解除后的重排，不计 agent_retry 次数、不触发重排用尽
     overdue: bool = False        # #2269：人工卡已超时限、须人担责，看门狗发群升级
+    doc: str = ""                # #2298：文号卡点所属原件名称，只用于按原件计份数（不进审计）
 
 
 def _fill(rows: list[dict | None]) -> dict:
@@ -118,12 +122,18 @@ def _age(st: dict, key: str, now: datetime) -> float:
 
 def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict | None = None,
              now: datetime | None = None, agent_rows: list[dict | None] | None = None,
-             paused: str = "") -> Disposition:
+             paused: str = "", settled: set[tuple[str, str]] | None = None) -> Disposition:
     """一个在审版本的去向。fill_rows：该版本 agent_fill 记录的 findings（按 id 升序）；reviewers：全部审核人；
     st：上一轮去向状态（kind、since、refetch_at、agent_retry），用于停滞升级、重采二次失败与 Agent 重排次数；
-    agent_rows：知识审核 Agent 记录的 findings（按 id 升序）；paused：当前 Agent 自动发布暂停原因（空串为没暂停）。"""
+    agent_rows：知识审核 Agent 记录的 findings（按 id 升序）；paused：当前 Agent 自动发布暂停原因（空串为没暂停）；
+    settled：文号已核定的原件（名称、sha256，source_fill.settled_docs）。"""
     st, now = st or {}, now or utcnow()
+    if settled and source_fill.released(v.ref_document, {"source_fill": _fill(fill_rows)}, settled) and not any(
+            not r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers):
+        return Disposition(AGENT, "只卡文号，同一原件文号已核定，排积压回扫随整份条款一起放行（#2298）")
     d = _classify(v, fill_rows, reviewers, st, now, agent_rows or [], paused)
+    if d.reason == CODE:
+        d = dataclasses.replace(d, doc=v.ref_document or "")
     return _deadline(d, st, now) if d.kind == MANUAL else d
 
 
@@ -257,11 +267,13 @@ def disposition_all(db: Session, now: datetime | None = None) -> dict[int, Dispo
     out: dict[int, Disposition] = {}
     now = now or utcnow()
     paused = autopublish.suspended(db, agent_review.KIND)
+    settled = (source_fill.settled_docs(db)
+               if any(source_fill.code_only({"source_fill": _fill(r)}) for r in fills.values()) else set())
     with sources.official_whitelist(_whitelist(db)):
         for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
                             .where(KbVersion.status == "in_review").order_by(KbVersion.id)):
             out[v.id] = classify(v, fills.get(v.id, []), who.get(v.id, []), states.get(v.id), now,
-                                 agents.get(v.id, []), paused)
+                                 agents.get(v.id, []), paused, settled)
     return out
 
 
@@ -271,15 +283,17 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
     by = {k: 0 for k in MANUAL_REASONS}
     stuck: dict[str, int] = defaultdict(int)
     code: dict[str, int] = defaultdict(int)
+    docs: dict[str, set[str]] = defaultdict(set)
     for d in got:
         if d.reason == CODE:
             code[d.sub.removeprefix("code:")] += 1
+            docs[d.sub.removeprefix("code:")].add(d.doc)
         if d.kind == MANUAL:
             by[d.reason if d.reason in by else "agent_flagged"] += 1
             if d.sub:
                 stuck[d.sub] += 1
     return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck),
-            "fill_code_by": dict(code),
+            "fill_code_by": dict(code), "fill_code_docs": {k: len(v) for k, v in docs.items()},
             "manual_overdue": sum(1 for d in got if d.kind == MANUAL and d.overdue)}
 
 
