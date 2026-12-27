@@ -73,3 +73,27 @@ def test_dispatch_limit_follows_review_outflow(monkeypatch) -> None:
         for n, want in ((0, gap_pool.DISPATCH_FLOOR), (300, 300), (99999, gap_pool.DISPATCH_MAX)):
             monkeypatch.setattr(flow_beat, "_reviewed", lambda *a, n=n, **k: n)
             assert gap_pool.dispatch_limit(db) == want
+
+
+def test_api_and_package_use_dispatch_limit(db_clean, monkeypatch) -> None:
+    """#2296：API 导出与 dispatch_package 也走 dispatch_limit()，不再是固定 DISPATCH_MAX。"""
+    from app.core.permissions import KNOWLEDGE_ADMIN
+    from app.main import app
+
+    from .conftest import create_user, logged_in_client
+    seen: list[int] = []
+    real = gap_pool.dispatch_with_pack
+
+    def spy(db, rule=None, *, limit=gap_pool.DISPATCH_MAX, actor="cli"):
+        seen.append(limit)
+        return real(db, rule, limit=limit, actor=actor)
+    monkeypatch.setattr(gap_pool, "dispatch_with_pack", spy)
+    monkeypatch.setattr(gap_pool, "dispatch_limit", lambda db: 7)
+    with SessionLocal() as db:
+        gap_pool.dispatch_package(db, actor="t")
+    admin = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    try:
+        assert admin.get("/api/kb/sources/dispatch").status_code == 200
+    finally:
+        admin.__exit__(None, None, None)
+    assert seen == [7, 7]
