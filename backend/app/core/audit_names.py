@@ -105,6 +105,7 @@ NAMES: dict[str, str] = {
     "job.model_recovered": "模型恢复放出排队任务", "job.outage_resolve": "处理排队超时任务",
     "kb.sync.ok": "资料仓同步恢复", "kb.sync.realign": "资料仓分叉自动对齐", "kb.sync.fail": "资料仓同步失败",
     "kb.snapshot.ok": "知识快照成功", "kb.snapshot.fail": "知识快照失败",
+    "kb.reject_reconcile": "修正已驳回仍在审的版本状态",
     "kb.month_plan": "生成知识月计划", "kb.month_plan.priority": "调整月计划优先级",
     "kb.month_plan.assign": "月计划派补齐卡",
     "kb.autopublish_pause": "自动发布暂停（出例外卡）", "kb.autopublish_resume": "自动发布达标恢复",

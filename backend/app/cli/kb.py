@@ -512,6 +512,19 @@ def kb_disposition(args: argparse.Namespace) -> int:
     return 1 if got["none"] else 0
 
 
+def kb_reject_reconcile(args: argparse.Namespace) -> int:
+    """#2243：驳回已记、状态仍在审的版本，只报条数和版本编号，不记原文。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.reconcile_rejected(db, "cli", apply=args.apply)
+    ids = got["versions"]
+    assert isinstance(ids, list)
+    print(f"驳回未落状态 {got['total']} 条" + ("，已改为已驳回" if got["applied"] else "（只列出，加 --apply 才改）")
+          + (f"：{'、'.join(map(str, ids[:50]))}{' 等' if len(ids) > 50 else ''}" if ids else ""))
+    return 0
+
+
 def kb_source_fill_stats(args: argparse.Namespace) -> int:
     """#2115：补全连续空转（最近 N 次既没发布也没转人工）或回扫解析出错，返回 1 供看门狗告警。"""
     from ..kb import source_fill
