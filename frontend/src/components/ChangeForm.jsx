@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import Drawer from "./Drawer.jsx";
+import { DraftNotice, useDraft, useTierPersist } from "./useDraft.jsx";   // issue 2289 本地草稿
 
 export const CHANGE_KINDS = [["scope", "范围"], ["time", "时间"], ["deliverable", "交付件"],
   ["extra", "客户额外需求"], ["staff", "人员"]];
@@ -20,6 +21,10 @@ export function ChangeForm({ code, origin, onDone, onCancel, init }) {
   const [over, setOver] = useState(!!init?.commercial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [base] = useState(() => ({ kind: init?.kind || "scope", text: init?.request || "",
+    dur: init?.duration_days ? String(init.duration_days) : "", add: "", remove: "", over: !!init?.commercial }));
+  const draft = useDraft(`change:${code}:${origin}`, { kind, text, dur, add, remove, over }, base, useTierPersist(code));
+  const restore = (v) => { setKind(v.kind); setText(v.text); setDur(v.dur); setAdd(v.add); setRemove(v.remove); setOver(v.over); };
   async function submit() {
     setBusy(true);
     setError("");
@@ -27,6 +32,8 @@ export function ChangeForm({ code, origin, onDone, onCancel, init }) {
       const o = await api.registerChange(code, { request: text.trim(), kind, origin,
         duration_days: dur === "" ? null : Math.round(Number(dur)), deliverables_add: list(add),
         deliverables_remove: list(remove), commercial: over });
+      restore(base);   // 回到初始值，表单留在页上时不再把已提交的内容当草稿存回去
+      draft.clear();
       notifyTodos();
       onDone?.(`已记为变更 ${o.reg_code}，进变更登记册待项目经理判定`);
     } catch (e) {
@@ -39,6 +46,7 @@ export function ChangeForm({ code, origin, onDone, onCancel, init }) {
     <form className="col g6" aria-label="记为变更" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className="sub">范围、时间、交付件的改动都从这里进变更登记册，项目经理判定；超出合同的出变更单给客户签。</div>
       <div className="sub">来源：{origin}</div>
+      <DraftNotice draft={draft.pending} what="变更说明" onRestore={() => restore(draft.pending.value)} onDiscard={draft.clear} />
       <div className="row wrap g6" role="group" aria-label="类型">
         {CHANGE_KINDS.map(([k, n]) => (
           <button key={k} type="button" className="u-btn sm" aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>))}
@@ -54,7 +62,7 @@ export function ChangeForm({ code, origin, onDone, onCancel, init }) {
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row g6">
         <button type="submit" className="u-btn pri" disabled={busy || !text.trim()}>提交项目经理审批</button>
-        {onCancel && <button type="button" className="u-btn sm" onClick={onCancel}>取消</button>}
+        {onCancel && <button type="button" className="u-btn sm" onClick={() => { draft.clear(); onCancel(); }}>取消</button>}
       </div>
     </form>
   );
