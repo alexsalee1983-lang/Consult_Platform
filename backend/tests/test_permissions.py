@@ -450,6 +450,7 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1/custom-assess", {"text": "x"}), (404, 404, 403, 403, 403)),   # issue 1273
     (("POST", "/api/projects/GRID-B/tradeoffs/1/option", {"key": "A", "cost": "低"}), (404, 404, 403, 403, 403)),   # A244
     (("POST", "/api/projects/GRID-B/tradeoffs/1/recommend", {"key": "A", "reason": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/1/decider", {"decider": "exec"}), (404, 404, 403, 403, 403)),

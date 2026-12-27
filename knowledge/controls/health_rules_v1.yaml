@@ -34,10 +34,11 @@ reconcile:
   version: r4
   # 健康总览默认组合（X21）：业务负责人可在平台设置“知识健康默认组合”覆盖（运行层配置 KB_HEALTH_DEFAULT_COMBO）
   default_combo: {product: SOC, industry: 银行, jurisdiction: CN}
-  # 补齐排序、筛选项覆盖的行业 × 地域（v5.0 范围：银行、电力 × 中国大陆）
+  # 补齐排序、筛选项覆盖的行业 × 地域（v5.0 范围：银行、电力 × 中国大陆；#1538 B84 加制造）
   contexts:
   - {industry: 银行, jurisdiction: CN}
   - {industry: 电力, jurisdiction: CN}
+  - {industry: 制造, jurisdiction: CN}
   # 可信（负责人 12-05 第 3 条；O7 起按四层 + 行业参考）：依据须原文核对过（平台核验发布，或等级达下列）；方法双模型审过并入等级；实践 AI 基线只算勉强
   trusted_grades:
     依据: [usable, recommended]

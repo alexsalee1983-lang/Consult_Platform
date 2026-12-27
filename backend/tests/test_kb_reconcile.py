@@ -45,7 +45,7 @@ def test_repo_rules(rules):
     """B78（口径 v3.4 X21）：去掉项目加权（近期天数、开工远近权重），默认组合 SOC × 银行 × 中国大陆；
     B75 r2（规则版本 r4）：严重度必填 4 / 可选 1 / 兜底 0.5。"""
     assert rules.version == "r4" and not hasattr(rules, "recent_days") and not hasattr(rules, "start_weights")
-    assert rules.contexts == (("银行", "CN"), ("电力", "CN")) and rules.basis_banner_rate == 95
+    assert rules.contexts == (("银行", "CN"), ("电力", "CN"), ("制造", "CN")) and rules.basis_banner_rate == 95
     assert rules.default_combo == ("SOC", "银行", "CN") and rules.fabricated_days == 90
     assert rules.severity == {"required": 4, "optional": 1, "fallback": 0.5}
     with pytest.raises(ValueError, match="trusted_grades"):
@@ -289,7 +289,7 @@ def test_gap_runs_default_combo_main(rules, monkeypatch):
         runs = rc._gap_runs(rc.Engine(db))
     main = [(p, r["industry"], r["jurisdiction"]) for p, r, m in runs if m]
     assert main == [("SOC", "银行", "CN")]
-    assert {(r["industry"], r["jurisdiction"]) for _, r, _ in runs} == {("银行", "CN"), ("电力", "CN")}
+    assert {(r["industry"], r["jurisdiction"]) for _, r, _ in runs} == {("银行", "CN"), ("电力", "CN"), ("制造", "CN")}
 
 
 def test_repo_config_runs_and_overview_shape():
