@@ -438,6 +438,22 @@ test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写�
     .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
 });
 
+test("issue 2075 按章复核：上一章复核通过的回包晚到，不收起已点开的下一章", async () => {
+  const so = { ...SO, sign_block: "", sign_conflicts: [], reviewable: [1, 2].map((seq) => ({ seq, title: `第${seq}章`, version: 2, author: "u2", waiting: ["u2"] })) };
+  stubDeliverable({ ...DELIV, sections: [1, 2].map((seq) => ({ seq, title: `第${seq}章`, current_version: 2, unresolved: [], knowledge_updates: [] })) }, so);
+  stub.sectionDiff = async () => ({ diff: ["--- v1", "+++ v2", "@@ -1 +1 @@", "-旧", "+新"] });
+  let release;
+  stub.reviewSection = () => new Promise((r) => { release = () => r(so); });
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const look = () => [...c.querySelectorAll("button")].find((b) => b.textContent === "看修订痕迹");
+  await act(async () => { look().click(); });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "复核通过").click(); });
+  await act(async () => { look().click(); });   // 第 1 章回包未到，先点开第 2 章
+  expect(c.querySelector('[aria-label="复核第 2 章"]')).not.toBeNull();
+  await act(async () => { release(); });
+  expect(c.querySelector('[aria-label="复核第 2 章"]')).not.toBeNull();
+});
+
 test("六期 1133 深度交付：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
   const d = { sections: [{ seq: 1 }] };
   const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度交付：须经知识专家审阅通过后才能签署" };
@@ -500,6 +516,15 @@ test("提交送签后提示等项目经理签署，并给下一份未起草的�
   expect(box.textContent).toContain("已提交，等项目经理签署");
   const links = [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
   expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/n4-plan?d=D5"], ["回驾驶舱", "/project/BANK-A"]]);
+});
+
+test("D3 核对并签署：门禁 0 问题才给合并签；有问题回到逐条核对（走提交签署），不留灰按钮死路（issue 1962 r15）", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const ready = nowTodos({ d, so: { status: "drafting", gate: true, reasons: [], merged: true, merged_ready: true }, isManager: true });
+  expect(ready.map((x) => x.act)).toContain("merged");
+  const notReady = nowTodos({ d, so: { status: "drafting", gate: true, reasons: [], merged: true, merged_ready: false }, isManager: true });
+  expect(notReady.map((x) => x.act)).not.toContain("merged");
+  expect(notReady.find((x) => x.act === "submit")).toMatchObject({ text: "提交项目经理签署", wait: false });
 });
 
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {

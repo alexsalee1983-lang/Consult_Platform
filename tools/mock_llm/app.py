@@ -5,6 +5,7 @@
 - 问题里含 [mock-503-once] 时，同一个问题第一次返回 503，用于验证网关重试
 - 问题里含 [mock-break] 时，流式输出几段后断开，用于验证“输出中断”的处理
 - 交付链各步（问题含“交付链第”）：返回带章节标题、占位符和来源标注的固定草稿，来源取问题里出现的证据编号
+  （有平台数据块“<<<资料开始>>>…<<<资料结束>>>”时只取块内的，不照抄提示词示例编号）
   （严格档优先 S-xx），用于跑通严格档“起草 → 导出 → 回填”
 - 质量评审（问题含“做质量评审”）：返回符合平台解析格式的固定评审意见（无阻断）
 - 工具调用（二期 A7）：请求带 tools、tool_choice 不是 none、最后一条是用户提问时，先发起一次 kb_search
@@ -42,8 +43,14 @@ def _reply(question: str) -> str:
             "流式输出和用量计量；正式答复需接入白名单大模型。")
 
 
+_DATA = re.compile(r"<<<资料开始>>>(.*?)<<<资料结束>>>", re.S)
+
+
 def _draft(question: str) -> str:
-    codes = sorted(dict.fromkeys(_CODE.findall(question)), key=lambda c: (not c.startswith("S-"), c))
+    # 有平台数据块时只取块内的证据编号，不照抄提示词里的示例编号（[I-01] [D-02] [O-01]，issue 1962）
+    blocks = _DATA.findall(question)
+    found = _CODE.findall("\n".join(blocks) if blocks else question)
+    codes = sorted(dict.fromkeys(found), key=lambda c: (not c.startswith("S-"), c))
     a, b = (codes + ["推断", "推断"])[:2] if codes else ("推断", "推断")
     return (f"## 现状概述\n【客户】夜间值守安排不完整，告警处置依赖白天人工复核 [{a}]。\n\n"
             f"## 主要差距\n【系统A】特权账号未定期复核，由【人员1】跟踪整改 [{b}]。\n")

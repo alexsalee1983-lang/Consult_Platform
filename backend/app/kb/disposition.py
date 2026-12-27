@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import AuditLog, Job, KbReview, KbVersion
+from ..models import AuditLog, Job, KbItem, KbReview, KbVersion
 from ..services import guard, jobs
 from . import acquisition, agent_review, autopublish, gap_pool, source_fill, sources
 
@@ -60,7 +60,9 @@ AGENT_RETRY = source_fill.FILL_RETRY      # Agent 审核没判成 / 暂停转人
 RETRY_HOURS = 6                           # 两次重排至少间隔（worker 每小时跑一轮）
 
 # 原件找不到（拍板 3：自动发采集机重采一次，再失败下线）
-REFETCH_STUCK = ("no_file", "missing", "no_manifest")
+# #2268 N1：积压回扫跳过记录里原件类原因（解析失败、sha256 不一致）同样重采；其余跳过原因（白名单外、漏切、
+# 清单不是现行、切出的条款对不上、核对出错）走人工卡 fill_stuck，卡点键写在 sub
+REFETCH_STUCK = ("no_file", "missing", "no_manifest", "parse", "sha256")
 REVIEWER, ROLE = "platform:disposition", "disposition"   # 去向状态记录（platform 前缀算自动，不算人工动过）
 ACTION = "kb.disposition"
 STALE_DAYS = 2           # Agent 补全 / 自动发布停这么多天没进展即升级（积压回扫每日一轮，留两轮）
@@ -75,6 +77,7 @@ class Disposition:
     why: str                     # 人工卡上写：Agent 已做什么、卡在哪；不含原文
     reason: str = ""             # #2242：人工卡原因（MANUAL_REASONS 键）；Agent 重排为 agent_retry
     sub: str = ""                # 补全永久卡点的卡点键（“+”连接），只用于计数
+    free: bool = False           # #2259：暂停解除后的重排，不计 agent_retry 次数、不触发重排用尽
 
 
 def _fill(rows: list[dict | None]) -> dict:
@@ -136,6 +139,9 @@ def _agent_after_review(v: KbVersion, st: dict, agent_rows: list[dict | None], p
     n = int(st.get("agent_retry") or 0)
     if due == "paused" and paused:
         return Disposition(MANUAL, f"知识审核 Agent 已审通过，自动发布暂停中（{paused}），恢复后重排", "paused")
+    if due == "paused":
+        return Disposition(AGENT, "知识审核 Agent 上次审过但因自动发布暂停转人工，暂停已解除，重排审核（不计重排次数）",
+                           "agent_retry", free=True)
     if due:
         what = "上次没判成（模型不可用、出错或返回解析不了）" if due == "failed" else "上次审过但因自动发布暂停转人工"
         if n < AGENT_RETRY:
@@ -248,7 +254,17 @@ def summary(db: Session) -> dict[str, int | dict[str, int]]:
     for d in got.values():
         counts[d.kind] += 1
     total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
-    return {"total": total, "none": total - sum(counts.values()), "by_kind": counts, **_reasons(got.values())}
+    return {"total": total, "none": total - sum(counts.values()), "by_kind": counts,
+            "agent_no_record": _agent_no_record(db, got), **_reasons(got.values())}
+
+
+def _agent_no_record(db: Session, got: dict[int, Disposition]) -> int:
+    """#2268 口径：去向为 Agent 补全、却没有任何 agent_fill 记录的 SRC 在审版本条数（回扫跑过一轮后应为 0；
+    非 0 表示回扫没覆盖到，如下载目录没配或回扫还没跑到）。"""
+    has = set(db.scalars(select(KbReview.version_id).where(KbReview.review_role == source_fill.ROLE)))
+    src = set(db.scalars(select(KbVersion.id).join(KbItem, KbItem.id == KbVersion.item_id)
+                         .where(KbVersion.status == "in_review", KbItem.doc_type == "SRC")))
+    return sum(1 for vid, d in got.items() if d.kind == AGENT and vid in src and vid not in has)
 
 
 # ---- P1：按去向执行（worker 每小时 _kb_disposition） ----
@@ -340,7 +356,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         if (d.reason == "agent_retry" and vid not in busy
                 and (not old.get("retry_at") or _age(old, "retry_at", now) * 24 >= RETRY_HOURS)):
             jobs.enqueue(db, "kb.agent_review", {"version_id": vid, "retry": True}, created_by=actor, max_attempts=3)
-            new["agent_retry"], new["retry_at"] = int(old.get("agent_retry") or 0) + 1, now.isoformat()
+            new["agent_retry"], new["retry_at"] = int(old.get("agent_retry") or 0) + (not d.free), now.isoformat()
             if not changed:
                 acted[AGENT] += 1
         if r is None:
@@ -360,11 +376,12 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
     total += sum(1 for d in got.values() if d.kind == REJECT)       # 本轮驳回的已不在审，按本轮开始时计
     out = {"total": total, "none": total - sum(counts.values()), "by_kind": counts, "acted": acted,
-           "published_2h": source_fill.progress(db, 2)["published"], **_reasons(got.values())}
+           "published_2h": source_fill.progress(db, 2)["published"], "agent_no_record": _agent_no_record(db, got),
+           **_reasons(got.values())}
     stalled = stall(db, out)
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
-                 human_required=out["human_required"])
+                 human_required=out["human_required"], agent_no_record=out["agent_no_record"])
     if stalled:
         log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布", "、".join(LABELS[k] for k in stalled))
     out["stalled"] = stalled

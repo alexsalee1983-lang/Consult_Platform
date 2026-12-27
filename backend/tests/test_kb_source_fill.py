@@ -1046,3 +1046,79 @@ def test_guard_recheck_apply_releases_clean_keeps_hits(tmp_path, monkeypatch, ca
         assert source_fill.guard_stats(db)["total"] <= t0 - 1          # 库里别的测试留下的干净旧记录也一并放回
     assert main(["kb-fill-guard-recheck", "--apply"]) == 0               # 再跑：已放回的不再算
     assert "放回补全 0 条" in capsys.readouterr().out
+
+
+# ---- #2268 N1：回扫不交 Agent 的版本逐条写跳过记录，定去向按记录分到重采 / 驳回 / 人工，不再一律算“Agent 补全” ----
+
+def _skip_row(db, v) -> dict:
+    r = _fill(db, v)
+    return (r.findings or {}).get("source_fill") or {} if r else {}
+
+
+def test_backfill_writes_skip_record_per_version_and_disposition_follows(tmp_path, monkeypatch):
+    from app.kb import disposition as dp
+    from app.kb import sources
+
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    (root / "sub").mkdir(parents=True)
+    url = f"https://www.example.gov.cn/{uuid.uuid4().hex}"
+    manifest, src, title = _manual_backlog(root / "sub", monkeypatch, url=url)
+    text = manifest.read_text(encoding="utf-8")
+    manifest.unlink()
+    with SessionLocal() as db:
+        ids = [v.id for v in _versions(db, title)]
+        assert {dp.disposition_all(db)[i].kind for i in ids} == {dp.AGENT}
+        assert dp.summary(db)["agent_no_record"] >= len(ids) == 3                  # 口径数：回扫前这几条算在内
+        source_fill.src_backfill(db, None, root, "platform", dry_run=True)          # 只读不写记录
+        assert all(_fill(db, v) is None for v in _versions(db, title))
+        source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        vs = _versions(db, title)
+        assert all(_skip_row(db, v).get("stuck") == ["no_manifest"] and _skip_row(db, v).get("skip") for v in vs)
+        assert all(_fill(db, v).decision == "flag" and _fill(db, v).reviewer == source_fill.REVIEWER for v in vs)
+        assert not any(source_fill._has_fill(db, v.id, False) for v in vs)         # 跳过记录不算已处理，下轮照扫
+        with sources.official_whitelist(("https://www.example.gov.cn/",)):
+            got = dp.disposition_all(db)
+        assert {got[i].kind for i in ids} == {dp.REFETCH}
+        assert "agent_no_record" in dp.summary(db)
+    # 原件补回：下一轮照常排补全，补全记录覆盖跳过记录
+    manifest.write_text(text, encoding="utf-8")
+    with SessionLocal() as db:
+        r = source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        assert [d.title for d, *_ in r.queue if d.title == title] == [title]
+        source_fill.run(db, _job_payload(db))
+        db.commit()
+        assert all(not _skip_row(db, v).get("skip") for v in _versions(db, title) if _fill(db, v))
+
+
+def test_backfill_skip_reasons_map_to_refetch_or_manual(tmp_path, monkeypatch):
+    from app.kb import disposition as dp
+    from app.kb import sources
+
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    (root / "sub").mkdir(parents=True)
+    manifest, src, title = _manual_backlog(root / "sub", monkeypatch)
+    sha = hashlib.sha256((src / "a.txt").read_bytes()).hexdigest()
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace(sha, "0" * 64), encoding="utf-8")  # 原件与清单不一致
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        vs = _versions(db, title)
+        assert {tuple(_skip_row(db, v).get("stuck") or []) for v in vs} == {("sha256",)}
+        got = dp.disposition_all(db)
+        assert {got[v.id].kind for v in vs} <= {dp.REFETCH, dp.MANUAL}               # 原网址不在白名单时转人工
+    for stuck, kind in (("sha256", dp.REFETCH), ("parse", dp.REFETCH), ("missing", dp.REFETCH),
+                        ("no_manifest", dp.REFETCH), ("official_source", dp.MANUAL), ("continuous", dp.MANUAL),
+                        ("complete", dp.MANUAL), ("status", dp.MANUAL), ("no_target", dp.MANUAL),
+                        ("error", dp.MANUAL)):
+        from .test_kb_disposition import _v
+
+        v = _v(source_detail="原网址 https://www.example.gov.cn/x")
+        with sources.official_whitelist(("https://www.example.gov.cn/",)):
+            d = dp.classify(v, [{"source_fill": {"stuck": [stuck], "skip": True, "done": ["积压回扫未交 Agent"]}}],
+                            [source_fill.REVIEWER])
+        assert d.kind == kind, stuck
+        assert stuck in source_fill.STUCK
