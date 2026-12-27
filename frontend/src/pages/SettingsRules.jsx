@@ -267,6 +267,7 @@ const DELIVERY_NOTES = {
   "delivery.material_lead_workdays": "材料截止 = 会议日 − 这些工作日，随会议级联",
   "delivery.delay_warn.deviation_pct": "计划偏差超过这个比例在驾驶舱预警",
   "delivery.delay_warn.meeting_shift_days": "任一会议推后超过这些天在驾驶舱预警",
+  "delivery.expert_sample.rate_pct": "标准深度交付件签署后按这个比例抽给知识专家事后审阅，发现问题进质量事件台账；调小是敏感项",
   ...Object.fromEntries(["进度", "范围", "证据", "客户", "投入"].flatMap((a) => [
     [`delivery.health.${a}.yellow`, `项目健康“${a}”灯：达到即黄；须小于红灯起点`],
     [`delivery.health.${a}.red`, `项目健康“${a}”灯：达到即红`]])),
