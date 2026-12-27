@@ -268,6 +268,13 @@ def test_agent_passed_but_paused_is_retried_once_resumed(monkeypatch):
     assert d.kind == dp.AGENT and d.reason == "agent_retry"
 
 
+def test_paused_resume_retry_not_counted_nor_exhausted(monkeypatch):
+    monkeypatch.setattr(ar, "eligible", lambda v: True)
+    v, who, rows = _v(doc_type="REF"), [ar.REVIEWER], [_agent_f()]
+    d = dp.classify(v, [], who, {"kind": dp.AGENT, "since": _ago(0.5), "agent_retry": dp.AGENT_RETRY}, agent_rows=rows)
+    assert d.kind == dp.AGENT and d.reason == "agent_retry" and d.free
+
+
 def test_agent_flagged_and_expert_cards_stay_manual(monkeypatch):
     monkeypatch.setattr(ar, "eligible", lambda v: True)
     flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])]
