@@ -170,7 +170,8 @@ def in_whitelist(url: str, whitelist: tuple[str, ...] | list[str]) -> bool:
 
 def plan_week(gaps: list[Gap], today: date, *, thresholds: dict[str, int], whitelist: tuple[str, ...],
               cap: int, weights: Weights | None = None) -> WeekPlan:
-    """阈值缺省 1。白名单内的外部变化、定时巡检直接采集，其余进来源确认；两路合计不超过 cap，超出的顺延。"""
+    """阈值缺省 1。白名单内的外部变化、定时巡检直接采集（不占 cap，#2246），其余进来源确认；
+    cap 只限来源确认（要人确认）这一路，超出的顺延。"""
     plan = WeekPlan()
     ready: list[Gap] = []
     for g in gaps:
@@ -180,10 +181,10 @@ def plan_week(gaps: list[Gap], today: date, *, thresholds: dict[str, int], white
             plan.waiting.append(g)
     ready.sort(key=lambda g: (-score(g, today, weights), g.key))
     for g in ready:
-        if len(plan.direct) + len(plan.confirm) >= cap:
-            plan.deferred.append(g)
-        elif ("external" in g.kinds or "schedule" in g.kinds) and in_whitelist(g.key, whitelist):
+        if ("external" in g.kinds or "schedule" in g.kinds) and in_whitelist(g.key, whitelist):
             plan.direct.append(g)
+        elif len(plan.confirm) >= cap:
+            plan.deferred.append(g)
         else:
             plan.confirm.append(g)
     return plan
