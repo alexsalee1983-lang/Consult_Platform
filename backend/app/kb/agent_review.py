@@ -370,11 +370,28 @@ def family_issue(findings: dict) -> str:
     return str(d.get("family_issue") or ("" if d.get("independent") else "missing")) if isinstance(d, dict) else ""
 
 
-def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Record | None = None) -> Outcome:
-    """refill：issue 2055 补依据后重走（evidence_fill.attempt 已核过并写入），不再判“已审过”、不再补第二次。"""
+def retry_due(findings: dict | None) -> str:
+    """#2242：Agent 审核记录值不值得重排——failed：模型不可用、出错或返回解析不了（Agent 没判成）；
+    paused：程序规则全过、七项通过、判定收录，只因当时自动发布暂停转人工；其余（Agent 判存疑）空串，留人工。"""
+    f = findings or {}
+    if not f:
+        return ""
+    if f.get("agent") in ("failed", "skipped") and not f.get("duplicate_of"):
+        return "failed"
+    if (f.get("agent") == "ok" and not f.get("rules_failed") and agent_passed(f)
+            and (f.get("verdict") or {}).get("verdict", "include") == "include"):
+        return "paused"
+    return ""
+
+
+def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Record | None = None,
+        retry: bool = False) -> Outcome:
+    """refill：issue 2055 补依据后重走（evidence_fill.attempt 已核过并写入），不再判“已审过”、不再补第二次。
+    retry：#2242 在审去向重排（上一次 Agent 没判成或只因暂停转人工，见 retry_due），覆盖原记录重审。"""
     if v.status != "in_review" or not (eligible(v) or advisory(v)):
         return Outcome("skipped", note="不在待审状态或不适用")
-    if refill is None and any(r.review_role == ROLE for r in v.reviews) and not (rerun and conflict_rules.rerun_due(v)):
+    if (refill is None and any(r.review_role == ROLE for r in v.reviews) and not (rerun and conflict_rules.rerun_due(v))
+            and not (retry and retry_due(conflict_rules.latest_agent_findings(v)))):
         return Outcome("skipped", note="已审过")
     tidied = False
     if expert_input(v):
@@ -569,4 +586,4 @@ def _advise(db: Session, v: KbVersion, failed: list[str], status: str, findings:
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
     v = db.get(KbVersion, int(payload["version_id"]))
     if v is not None:
-        run(db, v, rerun=bool(payload.get("rerun")))
+        run(db, v, rerun=bool(payload.get("rerun")), retry=bool(payload.get("retry")))
