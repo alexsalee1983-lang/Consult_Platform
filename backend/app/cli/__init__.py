@@ -90,6 +90,7 @@ from .kb import (  # noqa: F401
     kb_batch_rollback,
     kb_ingest_exceptions,
     kb_grade_scan,
+    kb_flow,
     kb_health_snapshot,
     kb_discovery_clean,
     kb_slot_check,
@@ -426,6 +427,11 @@ def main(argv: list[str] | None = None) -> int:
     kdp.add_argument("--json", action="store_true", help="输出 JSON（看门狗用）")
     kdp.add_argument("--apply", action="store_true", help="立即按去向执行一轮（worker 每小时自动做）")
     kdp.set_defaults(func=kb_disposition)
+    kfl = sub.add_parser("kb-flow", help="#2272 N5：知识流水线五环节（采集、入库、初审、抽检、发布）流入流出与存量、"
+                         "近 6 小时零流出环节（只读现算；worker 每小时告警、北京时间 09:00 记日报）；有停滞返回 1")
+    kfl.add_argument("--hours", type=int, default=24, help="统计窗口小时数，默认 24")
+    kfl.add_argument("--json", action="store_true", help="输出 JSON（看门狗、日报转发用）")
+    kfl.set_defaults(func=kb_flow)
     kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
     kfg.set_defaults(func=kb_fill_guard_stats)
     kfr = sub.add_parser("kb-fill-guard-recheck", help="#2152：卡在机密级的在审 SRC 按现行机密级检测重检，未命中放回补全；"

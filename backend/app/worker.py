@@ -23,6 +23,8 @@
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 同一节奏扫描有效期到期的知识条目，无异常自动续期、有异常转复核（app/kb/auto_renew.py，六期 B81）。
 - 每 WEEKLY_SECONDS 秒（启动宽限期后先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
+- 每 SCAN_SECONDS 秒（启动宽限期后先做一次）跑知识流水线节拍（app/kb/flow_beat.py，#2272 N5）：五环节近 6 小时零流出告警、
+  北京时间 09:00 后记日报、周计划按存量触发（在途直接采集不足一轮上限且有待排缺口就排 kb.gap_week，不等一周）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
 """
 from __future__ import annotations
@@ -314,6 +316,18 @@ def _scan_ingest() -> None:
         log.warning("入库扫描出错：%s", type(e).__name__)
 
 
+def _kb_flow() -> None:
+    """#2272 N5：知识流水线每小时一轮——五环节近 6 小时零流出告警（报警卡 flow_stall）、北京时间 09:00 后记日报、
+    周计划按存量触发（app/kb/flow_beat.py）。"""
+    from .kb import flow_beat
+
+    try:
+        with SessionLocal() as db:
+            flow_beat.tick(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("知识流水线节拍出错：%s", type(e).__name__)
+
+
 def _kb_disposition() -> None:
     """#2186 P1：全部在审知识版本每小时逐条定去向并执行（驳回、重采、排补全 / Agent、人工卡），
     无去向 == 0；某去向停滞写错误日志（看门狗按 kb.disposition 审计报条数与近 2 小时发布量）。"""
@@ -573,6 +587,7 @@ def main() -> None:
     last_assign = start - ASSIGN_SECONDS + STARTUP_GRACE_SECONDS
     ingest_every = get_settings().kb_ingest_scan_seconds
     last_ingest = start - ingest_every + STARTUP_GRACE_SECONDS
+    last_flow = start - SCAN_SECONDS + STARTUP_GRACE_SECONDS    # #2272：宽限期后先跑一轮，之后每小时
     while not _stop:
         if last_scan is None or time.monotonic() - last_scan >= SCAN_SECONDS:
             last_scan = time.monotonic()
@@ -597,6 +612,9 @@ def main() -> None:
         if time.monotonic() - last_ingest >= ingest_every:
             last_ingest = time.monotonic()
             _scan_ingest()
+        if time.monotonic() - last_flow >= SCAN_SECONDS:
+            last_flow = time.monotonic()
+            _kb_flow()
         if time.monotonic() - last_daily >= DAILY_SECONDS:
             last_daily = time.monotonic()
             _daily()
