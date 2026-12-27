@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
+import { DraftNotice, useDraft } from "./useDraft.jsx";   // issue 2289 本地草稿
 
 // 六期 #1149 D15：交付管理 › 异常处理“记录结论异议”（54-v4 xdispute）。
 // 不加表（Ponytail）：存为该交付件的客户意见卡（五期 A28 client-feedback），后端已做机密级检测、
@@ -10,7 +11,8 @@ const LEVELS = ["第 1 级 顾问与对接人", "第 2 级 专家复核", "第 3
 export default function ConclusionDispute({ p, openSignal = 0 }) {
   const ds = p.deliverables || [];
   const [open, setOpen] = useState(false);
-  const [dcode, setDcode] = useState((ds.find((d) => d.code === "D4") || ds[0] || {}).code || "");
+  const first = (ds.find((d) => d.code === "D4") || ds[0] || {}).code || "";
+  const [dcode, setDcode] = useState(first);
   const [what, setWhat] = useState("");
   const [said, setSaid] = useState("");
   const [proof, setProof] = useState("");
@@ -19,6 +21,10 @@ export default function ConclusionDispute({ p, openSignal = 0 }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const at = useRef(null);
+  const blank = { dcode: first, what: "", said: "", proof: "", level: 0 };
+  const draft = useDraft(`dispute:${p.code}`, open ? { dcode, what, said, proof, level } : null,
+    open ? blank : null, Boolean(p.tier) && p.tier !== "strict");
+  const restore = (v) => { setDcode(v.dcode); setWhat(v.what); setSaid(v.said); setProof(v.proof); setLevel(v.level); setOpen(true); setDone(""); };
   useEffect(() => {          // #1175 D15：页顶“记录结论异议”按钮展开表单并定位过来
     if (!openSignal || !ds.length) return;
     setOpen(true); setDone("");
@@ -33,6 +39,7 @@ export default function ConclusionDispute({ p, openSignal = 0 }) {
     try {
       await api.clientFeedback(p.code, dcode, [{ section: null, text }]);
       setDone(`已记为客户意见（${delivName(dcode)}），在交付件审阅里处理：采纳进入修订稿，或不采纳保留原文。`);
+      draft.clear();
       setOpen(false);
       setWhat(""); setSaid(""); setProof(""); setLevel(0);
     } catch (e) {
@@ -48,6 +55,7 @@ export default function ConclusionDispute({ p, openSignal = 0 }) {
         <button className="u-btn sm" disabled={!ds.length} onClick={() => { setOpen(true); setDone(""); }}>记录结论异议</button>
         <span className="sub">客户不认同某条结论时登记；处理留痕，结论不靠口头改。</span>
       </div>
+      <DraftNotice draft={draft.pending} what="结论异议" onRestore={() => restore(draft.pending.value)} onDiscard={draft.clear} />
       {open && (
         <div className="col g6" aria-label="结论异议表">
           <label className="sub">涉及交付件
@@ -71,7 +79,7 @@ export default function ConclusionDispute({ p, openSignal = 0 }) {
           <div className="note-amber">仍不一致时，报告保留该差距项并加“客户意见”栏列出双方说法；用语只用差距分析、符合性初判、整改建议。</div>
           <div className="row">
             <button className="u-btn pri" disabled={busy || !dcode || !what.trim() || !said.trim()} onClick={submit}>记为客户意见</button>
-            <button className="u-btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
+            <button className="u-btn" disabled={busy} onClick={() => { draft.clear(); setOpen(false); setError(""); }}>取消</button>
           </div>
         </div>
       )}

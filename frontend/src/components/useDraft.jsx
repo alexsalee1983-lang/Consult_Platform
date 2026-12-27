@@ -4,6 +4,7 @@
 //   编辑中且与 base 不同 → 写本机草稿并登记“未保存”；回到与 base 相同 → 清掉；保存成功或主动取消后调 clear()
 //   pending：本机有上次没保存的草稿（且本次还没改过）→ 用 <DraftNotice> 提示恢复
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { api } from "../api.js";
 import { fmtTime } from "../localDate.js";
 import { clearLocalDraft, loadLocalDraft, sameValue, saveLocalDraft, setDirty } from "../resilience.js";
 
@@ -33,6 +34,17 @@ export function useDraft(key, value, base, persist = true) {
   return { pending, clear, dirty: changed };
 }
 
+// issue 2289：只知道项目码的表单用它判断能否落盘——普通档才存本机，严格保护或档位未知一律不落盘（只登记未保存）。
+export function useTierPersist(code) {
+  const [tier, setTier] = useState(null);
+  useEffect(() => {
+    let on = true;
+    setTier(null);
+    if (code) Promise.resolve().then(() => api.project(code)).then((p) => { if (on) setTier(p?.tier || null); }, () => {});
+    return () => { on = false; };
+  }, [code]);
+  return Boolean(tier) && tier !== "strict";
+}
 
 export function DraftNotice({ draft, onRestore, onDiscard, what = "修改" }) {
   if (!draft) return null;
