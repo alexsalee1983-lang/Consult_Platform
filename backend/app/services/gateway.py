@@ -430,15 +430,18 @@ _deadline: ContextVar[float] = ContextVar("gateway_deadline", default=0.0)   # #
 
 
 @contextmanager
-def _deadline_scope() -> Iterator[None]:
+def _deadline_scope() -> Iterator[float]:
     """#2343：一次 complete()/stream() 的整体截止 LLM_TOTAL_DEADLINE_SECONDS，含排队、重试、备选、续写与流式输出，
-    不让每次请求的墙钟时限 × 重试叠到任务限时（900 秒）那么长。"""
+    不让每次请求的墙钟时限 × 重试叠到任务限时（900 秒）那么长。交出截止时刻（0 = 不限）。
+    流式生成器可能在别的 Context 里恢复执行（StreamingResponse 逐块迭代），所以不用 Token.reset，而是写回原值。"""
     total = float(get_settings().llm_total_deadline_seconds)
-    token = _deadline.set(time.monotonic() + total if total > 0 else 0.0)
+    end = time.monotonic() + total if total > 0 else 0.0
+    prev = _deadline.get()
+    _deadline.set(end)
     try:
-        yield
+        yield end
     finally:
-        _deadline.reset(token)
+        _deadline.set(prev)
 
 
 def _remaining() -> float | None:
@@ -448,12 +451,12 @@ def _remaining() -> float | None:
 
 
 @contextmanager
-def _slot(name: str) -> Iterator[None]:
+def _slot(name: str) -> Iterator[float]:
     g = _the_gate()
-    with _deadline_scope():
+    with _deadline_scope() as end:
         g.acquire(name)
         try:
-            yield
+            yield end
         finally:
             g.release()
 
@@ -626,8 +629,9 @@ def stream(message: str, *, tier: str, project_code: str, level: str = "standard
             parts.append(out)
             yield out
 
-    with _slot("chat"), _client() as client:
+    with _slot("chat") as end, _client() as client:
         while True:
+            _deadline.set(end)                   # #2343：生成器换了 Context 恢复时，续写请求仍受整体截止约束
             if first:                            # 只在开始输出前换备选模型；之后各轮沿用同一个模型
                 resp, attempts, entry, fallbacks = _planned_guarded(client, p, plan, True, "chat")
                 model, first = p.model, False
@@ -640,8 +644,7 @@ def stream(message: str, *, tier: str, project_code: str, level: str = "standard
             markup = _MarkupFilter() if use_tools else None
             try:
                 for line in resp.iter_lines():
-                    left = _remaining()
-                    if left is not None and left <= 0:   # #2343：慢速吐字也受整体截止约束
+                    if end and time.monotonic() >= end:   # #2343：慢速吐字也受整体截止约束
                         raise httpx.ReadTimeout("模型输出超过整体截止时间", request=resp.request)
                     if not line.startswith("data:"):
                         continue
