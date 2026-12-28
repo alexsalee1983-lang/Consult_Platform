@@ -11,7 +11,7 @@ aliases: [银行, 银行业, 商业银行]
 status: ready
 expert_review: pending
 level: L1
-products: [SOC, IRE]
+products: [SOC, IRE, ISO, DSM, NSG]   # 六期 #2334 B34：ISO、DSM、NSG 进流水线（银行、电力先开）
 basis:
 - 中国人民银行业务领域网络安全事件报告管理办法（中国人民银行令〔2025〕第4号）
 - 银行保险机构数据安全管理办法（金规〔2024〕24号）

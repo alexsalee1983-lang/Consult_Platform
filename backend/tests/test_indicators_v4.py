@@ -47,9 +47,10 @@ def test_grids_follow_catalog(monkeypatch):
 
 
 def test_grids_from_repo_catalog():
-    """仓库配置：银行、电力、制造（#1538 B84）、证券（#2257）、医疗（#2287）行业包限定 SOC、IRE，格子按配置得出（DSM 等没配行业包的产品不出格）。"""
+    """仓库配置：银行、电力、制造（#1538 B84）、证券（#2257）、医疗（#2287）行业包限定 SOC、IRE，格子按配置得出；#2334 B34 银行、电力再挂 ISO、DSM、NSG（制造、证券、医疗不挂的产品不出格）。"""
     keys = {g["key"] for g in indicators_v4.grid_rows()}
-    assert keys == {"SOC·银行", "SOC·电力", "SOC·制造", "SOC·证券", "SOC·医疗", "IRE·银行", "IRE·电力", "IRE·制造", "IRE·证券", "IRE·医疗"}
+    assert keys == {"SOC·银行", "SOC·电力", "SOC·制造", "SOC·证券", "SOC·医疗", "IRE·银行", "IRE·电力", "IRE·制造", "IRE·证券", "IRE·医疗",
+                    "ISO·银行", "ISO·电力", "DSM·银行", "DSM·电力", "NSG·银行", "NSG·电力"}
 
 
 def test_grid_of_project():
@@ -137,7 +138,7 @@ def test_summary_shape_and_api(library):  # noqa: F811
         rep = indicators_v4.summary(db, datetime(2001, 1, 1, tzinfo=timezone.utc),
                                     datetime(2001, 2, 1, tzinfo=timezone.utc), project_ids=[])
     assert set(rep) == {"extraction_skip", "grids", "writable_grids"}
-    assert len(rep["grids"]) == 10 and len(rep["writable_grids"]) == 10   # #1538 加制造两格，#2257 加证券两格，#2287 加医疗两格
+    assert len(rep["grids"]) == 16 and len(rep["writable_grids"]) == 16   # #1538 制造、#2257 证券、#2287 医疗各两格，#2334 B34 六格
     from .conftest import create_user, logged_in_client
     from app.main import app
     lead = create_user(("consultant", "project_lead"), {})

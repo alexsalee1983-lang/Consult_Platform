@@ -206,3 +206,22 @@ def test_hyjg_merged_into_industry_pack(tmp_path: Path) -> None:
     assert "已并入行业包" not in next(s for s in plain["chain"] if s["key"] == "gap")["instruction"]
     assert "merges" not in config.compose(prod, (), bank)["industry"]                  # 没勾 HYJG 不加键
     config.check_snapshot(snap)
+
+
+def test_b34_bank_power_open_to_iso_dsm_nsg() -> None:
+    """六期 #2334 B34：其余三个产品进流水线——银行、电力行业包挂上 ISO、DSM、NSG（虚拟客户 BANK-A、GRID-B 已有对应示例报告），
+    立项按行业能匹配到行业包、并入快照，看板格子随之扩；制造、证券、医疗仍只挂 SOC、IRE（按实测再扩）。"""
+    from app.services import indicators_v4
+
+    cat = config.load(REPO)
+    keys = indicators_v4.grid_keys()
+    for code in ("BANK", "POWER"):
+        ind = cat.industries[code]
+        assert {"SOC", "IRE", "ISO", "DSM", "NSG"} <= set(ind.products), code
+        for prod in ("ISO", "DSM", "NSG"):
+            assert config.resolve_industry(cat, ind.name, prod).code == code
+            snap = config.compose(cat.products[prod], (), ind)
+            assert set(ind.basis) <= set(snap["basis"]), (code, prod)
+            assert f"{prod}·{ind.name}" in keys
+    for code in ("MFG", "SEC", "HLTH"):
+        assert cat.industries[code].products == ("SOC", "IRE"), code
