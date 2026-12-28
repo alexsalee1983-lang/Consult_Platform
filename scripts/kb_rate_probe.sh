@@ -8,7 +8,10 @@
 #   KB_DB_ENV        backend 容器里存知识库连接串的变量名  默认 KB_DATABASE_URL（只在容器内读，不打印）
 #   KB_RATE_BACKUP   每次先备份 kb_rate.log 一份  默认 1
 # 字段：in_review/published = kb_versions 状态计数；manual_open = 在审且平台审核已 approve 的版本数；
-#       handled15m = 近 15 分钟 kb_reviews 行数。
+#   #2349 终态口径（原 handled15m 数 kb_reviews.created_at，补全 / 抽检覆盖旧行会刷新、重扫即虚高，已停用）：
+#   published_24h = 近 24 小时 published_at；rejected_24h = 状态 rejected 且近 24 小时有驳回记录；
+#   resubmitted_24h = 版本号 >1 且近 24 小时提交（驳回后改了再建新版本）；
+#   车道存量 candidate = 候选未出结果、sample_pending = 候选里抽检待判。与 app/kb/flow_beat.terminal() 同口径。
 # 失败时也写一行 “<时间> probe_error ...”，kb_rate_post.sh 会把它贴出去，不再静默断流。
 set -u
 L=${KB_RATE_LOG_DIR:-$HOME/cp-logs/1722}
@@ -32,12 +35,20 @@ with e.connect() as c:
         "select count(*) from kb_versions v where v.status='in_review' and exists "
         "(select 1 from kb_reviews r where r.version_id=v.id and r.review_role='platform' and r.decision='approve')"
     )).scalar()
-    handled = c.execute(text("select count(*) from kb_reviews where created_at > now() - interval '15 minutes'")).scalar()
-print(f"in_review={v.get('in_review',0)} published={v.get('published',0)} manual_open={manual_open} handled15m={handled}")
+    day = "now() - interval '24 hours'"
+    q = lambda sql: c.execute(text(sql)).scalar()
+    pub = q(f"select count(*) from kb_versions where published_at > {day}")
+    rej = q("select count(*) from kb_versions v where v.status='rejected' and exists (select 1 from kb_reviews r "
+            f"where r.version_id=v.id and r.decision='reject' and r.created_at > {day})")
+    resub = q(f"select count(*) from kb_versions where version > 1 and submitted_at > {day}")
+    cand = q("select count(*) from kb_versions where status='candidate' and candidate_result=''")
+    samp = q("select count(*) from kb_versions where status='candidate' and sample_state='pending'")
+print(f"in_review={v.get('in_review',0)} published={v.get('published',0)} manual_open={manual_open} "
+      f"published_24h={pub} rejected_24h={rej} resubmitted_24h={resub} candidate={cand} sample_pending={samp}")
 PY
 )
 
-if echo "$out" | grep -Eq '^in_review=[0-9]+ published=[0-9]+ manual_open=[0-9]+ handled15m=[0-9]+$'; then
+if echo "$out" | grep -Eq '^in_review=[0-9]+ published=[0-9]+ manual_open=[0-9]+ published_24h=[0-9]+ rejected_24h=[0-9]+ resubmitted_24h=[0-9]+ candidate=[0-9]+ sample_pending=[0-9]+$'; then
   echo "$d $out" >> "$LOG"
 else
   # 只记长度，不记输出原文（日志不记原文）

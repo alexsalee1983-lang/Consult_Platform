@@ -18,6 +18,10 @@ worker 每小时 tick()：
     立刻排 kb.gap_week（原来只每周一次）；每周一次的兜底照旧。候选晋级与补排抽检每小时一轮见 candidate（#2248）。
 #2345：停滞时 hints() 按部署配置给出可能原因（近 24 小时没出下发包 → 部署机 kb_acquire_sync.sh 定时任务；
   KB_INGEST_DIR 没配；KB_BATCH_DIR 下读不到清单 → KB_DOWNLOADS_DIR 挂载），写进报警卡、审计与错误日志。
+#2349（12-29 诊断第 5 条，负责人“同意！”）：补全 / 抽检重排覆盖旧行会刷新 kb_reviews.created_at，初审、抽检流出与
+  探针 handled15m 重扫即虚高、掩盖停滞。加第六环节“终态”terminal：近窗口内 发布（published_at）+ 驳回（状态 rejected 且
+  窗口内有驳回记录）+ 重提（版本号 >1 的版本窗口内提交）；终态零流出即停滞，重扫刷不动。日报与探针改报 published_24h、
+  rejected_24h、resubmitted_24h 与各车道存量（在审、候选、抽检待判）。
 不新建表、不加迁移；审计、日志只记条数与环节名。
 """
 from __future__ import annotations
@@ -38,8 +42,8 @@ from . import gap_pool
 
 log = logging.getLogger(__name__)
 
-STAGES = ("collect", "ingest", "review", "sample", "publish")
-LABELS = {"collect": "采集", "ingest": "入库", "review": "初审", "sample": "抽检", "publish": "发布"}
+STAGES = ("collect", "ingest", "review", "sample", "publish", "terminal")
+LABELS = {"collect": "采集", "ingest": "入库", "review": "初审", "sample": "抽检", "publish": "发布", "terminal": "终态"}
 STALL_HOURS = 6
 REPORT_HOUR = 9
 BEIJING = timezone(timedelta(hours=8))
@@ -63,6 +67,16 @@ def _reviewed(db: Session, roles: tuple[str, ...], since: datetime, now: datetim
     return int(db.scalar(select(func.count(func.distinct(KbReview.version_id)))
                          .where(KbReview.review_role.in_(roles), KbReview.created_at >= since,
                                 KbReview.created_at < now)) or 0)
+
+
+def terminal(db: Session, since: datetime, now: datetime) -> dict[str, int]:
+    """#2349 终态流量：发布 + 驳回 + 重提（只看版本自身时间与驳回记录，补全 / 抽检重扫刷新 created_at 不计入）。"""
+    rejects = select(KbReview.version_id).where(KbReview.decision == "reject", KbReview.created_at >= since,
+                                                KbReview.created_at < now)
+    got = {"published": _count(db, KbVersion.published_at >= since, KbVersion.published_at < now),
+           "rejected": _count(db, KbVersion.status == "rejected", KbVersion.id.in_(rejects)),
+           "resubmitted": _count(db, KbVersion.version > 1, KbVersion.submitted_at >= since, KbVersion.submitted_at < now)}
+    return {**got, "total": sum(got.values())}
 
 
 def _manual_samples(db: Session) -> int:
@@ -92,22 +106,27 @@ def flows(db: Session, hours: int = 24, now: datetime | None = None) -> dict[str
     returned = _urls(db, *win(KbDispatchPack.returned_at))
     created = _count(db, *win(KbVersion.created_at))
     cand = KbVersion.status == "candidate"
+    term = terminal(db, since, now)
+    in_review = _count(db, KbVersion.status == "in_review")
+    open_cand = _count(db, cand, KbVersion.candidate_result == "")
     return {
         "collect": {"in": _urls(db, *win(KbDispatchPack.created_at)), "out": returned,
                     "stock": _urls(db, KbDispatchPack.status.in_(("dispatched", "collecting")))},
         "ingest": {"in": returned, "out": created, "stock": _urls(db, KbDispatchPack.status == "returned")},
         "review": {"in": created, "out": _reviewed(db, REVIEW_ROLES, since, now),
-                   "stock": _count(db, KbVersion.status == "in_review")},
+                   "stock": in_review},
         "sample": {"in": _count(db, *win(KbVersion.candidate_since), KbVersion.sample_state != ""),
                    "out": _reviewed(db, SAMPLE_ROLES, since, now),
                    "stock": _count(db, cand, KbVersion.sample_state == "pending"), "manual": _manual_samples(db), "calib": _calib_samples(db)},
         "publish": {"in": _count(db, *win(KbVersion.candidate_since)), "out": _count(db, *win(KbVersion.published_at)),
-                    "stock": _count(db, cand, KbVersion.candidate_result == "")},
+                    "stock": open_cand},
+        "terminal": {"in": _count(db, *win(KbVersion.submitted_at)), "out": term["total"], "stock": in_review + open_cand,
+                     "published": term["published"], "rejected": term["rejected"], "resubmitted": term["resubmitted"]},
     }
 
 
 def stalled(fl: dict[str, dict[str, int]]) -> list[str]:
-    """口径（负责人 12-27）：任一环节在窗口内零流出即停滞；抽检存量全是等人工的不算（#2308 负责人 12-28）。"""
+    """口径（负责人 12-27）：任一环节在窗口内零流出即停滞（终态 terminal 零发布零驳回零重提即停滞，#2349）；抽检存量全是等人工的不算（#2308 负责人 12-28）。"""
     return [s for s in STAGES if not fl[s]["out"] and not _waiting_manual(s, fl[s])]
 
 
@@ -187,9 +206,11 @@ def daily_report(db: Session, now: datetime | None = None, actor: str = "platfor
     if bj.hour < REPORT_HOUR or _last_report_day(db) == day:
         return None
     fl = flows(db, 24, now=now)
-    out = {"day": day, "flows": fl, "stalled_6h": stalled(flows(db, STALL_HOURS, now=now))}
+    term = terminal(db, now - timedelta(hours=24), now)
+    out = {"day": day, "flows": fl, "terminal_24h": term, "stalled_6h": stalled(flows(db, STALL_HOURS, now=now))}
     audit.record(db, actor=actor, action=DAILY_ACTION, result="allowed", **out)
-    log.info("知识流水线日报 %s：%s；抽检等人工 %d（其中校准待复核 %d）", day,
+    log.info("知识流水线日报 %s：published_24h=%d rejected_24h=%d resubmitted_24h=%d；%s；抽检等人工 %d（其中校准待复核 %d）",
+             day, term["published"], term["rejected"], term["resubmitted"],
              "；".join(f"{LABELS[s]} 入 {fl[s]['in']} 出 {fl[s]['out']} 存 {fl[s]['stock']}" for s in STAGES),
              fl["sample"].get("manual", 0), fl["sample"].get("calib", 0))
     return out

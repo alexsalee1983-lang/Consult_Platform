@@ -100,3 +100,6 @@ export function outFiles(ledger) {
     version: last[k.kind] ? `v${last[k.kind].version}` : "—",
     client: last[k.kind] ? `v${last[k.kind].version} · ${bjDay(last[k.kind].at)}` : "未发", exported: !!last[k.kind] }));
 }
+
+// issue 2365（总成 2.12 ③）：交付件清单唯一来源 = 交付管理 › 交付件表；驾驶舱等只读引用同用此函数，名称、数量、状态与总表一致
+export const liveDelivs = (p) => (p?.deliverables || []).filter((d) => !d.dropped);

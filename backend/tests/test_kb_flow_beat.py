@@ -239,3 +239,72 @@ def test_recent_reports_stops_at_n_and_cli_prints(capsys):
     assert "出 " in capsys.readouterr().out
     assert cli_main(["kb-flow", "--daily", "1", "--json"]) == 0
     assert len(json.loads(capsys.readouterr().out.strip().splitlines()[-1])["reports"]) == 1
+
+# ---- #2349：终态流量口径（发布 + 驳回 + 重提），补全 / 抽检覆盖旧行刷新 created_at 不再虚高 ----
+
+TERM_AT = datetime(2096, 7, 1, 4, 0, tzinfo=timezone.utc)   # 又一个远期窗口：不与上面用例重叠
+
+
+def test_terminal_counts_published_rejected_resubmitted():
+    t = TERM_AT - timedelta(hours=1)
+    old = TERM_AT - timedelta(days=9)
+    with SessionLocal() as db:
+        before = fb.terminal(db, TERM_AT - timedelta(hours=6), TERM_AT)
+        _version(db, status="published", published_at=t, created_at=old)
+        r = _version(db, status="rejected", created_at=old)
+        db.add(KbReview(version_id=r.id, reviewer="agent:kb-reviewer", review_role="agent", decision="reject", created_at=t))
+        nv = _version(db, status="in_review", submitted_at=t, created_at=t)
+        nv.version = 2                                              # 驳回后改了再建新版本提交 = 重提
+        # 重扫：补全覆盖旧行刷新 created_at，旧口径会数进 handled15m / 初审流出，终态不算
+        s = _version(db, status="in_review", submitted_at=old, created_at=old)
+        db.add(KbReview(version_id=s.id, reviewer="agent:kb-reviewer", review_role="agent_fill", decision="approve", created_at=t))
+        db.commit()
+        got = fb.terminal(db, TERM_AT - timedelta(hours=6), TERM_AT)
+    assert got["published"] == before["published"] + 1
+    assert got["rejected"] == before["rejected"] + 1
+    assert got["resubmitted"] == before["resubmitted"] + 1
+    assert got["total"] == got["published"] + got["rejected"] + got["resubmitted"]
+
+
+def test_rescan_only_is_stalled_by_terminal_flow(no_card):
+    """只有补全 / 抽检重扫（kb_reviews 行刷新）、6 小时零发布零驳回零重提 → 报停滞（终态）。"""
+    at = TERM_AT + timedelta(days=30)
+    with SessionLocal() as db:
+        s = _version(db, status="in_review", submitted_at=at - timedelta(days=9), created_at=at - timedelta(days=9))
+        db.add(KbReview(version_id=s.id, reviewer="agent:kb-reviewer", review_role="agent_fill", decision="approve",
+                        created_at=at - timedelta(hours=1)))
+        db.commit()
+        got = fb.watch(db, now=at)
+        card = db.scalar(select(KbAlarm).where(KbAlarm.kind == fb.ALARM_KIND, KbAlarm.status == "open").limit(1))
+    assert got["flows"]["review"]["out"] >= 1                   # 旧口径看着“在动”
+    assert "terminal" in got["stalled"]
+    assert card is not None and "终态" in card.counts["stages"]
+
+
+def test_stalled_terminal_zero():
+    assert fb.stalled(_flows(terminal=0)) == ["terminal"]
+
+
+def test_daily_report_logs_published_24h(monkeypatch, caplog):
+    import logging
+    caplog.set_level(logging.INFO, logger=fb.__name__)
+    monkeypatch.setattr(fb, "flows", lambda db, hours, now=None: _flows())
+    monkeypatch.setattr(fb, "terminal", lambda db, since, now: {"published": 3, "rejected": 2, "resubmitted": 1, "total": 6})
+    day = datetime(2096, 9, 6, 9, 30, tzinfo=timezone(timedelta(hours=8)))
+    with SessionLocal() as db:
+        got = fb.daily_report(db, now=day)
+    assert got is not None and got["terminal_24h"]["published"] == 3
+    assert any("published_24h=3 rejected_24h=2 resubmitted_24h=1" in r.getMessage() for r in caplog.records)
+
+
+def test_probe_reports_published_24h_not_handled15m():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "scripts"
+    probe = (root / "kb_rate_probe.sh").read_text(encoding="utf-8")
+    post = (root / "kb_rate_post.sh").read_text(encoding="utf-8")
+    assert "handled15m={" not in probe and "published_24h" in probe and "published_at" in probe
+    line = ("2096-07-01T04:00:00+0800 in_review=5 published=9 manual_open=1 published_24h=3 rejected_24h=2 "
+            "resubmitted_24h=1 candidate=4 sample_pending=2")
+    pat = re.search(r"grep -Evq '(\^\[0-9T:\+-\]\+ \(.*\)\$)'", post).group(1)
+    assert re.fullmatch(pat.replace("[0-9T:+-]", r"[0-9T:+\-]"), line)
