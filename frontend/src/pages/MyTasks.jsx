@@ -2,6 +2,7 @@ import { mmdd } from "../fmt.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { bjWall } from "../localDate.js";
 import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
@@ -558,7 +559,7 @@ export default function MyTasks() {
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
   const [showWait, setShowWait] = useState(false);
-  const [now] = useState(() => new Date());
+  const [now] = useState(() => bjWall());   // issue 2311：问候语、日期行按服务器北京时间
   const box = useRef(null);
   const flip = useFlip(box, [domain, group, showWait]);
   const [params, setParams] = useSearchParams();

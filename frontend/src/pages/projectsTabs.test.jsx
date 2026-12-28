@@ -129,8 +129,8 @@ test("地址里的阶段值不在选项内：忽略，不筛掉项目", async ()
 // issue 2007（60-v10 projects）：页头“保存视图”、顶部“本周客户会”只列本周的下一场会，严格保护标出
 test("项目列表：页头有保存视图；本周客户会按日期列出本周的会，链到会议页", async () => {
   auth = { user: { username: "c1", roles: ["consultant"] } };
-  const { iso } = await import("./portfolioView.js");
-  const today = iso(new Date());
+  const { bjToday } = await import("../localDate.js");
+  const today = bjToday();   // issue 2311：“今天”按服务器北京时间
   const far = "2099-01-05";
   projs = [ONE[0], { ...ONE[0], code: "GRID-B", tier: "strict" }, { ...ONE[0], code: "MFG-C" }];
   const H = (m) => ({ lights: [], issues: [], next_meeting: m });

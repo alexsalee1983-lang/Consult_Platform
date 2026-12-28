@@ -4,7 +4,8 @@
   采集 collect：下发包里的网址（流入：新登记的包；流出：已回传的包；存量：已下发、采集中的包）
   入库 ingest：回传的网址 → 新建知识版本（流入 = 采集流出；流出：新建版本；存量：已回传待核对的包）
   初审 review：新建版本 → 平台 / Agent 初审记录（agent、agent_fill、platform；去向状态记录不算）；存量：在审
-  抽检 sample：进候选且要抽检的 → 抽检结论（sample_agent、sample）；存量：候选里抽检待判
+  抽检 sample：进候选且要抽检的 → 抽检结论（sample_agent、sample）；存量：候选里抽检待判；
+    manual：存量里等知识专家人工抽检的（不适用 Agent 抽检，#2308 负责人 12-28：单列“等人工”，不报停滞）
   发布 publish：进候选 → 发布（published_at）；存量：候选里还没出结果
 worker 每小时 tick()：
   watch()：任一环节近 STALL_HOURS（6）小时零流出 → 知识管理员报警卡 flow_stall（同类只一张，环节变化才更新）、
@@ -60,6 +61,15 @@ def _reviewed(db: Session, roles: tuple[str, ...], since: datetime, now: datetim
                                 KbReview.created_at < now)) or 0)
 
 
+def _manual_samples(db: Session) -> int:
+    """候选里抽检待判、要等知识专家人工抽检的（开关关、校准退回、方法 / 实践层、Agent 拿不准）。"""
+    from . import agent_sample
+
+    on = agent_sample.enabled(db)[0]
+    pending = db.scalars(select(KbVersion).where(KbVersion.status == "candidate", KbVersion.sample_state == "pending"))
+    return sum(1 for v in pending if not (on and agent_sample.eligible(v)))
+
+
 def flows(db: Session, hours: int = 24, now: datetime | None = None) -> dict[str, dict[str, int]]:
     """近 hours 小时五环节的流入、流出与当前存量（条数）。"""
     now = now or utcnow()
@@ -79,15 +89,19 @@ def flows(db: Session, hours: int = 24, now: datetime | None = None) -> dict[str
                    "stock": _count(db, KbVersion.status == "in_review")},
         "sample": {"in": _count(db, *win(KbVersion.candidate_since), KbVersion.sample_state != ""),
                    "out": _reviewed(db, SAMPLE_ROLES, since, now),
-                   "stock": _count(db, cand, KbVersion.sample_state == "pending")},
+                   "stock": _count(db, cand, KbVersion.sample_state == "pending"), "manual": _manual_samples(db)},
         "publish": {"in": _count(db, *win(KbVersion.candidate_since)), "out": _count(db, *win(KbVersion.published_at)),
                     "stock": _count(db, cand, KbVersion.candidate_result == "")},
     }
 
 
 def stalled(fl: dict[str, dict[str, int]]) -> list[str]:
-    """口径（负责人 12-27）：任一环节在窗口内零流出即停滞。"""
-    return [s for s in STAGES if not fl[s]["out"]]
+    """口径（负责人 12-27）：任一环节在窗口内零流出即停滞；抽检存量全是等人工的不算（#2308 负责人 12-28）。"""
+    return [s for s in STAGES if not fl[s]["out"] and not _waiting_manual(s, fl[s])]
+
+
+def _waiting_manual(stage: str, f: dict[str, int]) -> bool:
+    return stage == "sample" and f["stock"] > 0 and f.get("manual", 0) >= f["stock"]
 
 
 def watch(db: Session, now: datetime | None = None, actor: str = "platform") -> dict[str, Any]:
@@ -137,8 +151,9 @@ def daily_report(db: Session, now: datetime | None = None, actor: str = "platfor
     fl = flows(db, 24, now=now)
     out = {"day": day, "flows": fl, "stalled_6h": stalled(flows(db, STALL_HOURS, now=now))}
     audit.record(db, actor=actor, action=DAILY_ACTION, result="allowed", **out)
-    log.info("知识流水线日报 %s：%s", day, "；".join(f"{LABELS[s]} 入 {fl[s]['in']} 出 {fl[s]['out']} 存 {fl[s]['stock']}"
-                                                     for s in STAGES))
+    log.info("知识流水线日报 %s：%s；抽检等人工 %d", day,
+             "；".join(f"{LABELS[s]} 入 {fl[s]['in']} 出 {fl[s]['out']} 存 {fl[s]['stock']}" for s in STAGES),
+             fl["sample"].get("manual", 0))
     return out
 
 

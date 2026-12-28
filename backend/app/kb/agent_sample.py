@@ -1,7 +1,9 @@
 """依据原文 Agent 抽检（六期 #1173 分层抽检，负责人 2026-12-10 同意）。
 
 - 适用：B10 程序切条、平台核验自动发布（auto_review=platform）且被抽中（sample_state=pending）的版本；
-  方法层、实践层等模型起草的版本（auto_review=agent 等）仍由知识专家人工抽检，不走这里。
+  #2308（负责人 2026-12-28“抽检按照你的建议来。写进规则”）起，依据层（SRC、REF、ENF）经知识审核 Agent 自动发布
+  （auto_review=agent）的抽中版本也走这里，抽检模型须避开起草家族和知识审核 Agent 审过的家族（avoid_families），
+  没有不同家族的模型即同家族降级、转人工；方法层、实践层等仍由知识专家人工抽检，不走这里。
 - 开关 KB_SAMPLE_AGENT_SRC（默认关，测试 / 试用环境开）。开启后 kb-source-publish 每批抽中的版本排后台任务
   kb.sample_agent；积压用 python -m app.cli kb-sample-agent 排队。
 - 知识审核 Agent（kb-reviewer，经 agents/call.py → gateway，role="review"，排除版本记录的起草家族）按 CHECKS
@@ -28,7 +30,7 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Job, KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
-from . import agent_review, autopublish, candidate, sources
+from . import agent_review, autopublish, candidate, meta, sources
 
 AGENT = "kb-reviewer"
 REVIEWER = f"agent:{AGENT}"
@@ -54,7 +56,7 @@ OUTPUT_RULES = """
 
 # 平台调用说明（依据原文抽检）
 
-本次不是条目审核，而是对**程序从官方原件机械切分出的一条条款**做抽检。按下面五项逐项核对，**只输出一个 JSON 对象**：
+本次不是条目审核，而是对**一条依据层条款**（程序从官方原件切分，或经知识审核 Agent 审核后自动发布）做抽检。按下面五项逐项核对，**只输出一个 JSON 对象**：
 
 {"checks": {"clause_no": {"pass": true, "reason": "一句话"}, "complete": {...}, "single": {...},
             "faithful": {...}, "guard": {...}},
@@ -97,8 +99,30 @@ def temporary(r: KbReview) -> bool:
     return r.decision == "flag" and str((r.findings or {}).get("note") or "") in TEMP_NOTES
 
 
+def basis_agent(v: KbVersion) -> bool:
+    """#2308：依据层、知识审核 Agent 自动发布的版本。"""
+    return v.auto_review == autopublish.AGENT and v.item.doc_type in meta.KNOWLEDGE_LAYERS["依据"]
+
+
+def avoid_families(v: KbVersion) -> set[str]:
+    """抽检模型要避开的家族：起草家族，以及知识审核 Agent（第一审、第二审）审过的家族。"""
+    out = {agent_review.draft_family(v)}
+    for r in v.reviews:
+        if r.review_role != agent_review.ROLE:
+            continue
+        f = r.findings or {}
+        out.add(str(f.get("model_family") or ""))
+        d = f.get("dual")
+        if isinstance(d, dict):
+            out.update(str((d.get(k) or {}).get("family") or "") for k in ("first", "second"))
+    out.discard("")
+    return out
+
+
 def eligible(v: KbVersion) -> bool:
-    if v.auto_review != autopublish.PLATFORM or v.sample_state != "pending" or v.item.retired:
+    if v.auto_review != autopublish.PLATFORM and not basis_agent(v):
+        return False
+    if v.sample_state != "pending" or v.item.retired:
         return False
     mine = [r for r in v.reviews if r.review_role == ROLE]
     return all(temporary(r) and int((r.findings or {}).get("attempt") or 1) <= RETRY for r in mine)
@@ -182,12 +206,12 @@ def check(db: Session, v: KbVersion) -> str:
     try:
         doc = call.load(db, AGENT)
         r = call.call(db, AGENT, _message(db, v), actor=AGENT, doc=doc, extra=OUTPUT_RULES, parse=call.json_object,
-                      role="review", exclude_families=[draft] if (draft := agent_review.draft_family(v)) else ())
+                      role="review", exclude_families=sorted(avoid := avoid_families(v)))
         out = r.completion
         model, family = out.model, agent_review.family(out.family, out.model)   # issue 2055：没记家族按模型 ID 认
         if out.demo:
             verdict, note = "unsure", "未接入模型（演示模式）"
-        elif out.degraded or (draft and family == draft):
+        elif out.degraded or family in avoid:
             verdict, note = "unsure", "审核模型与起草模型同家族，独立性不足，转人工抽检"
             findings = {"model_family": family, "degraded": True, "family_issue": "same"}
         else:
@@ -256,7 +280,7 @@ def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
         return {}
     q = select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id).where(
         KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")), KbVersion.sample_state == "pending",
-        KbVersion.auto_review == autopublish.PLATFORM)
+        KbVersion.auto_review.in_((autopublish.PLATFORM, autopublish.AGENT)))
     if ids is not None:
         q = q.where(KbReview.version_id.in_(ids))
     counts: dict[str, int] = {}
@@ -264,7 +288,7 @@ def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
         if (r.findings or {}).get("calibration"):
             continue
         v = db.get(KbVersion, r.version_id)
-        if v.item.retired:                        # #2127：已下线条目不回写
+        if v.item.retired or not (v.auto_review == autopublish.PLATFORM or basis_agent(v)):   # #2127：已下线不回写
             continue
         verdict = "passed" if r.decision == "approve" else "failed"
         v.sample_state = verdict

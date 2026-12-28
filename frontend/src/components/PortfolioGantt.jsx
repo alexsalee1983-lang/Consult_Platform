@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
-import { ganttSpan, iso, isClosing, monthTicks, scaleX } from "../pages/portfolioView.js";
+import { bjToday } from "../localDate.js";
+import { ganttSpan, isClosing, monthTicks, scaleX } from "../pages/portfolioView.js";
 
 // 六期 issue 2007（60-v10 portfolio“项目与关口”）：每个项目一条起止条，菱形 = 关口（计划日），
 // 预测晚于计划时从计划日画虚线到预测日并在预测日画空心菱形；竖线 = 今天。非成员灰显、不可点。
@@ -8,7 +9,7 @@ const W = 980, L = 140, R = 960, TOP = 26, ROW = 34;
 const color = (r) => (!r.is_member ? "var(--tx3)" : isClosing(r) ? "var(--ok)" : r.tier === "strict" ? "var(--vio)" : "var(--cyan)");
 const diamond = (x, y, s = 6) => `${x},${y - s} ${x + s},${y} ${x},${y + s} ${x - s},${y}`;
 
-export default function PortfolioGantt({ rows, today = iso(new Date()) }) {
+export default function PortfolioGantt({ rows, today = bjToday() }) {
   const nav = useNavigate();
   const span = ganttSpan(rows, today);
   const x = scaleX(span, L, R);

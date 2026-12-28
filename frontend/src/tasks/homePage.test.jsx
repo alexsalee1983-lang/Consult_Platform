@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { isoDay } from "./view.js";
+import { bjToday } from "../localDate.js";
 import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 
 const stub = {};
@@ -44,7 +44,7 @@ const card = (ref_id, layer, group, project_code, title) => ({ kind: "fact", ref
 const TASKS = [card(1, "today", "sign", "BANK-A", "事实清单待确认"), card(2, "today", "exception", "BANK-A", "资料回流逾期"),
   card(3, "week", "sign", "MFG-C", "接口人名单"), card(4, "week", "sign", "BANK-A", "汇报版本"), card(5, "wait", "material", "GRID-B", "补访谈纪要")];
 const MINE = { tasks: TASKS, kinds: {}, quota: 10, folded: 0, pending: 5, minutes: 25, auto_done: 0, member_projects: 3, week: null };
-const today = isoDay(new Date());
+const today = bjToday();   // issue 2311：“今天”按服务器北京时间
 const MEET = { from: today, to: today, items: [
   { project_code: "BANK-A", name: "中期汇报预备会", stage: "分析", date: today, status: "current", slip_days: 0, strict: false, link: "/project/BANK-A/pm" },
   { project_code: "GRID-B", name: "第 6 场访谈", stage: "调研", date: "2000-01-01", status: "done", slip_days: 0, strict: true, link: "/project/GRID-B/x" },

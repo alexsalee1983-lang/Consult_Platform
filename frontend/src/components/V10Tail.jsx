@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useFinal } from "../bench/useFinal.js";
 import { signChain } from "../bench/workbench.js";
-import { fmtTime } from "../localDate.js";
+import { fmtTime, serverNow } from "../localDate.js";
 import { Legend, Ring } from "./charts.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { Drawer, RelLink, StatusChip } from "./kit.jsx";
@@ -101,7 +101,7 @@ export function DonutCard({ parts, center, label, cap, children }) {
 // 收尾 · 验收（60-v10 p59-wrapup）：合同验收条款逐条对照（自动）——取 acceptance-check 已有接口（合同要点卡拆条 × 平台证据），
 // 不判“合格”，缺什么逐条列出；两张图：对照满足环、处置倒计时环（验收日 → 保留期到期，按告知书保存期限）。
 const DAY = 86400000;
-export function AcceptMap({ p, now = new Date() }) {
+export function AcceptMap({ p, now = serverNow() }) {
   const [t, setT] = useState(undefined);
   const [up, setUp] = useState(false);
   useEffect(() => {

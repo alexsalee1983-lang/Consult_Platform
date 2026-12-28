@@ -1,6 +1,6 @@
 // 六期 issue 1755（总成 v3.5 附录 F.9）：时间、数字、空值统一显示。各页一律从这里取，不各写各的。
 // 时间一律北京时间（服务端存 UTC；不带时区的时间戳按 UTC 理解，见 localDate.js）。now 可传毫秒，便于测试。
-import { bjDay, fmtTime as bjAt } from "./localDate.js";
+import { bjDay, fmtTime as bjAt, serverNow } from "./localDate.js";
 
 export { bjDay, bjToday, bjDayAfter, localDay } from "./localDate.js";
 // 完整时点 YYYY-MM-DD HH:mm（表格、审计等要看准确时点的地方）
@@ -29,7 +29,7 @@ export function fmtEmpty(v, fallback = "—") {
 }
 
 // 相对时间：1 小时内“N 分钟前”；今天“HH:mm”；昨天“昨天 HH:mm”；7 天内“周三 HH:mm”；更早“MM-DD”；跨年“YYYY-MM-DD”
-export function fmtTime(t, now = Date.now()) {
+export function fmtTime(t, now = serverNow()) {
   if (t == null || t === "") return "—";
   const at = ms(t);
   if (Number.isNaN(at)) return fmtEmpty(String(t));
@@ -57,7 +57,7 @@ export function mmdd(t) {
 }
 
 // 截止日：{ text: "MM-DD（还剩 N 天 / 今天到期 / 逾期 N 天）", late }；逾期用红字（调用方按 late 加 tx-r）
-export function dueInfo(due, now = Date.now()) {
+export function dueInfo(due, now = serverNow()) {
   if (due == null || due === "") return { text: "—", late: false, days: null };
   const d = /^\d{4}-\d{2}-\d{2}$/.test(String(due)) ? String(due) : bjDay(due);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { text: fmtEmpty(String(due)), late: false, days: null };
