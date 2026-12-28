@@ -10,9 +10,12 @@
   核对条款号、截断、串条、与原件一致、机密级检测处理是否得当，判 passed / failed / 拿不准。
   拿不准、同家族降级（审核独立性不足）、模型出错或未接模型：不下结论，留在人工抽检队列。
   Agent 不授权任何工具，材料由平台从知识库读出放进消息（与 B11 知识审核同一做法）。
-- 校准：Agent 下了结论的版本按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽出来仍留给知识专家人工抽检，
-  Agent 结论只记不生效；人工结论出来后比对，最近 CALIB_WINDOW 次校准的一致率低于 KB_SAMPLE_AGENT_ACCURACY_MIN
-  （满 CALIB_MIN 次才判）即自动退回全人工抽检。复核记入资料仓 ops/b22/后补人工清单.md。
+- 校准：Agent 下了结论的版本按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽中校准。#2332 方案 B（负责人
+  2026-12-28“b”）：校准抽中的先按 Agent 结论生效，同时进知识专家事后复核队列（calib_due，并入“待抽检”待办）；
+  复核不一致即以人工结论为准（Agent 判通过、专家判不通过的撤回生效，连带处理同人工抽检不通过），并计入一致率。
+  最近 CALIB_WINDOW 次校准的一致率低于 KB_SAMPLE_AGENT_ACCURACY_MIN（满 CALIB_MIN 次才判）即自动退回全人工抽检。
+  方案 B 之前按“暂不生效”挂在待抽检的校准记录用 kb-sample-agent --calib-release 一次性放行（只放 Agent 判通过的）。
+  #2331：比例看全量结论（calib_stats / kb-sample-agent --calib-stats）；只看待抽检的会全是校准，属口径偏差。
 - 结论计入抽检不通过率与自动暂停（autopublish.sample_stats 只看 sample_state，不分人和 Agent）。
 - 审计 kb.sample（actor=agent:kb-reviewer）只记编号、版本、结论、模型、家族、是否校准，不记正文和理由。
 """
@@ -21,7 +24,7 @@ from __future__ import annotations
 import json
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -92,6 +95,81 @@ def accuracy(db: Session) -> dict:
     rate = agree / len(pairs) if pairs else 1.0
     return {"checked": len(pairs), "agree": agree, "rate": rate, "min": floor,
             "fallback": len(pairs) >= CALIB_MIN and rate < floor}
+
+
+def calibrate_draw() -> bool:
+    """#2331：Agent 下了结论的按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽中校准。"""
+    return secrets.SystemRandom().random() < get_settings().kb_sample_agent_calibrate_rate
+
+
+def calib_stats(db: Session) -> dict:
+    """#2331 只读：Agent 抽检结论的校准比例。全量口径（decided / calibrated）才是抽中比例；
+    只看 sample_state=pending 的（pending_*）会只剩校准的——非校准结论已生效、离开 pending。
+    waiting：校准抽中、版本仍 pending、知识专家还没人工抽检的（等人工）。"""
+    rows = db.execute(select(KbReview.version_id, KbReview.findings, KbVersion.sample_state)
+                      .join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .where(KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")))).all()
+    calib = [r for r in rows if (r.findings or {}).get("calibration")]
+    pend = [r for r in rows if r.sample_state == "pending"]
+    ids = [r.version_id for r in calib if r.sample_state == "pending"]
+    return {"rate": get_settings().kb_sample_agent_calibrate_rate, "decided": len(rows), "calibrated": len(calib),
+            "pending_decided": len(pend), "pending_calibrated": len(ids), "waiting": len(calib_due_ids(db)),
+            "releasable": len(_releasable(db))}
+
+
+def _calib_rows(db: Session) -> list[Row]:
+    """只取列（不建 ORM 实例，#1308 待办性能约束）：version_id、decision、findings。"""
+    rows = db.execute(select(KbReview.version_id, KbReview.decision, KbReview.findings).where(KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject"))))
+    return [r for r in rows if (r.findings or {}).get("calibration")]
+
+
+def calib_due_ids(db: Session) -> set[int]:
+    """#2332 方案 B：校准抽中、知识专家还没事后复核（没有人工 sample 记录）的未下线版本号——等人工。"""
+    ids = {r.version_id for r in _calib_rows(db)}
+    if not ids:
+        return set()
+    done = set(db.scalars(select(KbReview.version_id).where(KbReview.review_role == "sample", KbReview.version_id.in_(ids))))
+    live = set(db.scalars(select(KbVersion.id).join(KbItem, KbItem.id == KbVersion.item_id)
+                          .where(KbVersion.id.in_(ids - done), KbItem.retired.is_(False))))
+    return live
+
+
+def calib_due(v: KbVersion) -> bool:
+    """这个版本是否在等知识专家事后复核校准。"""
+    rs = list(v.reviews)
+    return (any(r.review_role == ROLE and r.decision in ("approve", "reject") and (r.findings or {}).get("calibration")
+                for r in rs) and not any(r.review_role == "sample" for r in rs) and not v.item.retired)
+
+
+def _releasable(db: Session) -> list[Row]:
+    """方案 B 之前“暂不生效”挂在待抽检的校准记录里，Agent 判通过、还没人工复核、版本仍 pending 的。"""
+    due = calib_due_ids(db)
+    out = []
+    for r in _calib_rows(db):
+        if r.decision != "approve" or r.version_id not in due:
+            continue
+        v = db.get(KbVersion, r.version_id)
+        if v.sample_state == "pending" and (v.auto_review == autopublish.PLATFORM or basis_agent(v)):
+            out.append(r)
+    return out
+
+
+def release_calib(db: Session, actor: str, apply: bool = False) -> int:
+    """#2332 方案 B 一次性放行：旧口径挂起的校准记录（Agent 判通过）按结论生效，仍留在事后复核队列。
+    Agent 判不通过的不动（仍由知识专家人工抽检）；审计只记版本号与条数，不记原文。"""
+    rows = _releasable(db)
+    if apply:
+        for r in rows:
+            v = db.get(KbVersion, r.version_id)
+            v.sample_state = "passed"
+            db.commit()
+            audit.record(db, actor=REVIEWER, action="kb.sample", result="allowed", doc_id=v.item.doc_id,
+                         version=v.version, decision="pass", agent=AGENT, calibration=True, applied=True,
+                         candidate=v.status == candidate.STATUS, calib_release=True)
+            _consequences(db, v, "passed", "")
+    audit.record(db, actor=actor, action="kb.sample_calib_release", result="allowed", count=len(rows), applied=apply,
+                 version_ids=[r.version_id for r in rows][:200])
+    return len(rows)
 
 
 def temporary(r: KbReview) -> bool:
@@ -226,7 +304,7 @@ def _clean(data: dict) -> tuple[str, dict, str]:
 
 
 def check(db: Session, v: KbVersion) -> str:
-    """抽检一条：返回 passed / failed（已生效）、calibration（结论已记、留给人工校准）、unsure / skipped（留人工）。"""
+    """抽检一条：返回 passed / failed（已生效）、calibration（已生效且进知识专家事后复核）、unsure / skipped（留人工）。"""
     if not eligible(v):
         return "skipped"
     on, why = enabled(db)
@@ -256,11 +334,11 @@ def check(db: Session, v: KbVersion) -> str:
         verdict, note = "unsure", "模型调用失败"
     except call.OutputInvalid:
         verdict, note = "unsure", "Agent 返回格式无法解析"
-    calib = verdict in ("passed", "failed") and secrets.SystemRandom().random() < get_settings().kb_sample_agent_calibrate_rate
+    calib = verdict in ("passed", "failed") and calibrate_draw()
     decision = {"passed": "approve", "failed": "reject"}.get(verdict, "flag")
     head = {"passed": "Agent 抽检：通过", "failed": "Agent 抽检：不通过", "unsure": "Agent 抽检：拿不准，转人工抽检"}[verdict]
     if calib:
-        head += "（校准抽中，结论待知识专家复核，暂不生效）"
+        head += "（校准抽中，已先生效，待知识专家事后复核）"
     prev = next((r for r in v.reviews if r.review_role == ROLE and r.reviewer == REVIEWER), None)
     findings = {**findings, "verdict": verdict, "calibration": calib, "note": note}
     if note in TEMP_NOTES and decision == "flag":     # #2117：模型不可用类记第几次，重判满 RETRY 次留人工
@@ -271,7 +349,7 @@ def check(db: Session, v: KbVersion) -> str:
                                   findings=findings))
     else:                                            # kb_reviews 唯一约束：重判覆盖上一次没下结论的记录
         prev.decision, prev.comment, prev.findings, prev.created_at = decision, comment, findings, utcnow()
-    applied = verdict in ("passed", "failed") and not calib
+    applied = verdict in ("passed", "failed")          # #2332 方案 B：校准抽中也先生效
     shadow = v.status == candidate.STATUS
     if applied:
         v.sample_state = verdict
@@ -305,7 +383,7 @@ def _consequences(db: Session, v: KbVersion, verdict: str, note: str) -> None:
 def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
     """#2117 B86：已有 Agent 抽检结论（approve / reject、非校准）却仍 sample_state=pending 的，按结论回写并连带处理。
 
-    校准抽中的结论待知识专家复核，不回写；开关关闭或校准一致率退回全人工时不回写。"""
+    校准抽中的旧记录走 release_calib（#2332），这里不回写；开关关闭或校准一致率退回全人工时不回写。"""
     if not enabled(db)[0]:
         return {}
     q = select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id).where(
