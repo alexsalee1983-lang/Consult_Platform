@@ -110,3 +110,20 @@ test("六期 我的项目去确认块：签署卡“去处理”进交付件时�
   expect(c.querySelector('a[href="/project/BANK-A/deliverables/D4?from=tasks"]')).toBeTruthy();
   expect(c.querySelector('a[href="/kb/poison?id=2"]')).toBeTruthy();
 });
+
+// issue 2335（总账 1228 G4 结果证据）：细类图标按 60-v10 只有四类，一类一图、互不相同、不落兜底圆点；任务行图标与所在类筛选按钮同一个
+test("四类细类图标：签署与确认 / 审批与认可 / 例外与处置 / 补资料各一图，任务行图标与所属类按钮一致", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const btns = [...c.querySelector('[role=group][aria-label="按类型筛选"]').querySelectorAll("button")].slice(1);
+  expect(btns.map((b) => b.textContent.replace(/\s*\d+$/, ""))).toEqual(["签署与确认", "审批与认可", "例外与处置", "补资料"]);
+  const svg = (n) => n.querySelector("svg").innerHTML;
+  const icons = btns.map(svg);
+  expect(new Set(icons).size).toBe(4);
+  for (const s of icons) expect(s).not.toBe('<circle cx="12" cy="12" r="4"></circle>');
+  const byLabel = Object.fromEntries(btns.map((b, i) => [b.textContent.replace(/\s*\d+$/, ""), icons[i]]));
+  const row = (title) => [...c.querySelectorAll('li[aria-label="任务卡"]')].find((li) => li.textContent.includes(title));
+  expect(svg(row("D4 现状评估报告").querySelector(".ico"))).toBe(byLabel["签署与确认"]);
+  expect(svg(row("告警分级").querySelector(".ico"))).toBe(byLabel["审批与认可"]);
+  expect(svg(row("投毒事件").querySelector(".ico"))).toBe(byLabel["例外与处置"]);
+});
