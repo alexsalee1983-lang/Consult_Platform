@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     llm_connect_timeout_seconds: float = 5        # 建立连接超时
     llm_timeout_seconds: int = 120                # 等待模型回复（非流式整体 / 流式两段输出之间）的超时
     llm_call_deadline_seconds: float = 300        # #2142 单次请求墙钟总时限（非流式到读完、流式到开始输出；0 = 关），慢速吐字也会截断
+    llm_total_deadline_seconds: float = 600       # #2343 一次 complete()/stream() 的整体截止（含重试、备选、续写、流式输出；0 = 关），短于任务限时 900
     llm_max_retries: int = 2                      # 连接失败、超时、429、5xx 时重试次数（流式只在开始输出前重试）
     llm_retry_backoff_seconds: float = 1.0        # 指数退避基数：1s、2s、4s……
     llm_max_concurrency: int = 0                  # 四期 A31⑪：同时在途的模型调用上限（0 = 不限），满了按 对话>交付链>知识后台 排队
@@ -159,6 +160,8 @@ class Settings(BaseSettings):
     # 释放槽位并写审计，卡住的任务不再堵死队列；0 = 关。JOB_TIMEOUT_OVERRIDES 按“种类=秒,…”单独设时限（0 = 该种类不限）。
     job_short_timeout_seconds: int = 900
     job_timeout_overrides: str = ""
+    # #2343：超时后仍不结束的处理器线程（僵死线程）达到这个数，worker 停止领取并退出，由 compose restart 拉起（0 = 不自退）
+    job_orphan_max: int = 3
     # #2106 知识补全道：这些种类（Agent 从原件补全 SRC 元数据）由 worker 另起 JOB_FILL_WORKERS 个线程并行领取，
     # 不占日常道；单线程约 20 份/小时，默认 10 个约 200 份/小时、24 小时可消化 4419 条在审 SRC；同时在途的模型调用仍受
     # LLM_MAX_CONCURRENCY 约束（知识后台优先级最低），自动发布照常受抽检与暂停约束。设 0 回到日常道串行。

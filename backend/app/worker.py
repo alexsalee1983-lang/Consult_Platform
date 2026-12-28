@@ -11,6 +11,7 @@
 - #2110 批量道：另起 JOB_BULK_WORKERS 个线程只领 JOB_BULK_KINDS（kb.evidence_fill 等批量回扫），几百条积压并发消化、不堵日常道。
 - #2142 卡住定位：收到 SIGUSR1 把所有线程调用栈打到日志（docker compose kill -s SIGUSR1 worker）；任务道一次执行超过
   JOB_STUCK_DUMP_SECONDS 秒（默认 600，0 关闭）自动转储一次并记 WARNING（app/services/stuck_dump.py）。
+- #2343 自愈：超时后仍不结束的处理器线程（僵死线程）达到 JOB_ORPHAN_MAX 时停止领取并退出（退出码 3），由 compose restart 拉起。
 - 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
@@ -103,6 +104,18 @@ def start_heartbeat(r, wid: str, interval: float = HEARTBEAT_INTERVAL) -> thread
     return stop
 
 
+def _check_orphans() -> bool:
+    """#2343：僵死线程数达到 JOB_ORPHAN_MAX（0 = 不自退）就置停止标志，返回 True；worker 做完当前任务后退出、由 compose 拉起。"""
+    global _stop
+    n, limit = jobs.orphan_count(), jobs.orphan_max()
+    if limit and n >= limit:
+        if not _stop:
+            log.error("僵死线程 %d 个，达到上限 %d，worker 退出等 compose 重启", n, limit)
+        _stop = True
+        return True
+    return False
+
+
 def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], None] | None = None) -> None:
     """一条任务道的领取循环（#1927）：领到就执行，领不到就等 POLL_SECONDS 秒；stop() 为真时做完当前任务退出。"""
     while not stop():
@@ -113,6 +126,8 @@ def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], 
             log.warning("%s 道领取或执行任务出错：%s", lane, type(e).__name__)
             time.sleep(POLL_SECONDS)
             continue
+        if _check_orphans():
+            break
         if status is None:
             (idle or (lambda: time.sleep(POLL_SECONDS)))()
         else:
@@ -642,6 +657,8 @@ def main() -> None:
             log.warning("领取或执行任务出错：%s", type(e).__name__)
             time.sleep(POLL_SECONDS)
             continue
+        if _check_orphans():
+            break
         if status is None:
             _wait(r)
         else:
@@ -657,6 +674,8 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             pass
     log.info("worker %s 已退出", wid)
+    if _check_orphans():
+        raise SystemExit(3)
 
 
 if __name__ == "__main__":
