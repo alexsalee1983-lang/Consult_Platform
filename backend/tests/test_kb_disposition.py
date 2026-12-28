@@ -32,7 +32,8 @@ def _sf(**sf) -> dict:
     (_v(), [_sf(stuck=["confidential"])], [source_fill.REVIEWER], dp.AGENT),   # 现行 guard 未命中 → 放回补全
     (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=1)], [source_fill.REVIEWER], dp.AGENT),
     (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], dp.MANUAL),
-    (_v(candidate_result="returned"), [], [], dp.MANUAL),                       # passed 但 auto_ok 为假 → 人工卡
+    (_v(candidate_result="returned"), [], [], dp.REJECT),                       # #2353 Agent 抽检退回 → 直接驳回
+    (_v(candidate_result="returned"), [], ["expert1"], dp.MANUAL),              # 人工抽检退回 → 人工卡
     (_v(), [_sf(stuck=[])], ["expert1"], dp.MANUAL),                            # 人工动过 → 人工卡
     (_v(retired=True), [], [], dp.MANUAL),
     (_v(doc_type="SOP", ref=""), [], [], dp.MANUAL),                            # 非 SRC 依据为空（#2055）→ 人工卡
@@ -232,7 +233,8 @@ def _agent_f(**kw) -> dict:
     (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], "no_source"),
     (_v(), [_sf(stuck=["timely"], done=["补了施行日期"])], [source_fill.REVIEWER], "fill_stuck"),
     (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], "retry_exhausted"),
-    (_v(candidate_result="returned"), [], [], "human"),
+    (_v(candidate_result="returned"), [], ["expert1"], "human"),
+    (_v(), [_sf(stuck=["boundary"])], [source_fill.REVIEWER], dp.BOUNDARY),
     (_v(), [_sf(stuck=[])], ["expert1"], "human"),
     (_v(retired=True), [], [], "human"),
     (_v(doc_type="SOP", ref=""), [], [], "no_ref"),
@@ -370,7 +372,7 @@ def test_code_stuck_refetched_then_rejected_after_window(_wl):
 def test_code_stuck_with_boundary_stays_manual_and_old_rule_reruns():
     d = dp.classify(_v(), [_sf(stuck=["code", "boundary"], code_check="empty", code_rule=source_fill.CODE_RULE)],
                     [source_fill.REVIEWER])
-    assert d.kind == dp.MANUAL and d.reason == "fill_stuck"
+    assert d.kind == dp.MANUAL and d.reason == dp.BOUNDARY and d.sub == "boundary+code"
     assert dp.classify(_v(), [_sf(stuck=["code"], code_check="empty")], [source_fill.REVIEWER]).kind == dp.AGENT
 
 
@@ -408,7 +410,7 @@ def test_code_stuck_and_human_cards_escalate_not_rejected():
     rows = [_sf(stuck=["code", "boundary"], code_check={}, code_rule=source_fill.CODE_RULE)]
     d = dp.classify(_v(), rows, [source_fill.REVIEWER], _man(30))
     assert d.kind == dp.MANUAL and d.overdue                                # 文号+资质用语卡点（N3 后仍留人工）
-    d = dp.classify(_v(candidate_result="returned"), [], [], _man(30))
+    d = dp.classify(_v(candidate_result="returned"), [], ["expert1"], _man(30))
     assert d.kind == dp.MANUAL and d.reason == "human" and d.overdue
 
 
@@ -568,13 +570,16 @@ def _old(days: float, **kw) -> KbVersion:
 
 
 def test_manual_card_over_30_days_rejected_by_category_even_human():
-    d = dp.classify(_old(31, candidate_result="returned"), [], [], _man(31))
+    d = dp.classify(_old(31, candidate_result="returned"), [], ["expert1"], _man(31),
+                    human_at=utcnow() - timedelta(days=31))
     assert d.kind == dp.REJECT and d.reason == dp.EXPIRED and d.sub == "human"
     assert "30 天" in d.why and "不删除" in d.why
     rows = [_sf(stuck=["code", "boundary"], code_check={}, code_rule=source_fill.CODE_RULE)]
-    d = dp.classify(_old(40), rows, [source_fill.REVIEWER], None)         # 存量老卡首轮即批量驳回
+    d = dp.classify(_old(40), rows, [source_fill.REVIEWER], None)         # #2353：资质边界类不批量驳回
+    assert d.kind == dp.MANUAL and d.reason == dp.BOUNDARY
+    d = dp.classify(_old(40), [_sf(stuck=["timely"])], [source_fill.REVIEWER], None)   # 存量老卡首轮即批量驳回
     assert d.kind == dp.REJECT and d.sub == "fill_stuck"
-    d = dp.classify(_old(20, candidate_result="returned"), [], [], _man(20))
+    d = dp.classify(_old(20, candidate_result="returned"), [], ["expert1"], _man(20))
     assert d.kind == dp.MANUAL and d.overdue                              # 不到 30 天：仍只升级
 
 
@@ -596,8 +601,8 @@ def test_execute_expired_rejects_and_audits_only_category_counts(monkeypatch):
 
     monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: 0)
     with SessionLocal() as db:
-        a = _make(db, _old(35, candidate_result="returned"))
-        b = _make(db, _old(5, candidate_result="returned"))
+        a = _make(db, _old(35, retired=True))
+        b = _make(db, _old(5, retired=True))
         out = dp.execute(db, "platform")
         assert out["manual_expired_by"].get("human", 0) >= 1
         assert db.get(KbVersion, a).status == "rejected"                      # 驳回不删除
@@ -615,7 +620,7 @@ def test_owner_digest_picks_oldest_human_required_up_to_10(monkeypatch):
         for vid in db.scalars(select(KbVersion.id).where(KbVersion.status == "in_review")):
             db.get(KbVersion, vid).status = "rejected"                       # 只看本测试造的数
         db.commit()
-        ids = [_make(db, _old(20 - i, candidate_result="returned")) for i in range(12)]
+        ids = [_make(db, _old(20 - i, retired=True)) for i in range(12)]
         _make(db, _old(25, doc_type="SOP", ref=""))                           # no_ref 不是须人担责
         got = dp.owner_digest(db)
         assert [x["version_id"] for x in got["items"]] == ids[:10]           # 最老的先推，至多 10 条
@@ -636,3 +641,84 @@ def test_cli_owner_prints_digest(monkeypatch, capsys):
     monkeypatch.setattr(dp, "owner_digest", lambda db, n=10: {"total": 0, "items": [], "by_reason": {}})
     assert cli_kb.kb_disposition_owner(argparse.Namespace(n=10, json=False)) == 0
     assert "没有" in capsys.readouterr().out
+
+
+# ---- #2353（12-29 拍板 2、4）：Agent 抽检退回直接驳回并回流；资质用语卡点须人担责、不到期驳回；须人的逐条有责任人 ----
+
+from app.kb import agent_sample  # noqa: E402
+from app.models import KbReviewAssignment  # noqa: E402
+
+
+def _sample_f() -> dict:
+    ok = {"pass": True, "reason": "对"}
+    return {"verdict": "failed", "problem": "第二款漏字", "checks": {
+        "clause_no": ok, "complete": ok, "single": ok, "guard": ok, "faithful": {"pass": False, "reason": "漏字"}}}
+
+
+def test_agent_returned_rejected_with_reason_not_manual():
+    d = dp.classify(_v(candidate_result="returned"), [], [agent_sample.REVIEWER], sample=_sample_f())
+    assert d.kind == dp.REJECT and d.reason == dp.RETURNED and d.sub == "faithful"
+    assert agent_sample.CHECKS["faithful"] in d.why and "第二款漏字" in d.why and "回流" in d.why
+    d = dp.classify(_v(candidate_result="returned"), [], [])               # 没有抽检记录也驳回，类别 unknown
+    assert d.kind == dp.REJECT and d.sub == "unknown"
+    assert dp._reasons([dp.classify(_v(candidate_result="returned"), [], [], sample=_sample_f())])["returned_by"] == {
+        "faithful": 1}
+
+
+def test_human_returned_and_retired_stay_manual():
+    assert dp.classify(_v(candidate_result="returned"), [], ["expert1"]).reason == "human"
+    assert dp.classify(_v(candidate_result="returned", retired=True), [], []).reason == "human"
+
+
+def test_boundary_card_is_human_required_and_never_deadline_rejected():
+    assert dp.BOUNDARY in dp.HUMAN_REASONS and dp.DEADLINE_EXIT[dp.BOUNDARY] == "escalate"
+    rows = [_sf(stuck=["boundary", "timely"])]
+    d = dp.classify(_v(), rows, [source_fill.REVIEWER], _man(dp.MANUAL_DAYS[dp.BOUNDARY] + 1))
+    assert d.kind == dp.MANUAL and d.reason == dp.BOUNDARY and d.overdue           # 到期只升级
+    d = dp.classify(_old(60), rows, [source_fill.REVIEWER], _man(60))
+    assert d.kind == dp.MANUAL and d.reason == dp.BOUNDARY                         # 30 天也不批量驳回
+
+
+def test_execute_rejects_agent_returned_and_feeds_back_gap(monkeypatch):
+    from app.models import AuditLog
+
+    host = f"dsp-{secrets.token_hex(3)}.example.gov.cn"
+    url = f"https://{host}/r.pdf"
+    monkeypatch.setattr(sources, "_registry_whitelist", lambda: (f"https://{host}/",))
+    monkeypatch.setattr(dp, "_whitelist", lambda db: (f"https://{host}/",))
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: 0)
+    with SessionLocal() as db:
+        vid = _make(db, _v(candidate_result="returned", source_detail=f"原网址 {url}"))
+        db.add(KbReview(version_id=vid, reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE,
+                        decision="reject", comment="Agent 抽检：不通过", findings=_sample_f()))
+        db.commit()
+        out = dp.execute(db, "platform")
+        assert db.get(KbVersion, vid).status == "rejected"
+        assert out["returned_by"].get("faithful", 0) >= 1
+        rv = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == "platform"))
+        assert rv.decision == "reject" and "第二款漏字" in rv.comment
+        gap = db.scalar(select(KbGap).where(KbGap.gap_key == url))
+        assert gap is not None and f"returned-{vid}" in gap.events
+        detail = db.scalar(select(AuditLog.detail).where(AuditLog.action == dp.ACTION).order_by(AuditLog.id.desc()))
+        assert '"returned_by"' in detail and "第二款漏字" not in detail and "虚拟办法" not in detail
+
+
+def test_owner_digest_gives_each_human_card_an_owner(monkeypatch):
+    monkeypatch.setattr(source_fill, "enqueue_daily", lambda db: 0)
+    with SessionLocal() as db:
+        for vid in db.scalars(select(KbVersion.id).where(KbVersion.status == "in_review")):
+            db.get(KbVersion, vid).status = "rejected"
+        db.commit()
+        a = _make(db, _old(9, retired=True))
+        b = _old(8, retired=True)
+        b.item.owner = "expert-owner"
+        b = _make(db, b)
+        c = _make(db, _old(7), _sf(stuck=["boundary"]))
+        db.add(KbReviewAssignment(version_id=a, assignee="expert-assigned"))
+        db.commit()
+        got = dp.owner_digest(db)
+        own = {x["version_id"]: x["owner"] for x in got["items"]}
+        assert own == {a: "expert-assigned", b: "expert-owner", c: ""} and got["unowned"] == 1
+        assert next(x for x in got["items"] if x["version_id"] == c)["days_left"] is None
+        text = dp.owner_text(got)
+        assert "责任人 expert-assigned" in text and "未派，负责人定" in text and "资质边界不到期驳回" in text

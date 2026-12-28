@@ -39,6 +39,13 @@ fill_code_docs 按 code_check 类别报对应原件份数。
 （起点为提交时间与最近一次人工审核动作中较晚者）按类别批量驳回下线——驳回不删除，可重采或补原件后重新提交；
 审计只记按类别的条数（manual_expired_by）。须人担责的（HUMAN_REASONS）每天挑最老的 OWNER_DAILY 条推负责人
 （owner_digest / kb-disposition-owner，kb_disposition_check.sh 每天一次），审计只记条数。
+#2353（12-29 诊断拍板 2、4，负责人“同意！”）：抽检退回（candidate_result=returned）且没有人工意见、条目未下线的——
+即 Agent 抽检已判不通过——不再进人工卡，直接驳回（RETURNED，sub 记未过的检查项），原因回流供给端：驳回意见写明
+未过的检查项与 Agent 说明，来源说明里有白名单原网址的记一条缺口信号进下发包（采集机重采原件后重新入库），
+审计按检查项计数（returned_by）。人工抽检退回的（有人工意见）仍是须人担责。
+法规原文含测评、认证用语的卡点（boundary，资质边界）单列须人担责的 BOUNDARY：维持人工，不进 5 天到期驳回、
+也不进 30 天批量驳回，到期只升级发群。须人担责的每条带责任人（owner：按专长派的知识专家 → 条目专家负责人；
+都没有为空，推负责人时标“未派，负责人定”），owner_digest 报 unowned（没有责任人的条数）。
 """
 
 from __future__ import annotations
@@ -56,9 +63,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
 from ..core.db import aware, utcnow
-from ..models import AuditLog, Job, KbDispatchPack, KbItem, KbReview, KbVersion
+from ..models import AuditLog, Job, KbDispatchPack, KbItem, KbReview, KbReviewAssignment, KbVersion
 from ..services import guard, jobs
-from . import acquisition, agent_review, autopublish, conflict_rules, gap_pool, source_fill, sources
+from . import acquisition, agent_review, agent_sample, autopublish, conflict_rules, gap_pool, source_fill, sources
 
 AUTO, AGENT, REFETCH, REJECT, MANUAL = "auto_publish", "agent_fill", "refetch", "reject", "manual"
 KINDS = (AUTO, AGENT, REFETCH, REJECT, MANUAL)
@@ -70,8 +77,11 @@ MANUAL_REASONS = {
     "agent_flagged": "知识审核 Agent 已审存疑（例外）", "paused": "Agent 审核通过，自动发布暂停中",
     "retry_exhausted": "模型不可用类临时卡点重排满仍未过", "fill_stuck": "依据原文补全永久卡点",
     "no_ref": "依据为空且不适用 Agent", "no_source": "原件找不到且没有白名单原网址", "stale": "排 Agent 或自动发布后停滞升级",
+    "boundary": "法规原文含测评、认证用语（资质边界，须人定，不到期驳回）",
 }
-HUMAN_REASONS = ("human", "expert", "not_applicable")
+BOUNDARY = "boundary"                     # #2353 拍板 4：资质用语卡点，维持人工、不进到期驳回
+HUMAN_REASONS = ("human", "expert", "not_applicable", BOUNDARY)
+RETURNED = "sample_returned"              # #2353 拍板 2：Agent 抽检不通过退回的直接驳回（sub 记未过的检查项）
 EXPIRED = "manual_expired"                # #2300：人工卡超 30 天按类别批量驳回的原因键（sub 记原类别）
 MANUAL_MAX_DAYS = 30                      # #2300：人工卡在审超过这么多天无人处理即批量驳回
 OWNER_DAILY = 10                          # #2300：须人担责的每天推负责人条数
@@ -90,10 +100,10 @@ STALE_DAYS = 2           # Agent 补全 / 自动发布停这么多天没进展�
 REFETCH_DAYS = 7         # 发采集机重采后这么多天仍找不到原件：再失败，驳回下线（拍板 3）
 # #2269：人工卡各原因的时限（天）与到期出口；能重排 Agent 的留两轮各 3 天，其余 5 天，合计不超过在审 7 天口径
 MANUAL_DAYS = {"human": 5, "expert": 5, "not_applicable": 5, "agent_flagged": 3, "paused": 3,
-               "retry_exhausted": 3, "stale": 3, "fill_stuck": 5, "no_ref": 5, "no_source": 5}
+               "retry_exhausted": 3, "stale": 3, "fill_stuck": 5, "no_ref": 5, "no_source": 5, BOUNDARY: 5}
 DEADLINE_EXIT = {"human": "escalate", "expert": "escalate", "not_applicable": "escalate", "paused": "escalate",
                  "agent_flagged": "retry", "retry_exhausted": "retry", "stale": "retry",
-                 "fill_stuck": "reject", "no_ref": "reject", "no_source": "reject"}
+                 "fill_stuck": "reject", "no_ref": "reject", "no_source": "reject", BOUNDARY: "escalate"}
 _URL = re.compile(r"https?://[^\s，。；、）)]+")
 log = logging.getLogger(__name__)
 
@@ -147,14 +157,19 @@ def _refetch_paused(st: dict, now: datetime, idle: bool) -> float:
 def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict | None = None,
              now: datetime | None = None, agent_rows: list[dict | None] | None = None,
              paused: str = "", settled: set[tuple[str, str]] | None = None,
-             human_at: datetime | None = None, dispatch_idle: bool = False) -> Disposition:
+             human_at: datetime | None = None, dispatch_idle: bool = False,
+             sample: dict | None = None) -> Disposition:
     """一个在审版本的去向。fill_rows：该版本 agent_fill 记录的 findings（按 id 升序）；reviewers：全部审核人；
     st：上一轮去向状态（kind、since、refetch_at、agent_retry），用于停滞升级、重采二次失败与 Agent 重排次数；
     agent_rows：知识审核 Agent 记录的 findings（按 id 升序）；paused：当前 Agent 自动发布暂停原因（空串为没暂停）；
     settled：文号已核定的原件（名称、sha256，source_fill.settled_docs）；
     human_at：最近一次人工审核动作时间（#2300 无人处理 30 天的计时从它与提交时间中较晚者起）；
-    dispatch_idle：本轮派包为 0（#2299，重采计时暂停）。"""
+    dispatch_idle：本轮派包为 0（#2299，重采计时暂停）；sample：Agent 抽检记录的 findings（#2353 驳回原因回流）。"""
     st, now = st or {}, now or utcnow()
+    if (v.candidate_result == "returned" and not v.item.retired
+            and all(r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers)
+            and not guard.check("\n".join((v.title or "", v.summary or "", v.body or ""))).blocked):
+        return returned(sample)
     if settled and source_fill.released(v.ref_document, {"source_fill": _fill(fill_rows)}, settled) and not any(
             not r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers):
         return Disposition(AGENT, "只卡文号，同一原件文号已核定，排积压回扫随整份条款一起放行（#2298）")
@@ -163,11 +178,23 @@ def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str
         d = dataclasses.replace(d, doc=v.ref_document or "")
     if d.kind != MANUAL:
         return d
-    if idle_days(v, human_at, now) > MANUAL_MAX_DAYS:
+    if d.reason != BOUNDARY and idle_days(v, human_at, now) > MANUAL_MAX_DAYS:
         label = MANUAL_REASONS.get(d.reason, d.reason)
         return Disposition(REJECT, f"人工卡（{label}）在审超过 {MANUAL_MAX_DAYS} 天无人处理，按类别批量驳回下线"
                            "（不删除，可重采或补原件后重新提交；#2300）", EXPIRED, d.reason)
     return _deadline(d, st, now)
+
+
+def returned(sample: dict | None) -> Disposition:
+    """#2353：Agent 抽检不通过退回的版本直接驳回；理由写未过的检查项与 Agent 说明（回流供给端），sub 记检查项键。"""
+    f = sample or {}
+    checks = f.get("checks") if isinstance(f.get("checks"), dict) else {}
+    bad = sorted(k for k, c in checks.items() if isinstance(c, dict) and c.get("pass") is not True)
+    what = "、".join(agent_sample.CHECKS.get(k, k) for k in bad) or "未记检查项"
+    note = str(f.get("problem") or f.get("note") or "").strip()[:300]
+    return Disposition(REJECT, f"Agent 抽检不通过退回（未过：{what}）" + (f"：{note}" if note else "")
+                       + "；按 #2353 直接驳回，原因回流供给端（有白名单原网址的发采集机重采后重新入库）",
+                       RETURNED, "+".join(bad) or "unknown")
 
 
 def idle_days(v: KbVersion, human_at: datetime | None, now: datetime) -> float:
@@ -183,7 +210,7 @@ def _deadline(d: Disposition, st: dict, now: datetime) -> Disposition:
         return d
     label = MANUAL_REASONS.get(d.reason, d.reason)
     exit_ = DEADLINE_EXIT.get(d.reason, "retry")
-    if exit_ == "escalate" or (d.reason == "fill_stuck" and "code" in d.sub.split("+")):   # 文号+资质用语卡点（N3 后仍留人工）
+    if exit_ == "escalate":                     # 须人担责（含资质用语卡点 BOUNDARY，#2353）：只升级，不驳回
         return dataclasses.replace(d, why=f"{d.why}（人工卡超过 {days} 天时限，已发群升级）", overdue=True)
     if exit_ == "retry" and not st.get("deadline_retry"):
         return Disposition(AGENT, f"人工卡（{label}）超过 {days} 天无人处理，到期重排 Agent 一次", "deadline_retry")
@@ -243,8 +270,8 @@ def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], 
     if g.blocked:
         return Disposition(REJECT, "现行机密级检测仍命中（两档都不收，拍板 2）")
     human = any(not r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers)
-    if v.candidate_result == "returned" or v.item.retired or human:
-        return Disposition(MANUAL, "抽检退回、已有人工意见或条目已下线，留人工定", "human")
+    if v.candidate_result == "returned" or v.item.retired or human:     # Agent 抽检退回的已在 classify 驳回（#2353）
+        return Disposition(MANUAL, "人工抽检退回、已有人工意见或条目已下线，留人工定", "human")
     sf = _fill(fill_rows)
     stuck = list(sf.get("stuck") or [])
     if not sf:
@@ -280,7 +307,11 @@ def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], 
         cc = str(sf.get("code_check") or "") or "unknown"
         return Disposition(REFETCH, f"Agent 已做：{done}；文号永久卡点（{source_fill.CODE_CHECKS.get(cc, cc)}），"
                            "原文没有可核的文号又不合无文号参考口径，发采集机重采一次，再不过驳回（#2270）", CODE, f"code:{cc}")
-    return Disposition(MANUAL, f"Agent 已做：{done}；卡在：{where}", "fill_stuck", "+".join(sorted(map(str, stuck))))
+    sub = "+".join(sorted(map(str, stuck)))
+    if "boundary" in stuck:                     # #2353 拍板 4：资质用语卡点维持人工，须人担责，不到期驳回
+        return Disposition(MANUAL, f"Agent 已做：{done}；卡在：{where}（法规原文含测评、认证用语，资质边界须人定）",
+                           BOUNDARY, sub)
+    return Disposition(MANUAL, f"Agent 已做：{done}；卡在：{where}", "fill_stuck", sub)
 
 
 def _whitelist(db: Session) -> tuple[str, ...]:
@@ -296,6 +327,7 @@ def disposition_all(db: Session, now: datetime | None = None,
     agents: dict[int, list[dict | None]] = defaultdict(list)
     who: dict[int, list[str]] = defaultdict(list)
     states: dict[int, dict] = {}
+    samples: dict[int, dict] = {}
     for vid, role, reviewer, f, at in db.execute(
             select(KbReview.version_id, KbReview.review_role, KbReview.reviewer, KbReview.findings,
                    KbReview.created_at)
@@ -310,6 +342,8 @@ def disposition_all(db: Session, now: datetime | None = None,
             agents[vid].append(f)
         elif role == ROLE and reviewer == REVIEWER:
             states[vid] = dict((f or {}).get("disposition") or {})
+        elif role == agent_sample.ROLE and reviewer == agent_sample.REVIEWER:
+            samples[vid] = dict(f or {})
     out: dict[int, Disposition] = {}
     now = now or utcnow()
     paused = autopublish.suspended(db, agent_review.KIND)
@@ -320,7 +354,7 @@ def disposition_all(db: Session, now: datetime | None = None,
         for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
                             .where(KbVersion.status == "in_review").order_by(KbVersion.id)):
             out[v.id] = classify(v, fills.get(v.id, []), who.get(v.id, []), states.get(v.id), now,
-                                 agents.get(v.id, []), paused, settled, human.get(v.id), idle)
+                                 agents.get(v.id, []), paused, settled, human.get(v.id), idle, samples.get(v.id))
     return out
 
 
@@ -332,7 +366,11 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
     code: dict[str, int] = defaultdict(int)
     docs: dict[str, set[str]] = defaultdict(set)
     expired: dict[str, int] = defaultdict(int)
+    back: dict[str, int] = defaultdict(int)
     for d in got:
+        if d.reason == RETURNED:
+            for k in d.sub.split("+"):
+                back[k] += 1
         if d.reason == EXPIRED:
             expired[d.sub] += 1
         if d.reason == CODE:
@@ -344,7 +382,7 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
                 stuck[d.sub] += 1
     return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck),
             "fill_code_by": dict(code), "fill_code_docs": {k: len(v) for k, v in docs.items()},
-            "manual_expired_by": dict(expired),
+            "manual_expired_by": dict(expired), "returned_by": dict(back),
             "manual_overdue": sum(1 for d in got if d.kind == MANUAL and d.overdue)}
 
 
@@ -446,6 +484,8 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
             acted[d.kind] += 1
             if d.kind == REJECT:
                 _reject(db, v, d.why)
+                if d.reason == RETURNED and (u := _url(v)):      # #2353：原因回流供给端，原件重采后重新入库
+                    signals.append(acquisition.Signal(u, "external", f"returned-{vid}", impact=3))
             elif d.kind == REFETCH:
                 u = _url(v)
                 if u and not old.get("refetch_at"):        # 只重采一次（拍板 3）
@@ -492,7 +532,8 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
                  human_required=out["human_required"], manual_overdue=out["manual_overdue"], kicked=kicked,
-                 agent_no_record=out["agent_no_record"], manual_expired_by=out["manual_expired_by"])
+                 agent_no_record=out["agent_no_record"], manual_expired_by=out["manual_expired_by"],
+                 returned_by=out["returned_by"])
     if stalled:
         log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布；已触发处理 %d 项",
                   "、".join(LABELS[k] for k in stalled), kicked)
@@ -584,17 +625,23 @@ def owner_digest(db: Session, n: int = OWNER_DAILY, now: datetime | None = None)
     vs = {v.id: v for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.item))
                                       .where(KbVersion.id.in_(list(got))))} if got else {}
     age = {vid: idle_days(vs[vid], human.get(vid), now) for vid in got}
+    owner = {vid: vs[vid].item.owner or "" for vid in got}          # #2353：逐条有责任人，按专长派的优先
+    if got:
+        owner.update(db.execute(select(KbReviewAssignment.version_id, KbReviewAssignment.assignee)
+                                .where(KbReviewAssignment.version_id.in_(list(got)))).tuples().all())
     pick = sorted(got, key=lambda vid: (-age[vid], vid))[:max(n, 0)]
     by: dict[str, int] = defaultdict(int)
     for d in got.values():
         by[d.reason] += 1
     items = [{"version_id": vid, "doc_id": vs[vid].item.doc_id, "version": vs[vid].version,
               "title": (vs[vid].title or "")[:30], "reason": got[vid].reason,
-              "label": MANUAL_REASONS[got[vid].reason], "days": int(age[vid]),
-              "days_left": max(0, round(MANUAL_MAX_DAYS - age[vid]))} for vid in pick]
+              "label": MANUAL_REASONS[got[vid].reason], "days": int(age[vid]), "owner": owner[vid],
+              "days_left": None if got[vid].reason == BOUNDARY else max(0, round(MANUAL_MAX_DAYS - age[vid]))}
+             for vid in pick]
+    unowned = sum(1 for vid in got if not owner[vid])
     audit.record(db, actor=autopublish.PLATFORM, action=OWNER_ACTION, result="allowed", total=len(got),
-                 pushed=len(items), by_reason=dict(by))
-    return {"total": len(got), "items": items, "by_reason": dict(by)}
+                 pushed=len(items), by_reason=dict(by), unowned=unowned)
+    return {"total": len(got), "items": items, "by_reason": dict(by), "unowned": unowned}
 
 
 def owner_text(got: dict) -> str:
@@ -603,10 +650,13 @@ def owner_text(got: dict) -> str:
     if not items:
         return "知识人工卡没有须人担责的条目"
     head = (f"知识人工卡须人担责 {got['total']} 条，今日推最老 {len(items)} 条请定（在审超 {MANUAL_MAX_DAYS} 天"
-            "无人处理将按类别批量驳回，可重采后重新提交）：")
+            "无人处理将按类别批量驳回，资质边界类除外，可重采后重新提交）：")
+
+    def left(x: dict) -> str:
+        return "资质边界不到期驳回" if x.get("days_left") is None else f"{x['days_left']} 天后批量驳回"
     return "\n".join([head] + [f"{i}. {x['doc_id']} 第 {x['version']} 版（版本 {x['version_id']}）｜{x['label']}｜"
-                               f"无人处理 {x['days']} 天，{x['days_left']} 天后批量驳回｜{x['title']}"
-                               for i, x in enumerate(items, 1)])
+                               f"责任人 {x.get('owner') or '未派，负责人定'}｜无人处理 {x['days']} 天，{left(x)}｜"
+                               f"{x['title']}" for i, x in enumerate(items, 1)])
 
 
 def _last(db: Session) -> dict:
