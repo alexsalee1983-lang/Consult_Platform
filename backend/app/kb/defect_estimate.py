@@ -103,7 +103,11 @@ def estimate_one(db: Session, run: str, v: KbVersion) -> str:
 
 def run_batch(db: Session, run: str, ids: list[int]) -> dict[str, int]:
     counts: dict[str, int] = {}
+    done = {int(json.loads(d).get("version_id", 0)) for d in db.scalars(
+        select(AuditLog.detail).where(AuditLog.action == ACTION, AuditLog.detail.contains(f'"{run}"'))) if run in d}
     for vid in ids:
+        if vid in done:                              # 重试只判剩下的（#2368）
+            continue
         v = db.get(KbVersion, vid)
         out = estimate_one(db, run, v) if v is not None else "skipped"
         counts[out] = counts.get(out, 0) + 1

@@ -74,3 +74,25 @@ def test_cli_fail_table_and_dry_run(capsys):
     assert '"top2_share"' in capsys.readouterr().out
     assert cli.kb_sample_analysis(argparse.Namespace(report="", estimate=300, seed=None, dry_run=True)) == 0
     assert "只统计，未排队" in capsys.readouterr().out
+
+
+def test_retry_skips_already_judged_and_timeout_3600(tmp_path, monkeypatch):
+    """#2368：任务重试只判剩下的，report 的已判不重复；估计任务内置时限 3600 秒。"""
+    from app.core.config import get_settings
+    from app.services import jobs
+    monkeypatch.setattr(get_settings(), "job_timeout_overrides", "")
+    assert jobs.job_timeout(defect_estimate.JOB) == 3600
+    _model(BAD)
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        ids = sorted(v.id for v in vs)
+        run = "r2368"
+        first = defect_estimate.run_batch(db, run, ids[:1])
+        assert sum(first.values()) == 1
+        calls: list[int] = []
+        real = agent_sample.judge
+        monkeypatch.setattr(agent_sample, "judge", lambda d, v: (calls.append(v.id), real(d, v))[1])
+        second = defect_estimate.run_batch(db, run, ids)
+        assert ids[0] not in calls and sum(second.values()) == len(ids) - 1
+        assert defect_estimate.run_batch(db, run, ids) == {} and len(calls) == len(ids) - 1
+        assert defect_estimate.report(db, run)["judged"] == len(ids)
