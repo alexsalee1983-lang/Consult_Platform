@@ -26,7 +26,7 @@ import TemplateUpdates from "../components/TemplateUpdates.jsx";
 import DepthChange from "../components/DepthChange.jsx";
 import { MaterialLedger } from "../components/DocsBoard.jsx";
 import { AdjustPlan, ClientSide, SignActions } from "../components/PlanMandays.jsx";
-import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, PLAN_TABS, planTab, SETTING_TABS, settingTab } from "../delivery.js";
+import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, liveDelivs, MANAGE_TABS, manageTab, PLAN_TABS, planTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 import { pageTitle } from "../cockpit/navTree.js";
 import { DonutCard } from "../components/V10Tail.jsx";   // issue 2035
@@ -123,7 +123,7 @@ function CurrentExc({ code }) {
 
 // issue 2033（60-v10 交付管理 › 交付件 英雄区）：交付件状态环 + 图例 + 一句结论
 function DocsHero({ p }) {
-  const ds = (p.deliverables || []).filter((d) => !d.dropped);
+  const ds = liveDelivs(p);
   const parts = delivParts(ds);
   const signed = ds.filter((d) => d.status === "signed").length;
   return (
