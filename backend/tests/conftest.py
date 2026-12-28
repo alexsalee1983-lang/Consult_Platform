@@ -143,6 +143,21 @@ def _app_started():
     health_api.HEALTH_TTL = 0      # 同上：各测试改探测状态后立即查 /api/health
     with TestClient(app):
         pass
+    if os.environ.get("TEST_DB_RESET", "1") != "0":
+        from app.core.db import KB_SPLIT, engine, kb_engine
+        from tests.dbreset import snapshot
+
+        _DB_BASELINE.extend(snapshot(e) for e in ((engine, kb_engine) if KB_SPLIT else (engine,)))
+
+
+_DB_BASELINE: list = []   # #2352：应用启动后的库基线（tests/dbreset.py）
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _db_per_file(_app_started):
+    """#2352：每个测试文件开始前把测试库复位到启动基线，结果与分片方式、前序文件无关。"""
+    for snap in _DB_BASELINE:
+        snap.restore()
 
 
 def create_user(roles=(), projects=None, username: str | None = None):
