@@ -1,10 +1,11 @@
 """六期 A104：授权关口移到“收第一份客户资料之前”、不卡开工；签字页经 Agent 核验后关口变绿；承诺签回日期与提醒卡；授权台账只读。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.agents import call
 from app.core.db import SessionLocal
 from app.core.permissions import PROJECT_LEAD
@@ -47,13 +48,13 @@ def _new(c, tier="standard") -> str:
 
 
 def _page(c, code, text=None):
-    text = text or PAGE.format(code=code, day=date.today().isoformat())
+    text = text or PAGE.format(code=code, day=clock.today().isoformat())
     return c.post(f"/api/projects/{code}/intake/signature",
                   files={"file": ("签字页.txt", text.encode(), "text/plain")})
 
 
 def _ok(code: str, **kw) -> dict:
-    return {"signed": True, "signed_on": date.today().isoformat(), "tier": "标准保护", "project_match": True, **kw}
+    return {"signed": True, "signed_on": clock.today().isoformat(), "tier": "标准保护", "project_match": True, **kw}
 
 
 def test_start_not_blocked_but_client_data_refused(lead):
@@ -104,7 +105,7 @@ def test_signature_page_verified_turns_gate_green(lead, verifier):
 @pytest.mark.parametrize("out,reason", [
     ({"signed": False}, "未见客户签字或盖章"),
     ({"signed_on": ""}, "签署日期"),
-    ({"signed_on": (date.today() + timedelta(days=3)).isoformat()}, "签署日期"),
+    ({"signed_on": (clock.today() + timedelta(days=3)).isoformat()}, "签署日期"),
     ({"tier": "严格档"}, "档位"),
     ({"project_match": False}, "项目"),
 ])
@@ -131,7 +132,7 @@ def test_signature_page_only_manager_and_strict_manual(lead, verifier):
     try:
         assert _page(other, code).status_code == 404                           # 非成员 404
         assert other.get(f"/api/projects/{code}/intake/authorizations").status_code == 404
-        assert other.put(f"/api/projects/{code}/intake/promise", json={"due": date.today().isoformat()}).status_code == 404
+        assert other.put(f"/api/projects/{code}/intake/promise", json={"due": clock.today().isoformat()}).status_code == 404
     finally:
         other.close()
     strict = _new(lead, tier="strict")
@@ -141,7 +142,7 @@ def test_signature_page_only_manager_and_strict_manual(lead, verifier):
 
 def test_promise_date_and_reminder_card(lead):
     code = _new(lead)
-    due = date.today() + timedelta(days=1)
+    due = clock.today() + timedelta(days=1)
     r = lead.put(f"/api/projects/{code}/intake/promise", json={"due": due.isoformat()})
     assert r.status_code == 200, r.text
     led = lead.get(f"/api/projects/{code}/intake/authorizations").json()
@@ -152,17 +153,17 @@ def test_promise_date_and_reminder_card(lead):
     assert len(mine) == 1 and due.isoformat() in mine[0]["title"]
     assert mine[0]["link"] == f"/project/{code}/p0-facts?view=contract"   # #1092：直达合同包（issue 2013 并入项目全景），不经场前回收页
     # 过期：升为今天必须
-    lead.put(f"/api/projects/{code}/intake/promise", json={"due": (date.today() - timedelta(days=1)).isoformat()})
+    lead.put(f"/api/projects/{code}/intake/promise", json={"due": (clock.today() - timedelta(days=1)).isoformat()})
     assert lead.get(f"/api/projects/{code}/intake/authorizations").json()["promise"]["overdue"] is True
     # 签回后提醒卡收起
     for k in ("annex3", "annex1"):
         lead.post(f"/api/projects/{code}/intake/authorizations",
-                  json={"kind": k, "status": "signed", "version": "v1", "signed_on": date.today().isoformat()})
+                  json={"kind": k, "status": "signed", "version": "v1", "signed_on": clock.today().isoformat()})
     tasks = lead.get("/api/my-tasks").json()
     assert not [t for t in tasks["tasks"] if t["kind"] == "auth_signback" and t["project_code"] == code]
     # 承诺日期不能通过登记授权接口写入
     r = lead.post(f"/api/projects/{code}/intake/authorizations",
-                  json={"kind": "sign_promise", "status": "signed", "signed_on": date.today().isoformat()})
+                  json={"kind": "sign_promise", "status": "signed", "signed_on": clock.today().isoformat()})
     assert r.status_code == 422
 
 

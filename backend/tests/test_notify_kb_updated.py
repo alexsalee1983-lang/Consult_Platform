@@ -1,7 +1,7 @@
 """总成 6.8 A3、附录 F.6：补齐回通知——章节写正文时知识不能写 / 勉强，现在可写，
 给文件负责人发一条通知（只进通知中心、不建卡），同项目每日合并一条；重写后消失。只用虚拟项目。"""
-from datetime import date
 
+from app.core import clock
 from app.main import app
 from app.project import kb_writable
 
@@ -31,7 +31,7 @@ def test_kb_updated_note_only_in_notify_center(monkeypatch):
         notes = [x for x in d["items"] if x["kind"] == "kb_updated"]
         assert len(notes) == 1                                              # 同项目每日一条
         n = notes[0]
-        assert n["key"] == f"kb_updated:{notes[0]['key'].split(':')[1]}:{date.today():%Y%m%d}"
+        assert n["key"] == f"kb_updated:{notes[0]['key'].split(':')[1]}:{clock.today():%Y%m%d}"
         assert n["project_code"] == code and "2 章" in n["title"] and n["link"] == f"/project/{code}/docs?d=D4"
         assert not n["read"] and d["unread"] >= 1
         # 只进通知中心，不建卡

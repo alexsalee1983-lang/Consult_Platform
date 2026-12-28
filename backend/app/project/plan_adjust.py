@@ -22,6 +22,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
@@ -147,7 +148,7 @@ def _impact(plan: dict[str, Any]) -> dict[str, Any]:
 
 def preview(db: Session, p: Project, reason: str, origin: date, days: int, today: date | None = None) -> dict[str, Any]:
     _check(reason, days)
-    today = today or date.today()
+    today = today or clock.today()
     segs = current(db, p)
     if not segs:
         raise PlanError(409, "主计划还没有带日期的里程碑，先在交付设置里排好计划")
@@ -339,7 +340,7 @@ def _chartnote(lanes: list[dict[str, Any]], counts: list[dict[str, int]]) -> str
 
 def state(db: Session, user: User, p: Project, today: date | None = None) -> dict[str, Any]:
     """进度泳道：基线（虚影）与当前计划各段（含段状态与子工序）、泳道结论、可能延期预警、能否调整。"""
-    today = today or date.today()
+    today = today or clock.today()
     m = membership(db, p.id, user.id)
     base = baseline(db, p)
     lanes, note = _lanes(db, user, p, current(db, p)) if base else ([], "")

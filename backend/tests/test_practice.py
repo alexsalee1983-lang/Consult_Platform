@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Confirmation, Project, User
@@ -132,7 +133,6 @@ def test_autoflow_skips_practice(monkeypatch):
 
 def test_kb_gap_demand_skips_practice(monkeypatch):
     """初审 2：每人一份的 SOC 练习项目不计入知识缺口需求，也不算“做过同类项目的人”。"""
-    from datetime import date
 
     from app.kb import gap_plan
 
@@ -144,7 +144,7 @@ def test_kb_gap_demand_skips_practice(monkeypatch):
         practice.reset(db, u)
         p = practice.current(db, u)
         assert p.id not in gap_plan._products(db)
-        out = gap_plan.demand(db, date.today())
+        out = gap_plan.demand(db, clock.today())
         assert p.id not in out.get("GAP.PRACTICE.1", {}).get("projects", set())
         assert name not in gap_plan._veterans(db, {"SOC"})
 

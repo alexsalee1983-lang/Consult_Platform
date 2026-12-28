@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
@@ -96,10 +97,10 @@ def test_ref_marks_follow_reconcile_rules():
         assert kb_writable.ref_marks(db, {doc_id}) == {doc_id: "未经核验或专家认可"}
         _set(doc_id, grade="usable")
         assert kb_writable.ref_marks(db, {doc_id}) == {}                       # 达可信等级的现行依据：不标
-        later = date.today() + timedelta(days=30)
+        later = clock.today() + timedelta(days=30)
         _set(doc_id, ref_status="upcoming", effective_date=later)
         assert kb_writable.ref_marks(db, {doc_id}) == {doc_id: f"即将生效（{later}）"}
-        _set(doc_id, ref_status="current", effective_date=None, review_date=date.today() - timedelta(days=1))
+        _set(doc_id, ref_status="current", effective_date=None, review_date=clock.today() - timedelta(days=1))
         assert kb_writable.ref_marks(db, {doc_id}) == {}                       # B81：过了复审日先比对，不直接算过时
         _set(doc_id, recheck_state="pending")
         assert kb_writable.ref_marks(db, {doc_id}) == {doc_id: "过时，待复查"}  # 到期复核出异常才算过时

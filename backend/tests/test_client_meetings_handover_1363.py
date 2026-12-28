@@ -4,10 +4,11 @@
 
 虚拟客户数据；项目用 test_requirements_a73._clients 现建。规则在 app/project/client_meetings.py、app/project/handover.py。
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.models import AuditLog, Confirmation, Deliverable, PlanVersion, Project, User
 from app.project import pm_line
@@ -60,7 +61,7 @@ def test_pm_edits_meetings_with_reason_and_plan_version():
     assert member.post(url, json={"action": "skip", "reason": "客户要求"}).status_code == 403
     assert pm.post(url, json={"action": "skip", "reason": ""}).status_code == 422
     # 改日期
-    d = (date.today() + timedelta(days=20)).isoformat()
+    d = (clock.today() + timedelta(days=20)).isoformat()
     r = pm.post(url, json={"action": "date", "date": d, "reason": "客户领导出差，改期"})
     assert r.status_code == 200, r.text
     assert _by_name(r.json())[target]["date"] == d and _by_name(r.json())[target]["changed"] is True
@@ -105,18 +106,18 @@ def test_skipped_meeting_leaves_week_meetings():
     code, member, pm = _clients()
     with SessionLocal() as db:
         u = db.scalar(select(User).where(User.username == pm.username))
-        before = [x for x in pm_line.week_meetings(db, u, date.today())["items"] if x["project_code"] == code]
-    d = date.today().isoformat()
+        before = [x for x in pm_line.week_meetings(db, u, clock.today())["items"] if x["project_code"] == code]
+    d = clock.today().isoformat()
     r = pm.post(f"/api/projects/{code}/client-meetings", json={"name": "专题研讨会", "date": d, "reason": "加会"})
     assert r.status_code == 201, r.text
     with SessionLocal() as db:
         u = db.scalar(select(User).where(User.username == pm.username))
-        now = [x for x in pm_line.week_meetings(db, u, date.today())["items"] if x["project_code"] == code]
+        now = [x for x in pm_line.week_meetings(db, u, clock.today())["items"] if x["project_code"] == code]
     assert len(now) == len(before) + 1 and any(x["name"] == "专题研讨会" for x in now)
     pm.post(f"/api/projects/{code}/client-meetings/专题研讨会", json={"action": "skip", "reason": "取消"})
     with SessionLocal() as db:
         u = db.scalar(select(User).where(User.username == pm.username))
-        again = [x for x in pm_line.week_meetings(db, u, date.today())["items"] if x["project_code"] == code]
+        again = [x for x in pm_line.week_meetings(db, u, clock.today())["items"] if x["project_code"] == code]
     assert len(again) == len(before)
 
 

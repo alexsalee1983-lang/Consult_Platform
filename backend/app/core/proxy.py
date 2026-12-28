@@ -14,6 +14,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
+from . import clock
 from ..models import Project, ProjectMember, ProxyPeriod, User
 from .errors import ServiceError
 from . import audit
@@ -53,7 +54,7 @@ def mine(db: Session, user: User) -> ProxyPeriod | None:
 
 def covering(db: Session, user: User, today: date | None = None) -> list[tuple[ProxyPeriod, User]]:
     """今天由本人代理的人（代理期生效中）。"""
-    today = today or date.today()
+    today = today or clock.today()
     return [(p, u) for p, u in db.execute(
         select(ProxyPeriod, User).join(User, User.id == ProxyPeriod.user_id)
         .where(ProxyPeriod.proxy_id == user.id, ProxyPeriod.start_on <= today, ProxyPeriod.end_on >= today,
@@ -63,7 +64,7 @@ def covering(db: Session, user: User, today: date | None = None) -> list[tuple[P
 def set_period(db: Session, user: User, proxy: str, start: date, end: date) -> ProxyPeriod:
     if end < start:
         raise ProxyError(422, "结束日不能早于开始日")
-    if end < date.today():
+    if end < clock.today():
         raise ProxyError(422, "结束日已过")
     if (end - start).days > MAX_DAYS:
         raise ProxyError(422, f"代理期最长 {MAX_DAYS} 天")
@@ -96,7 +97,7 @@ def acting_for(db: Session, actor: str, principal: str, project_code: str = "") 
     ids = dict(db.execute(select(User.username, User.id).where(User.username.in_((actor, principal)))).tuples().all())
     if len(ids) < 2:
         return False
-    today = date.today()
+    today = clock.today()
     ok = db.scalar(select(ProxyPeriod.id).where(ProxyPeriod.user_id == ids[principal], ProxyPeriod.proxy_id == ids[actor],
                                                 ProxyPeriod.start_on <= today, ProxyPeriod.end_on >= today))
     if ok is None:

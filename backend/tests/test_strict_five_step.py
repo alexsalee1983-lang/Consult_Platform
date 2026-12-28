@@ -1,11 +1,12 @@
 """六期 A220（issue 1516）严格保护五步（总成 5.11，负责人 12-17 拍板）的平台侧约束：
 ② 未经客户对接人审签的摘要卡整批拒收，不进入 ③ 上传和 ④ Agent 占位符写稿；⑤ 换回后的真名不进平台；非项目成员 404。只用虚拟数据。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.agents import tools
 from app.core.db import SessionLocal
 from app.main import app
@@ -13,8 +14,8 @@ from app.models import Project, User
 
 from .conftest import create_user, logged_in_client
 
-TODAY = date.today().isoformat()
-CONSENT = {"doc_ref": "TY-2026-07", "signed_on": (date.today() - timedelta(days=2)).isoformat()}
+TODAY = clock.today().isoformat()
+CONSENT = {"doc_ref": "TY-2026-07", "signed_on": (clock.today() - timedelta(days=2)).isoformat()}
 CARD = {"item": "夜间告警响应", "finding": "〔部门 4〕夜间值守为 5×8，〔系统 2〕的告警由值班人次日处理。",
         "client_reviewed_on": TODAY}
 

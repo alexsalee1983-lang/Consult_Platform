@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from sqlalchemy import delete
 
+from app.core import clock
 from app.core import audit
 from app.core.db import SessionLocal
 from app.kb.health_snapshot import V33
@@ -82,7 +83,7 @@ def test_api_archive_and_task_card() -> None:
         assert c.get("/api/indicators/quarter").status_code == 403
         assert c.post("/api/indicators/quarter/archive").status_code == 403
     with SessionLocal() as db:
-        q = qr.reviewed(date.today())
+        q = qr.reviewed(clock.today())
         was = qr.archived(db, q)
     with logged_in_client(app, lead) as c:
         r = c.get("/api/indicators/quarter")

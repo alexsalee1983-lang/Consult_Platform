@@ -1,9 +1,10 @@
 """依据时效门禁（二期 B9）：质量评审按知识库当前状态核对交付件引用的条目——已下线、依据已废止 → 阻断（平台规则，
 不能驳回）；即将实施 → 重要；评审之后条目下线或依据废止，签署门禁实时拦住。"""
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.models import KbItem, KbVersion
 from app.project import quality
@@ -52,7 +53,7 @@ def test_states_and_gate_after_review(team, model, people):  # noqa: F811
     code, member, mgr, _ = team
     a, b = _basis(people, "现行办法丙", "current"), _basis(people, "现行办法丁丁", "current")
     with SessionLocal() as db:
-        db.get(KbVersion, b.id).effective_date = date.today() + timedelta(days=30)
+        db.get(KbVersion, b.id).effective_date = clock.today() + timedelta(days=30)
         db.commit()
         states = quality.kb_ref_states(db, {a.doc_id, b.doc_id, "L4-OPS-GEN-REF-999"})
     assert states == {b.doc_id: quality.KB_UPCOMING, "L4-OPS-GEN-REF-999": quality.KB_GONE}

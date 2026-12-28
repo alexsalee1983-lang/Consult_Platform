@@ -30,6 +30,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..core.permissions import is_manager, require_manager
@@ -156,7 +157,7 @@ def record_consent(db: Session, user: User, project: Project, doc_ref: str, sign
     _require_strict(db, user, project, action)
     _require_manager(db, user, project, action, "登记客户同意")
     ref = _clean_ref(db, user, project, action, doc_ref, "客户书面同意")
-    if signed_on > date.today():
+    if signed_on > clock.today():
         raise CardError(422, "签署日期不能晚于今天")
     _lock(db, project)
     if active_consent(db, project) is not None:
@@ -190,7 +191,7 @@ def revoke_consent(db: Session, user: User, project: Project, consent_id: int, r
     if c.revoked:
         db.rollback()
         raise CardError(409, "这条同意记录已经撤回")
-    if received_on > date.today() or received_on < c.signed_on:
+    if received_on > clock.today() or received_on < c.signed_on:
         db.rollback()
         raise CardError(422, "收到撤回的日期不能晚于今天，也不能早于同意签署日期")
     cards = list(db.scalars(select(SummaryCard).where(SummaryCard.consent_id == c.id,
@@ -268,7 +269,7 @@ def _check_batch(cards: list[CardIn], consent: ProjectConsent,
     problems: list[dict] = []
     allowed = set(items or [])
     clean: list[CardIn] = []
-    today = date.today()
+    today = clock.today()
     for i, c in enumerate(cards, start=1):
         item, finding, magnitude = _norm(c.item), (c.finding or "").strip(), _norm(c.magnitude)
         refs = list(dict.fromkeys(r.strip().upper() for r in (c.onsite_refs or []) if r and r.strip()))

@@ -2,11 +2,11 @@
 测试名带 AC 编号；只用虚拟客户（项目代号随机后缀，标准档 / 严格档各一）。"""
 import json
 import secrets
-from datetime import date
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
@@ -27,7 +27,7 @@ def _project(manager: str, tier: str = "standard", prefix: str = "BANK") -> str:
 def _ready(code: str) -> None:
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        p.accepted_on, p.retro_state = date.today(), "skipped"
+        p.accepted_on, p.retro_state = clock.today(), "skipped"
         db.commit()
 
 

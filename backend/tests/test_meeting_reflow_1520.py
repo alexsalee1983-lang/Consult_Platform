@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import (AuditLog, ChangeOrder, Deliverable, DeliverableSection, MaterialReceipt, Meeting, MeetingItem,
@@ -79,7 +80,7 @@ def test_commit_dispatches_to_five_places_in_one_transaction(proj):
     code, member, pm, mname = proj
     m = _open(member, code)
     mid = m["id"]
-    late = (date.today() - timedelta(days=1)).isoformat()
+    late = (clock.today() - timedelta(days=1)).isoformat()
     act = _note(member, code, mid, "客户接口人下周一前提供资产清单")
     _tag(member, code, mid, act["id"], tags=["action"], owner=mname, due_on=late)
     op = _note(member, code, mid, "客户希望报告少用缩写")

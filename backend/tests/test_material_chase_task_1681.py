@@ -3,6 +3,7 @@
 import secrets
 from datetime import date, timedelta
 
+from app.core import clock
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import MaterialChase, Project
@@ -39,7 +40,7 @@ def _due(c, code: str, item: str, d: date | None) -> None:
 
 def test_due_tomorrow_and_overdue_today_each_one_card_for_manager_only():
     code, pm, member = _setup()
-    today = date.today()
+    today = clock.today()
     _due(pm, code, "M-01", today + timedelta(days=1))
     _due(pm, code, "M-02", today)
     _due(pm, code, "M-03", today + timedelta(days=3))            # 还早，不出卡
@@ -62,7 +63,7 @@ def test_due_tomorrow_and_overdue_today_each_one_card_for_manager_only():
 
 def test_sent_chase_and_received_items_drop_card():
     code, pm, member = _setup()
-    today = date.today()
+    today = clock.today()
     _due(pm, code, "M-01", today + timedelta(days=1))
     _due(pm, code, "M-02", today)
     assert len(_cards(pm, code)) == 2

@@ -5,11 +5,12 @@
 不承接现场证据编号、签字单编号、同意文号、上传人，不承接任何原文；标准保护项目没有摘要卡，不承接。
 新项目成员可看（非成员 404）；审计只记张数，不记内容。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import AuditLog, Project
@@ -17,8 +18,8 @@ from app.models.consent import SummaryCard
 
 from .conftest import create_user, logged_in_client
 
-TODAY = date.today().isoformat()
-CONSENT = {"doc_ref": "数据处理计划-07", "signed_on": (date.today() - timedelta(days=3)).isoformat()}
+TODAY = clock.today().isoformat()
+CONSENT = {"doc_ref": "数据处理计划-07", "signed_on": (clock.today() - timedelta(days=3)).isoformat()}
 CARDS = [
     {"item": "特权账号复核", "finding": "特权账号近 12 个月未复核，由【信息科技部负责人】口头确认。",
      "magnitude": "约 30 个", "onsite_refs": ["D-03"], "client_reviewed_on": TODAY},

@@ -7,11 +7,11 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Customization, KbUpload, Project, SectionVersion, SignOff
@@ -138,7 +138,7 @@ def test_acceptance_before_retro_and_checklist_lists_it(pm):
     body = c.get(f"/api/projects/{code}/closeout").json()
     assert body["retro"]["state"] == "" and body["ready"] is False
     assert [x["text"] for x in body["open_customizations"]] == ["称呼统一"]
-    acc = {"accepted_on": date.today().isoformat()}
+    acc = {"accepted_on": clock.today().isoformat()}
     assert c.post(f"/api/projects/{code}/acceptance", json=acc).status_code == 200    # 未复盘也能登记验收
     assert m.post(_u(code, "skip"), json={"reason": "x"}).status_code == 403
     assert c.post(_u(code, "skip"), json={"reason": "本项目为小额复测，无新做法"}).status_code == 200

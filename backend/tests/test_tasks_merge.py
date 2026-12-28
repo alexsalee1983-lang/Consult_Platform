@@ -1,7 +1,7 @@
 """四期试用反馈：工作台并入“我的任务”。一个待办入口、一套计数口径。"""
 import secrets
-from datetime import date
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import Confirmation, Deliverable, Project, ProjectDeletion
@@ -56,7 +56,7 @@ def test_my_tasks_covers_all_former_workbench_kinds_with_one_count(monkeypatch):
         upload = KbUpload(object_key=f"tm/{secrets.token_hex(4)}", filename="y.docx", sha256=secrets.token_hex(32),
                           status="deid_pending", uploaded_by=me)
         dele = ProjectDeletion(project_id=other_pid, kind="early", status="pending", requested_by=me,
-                               due_by=date.today())
+                               due_by=clock.today())
         db.add_all([upload, dele, Confirmation(project_id=pid, kind="scope", title="合并确认卡", agent="方案设计 Agent")])
         db.commit()
         upload_id, dele_id = upload.id, dele.id

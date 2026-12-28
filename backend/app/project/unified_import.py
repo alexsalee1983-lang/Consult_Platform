@@ -32,6 +32,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.errors import ServiceError
 from ..models import AuditLog, Deliverable, Project, User
@@ -266,7 +267,7 @@ def identify(db: Session, user: User, p: Project, filename: str, data: bytes) ->
 def _proof(db: Session, user: User, p: Project, batch: str, kind: str, filename: str, data: bytes,
            signed_on: str, pages: int) -> dict:
     try:
-        day = date.fromisoformat(signed_on) if signed_on else date.today()
+        day = date.fromisoformat(signed_on) if signed_on else clock.today()
     except ValueError as e:
         raise UnifiedImportError(422, "签字日期格式不对") from e
     try:

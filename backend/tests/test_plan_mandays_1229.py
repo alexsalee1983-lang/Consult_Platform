@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.models import AuditLog, ChangeOrder, Deliverable, InterviewSchedule, Project
 from app.project import pm_line
@@ -28,7 +29,7 @@ def test_a207_manday_routes_off():
     code, member, pm = _clients()
     for c in (member, pm):
         assert c.get(f"/api/projects/{code}/mandays").status_code == 404
-        assert c.post(f"/api/projects/{code}/mandays", json={"week": _monday(date.today()).isoformat(),
+        assert c.post(f"/api/projects/{code}/mandays", json={"week": _monday(clock.today()).isoformat(),
                                                              "days": 1}).status_code == 404
     from app.project import my_tasks
     assert "manday_deviation" not in my_tasks.KINDS
@@ -72,7 +73,7 @@ def test_plan_adjust_pm_only_and_over_contract_registers_change():
 
 def test_client_schedule_by_role_and_week():
     code, member, _ = _clients()
-    mon = _monday(date.today())
+    mon = _monday(clock.today())
     s = [{"name": f"访谈{i}", "role": "科技部", "date": (mon + timedelta(days=i % 5)).isoformat(),
           "start": "09:00", "end": "10:00"} for i in range(4)]
     s.append({"name": "访谈x", "role": "风险部", "date": (mon + timedelta(days=7)).isoformat(),
@@ -101,8 +102,8 @@ def test_late_sign_default_due_and_agreed_date_and_reminder():
     with SessionLocal() as db:
         p = db.scalars(select(Project).where(Project.code == code)).one()
         it = next(x for x in pm_line.chase(db, p)["items"] if x["what"].startswith("D4"))
-    assert it["overdue"] and it["late_days"] == 2 and it["due"] == (date.today() - timedelta(days=2)).isoformat()
-    due = (date.today() + timedelta(days=3)).isoformat()
+    assert it["overdue"] and it["late_days"] == 2 and it["due"] == (clock.today() - timedelta(days=2)).isoformat()
+    due = (clock.today() + timedelta(days=3)).isoformat()
     assert member.post(f"/api/projects/{code}/gate-signoffs/D4", json={"due": due}).status_code == 403
     r = pm.post(f"/api/projects/{code}/gate-signoffs/D4", json={"due": due})
     assert r.status_code == 200, r.text

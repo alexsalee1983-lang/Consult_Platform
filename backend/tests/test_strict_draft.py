@@ -6,12 +6,13 @@
 import io
 import json
 import zipfile
-from datetime import date, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.main import app
@@ -22,8 +23,8 @@ from app.services import gateway, jobs
 from .conftest import create_user, logged_in_client
 from .test_deliverables import _base, _new_project
 
-TODAY = date.today().isoformat()
-CONSENT = {"doc_ref": "数据处理计划-11", "signed_on": (date.today() - timedelta(days=2)).isoformat()}
+TODAY = clock.today().isoformat()
+CONSENT = {"doc_ref": "数据处理计划-11", "signed_on": (clock.today() - timedelta(days=2)).isoformat()}
 CARDS = [
     {"item": "夜间值守", "finding": "夜间无人值守，告警由【人员1】次日处理。", "magnitude": "每晚约 200 条",
      "onsite_refs": ["O-03"], "client_reviewed_on": TODAY},

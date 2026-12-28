@@ -39,6 +39,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from .core import clock
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
@@ -547,13 +548,12 @@ def _grade_scan() -> None:
 
 def _reg_lifecycle() -> None:
     """三期 B26：按施行日、废止日切换依据现行状态，处理替代关系（可重复执行）。"""
-    from datetime import date
 
     from .kb import reg_lifecycle
 
     try:
         with SessionLocal() as db:
-            r = reg_lifecycle.run(db, date.today())
+            r = reg_lifecycle.run(db, clock.today())
         if r.changes:
             log.info("法规生命周期：状态变化 %d 条，已登记 %d 条", len(r.changes), r.counts()["applied"])
     except Exception as e:  # noqa: BLE001

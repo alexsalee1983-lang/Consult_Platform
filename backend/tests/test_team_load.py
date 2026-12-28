@@ -5,8 +5,9 @@
 """
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
+from app.core import clock
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import KbItem, KbReview, KbVersion, Project
@@ -44,8 +45,8 @@ def _row(rows: list[dict], name: str) -> dict | None:
 
 def test_lead_sees_team_load_estimated_from_platform_records():
     a, b, c, d = (_project() for _ in range(4))
-    done = _project(accepted_on=date.today())                    # 已验收不算进行中
-    stopped = _project(terminated_on=date.today())               # 已终止不算
+    done = _project(accepted_on=clock.today())                    # 已验收不算进行中
+    stopped = _project(terminated_on=clock.today())               # 已终止不算
     busy = create_user(("consultant",), {a: "manager", b: "member", c: "member", d: "member", done: "member"})[0]
     light = create_user(("consultant",), {a: "member", stopped: "member"})[0]
     expert = create_user(("knowledge_expert",))[0]

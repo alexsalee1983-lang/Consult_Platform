@@ -1,11 +1,11 @@
 """四期 A31 ⑦项目终止、⑧结项清单（app/project/closeout.py）。"""
 from __future__ import annotations
 
-from datetime import date
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import Confirmation, DeliverableSection, Project
@@ -54,7 +54,7 @@ def test_terminate_closes_cards_stops_autoflow_and_starts_retention(pm):
     _seed(code)
     r = c.post(f"/api/projects/{code}/terminate", json={"reason": "客户预算取消"})
     assert r.status_code == 200, r.text
-    today = date.today()
+    today = clock.today()
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         assert p.terminated_on == today and p.terminate_reason == "客户预算取消"

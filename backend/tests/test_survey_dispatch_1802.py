@@ -6,11 +6,12 @@ import io
 import json
 import secrets
 import zipfile
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Project, SelfEvalPack, SurveyPack, SurveyQuestion
@@ -32,7 +33,7 @@ def _seed(code: str, roles: tuple[str, ...] = ("信息科技部", "运营管理�
         for i, role in enumerate(roles):
             sc = f"S-{tag[:3]}{i}"
             db.add(SelfEvalPack(project_id=p.id, pack_id=pack.id, code=sc, respondent_role=role, version=1,
-                                pack_hash="x", qids=qids, due_date=date.today() + timedelta(days=7), status=status,
+                                pack_hash="x", qids=qids, due_date=clock.today() + timedelta(days=7), status=status,
                                 created_by="t"))
             out.append(sc)
         db.commit()

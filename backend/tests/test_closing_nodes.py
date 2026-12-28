@@ -1,10 +1,10 @@
 """六期 A169：收尾阶段重排 验收 → 复盘 → 归档 → 处置。节点状态后端统一推导（deletion.closing_nodes），
 驾驶舱（deletions/closing）与工序树（panorama.closing）同源；处置节点按保留期倒计时。"""
 import secrets
-from datetime import date
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT
@@ -46,7 +46,7 @@ def test_closing_nodes_order_countdown_and_same_source(monkeypatch):
         assert all("⑲" not in n["name"] and "D" not in n["name"] for n in nodes)    # 顾问界面不显示节点编号
 
         # 验收先于复盘：未复盘也能登记验收（取代四期 A38“复盘后才能结项”）
-        today = date.today()
+        today = clock.today()
         r = c.post(f"/api/projects/{code}/acceptance", json={"accepted_on": today.isoformat()})
         assert r.status_code == 200, r.text
         nodes = c.get(url).json()["nodes"]

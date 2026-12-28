@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD, SECURITY_AUDITOR
 from app.main import app
@@ -31,7 +32,7 @@ def test_signed_on_register_and_list():
         assert c.post(url, json={"signed_on": "2026-12-02"}).status_code == 403
         assert ld.post("/api/deletions/999999/signed", json={"signed_on": "2026-12-02"}).status_code == 404
         assert ld.post(f"/api/deletions/{pid}/signed", json={"signed_on": "2026-12-02"}).status_code == 409  # 未终确认
-        future = (date.today() + timedelta(days=1)).isoformat()
+        future = (clock.today() + timedelta(days=1)).isoformat()
         assert ld.post(url, json={"signed_on": future}).status_code == 422
         assert ld.post(url, json={"signed_on": "2026-11-30"}).status_code == 422    # 早于终确认
 

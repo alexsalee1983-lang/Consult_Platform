@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
@@ -77,7 +78,7 @@ def test_early_deletion_flow(monkeypatch):
         assert c.put(f"/api/projects/{code}/members/{member[0]}", json={"project_role": "member"}).status_code == 200
         _fill(c, code)
         url = f"/api/projects/{code}/deletions"
-        today = date.today()
+        today = clock.today()
         body = {"request_ref": REF, "received_on": today.isoformat()}
         assert m.post(url, json=body).status_code == 403                                   # 只有项目经理
         assert ld.post(url, json=body).status_code == 404                                  # 负责人不是成员
@@ -154,7 +155,7 @@ def test_requester_cannot_confirm_and_lead_can_cancel(monkeypatch):
     c, ld = logged_in_client(app, both), logged_in_client(app, lead2)
     try:
         d = c.post(f"/api/projects/{code}/deletions",
-                   json={"request_ref": REF, "received_on": date.today().isoformat()}).json()
+                   json={"request_ref": REF, "received_on": clock.today().isoformat()}).json()
         assert c.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none", **_ok(code)}).status_code == 403  # 同一人
         cancel = f"/api/deletions/{d['id']}/cancel"
         assert ld.post(cancel, json={"reason": "撤"}).status_code == 422                 # 理由太短
@@ -163,7 +164,7 @@ def test_requester_cannot_confirm_and_lead_can_cancel(monkeypatch):
         assert c.get(f"/api/projects/{code}").status_code == 200                          # 项目还在
         # 撤销后可以重新发起
         assert c.post(f"/api/projects/{code}/deletions",
-                      json={"request_ref": REF, "received_on": date.today().isoformat()}).status_code == 201
+                      json={"request_ref": REF, "received_on": clock.today().isoformat()}).status_code == 201
     finally:
         c.__exit__(None, None, None)
         ld.__exit__(None, None, None)
@@ -183,7 +184,7 @@ def test_expiry_scan_flowback_flag_and_storage(monkeypatch):
                         if area == "project" else [])
     monkeypatch.setattr(storage, "delete", lambda area, key: deleted.append(f"{area}:{key}"))
     try:
-        today = date.today()
+        today = clock.today()
         acc = f"/api/projects/{code}/acceptance"
         assert c.post(acc, json={"accepted_on": today.isoformat(), "retention_months": 0}).json()["retention_state"] == "due"
         with SessionLocal() as db:

@@ -35,6 +35,7 @@ from Crypto.Cipher import AES  # nosec B413  pycryptodome（已装，core/secret
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..models import Project, User
@@ -133,7 +134,7 @@ def generate(db: Session, user: User, project: Project, pack_code: str, role: st
     if pack is None:
         raise SurveyError(404, "调研包不存在")
     role = _clean_role(role)
-    today = date.today()
+    today = clock.today()
     if due < today or due > today + timedelta(days=MAX_DUE_DAYS):
         raise SurveyError(422, f"截止日须在今天到 {MAX_DUE_DAYS} 天之内")
     questions = _questions(db, pack.qids)
@@ -475,7 +476,7 @@ def stage_for(due: date, today: date) -> int:
 
 def scan_reminders(db: Session, today: date | None = None) -> list[tuple[str, str, int]]:
     """推进未交回自评包的提醒阶段（可重复执行），返回 (项目, 包号, 新阶段)。"""
-    today = today or date.today()
+    today = today or clock.today()
     made: list[tuple[str, str, int]] = []
     rows = db.execute(select(SelfEvalPack, Project.code).join(Project, Project.id == SelfEvalPack.project_id)
                       .where(SelfEvalPack.status.in_(OPEN), Project.deleted_at.is_(None))).all()

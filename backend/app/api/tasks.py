@@ -8,12 +8,12 @@ GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
 POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给业务负责人
 """
-from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
@@ -166,7 +166,7 @@ def my_tasks(brief: bool = Query(False), offset: int = Query(0, ge=0), limit: in
     offset / limit（六期 A195）：只给排好序的其中一页，计数照旧按全部（#1998 counts 含逾期与本周已完成）；不给 limit 为全部。"""
     s = mt.summary(db, user)
     page = s["tasks"][offset:None if limit is None else offset + limit]
-    today = date.today()
+    today = clock.today()
     tasks = [TaskOut(kind=t.kind, ref_id=t.ref_id, title=t.title, link=t.link, project_code=t.project_code,
                      impact=t.impact, uncertainty=t.uncertainty, score=t.score, blocked=t.blocked, folded=t.folded,
                      returnable=t.kind in mt.RETURNABLE and not t.blocked and t.count == 1 and not t.part,

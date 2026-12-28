@@ -32,6 +32,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..agents import call
 from ..core import audit
 from ..core.db import SessionLocal, utcnow
@@ -154,7 +155,7 @@ def _effective(r: MaterialReceipt | None, evs: dict[str, Evidence]) -> str:
 
 
 def ledger(db: Session, project: Project, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or clock.today()
     its = items(project)
     recs = _receipts(db, project)
     evs = {e.code: e for e in evidence.list_evidences(db, project) if e.kind == "document"}
@@ -415,7 +416,7 @@ def nudge(db: Session, user: User, project: Project, code: str, channel: str, to
 def reminders(db: Session, project: Project, today: date | None = None) -> dict[str, list[dict]]:
     """issue 1681：给项目经理“我的任务”的催收提醒。soon = 约定日期为明天、today = 今天刚到期（逾期当天）；
     只算仍未提供或被退回的项，已登记“已发”（待发）的催收函覆盖的项不再提醒。"""
-    today = today or date.today()
+    today = today or clock.today()
     soon, due_today = today + timedelta(days=1), today.isoformat()
     sent: dict[str, date] = {}
     for ch in db.scalars(select(MaterialChase).where(MaterialChase.project_id == project.id,
@@ -518,7 +519,7 @@ def send_chase(db: Session, user: User, project: Project, chase_id: int, body: s
 
 def scan_chases(db: Session, today: date | None = None) -> list[str]:
     """worker 每日：到期项自动排催收函起草（可重复执行）。返回排了的项目编号。"""
-    today = today or date.today()
+    today = today or clock.today()
     interval = rule_set.delivery_value(rule_set.CHASE_INTERVAL_KEY, db)
     made: list[str] = []
     pids = set(db.scalars(select(MaterialReceipt.project_id).where(MaterialReceipt.due_on.is_not(None),

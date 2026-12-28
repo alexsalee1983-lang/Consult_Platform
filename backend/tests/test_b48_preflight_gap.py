@@ -2,11 +2,12 @@
 只用虚拟客户与打桩的对账结果；缺口池（KbGap）走真实知识区表。"""
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.agents import chat_tools, tools
 from app.core.db import SessionLocal
 from app.kb import chat_gaps
@@ -59,7 +60,7 @@ def _proj(db, code: str) -> Project:
 
 def test_tradeoff_card_when_blocked_with_expected_date(stub):
     code = _project(weeks=8)
-    late = date.today() + timedelta(weeks=12)
+    late = clock.today() + timedelta(weeks=12)
     with SessionLocal() as db:            # 缺口池里已有排期：⛔ 章的实践缺口预计 12 周后补齐（比本项目需要日期晚）
         db.add(KbGap(gap_key=f"slot:SOC:{stub}-pit", kinds={"business": 1}, events=["rec-x"], need_by=late))
         db.commit()

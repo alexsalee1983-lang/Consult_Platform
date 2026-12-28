@@ -3,11 +3,11 @@
 约定：allowed_actions 含某动作 ⇔ 对应接口 200；不含（角色不够）⇔ 403，且 blocked_reason 给出中文原因。
 顾问只浏览项目（各 GET 接口）不再产生 result=denied 审计；非成员仍 404，不泄露对象。虚拟客户数据。
 """
-from datetime import date
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
 from app.main import app
@@ -141,7 +141,7 @@ def test_deletion_requester_sees_blocked(monkeypatch):
     c, ld = logged_in_client(app, both), logged_in_client(app, lead2)
     try:
         d = c.post(f"/api/projects/{code}/deletions",
-                   json={"request_ref": REF, "received_on": date.today().isoformat()}).json()
+                   json={"request_ref": REF, "received_on": clock.today().isoformat()}).json()
         mine = c.get(f"/api/deletions/{d['id']}").json()
         assert mine["allowed_actions"] == [] and "发起人" in mine["blocked_reason"]
         assert next(x for x in c.get("/api/deletions").json() if x["id"] == d["id"])["allowed_actions"] == []
@@ -157,7 +157,7 @@ def test_deletion_requester_sees_blocked(monkeypatch):
 def test_early_start_self_approve_blocked():
     code = _new_project()
     with SessionLocal() as db:
-        db.scalar(select(Project).where(Project.code == code)).early_start_on = date.today()
+        db.scalar(select(Project).where(Project.code == code)).early_start_on = clock.today()
         db.commit()
     mgr = logged_in_client(app, create_user((PROJECT_LEAD,), {code: "manager"}))
     other = logged_in_client(app, create_user((PROJECT_LEAD,)))

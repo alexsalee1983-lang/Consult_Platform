@@ -9,6 +9,7 @@ import pytest
 from pptx import Presentation
 from sqlalchemy import select
 
+from app.core import clock
 from app.core import audit
 from app.core.config import get_settings
 from app.core.db import SessionLocal, utcnow
@@ -191,7 +192,6 @@ def test_weekly_brief_monday_early_beijing(team):
 def _intake_ready_project(lead) -> str:
     """intake 项目，关口 1 进入条件已齐（要点卡已核对、附件三与附件一已签）。"""
     import secrets
-    from datetime import date
 
     from .test_closeout import _card
 
@@ -201,7 +201,7 @@ def _intake_ready_project(lead) -> str:
     for k in ("annex3", "annex1"):
         assert lead.post(f"/api/projects/{code}/intake/authorizations",
                          json={"kind": k, "status": "signed", "version": "v1",
-                               "signed_on": date.today().isoformat()}).status_code == 200
+                               "signed_on": clock.today().isoformat()}).status_code == 200
     _card(code, goal="建立安全运营体系")
     return code
 
@@ -216,7 +216,6 @@ def lead():
 
 
 def test_gate1_exit_needs_scope_sign_proof(auto_on, lead):
-    from datetime import date
 
     from app.models import User
     from app.project import client_docs, intake
@@ -230,9 +229,9 @@ def test_gate1_exit_needs_scope_sign_proof(auto_on, lead):
         assert stages.scan(db, p) == [] and p.phase == 0                     # 没有范围确认单签字凭证：不出启动
         assert "客户范围确认单签字凭证未登记" in stages.overview(db, p)["exit_missing"]
         u = db.scalar(select(User).limit(1))
-        client_docs.add_proof(db, u, p, "acceptance", date.today(), 1, "签字页.png", b"png-acceptance")
+        client_docs.add_proof(db, u, p, "acceptance", clock.today(), 1, "签字页.png", b"png-acceptance")
         assert stages.scan(db, p) == []                                      # 验收单不算范围确认
-        client_docs.add_proof(db, u, p, "scope", date.today(), 1, "签字页.png", b"png-scope")
+        client_docs.add_proof(db, u, p, "scope", clock.today(), 1, "签字页.png", b"png-scope")
         assert stages.scan(db, p) == [code] and p.phase == 1
 
 

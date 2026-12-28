@@ -14,13 +14,13 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
+from app.core import clock
 from app.core.config import get_settings
 from app.core.db import SessionLocal, utcnow
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
@@ -33,7 +33,7 @@ from .conftest import create_user, logged_in_client
 from .test_client_docs import _docx
 from .test_mock_llm_contract_n7 import load_mock
 
-TODAY = date.today().isoformat()
+TODAY = clock.today().isoformat()
 TAG = "".join(secrets.choice("ABCDEFGHJKLMNP") for _ in range(4))
 BANK = [{"id": f"SOC-N{TAG}-001", "product": "SOC", "domain": "流程", "control_ids": ["SOC.PRC.01"], "kind": "closed",
          "stem": f"是否有书面的告警分级规则 {TAG}", "respondent_roles": ["运营值班"], "channel": "self",

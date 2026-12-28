@@ -17,6 +17,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..models import Project
 from ..services import rule_set
 from . import card_model, kb_writable, pm_line, requirements
@@ -48,7 +49,7 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
 
 def card_plan(db: Session, p: Project, today: date | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """健康卡与它用的主计划（pm_line.plan）一起返回；#2017 组合视图据此出关口与本周客户会，免重算主计划。"""
-    today = today or date.today()
+    today = today or clock.today()
     ov = pm_line.overview(db, p, today)
     pl, co, ch = ov["plan"], ov["change_orders"], ov["chase"]
     req = requirements.summary(db, p, today, contract=False)

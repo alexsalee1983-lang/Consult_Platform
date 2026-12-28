@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..kb import meta, reconcile
 from ..kb import refs as kb_refs
 from ..models import Deliverable, KbItem, KbVersion, Project, ProjectConfig
@@ -78,7 +79,7 @@ def ref_marks(db: Session, refs: set[str], today: date | None = None) -> dict[st
     """引用的知识条目里把握不大的：{编号: 原因}。可信与时效规则同 B70 对账；不在三层类型里的条目不判。"""
     if not refs:
         return {}
-    today = today or date.today()
+    today = today or clock.today()
     rules = reconcile.load_rules()
     resolved = {k: r for k, r in kb_refs.resolve(db, refs).items() if not r.retired and r.current_version_id}
     items = {i.id: i for i in db.scalars(select(KbItem).where(KbItem.id.in_({r.item_id for r in resolved.values()})))}

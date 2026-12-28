@@ -34,13 +34,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from ..core import audit
+from ..core import audit, clock
 from ..core.db import SessionLocal, utcnow
 from ..core.errors import ServiceError
 from ..core.permissions import PROJECT_MANAGER, membership
@@ -1359,8 +1359,8 @@ def _on(dt: datetime | None, day: date) -> bool:
 
 
 def bj_today() -> date:
-    """北京时间的今天（服务器可能跑在 UTC）。"""
-    return (datetime.now(UTC) + timedelta(hours=8)).date()
+    """北京时间的今天（服务器可能跑在 UTC）；issue 2371 起统一由 app.core.clock 算，此处保留旧名。"""
+    return clock.today()
 
 
 def daily_summary(db: Session, project: Project, day: date) -> dict[str, Any]:

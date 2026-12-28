@@ -30,6 +30,7 @@ from docx.shared import Pt
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..models import ClientAck, Project, ProjectMember, SelfEvalPack, User
@@ -81,7 +82,7 @@ def _reflow(db: Session, p: Project, target: str) -> dict[str, str]:
 # ---- 1. 主计划与关口预测 ----
 
 def plan(db: Session, p: Project, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or clock.today()
     rows, period = stages.plan_source(db, p)
     ev = _reflow(db, p, "plan")
     source = "D1 或合同要点卡"
@@ -149,7 +150,7 @@ def _planned(when: str, start: date | None) -> date | None:
 # ---- 3. 问题与风险 ----
 
 def issues(db: Session, p: Project, today: date | None = None, forecast: dict | None = None) -> dict:
-    today = today or date.today()
+    today = today or clock.today()
     forecast = forecast or plan(db, p, today)
     items = [{"kind": "issue", "source": "会议回流待定", "text": f"“{e['label']}”待定，待客户答复",
               "since": (e["created_at"] or "")[:10]} for e in meetings.events(db, p, "issues")]
@@ -182,7 +183,7 @@ def change_candidates(db: Session, p: Project) -> dict:
 # ---- 5. 催收 ----
 
 def chase(db: Session, p: Project, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or clock.today()
     contact = _reflow(db, p, "directory").get("daily_contact", "")
     items: list[dict] = []
 
@@ -232,7 +233,7 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
 # ---- 汇总（页头面板、A99 首页） ----
 
 def overview(db: Session, p: Project, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or clock.today()
     pl = plan(db, p, today)
     iss, co, ch = issues(db, p, today, pl), change_candidates(db, p), chase(db, p, today)
     return {"plan": pl, "issues": iss, "change_orders": co, "chase": ch,
@@ -277,7 +278,7 @@ def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
     """本人所在的未删除项目里，预计日落在本周（周一～周日）的会议节点，按日期排。"""
     from . import practice
 
-    today = today or date.today()
+    today = today or clock.today()
     mon = today - timedelta(days=today.weekday())
     sun = mon + timedelta(days=6)
     projects = db.scalars(select(Project).join(ProjectMember, ProjectMember.project_id == Project.id)

@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.kb import reconcile
 from app.main import app
@@ -145,7 +146,6 @@ def test_prefetched_snapshot_parsed_once_and_follows_writes(monkeypatch):
 
 def test_supply_skips_items_without_controls():
     """对账供给只读挂了控制项的条目：没挂控制项（control_ids 为空列表）的不整行读出再丢掉（组合视图每请求一次）。"""
-    from datetime import date
 
     from sqlalchemy import event
 
@@ -167,7 +167,7 @@ def test_supply_skips_items_without_controls():
 
         event.listen(KbItem, "load", on_load)
         try:
-            reconcile.supply_rows(db, date.today(), reconcile.load_rules())
+            reconcile.supply_rows(db, clock.today(), reconcile.load_rules())
         finally:
             event.remove(KbItem, "load", on_load)
         # 全量测试库里别的用例留下的条目也会被读到，只核本用例造的三条

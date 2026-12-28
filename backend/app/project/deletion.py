@@ -33,6 +33,7 @@ from datetime import date, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import allowed, audit
 from ..core.config import get_settings
 from ..core.db import utcnow
@@ -186,7 +187,7 @@ def request_closing(db: Session, user: User, p: Project, project_code: str, decl
     if open_request(db, p.id) is not None:
         db.commit()
         raise DeletionError(409, "这个项目已有未完成的删除申请")
-    today = today or date.today()
+    today = today or clock.today()
     d = ProjectDeletion(project_id=p.id, kind=CLOSING, status=PENDING, requested_by=user.username,
                         due_by=p.deletion_due_on or add_working_days(today, EARLY_WORKING_DAYS),
                         flowback_refs=[], counts={})
@@ -201,7 +202,7 @@ def request_closing(db: Session, user: User, p: Project, project_code: str, decl
 
 def scan_due(db: Session, today: date | None = None) -> list[ProjectDeletion]:
     """平台规则：为已到期、还没删除、没有未结束申请的项目发起到期删除。可重复执行。"""
-    today = today or date.today()
+    today = today or clock.today()
     made = []
     due = db.scalars(select(Project).where(Project.deleted_at.is_(None), Project.deletion_due_on.is_not(None),
                                            Project.deletion_due_on <= today).order_by(Project.id)).all()
@@ -233,7 +234,7 @@ def request_early(db: Session, user: User, p: Project, request_ref: str, receive
     ref = request_ref.strip()
     if not ref:
         raise DeletionError(422, "请填写客户书面要求的文号或编号（不写客户名称）")
-    if received_on > (today or date.today()):
+    if received_on > (today or clock.today()):
         raise DeletionError(422, "收到日期不能晚于今天")
     result = guard.check(ref)
     if result.blocked:
@@ -338,7 +339,7 @@ def register_signed(db: Session, user: User, deletion_id: int, signed_on: date) 
     d = get_for_lead(db, user, deletion_id, action)
     if not d.confirmed_at:
         raise DeletionError(409, "终确认后才有删除确认书，才能登记客户签收")
-    if signed_on > date.today():
+    if signed_on > clock.today():
         raise DeletionError(422, "签收日期不能晚于今天")
     if signed_on < d.confirmed_at.date():
         raise DeletionError(422, "签收日期不能早于终确认日期")

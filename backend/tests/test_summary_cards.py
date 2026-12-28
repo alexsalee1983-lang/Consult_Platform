@@ -4,11 +4,12 @@
 内容相同不重复；Agent 经 project.evidence 读摘要卡；撤下 / 撤回同意后内容清空、编号不复用；审计不记内容和文号。"""
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.agents import tools
 from app.core.db import SessionLocal
 from app.main import app
@@ -18,8 +19,8 @@ from app.project import cards, deletion
 
 from .conftest import create_user, logged_in_client
 
-TODAY = date.today().isoformat()
-CONSENT = {"doc_ref": "数据处理计划-07", "signed_on": (date.today() - timedelta(days=3)).isoformat()}
+TODAY = clock.today().isoformat()
+CONSENT = {"doc_ref": "数据处理计划-07", "signed_on": (clock.today() - timedelta(days=3)).isoformat()}
 GOOD = [
     {"item": "特权账号复核", "finding": "特权账号近 12 个月未复核，由【信息科技部负责人】口头确认。",
      "magnitude": "约 30 个", "onsite_refs": ["d-03", "I-02"], "client_reviewed_on": TODAY},

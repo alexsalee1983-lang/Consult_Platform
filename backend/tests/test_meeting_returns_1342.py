@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Meeting, Project
@@ -87,7 +88,7 @@ def test_returns_from_product_config_with_due_and_toggle(proj):
     assert all(r["due"] is None and r["state"] == "wait" for r in m["returns"])   # 会还没确认，没有截止
     m = _confirmed(code, member, pm)
     due = date.fromisoformat(m["returns"][0]["due"])
-    assert due - date.today() in (timedelta(days=4), timedelta(days=3), timedelta(days=5))   # 北京时间当天 + 4
+    assert due - clock.today() in (timedelta(days=4), timedelta(days=3), timedelta(days=5))   # 北京时间当天 + 4
     r = member.post(f"/api/projects/{code}/meetings/{m['id']}/returns/sign_in", json={"returned": True})
     assert r.status_code == 200, r.text
     row = next(x for x in r.json()["returns"] if x["key"] == "sign_in")

@@ -5,10 +5,11 @@
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.models import AuditLog
 
@@ -50,7 +51,7 @@ def test_agreement_signed_records_date_and_signer(ledger):
     o = _reg(m, code).json()
     _decide(c, code, o["id"], "formal")
     url = f"/api/projects/{code}/change-orders/{o['id']}/decide"
-    future = (date.today() + timedelta(days=3)).isoformat()
+    future = (clock.today() + timedelta(days=3)).isoformat()
     assert c.post(url, json={"decision": "agreement_signed", "signed_on": future, "signer": "sponsor"}).status_code == 422
     assert c.post(url, json={"decision": "agreement_signed", "signed_on": "2026-12-01",
                              "signer": "王某"}).status_code == 422

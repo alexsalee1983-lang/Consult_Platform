@@ -1,10 +1,11 @@
 """四期 A32：立项与合同要点卡（上传依据 → 核对要点卡 → 授权与成员）、字段状态、授权台账与关口 1 授权条件、先行启动。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.agents import call
 from app.core.config import get_settings
 from app.core.db import SessionLocal
@@ -67,7 +68,7 @@ def _all_states(card: dict, default="unstated") -> dict:
 def _sign_auths(c, code, kinds=("annex3", "annex1")):
     for k in kinds:
         r = c.post(f"/api/projects/{code}/intake/authorizations",
-                   json={"kind": k, "status": "signed", "version": "v1", "signed_on": date.today().isoformat()})
+                   json={"kind": k, "status": "signed", "version": "v1", "signed_on": clock.today().isoformat()})
         assert r.status_code == 200, r.text
     return r.json()
 
@@ -127,7 +128,7 @@ def test_data_refused_until_authorized(lead):
     assert lead.post(f"/api/projects/{code}/notes", json=note).status_code == 201
     # 附件一撤回后又拒收
     lead.post(f"/api/projects/{code}/intake/authorizations",
-              json={"kind": "annex1", "status": "withdrawn", "signed_on": date.today().isoformat()})
+              json={"kind": "annex1", "status": "withdrawn", "signed_on": clock.today().isoformat()})
     assert lead.post(f"/api/projects/{code}/notes", json=note).status_code == 422
     st = lead.get(f"/api/projects/{code}/intake").json()
     assert len([h for h in st["history"] if h["kind"] == "annex1"]) == 2       # 变更留历史
@@ -156,7 +157,7 @@ def test_strict_manual_card_and_annex2(lead):
     assert r.status_code == 200 and r.json()["basis_kind"] == "manual"
     assert r.json()["fields"]["goal"]["source"] == "项目经理填写"
     r = lead.post(f"/api/projects/{code}/intake/authorizations",
-                  json={"kind": "annex1", "signed_on": date.today().isoformat()})
+                  json={"kind": "annex1", "signed_on": clock.today().isoformat()})
     assert r.status_code == 422
     assert lead.get(f"/api/projects/{code}/intake").json()["gate1"]["missing"] == []
     st = _sign_auths(lead, code, ("annex3", "annex2"))
@@ -171,7 +172,7 @@ def test_deid_consent_syncs_flowback(lead):
     with SessionLocal() as db:
         assert db.scalar(select(Project).where(Project.code == code)).flowback_allowed is True
     lead.post(f"/api/projects/{code}/intake/authorizations",
-              json={"kind": "deid_consent", "status": "withdrawn", "signed_on": date.today().isoformat()})
+              json={"kind": "deid_consent", "status": "withdrawn", "signed_on": clock.today().isoformat()})
     with SessionLocal() as db:
         assert db.scalar(select(Project).where(Project.code == code)).flowback_allowed is False
 
@@ -184,7 +185,7 @@ def test_member_not_manager_cannot_write_and_non_member_404(lead):
         assert member.get(f"/api/projects/{code}/intake").status_code == 200
         assert member.put(f"/api/projects/{code}/intake/card", json={"fields": {}}).status_code == 403
         assert member.post(f"/api/projects/{code}/intake/authorizations",
-                           json={"kind": "annex3", "signed_on": date.today().isoformat()}).status_code == 403
+                           json={"kind": "annex3", "signed_on": clock.today().isoformat()}).status_code == 403
         assert outsider.get(f"/api/projects/{code}/intake").status_code == 404
         assert outsider.put(f"/api/projects/{code}/intake/card", json={"fields": {}}).status_code == 404
     finally:
@@ -223,13 +224,13 @@ def test_early_start_flow(lead, fake_store, agent, monkeypatch):  # noqa: F811
     st = lead.get(f"/api/projects/{code}/intake").json()
     assert st["gate1"]["missing"] == []
     # 合同未签：不能登记验收（结项），结项清单不 ready
-    r = lead.post(f"/api/projects/{code}/acceptance", json={"accepted_on": date.today().isoformat()})
+    r = lead.post(f"/api/projects/{code}/acceptance", json={"accepted_on": clock.today().isoformat()})
     assert r.status_code == 409 and "合同未签" in r.json()["detail"]
     assert lead.get(f"/api/projects/{code}/closeout").json()["contract"]
     # 满 30 天未签：overdue
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        p.early_start_on = date.today() - timedelta(days=40)
+        p.early_start_on = clock.today() - timedelta(days=40)
         db.commit()
         assert intake.early_start(db, p)["overdue"] is True
     assert code in [x["code"] for x in other.get("/api/early-starts").json()]
@@ -291,7 +292,7 @@ def test_stage_stays_in_launch_until_gate1(lead, monkeypatch):
 
         p = db.scalar(select(Project).where(Project.code == code))
         assert stages.scan(db, p) == []                                 # 五期 A79：还缺客户范围确认单签字凭证
-        client_docs.add_proof(db, db.scalar(select(User).limit(1)), p, "scope", date.today(), 1, "签字页.png", b"png-scope")
+        client_docs.add_proof(db, db.scalar(select(User).limit(1)), p, "scope", clock.today(), 1, "签字页.png", b"png-scope")
         assert stages.scan(db, p) == [code]
 
 
