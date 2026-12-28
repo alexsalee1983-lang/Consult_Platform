@@ -156,8 +156,17 @@ _DB_BASELINE: list = []   # #2352：应用启动后的库基线（tests/dbreset.
 @pytest.fixture(scope="module", autouse=True)
 def _db_per_file(_app_started):
     """#2352：每个测试文件开始前把测试库复位到启动基线，结果与分片方式、前序文件无关。"""
+    if not _DB_BASELINE:
+        return
     for snap in _DB_BASELINE:
         snap.restore()
+    # 进程内镜像库内状态的缓存一并清掉（复位后库里没有了、编号会重用）
+    from app.project import notifications
+    from app.services import agent_md, runtime_config
+
+    agent_md._seen.clear()
+    notifications._mem.clear()
+    runtime_config.reset_process_state()
 
 
 def create_user(roles=(), projects=None, username: str | None = None):
