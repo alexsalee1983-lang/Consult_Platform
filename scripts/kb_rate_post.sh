@@ -27,8 +27,8 @@ if [ ! -s "$L/kb_rate.log" ]; then
   : > "$BODY_FILE"
 else
   tail -n 8 "$L/kb_rate.log" > "$BODY_FILE"
-  # 只允许数字行和 probe_error 行
-  if grep -Evq '^[0-9T:+-]+ (in_review=[0-9]+ published=[0-9]+ manual_open=[0-9]+ handled15m=[0-9]+|probe_error out_len=[0-9]+)$' "$BODY_FILE"; then
+  # 只允许数字行和 probe_error 行（#2349 起探针报 published_24h 等终态口径；切换当天日志尾部仍可能有旧 handled15m 行）
+  if grep -Evq '^[0-9T:+-]+ (in_review=[0-9]+ published=[0-9]+ manual_open=[0-9]+ (handled15m=[0-9]+|published_24h=[0-9]+ rejected_24h=[0-9]+ resubmitted_24h=[0-9]+ candidate=[0-9]+ sample_pending=[0-9]+)|probe_error out_len=[0-9]+)$' "$BODY_FILE"; then
     echo "$(date -Iseconds) skip: unexpected content" >> "$LOG"; exit 0
   fi
   last=$(tail -n 1 "$BODY_FILE")

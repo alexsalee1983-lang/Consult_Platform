@@ -557,6 +557,9 @@ def kb_flow(args: argparse.Namespace) -> int:
         for s in flow_beat.STAGES:
             print(f"{flow_beat.LABELS[s]}：入 {fl[s]['in']}、出 {fl[s]['out']}、存量 {fl[s]['stock']}"
                   + (f"（等人工 {fl[s]['manual']}）" if "manual" in fl[s] else ""))
+        t = fl["terminal"]                                 # #2349：终态流量分项
+        print(f"published_{args.hours}h={t['published']} rejected_{args.hours}h={t['rejected']} "
+              f"resubmitted_{args.hours}h={t['resubmitted']}")
         print("近 6 小时零流出：" + ("、".join(flow_beat.LABELS[s] for s in bad) or "无"))
         for t in tips:
             print("可能原因：" + t)
