@@ -175,3 +175,39 @@ def test_flows_calibration_waits_on_humans(monkeypatch):
         db.commit()
     assert got["stock"] == before["stock"] + 1 and got["manual"] == before["manual"] + 1
     assert got["calib"] == before["calib"] + 1
+
+
+# ---- #2345：停滞告警带上可能的配置原因（只出提示，不读正文） ----
+
+HINT_AT = datetime(2097, 6, 1, tzinfo=timezone.utc)      # 另一个远期窗口：不与上面用例写的下发包重叠
+
+
+def test_hints_name_missing_config(monkeypatch, tmp_path):
+    from app.core.config import get_settings
+
+    s = get_settings()
+    monkeypatch.setattr(s, "kb_ingest_dir", "")
+    monkeypatch.setattr(s, "kb_batch_dir", str(tmp_path / "empty"))
+    (tmp_path / "empty").mkdir()
+    with SessionLocal() as db:
+        got = fb.hints(db, ["collect", "ingest", "review"], now=HINT_AT)
+    assert any("kb_acquire_sync" in h for h in got)          # 近 24 小时没出下发包
+    assert any("KB_INGEST_DIR" in h for h in got)
+    assert any("KB_DOWNLOADS_DIR" in h for h in got)          # 下载目录没有清单
+    (tmp_path / "empty" / "m.csv").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(s, "kb_ingest_dir", str(tmp_path))
+    with SessionLocal() as db:
+        db.add(KbDispatchPack(code=f"T{secrets.token_hex(5)}", batch="2099-W09", urls=["https://a.example/1"],
+                              created_at=HINT_AT - timedelta(hours=2)))
+        db.commit()
+        assert fb.hints(db, ["collect", "ingest"], now=HINT_AT) == []
+        assert fb.hints(db, [], now=HINT_AT) == []
+
+
+def test_watch_logs_and_records_hints(monkeypatch, caplog, no_card):
+    monkeypatch.setattr(fb, "flows", lambda db, hours, now=None: {s: {"in": 0, "out": 0, "stock": 0} for s in fb.STAGES})
+    monkeypatch.setattr(fb, "hints", lambda db, bad, now=None: ["示例提示"])
+    with SessionLocal() as db:
+        got = fb.watch(db, now=FUTURE)
+    assert got["hints"] == ["示例提示"]
+    assert any("示例提示" in r.getMessage() for r in caplog.records)

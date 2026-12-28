@@ -553,7 +553,8 @@ SKIP_REASONS = {"no_manifest": "清单里找不到这份原件（按名称、原
                 "complete": "没有切出条款", "continuous": "条号不连续（疑似漏切）", "status": "清单写的不是“现行”",
                 "unregistered": "回传批次里网址没有对上正式来源", "batch": "回传批次清单读不出",
                 "error": "解析或核对出错（错误类型见 worker 日志）", "queued": "已在补全队列里（排过还没跑完）",
-                "stalled": "近 7 天补全空转过（原件不存在或条目对不上在审版本），先查路径映射"}
+                "stalled": "近 7 天补全空转过（原件不存在或条目对不上在审版本），先查路径映射",
+                "no_root": "下载目录下读不到任何下载清单（KB_DOWNLOADS_DIR 没挂上或资料仓没拉到部署机），整轮未回扫"}
 
 
 @dataclasses.dataclass
@@ -850,7 +851,15 @@ def src_backlog_db(db: Session, root: Path, retry_code: bool = False, after: str
                         .where(KbVersion.status == "in_review", KbItem.doc_type == "SRC").order_by(KbVersion.id)):
         if v.id not in filled_ids:
             groups[v.ref_document].append(v)
-    by_title, by_url = _manifests(root)
+    by_title, by_url = _manifests(root) if root.is_dir() else ({}, {})
+    if not by_title and groups:
+        # #2345：整个下载目录读不到一份清单是部署配置问题（KB_DOWNLOADS_DIR 没挂上、资料仓没拉到部署机），
+        # 不逐条记“清单里找不到”——否则全部在审 SRC 进重采、等不到下发包；整轮只记 no_root，由 _queue 记出错审计
+        out.skip("no_root")
+        out.left["no_root"] = sum(len(vs) for vs in groups.values())
+        log.error("SRC 积压回扫：下载目录下读不到任何下载清单，%d 条在审未回扫（查 KB_DOWNLOADS_DIR 挂载）",
+                  out.left["no_root"])
+        return out
     urls = {t: {m.group(0) for v in vs if (m := _URL.search(v.source_detail or ""))} for t, vs in groups.items()}
     owners: dict[str, int] = defaultdict(int)
     for us in urls.values():
@@ -1041,6 +1050,9 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
         for d, f, failed, _ in r.queue:
             enqueue(db, operator, d, f, failed, retry_code=retry_code)
         write_skips(db, r.marks)
+        if r.reasons.get("no_root"):                  # #2345：配置问题整轮未回扫，进出错计数（recent_errors）
+            audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["no_root"],
+                         reason="no_root", scope=scope)
         if r.reasons.get("error"):
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
             audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["error"], scope=scope)
