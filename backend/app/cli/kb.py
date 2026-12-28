@@ -503,7 +503,8 @@ def kb_flow(args: argparse.Namespace) -> int:
         print(json.dumps({"hours": args.hours, "flows": fl, "stalled_6h": bad}, ensure_ascii=False))
     else:
         for s in flow_beat.STAGES:
-            print(f"{flow_beat.LABELS[s]}：入 {fl[s]['in']}、出 {fl[s]['out']}、存量 {fl[s]['stock']}")
+            print(f"{flow_beat.LABELS[s]}：入 {fl[s]['in']}、出 {fl[s]['out']}、存量 {fl[s]['stock']}"
+                  + (f"（等人工 {fl[s]['manual']}）" if "manual" in fl[s] else ""))
         print("近 6 小时零流出：" + ("、".join(flow_beat.LABELS[s] for s in bad) or "无"))
     return 1 if bad else 0
 

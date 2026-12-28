@@ -60,6 +60,32 @@ def test_stalled_is_any_stage_with_zero_outflow():
     assert fb.stalled(_flows(sample=0, publish=0)) == ["sample", "publish"]
 
 
+def test_sample_waiting_only_on_humans_is_not_stalled():
+    """#2308（负责人 12-28）：抽检存量全是等知识专家人工抽检的（manual），单列“等人工”，不报停滞。"""
+    fl = _flows(sample=0)
+    fl["sample"].update(stock=5, manual=5)
+    assert fb.stalled(fl) == []
+    fl["sample"].update(stock=5, manual=3)                    # 还有 Agent 能抽的，零流出照报
+    assert fb.stalled(fl) == ["sample"]
+
+
+def test_flows_sample_counts_manual(monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_src", True)
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_accuracy_min", 0.0)     # 别的用例留下的校准记录不影响
+    with SessionLocal() as db:
+        before = fb.flows(db, 6, now=FUTURE)["sample"]
+        a = _version(db, status="candidate", sample_state="pending", auto_review="platform")
+        b = _version(db, status="candidate", sample_state="pending", auto_review="agent")
+        b.item.doc_type = "MTD"
+        db.commit()
+        got = fb.flows(db, 6, now=FUTURE)["sample"]
+        db.delete(a)
+        db.delete(b)
+        db.commit()
+    assert got["stock"] == before["stock"] + 2 and got["manual"] == before["manual"] + 1
+
+
 @pytest.fixture
 def no_card():
     with SessionLocal() as db:

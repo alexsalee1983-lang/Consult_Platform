@@ -91,11 +91,15 @@ def test_scan_requeues_pending_candidates_then_promotes(tmp_path):
 
 
 def test_every_candidate_has_a_route(tmp_path):
-    """每条候选只算一个去向：空 sample_state 满期晋级、平台核验待判排 Agent 抽检、Agent 起草待判进知识专家抽检卡。"""
+    """每条候选只算一个去向：空 sample_state 满期晋级、平台核验待判排 Agent 抽检、
+    依据层 Agent 审核待判也排不同家族 Agent 抽检（#2308）、方法层等 Agent 起草待判进知识专家抽检卡。"""
     with SessionLocal() as db:
         vs = _candidates(tmp_path, db)
         vs[0].sample_state = ""                     # 没被抽中
-        vs[1].auto_review = autopublish.AGENT       # 模型起草的：人工抽检
+        vs[1].auto_review = autopublish.AGENT       # 依据层 Agent 审核的：#2308 起不同家族 Agent 抽检
+        db.commit()
+        assert candidate.route_all(db, now=utcnow())[vs[1].id] == "agent_sample"
+        vs[1].item.doc_type = "MTD"                 # 方法层 Agent 起草的：仍人工抽检
         db.commit()
         got = candidate.routes(db, now=utcnow())
         assert got["none"] == 0 and sum(got["by_route"].values()) == got["total"] == len(candidate.candidates(db))
