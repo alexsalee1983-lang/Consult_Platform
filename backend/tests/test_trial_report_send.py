@@ -66,3 +66,22 @@ def test_second_instance_exits_on_lock(tmp_path: Path) -> None:
         assert "another sender" in (tmp_path / "q" / "trial_report_send.log").read_text(encoding="utf-8")
     finally:
         holder.kill()
+
+
+MULTI = "第一行\n第二行\t带TAB\n字面"
+
+
+def test_multiline_and_tab_message_keeps_queue_lines_intact(tmp_path: Path) -> None:
+    probe = tmp_path / "probe.txt"
+    probe.write_text("<html>认证页</html>", encoding="utf-8")
+    env = _env(tmp_path, probe)
+    sent = tmp_path / "sent.txt"
+    assert _run(env, "#100", MULTI).returncode == 0
+    assert _run(env, "#200", "单行").returncode == 0
+    queue = (tmp_path / "q" / "queue.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(queue) == 2 and all(len(row.split("\t")) == 3 for row in queue)
+    probe.write_text('{"current_user_url": "x"}', encoding="utf-8")
+    assert _run(env, "#300", "恢复").returncode == 0
+    text = sent.read_text(encoding="utf-8")
+    assert "队列 3 条" in text
+    assert "- #100：" in text and MULTI in text
