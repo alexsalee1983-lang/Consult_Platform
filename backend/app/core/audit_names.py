@@ -109,6 +109,7 @@ NAMES: dict[str, str] = {
     "kb.month_plan": "生成知识月计划", "kb.month_plan.priority": "调整月计划优先级",
     "kb.month_plan.assign": "月计划派补齐卡",
     "kb.autopublish_pause": "自动发布暂停（出例外卡）", "kb.autopublish_resume": "自动发布达标恢复",
+    "kb.autopublish_batch_withdraw": "抽检不通过集中，按批次撤回",
     "kb.ingest_batch": "入库批次处理", "kb.ingest_run": "知识入库流水线", "kb.ingest_withdraw": "入库批次回滚",
     "kb.ingest_retry": "入库出错批次重新提交",
     "kb.ingest_exception": "入库例外处理",
