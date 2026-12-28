@@ -257,10 +257,15 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
     合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。
     五期 A94 批量草稿初审：TPL / POL 一并排 Agent 初审（公开 BMK、PIT 按第二级自动发布，#1240、#1848）（只出意见），依据原文 SRC 按程序规则初审；
     --dry-run 另按初审去向和合规例外分类计数。"""
-    from ..kb import agent_review, compliance_auto, prereview
+    from ..kb import agent_review, compliance_auto, disposition, prereview
     from ..models import Job, KbVersion
 
     auto = get_settings().kb_agent_auto_publish
+    if getattr(args, "retry_temp", False):        # #2319：mock 期没判成的知识审核 Agent 记录重审
+        with SessionLocal() as db:
+            n = disposition.retry_temp(db, "cli", apply=not args.dry_run)
+        print(f"模型不可用类没判成、待重审 {n} 条（只统计，未写库）" if args.dry_run else f"已重排知识审核 Agent {n} 条")
+        return 0
     with SessionLocal() as db:
         queued = {json.loads(j.payload).get("version_id") for j in db.scalars(
             select(Job).where(Job.kind == "kb.agent_review", Job.status.in_(("queued", "running"))))}
@@ -348,6 +353,13 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     from ..kb import agent_sample
 
     with SessionLocal() as db:
+        drop = list(getattr(args, "drop", None) or [])
+        if drop:                                   # #2320：误落的临时记录
+            k = agent_sample.drop_temp(db, "cli", drop, apply=not args.dry_run)
+            print(f"误落临时记录 {k} 条" + ("（只统计，未写库）" if args.dry_run else "，已删除"))
+        if getattr(args, "retry_temp", False):     # #2319：mock 期没下结论的重判次数归零
+            k = agent_sample.retry_temp(db, "cli", apply=not args.dry_run)
+            print(f"模型不可用类没下结论 {k} 条" + ("（只统计，未写库）" if args.dry_run else "，重判次数已归零"))
         n = len(agent_sample.due(db))
         on, why = agent_sample.enabled(db)
         acc = agent_sample.accuracy(db)

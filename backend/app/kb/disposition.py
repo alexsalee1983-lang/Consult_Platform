@@ -58,7 +58,7 @@ from ..core import audit
 from ..core.db import aware, utcnow
 from ..models import AuditLog, Job, KbDispatchPack, KbItem, KbReview, KbVersion
 from ..services import guard, jobs
-from . import acquisition, agent_review, autopublish, gap_pool, source_fill, sources
+from . import acquisition, agent_review, autopublish, conflict_rules, gap_pool, source_fill, sources
 
 AUTO, AGENT, REFETCH, REJECT, MANUAL = "auto_publish", "agent_fill", "refetch", "reject", "manual"
 KINDS = (AUTO, AGENT, REFETCH, REJECT, MANUAL)
@@ -498,6 +498,33 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
                   "、".join(LABELS[k] for k in stalled), kicked)
     out["stalled"], out["kicked"] = stalled, kicked
     return out
+
+
+def retry_temp(db: Session, actor: str, apply: bool = False) -> int:
+    """#2319：知识审核 Agent 上次没判成只因模型不可用类（source_fill.TEMP_NOTES，如 mock 期“返回格式无法解析”）的在审版本，
+    排一次重审（kb.agent_review retry，覆盖原记录），去向状态里的重排次数归零；已在队列、执行中的不重复排（幂等）。
+    Agent 已判的（通过、存疑）和机密级拦截的不动。apply=False 只计数；审计只记条数。"""
+    busy = _pending_agent_reviews(db)
+    due: list[int] = []
+    for v in db.scalars(select(KbVersion).options(selectinload(KbVersion.reviews))
+                        .where(KbVersion.status == "in_review")):
+        f = conflict_rules.latest_agent_findings(v)
+        note = str(f.get("note") or "")
+        if (v.id not in busy and agent_review.retry_due(f) == "failed"
+                and any(n in note for n in source_fill.TEMP_NOTES)):
+            due.append(v.id)
+    if apply and due:
+        now = utcnow()
+        for vid in due:
+            jobs.enqueue(db, "kb.agent_review", {"version_id": vid, "retry": True}, created_by=actor, max_attempts=3)
+            r = _state_row(db, vid)
+            if r is not None:
+                old = dict((r.findings or {}).get("disposition") or {})
+                old.pop("deadline_retry", None)
+                r.findings = {**(r.findings or {}), "disposition": {**old, "agent_retry": 0, "retry_at": now.isoformat()}}
+        db.commit()
+        audit.record(db, actor=actor, action="kb.agent_review_retry_temp", result="allowed", queued=len(due))
+    return len(due)
 
 
 def _kick(db: Session, stalled: list[str], got: dict[int, Disposition], vs: dict[int, KbVersion], busy: set[int],
