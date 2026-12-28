@@ -18,6 +18,12 @@ python -m app.cli kb-source-publish <清单.csv> --dir <资料目录> --as <知�
 - 暂停（停止规则，三期 B20）：最近 20 次抽检攒满 20 个样本后，不通过比例超过 KB_SAMPLE_FAIL_MAX（默认 10%）即暂停；
   不满 20 个时只在“凑满 20 个也必超上限”（不通过数已超过 上限 × 20）时提前暂停，免得一两次抽检就把自动发布停掉。
   KB_SRC_AUTO_PUBLISH=false 也暂停。暂停时整批转人工审核；知识专家可以对任何自动发布的版本补抽检，问题率降下来后自动恢复。
+- 按批次撤回（#2347，12-29 诊断拍板 1 = B）：停止规则触发时先看不通过是否集中在少数投料批次（batch_key）：
+  窗口里不通过 ≥2 条、本批不通过率超过上限的批次，按不通过数取前 KB_SAMPLE_WITHDRAW_BATCHES 个（默认 2），
+  去掉它们后窗口其余样本不通过率不超过上限即“集中”——撤回这几批（已发布、候选观察期的版本退回人工审核，
+  candidate_result=rolled_back，进入库例外清单“整批撤回”），撤回批次的样本不再占窗口，不整类暂停；
+  不集中（或未分批、KB_SAMPLE_BATCH_WITHDRAW=false）照旧整类暂停，暂停卡写 concentrated=false 和批次分布，交负责人重议。
+  阈值不放宽。审计 kb.autopublish_batch_withdraw 只记类别、批次号和计数。
 - 暂停与恢复的卡（issue 1976，总成 6.5 第 8 步）：watch_pause 在每次抽检出结论和每批开跑时比对停止规则，
   按抽检暂停时给知识管理员出一张例外卡（复用入库报警卡 kb_alarms，同类只一张，再判只更新快照）：类别、近 20 条抽检样本的
   编号与结论、Agent 抽检意见摘要（计数与问题摘要，不含条款正文）；回到阈值内平台自动关卡、另出一张“已恢复”通知卡，
@@ -62,6 +68,7 @@ PAUSE_CARDS = {PLATFORM: "pause_platform", AGENT: "pause_agent"}      # issue 19
 RESUME_CARDS = {PLATFORM: "resume_platform", AGENT: "resume_agent"}
 KIND_LABELS = {PLATFORM: "平台核验", AGENT: "知识审核 Agent"}
 NOTE_MAX = 60
+ROLLED_BACK = "rolled_back"          # 与 ingest_run.ROLLED_BACK 同值（整批撤回）；ingest_run 反向依赖本模块，不在顶层导入
 
 
 @dataclass
@@ -154,6 +161,7 @@ def _window(db: Session, kind: str) -> list:
     return list(db.execute(select(KbVersion.id, KbItem.doc_id, KbVersion.sample_state)
                            .join(KbItem, KbItem.id == KbVersion.item_id)
                            .where(KbVersion.auto_review == kind, KbVersion.sample_state.in_(("passed", "failed")),
+                                  KbVersion.candidate_result != ROLLED_BACK,      # #2347：整批撤回的批次不再占窗口
                                   or_(KbVersion.status != "rejected", ~superseded))
                            .order_by(KbVersion.id.desc()).limit(RECENT_SAMPLES)).all())
 
@@ -214,15 +222,69 @@ def _card(db: Session, kind: str, s: dict) -> dict:
         if verdict == "failed" and note:
             agent["notes"].append(note[:NOTE_MAX])
     agent["notes"] = agent["notes"][:5]
+    picked, dist = _concentrated(db, kind)
     return {"label": KIND_LABELS[kind], "checked": s["checked"], "failed": s["failed"], "fail_max": s["fail_max"],
-            "samples": [{"doc_id": r.doc_id, "state": r.sample_state} for r in rows], "agent": agent}
+            "samples": [{"doc_id": r.doc_id, "state": r.sample_state} for r in rows], "agent": agent,
+            "concentrated": bool(picked), "batches": dist}
+
+
+def _concentrated(db: Session, kind: str) -> tuple[list[str], list[dict]]:
+    """#2347：窗口按批次的分布（批次号、抽检数、不通过数），和不通过集中时该撤回的批次（不集中返回空）。"""
+    s = get_settings()
+    rows = db.execute(select(KbVersion.batch_key, KbVersion.sample_state)
+                      .where(KbVersion.id.in_([r.id for r in _window(db, kind)]))).all()
+    groups: dict[str, list[int]] = {}
+    for key, state in rows:
+        g = groups.setdefault(key or "", [0, 0])
+        g[0] += 1
+        g[1] += state == "failed"
+    dist = [{"batch": k or "未分批", "checked": n, "failed": f} for k, (n, f) in groups.items() if f]
+    if not s.kb_sample_batch_withdraw:
+        return [], dist
+    limit = s.kb_sample_fail_max
+    bad = sorted((k for k, (n, f) in groups.items() if k and f >= 2 and f / n > limit),
+                 key=lambda k: -groups[k][1])[:max(0, s.kb_sample_withdraw_batches)]
+    rest_n = sum(n for k, (n, _) in groups.items() if k not in bad)
+    rest_f = sum(f for k, (_, f) in groups.items() if k not in bad)
+    if not bad or (rest_n and rest_f / rest_n > limit):
+        return [], dist
+    return bad, dist
+
+
+def withdraw_batches(db: Session, kind: str, actor: str = PLATFORM) -> list[str]:
+    """#2347：停止规则触发且不通过集中时，撤回集中的批次（本类自动发布、已发布或候选观察期的版本退回人工审核）。
+    返回撤回的批次号；没触发或不集中返回空表。"""
+    if not sample_stats(db, kind)["suspended"]:
+        return []
+    bad, dist = _concentrated(db, kind)
+    from . import ingest_run
+
+    for b in bad:
+        stat = next(d for d in dist if d["batch"] == b)
+        n = 0
+        for v in list(db.scalars(select(KbVersion).where(KbVersion.batch_key == b, KbVersion.auto_review == kind)
+                                 .order_by(KbVersion.id.desc()))):
+            if v.status == candidate.STATUS:
+                candidate.return_to_review(db, v, actor, "batch_withdraw")
+                db.refresh(v, ["status"])
+                if v.status == "in_review":
+                    v.candidate_result = ROLLED_BACK
+                    db.commit()
+                    n += 1
+            elif ingest_run.withdraw(db, v, actor, ROLLED_BACK):
+                n += 1
+        audit.record(db, actor=actor, action="kb.autopublish_batch_withdraw", result="allowed", kind=kind, batch=b,
+                     checked=stat["checked"], failed=stat["failed"], withdrawn=n)
+    return bad
 
 
 def watch_pause(db: Session, kind: str, actor: str = PLATFORM) -> str:
     """issue 1976：按停止规则开关暂停卡。新暂停出一张例外卡（已有就只更新快照），回到阈值内自动关卡并出“已恢复”通知卡。
-    返回 paused / resumed / 空串（状态没变）。审计只记类别与计数。"""
+    #2347：触发时先按批次撤回集中的批次，撤回后回到阈值内返回 withdrawn（有暂停卡照常关卡、出“已恢复”）。
+    返回 paused / resumed / withdrawn / 空串（状态没变）。审计只记类别与计数。"""
     if kind not in PAUSE_CARDS:
         return ""
+    withdrawn = withdraw_batches(db, kind, actor)
     s = sample_stats(db, kind)
     now = utcnow()
     card = db.scalar(select(KbAlarm).where(KbAlarm.status == "open", KbAlarm.kind == PAUSE_CARDS[kind]).limit(1))
@@ -241,7 +303,7 @@ def watch_pause(db: Session, kind: str, actor: str = PLATFORM) -> str:
                      checked=s["checked"], failed=s["failed"])
         return "paused"
     if card is None:
-        return ""
+        return "withdrawn" if withdrawn else ""
     card.status, card.resolved_by, card.resolved_at, card.updated_at = "resolved", PLATFORM, now, now
     db.add(KbAlarm(kind=RESUME_CARDS[kind], status="open", count=1, batches=[], created_at=now, updated_at=now,
                    counts={"label": KIND_LABELS[kind], "checked": s["checked"], "failed": s["failed"],
