@@ -3,6 +3,7 @@
 // 只用 GET /api/projects/{code} 与 .../panorama 已有字段，纯函数，便于 node --test。
 import { delivSeg } from "./navTree.js";
 import { DELIV_STATUS } from "../api.js";
+import { liveDelivs } from "../delivery.js";
 
 const pendingCust = (c) => c.status === "proposed" || c.status === "pending_pm";
 const pendingOrder = (o) => o.status === "draft" || o.status === "agreement";   // A73 变更单：待项目经理确认 / 待补充协议
@@ -89,7 +90,7 @@ export function deskCounts(v) {
 
 // 输出：起草中、待签署算待确认；签署即冻结（再改先出影响卡）
 export function outputCounts(p) {
-  const ds = (p?.deliverables || []).filter((d) => !d.dropped);
+  const ds = liveDelivs(p);
   return { pend: ds.filter((d) => d.status === "drafting" || d.status === "review").length, ok: 0, upd: 0,
     fz: ds.filter((d) => d.status === "signed").length };
 }

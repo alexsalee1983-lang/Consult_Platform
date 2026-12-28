@@ -7,7 +7,7 @@ import { can } from "../allowed.js";
 import { api } from "../api.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { delivName } from "../delivNames.js";
-import { docKind, docRow, outFiles } from "../delivery.js";
+import { docKind, docRow, liveDelivs, outFiles } from "../delivery.js";
 import { LoadFail, Loading, useFails } from "./common.jsx";
 import RelLink from "./RelLink.jsx";
 
@@ -44,7 +44,7 @@ export function DocsTable({ p, out, msg, onExportStage, onChanged }) {
   const [err, setErr] = useState("");
   const [files, setFiles] = useState(null);
   const { bad, load } = useFails();
-  const live = p.deliverables.filter((d) => !d.dropped);
+  const live = liveDelivs(p);
   const codes = live.map((d) => d.code).join(",");
   const loadAcks = useCallback(() => {
     for (const c of codes ? codes.split(",") : []) api.clientAcks(p.code, c).then((a) => setAcks((o) => ({ ...o, [c]: a })), () => {});

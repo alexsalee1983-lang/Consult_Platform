@@ -1,0 +1,54 @@
+{
+  "_说明": "issue 2365（总成 2.12 第 3 条，负责人 12-16 同意）：一个事实一个源，其他页面只读不写，要改跳源页（带回跳）。每行：事实、唯一来源页（route 为项目内段或站内路径，files 为来源组件，writes 为只许来源页调用的修改接口）、只读引用页（file + 可选 region：按 aria-label 取那一块；strict=true 时那一块不许出现任何编辑控件）。singleSource2365.test.jsx 按此表断言。",
+  "rows": [
+    {
+      "fact": "编号",
+      "source": { "page": "回收台账、取证计划、日程、变更登记册、交付件表", "route": "", "files": ["components/ChangeRegister.jsx", "components/DocsBoard.jsx", "components/CollectSummary.jsx"], "writes": [] },
+      "refs": [
+        { "page": "我的任务", "file": "pages/MyTasks.jsx" },
+        { "page": "驾驶舱", "file": "pages/Overview.jsx" },
+        { "page": "异常处理", "file": "pages/Delivery.jsx" },
+        { "page": "待你处理", "file": "components/PageTodo.jsx" }
+      ]
+    },
+    {
+      "fact": "待办数",
+      "source": { "page": "我的任务（任务表）", "route": "/my-tasks", "files": ["pages/MyTasks.jsx"], "writes": [] },
+      "refs": [
+        { "page": "左栏驾驶舱角标、节点角标", "file": "components/ProjectRail.jsx", "count": ["projectTally", "mineBySeg"] },
+        { "page": "驾驶舱 本项目待办", "file": "pages/Overview.jsx", "region": "本项目待办", "tag": "Link", "strict": true, "count": ["projectTally"] },
+        { "page": "各页 待你处理（N）", "file": "components/PageTodo.jsx", "count": ["byProject"] }
+      ]
+    },
+    {
+      "fact": "会议时间",
+      "source": { "page": "交付管理 › 计划 › 客户会议表；驾驶舱 调整计划", "route": "/plan", "files": ["components/ClientMeetings.jsx", "components/PlanAdjust.jsx"], "writes": ["addClientMeeting", "changeClientMeeting", "planAdjust", "planAdjustConfirm"] },
+      "refs": [
+        { "page": "驾驶舱 进度（会议轴）", "file": "pages/Overview.jsx", "region": "进度", "strict": true, "link": true },
+        { "page": "左栏节点会议日期", "file": "components/ProjectRail.jsx" },
+        { "page": "会议页", "file": "components/MeetingTabs.jsx" },
+        { "page": "会议页 会前会中会后", "file": "components/MeetingStages.jsx" },
+        { "page": "启动材料", "file": "components/KickoffPack.jsx" },
+        { "page": "项目全景", "file": "pages/ProjectFactsPage.jsx" },
+        { "page": "任务卡", "file": "pages/MyTasks.jsx" }
+      ]
+    },
+    {
+      "fact": "成员事件",
+      "source": { "page": "交付设置 › 团队与转交", "route": "/settings?tab=team", "files": ["components/Members.jsx", "components/Handover.jsx"], "writes": ["putMember", "removeMember", "draftHandover", "confirmHandover"] },
+      "refs": [
+        { "page": "驾驶舱 团队摘要", "file": "pages/Overview.jsx", "region": "团队", "strict": true, "link": true },
+        { "page": "项目全景 团队摘要", "file": "pages/ProjectFactsPage.jsx", "region": "团队摘要", "strict": true, "link": true },
+        { "page": "动态时间线", "file": "components/Timeline.jsx" }
+      ]
+    },
+    {
+      "fact": "交付件清单",
+      "source": { "page": "交付管理 › 交付件表", "route": "/docs", "files": ["components/DocsBoard.jsx", "pages/Delivery.jsx"], "writes": ["withdrawCustomization", "openResearchWeekly"] },
+      "refs": [
+        { "page": "驾驶舱 交付件状态", "file": "pages/Overview.jsx", "region": "交付件状态", "strict": true, "link": true, "count": ["liveDelivs"] },
+        { "page": "结项材料、结项会、验收单、收尾归档包", "file": "components/Closeout.jsx" }
+      ]
+    }
+  ]
+}
