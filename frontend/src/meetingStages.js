@@ -2,7 +2,7 @@
 // 依据：总成 v3.2 5.6、工序 v2 4.4 与八节 MeetingRecorder / ReflowPreview、v7 p59-*-mtg 与 p59-monthly。
 // 去向由程序规则给出（Agent 只给建议，A222 接口返回的 dest 优先），每条都可改，一次提交。
 
-import { bjDay } from "./localDate.js";
+import { bjDay, serverNow } from "./localDate.js";
 
 export const TAGS = ["客户意见", "决定", "行动项", "风险", "敏感措辞"];
 export const DEST = ["项目全景", "回收台账", "我的任务", "变更登记册", "项目口径", "离线确认表", "只记入纪要"];
@@ -30,10 +30,10 @@ export function countDest(rows = []) {
 }
 
 // 今天按北京日期（localDate.js），会期是纯日期原样
-const day = (d) => (d instanceof Date ? bjDay(d) : String(d || "").slice(0, 10));
+const day = (d) => (d instanceof Date || typeof d === "number" ? bjDay(d) : String(d || "").slice(0, 10));
 // 按会议时间自动切段：没开会、会期未到 → 会前；会期当天且未确认 → 会上；已确认或会期已过 → 会后。
 // 月度例会（轻量）只有会前议题与会后回流。
-export function phaseOf({ m, date, now = new Date(), light = false }) {
+export function phaseOf({ m, date, now = serverNow(), light = false }) {
   const today = day(now);
   const when = day(date);
   let p;

@@ -1,6 +1,8 @@
 // 六期 issue 2007（60-v10 projects / portfolio）：项目列表“本周客户会”、项目总览关口甘特与 KPI 的纯函数。
 // 日期一律 YYYY-MM-DD 字符串（与接口一致），按本地日历算，不带时区换算。
 
+import { bjToday, bjWall } from "../localDate.js";
+
 const pad = (n) => String(n).padStart(2, "0");
 export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -8,7 +10,7 @@ export const WEEKDAY = ["周日", "周一", "周二", "周三", "周四", "周�
 export const weekday = (s) => WEEKDAY[parse(s).getDay()];
 
 // 本周：周一到周日
-export function weekOf(today = new Date()) {
+export function weekOf(today = bjWall()) {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
@@ -16,7 +18,7 @@ export function weekOf(today = new Date()) {
 }
 
 // 项目列表“本周客户会”：每个项目的下一场客户会（GET /api/projects/health 的 next_meeting）落在本周的，按日期排
-export function weekMeetings(projects, health, today = new Date()) {
+export function weekMeetings(projects, health, today = bjWall()) {
   const [lo, hi] = weekOf(today);
   return projects.map((p) => ({ p, m: health[p.code]?.next_meeting }))
     .filter(({ m }) => m?.date && m.date >= lo && m.date <= hi)
@@ -37,7 +39,7 @@ export function delayedGate(r) {
 }
 
 // 甘特横轴：全部有排期项目的最早开始到最晚结束（含预测日），再把今天包进去
-export function ganttSpan(rows, today = iso(new Date())) {
+export function ganttSpan(rows, today = bjToday()) {
   const ds = [today];
   for (const r of rows) {
     if (!r.plan?.start || !r.plan?.end) continue;

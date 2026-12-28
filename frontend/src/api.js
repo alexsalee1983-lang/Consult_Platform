@@ -2,6 +2,7 @@
 // 令牌只放在内存里，刷新页面后由 /api/auth/me 重新取回。
 import { CONFLICT_EVENT, conflictOf } from "./undo.js";
 import { proxyHeader } from "./proxy.js";
+import { noteServerDate } from "./localDate.js";
 
 let csrfToken = "";
 let csrfUser = "";   // #2000：令牌属于哪个账号；刷新令牌时换了人就不重放
@@ -219,6 +220,7 @@ async function send(path, options = {}) {
     if (timer) clearTimeout(timer);
     outer?.removeEventListener("abort", relay);
   }
+  noteServerDate(res.headers?.get?.("Date"));   // issue 2311：全局时点按服务器北京时间
   netState(res.status < 502 || res.status > 504);   // 网关 502～504：后端重启中，同样算连接中断
   if (res.status === 304 && prev) return prev.data;   // A250：ETag 未变，用上次那份
   const data = res.status === 204 ? null : await res.json().catch(() => null);

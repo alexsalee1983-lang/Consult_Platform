@@ -4,7 +4,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { delayedGate, ganttSpan, iso, monthTicks, weekMeetings, weekOf } from "./portfolioView.js";
+import { bjToday } from "../localDate.js";
+import { delayedGate, ganttSpan, monthTicks, weekMeetings, weekOf } from "./portfolioView.js";
 
 const AX = ["进度", "范围", "证据", "客户", "投入"];
 const radar = (lights) => AX.map((axis, i) => ({ axis, light: lights[i], score: { ok: 90, y: 60, r: 35, g: 50 }[lights[i]] }));
@@ -13,7 +14,7 @@ const row = (code, is_member, extra) => ({
   managers: ["pm1"], member_count: 3, deliverables: {}, retention_state: "active", deletion_status: "", deleted: false, is_member,
   ...extra,
 });
-const TODAY = iso(new Date());
+const TODAY = bjToday();   // issue 2311：“今天”按服务器北京时间
 const ROWS = [
   row("BANK-A", true, { radar: radar(["ok", "y", "y", "r", "ok"]), next_gate: "中期 01-14", depth: "standard",
     plan: { start: "2026-11-16", end: "2027-03-12", gates: [

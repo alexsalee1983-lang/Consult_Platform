@@ -17,6 +17,7 @@ import { mineBySeg, nodeState } from "../cockpit/nodeState.js";
 import { NodeLamp } from "./NodeHeader.jsx";
 import { RAIL_ICONS } from "../nav.js";
 import Icon from "./Icon.jsx";
+import TimePoint from "./TimePoint.jsx";
 
 const cls = ({ isActive }) => (isActive ? "on" : undefined);
 const LNAME = Object.fromEntries(LIGHTS);
@@ -63,6 +64,7 @@ export default function ProjectRail({ code }) {
       {/* 六期 A139：项目栏顶部固定“← 我的项目”，一点回列表 */}
       <Link className="rail-back" to="/projects" style={{ "--i": i++ }}><span className="lbl">← 我的项目</span></Link>
       {p && <div className="pjt sub" style={{ "--i": i++ }} title={p.service || undefined}>{railTier(p)}</div>}{/* 咨询档 · 数据档（54-v4） */}
+      <div className="pjt" style={{ "--i": i++ }}><TimePoint /></div>{/* issue 2311：全局时点（服务器北京时间） */}
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
         <Icon name={RAIL_ICONS.cockpit} /><span className="lbl">驾驶舱</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>
