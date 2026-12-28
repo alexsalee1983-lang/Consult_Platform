@@ -842,6 +842,8 @@ MATRIX = [
     (("POST", "/api/kb/archive/L4-NOPE-0000/restore", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/sources/packs", None),            (403, 403, 403, 403, 403)),   # 6.10 知识运营 › 下发包行，只限知识侧
     (("GET", "/api/kb/sources/packs/PK-9999", None),    (403, 403, 403, 403, 403)),   # AC-kact-15 下发包详情，只读、只限知识侧
+    (("GET", "/api/kb/items/L4-NOPE-0000", None),       (404, 404, 403, 403, 403)),   # 6.10 知识全景条目行 → 条目详情：业务角色可读（查无此条 404），系统管理员、审计员不读知识
+    (("GET", "/api/projects/BANK-A/deliverables/D1/errata", None), (200, 404, 403, 403, 403)),   # 6.10 工作台“看勘误”：项目成员可看，非成员 404
     (("POST", "/api/kb/items/L4-NOPE-0000/reconfirm", None), (404, 404, 403, 403, 403)),   # 到期复核“仍有效”，只限知识专家（业务角色查无此条 404，同 versions/sample）
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/kb/versions/agree-agent", {"version_ids": [999999]}), (403, 403, 403, 403, 403)),   # #2227 只限知识专家、知识管理员
