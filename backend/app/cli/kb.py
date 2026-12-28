@@ -353,6 +353,14 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     from ..kb import agent_sample
 
     with SessionLocal() as db:
+        if getattr(args, "calib_stats", False):    # #2331：校准比例只读统计
+            st = agent_sample.calib_stats(db)
+            share = st["calibrated"] / st["decided"] if st["decided"] else 0.0
+            print(f"校准统计（只读）：设定比例 {st['rate']:.0%}；全量 Agent 结论 {st['decided']} 条、校准 "
+                  f"{st['calibrated']} 条（{share:.1%}）；其中仍待抽检 {st['pending_decided']} 条、校准 "
+                  f"{st['pending_calibrated']} 条（非校准结论已生效离开待抽检，只看待抽检会全是校准）；"
+                  f"等知识专家复核 {st['waiting']} 条")
+            return 0
         drop = list(getattr(args, "drop", None) or [])
         if drop:                                   # #2320：误落的临时记录
             k = agent_sample.drop_temp(db, "cli", drop, apply=not args.dry_run)

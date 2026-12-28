@@ -154,3 +154,24 @@ def test_worker_hourly_beat_calls_tick_and_swallows_errors(monkeypatch):
     monkeypatch.setattr(fb, "tick", lambda db: 1 / 0)
     worker._kb_flow()                  # 出错只记日志，不打断 worker 循环
     assert calls == [1]
+
+
+def test_flows_calibration_waits_on_humans(monkeypatch):
+    """#2331：校准抽中（Agent 结论待知识专家复核）的候选单列“等人工”，不计 Agent 抽检停滞。"""
+    from app.core.config import get_settings
+    from app.kb import agent_sample
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_src", True)
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_accuracy_min", 0.0)
+    with SessionLocal() as db:
+        before = fb.flows(db, 6, now=FUTURE)["sample"]
+        a = _version(db, status="candidate", sample_state="pending", auto_review="platform")
+        a.reviews.append(KbReview(reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE, decision="approve",
+                                  comment="校准抽中", findings={"verdict": "passed", "calibration": True}))
+        db.commit()
+        got = fb.flows(db, 6, now=FUTURE)["sample"]
+        for r in list(a.reviews):
+            db.delete(r)
+        db.delete(a)
+        db.commit()
+    assert got["stock"] == before["stock"] + 1 and got["manual"] == before["manual"] + 1
+    assert got["calib"] == before["calib"] + 1

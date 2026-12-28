@@ -13,6 +13,7 @@
 - 校准：Agent 下了结论的版本按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽出来仍留给知识专家人工抽检，
   Agent 结论只记不生效；人工结论出来后比对，最近 CALIB_WINDOW 次校准的一致率低于 KB_SAMPLE_AGENT_ACCURACY_MIN
   （满 CALIB_MIN 次才判）即自动退回全人工抽检。复核记入资料仓 ops/b22/后补人工清单.md。
+  #2331：比例看全量结论（calib_stats / kb-sample-agent --calib-stats）；只看待抽检的会全是校准，属口径偏差。
 - 结论计入抽检不通过率与自动暂停（autopublish.sample_stats 只看 sample_state，不分人和 Agent）。
 - 审计 kb.sample（actor=agent:kb-reviewer）只记编号、版本、结论、模型、家族、是否校准，不记正文和理由。
 """
@@ -92,6 +93,28 @@ def accuracy(db: Session) -> dict:
     rate = agree / len(pairs) if pairs else 1.0
     return {"checked": len(pairs), "agree": agree, "rate": rate, "min": floor,
             "fallback": len(pairs) >= CALIB_MIN and rate < floor}
+
+
+def calibrate_draw() -> bool:
+    """#2331：Agent 下了结论的按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽中校准。"""
+    return secrets.SystemRandom().random() < get_settings().kb_sample_agent_calibrate_rate
+
+
+def calib_stats(db: Session) -> dict:
+    """#2331 只读：Agent 抽检结论的校准比例。全量口径（decided / calibrated）才是抽中比例；
+    只看 sample_state=pending 的（pending_*）会只剩校准的——非校准结论已生效、离开 pending。
+    waiting：校准抽中、版本仍 pending、知识专家还没人工抽检的（等人工）。"""
+    rows = db.execute(select(KbReview.version_id, KbReview.findings, KbVersion.sample_state)
+                      .join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .where(KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")))).all()
+    calib = [r for r in rows if (r.findings or {}).get("calibration")]
+    pend = [r for r in rows if r.sample_state == "pending"]
+    ids = [r.version_id for r in calib if r.sample_state == "pending"]
+    human = set(db.scalars(select(KbReview.version_id).where(KbReview.review_role == "sample",
+                                                             KbReview.version_id.in_(ids)))) if ids else set()
+    return {"rate": get_settings().kb_sample_agent_calibrate_rate, "decided": len(rows), "calibrated": len(calib),
+            "pending_decided": len(pend), "pending_calibrated": len(ids),
+            "waiting": sum(1 for i in ids if i not in human)}
 
 
 def temporary(r: KbReview) -> bool:
@@ -256,7 +279,7 @@ def check(db: Session, v: KbVersion) -> str:
         verdict, note = "unsure", "模型调用失败"
     except call.OutputInvalid:
         verdict, note = "unsure", "Agent 返回格式无法解析"
-    calib = verdict in ("passed", "failed") and secrets.SystemRandom().random() < get_settings().kb_sample_agent_calibrate_rate
+    calib = verdict in ("passed", "failed") and calibrate_draw()
     decision = {"passed": "approve", "failed": "reject"}.get(verdict, "flag")
     head = {"passed": "Agent 抽检：通过", "failed": "Agent 抽检：不通过", "unsure": "Agent 抽检：拿不准，转人工抽检"}[verdict]
     if calib:

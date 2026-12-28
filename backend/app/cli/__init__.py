@@ -471,6 +471,8 @@ def main(argv: list[str] | None = None) -> int:
                      "的记录重判次数归零后照常排队；已下结论和校准记录不动")
     ksa.add_argument("--drop", type=int, action="append", default=[], metavar="VERSION_ID",
                      help="#2320：删掉该版本上误落的 Agent 抽检临时记录（只删没下结论的，可多次）")
+    ksa.add_argument("--calib-stats", action="store_true",
+                     help="#2331：只读统计校准比例（全量与待抽检两种口径）和等知识专家复核的条数，不写库")
     ksa.set_defaults(func=kb_sample_agent)
     kbf = sub.add_parser("kb-review-backfill",
                          help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")

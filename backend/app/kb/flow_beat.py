@@ -5,7 +5,8 @@
   入库 ingest：回传的网址 → 新建知识版本（流入 = 采集流出；流出：新建版本；存量：已回传待核对的包）
   初审 review：新建版本 → 平台 / Agent 初审记录（agent、agent_fill、platform；去向状态记录不算）；存量：在审
   抽检 sample：进候选且要抽检的 → 抽检结论（sample_agent、sample）；存量：候选里抽检待判；
-    manual：存量里等知识专家人工抽检的（不适用 Agent 抽检，#2308 负责人 12-28：单列“等人工”，不报停滞）
+    manual：存量里等知识专家人工抽检的（不适用 Agent 抽检，#2308 负责人 12-28：单列“等人工”，不报停滞）；
+    calib：其中校准抽中、Agent 结论待知识专家复核的（#2331，同属等人工）
   发布 publish：进候选 → 发布（published_at）；存量：候选里还没出结果
 worker 每小时 tick()：
   watch()：任一环节近 STALL_HOURS（6）小时零流出 → 知识管理员报警卡 flow_stall（同类只一张，环节变化才更新）、
@@ -70,6 +71,16 @@ def _manual_samples(db: Session) -> int:
     return sum(1 for v in pending if not (on and agent_sample.eligible(v)))
 
 
+def _calib_samples(db: Session) -> int:
+    """#2331：候选里校准抽中、Agent 结论待知识专家复核的（已计入 manual，单列便于日报看出）。"""
+    from . import agent_sample
+
+    q = (select(KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
+         .where(KbVersion.status == "candidate", KbVersion.sample_state == "pending",
+                KbReview.review_role == agent_sample.ROLE, KbReview.decision.in_(("approve", "reject"))))
+    return sum(1 for f in db.scalars(q) if (f or {}).get("calibration"))
+
+
 def flows(db: Session, hours: int = 24, now: datetime | None = None) -> dict[str, dict[str, int]]:
     """近 hours 小时五环节的流入、流出与当前存量（条数）。"""
     now = now or utcnow()
@@ -89,7 +100,7 @@ def flows(db: Session, hours: int = 24, now: datetime | None = None) -> dict[str
                    "stock": _count(db, KbVersion.status == "in_review")},
         "sample": {"in": _count(db, *win(KbVersion.candidate_since), KbVersion.sample_state != ""),
                    "out": _reviewed(db, SAMPLE_ROLES, since, now),
-                   "stock": _count(db, cand, KbVersion.sample_state == "pending"), "manual": _manual_samples(db)},
+                   "stock": _count(db, cand, KbVersion.sample_state == "pending"), "manual": _manual_samples(db), "calib": _calib_samples(db)},
         "publish": {"in": _count(db, *win(KbVersion.candidate_since)), "out": _count(db, *win(KbVersion.published_at)),
                     "stock": _count(db, cand, KbVersion.candidate_result == "")},
     }
@@ -151,9 +162,9 @@ def daily_report(db: Session, now: datetime | None = None, actor: str = "platfor
     fl = flows(db, 24, now=now)
     out = {"day": day, "flows": fl, "stalled_6h": stalled(flows(db, STALL_HOURS, now=now))}
     audit.record(db, actor=actor, action=DAILY_ACTION, result="allowed", **out)
-    log.info("知识流水线日报 %s：%s；抽检等人工 %d", day,
+    log.info("知识流水线日报 %s：%s；抽检等人工 %d（其中校准待复核 %d）", day,
              "；".join(f"{LABELS[s]} 入 {fl[s]['in']} 出 {fl[s]['out']} 存 {fl[s]['stock']}" for s in STAGES),
-             fl["sample"].get("manual", 0))
+             fl["sample"].get("manual", 0), fl["sample"].get("calib", 0))
     return out
 
 

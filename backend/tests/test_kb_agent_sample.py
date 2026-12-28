@@ -351,3 +351,44 @@ def test_cli_retry_temp_resets_exhausted_and_keeps_verdicts(tmp_path, monkeypatc
         assert "无法解析" not in acts["kb.sample_retry_temp"].detail and "kb.sample_drop_temp" in acts
         db.execute(delete(Job).where(Job.kind == agent_sample.JOB))
         db.commit()
+
+
+def test_calibration_draw_is_ten_percent(monkeypatch):
+    """#2331：校准按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽中，不是一律校准。"""
+    from app.core.config import Settings
+
+    assert Settings.model_fields["kb_sample_agent_calibrate_rate"].default == 0.1
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_calibrate_rate", 0.1)
+    n = sum(agent_sample.calibrate_draw() for _ in range(5000))
+    assert 350 < n < 650                                     # 10% ± 3%（五千次抽样，误判概率可忽略）
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_calibrate_rate", 0.0)
+    assert not any(agent_sample.calibrate_draw() for _ in range(200))
+
+
+def test_calib_stats_full_vs_pending(tmp_path, monkeypatch, capsys):
+    """#2331：校准只读统计——全量口径看比例；只看 pending 会只剩校准的（非校准的已生效、离开 pending）。"""
+    import argparse
+
+    from app import cli
+
+    _model(OK)
+    draws = iter([True] + [False] * 5)
+    monkeypatch.setattr(agent_sample, "calibrate_draw", lambda: next(draws))
+    with SessionLocal() as db:
+        before = agent_sample.calib_stats(db)
+        vs, checker = _published(tmp_path, db)
+        p = tmp_path / "b"
+        p.mkdir()
+        vs += _published(p, db)[0]
+        got = [agent_sample.check(db, v) for v in vs]
+        assert got == ["calibration"] + ["passed"] * 5
+        after = agent_sample.calib_stats(db)
+        assert after["decided"] - before["decided"] == 6 and after["calibrated"] - before["calibrated"] == 1
+        assert after["pending_decided"] - before["pending_decided"] == 1          # 只剩校准那条在 pending
+        assert after["pending_calibrated"] - before["pending_calibrated"] == 1
+        assert after["waiting"] - before["waiting"] == 1 and after["rate"] == 0.0
+        autopublish.sample_check(db, checker, vs[0], "pass")                      # 知识专家复核后不再等人工
+        assert agent_sample.calib_stats(db)["waiting"] == before["waiting"]
+    assert cli.kb_sample_agent(argparse.Namespace(dry_run=True, retry_temp=False, drop=[], calib_stats=True)) == 0
+    out = capsys.readouterr().out
+    assert "校准统计" in out and "全量" in out and "等知识专家复核" in out
