@@ -899,11 +899,11 @@ def test_stall_alert_after_n_idle_batches(tmp_path, monkeypatch):
 
 def test_error_audit_feeds_stats(tmp_path, monkeypatch):
     with SessionLocal() as db:
-        assert source_fill.recent_errors(db) == 0
+        base = source_fill.recent_errors(db)   # 同片前序测试可能已留错误审计，按增量判
         r = source_fill.Backfill()
         r.skip("error", 2)
         source_fill._queue(db, r, "cli", None, False, scope="x")
-        assert source_fill.recent_errors(db) == 2
+        assert source_fill.recent_errors(db) == base + 2
 
 
 def test_cli_source_fill_stats_alerts(capsys):
