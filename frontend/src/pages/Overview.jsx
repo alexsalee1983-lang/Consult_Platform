@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
@@ -19,6 +19,8 @@ import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../coc
 import { delivTo, LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
 import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDates, scopeOf, topFindings } from "../cockpit/home.js";
 import { bjToday } from "../localDate.js";
+import { fromState } from "../fromBack.js";
+import { liveDelivs } from "../delivery.js";
 import PageTodo from "../components/PageTodo.jsx";
 import { SampleEntry } from "../components/SampleView.jsx";
 
@@ -63,6 +65,8 @@ function SampleHome() {
 }
 
 export default function Overview({ code, focus }) {
+  const { pathname, search } = useLocation();
+  const back = (to) => fromState(to, pathname + search);   // issue 2365（总成 2.12 ③）：驾驶舱只读引用，跳源页一律带回跳
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
   const [external, setExternal] = useState(false);   // 当前接的是外部测试模型
@@ -145,7 +149,7 @@ export default function Overview({ code, focus }) {
   const waitOf = (g) => hl?.issues?.find((x) => x.group === g)?.items || [];
   const fparts = findingParts(side.gj);
   const ftop = topFindings(side.gj);
-  const ds = (p.deliverables || []).filter((d) => !d.dropped);
+  const ds = liveDelivs(p);
   const dparts = delivParts(ds);
   const scope = scopeOf(depth);
   const persons = (side.kp?.persons || []).filter((k) => k.status !== "left");
@@ -176,7 +180,7 @@ export default function Overview({ code, focus }) {
         <RelLink to={`${base}/p0-facts?view=kb`}>知识准备度</RelLink>{/* issue 2033（60-v10 .oneline）：知识准备度在项目全景 */}
         <RelLink to={`${base}/n2-run?tab=collect`}>回收台账</RelLink>
         <span className="sep">|</span>
-        <Link className="ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
+        <Link className="ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} state={back("/my-tasks")} aria-label="本项目待办">
           本项目待办 <b className="mono">{tally ? tally.n : "…"}</b> · 逾期{" "}
           <b className={`mono${tally?.overdue ? " tx-r" : ""}`}>{tally ? tally.overdue : "…"}</b> →</Link>
       </div>
@@ -202,14 +206,14 @@ export default function Overview({ code, focus }) {
           <span className="sub">第 {plan?.week ?? p.week}{p.total_weeks ? ` / ${p.total_weeks}` : ""} 周 · 今天 {mmdd(now)}</span>
           <span className={`u-chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
           <span className="f1" />
-          <Link className="u-btn sm" to={`${base}/plan`}>调整会议（合并、跳过、加会）</Link>
+          <Link className="u-btn sm" to={`${base}/plan`} state={back(`${base}/plan`)}>调整会议（合并、跳过、加会）</Link>
         </div>
         <div className="tl6 mt8">
           {nodes.map(([id, name, kids]) => {
             const w = worst(kids.map(([s]) => lights[s]));
             const on = id === cur;
             return (
-              <Link key={id} to={`${base}/${kids[0][0]}`} data-node={id} data-light={w} aria-current={on ? "step" : undefined}
+              <Link key={id} to={`${base}/${kids[0][0]}`} state={back(`${base}/${kids[0][0]}`)} data-node={id} data-light={w} aria-current={on ? "step" : undefined}
                 className={on ? "on" : undefined}>
                 <b>{name}</b>{on && <> <span className="u-chip c-n">当前</span></>}
                 <div className="sub mono">{mmdd(dates[id]) || "未排期"}</div>
@@ -333,7 +337,7 @@ export default function Overview({ code, focus }) {
               <div className="mw0">
                 <Legend parts={dparts} />
                 <div className="sub mt6">{ds.map((d) => (
-                  <Link key={d.code} to={delivTo(p.code, d.code)} className="ck-dl"><Lamp l={delivLamp(d.status)} /> {delivName(d.code, d.title)}</Link>
+                  <Link key={d.code} to={delivTo(p.code, d.code)} state={back(delivTo(p.code, d.code))} className="ck-dl"><Lamp l={delivLamp(d.status)} /> {delivName(d.code, d.title)}</Link>
                 ))}</div>
               </div>
             </div>
