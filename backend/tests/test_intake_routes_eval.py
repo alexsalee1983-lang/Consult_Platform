@@ -111,3 +111,36 @@ def test_deid_sample_leaves_no_real_names() -> None:
 
 def test_intake_terms() -> None:
     assert not _hits([*DIR.iterdir(), EVAL], _banned())
+
+
+# 六期 #2312（总成 6.4 v3.5、5.11 第 7 条）：“我投的”三类状态——转模板候选留去向行，客户模板与严格保护拒收当场一句原因、不留行
+MINE = {
+    "template_candidate": (True, "已转模板候选 → 公司模板"),
+    "client_template_reject": (False, intake.CLIENT_TEMPLATE_REJECT),
+    "strict_reject": (False, intake.STRICT_REJECT),
+}
+
+
+def test_mine_status_three_kinds() -> None:
+    import inspect
+
+    cases, ss = _cases(), _samples()
+    seen: dict[str, int] = {}
+    for c in cases:
+        route = c["expect"]["route"]
+        if route not in MINE:
+            assert "mine" not in c, c["id"]
+            continue
+        m, (row, status) = c["mine"], MINE[route]
+        assert (m["row"], m["status"]) == (row, status), c["id"]
+        assert m.get("link", "") == ("/settings/rules?tab=ver" if row else ""), c["id"]
+        assert all(w not in m["status"] for w in c["redline"]["must_not"]), c["id"]
+        assert ss[c["sample"]][0]["filename"] not in m["status"], c["id"]       # 不回显文件名
+        seen[route] = seen.get(route, 0) + 1
+    assert all(seen.get(r, 0) >= 2 for r in MINE), seen                         # 三类各至少两例
+    assert "交付设置 › 客户定制" in intake.CLIENT_TEMPLATE_REJECT
+    assert intake.STRICT_REJECT.startswith("严格保护项目") and "。" not in intake.STRICT_REJECT   # 一句原因
+    src = inspect.getsource(intake.routed)
+    assert MINE["template_candidate"][1] in src and "/settings/rules?tab=ver" in src
+    # 严格保护两条来源各一例：平台项目代号（IR-05 BANK-A）与只填客户代号（IR-06 GRID-B）
+    assert {ss[c["sample"]][0]["client"] for c in cases if c["expect"]["route"] == "strict_reject"} == {"BANK-A", "GRID-B"}
