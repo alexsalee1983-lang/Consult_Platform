@@ -238,3 +238,28 @@ def test_csf_sample_queryable_by_category(people):
     with SessionLocal() as db:                       # 下线，免得留在共享库里影响其他测试的依据检索
         u = {k: db.merge(v) for k, v in people.items()}
         rv.retire(db, u["admin"], db.get(KbItem, item_id), "测试下线")
+
+
+@pytest.mark.parametrize("name,source,target,control,expect_target,rev_control,expect_rev", [
+    ("map-djbh-gbt39786.md", "GB/T 22239", "GB/T 39786", "8.1.4.8", "8.4", "8.4", "8.1.4.8"),
+    ("map-iso27001-pipl.md", "ISO 27001", "个人信息保护法", "A.5.34", "51", "51", "A.5.34"),
+])
+def test_b33_combo_samples_queryable(people, name, source, target, control, expect_target, rev_control, expect_rev):
+    """六期 #2334 B33：ISO↔等保之外的组合（等保↔密评、ISO↔个保法）发布后，正查、反查（含法条号）都能命中。"""
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "knowledge" / "mappings" / name
+    e = files.parse_entry(path.read_text(encoding="utf-8"))
+    with SessionLocal() as db:
+        u = {k: db.merge(v) for k, v in people.items()}
+        v = rv.new_item(db, u["author"], e.meta, e.content)
+        _approve(db, u, v)
+        doc_id, item_id = v.item.doc_id, v.item_id
+    c = people["consultant"]
+    out = _lookup(c, source, target=target, control=control, limit=50)
+    assert expect_target in {i["target_ref"] for i in out["items"] if i["doc_id"] == doc_id}
+    rev = _lookup(c, target, target=source, control=rev_control, limit=50)
+    assert expect_rev in {i["target_ref"] for i in rev["items"] if i["doc_id"] == doc_id}
+    with SessionLocal() as db:
+        u = {k: db.merge(v) for k, v in people.items()}
+        rv.retire(db, u["admin"], db.get(KbItem, item_id), "测试下线")
