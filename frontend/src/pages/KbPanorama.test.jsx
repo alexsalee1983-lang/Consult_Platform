@@ -303,3 +303,36 @@ test("issue 2005：引用与复用三数（有效引用 / 复用率 / 集中度�
   expect(row.querySelector(".u-chip").textContent).toBe("勉强");
   expect(el.textContent).not.toContain("待后端补字段");
 });
+
+test("issue 2370（总成 6.0 第 1 条）：领域页“待你处理”追加本域缺口，最多列 5 条、多了写还有 N 张、点开带 ?gap=；无缺口不出区块；顾问看不到", async () => {
+  const { api } = await import("../api.js");
+  const orig = api.kbGapBoard;
+  const pend = () => el.querySelector("section.kb-pending [data-testid='pending-dgaps']");
+  try {
+    roles = ["project_lead"];
+    api.kbGapBoard = async () => ({ rows: [
+      ...Array.from({ length: 7 }, (_, i) => ({ id: 20 + i, need: "条目", layer: "样例", what: [], cell: "SOC:MON", fix: "投料" })),
+      { id: 8, need: "条目", layer: "实践", what: [], cell: "SOC:GOV", fix: "萃取题" }] });
+    await render("/kb/panorama?domain=MON");
+    const b = pend();
+    expect(b.textContent).toContain("本域缺口 7");
+    const links = [...b.querySelectorAll("li a")];
+    expect(links).toHaveLength(5);
+    expect(links[0].getAttribute("href")).toBe("/kb/gaps?gap=20&scope=all");
+    expect(b.textContent).toContain("还有 2 张");
+    expect(b.textContent).not.toContain("G-008");   // 别的域不进来
+    act(() => root.unmount()); el.remove(); root = undefined;
+    api.kbGapBoard = async () => ({ rows: [{ id: 8, need: "条目", layer: "实践", what: [], cell: "SOC:GOV" }] });
+    await render("/kb/panorama?domain=MON");
+    expect(pend()).toBeNull();
+    act(() => root.unmount()); el.remove(); root = undefined;
+    api.kbGapBoard = orig;
+    roles = ["consultant"];
+    await render("/kb/panorama?domain=MON");
+    expect(pend()).toBeNull();
+    act(() => root.unmount()); el.remove(); root = undefined;
+    roles = ["project_lead"];
+    await render("/kb/panorama");   // 全景首页不出本域缺口
+    expect(pend()).toBeNull();
+  } finally { api.kbGapBoard = orig; }
+});
