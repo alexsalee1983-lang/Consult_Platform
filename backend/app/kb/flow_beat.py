@@ -199,10 +199,7 @@ def recent_reports(db: Session, n: int) -> list[dict[str, Any]]:
     """最近 n 份日报（按北京日期新到旧，每天取最后一份），只含 day / flows / stalled_6h 条数字段。"""
     out: dict[str, dict[str, Any]] = {}
     for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == DAILY_ACTION).order_by(AuditLog.id.desc())):
-        try:
-            d = json.loads(detail or "{}")
-        except ValueError:
-            continue
+        d = json.loads(detail or "{}")                     # detail 只经 audit.record 写入，总是 JSON
         day = str(d.get("day") or "")
         if day and day not in out:
             out[day] = {"day": day, "flows": d.get("flows") or {}, "stalled_6h": d.get("stalled_6h") or []}

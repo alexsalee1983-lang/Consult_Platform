@@ -225,3 +225,17 @@ def test_recent_reports_latest_per_day_newest_first():
         got = [r for r in fb.recent_reports(db, 50) if r["day"].startswith("2098-")]
     assert [r["day"] for r in got] == ["2098-01-03", "2098-01-02", "2098-01-01"]
     assert got[1]["flows"]["publish"]["out"] == 2                     # 同日取最后一份
+
+
+def test_recent_reports_stops_at_n_and_cli_prints(capsys):
+    """#2350：只取 n 份；kb-flow --daily 文本与 JSON 两种输出，有日报返回 0。"""
+    from app.cli import main as cli_main
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=fb.DAILY_ACTION, result="allowed",
+                     day="2099-12-30", flows=_flows(publish=7), stalled_6h=[])
+        db.commit()
+        assert len(fb.recent_reports(db, 1)) == 1
+    assert cli_main(["kb-flow", "--daily", "1"]) == 0
+    assert "出 " in capsys.readouterr().out
+    assert cli_main(["kb-flow", "--daily", "1", "--json"]) == 0
+    assert len(json.loads(capsys.readouterr().out.strip().splitlines()[-1])["reports"]) == 1
