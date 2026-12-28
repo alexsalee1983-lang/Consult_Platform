@@ -50,3 +50,18 @@ def test_gfyl_g01_synonyms() -> None:
 
 def test_gfyl_g01_missing_still_counts() -> None:
     assert _points("MOD-GFYL-G01", "防守方案：值守排班、通报上报。") < 0.8 * len(_case("MOD-GFYL-G01")["points"])
+
+
+# #1944 96a32f5 复测 G01 1/3（要点 6/9、7/9、9/9）：防守方案常见的另一套写法也算命中（虚拟样例）
+G01_ALT = [
+    "一、防守组织：成立防守工作组，组长统一调度，下设值班监测、安全分析、应急处置、追踪组。"
+    "二、值守：演练期间 7×24 值班。三、通报：发现攻击按要求向主管单位报告。"
+    "四、演练前准备：弱口令排查与漏洞修复，资产盘点、互联网出口与攻击面清理。",
+    "防守体系：总指挥部；监控岗确认告警、判断误报后隔离主机，并做攻击路径分析。"
+    "值班安排：三班倒。事件报送：分级报送。准备：安全自查整改、梳理对外系统清单。",
+]
+
+
+@pytest.mark.parametrize("text", G01_ALT)
+def test_gfyl_g01_alt_wording(text: str) -> None:
+    assert _points("MOD-GFYL-G01", text) == len(_case("MOD-GFYL-G01")["points"]), text
