@@ -631,6 +631,7 @@ def kb_fill_guard_recheck(args: argparse.Namespace) -> int:
     head = "已写入" if args.apply else "dry-run（未写库，加 --apply 才写）"
     print(f"{head}：在审 SRC 补全卡在机密级 {s['total']} 条，现行机密级检测重检未命中、放回补全 {s['released']} 条，"
           f"仍卡住 {s['kept']} 条（其中补全时原件全文已记类别 {s['recorded']} 条）")
+    print(f"  放回里命中只有电子邮箱、手机号（补全时脱敏，#2317）{s['contacts']} 条")
     for k in sorted(s["versions"], key=lambda k: -s["versions"][k]):
         print(f"  {k}：{s['versions'][k]} 条，命中 {s['hits'][k]} 次")
     if args.apply and s["released"]:

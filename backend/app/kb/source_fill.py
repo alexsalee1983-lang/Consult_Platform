@@ -256,6 +256,34 @@ def _message(d: sources.Doc, failed: list[str], text: str) -> str:
             f"核验没过：{'、'.join(sources.VERIFY_RULES[k] for k in failed)}\n\n# 原件正文\n{body}")
 
 
+CONTACT_KINDS = frozenset({"email", "mobile"})
+CONTACT_LABELS = frozenset({"电子邮箱", "手机号"})
+CONTACT_PLACEHOLDER = {"email": "〔邮箱〕", "mobile": "〔手机号〕"}
+
+
+def mask_contacts(text: str) -> tuple[str, dict[str, int]]:
+    """#2317（负责人 12-28 本人同意，红线 3 知识区公开资料例外）：只用于 SRC 依据原文补全。原件 guard 命中的类别
+    只有电子邮箱、手机号的，命中处换成占位符再发网关；有任何其他类别的原样返回（照旧整条卡在机密级）。
+    换完须重检零命中，否则原样返回。返回 (发给模型的文本, 已脱敏类别 → 次数)，不含原文。"""
+    from ..services import guard
+
+    r = guard.check(text)
+    if not r.blocked or {f.kind for f in r.findings} - CONTACT_KINDS:
+        return text, {}
+    parts: list[str] = []
+    cur = 0
+    for f in sorted(r.findings, key=lambda f: (f.start, -f.end)):
+        if f.start < cur:                                # 重叠（手机号做邮箱前缀）：已被前一个占位符盖住
+            cur = max(cur, f.end)
+            continue
+        parts += [text[cur:f.start], CONTACT_PLACEHOLDER[f.kind]]
+        cur = f.end
+    masked = "".join(parts) + text[cur:]
+    if guard.check(masked).blocked:
+        return text, {}
+    return masked, r.counts()
+
+
 def _ask(db: Session, d: sources.Doc, failed: list[str], text: str) -> tuple[str, dict, str]:
     """返回 (状态 ok / agent / confidential, Agent 返回, 模型)。"""
     try:
@@ -387,6 +415,7 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     checked = ""
     has_code: bool | None = None
     guard_hits: dict[str, int] = {}
+    masked: dict[str, int] = {}
     if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
     elif not failed:
@@ -406,7 +435,10 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     elif not fillable(d, failed):
         stuck = ["verify"]
     else:
-        status, reply, model = _ask(db, d, failed, text)
+        sent, masked = mask_contacts(text)            # #2317：只含邮箱 / 手机号的原件脱敏后再补全
+        if masked:
+            done.append("原件电子邮箱、手机号已换成占位符再交 Agent")
+        status, reply, model = _ask(db, d, failed, sent)
         if status != "ok":
             stuck = [status]
             guard_hits = reply.get("guard") or {}
@@ -443,6 +475,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
                                 "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
     if has_code is not None:                           # #2270：Agent 答原文有没有文号，只记真假，取分布用
         findings["source_fill"]["has_code"] = has_code
+    if masked:                                         # #2317：只记已脱敏类别与次数，不记原文
+        findings["source_fill"]["masked"] = masked
     if guard_hits:                                     # #2143：机密级卡点只记命中类别与次数，不记原文
         findings["source_fill"]["guard"] = guard_hits
     if stuck and temporary(findings):                  # #2117：临时卡点记第几次，重排满 FILL_RETRY 次后不再排
@@ -1179,7 +1213,8 @@ def guard_recheck(db: Session, operator: str, apply: bool = False) -> dict:
     from ..services import guard
 
     stuck = _confidential_ids(db)
-    out: dict = {"total": 0, "released": 0, "kept": 0, "recorded": 0, "versions": {}, "hits": {}, "queued": 0}
+    out: dict = {"total": 0, "released": 0, "kept": 0, "recorded": 0, "versions": {}, "hits": {}, "queued": 0,
+                 "contacts": 0}
     released: list[int] = []
     ids = list(stuck)
     for i in range(0, len(ids), 500):
@@ -1197,7 +1232,10 @@ def guard_recheck(db: Session, operator: str, apply: bool = False) -> dict:
             else:
                 hits = guard.check("\n".join(p or "" for p in parts)).counts()
                 new = bool(hits)
-            if not hits:
+            contacts = bool(hits) and set(hits) <= CONTACT_LABELS      # #2317：只含邮箱 / 手机号的，补全时会脱敏
+            if contacts:
+                out["contacts"] += 1
+            if not hits or contacts:
                 out["released"] += 1
                 released.append(vid)
             else:
@@ -1205,23 +1243,26 @@ def guard_recheck(db: Session, operator: str, apply: bool = False) -> dict:
                 for k, n in hits.items():
                     out["versions"][k] = out["versions"].get(k, 0) + 1
                     out["hits"][k] = out["hits"].get(k, 0) + int(n)
-            if not apply or not (new or not hits):
+            if not apply or not (new or not hits or contacts):
                 continue
             r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == ROLE)
                           .order_by(KbReview.id.desc()).limit(1))          # 与 _confidential_ids 一致取最后一条
             sf = dict((r.findings or {}).get("source_fill") or {})
-            if hits:
+            if hits and not contacts:
                 sf["guard"] = hits
             else:
                 sf["stuck"] = [k for k in sf.get("stuck") or [] if k != "confidential"]
-                sf["requeue"] = "guard_recheck"
-                sf["done"] = list(sf.get("done") or []) + ["现行机密级检测重检未命中，放回补全队列"]
+                sf["requeue"] = "guard_mask" if contacts else "guard_recheck"
+                sf["done"] = list(sf.get("done") or []) + [
+                    "命中只有电子邮箱、手机号，补全时脱敏，放回补全队列" if contacts
+                    else "现行机密级检测重检未命中，放回补全队列"]
             r.findings = {**(r.findings or {}), "source_fill": sf}
     if apply:
         db.commit()
         digest = hashlib.sha256(",".join(map(str, sorted(released))).encode()).hexdigest()[:16]
         audit.record(db, actor=operator, action=RECHECK_ACTION, result="allowed", total=out["total"],
-                     released=out["released"], kept=out["kept"], categories=out["versions"], ids_hash=digest)
+                     released=out["released"], kept=out["kept"], categories=out["versions"], ids_hash=digest,
+                     contacts=out["contacts"])
         if released:
             out["queued"] = enqueue_daily(db)
             db.commit()
