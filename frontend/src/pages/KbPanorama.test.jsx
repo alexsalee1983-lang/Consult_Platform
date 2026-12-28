@@ -63,7 +63,7 @@ const clickText = async (sel, text) => {
   await act(async () => { b.click(); });
 };
 
-test("顾问：12 域 × 四层 + 行业参考矩阵、行业参考列提示、无未挂载数、每格“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
+test("AC-kpano-01 / AC-kpano-08：顾问：12 域 × 四层 + 行业参考矩阵、行业参考列提示、无未挂载数、每格“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
   await render();
   const heads = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] thead th")].map((t) => t.textContent);
   for (const l of LAYERS) expect(heads.some((h) => h.includes(l))).toBe(true);
@@ -81,7 +81,7 @@ test("顾问：12 域 × 四层 + 行业参考矩阵、行业参考列提示、�
   expect(calls[0]).toBe("view=ontology");
 });
 
-test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（工作项1150 D22）", async () => {
+test("AC-kpano-08：负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（工作项1150 D22）", async () => {
   roles = ["project_lead"];
   await render();
   expect(el.textContent).toContain("未挂 4");
@@ -91,7 +91,7 @@ test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（�
   expect(a.getAttribute("href")).toBe("/kb/gaps");
 });
 
-test("下钻：点域行就地展开控制项（issue 2073 手风琴），点控制项见检查点与条目标题（不含正文）", async () => {
+test("AC-kpano-06：下钻：点域行就地展开控制项（issue 2073 手风琴），点控制项见检查点与条目标题（不含正文）", async () => {
   await render();
   await clickText("tbody tr", "安全监测与运营");
   expect(el.textContent).toContain("SOC.MET.05");
@@ -103,7 +103,7 @@ test("下钻：点域行就地展开控制项（issue 2073 手风琴），点控
   expect(el.textContent).not.toContain("虚拟正文");
 });
 
-test("工作项 1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
+test("AC-kpano-06：工作项 1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
   await render();
   const dom = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody a")].find((a) => a.textContent === "安全监测与运营");
   expect(dom.getAttribute("href")).toBe("/kb/panorama?domain=MON");
@@ -131,7 +131,7 @@ test("工作项 1432 从全局搜索直达条目详情（?item=）", async () =>
   expect(el.querySelector("[aria-label='条目详情']").textContent).toContain("KB-000001");
 });
 
-test("对照某日：切换后请求带 as_of；反查按条款号找到控制项", async () => {
+test("AC-kpano-07：对照某日：切换后请求带 as_of；反查按条款号找到控制项", async () => {
   await render();
   await clickText(".u-seg button", "对照某日");
   const input = el.querySelector("input[type=date]");
@@ -158,7 +158,7 @@ test("K3：右栏“引用 · 复用”表——条目、引用次数、最后�
   expect(r.textContent).toContain("零引用 3 条");
 });
 
-test("A187：视图、产品、行业、对照日期从地址还原（刷新/复制链接同一状态），切页签与下钻保留筛选", async () => {
+test("AC-kpano-07：A187：视图、产品、行业、对照日期从地址还原（刷新/复制链接同一状态），切页签与下钻保留筛选", async () => {
   await render("/kb/panorama?view=product&product=SOC&industry=银行&mode=asof&as_of=2026-12-01");
   expect(calls.at(-1)).toBe("view=product&product=SOC&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
   expect(el.querySelector("input[aria-label='对照日期']").value).toBe("2026-12-01");
@@ -169,7 +169,7 @@ test("A187：视图、产品、行业、对照日期从地址还原（刷新/复
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
 });
 
-test("issue 1586：域详情控制项状态环与各层条数取真数（健康总览本域章节合计、本域控制项各层合计）", async () => {
+test("AC-kpano-12：issue 1586：域详情控制项状态环与各层条数取真数（健康总览本域章节合计、本域控制项各层合计）", async () => {
   await render("/kb/panorama?domain=MON&industry=银行");
   const ring = el.querySelector("[aria-label='本域章节状态']");
   expect(ring.querySelector("svg text").textContent).toBe("4/7");
@@ -184,7 +184,7 @@ test("issue 1586：域详情控制项状态环与各层条数取真数（健康�
 });
 
 // 六期 #1704（演示 v10 KC.list 批量条 batch()）：知识管理员在条目列表勾选后批量确认 / 退回 / 归档 / 转派；退回必填理由
-test("工作项 1704：知识管理员条目列表批量条——确认、退回（必填理由）、归档、转派；顾问看不到勾选框", async () => {
+test("AC-kpano-11：工作项 1704：知识管理员条目列表批量条——确认、退回（必填理由）、归档、转派；顾问看不到勾选框", async () => {
   await render("/kb/panorama?domain=MON&control=SOC.MET.05");
   expect(el.querySelector("input[aria-label='选择条目 KB-000001']")).toBeNull();
   act(() => root.unmount()); el.remove();
@@ -219,7 +219,7 @@ test("工作项 1704：知识管理员条目列表批量条——确认、退回
   expect(batchCalls.at(-1)).toEqual({ ids: ["KB-000001"], action: "archive" });
 });
 
-test("issue 1821 两阶段：全景数据未到时标题与“待你处理”先出、图表处写加载中，数据到后矩阵出现（总成 6.0 第 7 条）", async () => {
+test("AC-kpano-02：issue 1821 两阶段：全景数据未到时标题与“待你处理”先出、图表处写加载中，数据到后矩阵出现（总成 6.0 第 7 条）", async () => {
   let open;
   panoGate = new Promise((r) => { open = r; });
   try {

@@ -43,7 +43,7 @@ test("纯逻辑：四级说明与能否确认", () => {
   expect(finalCheck("sign", { code: "BANK-A", typed: "BANK-A" }).ok).toBe(true);
 });
 
-test("签级：定稿链 + 输入项目代号二次确认后才能确认", async () => {
+test("AC-p59-survey-prep-26：签级：定稿链 + 输入项目代号二次确认后才能确认", async () => {
   const onFinal = vi.fn();
   await render(<Workbench title="差距分析报告" tabs={TABS} members={MEMBERS} level="sign" projectCode="BANK-A" onFinal={onFinal} />);
   await click(btn("定稿"));
@@ -82,7 +82,7 @@ test("看级：勾“已阅”即定稿，不需签字", async () => {
   expect(onFinal).toHaveBeenCalledWith(expect.anything(), "glance");
 });
 
-test("免级：不渲染定稿按钮，标“免级 · 程序产出”", async () => {
+test("AC-p59-survey-prep-26：免级：不渲染定稿按钮，标“免级 · 程序产出”", async () => {
   await render(<Workbench title="差距分析报告" tabs={TABS} members={MEMBERS} level="exempt" onFinal={vi.fn()} />);
   expect(btn("定稿")).toBeUndefined();
   expect(el.textContent).toContain("免级 · 程序产出");

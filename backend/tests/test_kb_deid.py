@@ -241,7 +241,7 @@ def test_b52_clean_report_auto_passes_unless_sampled(model, monkeypatch, rate, e
 
 @on_s3
 def test_b52_sample_raw_kept_at_most_7_days_then_timeout_pass(model, monkeypatch):
-    """负责人 12-05“按建议”（红线 5）：抽中抽检的原件最多留 7 天；超时未检按机器结论通过、删原件、记“超时未检”。
+    """AC-kchain-04 后半句（总成 6.5 步 3）、负责人 12-05“按建议”（红线 5）：抽中抽检的原件最多留 7 天；超时未检按机器结论通过、删原件、记“超时未检”。
     未满 7 天的、以及本身有问题的例外件不动。"""
     from datetime import timedelta
 

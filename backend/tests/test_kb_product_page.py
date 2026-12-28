@@ -82,6 +82,7 @@ def test_baseline_version_and_in_use_count():
 
 
 def test_candidates_only_for_knowledge_admin():
+    """AC-kprod-07：待审基线候选数只给知识管理员；顾问、知识专家、项目经理接口不给该字段。"""
     _, before = _get(("knowledge_admin",))
     with SessionLocal() as db:
         for target in ("SOC-BASE", "SOC 全景字段清单", "SOCX 题库", "IRE-BASE"):
@@ -96,6 +97,7 @@ def test_candidates_only_for_knowledge_admin():
 
 
 def test_tabs_layers_and_samples():
+    """AC-kprod-01（页签与每行层）、AC-kprod-06（黄金样例 samples 与页签表分开）。"""
     status, body = _get(("knowledge_expert",))
     assert status == 200
     tabs = body["tabs"]

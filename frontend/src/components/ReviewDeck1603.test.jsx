@@ -57,6 +57,7 @@ const type = (node, value) => {
   node.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
+// AC-p59-plan-pack-04：前三份未就绪，页签与目录“等前置”，列缺哪份，不出幻灯（就绪自动出草稿见 test_review_deck_a246.py::test_draft_from_three_sources）
 test("前三份未就绪：页签显示等前置并列缺哪份，不出幻灯", async () => {
   deck = { status: "wait", level: "审", master: "公司母版", stale: 0, slides: [],
     ready: [{ key: "tradeoff", name: "取舍决策卡", ok: true }, { key: "target", name: "目标方案", ok: false }, { key: "roadmap", name: "整改建议路线图", ok: false }] };
@@ -87,6 +88,7 @@ test("就绪：三栏——目录列幻灯，中间预览带母版与审级，�
   expect(part("审阅 · 依据 · 版本").textContent).toContain("整改建议路线图");
 });
 
+// AC-p59-plan-pack-15：改幻灯文字存新版本（带版本号）、加批注（审计不记原文见 test_review_deck_a246.py::test_edit_comment_export_and_stale）
 test("改字存新版本（带版本号）、加批注", async () => {
   await render();
   await act(async () => { btn("改这一页文字").click(); });

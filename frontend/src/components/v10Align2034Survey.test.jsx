@@ -63,7 +63,7 @@ function prepBase() {
   stub.interviewInputs = async () => ({ people: [], window: { start: "", end: "" }, blackout: [] });
 }
 
-test("A-15-1 / A-15-4：调研准备页头标题“调研准备”，页签可见文字正好是 v10 五个名（形态挪到 title），提纲与观察表合成一个页签", async () => {
+test("AC-p59-survey-prep-01 · A-15-1 / A-15-4：调研准备页头标题“调研准备”，页签可见文字正好是 v10 五个名（形态挪到 title），提纲与观察表合成一个页签", async () => {
   prepBase();
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=map");
   expect(c.querySelector("h1").textContent.trim()).toBe("调研准备");

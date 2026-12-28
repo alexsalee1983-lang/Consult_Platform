@@ -113,6 +113,7 @@ test("issue 1231 方案评审材料预判问答按 review 阶段起草", async (
   expect(calls).toContainEqual(["qa", "BANK-A", "review"]);
 });
 
+// AC-p59-plan-pack-01：方案材料页签按依赖：取舍决策卡 → 目标方案 → 整改建议路线图 → 制度包 → 评审 PPT → 预判问答
 test("issue 1528 方案 / 结项材料换工作台外壳：页签按 v7，进页停在 PPT；其他页签搬入旧页面对应部分，定稿去来源交付件签字", async () => {
   await render("n4-slides");
   expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent.split(" ")[0])).toEqual(["取舍决策卡", "目标方案", "整改建议路线图", "制度包", "评审", "预判问答"]);

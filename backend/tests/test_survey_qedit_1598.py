@@ -93,6 +93,7 @@ def _row(c, code: str, name: str, qid: str) -> dict:
 
 
 def test_tabs_by_department_and_inline_edit_marks_human(proj):
+    # AC-p59-survey-prep-11
     code, c = proj
     v = _view(c, code)
     assert [d["name"] for d in v["depts"]][:2] == DEPTS
@@ -124,6 +125,7 @@ def test_edit_rejects_sensitive_and_unknown_dept(proj):
 
 
 def test_reorder_within_department(proj):
+    # AC-p59-survey-prep-11
     code, c = proj
     ids = [r["id"] for r in _dept(c, code, "运维部")["rows"]]
     r = c.post(_u(code, "/order"), json={"dept": "运维部", "ids": ids[::-1]})
@@ -133,6 +135,7 @@ def test_reorder_within_department(proj):
 
 
 def test_add_from_bank_filtered_by_department_checkpoints(proj):
+    # AC-p59-survey-prep-12
     code, c = proj
     cands = c.get(_u(code, "/bank"), params={"dept": "运维部"}).json()
     assert [x["qid"] for x in cands if x["qid"] in QS] == [QS[2]]          # 只列本部门检查点 SOC.PRC.* 的
@@ -144,6 +147,7 @@ def test_add_from_bank_filtered_by_department_checkpoints(proj):
 
 
 def test_manual_must_hang_checkpoint_and_anchors_options(proj):
+    # AC-p59-survey-prep-14
     code, c = proj
     body = {"source": "manual", "dept": "审计部", "text": f"审计发现是否闭环跟踪 {TAG}", "options": ["否", "部分", "是"]}
     assert c.post(_u(code, "/items"), json=body).status_code == 422
@@ -155,6 +159,7 @@ def test_manual_must_hang_checkpoint_and_anchors_options(proj):
 
 
 def test_agent_draft_runs_in_background_and_needs_confirm(proj, monkeypatch):
+    # AC-p59-survey-prep-13
     code, c = proj
     assert c.post(_u(code, "/items"), json={"source": "agent", "dept": "审计部"}).status_code == 422   # 先选检查点
     r = c.post(_u(code, "/items"), json={"source": "agent", "dept": "审计部", "control": "SOC.AUD.02"})
@@ -203,6 +208,7 @@ def test_agent_draft_sensitive_output_rejected(proj, monkeypatch):
 
 
 def test_delete_questionnaire_only_prompts_and_can_turn_to_interview(proj):
+    # AC-p59-survey-prep-15
     code, c = proj
     row = _row(c, code, "运维部", QS[1])                      # SOC.PRC.02 只此一题、无访谈 / 资料
     imp = c.get(_u(code, f"/items/{row['id']}/impact")).json()
@@ -233,6 +239,7 @@ def _codes(data: bytes) -> list[str]:
 
 
 def test_issue_then_edit_bumps_version_and_delta_only_changed(proj):
+    # AC-p59-survey-prep-11、AC-p59-survey-prep-16
     code, c = proj
     assert c.get(_u(code, "/issue.xlsx"), params={"dept": "运维部", "kind": "delta"}).status_code == 409   # 未发放
     r = c.get(_u(code, "/issue.xlsx"), params={"dept": "运维部", "kind": "full"})

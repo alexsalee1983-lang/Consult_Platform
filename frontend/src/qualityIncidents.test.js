@@ -76,7 +76,7 @@ test("可回滚版本排除在用版本（有指针时在用的是指针版本�
     "c1 · 2026-11-24 · 仓库当前");
 });
 
-test("引用已废止依据的影响面去向勘误卡（errata=1），其他类别原样", () => {
+test("AC-fresh-10：引用已废止依据的影响面去向勘误卡（errata=1），其他类别原样", () => {
   assert.equal(impactHref("repealed_basis", "/project/BANK-A/n3-report?tab=wb"), "/project/BANK-A/n3-report?tab=wb&errata=1");
   assert.equal(impactHref("repealed_basis", "/project/BANK-A/docs"), "/project/BANK-A/docs?errata=1");
   assert.equal(impactHref("fact_mismatch", "/project/BANK-A/docs?d=D3"), "/project/BANK-A/docs?d=D3");

@@ -70,6 +70,7 @@ def test_table_quarters_and_permissions(proj):
 
 
 def test_inline_edit_and_conflict(proj):
+    """AC-p59-plan-pack-12：行内改起始季度，依赖冲突 422 不落库。"""
     code, member, _ = proj
     # 改起始季度：阶段按起始月归段；改工期按季度折月；改来源决策卡、牵头部门
     r = member.post(_u(code, "table"), json={"edits": [{"id": "M-02", "start_q": 2, "quarters": 1, "tradeoff": "7"},
@@ -94,6 +95,7 @@ def test_inline_edit_and_conflict(proj):
 
 
 def test_batch_shift_saved_as_edits(proj):
+    """AC-p59-plan-pack-12：批量后移按 edits 保存，冲突拦截。"""
     code, member, _ = proj
     r = member.post(_u(code, "table"), json={"edits": [{"id": "M-02", "start_q": 4}, {"id": "M-03", "start_q": 5}]})
     assert r.status_code == 200, r.text
@@ -104,6 +106,7 @@ def test_batch_shift_saved_as_edits(proj):
 
 
 def test_plan_is_reproducible_and_respects_constraints():
+    """AC-p59-plan-pack-14：排程结果可复现、遵守约束与例外。"""
     a = rmt.plan(MEASURES, "一步到位")
     assert a == rmt.plan(MEASURES, "一步到位")                       # 可复现
     m = {x["id"]: x for x in a["measures"]}
@@ -124,6 +127,7 @@ def test_plan_is_reproducible_and_respects_constraints():
 
 
 def test_schedule_preview_accept_and_restore(proj):
+    """AC-p59-plan-pack-14：原 / 新对照预览不落库，接受才写回，可恢复 Agent 起草版。"""
     code, member, _ = proj
     pv = member.post(_u(code, "schedule"), json={"template": "一步到位"}).json()
     assert pv["changed"] == ["M-02", "M-03"] and _row({"rows": pv["after"]}, "M-02")["start_q"] == 1
@@ -140,6 +144,7 @@ def test_schedule_preview_accept_and_restore(proj):
 
 
 def test_no_draft(proj):
+    """AC-p59-plan-pack-02：路线图没有 Agent 起草版，空表、写接口 409。"""
     code = _new_project()
     member = logged_in_client(app, create_user(("consultant",), {code: "member"}))
     t = member.get(_u(code, "table")).json()

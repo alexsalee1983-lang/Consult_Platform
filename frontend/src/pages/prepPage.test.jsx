@@ -195,7 +195,7 @@ test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上�
   expect(c.textContent).toContain("已查看，未记录");
 });
 
-test("离线包：严格保护不导出，按钮灰掉并写原因", async () => {
+test("AC-p59-survey-prep-17：离线包：严格保护不导出，按钮灰掉并写原因", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, tier: "strict" });
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=pack");
@@ -203,7 +203,7 @@ test("离线包：严格保护不导出，按钮灰掉并写原因", async () =>
   expect(c.textContent).toContain("严格保护资料不出现场");
 });
 
-test("导出离线包：下载访谈计划与提纲（含各场现场要看），给出结果提示", async () => {
+test("AC-p59-survey-prep-17：导出离线包：下载访谈计划与提纲（含各场现场要看），给出结果提示", async () => {
   base();
   stub.interviewExport = vi.fn(async () => ({ name: "BANK-A-访谈计划与提纲.docx" }));
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=pack");
@@ -231,7 +231,7 @@ const DEPTS = { departments: [
   { name: "旧部门", contact: "", active: false, note: "停用" },
 ] };
 
-test("A242 日程页签：原日程页搬入，?tab=cal 直达；日程版本读保存记录；延期分段内 / 出段 / 超合同", async () => {
+test("AC-p59-survey-prep-27：A242 日程页签：原日程页搬入，?tab=cal 直达；日程版本读保存记录；延期分段内 / 出段 / 超合同", async () => {
   base();
   stub.interviewSaved = async () => SAVED;
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
@@ -245,10 +245,13 @@ test("A242 日程页签：原日程页搬入，?tab=cal 直达；日程版本读
   expect([...d.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/project/BANK-A/plan", "/project/BANK-A/change"]));
 });
 
-test("A242 老链接 ?tab=sched 与 v10 锚点 ?tab=dist 分别直达日程、发放", async () => {
+test("AC-p59-survey-prep-06：A242 老链接 ?tab=sched 与 v10 锚点 ?tab=dist 分别直达日程、发放", async () => {
   base();
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=sched");
   expect(tab(c, "日程").getAttribute("aria-selected")).toBe("true");
+  act(() => root.unmount()); el.remove();
+  const c2 = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=dist");
+  expect(tab(c2, "发放").getAttribute("aria-selected")).toBe("true");
 });
 
 test("A242 日程页签：还没保存过日程时版本写“未保存”，信息源地图页签不再带日程", async () => {
@@ -259,7 +262,7 @@ test("A242 日程页签：还没保存过日程时版本写“未保存”，信
   expect(c.textContent).not.toContain("自动排");
 });
 
-test("A242 发放页签：三渠道计数、发放表按部门（接口人读全景）、部门卡，流水线终点链到回收", async () => {
+test("AC-p59-survey-prep-22、AC-p59-survey-prep-27：A242 发放页签：三渠道计数、发放表按部门（接口人读全景）、部门卡，流水线终点链到回收", async () => {
   base();
   stub.interviewSaved = async () => SAVED;
   stub.selfevalPacks = async () => PACKS;
@@ -356,7 +359,7 @@ test("AC-p59-survey-prep-20（issue 1802）：点渠道“邮件发问卷 N 份�
   expect(c.querySelectorAll('[aria-label="发放表"] tbody tr')).toHaveLength(3);
 });
 
-test("AC-p59-survey-prep-23、24（issue 1802）：导出 Excel 后才可复制通知文本，复制只进剪贴板不调接口", async () => {
+test("AC-p59-survey-prep-23、AC-p59-survey-prep-24（issue 1802）：导出 Excel 后才可复制通知文本，复制只进剪贴板不调接口", async () => {
   distBase();
   stub.selfevalDispatch = vi.fn(async () => ({ name: "BANK-A-SE-1-v1-客户自评.xlsx" }));
   const write = vi.fn(async () => {});
