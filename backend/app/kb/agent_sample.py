@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -117,8 +117,9 @@ def calib_stats(db: Session) -> dict:
             "releasable": len(_releasable(db))}
 
 
-def _calib_rows(db: Session) -> list[KbReview]:
-    rows = db.scalars(select(KbReview).where(KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject"))))
+def _calib_rows(db: Session) -> list[Row]:
+    """只取列（不建 ORM 实例，#1308 待办性能约束）：version_id、decision、findings。"""
+    rows = db.execute(select(KbReview.version_id, KbReview.decision, KbReview.findings).where(KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject"))))
     return [r for r in rows if (r.findings or {}).get("calibration")]
 
 
@@ -140,7 +141,7 @@ def calib_due(v: KbVersion) -> bool:
                 for r in rs) and not any(r.review_role == "sample" for r in rs) and not v.item.retired)
 
 
-def _releasable(db: Session) -> list[KbReview]:
+def _releasable(db: Session) -> list[Row]:
     """方案 B 之前“暂不生效”挂在待抽检的校准记录里，Agent 判通过、还没人工复核、版本仍 pending 的。"""
     due = calib_due_ids(db)
     out = []
