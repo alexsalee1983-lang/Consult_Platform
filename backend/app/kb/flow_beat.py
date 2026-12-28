@@ -15,6 +15,8 @@ worker 每小时 tick()：
     同一北京日期只记一次；python -m app.cli kb-flow [--json] 随时现算。
   beat_plan()：周计划按存量触发——在途直接采集缺口不足 gap_pool.DEFAULT_CAP、还有待排缺口、没有在跑的计划任务时
     立刻排 kb.gap_week（原来只每周一次）；每周一次的兜底照旧。候选晋级与补排抽检每小时一轮见 candidate（#2248）。
+#2345：停滞时 hints() 按部署配置给出可能原因（近 24 小时没出下发包 → 部署机 kb_acquire_sync.sh 定时任务；
+  KB_INGEST_DIR 没配；KB_BATCH_DIR 下读不到清单 → KB_DOWNLOADS_DIR 挂载），写进报警卡、审计与错误日志。
 不新建表、不加迁移；审计、日志只记条数与环节名。
 """
 from __future__ import annotations
@@ -112,6 +114,31 @@ def _waiting_manual(stage: str, f: dict[str, int]) -> bool:
     return stage == "sample" and f["stock"] > 0 and f.get("manual", 0) >= f["stock"]
 
 
+def _has_manifest(root: str) -> bool:
+    from pathlib import Path
+
+    p = Path(root) if root else None
+    return bool(p and p.is_dir() and next(p.rglob("*.csv"), None) is not None)
+
+
+def hints(db: Session, bad: list[str], now: datetime | None = None) -> list[str]:
+    """#2345：停滞环节可能的配置原因（只看配置与下发包条数，不读正文）；没停滞返回空表。"""
+    from ..core.config import get_settings
+
+    if not bad:
+        return []
+    now, s, out = now or utcnow(), get_settings(), []
+    if "collect" in bad and db.scalar(select(KbDispatchPack.id).where(
+            KbDispatchPack.created_at >= now - timedelta(hours=24), KbDispatchPack.created_at < now).limit(1)) is None:
+        out.append("近 24 小时没出下发包：查部署机 scripts/kb_acquire_sync.sh 定时任务（cron）是否在跑、COMPOSE_DIR 是否指向本环境")
+    if "ingest" in bad and not s.kb_ingest_dir:
+        out.append("KB_INGEST_DIR 没配：采集回传批次不会自动入库")
+    if not _has_manifest(s.kb_batch_dir):
+        out.append(f"KB_BATCH_DIR（{s.kb_batch_dir or '未配'}）下读不到下载清单：SRC 积压回扫找不到原件，"
+                   "查 KB_DOWNLOADS_DIR 挂载、资料仓是否拉到部署机")
+    return out
+
+
 def watch(db: Session, now: datetime | None = None, actor: str = "platform") -> dict[str, Any]:
     """近 STALL_HOURS 小时零流出的环节 → 报警卡 + 审计 + 错误日志 + 指标；没有停滞即关卡。"""
     now = now or utcnow()
@@ -121,7 +148,8 @@ def watch(db: Session, now: datetime | None = None, actor: str = "platform") -> 
         metrics.KB_FLOW_STALLED.labels(stage=s).set(1 if s in bad else 0)
     card = db.scalar(select(KbAlarm).where(KbAlarm.status == "open", KbAlarm.kind == ALARM_KIND).limit(1))
     names = [LABELS[s] for s in bad]
-    counts = {"stages": names, "hours": STALL_HOURS, **{s: fl[s] for s in bad}}
+    tips = hints(db, bad, now=now)
+    counts = {"stages": names, "hours": STALL_HOURS, **{s: fl[s] for s in bad}, **({"hints": tips} if tips else {})}
     changed = False
     if bad and card is None:
         db.add(KbAlarm(kind=ALARM_KIND, status="open", count=1, batches=[], counts=counts, created_at=now, updated_at=now))
@@ -135,10 +163,11 @@ def watch(db: Session, now: datetime | None = None, actor: str = "platform") -> 
     db.commit()
     if changed:
         audit.record(db, actor=actor, action=STALL_ACTION, result="allowed", stalled=bad, hours=STALL_HOURS,
-                     out={s: fl[s]["out"] for s in STAGES}, stock={s: fl[s]["stock"] for s in STAGES})
+                     out={s: fl[s]["out"] for s in STAGES}, stock={s: fl[s]["stock"] for s in STAGES}, hints=tips)
     if bad:
-        log.error("知识流水线停滞：%s 近 %d 小时零流出", "、".join(names), STALL_HOURS)
-    return {"stalled": bad, "flows": fl}
+        log.error("知识流水线停滞：%s 近 %d 小时零流出%s", "、".join(names), STALL_HOURS,
+                  "；可能原因：" + "；".join(tips) if tips else "")
+    return {"stalled": bad, "flows": fl, "hints": tips}
 
 
 def _last_report_day(db: Session) -> str:

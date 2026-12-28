@@ -165,7 +165,8 @@ def test_daily_scan_carries_retry_code_and_requeues_pre_b87_code_flags(tmp_path,
         _finish_fill_jobs(db, title)
         # c' 的成因：库内回扫（CLI 不带 --ingest 时的方式）即使带 retry_code，回传批次的条目也找不到清单
         left = source_fill.src_backlog_db(db, downloads, retry_code=True)
-        assert not [q for q in left.queue if q[0].title == title] and left.left.get("no_manifest", 0) >= 3
+        assert not [q for q in left.queue if q[0].title == title] and left.left.get("no_root", 0) >= 3   # #2345：空下载目录整轮不回扫
+        assert not left.marks
         before = _fill_jobs(db, title)
         payloads = _daily(db, monkeypatch, ingest=str(root), batch=str(downloads))
         assert sorted(p["mode"] for p in payloads) == ["db", "ingest"] and all(p["retry_code"] is True for p in payloads)

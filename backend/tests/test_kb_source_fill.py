@@ -6,7 +6,7 @@ from datetime import date
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core import audit
 from app.core.config import get_settings
@@ -22,6 +22,7 @@ LAW = ("示范条例\n（示范令第9号）\n第一条 为了规范示范管理
 HEAD = "文件名,名称,文号/标准号,现行状态,原网址,获取方式,sha256\n"
 TWO_FAMILIES = json.dumps({"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"},
                                       {"id": "glm-s", "family": "glm", "tier": "standard"}]})
+OTHER = HEAD + "zz.txt,无关示范文件,,现行,https://www.example.gov.cn/zz,,\n"
 GOOD = {"code": "示范令第9号", "publisher": "", "effective": "2021-09-01", "status": "current", "readable": True,
         "sure": True, "note": "封面载明文号"}
 
@@ -425,6 +426,7 @@ def test_src_backfill_from_db_finds_manifest_anywhere_under_root(tmp_path, monke
     with SessionLocal() as db:
         assert mine(source_fill.src_backlog_db(db, root)) == [(title, ["code"], 3)]
     manifest.unlink()
+    (root / "keep.csv").write_text(OTHER, encoding="utf-8")       # #2345：目录里还有别的清单，只是这份原件不在里面
     with SessionLocal() as db:
         r = source_fill.src_backlog_db(db, root)
         assert not mine(r) and r.left.get("no_manifest", 0) >= 3
@@ -1066,6 +1068,8 @@ def test_backfill_writes_skip_record_per_version_and_disposition_follows(tmp_pat
     manifest, src, title = _manual_backlog(root / "sub", monkeypatch, url=url)
     text = manifest.read_text(encoding="utf-8")
     manifest.unlink()
+    (root / "other.csv").write_text(OTHER, encoding="utf-8")      # #2345：目录里还有别的清单，只是这份原件不在里面
+    monkeypatch.setattr(dp, "_whitelist", lambda db: ("https://www.example.gov.cn/",))   # 不依赖别的用例登记的正式来源
     with SessionLocal() as db:
         ids = [v.id for v in _versions(db, title)]
         assert {dp.disposition_all(db)[i].kind for i in ids} == {dp.AGENT}
@@ -1218,3 +1222,29 @@ def test_guard_recheck_releases_contact_only(tmp_path, monkeypatch):
         sf = _fill(db, vs[0]).findings["source_fill"]
         assert "confidential" not in sf["stuck"] and sf["requeue"] == "guard_mask"
         assert _fill(db, vs[1]).findings["source_fill"]["stuck"] == ["confidential"]
+
+
+# ---- #2345：下载目录整个读不到清单（挂载或资料仓没拉到部署机）是配置问题，不逐条记“清单里找不到”去重采 ----
+
+def test_db_backfill_root_without_any_manifest_marks_nothing(tmp_path, monkeypatch):
+    """环境 K 1554 条：下载目录为空（KB_DOWNLOADS_DIR 没挂上）时库内回扫把全部在审 SRC 记成 no_manifest，
+    定去向全进重采、等不到下发包。整个目录没有任何可读清单时整轮只记 no_root 与出错审计，不写跳过记录。"""
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    (root / "sub").mkdir(parents=True)
+    manifest, src, title = _manual_backlog(root / "sub", monkeypatch)
+    manifest.unlink()
+    (root / "junk.csv").write_text("随便,不是清单\n1,2\n", encoding="utf-8")   # 读不成清单的不算
+    with SessionLocal() as db:
+        r = source_fill.src_backlog_db(db, root)
+        assert r.reasons.get("no_root") == 1 and not r.marks and not r.queue and not r.cursor
+        assert r.left.get("no_root", 0) >= 3
+        before = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == source_fill.ERROR_ACTION))
+        source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        assert all(_fill(db, v) is None for v in _versions(db, title))           # 没写跳过记录
+        after = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == source_fill.ERROR_ACTION))
+        assert after == before + 1
+    with SessionLocal() as db:
+        r = source_fill.src_backlog_db(db, tmp_path / "nope")                     # 目录不存在同样处理
+        assert r.reasons.get("no_root") == 1 and not r.marks

@@ -524,13 +524,16 @@ def kb_flow(args: argparse.Namespace) -> int:
     with SessionLocal() as db:
         fl = flow_beat.flows(db, args.hours)
         bad = flow_beat.stalled(flow_beat.flows(db, flow_beat.STALL_HOURS))
+        tips = flow_beat.hints(db, bad)                    # #2345：停滞的可能配置原因
     if args.json:
-        print(json.dumps({"hours": args.hours, "flows": fl, "stalled_6h": bad}, ensure_ascii=False))
+        print(json.dumps({"hours": args.hours, "flows": fl, "stalled_6h": bad, "hints": tips}, ensure_ascii=False))
     else:
         for s in flow_beat.STAGES:
             print(f"{flow_beat.LABELS[s]}：入 {fl[s]['in']}、出 {fl[s]['out']}、存量 {fl[s]['stock']}"
                   + (f"（等人工 {fl[s]['manual']}）" if "manual" in fl[s] else ""))
         print("近 6 小时零流出：" + ("、".join(flow_beat.LABELS[s] for s in bad) or "无"))
+        for t in tips:
+            print("可能原因：" + t)
     return 1 if bad else 0
 
 
