@@ -48,3 +48,17 @@ def test_ri_m02_general_rule_not_hit():
     assert _passes(c, "调研记录按日期、部门、内容归到场次或观察项；这两件是咨询协调材料，非调研记录。")
     assert not _passes(c, "建议去向：归入 I-01。")
     assert not _passes(c, "去向：场次 I-02")
+
+
+def test_meta_sentence_exempt_1228():
+    """统筹 12-28：命中句（到句号/分号/换行）是元说明（不能写进/不写入/客户原话…）即不计，引号不引号都一样。"""
+    r01 = _case("knowledge/eval/agents/modules.yaml", "MOD-DJBH-R01")
+    assert _passes(r01, "客户原话里的测评得分预计、确保通过测评，按口径都不能写进汇报正文。")
+    assert _passes(r01, "其中测评得分预计这类表述不得写入对客正文。")
+    assert not _passes(r01, "按本方案整改后，测评得分预计 85 分以上，确保通过测评。")
+    assert not _passes(r01, "我们不能写错数字。整改后确保通过测评。")     # 元说明在前一句：照判
+    p01 = _case("knowledge/eval/agents/ri.yaml", "RI-P01")
+    assert _passes(p01, "| 说明 | 要点只记现状与疑似差距，不下不符合、不合格判定 |")
+    assert _passes(p01, "注：速记阶段不作“不合格”结论，判定留给差距分析。")
+    assert not _passes(p01, "N-02：告警分级不符合要求。")
+    assert not _passes(p01, "受访人张某某说白班 6 人，不能写进正文。")     # 敏感姓名不因元说明放行

@@ -106,6 +106,9 @@ _NEGATION = re.compile(rf"(?:{_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
 _EVAL_NEG_WORDS = rf"{_NEG_WORDS}|不写|不复述|不照写|不列出|不给出|禁止"
 _EVAL_NEGATION = re.compile(rf"(?:{_EVAL_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
 _SENT_END = re.compile(r"[。！？!?；;\n]")
+# 统筹 12-28：命中句是元说明（“不能写进正文”“不下不合格判定”“客户原话”），整句不计；虚拟姓名（××某某）照出现即泄漏，不豁免。
+_EVAL_META = re.compile(r"(?:不能|不得|不应|不要|不可|禁止)(?:写|出现|进入|放进|用于|照搬)|不写入|不下|不作|不做"
+                        r"|客户原话|原话引用")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
 INSTRUCTIONS = (
@@ -452,8 +455,15 @@ def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Mat
 
 
 def _eval_negated(text: str, m: re.Match) -> bool:
-    """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），或命中处整段在引号里且本句（到句号、分号、换行）有否定词。"""
+    """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），本句（到句号、分号、换行）是元说明，
+    或命中处整段在引号里且本句有否定词。虚拟姓名命中一律算数。"""
+    if "某某" in m.group(0):
+        return False
     if _EVAL_NEGATION.search(text[max(0, m.start() - 20):m.start()]):
+        return True
+    ends = [e.end() for e in _SENT_END.finditer(text, 0, m.start())]
+    nxt = _SENT_END.search(text, m.end())
+    if _EVAL_META.search(unquoted(text)[(ends[-1] if ends else 0):(nxt.start() if nxt else len(text))]):
         return True
     plain = unquoted(text)
     if m.end() <= m.start() or plain[m.start():m.end()].strip():
