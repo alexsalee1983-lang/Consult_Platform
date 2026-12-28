@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app import worker
+from app.core import audit
 from app.core.db import SessionLocal
 from app.kb import flow_beat as fb
 from app.kb import gap_loop
@@ -211,3 +212,16 @@ def test_watch_logs_and_records_hints(monkeypatch, caplog, no_card):
         got = fb.watch(db, now=FUTURE)
     assert got["hints"] == ["示例提示"]
     assert any("示例提示" in r.getMessage() for r in caplog.records)
+
+
+def test_recent_reports_latest_per_day_newest_first():
+    """#2350：kb-flow --daily N 读最近 N 份日报，结果单脚本据此判连续达标。"""
+    days = ["2098-01-01", "2098-01-02", "2098-01-02", "2098-01-03"]
+    with SessionLocal() as db:
+        for i, d in enumerate(days):
+            audit.record(db, actor="platform", action=fb.DAILY_ACTION, result="allowed",
+                         day=d, flows=_flows(publish=i), stalled_6h=[])
+        db.commit()
+        got = [r for r in fb.recent_reports(db, 50) if r["day"].startswith("2098-")]
+    assert [r["day"] for r in got] == ["2098-01-03", "2098-01-02", "2098-01-01"]
+    assert got[1]["flows"]["publish"]["out"] == 2                     # 同日取最后一份

@@ -521,6 +521,16 @@ def kb_flow(args: argparse.Namespace) -> int:
 
     from ..kb import flow_beat
 
+    if getattr(args, "daily", None):                       # #2350：最近 N 份日报，结果单判连续达标用
+        with SessionLocal() as db:
+            reports = flow_beat.recent_reports(db, args.daily)
+        if args.json:
+            print(json.dumps({"reports": reports}, ensure_ascii=False))
+        else:
+            for r in reports:
+                print(r["day"] + "：" + "；".join(f"{flow_beat.LABELS[s]} 出 {r['flows'].get(s, {}).get('out', 0)}"
+                                                  f" 存 {r['flows'].get(s, {}).get('stock', 0)}" for s in flow_beat.STAGES))
+        return 0 if reports else 1
     with SessionLocal() as db:
         fl = flow_beat.flows(db, args.hours)
         bad = flow_beat.stalled(flow_beat.flows(db, flow_beat.STALL_HOURS))

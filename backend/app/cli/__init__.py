@@ -435,6 +435,7 @@ def main(argv: list[str] | None = None) -> int:
                          "近 6 小时零流出环节（只读现算；worker 每小时告警、北京时间 09:00 记日报）；有停滞返回 1")
     kfl.add_argument("--hours", type=int, default=24, help="统计窗口小时数，默认 24")
     kfl.add_argument("--json", action="store_true", help="输出 JSON（看门狗、日报转发用）")
+    kfl.add_argument("--daily", type=int, metavar="N", help="#2350：改为输出最近 N 份日报（kb.flow_daily），没有日报返回 1")
     kfl.set_defaults(func=kb_flow)
 
     kdc = sub.add_parser("kb-disposition-check", help="#2269：在审去向停滞、人工卡超时须人或几小时没跑一轮的告警，"

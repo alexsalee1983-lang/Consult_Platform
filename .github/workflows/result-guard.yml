@@ -1,0 +1,29 @@
+name: 按结果结单检查
+
+# #2350 M1：PR 正文对带标签“按结果结单”的 issue 写 Closes / Fixes / Resolves 即失败，只能写 Refs（docs/测试交接规范.md 第 9 节）。
+# 单独成文件：要在改 PR 正文（edited）时也跑，又不让主 CI 因改正文重跑。只读 issue 标签，几秒跑完。
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: result-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  result-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: PR 正文不得用 Closes 关结果单
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 scripts/result_close.py guard
