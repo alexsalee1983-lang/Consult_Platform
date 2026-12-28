@@ -23,6 +23,9 @@
   限时种类领取时租期设为时限 + LONG_LEASE_MARGIN，不会先被 reap 或被别的 worker 重领；
   cancel()（CLI jobs-cancel）把排队中、执行中的单个任务判失败（Cancelled）并写 job.cancel 审计，只改任务状态，
   卡住的处理器事后跑完也不改回；stuck()（CLI jobs-stuck）列出 running 超过阈值的任务供看门狗告警。
+- #2343 自愈：JobTimeout 继承 BaseException，处理器里的 except Exception 吞不掉注入的超时（#1722 环境 K：孤立线程吞掉超时后
+  一直占着网关并发位，知识道全排在网关里）；超时后仍不结束的线程记为僵死线程（orphan_count()，指标 cp_jobs_orphan_threads），
+  每 TIMEOUT_GRACE 秒再注入一次；僵死线程数达到 JOB_ORPHAN_MAX（默认 3，0 = 不自退）时 worker 停止领取并退出，由 compose restart 拉起。
 - payload 只放编号、对象键等引用（最多 4KB），不放客户原文；last_error 只记错误类型和 JobError 的说明，不记异常原文。
 """
 from __future__ import annotations
@@ -70,8 +73,8 @@ _handlers: dict[str, Callable[[dict, JobContext], None]] = {}
 _claim_lock = threading.Lock()   # SQLite（单元测试）没有 SKIP LOCKED，进程内串行领取
 
 
-class JobTimeout(Exception):
-    """长任务超过时限：注入处理器线程使其结束（#1927）。"""
+class JobTimeout(BaseException):
+    """任务超过时限：注入处理器线程使其结束（#1927）。继承 BaseException（#2343），处理器的 except Exception 吞不掉。"""
 
 
 class JobError(Exception):
@@ -493,8 +496,10 @@ def _call_with_timeout(fn: Callable[[dict, JobContext], None], payload: dict, ct
     t.start()
     t.join(timeout)
     if t.is_alive():
-        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident or 0), ctypes.py_object(JobTimeout))
+        _inject(t)
         t.join(TIMEOUT_GRACE)
+        if t.is_alive():                         # #2343：仍不结束的记为僵死线程，计数、定期再注入
+            _track_orphan(t)
         raise JobTimeout()
     if "error" in box:
         raise box["error"]
@@ -515,6 +520,42 @@ def _cancelled(db: Session, job: Job) -> bool:
     return job.status == FAILED and (job.last_error or "").startswith("Cancelled")
 
 
+_orphans: dict[threading.Thread, float] = {}   # #2343 僵死线程 → 上次注入 JobTimeout 的时刻
+_orphans_lock = threading.Lock()
+
+
+def _inject(t: threading.Thread) -> None:
+    ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident or 0), ctypes.py_object(JobTimeout))
+
+
+def _track_orphan(t: threading.Thread) -> None:
+    with _orphans_lock:
+        _orphans[t] = time.monotonic()
+    orphan_count()
+
+
+def orphan_count() -> int:
+    """#2343：超时后仍未结束的处理器线程数（同时更新 cp_jobs_orphan_threads）；还活着的每 TIMEOUT_GRACE 秒再注入一次超时。"""
+    now = time.monotonic()
+    with _orphans_lock:
+        for t, at in list(_orphans.items()):
+            if not t.is_alive():
+                del _orphans[t]
+            elif now - at >= TIMEOUT_GRACE:
+                _inject(t)
+                _orphans[t] = now
+        n = len(_orphans)
+    metrics.JOB_ORPHANS.set(n)
+    return n
+
+
+def orphan_max() -> int:
+    """#2343：僵死线程达到这个数 worker 自退出（JOB_ORPHAN_MAX，0 = 不自退）。"""
+    from ..core.config import get_settings
+
+    return max(0, get_settings().job_orphan_max)
+
+
 def _run(db: Session, job: Job) -> str:
     fn = _handlers.get(job.kind)
     ctx = JobContext(job_id=job.id, kind=job.kind, attempt=job.attempts, project_code=job.project_code,
@@ -531,7 +572,7 @@ def _run(db: Session, job: Job) -> str:
             _call_with_timeout(fn, payload, ctx, limit)
         else:
             fn(payload, ctx)
-    except Exception as e:  # noqa: BLE001
+    except (Exception, JobTimeout) as e:  # noqa: BLE001
         db.rollback()
         if _cancelled(db, job):                  # #2142：执行中被取消，不改回
             return FAILED
