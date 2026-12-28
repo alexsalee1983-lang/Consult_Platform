@@ -387,6 +387,32 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_sample_analysis(args: argparse.Namespace) -> int:
+    """#2347：抽检不通过归类取数（默认，只读）；已发布依据层随机抽 N 条估缺陷率（--estimate，只估不生效）；
+    按轮次汇总（--report）。只输出计数和批次号，不输出评语原文和条款正文。"""
+    import json
+
+    from ..kb import defect_estimate
+
+    with SessionLocal() as db:
+        if args.report:
+            print(json.dumps(defect_estimate.report(db, args.report), ensure_ascii=False, indent=1))
+            return 0
+        if args.estimate is not None:
+            if args.dry_run:
+                print(f"已发布依据层现行版本 {len(defect_estimate.population(db))} 条（只统计，未排队）")
+                return 0
+            run, pop, n = defect_estimate.enqueue(db, "cli", args.estimate, args.seed)
+            if not run:
+                print("没有已发布的依据层版本，未排队")
+                return 1
+            print(f"轮次 {run}：总体 {pop} 条、随机抽 {n} 条已排队（只估不生效，不进暂停窗口）；"
+                  f"做完用 --report {run} 汇总")
+            return 0
+        print(json.dumps(defect_estimate.fail_table(db), ensure_ascii=False, indent=1))
+    return 0
+
+
 def kb_agent_backfill(args: argparse.Namespace) -> int:
     """issue 1986 积压回扫：在审、适用知识审核 Agent（eligible / advisory）却没有 Agent 审核记录的版本各补排一次 kb.agent_review。"""
     from ..kb import agent_review, source_fill
