@@ -124,7 +124,7 @@ test("AC-home-10 动作“放行”：项目经理——条件未满足时置灰
   expect(btn.disabled).toBe(true);
   expect(card.querySelector('[aria-label="放行缺项"]').textContent).toContain("知识准备度无红格");
   act(() => root.unmount()); el.remove();
-  gateStub({ ...GATE0, released: { by: "经理甲", at: "2026-12-01T02:00:00Z" } }, true);   // 关口 0 已放行 → 当前是关口 ①，全满足
+  gateStub({ ...GATE0, checks: GATE0.checks.map((x) => ({ ...x, met: true })), released: { by: "经理甲", at: "2026-12-01T02:00:00Z" } }, true);   // 关口 0 已放行且条件仍满足 → 当前是关口 ①，全满足（issue 2329：放行后被推翻会先显示关口 0 需更新）
   c = await render(<Overview code="BANK-A" />);
   card = c.querySelector('section[aria-label="关口卡"]');
   expect(card.textContent).toContain("关口 ①");
