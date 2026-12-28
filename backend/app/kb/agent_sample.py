@@ -161,6 +161,36 @@ def enqueue(db: Session, created_by: str, ids: list[int] | None = None) -> int |
     return first
 
 
+def retry_temp(db: Session, actor: str, apply: bool = False) -> int:
+    """#2319：模型不可用类没下结论（TEMP_NOTES，如 mock 期“返回格式无法解析”）的 Agent 抽检记录重判次数归零，
+    换真实模型后可重新排队；只动 decision=flag 的临时记录，已下结论（approve / reject，含校准）的不碰。
+    apply=False 只计数；审计只记条数。"""
+    rows = [r for r in db.scalars(select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id)
+                                  .where(KbReview.review_role == ROLE, KbReview.decision == "flag",
+                                         KbVersion.sample_state == "pending")) if temporary(r)]
+    if apply and rows:
+        for r in rows:
+            r.findings = {**(r.findings or {}), "attempt": 0}
+        db.commit()
+        audit.record(db, actor=actor, action="kb.sample_retry_temp", result="allowed", reset=len(rows))
+    return len(rows)
+
+
+def drop_temp(db: Session, actor: str, version_ids: list[int], apply: bool = False) -> int:
+    """#2320：删掉指定版本上误落的 Agent 抽检临时记录（只删 TEMP_NOTES 类 flag，已下结论的不删）；审计记条数与版本号。"""
+    if not version_ids:
+        return 0
+    rows = [r for r in db.scalars(select(KbReview).where(KbReview.review_role == ROLE,
+                                                         KbReview.version_id.in_(version_ids))) if temporary(r)]
+    if apply and rows:
+        vids = sorted({r.version_id for r in rows})
+        for r in rows:
+            db.delete(r)
+        db.commit()
+        audit.record(db, actor=actor, action="kb.sample_drop_temp", result="allowed", dropped=len(rows), versions=vids)
+    return len(rows)
+
+
 def _neighbor(db: Session, v: KbVersion, step: int) -> str:
     """同一份原件切出的上一条 / 下一条（按导入顺序），供判断截断、串条和条号衔接。"""
     prefix = "-".join((v.item.import_key or "").split("-")[:2]) + "-"

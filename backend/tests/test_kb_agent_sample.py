@@ -291,3 +291,63 @@ def test_reconcile_skips_retired_and_non_platform(tmp_path):
         db.commit()
         assert agent_sample.reconcile(db, [v.id for v in vs]) == {}
         assert [v.sample_state for v in vs[:2]] == ["pending", "pending"]
+
+
+def test_cli_retry_temp_resets_exhausted_and_keeps_verdicts(tmp_path, monkeypatch, capsys):
+    """#2319：mock 期“返回格式无法解析”重判超 RETRY 次的临时记录，--retry-temp 后重新排队；
+    approve、reject、校准记录不动；--dry-run 只计数。#2320：--drop 只删指定版本上的临时记录。"""
+    import argparse
+
+    from app import cli
+
+    def ns(**kw):
+        return argparse.Namespace(**{"dry_run": False, "retry_temp": False, "drop": [], **kw})
+
+    temp = {"verdict": "unsure", "note": "Agent 返回格式无法解析", "calibration": False, "attempt": agent_sample.RETRY + 2}
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        p = tmp_path / "b"
+        p.mkdir()
+        vs += _published(p, db)[0]
+        rows = [("flag", temp), ("approve", {"verdict": "passed", "calibration": True}),
+                ("reject", {"verdict": "failed", "calibration": True}), ("flag", temp), ("flag", temp)]
+        for v, (d, f) in zip(vs, rows, strict=False):
+            v.reviews.append(KbReview(reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE, decision=d,
+                                      comment="x", findings=f))
+        db.commit()
+        ids = [v.id for v in vs]
+        db.execute(delete(Job).where(Job.kind == agent_sample.JOB))
+        db.commit()
+        assert not agent_sample.eligible(vs[0])
+
+    def queued() -> set[int]:
+        with SessionLocal() as db:
+            return {i for p in db.scalars(select(Job.payload).where(Job.kind == agent_sample.JOB))
+                    for i in json.loads(p)["version_ids"]}
+
+    assert cli.kb_sample_agent(ns(dry_run=True, retry_temp=True, drop=[ids[4]])) == 0
+    out = capsys.readouterr().out
+    assert "误落临时记录 1 条（只统计" in out and "没下结论" in out and out.count("只统计") == 2
+    with SessionLocal() as db:
+        mine = [r for r in db.get(KbVersion, ids[0]).reviews if r.review_role == agent_sample.ROLE]
+        assert mine[0].findings["attempt"] == agent_sample.RETRY + 2
+    assert ids[0] not in queued()
+
+    assert cli.kb_sample_agent(ns(drop=[ids[4], ids[1]])) == 0        # 已下结论的不删
+    with SessionLocal() as db:
+        assert not [r for r in db.get(KbVersion, ids[4]).reviews if r.review_role == agent_sample.ROLE]
+        assert [r for r in db.get(KbVersion, ids[1]).reviews if r.review_role == agent_sample.ROLE]
+    assert cli.kb_sample_agent(ns(retry_temp=True)) == 0
+    got = queued()
+    assert {ids[0], ids[3], ids[4]} <= got and not {ids[1], ids[2]} & got
+    with SessionLocal() as db:
+        keep = {v.id: [(r.decision, r.findings) for r in v.reviews if r.review_role == agent_sample.ROLE]
+                for v in (db.get(KbVersion, ids[1]), db.get(KbVersion, ids[2]))}
+        assert keep[ids[1]][0][0] == "approve" and keep[ids[2]][0][0] == "reject"
+        assert "attempt" not in keep[ids[1]][0][1] and "attempt" not in keep[ids[2]][0][1]
+        assert agent_sample.eligible(db.get(KbVersion, ids[0]))
+        acts = {a.action: a for a in db.scalars(select(AuditLog).where(
+            AuditLog.action.in_(("kb.sample_retry_temp", "kb.sample_drop_temp"))))}
+        assert "无法解析" not in acts["kb.sample_retry_temp"].detail and "kb.sample_drop_temp" in acts
+        db.execute(delete(Job).where(Job.kind == agent_sample.JOB))
+        db.commit()

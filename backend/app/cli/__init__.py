@@ -467,11 +467,17 @@ def main(argv: list[str] | None = None) -> int:
     ksa = sub.add_parser("kb-sample-agent",
                          help="依据原文 Agent 抽检（六期 #1173）：待抽检的平台核验版本排一次批量任务（KB_SAMPLE_AGENT_SRC 开启时）")
     ksa.add_argument("--dry-run", action="store_true", help="只打印待抽检条数和校准一致率，不排队")
+    ksa.add_argument("--retry-temp", action="store_true", help="#2319：模型不可用类没下结论（如 mock 期返回格式无法解析）"
+                     "的记录重判次数归零后照常排队；已下结论和校准记录不动")
+    ksa.add_argument("--drop", type=int, action="append", default=[], metavar="VERSION_ID",
+                     help="#2320：删掉该版本上误落的 Agent 抽检临时记录（只删没下结论的，可多次）")
     ksa.set_defaults(func=kb_sample_agent)
     kbf = sub.add_parser("kb-review-backfill",
                          help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")
     kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")
     kbf.add_argument("--dry-run", action="store_true", help="只打印分类计数，不写库")
+    kbf.add_argument("--retry-temp", action="store_true", help="#2319：知识审核 Agent 上次只因模型不可用类没判成"
+                     "（如 mock 期返回格式无法解析）的在审版本重排审核（幂等，已在队列的不重复排）")
     kbf.set_defaults(func=kb_review_backfill)
     kcp = sub.add_parser("kb-candidate-promote",
                          help="候选影子期晋级：满 KB_CANDIDATE_DAYS 天且抽检没判不通过的候选转为已发布，抽检不通过的退回人工（worker 每天自动执行）")
