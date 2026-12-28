@@ -353,6 +353,19 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     from ..kb import agent_sample
 
     with SessionLocal() as db:
+        if getattr(args, "calib_stats", False):    # #2331：校准比例只读统计
+            st = agent_sample.calib_stats(db)
+            share = st["calibrated"] / st["decided"] if st["decided"] else 0.0
+            print(f"校准统计（只读）：设定比例 {st['rate']:.0%}；全量 Agent 结论 {st['decided']} 条、校准 "
+                  f"{st['calibrated']} 条（{share:.1%}）；其中仍待抽检 {st['pending_decided']} 条、校准 "
+                  f"{st['pending_calibrated']} 条（非校准结论已生效离开待抽检，只看待抽检会全是校准）；"
+                  f"等知识专家事后复核 {st['waiting']} 条；旧口径挂起可放行 {st['releasable']} 条（--calib-release）")
+            return 0
+        if getattr(args, "calib_release", False):  # #2332 方案 B：旧口径挂起的校准记录一次性放行（只放 Agent 判通过的）
+            k = agent_sample.release_calib(db, "cli", apply=not args.dry_run)
+            print(f"可放行校准记录（Agent 判通过、仍待抽检、未人工复核）{k} 条"
+                  + ("（只统计，未写库）" if args.dry_run else "，已按 Agent 结论生效，仍待知识专家事后复核"))
+            return 0
         drop = list(getattr(args, "drop", None) or [])
         if drop:                                   # #2320：误落的临时记录
             k = agent_sample.drop_temp(db, "cli", drop, apply=not args.dry_run)

@@ -582,6 +582,10 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
     auto = v.auto_review in (PLATFORM, AGENT) or compliance_auto.auto_passed(v)
     picked = not auto and v.sample_state == "pending"   # 六期 B72：人工采纳被认可类抽检抽中（app/kb/approval_sample.py）
     sample = (auto or picked) and v.sample_state not in ("passed", "failed")
+    from . import agent_sample
+    calib = agent_sample.calib_due(v)                # #2332 方案 B：校准抽中已先按 Agent 结论生效，这里是事后复核
+    agent_said = next((r.decision for r in v.reviews if r.review_role == agent_sample.ROLE), "") if calib else ""
+    sample = sample or calib
     recheck = v.recheck_state == "pending"           # 使用反馈待复查（B13）：人审版本也可以，不计入抽检不通过率
     shadow = v.status == candidate.STATUS and not v.item.retired          # 候选（三期 B24①）
     current = v.item.current_version_id == v.id and not v.item.retired and v.status == "published"
@@ -602,13 +606,14 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
     state = "passed" if decision == "pass" else "failed"
     db.add(KbReview(version_id=v.id, reviewer=user.username, review_role="sample" if sample else "recheck",
                     decision=SAMPLE_DECISIONS[decision], comment=comment[:1000]))
-    if sample:                                       # 一次看完同时了结抽检和待复查
+    if sample:                                       # 一次看完同时了结抽检和待复查；校准复核不一致以人工为准（撤回生效）
         v.sample_state = state
     if recheck:
         v.recheck_state, v.recheck_at = state, utcnow()
     db.commit()
     audit.record(db, actor=user.username, action="kb.sample", result="allowed", doc_id=v.item.doc_id,
-                 version=v.version, decision=decision, sample=sample, recheck=recheck, candidate=shadow)
+                 version=v.version, decision=decision, sample=sample, recheck=recheck, candidate=shadow,
+                 **({"calib_review": True, "agree": agent_said == SAMPLE_DECISIONS[decision]} if calib else {}))
     if sample and v.auto_review in PAUSE_CARDS:      # issue 1976：结论一出就比对停止规则，暂停出卡 / 达标恢复
         watch_pause(db, v.auto_review, user.username)
     if shadow and decision == "fail":                # 候选抽检不通过：不晋级，退回人工审核

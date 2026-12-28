@@ -785,7 +785,11 @@ def published_queue(db: Session, state: str) -> list[KbVersion]:
     if state == "sample":                               # 六期 B88：候选不是现行版本，抽检超 3 天的另并入（每版本一张）
         from ..kb import candidate
 
-        live = or_(live, candidate.sample_overdue())
+        from ..kb import agent_sample                   # #2332 方案 B：校准抽中已先生效、待知识专家事后复核的并入
+        due = agent_sample.calib_due_ids(db)
+        live = or_(live, candidate.sample_overdue(),
+                   and_(KbVersion.id.in_(due), or_(KbItem.current_version_id == KbVersion.id,
+                                                   KbVersion.status == candidate.STATUS)))
     ids = (select(KbVersion.id).join(KbItem, KbItem.id == KbVersion.item_id)
            .where(KbItem.retired.is_(False), live))
     if state != "recheck":
