@@ -473,6 +473,9 @@ def main(argv: list[str] | None = None) -> int:
                      help="#2320：删掉该版本上误落的 Agent 抽检临时记录（只删没下结论的，可多次）")
     ksa.add_argument("--calib-stats", action="store_true",
                      help="#2331：只读统计校准比例（全量与待抽检两种口径）和等知识专家复核的条数，不写库")
+    ksa.add_argument("--calib-release", action="store_true",
+                     help="#2332 方案 B：旧口径“暂不生效”挂起的校准记录（只放 Agent 判通过的）按结论一次性生效，"
+                     "仍留知识专家事后复核；配 --dry-run 只统计")
     ksa.set_defaults(func=kb_sample_agent)
     kbf = sub.add_parser("kb-review-backfill",
                          help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")

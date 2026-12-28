@@ -72,13 +72,10 @@ def _manual_samples(db: Session) -> int:
 
 
 def _calib_samples(db: Session) -> int:
-    """#2331：候选里校准抽中、Agent 结论待知识专家复核的（已计入 manual，单列便于日报看出）。"""
+    """#2331 / #2332 方案 B：校准抽中、待知识专家事后复核的（等人工，单列便于日报看出；仍 pending 的已计入 manual）。"""
     from . import agent_sample
 
-    q = (select(KbReview.findings).join(KbVersion, KbVersion.id == KbReview.version_id)
-         .where(KbVersion.status == "candidate", KbVersion.sample_state == "pending",
-                KbReview.review_role == agent_sample.ROLE, KbReview.decision.in_(("approve", "reject"))))
-    return sum(1 for f in db.scalars(q) if (f or {}).get("calibration"))
+    return len(agent_sample.calib_due_ids(db))
 
 
 def flows(db: Session, hours: int = 24, now: datetime | None = None) -> dict[str, dict[str, int]]:

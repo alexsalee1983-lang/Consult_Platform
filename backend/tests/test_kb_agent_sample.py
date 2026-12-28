@@ -158,7 +158,7 @@ def test_disabled_by_default(tmp_path, monkeypatch):
 
 
 def test_calibration_falls_back_to_manual(tmp_path, monkeypatch):
-    """校准抽中：Agent 结论只记不生效，知识专家人工抽检后比对；一致率低于下限自动退回全人工。"""
+    """校准抽中：#2332 方案 B 先按 Agent 结论生效，知识专家事后复核比对；不一致撤回生效；一致率低于下限自动退回全人工。"""
     monkeypatch.setattr(get_settings(), "kb_sample_agent_calibrate_rate", 1.0)
     _model(OK)
     with SessionLocal() as db:
@@ -166,10 +166,11 @@ def test_calibration_falls_back_to_manual(tmp_path, monkeypatch):
         while len(picked) < agent_sample.CALIB_MIN:
             vs, checker = _published(tmp_path / uuid.uuid4().hex[:6], db)
             for v in vs:
-                assert agent_sample.check(db, v) == "calibration" and v.sample_state == "pending"
+                assert agent_sample.check(db, v) == "calibration" and v.sample_state == "passed"   # 先生效
                 picked.append((v, checker))
         for v, checker in picked[:agent_sample.CALIB_MIN]:
             autopublish.sample_check(db, checker, v, "fail", "条文与原件不一致")    # 专家与 Agent 结论不一致
+            assert v.sample_state == "failed"                                         # 撤回 Agent 的生效
         monkeypatch.setattr(get_settings(), "kb_sample_agent_accuracy_min", 0.9)
         acc = agent_sample.accuracy(db)
         assert acc["fallback"] and acc["checked"] >= agent_sample.CALIB_MIN
@@ -178,6 +179,7 @@ def test_calibration_falls_back_to_manual(tmp_path, monkeypatch):
         rest = [v for v, _ in picked[agent_sample.CALIB_MIN:]] or _published(tmp_path / "x", db)[0]
         db.execute(delete(KbReview).where(KbReview.version_id == rest[0].id,
                                                      KbReview.review_role == agent_sample.ROLE))
+        rest[0].sample_state = "pending"                                          # 方案 B 下已先生效，还原成待抽检
         db.commit()
         db.refresh(rest[0])
         assert agent_sample.check(db, rest[0]) == "skipped" and rest[0].sample_state == "pending"
@@ -384,11 +386,68 @@ def test_calib_stats_full_vs_pending(tmp_path, monkeypatch, capsys):
         assert got == ["calibration"] + ["passed"] * 5
         after = agent_sample.calib_stats(db)
         assert after["decided"] - before["decided"] == 6 and after["calibrated"] - before["calibrated"] == 1
-        assert after["pending_decided"] - before["pending_decided"] == 1          # 只剩校准那条在 pending
-        assert after["pending_calibrated"] - before["pending_calibrated"] == 1
+        assert after["pending_decided"] == before["pending_decided"]              # #2332 方案 B：校准的也先生效
+        assert after["pending_calibrated"] == before["pending_calibrated"]
         assert after["waiting"] - before["waiting"] == 1 and after["rate"] == 0.0
         autopublish.sample_check(db, checker, vs[0], "pass")                      # 知识专家复核后不再等人工
         assert agent_sample.calib_stats(db)["waiting"] == before["waiting"]
     assert cli.kb_sample_agent(argparse.Namespace(dry_run=True, retry_temp=False, drop=[], calib_stats=True)) == 0
     out = capsys.readouterr().out
-    assert "校准统计" in out and "全量" in out and "等知识专家复核" in out
+    assert "校准统计" in out and "全量" in out and "等知识专家事后复核" in out and "可放行" in out
+
+
+def test_calibration_takes_effect_then_post_review(tmp_path, monkeypatch):
+    """#2332 方案 B：校准抽中即生效并进事后复核待办；复核一致保留、不一致撤回，都计入一致率，审计不记原文。"""
+    from app.project import my_tasks
+
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_calibrate_rate", 1.0)
+    _model(OK)
+    with SessionLocal() as db:
+        before = agent_sample.accuracy(db)["checked"]
+        vs, checker = _published(tmp_path, db)
+        assert [agent_sample.check(db, v) for v in vs] == ["calibration"] * 3
+        assert [v.sample_state for v in vs] == ["passed"] * 3                     # 校准抽中即生效
+        assert {v.id for v in vs} <= agent_sample.calib_due_ids(db)
+        assert {v.id for v in vs} <= {v.id for v in my_tasks.published_queue(db, "sample")}
+        autopublish.sample_check(db, checker, vs[0], "pass")                      # 一致：保留
+        autopublish.sample_check(db, checker, vs[1], "fail", "第二条与原件不一致")  # 不一致：撤回
+        db.refresh(vs[0]), db.refresh(vs[1])
+        assert vs[0].sample_state == "passed" and vs[1].sample_state == "failed"
+        due = agent_sample.calib_due_ids(db)
+        assert vs[0].id not in due and vs[1].id not in due and vs[2].id in due
+        acc = agent_sample.accuracy(db)
+        assert acc["checked"] - before == 2
+        rows = {r.detail for r in db.scalars(select(AuditLog).where(AuditLog.action == "kb.sample",
+                                                                    AuditLog.actor == checker.username))}
+        assert any('"agree": true' in d for d in rows) and any('"agree": false' in d for d in rows)
+        assert all("与原件不一致" not in d for d in rows)
+
+
+def test_cli_calib_release_only_agent_passed(tmp_path, capsys):
+    """#2332：旧口径“暂不生效”挂起的校准记录一次性放行——只放 Agent 判通过的；--dry-run 不写库；幂等。"""
+    import argparse
+
+    from app import cli
+
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        for v, decision in ((vs[0], "approve"), (vs[1], "reject")):
+            v.reviews.append(KbReview(reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE, decision=decision,
+                                      comment="校准抽中", findings={"verdict": "passed" if decision == "approve"
+                                                                     else "failed", "calibration": True}))
+        db.commit()
+        base = agent_sample.release_calib(db, "t", apply=False)
+        assert base >= 1
+    ns = dict(dry_run=True, retry_temp=False, drop=[], calib_stats=False, calib_release=True)
+    assert cli.kb_sample_agent(argparse.Namespace(**ns)) == 0
+    assert "只统计" in capsys.readouterr().out
+    with SessionLocal() as db:
+        assert db.get(KbVersion, vs[0].id).sample_state == "pending"
+    assert cli.kb_sample_agent(argparse.Namespace(**{**ns, "dry_run": False})) == 0
+    assert "已按 Agent 结论生效" in capsys.readouterr().out
+    with SessionLocal() as db:
+        assert db.get(KbVersion, vs[0].id).sample_state == "passed"
+        assert db.get(KbVersion, vs[1].id).sample_state == "pending"              # Agent 判不通过的不动
+        assert vs[0].id in agent_sample.calib_due_ids(db)                         # 仍等知识专家事后复核
+        assert agent_sample.release_calib(db, "t", apply=False) == 0
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "kb.sample_calib_release")) is not None
