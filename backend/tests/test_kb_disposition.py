@@ -25,13 +25,13 @@ def _sf(**sf) -> dict:
 @pytest.mark.parametrize(("v", "rows", "who", "kind"), [
     (_v(), [], [], dp.AGENT),                                                   # SRC 没补全过 → Agent 补全
     (_v(), [_sf(stuck=[], filled=["code"])], [source_fill.REVIEWER], dp.AUTO),  # 核验已全过 → 自动发布
-    (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], dp.MANUAL),        # 原件找不到、无白名单原网址 → 人工卡
+    (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], dp.REJECT),        # #2362 原件找不到、无白名单原网址 → 驳回回流
     (_v(), [_sf(stuck=["code"], code_check={}, code_rule=source_fill.CODE_RULE, done=["查了正文开头"])],
      [source_fill.REVIEWER], dp.REJECT),                                          # #2270 现行口径文号仍卡、无原网址 → 驳回
     (_v(), [_sf(stuck=["code"])], [source_fill.REVIEWER], dp.AGENT),           # 旧口径文号卡点 → 按 B87 重排
     (_v(), [_sf(stuck=["confidential"])], [source_fill.REVIEWER], dp.AGENT),   # 现行 guard 未命中 → 放回补全
     (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=1)], [source_fill.REVIEWER], dp.AGENT),
-    (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], dp.MANUAL),
+    (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], dp.AGENT),   # #2362 放回一次
     (_v(candidate_result="returned"), [], [], dp.MANUAL),                       # passed 但 auto_ok 为假 → 人工卡
     (_v(), [_sf(stuck=[])], ["expert1"], dp.MANUAL),                            # 人工动过 → 人工卡
     (_v(retired=True), [], [], dp.MANUAL),
@@ -135,8 +135,8 @@ def test_aged_agent_fill_goes_to_refetch_then_rejected_after_second_failure():
         st = {"kind": dp.REFETCH, "since": _ago(9), "refetch_at": _ago(9)}
         got = dp.classify(v, [_sf(stuck=["no_file"])], [], st)
         assert got.kind == dp.REJECT and "重采" in got.why                         # 拍板 3：再失败下线
-    # 没有白名单内原网址的无法重采 → 人工卡
-    assert dp.classify(_v(), [_sf(stuck=["no_file"])], [], None).kind == dp.MANUAL
+    # 没有白名单内原网址的无法重采 → 驳回回流（#2362）
+    assert dp.classify(_v(), [_sf(stuck=["no_file"])], [], None).kind == dp.REJECT
     assert dp.classify(_v(), [], [], {"kind": dp.AGENT, "since": _ago(3)}).kind == dp.MANUAL
 
 
@@ -229,9 +229,7 @@ def _agent_f(**kw) -> dict:
 
 
 @pytest.mark.parametrize(("v", "rows", "who", "reason"), [
-    (_v(), [_sf(stuck=["no_file"])], [source_fill.REVIEWER], "no_source"),
     (_v(), [_sf(stuck=["timely"], done=["补了施行日期"])], [source_fill.REVIEWER], "fill_stuck"),
-    (_v(), [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9)], [source_fill.REVIEWER], "retry_exhausted"),
     (_v(candidate_result="returned"), [], [], "human"),
     (_v(), [_sf(stuck=[])], ["expert1"], "human"),
     (_v(retired=True), [], [], "human"),
@@ -258,7 +256,7 @@ def test_agent_failed_record_is_retried_then_exhausted(monkeypatch):
     assert d.kind == dp.AGENT and d.reason == "agent_retry"
     d = dp.classify(v, [], who, {"kind": dp.AGENT, "since": _ago(0.5), "agent_retry": dp.AGENT_RETRY},
                     agent_rows=failed)
-    assert d.kind == dp.MANUAL and d.reason == "retry_exhausted"
+    assert d.kind == dp.AGENT and d.reason == dp.EXHAUSTED_RETRY               # #2362：重排满放回一次
 
 
 def test_agent_passed_but_paused_is_retried_once_resumed(monkeypatch):

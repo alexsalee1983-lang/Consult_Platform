@@ -1113,7 +1113,7 @@ def test_backfill_skip_reasons_map_to_refetch_or_manual(tmp_path, monkeypatch):
         vs = _versions(db, title)
         assert {tuple(_skip_row(db, v).get("stuck") or []) for v in vs} == {("sha256",)}
         got = dp.disposition_all(db)
-        assert {got[v.id].kind for v in vs} <= {dp.REFETCH, dp.MANUAL}               # 原网址不在白名单时转人工
+        assert {got[v.id].kind for v in vs} <= {dp.REFETCH, dp.REJECT}               # #2362：原网址不在白名单时驳回回流
     for stuck, kind in (("sha256", dp.REFETCH), ("parse", dp.REFETCH), ("missing", dp.REFETCH),
                         ("no_manifest", dp.REFETCH), ("official_source", dp.MANUAL), ("continuous", dp.MANUAL),
                         ("complete", dp.MANUAL), ("status", dp.MANUAL), ("no_target", dp.MANUAL),
@@ -1122,7 +1122,8 @@ def test_backfill_skip_reasons_map_to_refetch_or_manual(tmp_path, monkeypatch):
 
         v = _v(source_detail="原网址 https://www.example.gov.cn/x")
         with sources.official_whitelist(("https://www.example.gov.cn/",)):
-            d = dp.classify(v, [{"source_fill": {"stuck": [stuck], "skip": True, "done": ["积压回扫未交 Agent"]}}],
+            d = dp.classify(v, [{"source_fill": {"stuck": [stuck], "skip": True, "done": ["积压回扫未交 Agent"],
+                                                 "match": source_fill.MATCH_V}}],
                             [source_fill.REVIEWER])
         assert d.kind == kind, stuck
         assert stuck in source_fill.STUCK

@@ -94,6 +94,15 @@ MANUAL_DAYS = {"human": 5, "expert": 5, "not_applicable": 5, "agent_flagged": 3,
 DEADLINE_EXIT = {"human": "escalate", "expert": "escalate", "not_applicable": "escalate", "paused": "escalate",
                  "agent_flagged": "retry", "retry_exhausted": "retry", "stale": "retry",
                  "fill_stuck": "reject", "no_ref": "reject", "no_source": "reject"}
+# #2362（12-29 拍板 2，自动化优先）：人工卡 retry_exhausted / no_source 自动消化，不留在人工队列。
+# 原件找不到又没有白名单原网址的直接驳回下线并回流采集（缺口池记一条，按依据文件名）；清单比对口径升级前记的
+# “清单里找不到”先排回扫按新口径（规范化名称、网址、标准号、sha256）重比。重排满仍未过的：可重试的（模型调用失败、
+# 超时、Agent 未登记或演示模式、#2343 修复之前卡住的）放回一次，放回后仍未过或确定失败（格式解析不了等）驳回回流。
+NO_SOURCE, RETRY_FAILED = "no_source", "retry_failed"
+EXHAUSTED_RETRY, EXHAUSTED_WAIT, REMATCH = "exhausted_retry", "exhausted_wait", "rematch"
+DRAIN = (NO_SOURCE, RETRY_FAILED, EXHAUSTED_RETRY, REMATCH)
+RETRYABLE_NOTES = ("模型调用失败", "知识审核 Agent 未登记、已停用或 md 缺失", "未接入模型（演示模式）", "自动发布已暂停")
+FIX_AT = "2026-12-28T12:16:00"     # #2343 超时卡死自愈合并（UTC）；没记时间或早于此的卡点按可重试
 _URL = re.compile(r"https?://[^\s，。；、）)]+")
 log = logging.getLogger(__name__)
 
@@ -193,7 +202,7 @@ def _deadline(d: Disposition, st: dict, now: datetime) -> Disposition:
 
 def _classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict, now: datetime,
               agent_rows: list[dict | None], paused: str, idle: bool = False) -> Disposition:
-    d = _base(v, fill_rows, reviewers, st, agent_rows, paused)
+    d = _base(v, fill_rows, reviewers, st, agent_rows, paused, now)
     if d.kind in (REJECT, MANUAL):
         return d
     if (st.get("refetch_at") and d.kind in (AGENT, REFETCH)
@@ -207,7 +216,8 @@ def _classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[st
             return d
         if d.reason == CODE:
             return Disposition(REJECT, "文号永久卡点且来源说明里没有白名单内的原网址可重采，驳回下线（#2270）", CODE, d.sub)
-        return Disposition(MANUAL, "原件找不到，来源说明里没有白名单内的原网址可重采，请人补原件或驳回", "no_source")
+        return Disposition(REJECT, "原件找不到，来源说明里没有白名单内的原网址可重采，驳回下线并回流采集"
+                           "（不删除，补原件后可重新提交；#2362）", NO_SOURCE)
     if st.get("kind") == d.kind and _age(st, "since", now) > STALE_DAYS:
         if d.kind == AGENT and v.item.doc_type == "SRC" and not st.get("refetch_at") and _url(v):
             return Disposition(REFETCH, f"排补全 {STALE_DAYS} 天仍没找到原件（清单或文件缺），发采集机重采一次")
@@ -215,12 +225,33 @@ def _classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[st
     return d
 
 
-def _agent_after_review(v: KbVersion, st: dict, agent_rows: list[dict | None], paused: str) -> Disposition:
+def _exhausted(st: dict, now: datetime, notes: list[str], at: str, what: str, final: bool = True) -> Disposition:
+    """#2362：重排满仍未过的出口——可重试的放回一次；放回后仍未过或确定失败的驳回回流。
+    final=False（只因自动发布暂停卡住）不驳回，放回后仍未过留人工。"""
+    if st.get(EXHAUSTED_RETRY):
+        if _age(st, "retry_at", now) * 24 < RETRY_HOURS:
+            return Disposition(AGENT, f"{what}；已放回重试一次，等结果（#2362）", EXHAUSTED_WAIT)
+        if not final:
+            return Disposition(MANUAL, f"{what}；放回重试一次仍未过，请人看", "retry_exhausted")
+        return Disposition(REJECT, f"{what}；放回重试一次仍未过，驳回下线并回流采集（不删除，可重新提交；#2362）",
+                           RETRY_FAILED)
+    if any(n in x for x in notes for n in RETRYABLE_NOTES) or not at or at < FIX_AT:
+        return Disposition(AGENT, f"{what}；属可重试（模型调用失败、超时或 #2343 修复前卡住），放回一次（#2362）",
+                           EXHAUSTED_RETRY)
+    if not final:
+        return Disposition(MANUAL, f"{what}，请人看", "retry_exhausted")
+    return Disposition(REJECT, f"{what}；确定失败（非模型不可用类），驳回下线并回流采集（不删除，可重新提交；#2362）",
+                       RETRY_FAILED)
+
+
+def _agent_after_review(v: KbVersion, st: dict, agent_rows: list[dict | None], paused: str,
+                        now: datetime | None = None) -> Disposition:
     """非 SRC、知识审核 Agent 已审过：只出意见的归专家认可；没判成或只因暂停转人工的重排 Agent；Agent 判存疑的留人工。"""
     if agent_review.advisory(v):
         return Disposition(MANUAL, "知识审核 Agent 已出意见；第三级或初审须一位知识专家认可", "expert")
     f = dict(next((r for r in reversed(agent_rows) if r), None) or {})
     due = agent_review.retry_due(f)
+    now = now or utcnow()
     n = int(st.get("agent_retry") or 0)
     if due == "paused" and paused:
         return Disposition(MANUAL, f"知识审核 Agent 已审通过，自动发布暂停中（{paused}），恢复后重排", "paused")
@@ -231,14 +262,15 @@ def _agent_after_review(v: KbVersion, st: dict, agent_rows: list[dict | None], p
         what = "上次没判成（模型不可用、出错或返回解析不了）" if due == "failed" else "上次审过但因自动发布暂停转人工"
         if n < AGENT_RETRY:
             return Disposition(AGENT, f"知识审核 Agent {what}，重排审核（第 {n + 1} 次）", "agent_retry")
-        return Disposition(MANUAL, f"知识审核 Agent {what}，已重排 {AGENT_RETRY} 次仍未过，请人看", "retry_exhausted")
+        return _exhausted(st, now, [str(f.get("note") or "")], str(f.get("at") or ""),
+                          f"知识审核 Agent {what}，已重排 {AGENT_RETRY} 次仍未过")
     rules = "、".join(agent_review.RULES.get(k, k) for k in (f.get("rules_failed") or []))
     return Disposition(MANUAL, "知识审核 Agent 已审：存疑" + (f"，程序规则未过：{rules}" if rules else "")
                        + f"，问题 {len(f.get('issues') or [])} 条，请人看标出的问题", "agent_flagged")
 
 
 def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict | None = None,
-          agent_rows: list[dict | None] | None = None, paused: str = "") -> Disposition:
+          agent_rows: list[dict | None] | None = None, paused: str = "", now: datetime | None = None) -> Disposition:
     g = guard.check("\n".join((v.title or "", v.summary or "", v.body or "")))
     if g.blocked:
         return Disposition(REJECT, "现行机密级检测仍命中（两档都不收，拍板 2）")
@@ -255,7 +287,7 @@ def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], 
         if fits and not any(r == agent_review.REVIEWER for r in reviewers):
             return Disposition(AGENT, "排知识审核 Agent 审核" + ("（依据为空，审核里先由 Agent 补依据，#2055）" if no_ref else ""))
         if fits:
-            return _agent_after_review(v, st or {}, agent_rows or [], paused)
+            return _agent_after_review(v, st or {}, agent_rows or [], paused, now)
         if no_ref:
             return Disposition(MANUAL, "依据为空（#2055），且不适用知识审核 Agent，请人补依据或驳回", "no_ref")
         return Disposition(MANUAL, "不适用知识审核 Agent（非公开来源或须专家认可的类型），等知识专家审核", "not_applicable")
@@ -263,13 +295,19 @@ def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], 
         return Disposition(AUTO, "依据原文核验已全过，照常抽检发布")
     done = "；".join(str(x) for x in (sf.get("done") or [])) or "补全未完成"
     where = "、".join(source_fill.STUCK.get(k, k) for k in stuck)
+    if stuck == ["no_manifest"] and sf.get("skip") and int(sf.get("match") or 0) < source_fill.MATCH_V:
+        return Disposition(AGENT, "清单比对口径已更新，排积压回扫按规范化名称、网址、标准号、sha256 重新比对（#2362）",
+                           REMATCH)
     if any(k in REFETCH_STUCK for k in stuck):
         return Disposition(REFETCH, f"原件找不到（{where}），发采集机重采一次，再失败下线")
     if source_fill.temporary({"source_fill": sf}):
         if source_fill._attempt({"source_fill": sf}) <= source_fill.FILL_RETRY:
             return Disposition(AGENT, f"临时卡点（{where}），恢复后重排补全")
-        return Disposition(MANUAL, f"Agent 已做：{done}；临时卡点重排 {source_fill.FILL_RETRY} 次仍卡在：{where}",
-                           "retry_exhausted")
+        if source_fill._requeued({"source_fill": sf}):
+            return Disposition(AGENT, "重排满后已放回补全一次，等积压回扫（#2362）", EXHAUSTED_WAIT)
+        return _exhausted(st or {}, now or utcnow(), [str(x) for x in sf.get("done") or []], str(sf.get("at") or ""),
+                          f"Agent 已做：{done}；临时卡点重排 {source_fill.FILL_RETRY} 次仍卡在：{where}",
+                          final=stuck != ["paused"])
     if "confidential" in stuck and sf.get("guard"):
         return Disposition(REJECT, "补全时原件经现行机密级检测命中（已记类别），两档都不收（拍板 2）")
     if "confidential" in stuck:
@@ -332,7 +370,11 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
     code: dict[str, int] = defaultdict(int)
     docs: dict[str, set[str]] = defaultdict(set)
     expired: dict[str, int] = defaultdict(int)
+    drain: dict[str, int] = {k: 0 for k in DRAIN}
+    got = list(got)
     for d in got:
+        if d.kind != MANUAL and d.reason in drain:
+            drain[d.reason] += 1
         if d.reason == EXPIRED:
             expired[d.sub] += 1
         if d.reason == CODE:
@@ -344,7 +386,7 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
                 stuck[d.sub] += 1
     return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck),
             "fill_code_by": dict(code), "fill_code_docs": {k: len(v) for k, v in docs.items()},
-            "manual_expired_by": dict(expired),
+            "manual_expired_by": dict(expired), "auto_drain_by": drain,
             "manual_overdue": sum(1 for d in got if d.kind == MANUAL and d.overdue)}
 
 
@@ -388,6 +430,17 @@ def _reject(db: Session, v: KbVersion, why: str) -> None:
         r = KbReview(version_id=v.id, reviewer=autopublish.PLATFORM, review_role=autopublish.PLATFORM)
         db.add(r)
     r.decision, r.comment, v.status = "reject", why[:1000], "rejected"
+
+
+def _requeue_fill(db: Session, vid: int) -> bool:
+    """#2362：SRC 重排满的补全记录标“放回”，积压回扫照扫（下一次补全覆盖记录后去掉标记）。"""
+    r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.reviewer == source_fill.REVIEWER,
+                                         KbReview.review_role == source_fill.ROLE))
+    if r is None:
+        return False
+    f = dict(r.findings or {})
+    r.findings = {**f, "source_fill": {**(f.get("source_fill") or {}), "requeue": True}}
+    return True
 
 
 def _pending_agent_reviews(db: Session) -> set[int]:
@@ -446,12 +499,16 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
             acted[d.kind] += 1
             if d.kind == REJECT:
                 _reject(db, v, d.why)
+                if d.reason in (NO_SOURCE, RETRY_FAILED):      # #2362：回流采集（缺口池按原网址或依据文件名）
+                    key = _url(v) or (v.ref_document or "").strip() or v.item.doc_id
+                    signals.append(acquisition.Signal(key[:500], "external", f"reject-{vid}", impact=2))
             elif d.kind == REFETCH:
                 u = _url(v)
                 if u and not old.get("refetch_at"):        # 只重采一次（拍板 3）
                     signals.append(acquisition.Signal(u, "external", f"refetch-{vid}", impact=3))
                     new["refetch_at"] = now.isoformat()
-            elif d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy and d.reason != "agent_retry":
+            elif (d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy
+                  and d.reason not in ("agent_retry", EXHAUSTED_RETRY, EXHAUSTED_WAIT)):
                 if agent_review.enqueue(db, v, actor) is not None:
                     busy.add(vid)
             elif d.kind == AGENT and "机密级" in d.why:
@@ -465,6 +522,13 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         if new.get("refetch_at") and d.kind != REJECT:     # #2299：派包为 0 的时长记为暂停，记点推到本轮
             new["refetch_paused"] = round(_refetch_paused(old, now, idle), 4) if old.get("refetch_at") else 0.0
             new["refetch_tick"] = now.isoformat()
+        if d.reason == EXHAUSTED_RETRY and not old.get(EXHAUSTED_RETRY):    # #2362：重排满的放回一次
+            if v.item.doc_type == "SRC":
+                need_backfill = _requeue_fill(db, vid) or need_backfill
+            elif vid not in busy:
+                jobs.enqueue(db, "kb.agent_review", {"version_id": vid, "retry": True}, created_by=actor, max_attempts=3)
+                busy.add(vid)
+            new[EXHAUSTED_RETRY], new["retry_at"] = 1, now.isoformat()
         if d.reason == "deadline_retry":
             new["deadline_retry"] = 1                     # 到期只重排一次，再到期即驳回
         if r is None:
@@ -492,7 +556,8 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
                  human_required=out["human_required"], manual_overdue=out["manual_overdue"], kicked=kicked,
-                 agent_no_record=out["agent_no_record"], manual_expired_by=out["manual_expired_by"])
+                 agent_no_record=out["agent_no_record"], manual_expired_by=out["manual_expired_by"],
+                 auto_drain_by=out["auto_drain_by"])
     if stalled:
         log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布；已触发处理 %d 项",
                   "、".join(LABELS[k] for k in stalled), kicked)

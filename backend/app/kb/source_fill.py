@@ -472,7 +472,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     if filled:
         done.append("补全并在原文定位：" + "、".join(filled))
     findings = {"source_fill": {"filled": filled or carried, "stuck": stuck, "done": done, "rules": failed,
-                                "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE}}
+                                "sha256": d.sha256, "model": model, "code_check": checked, "code_rule": CODE_RULE,
+                                "at": utcnow().isoformat(timespec="seconds")}}     # #2362：区分 #2343 之前的卡点
     if has_code is not None:                           # #2270：Agent 答原文有没有文号，只记真假，取分布用
         findings["source_fill"]["has_code"] = has_code
     if masked:                                         # #2317：只记已脱敏类别与次数，不记原文
@@ -567,6 +568,7 @@ class Backfill:
     marks: dict[int, str] = dataclasses.field(default_factory=dict)     # #2268 库内回扫：不交 Agent 的版本 → 原因
     touched: set[int] = dataclasses.field(default_factory=set)          # _judge 切出的条款对上的在审版本
     todo: dict[str, list[int]] = dataclasses.field(default_factory=dict)   # 进 queue 的原件名称 → 待补全版本
+    rematched: int = 0                             # #2362：名称原样对不上、按规范化名称等兜底对上的在审条数
 
     def skip(self, key: str, n: int = 1) -> None:
         self.reasons[key] = self.reasons.get(key, 0) + n
@@ -581,6 +583,7 @@ class Backfill:
         self.marks.update(other.marks)
         self.touched |= other.touched
         self.todo.update(other.todo)
+        self.rematched += other.rematched
 
 
 def _reason(d: sources.Doc, failed: list[str]) -> str:
@@ -838,6 +841,81 @@ def _pick(cands: list[Cand]) -> tuple[sources.Doc, Path]:
     return d, Path(d.file)                         # 哪都找不到：交 _judge 记“原件文件不存在”
 
 
+MATCH_V = 2      # #2362：清单比对口径版本；跳过记录 no_manifest 低于此版本的，定去向时排回扫按新口径重比
+_EXT = re.compile(r"\.(pdf|docx?|wps|ofd|html?|txt|xlsx?|zip)$", re.I)
+_PUNCT = re.compile(r"[\s《》〈〉<>()（）\[\]【】“”\"'‘’_\-—–·・.,，、:：;；!！?？/\\]+")
+
+
+def norm_title(t: str) -> str:
+    """#2362：名称规范化（全半角、空白、书名号括号与标点、文件扩展名、大小写不计）。"""
+    s = unicodedata.normalize("NFKC", t or "").strip()
+    return _PUNCT.sub("", _EXT.sub("", s)).lower()[:200]
+
+
+def norm_url(u: str) -> str:
+    """#2362：网址规范化——去掉协议、www.、参数与锚点、末尾斜杠，主机名小写。"""
+    from urllib.parse import urlsplit
+
+    try:
+        p = urlsplit((u or "").strip())
+    except ValueError:
+        return ""
+    host = p.netloc.lower().removeprefix("www.")
+    return f"{host}{p.path.rstrip('/')}" if host else ""
+
+
+def norm_code(c: str) -> str:
+    """#2362：文号、标准号规范化（全半角、空白、各种横线不计，大写）。"""
+    s = unicodedata.normalize("NFKC", c or "").upper()
+    return re.sub(r"[\s\-—–_/]+", "", s)
+
+
+def _fill_shas(db: Session) -> dict[str, set[str]]:
+    """#2362：依据文件名 → 以往补全记录里核过的原件 sha256（同一原件其他条款补过的）。"""
+    out: dict[str, set[str]] = defaultdict(set)
+    for ref, f in db.execute(select(KbVersion.ref_document, KbReview.findings)
+                             .join(KbReview, KbReview.version_id == KbVersion.id).where(KbReview.review_role == ROLE)):
+        sha = str(((f or {}).get("source_fill") or {}).get("sha256") or "")
+        if sha:
+            out[ref or ""].add(sha)
+    return out
+
+
+def _rematch(groups: dict[str, list[KbVersion]], by_title: dict[str, list[Cand]],
+             shas: dict[str, set[str]]) -> dict[str, list[Cand]]:
+    """#2362：名称原样对不上的，依次按规范化名称、规范化网址、文号或标准号、原件 sha256 对清单，
+    只在一对一时用（库里只有这一份用这个键、清单里这个键也只对应一个名称），对不上的不返回。"""
+    cands = [c for cs in by_title.values() for c in cs]
+    ways = (
+        (lambda t, vs: {norm_title(t)}, lambda d: {norm_title(d.title)}),
+        (lambda t, vs: {norm_url(m.group(0)) for v in vs if (m := _URL.search(v.source_detail or ""))},
+         lambda d: {norm_url(d.url)}),
+        (lambda t, vs: {norm_code(v.ref_code or "") for v in vs}, lambda d: {norm_code(d.code)}),
+        (lambda t, vs: set(shas.get(t, ())), lambda d: {d.sha256}),
+    )
+    out: dict[str, list[Cand]] = {}
+    todo = {t for t in groups if t[:200] not in by_title}
+    for lib_keys, doc_keys in ways:
+        index: dict[str, list[Cand]] = defaultdict(list)
+        for c in cands:
+            for k in doc_keys(c[0]) - {""}:
+                index[k].append(c)
+        keys = {t: lib_keys(t, groups[t]) - {""} for t in todo}
+        owners: dict[str, int] = defaultdict(int)
+        for ks in keys.values():
+            for k in ks:
+                owners[k] += 1
+        for t in sorted(todo):
+            if len(keys[t]) != 1:
+                continue
+            k = next(iter(keys[t]))
+            hit = index.get(k, [])
+            if hit and owners[k] == 1 and len({d.title for d, _ in hit}) == 1:
+                out[t] = hit
+        todo -= set(out)
+    return out
+
+
 def src_backlog_db(db: Session, root: Path, retry_code: bool = False, after: str | None = None,
                    size: int | None = None) -> Backfill:
     """#2059：不依赖指定清单，从库里出发——在审、没有 agent_fill 记录的 SRC 版本按依据文件名（ref_document）归份，
@@ -865,6 +943,7 @@ def src_backlog_db(db: Session, root: Path, retry_code: bool = False, after: str
     for us in urls.values():
         for u in us:
             owners[u] += 1
+    rematched = _rematch(groups, by_title, _fill_shas(db))
     titles = sorted(t for t in groups if after is None or t > after)
     if size is not None and len(titles) > size:
         titles = titles[:size]
@@ -878,6 +957,9 @@ def src_backlog_db(db: Session, root: Path, retry_code: bool = False, after: str
             hit = by_url.get(u, [])
             if owners[u] == 1 and len({d.title for d, _ in hit}) == 1:
                 cands = hit
+        if not cands and title in rematched:
+            cands = rematched[title]
+            out.rematched += len(vs)
         if not cands:
             out.skip("no_manifest")
             out.left["no_manifest"] = out.left.get("no_manifest", 0) + len(vs)
@@ -1057,7 +1139,7 @@ def _queue(db: Session, r: Backfill, operator: str, limit: int | None, dry_run: 
             log.warning("SRC 积压回扫 %s：%d 份原件解析或核对出错，未排补全", scope or "-", r.reasons["error"])
             audit.record(db, actor=operator, action=ERROR_ACTION, result="denied", count=r.reasons["error"], scope=scope)
         audit.record(db, actor=operator, action="kb.source_fill_backfill", result="allowed", queued=len(r.queue),
-                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, scope=scope,
+                     versions=sum(n for *_, n in r.queue), done=r.done, reasons=r.reasons, left=r.left, rematched=r.rematched, scope=scope,
                      passed=sum(1 for q in r.queue if not q[2]))
     return r
 
@@ -1080,9 +1162,11 @@ def write_skips(db: Session, marks: dict[int, str]) -> int:
         if any(not skipped(f) for f in old.get(vid, [])) or (refs.get(vid) or "") in busy:
             continue
         label = STUCK.get(why, why)
-        _write(db, vid, "flag", f"积压回扫未交 Agent：{label}",
-               {"source_fill": {"stuck": [why], "skip": True, "done": [f"积压回扫未交 Agent：{label}"],
-                                "at": utcnow().isoformat(timespec="seconds")}})
+        sf = {"stuck": [why], "skip": True, "done": [f"积压回扫未交 Agent：{label}"],
+              "at": utcnow().isoformat(timespec="seconds")}
+        if why == "no_manifest":
+            sf["match"] = MATCH_V                      # #2362：按新口径比过仍对不上，定去向可直接驳回回流
+        _write(db, vid, "flag", f"积压回扫未交 Agent：{label}", {"source_fill": sf})
         n += 1
     return n
 
