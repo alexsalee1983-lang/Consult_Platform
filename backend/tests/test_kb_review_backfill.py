@@ -123,6 +123,9 @@ def test_backfill_retry_temp_requeues_mock_era_failures(lib, model, monkeypatch,
         assert run(True) == 0
         return int(re.search(r"待重审 (\d+) 条（只统计", capsys.readouterr().out).group(1))
 
+    with SessionLocal() as db:     # 先清队列再取基数：残留版本若已在队列，基数不计它，清队列后会被计入
+        db.execute(delete(Job).where(Job.kind == "kb.agent_review"))
+        db.commit()
     base = pending()
     with SessionLocal() as db:
         mock, flagged = _backlog(db, author, law, source_detail=OFFICIAL), _backlog(db, author, law, source_detail=OFFICIAL)
