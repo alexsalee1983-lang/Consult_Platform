@@ -43,7 +43,7 @@ fi
 if [ -n "$warn" ]; then
   { echo "⚠ 采样断流：$warn，请查 kb_rate_probe.sh 与 cron。"; echo; cat "$BODY_FILE"; } > "$BODY_FILE.w" && mv "$BODY_FILE.w" "$BODY_FILE"
 fi
-URL=$(set -o pipefail; cd "$GH_DIR" && gh issue comment "$ISSUE" --repo "$REPO" --body-file "$BODY_FILE" 2>>"$LOG" | tail -1)
+URL=$(set -o pipefail; cd "$GH_DIR" && gh issue comment "$ISSUE" --repo "$REPO" --body-file - < "$BODY_FILE" 2>>"$LOG" | tail -1)
 RC=$?
 echo "$(date -Iseconds) posted rc=$RC warn=${warn:+1} $URL" >> "$LOG"
 exit "$RC"

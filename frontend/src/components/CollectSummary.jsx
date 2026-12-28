@@ -113,6 +113,7 @@ export function CollectGate({ gate, base, code, onReleased }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const unmet = gate.conditions.filter((c) => !c.ok);
+  const ok = gate.conditions.length > 0 && !unmet.length;   // issue 2329（总成 2.12 ②）：状态只由条件逐条实算
   const can = (gate.allowed_actions || []).includes("release");
   const go = async () => {
     if (!(await askConfirm({ title: "放行回收完成关口？", risk: "放行后记下关口快照，中期材料解锁；取证矩阵格子不能再改。", okText: "放行" }))) return;
@@ -122,8 +123,8 @@ export function CollectGate({ gate, base, code, onReleased }) {
   return (
     <section className="pnl pad mt8" aria-label="回收完成关口">
       <div className="sb mb8"><b>调研 → 分析：{gate.name}</b>
-        {gate.released ? <StatusChip tone={gate.ok ? "ok" : "warn"}>{gate.ok ? "已放行" : "已放行 · 条件被推翻，需更新"}</StatusChip>
-          : gate.ok ? <StatusChip tone="ok">已满足</StatusChip> : <StatusChip tone="warn">未满足 {unmet.length} 条</StatusChip>}</div>
+        {gate.released ? <StatusChip tone={ok ? "ok" : "warn"}>{ok ? "已放行" : "已放行 · 条件被推翻，需更新"}</StatusChip>
+          : ok ? <StatusChip tone="ok">已满足</StatusChip> : <StatusChip tone="warn">未满足 {unmet.length} 条</StatusChip>}</div>
       <ul className="lst">
         {gate.conditions.map((c) => (
           <li key={c.key} className="sb" aria-label={`关口条件 ${c.label}`}>
