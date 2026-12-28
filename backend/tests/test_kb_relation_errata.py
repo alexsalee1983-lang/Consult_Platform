@@ -72,6 +72,7 @@ def _section_state(code: str) -> tuple[int, str]:
 
 
 def test_relation_api_admin_only_and_supersede_flows_to_projects(people) -> None:
+    """AC-fresh-07（条目被“取代”：在途章节出“依据已换版”并带旧 → 新条款）、AC-fresh-09（已签件原签署版本不动，出勘误卡）。"""
     new = _publish(people, f"R1695-NEW-{TAG}")
     old = _publish(people, f"R1695-OLD-{TAG}")
     open_code = _project_citing(old)
@@ -141,6 +142,7 @@ def test_bad_relations_field_rejected() -> None:
 
 
 def test_basis_framework_supersede_marks_items_and_open_sections(people) -> None:
+    """AC-fresh-07（视角映射换版）：受影响条目进复查（“依据已变”），引用它的在途章节出“依据已换版”勘误条。"""
     ctl = f"TZ{TAG}.ORG.01"
     fw = f"TZFW{TAG}"
     catalog = {"version": "t0", "controls": [{"id": ctl, "name": "职责", "product": "SOC", "domain": "组织与人员",

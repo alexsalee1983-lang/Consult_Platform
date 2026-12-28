@@ -126,7 +126,7 @@ const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", s
   fill: ["collect", "intake", "expert"] };
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与口径变更标记 + 产品 × 域热力图 + 筛选", async () => {
+test("AC-health-01 / AC-health-08 / 六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与口径变更标记 + 产品 × 域热力图 + 筛选", async () => {
   roles = ["knowledge_admin"];
   const ov = vi.fn(() => Promise.resolve(OVERVIEW));
   Object.assign(stub, { kbHealthOverview: ov });
@@ -198,7 +198,7 @@ test("K3：顾问看健康总览也有依据层可用率，但不出缺口去向
   expect(board).not.toHaveBeenCalled();
 });
 
-test("六期 A64 红线指标异常才出横幅（编造条款号 > 0、依据层可用率 < 95%）", async () => {
+test("AC-health-12：六期 A64 红线指标异常才出横幅（编造条款号 > 0、依据层可用率 < 95%）", async () => {
   roles = ["knowledge_admin"];
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, banners: [
     { kind: "basis_rate", text: "依据层可用率 91% 低于 95%" },
@@ -217,7 +217,7 @@ function Where() {
   return <div aria-label="当前地址">{decodeURIComponent(pathname + search)}</div>;
 }
 
-test("54-v4 F08：知识管理员、咨询业务负责人、知识专家点格跳缺口与补齐，带筛选只显示该格", async () => {
+test("AC-health-06 / 54-v4 F08：知识管理员、咨询业务负责人、知识专家点格跳缺口与补齐，带筛选只显示该格", async () => {
   for (const r of [["knowledge_admin"], ["project_lead"], ["knowledge_expert"]]) {
     roles = r;
     Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW) });
@@ -233,7 +233,7 @@ test("54-v4 F08：知识管理员、咨询业务负责人、知识专家点格�
   await act(async () => { root = createRoot(el); });
 });
 
-test("54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节，没有批次、要人做的、明细和任何链接", async () => {
+test("AC-health-07 / 54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节，没有批次、要人做的、明细和任何链接", async () => {
   roles = ["consultant"];
   const cell = vi.fn(() => Promise.resolve(CELL));
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: cell });
@@ -288,7 +288,7 @@ test("A191 D-01：接口报错照实显示错误，不回落示意数据；?demo
   expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(2);
 });
 
-test("A191：健康总览四类图表——三环、30 天走势、各域可写率雷达、逐产品可写率，数字全取接口", async () => {
+test("AC-health-01：A191 健康总览四类图表——三环、30 天走势、各域可写率雷达、逐产品可写率，数字全取接口", async () => {
   roles = ["knowledge_admin"];
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, basis_rate: 91, basis_target: 95 }) });
   const c = await render(<KbHealth />, "/kb/health");
@@ -336,7 +336,7 @@ test("A191 第五节 #9 / issue 2073（按 v10）：月度计划页签所有人�
   expect(plan).toHaveBeenCalledTimes(2);
 });
 
-test("六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {
+test("AC-health-10：六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {
   roles = ["knowledge_admin"];
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW),
     kbTrialCalibration: () => Promise.resolve({ last: { date: "2026-12-01", deviated: 2, judged: 6, rules_version: "r1" }, pending: 1, cards: [] }) });
@@ -347,7 +347,7 @@ test("六期 B57 健康总览只加一行试写校准入口：上次校准日期
   expect(line.querySelector("a").getAttribute("href")).toBe("/my-tasks");
 });
 
-test("六期 B57 尚未校准、无待审建议时只显示状态，不给入口", async () => {
+test("AC-health-10：六期 B57 尚未校准、无待审建议时只显示状态，不给入口", async () => {
   roles = ["knowledge_admin"];
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW),
     kbTrialCalibration: () => Promise.resolve({ last: null, pending: 0, cards: [] }) });

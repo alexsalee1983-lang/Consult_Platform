@@ -64,6 +64,7 @@ def test_recheck_queue_excludes_basis_expiry():
 
 
 def test_admin_clears_basis_expiry_but_not_method():
+    """AC-fresh-11：知识管理员能清依据层的到期异常，不能清方法层的（403，归知识专家）。"""
     basis = _flagged("REF")
     method = _flagged("MTD")
     with SessionLocal() as db:

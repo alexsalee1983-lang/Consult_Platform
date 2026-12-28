@@ -37,6 +37,7 @@ def _texts(content: bytes) -> str:
 
 
 def test_wait_lists_missing(proj):  # noqa: F811
+    """AC-p59-plan-pack-04：前三份未就绪，评审 PPT 等前置并列缺哪份，不出幻灯。"""
     code, member = proj
     d = _deck(member, code)
     assert d["status"] == "wait" and d["slides"] == []
@@ -47,6 +48,7 @@ def test_wait_lists_missing(proj):  # noqa: F811
 
 
 def test_draft_from_three_sources(proj):  # noqa: F811
+    """AC-p59-plan-pack-04：前三份就绪后自动出草稿。"""
     code, member = proj
     _ready(code)
     d = _deck(member, code)
@@ -64,6 +66,7 @@ def test_draft_from_three_sources(proj):  # noqa: F811
 
 
 def test_edit_comment_export_and_stale(proj):  # noqa: F811
+    """AC-p59-plan-pack-15（改字存新版本、批注、审计不记原文）、AC-p59-plan-pack-16（导出 PPT 含改后文字，同一份数据）。"""
     code, member = proj
     _ready(code)
     url = f"/api/projects/{code}/plan/review-deck/slides/target"

@@ -55,7 +55,7 @@ test("按部门分页签、一题一行；人改与本版改动标记；页签�
   expect(btn(c, "生成增量补发件").disabled).toBe(true);
 });
 
-test("点题行内改：题干、选项（/ 分隔按顺序锚定）、角色、跳题一起保存", async () => {
+test("AC-p59-survey-prep-11：点题行内改：题干、选项（/ 分隔按顺序锚定）、角色、跳题一起保存", async () => {
   stub.surveyQ = async () => VIEW();
   stub.surveyQEdit = vi.fn(async () => VIEW());
   const c = await render();
@@ -93,7 +93,7 @@ test("issue 2194（总成 2.7）：改题先显示新题干；失败回滚到原
   expect(c.querySelector('[role="alert"]')).toBeNull();
 });
 
-test("拖动把手 Alt+↓ 等价排序", async () => {
+test("AC-p59-survey-prep-11：拖动把手 Alt+↓ 等价排序", async () => {
   stub.surveyQ = async () => VIEW();
   stub.surveyQOrder = vi.fn(async () => VIEW());
   const c = await render();
@@ -102,7 +102,7 @@ test("拖动把手 Alt+↓ 等价排序", async () => {
   expect(stub.surveyQOrder).toHaveBeenCalledWith("BANK-A", "运维部", [2, 1]);
 });
 
-test("加题三种：从题库挑（按本部门）、Agent 按检查点出题、手写必须挂检查点", async () => {
+test("AC-p59-survey-prep-12、AC-p59-survey-prep-14：加题三种：从题库挑（按本部门）、Agent 按检查点出题、手写必须挂检查点", async () => {
   stub.surveyQ = async () => VIEW();
   stub.surveyQBank = vi.fn(async () => [{ qid: "Q-09", control: "SOC.PRC.01", text: "告警规则多久复核一次" }]);
   stub.surveyQAdd = vi.fn(async () => VIEW());
@@ -127,7 +127,7 @@ test("加题三种：从题库挑（按本部门）、Agent 按检查点出题�
     control: "SOC.PRC.04", role: "", options: ["无", "有"] });
 });
 
-test("Agent 草稿行：起草中不可改；草稿出来后确认 / 放弃", async () => {
+test("AC-p59-survey-prep-13：Agent 草稿行：起草中不可改；草稿出来后确认 / 放弃", async () => {
   stub.surveyQ = async () => VIEW({ rows: [R(5, "A-1", "起草中", { draft: true, drafting: true }), R(6, "A-2", "审计整改是否按期验证", { draft: true })] });
   stub.surveyQConfirm = vi.fn(async () => VIEW());
   const c = await render();
@@ -137,7 +137,7 @@ test("Agent 草稿行：起草中不可改；草稿出来后确认 / 放弃", as
   expect(stub.surveyQConfirm).toHaveBeenCalledWith("BANK-A", 6, true);
 });
 
-test("删题：只靠问卷取证时弹“覆盖会下降，改成访谈吗？”三选", async () => {
+test("AC-p59-survey-prep-15：删题：只靠问卷取证时弹“覆盖会下降，改成访谈吗？”三选", async () => {
   stub.surveyQ = async () => VIEW();
   stub.surveyQImpact = async () => ({ id: 2, questionnaire_only: true, prompt: "覆盖会下降，改成访谈吗？" });
   stub.surveyQRemove = vi.fn(async () => VIEW());

@@ -76,6 +76,7 @@ test("点选定先看联动与 D5/D6/D7 影响预览，写理由后确认选定�
   expect(rec.textContent).toContain("先做特权账号");
 });
 
+// AC-p59-plan-pack-02：没有决策卡题目时给“Agent 出题”下一步（路线图空态见 RoadmapTable.test.jsx）
 test("没有题目时可请 Agent 出题", async () => {
   stub.tradeoffs = async () => ({ ...VIEW, questions: [], decided: [] });
   let called = 0;

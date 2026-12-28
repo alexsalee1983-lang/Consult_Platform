@@ -74,6 +74,7 @@ def test_expired_not_stale_before_check():
 
 
 def test_no_signal_renews_by_rule():
+    """AC-fresh-04：到期且无签字改动、无顾问反馈——按程序规则自动续期，审计记条目编号与方式，不出复核卡。"""
     doc_id, vid = _item()
     _feedback(doc_id, "useful")                                              # “有用”不算异常
     _feedback(doc_id, "outdated", days_ago=500)                              # 上一周期的反馈不算
@@ -115,6 +116,7 @@ def test_signal_agent_renews(model):  # noqa: F811
 
 
 def test_signal_without_model_is_conservative():
+    """AC-fresh-06：网关 / 模型不可用时有信号的到期条目不自动续期，保守标“过时”进复核。"""
     doc_id, vid = _item()
     _feedback(doc_id)
     out, v = _run(vid)                                                       # 未接模型：判不了就转人工复核

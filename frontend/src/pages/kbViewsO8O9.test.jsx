@@ -60,7 +60,7 @@ const PANO = (extra = {}) => ({ view: "product", product: "SOC", view_kind: "能
   coverage: [], types: [], growth: [{ date: "2026-12-01", n: 3 }], reuse: { top: [], zero: 3 },
   options: { products: [{ code: "SOC", name: "SOC 评估" }], industries: [], regions: {} }, ...extra });
 
-test("O8 知识全景：产品视图选能力视角时出能力项 × 知识层矩阵，控制项可点下钻；空时给空态", async () => {
+test("AC-kpano-10：O8 知识全景：产品视图选能力视角时出能力项 × 知识层矩阵，控制项可点下钻；空时给空态", async () => {
   Object.assign(stub, { kbPanorama: () => Promise.resolve(PANO({ capabilities: [
     { key: "CAP.BUS.02", name: "治理、指标与管理汇报", ref: "Business 4", controls: ["SOC.MET.01"], items: 2,
       cells: { 依据: 1, 方法: 1, 实践: 0, 样例: 0, 行业参考: 0 } }] })) });

@@ -55,6 +55,7 @@ test("草稿规则：改起始季度归段、改阶段移到段首、平移越�
   expect(diffEdits(ROWS, [ROWS[0], applyEdit(ROWS[1], "owner", "运营部"), ROWS[2]])).toEqual([{ id: "M-02", owner: "运营部" }]);
 });
 
+// AC-p59-plan-pack-12：行内改起始季度、甘特实时刷新、依赖冲突标红且不能保存、保存只带改过的字段（勾选批量后移见下一个用例）
 test("表格改起始季度：甘特实时刷新、依赖冲突标红并禁止保存；改回后保存只带改过的字段", async () => {
   stub.roadmapTable = () => Promise.resolve(TABLE);
   const saved = [];
@@ -90,6 +91,7 @@ test("勾选行整体后移一季；没勾选提示先勾选", async () => {
   expect(el.textContent).toContain("后移一季 2 行");
 });
 
+// AC-p59-plan-pack-13：拖动甘特条按季度吸附，等于改表格起始季度
 test("甘特拖动按季度吸附，等于改起始季度", async () => {
   stub.roadmapTable = () => Promise.resolve(TABLE);
   await render(<RoadmapTable code="BANK-A" />);
@@ -102,6 +104,7 @@ test("甘特拖动按季度吸附，等于改起始季度", async () => {
   expect(el.querySelector("[aria-label='M-01 起始季度']").value).toBe("2");
 });
 
+// AC-p59-plan-pack-14：选节奏模板、排程出原 / 新对照与例外，接受才写回，可恢复 Agent 起草版（可复现、约束见 test_roadmap_table_a245.py）
 test("程序排程：默认节奏取决策卡，先出原 / 新对照与例外，接受才写回；恢复 Agent 起草版", async () => {
   stub.roadmapTable = () => Promise.resolve(TABLE);
   const calls = [];
@@ -135,6 +138,7 @@ test("程序排程：默认节奏取决策卡，先出原 / 新对照与例外�
   expect(el.textContent).toContain("已恢复 Agent 起草版");
 });
 
+// AC-p59-plan-pack-02：路线图没有 Agent 起草版，空态写下一步，不出假数据
 test("没有 Agent 起草版：空状态，不出假数据", async () => {
   stub.roadmapTable = () => Promise.resolve({ ...TABLE, rows: [], agent_draft: false });
   await render(<RoadmapTable code="BANK-A" />);

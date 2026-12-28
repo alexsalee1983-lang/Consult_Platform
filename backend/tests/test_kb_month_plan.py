@@ -176,7 +176,7 @@ def test_api_view_readonly_and_admin_priority_with_reason(monkeypatch):
 
 
 def test_human_gap_in_plan_gets_assignee_and_one_card(monkeypatch):
-    """#1730（总成 6.2 / 走查 C10）：计划行“由谁”是人时自动派人出补齐卡；同一缺口只一张卡，重排不改已派的人。"""
+    """AC-health-09 / #1730（总成 6.2 / 走查 C10）：计划行“由谁”是人时自动派人出补齐卡；同一缺口只一张卡，重排不改已派的人。"""
     from app.kb import gap_plan
     from app.models import User
     from app.project import my_tasks

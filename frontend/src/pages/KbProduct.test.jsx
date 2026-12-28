@@ -43,7 +43,7 @@ const tab = async (label) => {
   await act(async () => { b.click(); });
 };
 
-test("顾问：页头三指标、无基线候选；六个页签每行带层；黄金样例单列；无占位按钮", async () => {
+test("AC-kprod-01：顾问：页头三指标、无基线候选；六个页签每行带层；黄金样例单列；无占位按钮", async () => {
   await render();
   expect(asked).toEqual(["SOC"]);
   const kpi = el.querySelector("[aria-label='产品指标']").textContent;
@@ -69,7 +69,7 @@ test("顾问：页头三指标、无基线候选；六个页签每行带层；�
   for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
 });
 
-test("知识管理员：待审基线候选 N 链到 版本与审批", async () => {
+test("AC-kprod-07：知识管理员：待审基线候选 N 链到 版本与审批", async () => {
   admin = true;
   await render();
   expect(el.textContent).toContain("待审基线候选 3");

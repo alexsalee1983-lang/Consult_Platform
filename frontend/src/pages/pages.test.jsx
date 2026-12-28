@@ -181,7 +181,7 @@ const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按�
   issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
     { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
 
-test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ① 会议轴 → ② 当前节点 → ③ 健康 → ④～⑦，不再列待办", async () => {
+test("AC-home-07 / issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ① 会议轴 → ② 当前节点 → ③ 健康 → ④～⑦，不再列待办", async () => {
   stubOverview();
   stub.pm = async () => PM_PLAN;
   stub.projectHealth = async () => HEALTH5;
@@ -1008,7 +1008,7 @@ test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", 
 });
 
 // ---- 六期 issue 1586（总成 6.7 项目侧）：章头“依据已换版 · 看勘误”→ 勘误卡 → 保留并注明存新版本 ----
-test("在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
+test("AC-fresh-08：在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
   const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已被替代", new: "某办法（2031 修订）" };
   stubDeliverable({ ...DELIV, status: "drafting", sections: [
     { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [basis], human_final: false }] },
@@ -1032,7 +1032,7 @@ test("在办章节依据换版：章头角标开勘误卡，保留并注明在�
 });
 
 // ---- 六期 issue 1586（总成 6.7）：质量事件“引用已废止依据”去向勘误卡（?errata=1 直接打开） ----
-test("带 errata=1 进在办件：跳到受影响章节并直接打开依据换版勘误卡", async () => {
+test("AC-fresh-10：带 errata=1 进在办件：跳到受影响章节并直接打开依据换版勘误卡", async () => {
   const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已废止", new: "" };
   stubDeliverable({ ...DELIV, status: "drafting", sections: [
     { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [], human_final: false },

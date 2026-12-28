@@ -50,7 +50,7 @@ test("改写该章后后端不再返回 basis：条消失", async () => {
   expect(c.querySelector('[aria-label="依据已换版"]')).toBeNull();
 });
 
-test("已签件：勘误卡只提示不改原件，看勘误页走只读接口，更正走修订清单", async () => {
+test("AC-fresh-09：已签件：勘误卡只提示不改原件，看勘误页走只读接口，更正走修订清单", async () => {
   stub.errata = vi.fn(async () => ({ deliverable: "D4", signed: true, revision: 2, text: "",
     items: [{ section: 3, title: "数据出境", ref: "L4-BASIS-1", change: "依据已换版" }] }));
   const pick = vi.fn();
@@ -89,7 +89,7 @@ test("受影响段落只取提到该依据的段，保留并注明加在段末",
   expect(rewritePrompt(ROW)).toContain("请按新版改写本段");
 });
 
-test("勘误卡显示旧条款 → 新条款与受影响段落，按钮带回段落", async () => {
+test("AC-fresh-08：勘误卡显示旧条款 → 新条款与受影响段落，按钮带回段落", async () => {
   const onRewrite = vi.fn(), onKeep = vi.fn();
   const c = await render(<BasisErrataCard rows={[ROW, { doc_id: "L4-B", ref: "L4-B", change: "basis", old: "某标准 2019", new: "" }]}
     body={BODY} onRewrite={onRewrite} onKeep={onKeep} onClose={() => {}} />);
