@@ -26,7 +26,9 @@ mkdir -p "$Q"
 log() { echo "$(date -Iseconds) $*" >> "$LOG"; }
 
 # 队列一行：时间<TAB>单号<TAB>消息（换行转成字面 \n）。先入队再抢锁，保证第二份退出时消息不丢。
-line=$(printf '%s\t%s\t%s' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$KEY" "$(printf '%s' "$MSG" | sed ':a;N;$!ba;s/\n/\n/g')")
+# 转义：反斜杠→\\，换行→\n，TAB→\t，CR→\r；汇总时还原。
+bs='\'; esc=${MSG//"$bs"/"$bs$bs"}; esc=${esc//$'\n'/\\n}; esc=${esc//$'\t'/\\t}; esc=${esc//$'\r'/\\r}
+line=$(printf '%s\t%s\t%s' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$KEY" "$esc")
 exec 8>>"$Q/.queue.append.lock"; flock 8; printf '%s\n' "$line" >> "$QF"; flock -u 8
 
 exec 9>"$Q/.send.lock"
@@ -42,13 +44,21 @@ fi
 SUM=$Q/.summary.$$
 trap 'rm -f "$SUM"' EXIT
 n=$(wc -l < "$QF")
-awk -F'\t' '{ if (!($2 in last)) order[++c]=$2; last[$2]=$1 " " $3 }
-  END { for (i=1;i<=c;i++) print "- " order[i] "：" last[order[i]] }' "$QF" | sed 's/\n/ /g' > "$SUM.body"
+awk -F'\t' '
+  function unesc(t,   o, i, ch, nx) { o = ""
+    for (i = 1; i <= length(t); i++) { ch = substr(t, i, 1)
+      if (ch == "\\" && i < length(t)) { nx = substr(t, ++i, 1)
+        o = o (nx == "n" ? "\n" : nx == "t" ? "\t" : nx == "r" ? "\r" : nx) } else o = o ch }
+    return o }
+  { if (!($2 in last)) order[++c]=$2; last[$2]=$1 " " $3 }
+  END { for (i=1;i<=c;i++) print "- " order[i] "：" unesc(last[order[i]]) }' "$QF" > "$SUM.body"
 { echo "试用机回报补发汇总（队列 $n 条，每单取最新结论）"; cat "$SUM.body"; } > "$SUM"
 rm -f "$SUM.body"
 if bash -c "$SEND" < "$SUM" >> "$LOG" 2>&1; then
   # 只删已汇总的前 n 行，期间新入队的保留
+  flock 8   # 与入队同锁，清队列期间入队的消息不丢
   tail -n +"$((n + 1))" "$QF" > "$QF.tmp" && mv "$QF.tmp" "$QF"
+  flock -u 8
   log "sent summary of $n queued lines"
 else
   log "send failed, queue kept ($n lines)"
