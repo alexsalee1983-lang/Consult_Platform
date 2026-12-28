@@ -220,8 +220,9 @@ def _has_body(d: object) -> bool:
     return any(s.current_version for s in getattr(d, "sections", None) or ())
 
 
-def facts_skip(db: Session, project: Project) -> str:
-    """只生成 D3 的运行不发起的原因（空串表示可以发起）：可重复执行，已有正文、已签署、已有运行都不动。"""
+def facts_skip(db: Session, project: Project, regenerate: bool = False) -> str:
+    """只生成 D3 的运行不发起的原因（空串表示可以发起）：可重复执行，已有正文、已签署、已有运行都不动。
+    regenerate：项目经理“重新生成”（issue 2301：评审有“重要”项），已有正文也发起，已签署仍不动。"""
     from . import practice
 
     if project.deleted_at is not None or project.accepted_on is not None or project.terminated_on is not None:
@@ -240,8 +241,8 @@ def facts_skip(db: Session, project: Project) -> str:
     if step is None:
         return "no_step"
     d = deliverables.get_deliverable(db, project, FACTS_DELIVERABLE)
-    if d is None or getattr(d, "status", "") == "signed" or _has_body(d):
-        return "has_body"
+    if d is None or getattr(d, "status", "") == "signed" or (_has_body(d) and not regenerate):
+        return "signed" if regenerate else "has_body"
     try:
         runtime.ready_doc(db, step.agent)
     except runtime.AgentNotReady:
@@ -249,10 +250,11 @@ def facts_skip(db: Session, project: Project) -> str:
     return ""
 
 
-def start_facts(db: Session, user: User, project: Project, trigger: str = "") -> AgentRun | None:
+def start_facts(db: Session, user: User, project: Project, trigger: str = "",
+                regenerate: bool = False) -> AgentRun | None:
     """只生成 D3：从写 D3 那一步开始、到它为止；不能发起时返回 None（不报错，平台规则调用）。
     issue 2202：不发起也落审计（run.start result=skipped reason=…），D3 页由 facts_hint 给一行原因，不再静默。"""
-    reason = facts_skip(db, project)
+    reason = facts_skip(db, project, regenerate)
     if reason:
         audit.record(db, actor=user.username, action="run.start", result="skipped", project_code=project.code,
                      only=FACTS_DELIVERABLE, reason=reason, **({"trigger": trigger} if trigger else {}))
@@ -276,6 +278,7 @@ def start_facts(db: Session, user: User, project: Project, trigger: str = "") ->
 
 FACTS_SKIP_TEXT = {
     "closed": "项目已结束", "practice": "练习项目不自动发起", "no_consent": "严格保护项目没有有效的客户书面同意",
+    "signed": "事实清单已签署，不能再重新生成", "active_run": "交付链还有运行没结束，等它结束再重新生成",
     "catalog": "服务产品配置有问题", "no_step": "交付链里没有写 D3 的步骤", "agent_not_ready": "写 D3 的 Agent 暂不可用",
 }
 

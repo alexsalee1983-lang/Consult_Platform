@@ -1046,3 +1046,175 @@ def test_guard_recheck_apply_releases_clean_keeps_hits(tmp_path, monkeypatch, ca
         assert source_fill.guard_stats(db)["total"] <= t0 - 1          # 库里别的测试留下的干净旧记录也一并放回
     assert main(["kb-fill-guard-recheck", "--apply"]) == 0               # 再跑：已放回的不再算
     assert "放回补全 0 条" in capsys.readouterr().out
+
+
+# ---- #2268 N1：回扫不交 Agent 的版本逐条写跳过记录，定去向按记录分到重采 / 驳回 / 人工，不再一律算“Agent 补全” ----
+
+def _skip_row(db, v) -> dict:
+    r = _fill(db, v)
+    return (r.findings or {}).get("source_fill") or {} if r else {}
+
+
+def test_backfill_writes_skip_record_per_version_and_disposition_follows(tmp_path, monkeypatch):
+    from app.kb import disposition as dp
+    from app.kb import sources
+
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    (root / "sub").mkdir(parents=True)
+    url = f"https://www.example.gov.cn/{uuid.uuid4().hex}"
+    manifest, src, title = _manual_backlog(root / "sub", monkeypatch, url=url)
+    text = manifest.read_text(encoding="utf-8")
+    manifest.unlink()
+    with SessionLocal() as db:
+        ids = [v.id for v in _versions(db, title)]
+        assert {dp.disposition_all(db)[i].kind for i in ids} == {dp.AGENT}
+        assert dp.summary(db)["agent_no_record"] >= len(ids) == 3                  # 口径数：回扫前这几条算在内
+        source_fill.src_backfill(db, None, root, "platform", dry_run=True)          # 只读不写记录
+        assert all(_fill(db, v) is None for v in _versions(db, title))
+        source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        vs = _versions(db, title)
+        assert all(_skip_row(db, v).get("stuck") == ["no_manifest"] and _skip_row(db, v).get("skip") for v in vs)
+        assert all(_fill(db, v).decision == "flag" and _fill(db, v).reviewer == source_fill.REVIEWER for v in vs)
+        assert not any(source_fill._has_fill(db, v.id, False) for v in vs)         # 跳过记录不算已处理，下轮照扫
+        with sources.official_whitelist(("https://www.example.gov.cn/",)):
+            got = dp.disposition_all(db)
+        assert {got[i].kind for i in ids} == {dp.REFETCH}
+        assert "agent_no_record" in dp.summary(db)
+    # 原件补回：下一轮照常排补全，补全记录覆盖跳过记录
+    manifest.write_text(text, encoding="utf-8")
+    with SessionLocal() as db:
+        r = source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        assert [d.title for d, *_ in r.queue if d.title == title] == [title]
+        source_fill.run(db, _job_payload(db))
+        db.commit()
+        assert all(not _skip_row(db, v).get("skip") for v in _versions(db, title) if _fill(db, v))
+
+
+def test_backfill_skip_reasons_map_to_refetch_or_manual(tmp_path, monkeypatch):
+    from app.kb import disposition as dp
+    from app.kb import sources
+
+    _model(GOOD)
+    root = tmp_path / "downloads"
+    (root / "sub").mkdir(parents=True)
+    manifest, src, title = _manual_backlog(root / "sub", monkeypatch)
+    sha = hashlib.sha256((src / "a.txt").read_bytes()).hexdigest()
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace(sha, "0" * 64), encoding="utf-8")  # 原件与清单不一致
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, None, root, "platform")
+        db.commit()
+        vs = _versions(db, title)
+        assert {tuple(_skip_row(db, v).get("stuck") or []) for v in vs} == {("sha256",)}
+        got = dp.disposition_all(db)
+        assert {got[v.id].kind for v in vs} <= {dp.REFETCH, dp.MANUAL}               # 原网址不在白名单时转人工
+    for stuck, kind in (("sha256", dp.REFETCH), ("parse", dp.REFETCH), ("missing", dp.REFETCH),
+                        ("no_manifest", dp.REFETCH), ("official_source", dp.MANUAL), ("continuous", dp.MANUAL),
+                        ("complete", dp.MANUAL), ("status", dp.MANUAL), ("no_target", dp.MANUAL),
+                        ("error", dp.MANUAL)):
+        from .test_kb_disposition import _v
+
+        v = _v(source_detail="原网址 https://www.example.gov.cn/x")
+        with sources.official_whitelist(("https://www.example.gov.cn/",)):
+            d = dp.classify(v, [{"source_fill": {"stuck": [stuck], "skip": True, "done": ["积压回扫未交 Agent"]}}],
+                            [source_fill.REVIEWER])
+        assert d.kind == kind, stuck
+        assert stuck in source_fill.STUCK
+
+
+def test_settled_code_releases_whole_doc(tmp_path, monkeypatch):
+    """#2298 N10：同一原件（名称、sha256 相同）文号核定一次，其余只卡文号的条款回扫时一起放行，不逐条重采驳回。"""
+    _model({**GOOD, "code": "示范令第99号"})
+    manifest, src, title = _manual_backlog(tmp_path, monkeypatch)
+    with SessionLocal() as db:
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        vs = _versions(db, title)
+        assert not source_fill.src_backlog(db, manifest, src).queue           # 只卡文号、原件没核定：不重排
+        r = _fill(db, vs[0])                                                    # 第一条后来核定了文号并发布
+        sf = dict(r.findings["source_fill"])
+        r.decision, r.findings = "approve", {"source_fill": {**sf, "stuck": [], "filled": {"code": "示范令第9号"},
+                                                             "code_check": "ok"}}
+        vs[0].status = "published"
+        r2 = _fill(db, vs[1])                                                   # 第二条同时卡资质用语：仍留人工
+        r2.findings = {"source_fill": {**sf, "stuck": ["code", "boundary"]}}
+        for j in db.scalars(select(Job).where(Job.kind == source_fill.JOB, Job.payload.contains(title))):
+            j.status = "done"                                                   # 上一轮补全任务已跑完
+        db.commit()
+        assert [n for *_, n in source_fill.src_backlog_db(db, tmp_path).queue] == [1]
+        dry = source_fill.src_backlog(db, manifest, src)
+        assert [(failed, n) for _, _, failed, n in dry.queue] == [([], 1)]       # 沿用核定的文号，核验已全过
+        source_fill.src_backfill(db, manifest, src, operator="cli")
+        assert source_fill.run(db, _job_payload(db))["published"] == 1
+        db.expire_all()
+        assert [v.status for v in _versions(db, title)] == ["published", "in_review", "published"]
+        assert _versions(db, title)[2].ref_code == "示范令第9号"
+
+
+# ---- #2317：知识区 SRC 补全原件只含邮箱 / 手机号的，脱敏后补全；其他类别照旧拒收（红线 3，负责人 12-28 本人同意） ----
+
+CONTACT = "\n联系邮箱 contact@example.gov.cn，联系电话 13800138000\n"
+
+
+def test_contact_only_masked_then_filled(tmp_path, monkeypatch):
+    m = _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    real = source_fill._text
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT)
+    with SessionLocal() as db:
+        n0 = db.scalar(select(AuditLog.id).order_by(AuditLog.id.desc()).limit(1)) or 0
+        autopublish.run(db, _op(db), manifest, src)
+        source_fill.run(db, _job_payload(db))
+        sent = json.dumps(m.requests, ensure_ascii=False)
+        assert m.requests and "〔邮箱〕" in sent and "〔手机号〕" in sent
+        assert "contact@example.gov.cn" not in sent and "13800138000" not in sent
+        sf = _fill(db, _versions(db, title)[0]).findings["source_fill"]
+        assert "confidential" not in sf["stuck"] and sf["masked"] == {"手机号": 1, "电子邮箱": 1}
+        assert "contact@example.gov.cn" not in json.dumps(sf, ensure_ascii=False)
+        details = " ".join(a.detail or "" for a in db.scalars(select(AuditLog).where(AuditLog.id > n0)))
+        assert "contact@example.gov.cn" not in details and "13800138000" not in details
+
+
+def test_contact_plus_secret_still_rejected(tmp_path, monkeypatch):
+    m = _model(GOOD)
+    manifest, src, title = _batch(tmp_path)
+    real = source_fill._text
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT + "登录 password=Xy#82kLm9qT\n")
+    with SessionLocal() as db:
+        autopublish.run(db, _op(db), manifest, src)
+        assert source_fill.run(db, _job_payload(db))["manual"] == 3
+        sf = _fill(db, _versions(db, title)[0]).findings["source_fill"]
+        assert sf["stuck"] == ["confidential"] and not m.requests and "masked" not in sf
+        assert sf["guard"]["账号口令或密钥"] == 1 and sf["guard"]["电子邮箱"] == 1
+
+
+def test_mask_contacts_rules():
+    assert source_fill.mask_contacts("无命中") == ("无命中", {})
+    t, c = source_fill.mask_contacts("邮箱 13800138000@qq.com 结束")    # 手机号做邮箱前缀：重叠只出一个占位符
+    assert t == "邮箱 〔邮箱〕 结束" and c == {"手机号": 1, "电子邮箱": 1}
+    ip = "a@example.com 10.20.30.40"
+    assert source_fill.mask_contacts(ip) == (ip, {})                 # 有其他类别：原样返回，照旧拒收
+
+
+def test_other_entries_still_block_contacts():
+    """项目区、对话等其他入口经网关：邮箱照旧拒收，不脱敏。"""
+    with pytest.raises(gateway.BlockedError):
+        gateway.complete("客户联系人 contact@example.gov.cn", tier="standard", project_code="BANK-A")
+
+
+def test_guard_recheck_releases_contact_only(tmp_path, monkeypatch):
+    """#2317 存量：补全时已记类别只有邮箱 / 手机号的放回补全；含其他类别的仍卡住。"""
+    with SessionLocal() as db:
+        vs = _stuck_three(tmp_path, monkeypatch, db)
+        r = _fill(db, vs[0])
+        r.findings = {"source_fill": {**r.findings["source_fill"], "guard": {"电子邮箱": 2}}}
+        db.commit()
+        s = source_fill.guard_recheck(db, "op", apply=False)
+        assert s["contacts"] >= 1
+        assert _fill(db, vs[0]).findings["source_fill"]["stuck"] == ["confidential"]   # dry-run 不写
+        source_fill.guard_recheck(db, "op", apply=True)
+        sf = _fill(db, vs[0]).findings["source_fill"]
+        assert "confidential" not in sf["stuck"] and sf["requeue"] == "guard_mask"
+        assert _fill(db, vs[1]).findings["source_fill"]["stuck"] == ["confidential"]

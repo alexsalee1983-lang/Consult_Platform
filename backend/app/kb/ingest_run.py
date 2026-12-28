@@ -179,7 +179,9 @@ def _embed(db: Session, ids: list[int]) -> None:
 
 
 def withdraw(db: Session, v: KbVersion, actor: str, reason: str) -> bool:
-    """撤回一个已发布版本：退回人工审核、删切片，之前的现行版本恢复。返回是否撤回了（已不是已发布的不动）。"""
+    """撤回一个已发布版本：退回人工审核、删切片，之前的现行版本恢复。返回是否撤回了（已不是已发布的不动）。
+    #2243：先从库里重读状态，手里的旧对象不能把别的任务已驳回的版本改回在审。"""
+    db.refresh(v, ["status"])
     if v.status != "published":
         return False
     item = v.item

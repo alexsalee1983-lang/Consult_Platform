@@ -83,7 +83,7 @@ test("报告：本项目没有差距分析报告时给空态，不出页签", as
 });
 
 
-test("issue 1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来源 / 按部门", () => {
+test("AC-p59-onsite-collect-05 / issue 1647 台账筛选与分组：只看逾期 / 待我确认 默认，按来源 / 按部门", () => {
   const v = ledgerView(LEDGER);
   expect(v.counts).toEqual({ focus: 2, over: 1, mine: 1, todo: 3, all: 4 });   // issue 1816 加“待导入”
   expect(v.groups.map(([g, rs]) => [g, rs.map((x) => x.code)])).toEqual([["资料清单", ["M-01", "M-02"]]]);
@@ -250,7 +250,7 @@ test("issue 1505：回收完成关口逐条展示满足与否和差什么", asyn
   }
 });
 
-test("issue 1595：回收 严格保护只收摘要卡，纪要与观察不收", async () => {
+test("AC-p59-onsite-collect-15 / issue 1595：回收 严格保护只收摘要卡，纪要与观察不收", async () => {
   stub.project = async () => ({ ...PROJECT, tier: "strict" });
   stub.evidences = async () => [];
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
@@ -339,7 +339,7 @@ test("AC-p59-onsite-collect-04 追问清单：按钮写“已闭合 N”（N 与
   expect(box.querySelectorAll('[aria-label="已闭合追问表"] tbody tr').length).toBe(2);
 });
 
-test("AC-p59-onsite-collect-01～03 五态：加载只出加载提示；台账接口出错给重试且重试后恢复；台账为空写下一步", async () => {
+test("AC-p59-onsite-collect-01、AC-p59-onsite-collect-02、AC-p59-onsite-collect-03 五态：加载只出加载提示；台账接口出错给重试且重试后恢复；台账为空写下一步", async () => {
   stubCollect();
   stub.materials = () => new Promise(() => {});
   let c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run?tab=collect");
@@ -360,6 +360,9 @@ test("AC-p59-onsite-collect-01～03 五态：加载只出加载提示；台账�
   const led = c.querySelector('[aria-label="回收台账"]');
   expect(led.textContent).toContain("没有逾期或待我确认的项");
   expect(led.textContent).toContain("切到“全部”看全部应收");
+  await click([...led.querySelectorAll('[role="tab"]')].find((x) => x.textContent.startsWith("全部")));
+  expect(led.textContent).toContain("台账还没有应收项");                 // AC-p59-onsite-collect-03：全部为空写来源说明
+  expect(led.textContent).toContain("会自动进台账");
   expect(c.textContent).not.toMatch(/undefined|NaN|null/);
 });
 

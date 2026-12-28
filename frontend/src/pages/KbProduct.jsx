@@ -84,6 +84,8 @@ export default function KbProduct({ code }) {
         </div>
         <Link className="u-btn" to={`/kb/panorama?view=product&product=${encodeURIComponent(data.code)}`}>← 知识全景</Link>
       </PageHeader>
+      {/* #2310（总成 6.6 第 6 条）：产品级视角，热力与可写率按它展开；只读，取值走产品配置 view.view_kind */}
+      <div className="sub" aria-label="产品视角" title="热力与可写率按此视角展开">视角：{data.view_kind || "依据"}</div>
       <KbPending page="product" />
       <div className="kpis" aria-label="产品指标">
         <div className="pnl pad"><div className="kpi-v">{cov.rate}%</div><div className="sub">题库覆盖率 · 有槽位题的检查点 {cov.covered} / {cov.total}</div></div>

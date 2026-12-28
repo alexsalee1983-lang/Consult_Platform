@@ -257,10 +257,15 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
     合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。
     五期 A94 批量草稿初审：TPL / POL 一并排 Agent 初审（公开 BMK、PIT 按第二级自动发布，#1240、#1848）（只出意见），依据原文 SRC 按程序规则初审；
     --dry-run 另按初审去向和合规例外分类计数。"""
-    from ..kb import agent_review, compliance_auto, prereview
+    from ..kb import agent_review, compliance_auto, disposition, prereview
     from ..models import Job, KbVersion
 
     auto = get_settings().kb_agent_auto_publish
+    if getattr(args, "retry_temp", False):        # #2319：mock 期没判成的知识审核 Agent 记录重审
+        with SessionLocal() as db:
+            n = disposition.retry_temp(db, "cli", apply=not args.dry_run)
+        print(f"模型不可用类没判成、待重审 {n} 条（只统计，未写库）" if args.dry_run else f"已重排知识审核 Agent {n} 条")
+        return 0
     with SessionLocal() as db:
         queued = {json.loads(j.payload).get("version_id") for j in db.scalars(
             select(Job).where(Job.kind == "kb.agent_review", Job.status.in_(("queued", "running"))))}
@@ -348,6 +353,26 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     from ..kb import agent_sample
 
     with SessionLocal() as db:
+        if getattr(args, "calib_stats", False):    # #2331：校准比例只读统计
+            st = agent_sample.calib_stats(db)
+            share = st["calibrated"] / st["decided"] if st["decided"] else 0.0
+            print(f"校准统计（只读）：设定比例 {st['rate']:.0%}；全量 Agent 结论 {st['decided']} 条、校准 "
+                  f"{st['calibrated']} 条（{share:.1%}）；其中仍待抽检 {st['pending_decided']} 条、校准 "
+                  f"{st['pending_calibrated']} 条（非校准结论已生效离开待抽检，只看待抽检会全是校准）；"
+                  f"等知识专家事后复核 {st['waiting']} 条；旧口径挂起可放行 {st['releasable']} 条（--calib-release）")
+            return 0
+        if getattr(args, "calib_release", False):  # #2332 方案 B：旧口径挂起的校准记录一次性放行（只放 Agent 判通过的）
+            k = agent_sample.release_calib(db, "cli", apply=not args.dry_run)
+            print(f"可放行校准记录（Agent 判通过、仍待抽检、未人工复核）{k} 条"
+                  + ("（只统计，未写库）" if args.dry_run else "，已按 Agent 结论生效，仍待知识专家事后复核"))
+            return 0
+        drop = list(getattr(args, "drop", None) or [])
+        if drop:                                   # #2320：误落的临时记录
+            k = agent_sample.drop_temp(db, "cli", drop, apply=not args.dry_run)
+            print(f"误落临时记录 {k} 条" + ("（只统计，未写库）" if args.dry_run else "，已删除"))
+        if getattr(args, "retry_temp", False):     # #2319：mock 期没下结论的重判次数归零
+            k = agent_sample.retry_temp(db, "cli", apply=not args.dry_run)
+            print(f"模型不可用类没下结论 {k} 条" + ("（只统计，未写库）" if args.dry_run else "，重判次数已归零"))
         n = len(agent_sample.due(db))
         on, why = agent_sample.enabled(db)
         acc = agent_sample.accuracy(db)
@@ -490,6 +515,25 @@ def _source_fill_backfill_dry(db, args: argparse.Namespace, ingest: str | None):
     return source_fill._queue(db, r, "cli", args.limit, True)
 
 
+def kb_flow(args: argparse.Namespace) -> int:
+    """#2272 N5：五环节流入 / 流出 / 存量与近 6 小时停滞环节（只读、只出条数）；有停滞返回 1。"""
+    import json
+
+    from ..kb import flow_beat
+
+    with SessionLocal() as db:
+        fl = flow_beat.flows(db, args.hours)
+        bad = flow_beat.stalled(flow_beat.flows(db, flow_beat.STALL_HOURS))
+    if args.json:
+        print(json.dumps({"hours": args.hours, "flows": fl, "stalled_6h": bad}, ensure_ascii=False))
+    else:
+        for s in flow_beat.STAGES:
+            print(f"{flow_beat.LABELS[s]}：入 {fl[s]['in']}、出 {fl[s]['out']}、存量 {fl[s]['stock']}"
+                  + (f"（等人工 {fl[s]['manual']}）" if "manual" in fl[s] else ""))
+        print("近 6 小时零流出：" + ("、".join(flow_beat.LABELS[s] for s in bad) or "无"))
+    return 1 if bad else 0
+
+
 def kb_disposition(args: argparse.Namespace) -> int:
     """#2186：在审逐条定去向报数，不记原文；无去向（不变式破坏）返回 1。"""
     import json
@@ -505,11 +549,58 @@ def kb_disposition(args: argparse.Namespace) -> int:
         assert isinstance(by, dict)
         print(f"在审 {got['total']}：" + "、".join(f"{disposition.LABELS[k]} {by[k]}" for k in disposition.KINDS)
               + f"；无去向 {got['none']}")
+        if "agent_no_record" in got:
+            print(f"Agent 补全中没有补全记录的 SRC {got['agent_no_record']}（#2268 口径应为 0）")
         mr = got.get("manual_by_reason") or {}
         assert isinstance(mr, dict)
         print(f"人工卡按原因（须人担责 {got.get('human_required', 0)}）："
               + "、".join(f"{disposition.MANUAL_REASONS[k]} {n}" for k, n in mr.items() if n))
+        cb = got.get("fill_code_by") or {}
+        assert isinstance(cb, dict)
+        cd = got.get("fill_code_docs") or {}
+        assert isinstance(cd, dict)
+        print(f"文号永久卡点重采 / 驳回 {sum(cb.values())} 条、原件 {sum(cd.values())} 份（#2270、#2298）："
+              + ("、".join(f"{disposition.source_fill.CODE_CHECKS.get(k, k)} {n} 条 / {cd.get(k, 0)} 份"
+                          for k, n in sorted(cb.items())) or "无"))
     return 1 if got["none"] else 0
+
+
+def kb_disposition_check(args: argparse.Namespace) -> int:
+    """#2269：读最近一轮在审去向审计，停滞、人工卡超时须人或超过 --hours 小时没跑一轮的，每条打印一行告警并返回 1
+    （scripts/kb_disposition_check.sh 每小时调，发统筹群）。只出条数。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        lines = disposition.check(db, max_hours=args.hours)
+    for line in lines:
+        print(line)
+    if not lines:
+        print("知识在审去向无停滞、无超时人工卡")
+    return 1 if lines else 0
+
+
+def kb_disposition_owner(args: argparse.Namespace) -> int:
+    """#2300：须人担责的人工卡挑最老的 --n 条（默认 10）打印成一段推负责人（kb_disposition_check.sh 每天调一次）；
+    有条目返回 1，没有返回 0。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.owner_digest(db, n=args.n)
+    print(json.dumps(got, ensure_ascii=False) if args.json else disposition.owner_text(got))
+    return 1 if got["items"] else 0
+
+
+def kb_reject_reconcile(args: argparse.Namespace) -> int:
+    """#2243：驳回已记、状态仍在审的版本，只报条数和版本编号，不记原文。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.reconcile_rejected(db, "cli", apply=args.apply)
+    ids = got["versions"]
+    assert isinstance(ids, list)
+    print(f"驳回未落状态 {got['total']} 条" + ("，已改为已驳回" if got["applied"] else "（只列出，加 --apply 才改）")
+          + (f"：{'、'.join(map(str, ids[:50]))}{' 等' if len(ids) > 50 else ''}" if ids else ""))
+    return 0
 
 
 def kb_source_fill_stats(args: argparse.Namespace) -> int:
@@ -553,6 +644,7 @@ def kb_fill_guard_recheck(args: argparse.Namespace) -> int:
     head = "已写入" if args.apply else "dry-run（未写库，加 --apply 才写）"
     print(f"{head}：在审 SRC 补全卡在机密级 {s['total']} 条，现行机密级检测重检未命中、放回补全 {s['released']} 条，"
           f"仍卡住 {s['kept']} 条（其中补全时原件全文已记类别 {s['recorded']} 条）")
+    print(f"  放回里命中只有电子邮箱、手机号（补全时脱敏，#2317）{s['contacts']} 条")
     for k in sorted(s["versions"], key=lambda k: -s["versions"][k]):
         print(f"  {k}：{s['versions'][k]} 条，命中 {s['hits'][k]} 次")
     if args.apply and s["released"]:
@@ -1068,7 +1160,7 @@ def kb_acquire_dispatch(args: argparse.Namespace) -> int:
     from ..kb import gap_pool
     with SessionLocal() as db:
         try:
-            pkg, code = gap_pool.dispatch_with_pack(db)
+            pkg, code = gap_pool.dispatch_with_pack(db, limit=args.max or gap_pool.dispatch_limit(db))
         except ValueError as e:
             print(str(e), file=sys.stderr)
             return 1

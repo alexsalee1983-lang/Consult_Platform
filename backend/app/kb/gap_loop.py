@@ -64,7 +64,8 @@ INTAKE_ALARMS = {"zero_intake": "入库数为 0", "low_body": "正文率低于�
 # issue 1976：自动发布暂停 / 恢复卡借用同一张表（规则在 app/kb/autopublish.py watch_pause），正常入库不关它们
 ALARM_KINDS = {**INTAKE_ALARMS, "pause_platform": "自动发布暂停（平台核验）", "pause_agent": "自动发布暂停（知识审核 Agent）",
                "resume_platform": "自动发布已恢复（平台核验）", "resume_agent": "自动发布已恢复（知识审核 Agent）",
-               "return_stuck": "回传批次连续失败，已暂停重试"}   # #2099：scripts/kb_repo_sync.sh kb_returns_import
+               "return_stuck": "回传批次连续失败，已暂停重试",   # #2099：scripts/kb_repo_sync.sh kb_returns_import
+               "flow_stall": "知识流水线有环节连续 6 小时零流出"}   # #2272：规则在 app/kb/flow_beat.py
 RETURN_STUCK_REASON = ("同一回传批次连续导入失败，已暂停重试（不再每 15 分钟整批重跑）；"
                        "查后端日志修好原因后，采集机重传或删部署机 .kb_acquire_sync.done.fail 里这一行即重新导入")
 _STD_CODE = re.compile(r"^(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d", re.I)

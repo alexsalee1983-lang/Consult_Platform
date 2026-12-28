@@ -90,6 +90,7 @@ from .kb import (  # noqa: F401
     kb_batch_rollback,
     kb_ingest_exceptions,
     kb_grade_scan,
+    kb_flow,
     kb_health_snapshot,
     kb_discovery_clean,
     kb_slot_check,
@@ -105,6 +106,9 @@ from .kb import (  # noqa: F401
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
     kb_disposition,
+    kb_disposition_check,
+    kb_disposition_owner,
+    kb_reject_reconcile,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
     kb_fill_guard_stats,
@@ -314,10 +318,11 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("files", nargs="+")
     si.set_defaults(func=survey_import)
     kan = sub.add_parser("kb-acquire-now", help="立即全量采集：新正式来源登记首采缺口，按放大的上限排一次计划（已采过的不重开）")
-    kan.add_argument("--cap", type=int, default=2000, help="本次计划上限（默认 2000，每周例行为 20）")
+    kan.add_argument("--cap", type=int, default=2000, help="本次来源确认上限（默认 2000，每周例行为 20；直接采集不占）")
     kan.set_defaults(func=kb_acquire_now)
     kad = sub.add_parser("kb-acquire-dispatch", help="导出采集下发包：本周直接采集的缺口网址与规则（白名单外拒绝）")
     kad.add_argument("--out", required=True, help="下发包 JSON 文件")
+    kad.add_argument("--max", type=int, default=None, help="每包在途网址上限（默认按近 24 小时初审流出，夹在 50～500，按分数取前 N）")
     kad.set_defaults(func=kb_acquire_dispatch)
     kai = sub.add_parser("kb-acquire-import", help="导入采集回传批次：核对清单、哈希、白名单，通过才关缺口并可接着自动核验发布")
     kai.add_argument("batch", help="回传批次目录（含 manifest.json）")
@@ -426,6 +431,26 @@ def main(argv: list[str] | None = None) -> int:
     kdp.add_argument("--json", action="store_true", help="输出 JSON（看门狗用）")
     kdp.add_argument("--apply", action="store_true", help="立即按去向执行一轮（worker 每小时自动做）")
     kdp.set_defaults(func=kb_disposition)
+    kfl = sub.add_parser("kb-flow", help="#2272 N5：知识流水线五环节（采集、入库、初审、抽检、发布）流入流出与存量、"
+                         "近 6 小时零流出环节（只读现算；worker 每小时告警、北京时间 09:00 记日报）；有停滞返回 1")
+    kfl.add_argument("--hours", type=int, default=24, help="统计窗口小时数，默认 24")
+    kfl.add_argument("--json", action="store_true", help="输出 JSON（看门狗、日报转发用）")
+    kfl.set_defaults(func=kb_flow)
+
+    kdc = sub.add_parser("kb-disposition-check", help="#2269：在审去向停滞、人工卡超时须人或几小时没跑一轮的告警，"
+                         "有告警逐行打印并返回 1（kb_disposition_check.sh 发群用）")
+    kdc.add_argument("--hours", type=float, default=3, help="超过几小时没跑一轮算告警，默认 3")
+    kdc.set_defaults(func=kb_disposition_check)
+    kdo = sub.add_parser("kb-disposition-owner", help="#2300：须人担责的人工卡挑最老的几条（默认 10）打印成一段推负责人，"
+                         "有条目返回 1（kb_disposition_check.sh 每天调一次）")
+    kdo.add_argument("--n", type=int, default=10, help="推几条，默认 10")
+    kdo.add_argument("--json", action="store_true", help="输出 JSON")
+    kdo.set_defaults(func=kb_disposition_owner)
+
+    krr = sub.add_parser("kb-reject-reconcile", help="#2243：已有驳回记录、状态却仍在审的版本改为已驳回；默认只列出，--apply 才写"
+                         "（worker 每小时去向执行前也会自动做）")
+    krr.add_argument("--apply", action="store_true", help="写入：改为已驳回并记审计")
+    krr.set_defaults(func=kb_reject_reconcile)
     kfg = sub.add_parser("kb-fill-guard-stats", help="#2143：在审 SRC 补全卡在机密级的按命中类别统计（只读，只出类别与次数）")
     kfg.set_defaults(func=kb_fill_guard_stats)
     kfr = sub.add_parser("kb-fill-guard-recheck", help="#2152：卡在机密级的在审 SRC 按现行机密级检测重检，未命中放回补全；"
@@ -442,11 +467,22 @@ def main(argv: list[str] | None = None) -> int:
     ksa = sub.add_parser("kb-sample-agent",
                          help="依据原文 Agent 抽检（六期 #1173）：待抽检的平台核验版本排一次批量任务（KB_SAMPLE_AGENT_SRC 开启时）")
     ksa.add_argument("--dry-run", action="store_true", help="只打印待抽检条数和校准一致率，不排队")
+    ksa.add_argument("--retry-temp", action="store_true", help="#2319：模型不可用类没下结论（如 mock 期返回格式无法解析）"
+                     "的记录重判次数归零后照常排队；已下结论和校准记录不动")
+    ksa.add_argument("--drop", type=int, action="append", default=[], metavar="VERSION_ID",
+                     help="#2320：删掉该版本上误落的 Agent 抽检临时记录（只删没下结论的，可多次）")
+    ksa.add_argument("--calib-stats", action="store_true",
+                     help="#2331：只读统计校准比例（全量与待抽检两种口径）和等知识专家复核的条数，不写库")
+    ksa.add_argument("--calib-release", action="store_true",
+                     help="#2332 方案 B：旧口径“暂不生效”挂起的校准记录（只放 Agent 判通过的）按结论一次性生效，"
+                     "仍留知识专家事后复核；配 --dry-run 只统计")
     ksa.set_defaults(func=kb_sample_agent)
     kbf = sub.add_parser("kb-review-backfill",
                          help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")
     kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")
     kbf.add_argument("--dry-run", action="store_true", help="只打印分类计数，不写库")
+    kbf.add_argument("--retry-temp", action="store_true", help="#2319：知识审核 Agent 上次只因模型不可用类没判成"
+                     "（如 mock 期返回格式无法解析）的在审版本重排审核（幂等，已在队列的不重复排）")
     kbf.set_defaults(func=kb_review_backfill)
     kcp = sub.add_parser("kb-candidate-promote",
                          help="候选影子期晋级：满 KB_CANDIDATE_DAYS 天且抽检没判不通过的候选转为已发布，抽检不通过的退回人工（worker 每天自动执行）")

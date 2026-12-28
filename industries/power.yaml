@@ -11,7 +11,7 @@ aliases: [电力, 电网, 发电]
 status: ready
 expert_review: pending
 level: L1
-products: [SOC, IRE]
+products: [SOC, IRE, ISO, DSM, NSG]   # 六期 #2334 B34：ISO、DSM、NSG 进流水线（银行、电力先开）
 basis:
 - 电力监控系统安全防护规定（国家发展改革委令第27号）
 - 电力行业网络安全管理办法（国能发安全规〔2022〕100号）
@@ -57,7 +57,7 @@ threats:
 - 勒索软件波及管理信息区并造成业务中断
 - 内部人员违规操作
 - 专用设备固件与软件漏洞
-tier_hint: 涉及生产控制区的资料建议定为严格档
+tier_hint: 涉及生产控制区的资料建议定为严格保护
 gates:
 - id: power-zone-section
   kind: required_sections

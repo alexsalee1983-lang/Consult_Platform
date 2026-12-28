@@ -47,6 +47,8 @@ UPSTREAM_LATENCY = Histogram("cp_upstream_request_duration_seconds", "经网关�
 JOBS = Counter("cp_jobs_total", "后台任务执行次数", ["kind", "status"], registry=REGISTRY)
 JOB_LATENCY = Histogram("cp_job_duration_seconds", "后台任务执行耗时", ["kind"],
                         buckets=(0.1, 0.5, 1, 5, 15, 30, 60, 120, 300, 600, 1800), registry=REGISTRY)
+JOB_ORPHANS = Gauge("cp_jobs_orphan_threads", "worker 里超时后仍未结束的处理器线程数（#2343 僵死线程，达到 JOB_ORPHAN_MAX 自退出）",
+                    registry=REGISTRY)
 AUDIT_WRITE_FAILURES = Counter("cp_audit_write_failures_total", "写审计失败次数（业务改动已生效、审计没写上）",
                                registry=REGISTRY)
 GUARD_BLOCKS = Counter("cp_guard_blocks_total", "机密级检测命中次数（按规则编号，不含命中内容）", ["kind"],
@@ -55,6 +57,8 @@ AUDIT_CHAIN_OK = Gauge("cp_audit_chain_ok", "worker 最近一次校验审计哈�
                        registry=REGISTRY)
 AUDIT_CHAIN_VERIFIED = Gauge("cp_audit_chain_verified_timestamp_seconds", "worker 最近一次校验审计哈希链的时间",
                              registry=REGISTRY)
+KB_FLOW_STALLED = Gauge("cp_kb_flow_stalled", "worker 每小时看知识流水线各环节近 6 小时是否零流出（1 停滞，#2272）",
+                        ["stage"], registry=REGISTRY)
 SELFCHECK_OK = Gauge("cp_selfcheck_ok", "worker 最近一次每日自检的结果（1 通过，0 失败）", registry=REGISTRY)
 SELFCHECK_DONE = Gauge("cp_selfcheck_timestamp_seconds", "worker 最近一次完成每日自检的时间（通过或失败）",
                        registry=REGISTRY)

@@ -97,11 +97,18 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
   const reasons = so?.gate ? [] : (so?.reasons || []);
   for (const r of reasons) {
     if (cards > 0 && /影响正文的待确认卡/.test(r)) continue;   // A54：已有“处理待确认卡”一行
+    // issue 2301（#2263-6）：只读交付件（D3）评审有“重要”项，人改不了正文也不能带着签，只能由项目经理重新生成
+    if (/须重新生成/.test(r)) {
+      out.push({ key: `gate-${r}`, act: isManager ? "regenerate" : undefined, wait: !isManager, text: r,
+        hint: isManager ? "按现有调研资料重新生成，生成后自动重新评审；“重要”清零才能签" : "等项目经理重新生成" });
+      continue;
+    }
     const act = /阻断问题未处理/.test(r) ? "blocking" : /还没有完成的质量评审|重新评审/.test(r) ? "review" : undefined;
     out.push({ key: `gate-${r}`, act, text: r, hint: act === "blocking" ? "逐条改正，或由项目经理写理由驳回" : "" });
   }
   for (const n of so?.notes || []) out.push({ key: `note-${n}`, wait: true, text: n, hint: "提示卡只提醒，不拦提交签署" });
-  if (so?.merged && isManager) out.push({ key: "merged", act: "merged", text: "核对并签署", hint: so.merged_ready ? separationNote(so) : "门禁还有问题，先逐条核对" });
+  // 四期 A26：门禁 0 问题（merged_ready）才合并核对与签署；有问题（如平台规则“重要”项不能驳回）回到逐条核对，即走提交签署（issue 1962 r15：灰按钮死路）
+  if (so?.merged && so.merged_ready && isManager) out.push({ key: "merged", act: "merged", text: "核对并签署", hint: separationNote(so) });
   else out.push({ key: "submit", act: "submit", wait: !so?.gate, text: so?.gate ? "提交项目经理签署" : `提交签署（还差 ${reasons.length} 项）`,
     hint: separationNote(so) || "写签分离：另一位项目经理签" });
   return out;

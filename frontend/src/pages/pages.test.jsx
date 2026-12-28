@@ -181,7 +181,7 @@ const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按�
   issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
     { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
 
-test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ① 会议轴 → ② 当前节点 → ③ 健康 → ④～⑦，不再列待办", async () => {
+test("AC-home-07 / issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ① 会议轴 → ② 当前节点 → ③ 健康 → ④～⑦，不再列待办", async () => {
   stubOverview();
   stub.pm = async () => PM_PLAN;
   stub.projectHealth = async () => HEALTH5;
@@ -438,6 +438,22 @@ test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写�
     .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
 });
 
+test("issue 2075 按章复核：上一章复核通过的回包晚到，不收起已点开的下一章", async () => {
+  const so = { ...SO, sign_block: "", sign_conflicts: [], reviewable: [1, 2].map((seq) => ({ seq, title: `第${seq}章`, version: 2, author: "u2", waiting: ["u2"] })) };
+  stubDeliverable({ ...DELIV, sections: [1, 2].map((seq) => ({ seq, title: `第${seq}章`, current_version: 2, unresolved: [], knowledge_updates: [] })) }, so);
+  stub.sectionDiff = async () => ({ diff: ["--- v1", "+++ v2", "@@ -1 +1 @@", "-旧", "+新"] });
+  let release;
+  stub.reviewSection = () => new Promise((r) => { release = () => r(so); });
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const look = () => [...c.querySelectorAll("button")].find((b) => b.textContent === "看修订痕迹");
+  await act(async () => { look().click(); });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "复核通过").click(); });
+  await act(async () => { look().click(); });   // 第 1 章回包未到，先点开第 2 章
+  expect(c.querySelector('[aria-label="复核第 2 章"]')).not.toBeNull();
+  await act(async () => { release(); });
+  expect(c.querySelector('[aria-label="复核第 2 章"]')).not.toBeNull();
+});
+
 test("六期 1133 深度交付：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
   const d = { sections: [{ seq: 1 }] };
   const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度交付：须经知识专家审阅通过后才能签署" };
@@ -500,6 +516,44 @@ test("提交送签后提示等项目经理签署，并给下一份未起草的�
   expect(box.textContent).toContain("已提交，等项目经理签署");
   const links = [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
   expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/n4-plan?d=D5"], ["回驾驶舱", "/project/BANK-A"]]);
+});
+
+test("D3 核对并签署：门禁 0 问题才给合并签；有问题回到逐条核对（走提交签署），不留灰按钮死路（issue 1962 r15）", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const ready = nowTodos({ d, so: { status: "drafting", gate: true, reasons: [], merged: true, merged_ready: true }, isManager: true });
+  expect(ready.map((x) => x.act)).toContain("merged");
+  const notReady = nowTodos({ d, so: { status: "drafting", gate: true, reasons: [], merged: true, merged_ready: false }, isManager: true });
+  expect(notReady.map((x) => x.act)).not.toContain("merged");
+  expect(notReady.find((x) => x.act === "submit")).toMatchObject({ text: "提交项目经理签署", wait: false });
+});
+
+const REGEN = "评审有 1 项“重要”问题：D3 只读，须重新生成后重新评审再签，不能带“重要”项签署";
+
+test("D3 只读评审有“重要”项：不给签、不给提交，只给项目经理“重新生成”（issue 2301 / issue 2263 第 6 项）", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "drafting", gate: false, reasons: [REGEN], merged: true, merged_ready: false };
+  const pm = nowTodos({ d, so, isManager: true, edit: "tool" });
+  expect(pm.map((x) => x.act)).not.toContain("merged");
+  expect(pm.find((x) => x.act === "regenerate")).toMatchObject({ text: REGEN, wait: false });
+  expect(pm.find((x) => x.act === "submit")).toMatchObject({ wait: true });          // 提交签署是灰的，出路是“重新生成”
+  const member = nowTodos({ d, so, isManager: false, edit: "tool" });
+  expect(member.map((x) => x.act)).not.toContain("regenerate");
+  expect(member.find((x) => x.text === REGEN)).toMatchObject({ wait: true, hint: "等项目经理重新生成" });
+});
+
+test("D3 页点“重新生成”发起只生成 D3 的运行（issue 2301）", async () => {
+  const calls = [];
+  stubDeliverable({ ...DELIV, code: "D3", title: "事实清单", status: "drafting", edit: "tool" },
+    { ...SO, deliverable: "D3", status: "drafting", gate: false, reasons: [REGEN], separation_exempt: true, merged: true, merged_ready: false, sign_block: "" });
+  stub.batchCandidates = async () => [];
+  stub.regenerateFacts = async (code) => { calls.push(code); return { id: 9, chain: "facts-only", status: "queued" }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
+  const btns = () => [...c.querySelectorAll('[aria-label="现在要你做"] button')];
+  expect(btns().some((b) => b.textContent === "核对并签署")).toBe(false);
+  const regen = btns().find((b) => b.textContent === "重新生成");
+  expect(regen.disabled).toBe(false);
+  await act(async () => { regen.click(); });
+  expect(calls).toEqual(["BANK-A"]);
 });
 
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {
@@ -954,7 +1008,7 @@ test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", 
 });
 
 // ---- 六期 issue 1586（总成 6.7 项目侧）：章头“依据已换版 · 看勘误”→ 勘误卡 → 保留并注明存新版本 ----
-test("在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
+test("AC-fresh-08：在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
   const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已被替代", new: "某办法（2031 修订）" };
   stubDeliverable({ ...DELIV, status: "drafting", sections: [
     { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [basis], human_final: false }] },
@@ -978,7 +1032,7 @@ test("在办章节依据换版：章头角标开勘误卡，保留并注明在�
 });
 
 // ---- 六期 issue 1586（总成 6.7）：质量事件“引用已废止依据”去向勘误卡（?errata=1 直接打开） ----
-test("带 errata=1 进在办件：跳到受影响章节并直接打开依据换版勘误卡", async () => {
+test("AC-fresh-10：带 errata=1 进在办件：跳到受影响章节并直接打开依据换版勘误卡", async () => {
   const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已废止", new: "" };
   stubDeliverable({ ...DELIV, status: "drafting", sections: [
     { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [], human_final: false },
@@ -1158,6 +1212,31 @@ test("单 1232 新建项目一步完成（54-v4 M6.new）：不再出四步条�
   expect([...g.querySelectorAll("b")].map((x) => x.textContent)).toEqual(["标准 · 建体系", "深度 · 证据充分"]);
   expect(g.textContent).toContain("流程骨架不变");
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "创建并进入项目")).toBe(true);
+});
+
+test("单 1299 立项可选上一期项目；承接块只列去标识通过的结论，不显示现场证据编号", async () => {
+  stub.projects = async () => [{ code: "BANK-A" }, { code: "GRID-B" }];
+  const { default: NewProject } = await import("../components/NewProject.jsx");
+  const c = await render(<NewProject onClose={() => {}} />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const sel = c.querySelector('[aria-label="上一期项目"]');
+  expect([...sel.options].map((o) => o.value)).toEqual(["", "BANK-A", "GRID-B"]);
+  expect(sel.closest("label").textContent).toContain("不承接原文");
+
+  const { default: Carryover } = await import("../components/Carryover.jsx");
+  stub.carryover = async () => ({ predecessor: "", cards: [], skipped: 0, note: "" });
+  const none = await render(<Carryover code="BANK-B" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(none.querySelector('[aria-label="承接上一期"]')).toBeNull();
+  stub.carryover = async () => ({ predecessor: "BANK-A", skipped: 1, note: "只承接去标识结论",
+    cards: [{ item: "特权账号复核", finding: "近 12 个月未复核", magnitude: "约 30 个", deid: "通过" }] });
+  const d = await render(<Carryover code="BANK-B" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const box = d.querySelector('[aria-label="承接上一期"]');
+  expect(box.textContent).toContain("承接上一期 · BANK-A");
+  expect(box.textContent).toContain("特权账号复核");
+  expect(box.textContent).toContain("1 张去标识检查未通过");
+  delete stub.projects; delete stub.carryover;
 });
 
 test("六期 A100 交付件逐条、培训标项目管理任务、存疑与初版主计划", async () => {

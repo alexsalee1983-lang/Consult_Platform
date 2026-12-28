@@ -4,7 +4,8 @@
 - record：信号按 gap_key 并入未关闭的缺口，同一事件编号只算一次；已关闭的缺口又来新信号就重新打开。
 - first_collect：立即全量（kb-acquire-now），只给从没登记过缺口的正式来源记首采信号，再放大 cap 排一次计划。
 - patrol：每周任务先给每个正式来源登记一条定时巡检信号（事件编号按 ISO 周，同周不重复，采集关闭后下周重开）。
-- run_week：每周后台任务（worker 每周排一次 kb.gap_week），白名单取 B16 正式来源的网址前缀，
+- run_week：每周后台任务（worker 每周排一次 kb.gap_week），白名单取 B16 正式来源的网址前缀；cap 只限来源确认，
+  直接采集不占（#2246），下发包另按 DISPATCH_MAX 每轮限网址数，
   结果写回每个缺口的 plan / score / planned_at；审计只记各路数量。
 - close / stats：关闭原因固定四类；关闭率与平均关闭时长供 F2 看板。
 - confirm_queue / decide_confirm：知识审批队列“来源确认”类。本周落在 confirm 的缺口按网址主机分组（编号类一组）；
@@ -44,7 +45,11 @@ from . import source_registry as reg
 
 JOB_KIND = "kb.gap_week"
 CLOSE_REASONS = {"published": "已入库", "collected": "已采集", "dropped": "不做", "duplicate": "重复"}
-DEFAULT_CAP = 20
+DEFAULT_CAP = 20                 # 每周来源确认（要人确认）上限；直接采集不占（#2246）
+# #2246：下发包每轮网址上限，独立于 DEFAULT_CAP。下发包每小时出一次、按分数取前 N，采到 / 转人工的缺口离开 direct 后
+# 下一轮自动补位，所以它只限采集机单包规模（每网址至多 rule.max_files 个文件），不限每天产出；kb-acquire-dispatch --max 可改
+DISPATCH_MAX = 500
+DISPATCH_FLOOR = 50              # 负责人 12-27：分批放量，在途上限 = 近 24 小时初审流出，夹在 FLOOR～MAX 之间
 CONFIRMED = "confirmed"          # 来源确认已通过、等来源转正式
 MANUAL = "manual"                # 需人工下载：采集机取不到，等人上传原件
 UPLOADED = "uploaded"            # 原件已上传、后台核对入库中
@@ -122,8 +127,9 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
             and "define" not in (r.kinds or {})]
     gaps = {r.gap_key: acq.Gap(key=r.gap_key, kinds=dict(r.kinds or {}), events=signal_events(r),
                                impact=r.impact, due=r.due, authority=r.authority) for r in rows}
+    # #2246：promoted 是直接采集，不占来源确认名额
     plan = acq.plan_week([g for k, g in gaps.items() if k not in promoted], today, thresholds=thresholds or {},
-                         whitelist=wl, cap=max(cap - len(promoted), 0))
+                         whitelist=wl, cap=cap)
     now = utcnow()
     lanes = {"direct": [gaps[k] for k in sorted(promoted)] + plan.direct, "confirm": plan.confirm,
              "deferred": plan.deferred, "waiting": plan.waiting}
@@ -235,20 +241,29 @@ CHECK_LABEL = {"manifest": "缺回传清单", "path": "文件路径不合规", "
 
 def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: str = "cli") -> dict[str, Any]:
     """本周计划为 direct（白名单内外部变化）的未关闭缺口出下发包；白名单外的 build_dispatch 直接拒绝。"""
-    return dispatch_with_pack(db, rule, actor=actor)[0]
+    return dispatch_with_pack(db, rule, limit=dispatch_limit(db), actor=actor)[0]
 
 
-def dispatch_with_pack(db: Session, rule: dict[str, Any] | None = None, *,
+def dispatch_limit(db: Session) -> int:
+    """每轮下发包在途网址上限（负责人 12-27“合并后分批放量，每日上限与审核消化量挂钩”）：
+    取近 24 小时初审流出条数，夹在 DISPATCH_FLOOR～DISPATCH_MAX；采到的缺口离开 direct 后才补位，不一次放出全部。"""
+    from . import flow_beat     # flow_beat 引用本模块，这里延迟导入
+    now = utcnow()
+    out = flow_beat._reviewed(db, flow_beat.REVIEW_ROLES, now - timedelta(hours=24), now)
+    return max(DISPATCH_FLOOR, min(DISPATCH_MAX, out))
+
+
+def dispatch_with_pack(db: Session, rule: dict[str, Any] | None = None, *, limit: int = DISPATCH_MAX,
                        actor: str = "cli") -> tuple[dict[str, Any], str]:
     """出下发包并登记进 kb_dispatch_packs（#1815），返回（下发包，包号）；没有网址不登记，包号空串。
-    下发包本身格式不变（采集机只认 format、tasks），包号只在平台侧登记。"""
+    下发包本身格式不变（采集机只认 format、tasks），包号只在平台侧登记。每包至多 limit 个网址（按分数，#2246）。"""
     wl = whitelist(db)
     urls: list[str] = []
     gap_ids: list[int] = []
     for r in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.plan == "direct")
                         .order_by(KbGap.score.desc(), KbGap.id)):
         u = target(r)
-        if acq.in_whitelist(u, wl):
+        if acq.in_whitelist(u, wl) and (u in urls or len(urls) < limit):
             gap_ids.append(r.id)
             if u not in urls:
                 urls.append(u)

@@ -59,7 +59,7 @@ test("满宽矩阵：列头只放部门名，列宽均分（colgroup 一首列 +
   expect(org.querySelector("td.lead")).toBeTruthy();
 });
 
-test("五态细条在矩阵上方，点某段筛出对应行并写进地址，再点取消", async () => {
+test("AC-p59-survey-prep-07：五态细条在矩阵上方，点某段筛出对应行并写进地址，再点取消", async () => {
   stub.prepMap = async () => MAP;
   const c = await render();
   const bar = c.querySelector('[aria-label="取证计划五态"]');
@@ -178,7 +178,7 @@ test("点格子轮换 无 → 主责 → 印证，存后端；人改格虚线标
   expect(calls.filter((x) => x[0] === "prepMapCell").pop()).toEqual(["prepMapCell", "BANK-A", "ORG-1", "信息科技部", "witness"]);
 });
 
-test("查看我的改动：列控制项、部门、Agent 版本、现在，逐格恢复；一键恢复先确认再整表恢复", async () => {
+test("AC-p59-survey-prep-09：查看我的改动：列控制项、部门、Agent 版本、现在，逐格恢复；一键恢复先确认再整表恢复", async () => {
   stub.prepMap = async () => withEdit(MAP);
   stub.prepMapCellRestore = async () => MAP;
   stub.prepMapReset = async () => MAP;

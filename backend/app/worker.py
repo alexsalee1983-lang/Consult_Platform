@@ -11,11 +11,12 @@
 - #2110 批量道：另起 JOB_BULK_WORKERS 个线程只领 JOB_BULK_KINDS（kb.evidence_fill 等批量回扫），几百条积压并发消化、不堵日常道。
 - #2142 卡住定位：收到 SIGUSR1 把所有线程调用栈打到日志（docker compose kill -s SIGUSR1 worker）；任务道一次执行超过
   JOB_STUCK_DUMP_SECONDS 秒（默认 600，0 关闭）自动转储一次并记 WARNING（app/services/stuck_dump.py）。
+- #2343 自愈：超时后仍不结束的处理器线程（僵死线程）达到 JOB_ORPHAN_MAX 时停止领取并退出（退出码 3），由 compose restart 拉起。
 - 收到 SIGTERM / SIGINT 时做完当前任务再退出（长任务道最多再等 LANE_STOP_WAIT 秒，没做完的租期过后由别的 worker 重领）。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
-- 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
-  排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
+- 每 SCAN_SECONDS 秒排候选影子期扫描任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①；#2248 起由每日改每小时）；
+- 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）；
   按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
   本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
@@ -23,6 +24,8 @@
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 同一节奏扫描有效期到期的知识条目，无异常自动续期、有异常转复核（app/kb/auto_renew.py，六期 B81）。
 - 每 WEEKLY_SECONDS 秒（启动宽限期后先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
+- 每 SCAN_SECONDS 秒（启动宽限期后先做一次）跑知识流水线节拍（app/kb/flow_beat.py，#2272 N5）：五环节近 6 小时零流出告警、
+  北京时间 09:00 后记日报、周计划按存量触发（在途直接采集不足一轮上限且有待排缺口就排 kb.gap_week，不等一周）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
 """
 from __future__ import annotations
@@ -101,6 +104,18 @@ def start_heartbeat(r, wid: str, interval: float = HEARTBEAT_INTERVAL) -> thread
     return stop
 
 
+def _check_orphans() -> bool:
+    """#2343：僵死线程数达到 JOB_ORPHAN_MAX（0 = 不自退）就置停止标志，返回 True；worker 做完当前任务后退出、由 compose 拉起。"""
+    global _stop
+    n, limit = jobs.orphan_count(), jobs.orphan_max()
+    if limit and n >= limit:
+        if not _stop:
+            log.error("僵死线程 %d 个，达到上限 %d，worker 退出等 compose 重启", n, limit)
+        _stop = True
+        return True
+    return False
+
+
 def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], None] | None = None) -> None:
     """一条任务道的领取循环（#1927）：领到就执行，领不到就等 POLL_SECONDS 秒；stop() 为真时做完当前任务退出。"""
     while not stop():
@@ -111,6 +126,8 @@ def lane_loop(lane: str, wid: str, stop: Callable[[], bool], idle: Callable[[], 
             log.warning("%s 道领取或执行任务出错：%s", lane, type(e).__name__)
             time.sleep(POLL_SECONDS)
             continue
+        if _check_orphans():
+            break
         if status is None:
             (idle or (lambda: time.sleep(POLL_SECONDS)))()
         else:
@@ -314,6 +331,18 @@ def _scan_ingest() -> None:
         log.warning("入库扫描出错：%s", type(e).__name__)
 
 
+def _kb_flow() -> None:
+    """#2272 N5：知识流水线每小时一轮——五环节近 6 小时零流出告警（报警卡 flow_stall）、北京时间 09:00 后记日报、
+    周计划按存量触发（app/kb/flow_beat.py）。"""
+    from .kb import flow_beat
+
+    try:
+        with SessionLocal() as db:
+            flow_beat.tick(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("知识流水线节拍出错：%s", type(e).__name__)
+
+
 def _kb_disposition() -> None:
     """#2186 P1：全部在审知识版本每小时逐条定去向并执行（驳回、重采、排补全 / Agent、人工卡），
     无去向 == 0；某去向停滞写错误日志（看门狗按 kb.disposition 审计报条数与近 2 小时发布量）。"""
@@ -326,6 +355,16 @@ def _kb_disposition() -> None:
             log.error("知识在审有 %d 条无去向", r["none"])
     except Exception as e:  # noqa: BLE001
         log.warning("知识在审去向执行出错：%s", type(e).__name__)
+
+
+def _candidate_scan() -> None:
+    """#2248：候选影子期扫描每小时排一次（原每日一次，晋级与补排抽检要等一整天）；已有没做完的不重复排，
+    同一时刻只跑一轮（candidate.scan_lock）。"""
+    try:
+        with SessionLocal() as db:
+            candidate.enqueue(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("候选扫描排队出错：%s", type(e).__name__)
 
 
 def _verify_audit() -> None:
@@ -348,7 +387,7 @@ def _verify_audit() -> None:
 
 
 def _daily() -> None:
-    """O5：排一个自检任务（已有没做完的不重复排）；O7：停用长期未登录的账号；B24①：排候选晋级任务。"""
+    """O5：排一个自检任务（已有没做完的不重复排）；O7：停用长期未登录的账号（B24① 候选晋级 #2248 起改每小时 _candidate_scan）。"""
     from sqlalchemy import select
 
     from .models import Job
@@ -360,7 +399,6 @@ def _daily() -> None:
             if pending is None:
                 jobs.enqueue(db, "system.selfcheck", created_by="platform", max_attempts=1)
             made = ops.disable_inactive(db)
-            candidate.enqueue(db)          # 候选影子期晋级（三期 B24①），已有没做完的不重复排
             revision_monthly.enqueue_due(db)   # 六期 B51：本月还没汇总就排一次人改动回流月度汇总
         if made:
             log.info("停用长期未登录的账号 %d 个", len(made))
@@ -573,6 +611,7 @@ def main() -> None:
     last_assign = start - ASSIGN_SECONDS + STARTUP_GRACE_SECONDS
     ingest_every = get_settings().kb_ingest_scan_seconds
     last_ingest = start - ingest_every + STARTUP_GRACE_SECONDS
+    last_flow = start - SCAN_SECONDS + STARTUP_GRACE_SECONDS    # #2272：宽限期后先跑一轮，之后每小时
     while not _stop:
         if last_scan is None or time.monotonic() - last_scan >= SCAN_SECONDS:
             last_scan = time.monotonic()
@@ -584,6 +623,7 @@ def main() -> None:
             _scan_reconfirm()
             _auto_flow()
             _kb_disposition()
+            _candidate_scan()
             _verify_audit()
         if time.monotonic() - last_release >= RELEASE_SECONDS:
             last_release = time.monotonic()
@@ -597,6 +637,9 @@ def main() -> None:
         if time.monotonic() - last_ingest >= ingest_every:
             last_ingest = time.monotonic()
             _scan_ingest()
+        if time.monotonic() - last_flow >= SCAN_SECONDS:
+            last_flow = time.monotonic()
+            _kb_flow()
         if time.monotonic() - last_daily >= DAILY_SECONDS:
             last_daily = time.monotonic()
             _daily()
@@ -614,6 +657,8 @@ def main() -> None:
             log.warning("领取或执行任务出错：%s", type(e).__name__)
             time.sleep(POLL_SECONDS)
             continue
+        if _check_orphans():
+            break
         if status is None:
             _wait(r)
         else:
@@ -629,6 +674,8 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             pass
     log.info("worker %s 已退出", wid)
+    if _check_orphans():
+        raise SystemExit(3)
 
 
 if __name__ == "__main__":

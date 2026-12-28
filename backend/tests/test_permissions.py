@@ -694,6 +694,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/runs/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/runs", None),       (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/runs/999999/cancel", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/runs/facts", None), (404, 404, 403, 403, 403)),   # issue 2301 重新生成 D3：非成员 404
     (("GET", "/api/confirmations", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/confirmations", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/gateway/check", {"text": "问题"}),  (200, 200, 403, 403, 403)),
@@ -744,6 +745,8 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/kb-precheck/note", {"text": "意见"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/kb-tradeoffs", None), (403, 403, 403, 403, 403)),
     # #1128：咨询档位成员可看，改档只给项目经理（理由必填 422），非成员 404
+    (("GET", "/api/projects/BANK-A/carryover", None), (200, 404, 403, 403, 403)),   # #1299：只给项目成员；内容另须上一期成员（issue 2280，见 test_carryover_1299）
+    (("GET", "/api/projects/GRID-B/carryover", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/depth", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/depth", {"depth": "deep"}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/depth", {"depth": "deep", "reason": "x"}), (404, 404, 403, 403, 403)),
@@ -831,6 +834,17 @@ MATRIX = [
     (("POST", "/api/kb/batches", {"kind": "import", "path": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches/1/rollback", {"reason": "x"}), (403, 403, 403, 403, 403)),   # #1689 回滚批次
     (("POST", "/api/kb/batches/1/rollback/undo", None), (403, 403, 403, 403, 403)),
+    # #2341 总成 6.10 动作表逐行核对：补齐此前只在 PROTECTED、未进矩阵的知识侧动作
+    (("GET", "/api/kb/batches/screen", None),           (403, 403, 403, 403, 403)),   # 知识运营批次总览，只限知识管理员
+    (("GET", "/api/kb/archive/candidates", None),       (403, 403, 403, 403, 403)),   # 6.10 我的任务 › 归档候选，只限知识侧
+    (("GET", "/api/kb/archive", None),                  (403, 403, 403, 403, 403)),
+    (("POST", "/api/kb/archive", {"doc_ids": ["L4-NOPE-0000"]}), (403, 403, 403, 403, 403)),   # 一键归档只限知识管理员
+    (("POST", "/api/kb/archive/L4-NOPE-0000/restore", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/sources/packs", None),            (403, 403, 403, 403, 403)),   # 6.10 知识运营 › 下发包行，只限知识侧
+    (("GET", "/api/kb/sources/packs/PK-9999", None),    (403, 403, 403, 403, 403)),   # AC-kact-15 下发包详情，只读、只限知识侧
+    (("GET", "/api/kb/items/L4-NOPE-0000", None),       (404, 404, 403, 403, 403)),   # 6.10 知识全景条目行 → 条目详情：业务角色可读（查无此条 404），系统管理员、审计员不读知识
+    (("GET", "/api/projects/BANK-A/deliverables/D1/errata", None), (200, 404, 403, 403, 403)),   # 6.10 工作台“看勘误”：项目成员可看，非成员 404
+    (("POST", "/api/kb/items/L4-NOPE-0000/reconfirm", None), (404, 404, 403, 403, 403)),   # 到期复核“仍有效”，只限知识专家（业务角色查无此条 404，同 versions/sample）
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/kb/versions/agree-agent", {"version_ids": [999999]}), (403, 403, 403, 403, 403)),   # #2227 只限知识专家、知识管理员
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),

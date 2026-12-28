@@ -137,6 +137,7 @@ def test_agent_parse_five_fields():
 
 # 选项五项行内改：卡未表决才可改，版本 +1；命中机密级检测拒收；审计只记卡号、字段名、版本
 def test_edit_option_inline(proj):
+    """AC-p59-plan-pack-05：行内改选项五项，卡新版本；审计记卡编号、字段名、版本，不记原文。"""
     code, member, _ = proj
     cid = _card(code)
     r = member.post(_url(code, f"/{cid}/option"), json={"key": "A", "cost": "高", "period": "3 个季度"})
@@ -158,6 +159,7 @@ def test_edit_option_inline(proj):
 
 # 设为建议项 + 理由（理由必填）；“须客户高层定 / 顾问可定”只项目经理切换
 def test_recommend_and_decider(proj):
+    """AC-p59-plan-pack-07：建议项不写理由拦截；须谁定只有项目经理能切，成员 403。"""
     code, member, pm = proj
     cid = _card(code)
     assert member.post(_url(code, f"/{cid}/recommend"), json={"key": "C", "reason": ""}).status_code == 422
@@ -181,6 +183,7 @@ def test_exec_card_only_manager_records(proj):
 
 # 联动预览：列出将重写的目标方案章节、路线图任务数、进附录的未选项
 def test_preview_lists_linkage(proj):
+    """AC-p59-plan-pack-10：选定前联动预览（章节、路线图任务数、附录未选项），不落库。"""
     code, member, _ = proj
     _plan(code)
     cid = _card(code, section=2)
@@ -196,6 +199,7 @@ def test_preview_lists_linkage(proj):
 
 # 选定 → 目标方案对应章、路线图、评审 PPT 标“需更新”；Agent 重写稿以卡逐段确认，原文不动；采用后才写新版本
 def test_choose_links_rewrite_and_confirm_per_section(proj, monkeypatch):
+    """AC-p59-plan-pack-11：选定后标需更新，重写稿逐段采用，不静默替换。"""
     code, member, _ = proj
     _plan(code)
     cid = _card(code, section=2)
@@ -224,6 +228,7 @@ def test_choose_links_rewrite_and_confirm_per_section(proj, monkeypatch):
 
 # 顾问选“保留原文”：不写新版本，本章复核过（清需更新）
 def test_rewrite_keep_original(proj, monkeypatch):
+    """AC-p59-plan-pack-11：保留原文不写新版本。"""
     code, member, _ = proj
     _plan(code)
     cid = _card(code, section=2)
@@ -237,6 +242,7 @@ def test_rewrite_keep_original(proj, monkeypatch):
 
 # 未选项进目标方案附录留痕：视图列出，合成 Word 末尾“附录　取舍决策未选选项”
 def test_unselected_options_into_appendix(proj):
+    """AC-p59-plan-pack-10：未选项进目标方案附录。"""
     code, member, _ = proj
     _plan(code)
     cid = _card(code)

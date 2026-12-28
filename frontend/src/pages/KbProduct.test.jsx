@@ -43,7 +43,7 @@ const tab = async (label) => {
   await act(async () => { b.click(); });
 };
 
-test("顾问：页头三指标、无基线候选；六个页签每行带层；黄金样例单列；无占位按钮", async () => {
+test("AC-kprod-01：顾问：页头三指标、无基线候选；六个页签每行带层；黄金样例单列；无占位按钮", async () => {
   await render();
   expect(asked).toEqual(["SOC"]);
   const kpi = el.querySelector("[aria-label='产品指标']").textContent;
@@ -69,10 +69,15 @@ test("顾问：页头三指标、无基线候选；六个页签每行带层；�
   for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
 });
 
-test("知识管理员：待审基线候选 N 链到 版本与审批", async () => {
+test("AC-kprod-07：知识管理员：待审基线候选 N 链到 版本与审批", async () => {
   admin = true;
   await render();
   expect(el.textContent).toContain("待审基线候选 3");
   const a = [...el.querySelectorAll("a")].find((x) => x.textContent === "→ 去版本与审批");
   expect(a.getAttribute("href")).toBe("/settings/rules?tab=ver");
+});
+
+test("2310 页头标视角：能力视角产品显示“视角：能力”，未给时按依据", async () => {
+  await render();
+  expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
 });

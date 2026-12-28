@@ -171,3 +171,31 @@ def test_e2e_seed_collect_has_evidence_for_d3(monkeypatch, model, capsys):  # no
     _work()
     assert _runs(out["project"]) == [(runs.FACTS_ONLY, "done", "", ["facts"])]
     assert _bodies(out["project"], "D3")
+
+
+# ---- issue 2301（#2263-6）：D3 只读，评审有“重要”项不能带着签，项目经理重新生成 ----
+
+def test_manager_regenerates_d3_with_body(monkeypatch, model):  # noqa: F811
+    code = _new_project()
+    member = create_user(("consultant",), {code: "member"})
+    with logged_in_client(app, create_user(("consultant",), {code: "manager"})) as pm:
+        _note(pm, code)
+        _all_ok(monkeypatch)
+        assert pm.post(f"/api/projects/{code}/collect/release").status_code == 200
+        _work()
+        assert _bodies(code, "D3") and len(_runs(code)) == 1
+        with logged_in_client(app, member) as m:          # 只有项目经理能重新生成
+            assert m.post(f"/api/projects/{code}/runs/facts").status_code == 403
+        r = pm.post(f"/api/projects/{code}/runs/facts")    # 已有正文也重新发起只生成 D3 的运行
+        assert r.status_code == 202 and r.json()["chain"] == runs.FACTS_ONLY
+        r2 = pm.post(f"/api/projects/{code}/runs/facts")   # 上一次还没结束：409 带原因
+        assert r2.status_code == 409 and "没结束" in r2.json()["detail"]
+        _work()
+        assert [x[:2] for x in _runs(code)] == [(runs.FACTS_ONLY, "done"), (runs.FACTS_ONLY, "done")]
+        with SessionLocal() as db:
+            p = db.scalar(select(Project).where(Project.code == code))
+            p_d3 = next(d for d in p.deliverables if d.code == "D3")
+            p_d3.status = "signed"
+            db.commit()
+        r = pm.post(f"/api/projects/{code}/runs/facts")    # 已签署不再重新生成
+        assert r.status_code == 409 and "已签署" in r.json()["detail"]

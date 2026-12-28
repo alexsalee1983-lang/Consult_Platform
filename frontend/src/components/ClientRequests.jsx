@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { serverNow } from "../localDate.js";
 import { LoadFail } from "./common.jsx";
 
 // #1237 G2：兑现告知模板对客户的承诺（交付管理 › 异常处理）。
@@ -14,7 +15,7 @@ const bj = (iso) => {
   return `${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`;
 };
 const nowLocal = () => {
-  const t = new Date();
+  const t = new Date(serverNow());   // issue 2311：登记时间默认按服务器时钟（输入框是本机时区）
   return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
 };
 

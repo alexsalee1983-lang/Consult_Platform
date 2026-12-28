@@ -164,16 +164,37 @@ def test_d3_merged_and_batch_sign(team, model):
     assert mgr_a.get("/api/deliverables/batch-sign").json() == []
 
 
-def test_d3_with_issues_goes_back_to_itemized_check(team, model):
-    code, _, member, mgr_a, _ = team
+def test_d3_major_must_regenerate_before_sign(team, model):
+    """issue 2301（#2263-6）：D3 只读，评审出“重要”项时人改不了正文，也不能带着签——提交、签署、合并签、批量签都拦，
+    原因写明“重新生成”（页面给“重新生成”按钮，POST runs/facts）；重新评审 0 问题后才能签。"""
+    code, _, member, mgr_a, mgr_b = team
     model.review = [MECH]
     _draft(mgr_a, code, "D3")
     _review(mgr_a, code, "D3")
     st = mgr_a.get(_url(code, "D3", "signoff")).json()
-    assert st["gate"] and not st["merged_ready"]
+    assert not st["gate"] and not st["merged_ready"]
+    assert any("重新生成" in x and "重要" in x for x in st["reasons"])
     r = mgr_a.post(_url(code, "D3", "signoff/merged"))
-    assert r.status_code == 409 and any("逐条核对" in x for x in r.json()["detail"]["reasons"])
+    assert r.status_code == 409 and any("重新生成" in x for x in r.json()["detail"]["reasons"])
+    r = mgr_a.post(_url(code, "D3", "signoff/submit"), json={})
+    assert r.status_code == 409
     assert mgr_a.get("/api/deliverables/batch-sign").json()[0]["ready"] is False
+    model.review = [CLEAN]                                 # 重新生成后重新评审 0 问题：能签
+    assert mgr_a.put(_url(code, "D3", "sections/1"), json={"body": BODY1 + "（重新生成）"}).status_code == 201
+    _review(mgr_a, code, "D3")
+    st = mgr_a.get(_url(code, "D3", "signoff")).json()
+    assert st["gate"] and st["merged_ready"]
+    assert mgr_a.post(_url(code, "D3", "signoff/merged")).status_code == 200
+
+
+def test_major_still_allowed_on_editable_deliverable(team, model):
+    """“重要”项只拦只读的 D3；可改的文稿类（D4）照旧由项目经理核对后提交签署。"""
+    code, _, member, mgr_a, mgr_b = team
+    model.review = [MECH]
+    _draft(member, code)
+    _review(member, code)
+    st = mgr_a.get(_url(code, "D4", "signoff")).json()
+    assert st["gate"] and not any("重新生成" in x for x in st["reasons"])
 
 
 # ---- 一键修订 ----

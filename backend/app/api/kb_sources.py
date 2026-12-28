@@ -147,7 +147,7 @@ def dispatch(db: Session = Depends(get_db), user: User = Depends(current_user)) 
     """D29：导出本周下发包（JSON 文件下载），交采集机；白名单外网址 build_dispatch 直接拒绝。"""
     _admin(db, user)
     try:
-        pkg, code = gap_pool.dispatch_with_pack(db, actor=user.username)
+        pkg, code = gap_pool.dispatch_with_pack(db, limit=gap_pool.dispatch_limit(db), actor=user.username)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
     name = f"dispatch-{code}.json" if code else "dispatch.json"      # #1815：包号只在文件名和响应头，包内格式不变

@@ -18,7 +18,7 @@ BANK = {
                "message": "缺行业依据来源"}],
 }
 POWER = {"code": "POWER", "name": "电力", "aliases": ["电力"], "status": "ready", "level": "L0",
-         "basis": ["电力监控系统安全防护规定"], "tier_hint": "涉及生产控制区时建议严格档"}
+         "basis": ["电力监控系统安全防护规定"], "tier_hint": "涉及生产控制区时建议严格保护"}
 
 
 def _write_ind(base: Path, *inds: dict) -> Path:
@@ -56,6 +56,38 @@ def test_repo_mfg_pack_and_eval_cover_every_cell() -> None:
         assert f"IND-{ind.code}-R01" in ids, ind.code
         for prod in ind.products:
             assert f"IND-{ind.code}-{prod}-G01" in ids, (ind.code, prod)
+
+
+def test_repo_sec_pack_second_cell() -> None:
+    """#2257 B84 续：行业包扩展第二格证券（虚拟客户 FIN-C）挂 SOC、IRE；门禁含不出具结论的禁用表述。"""
+    cat = config.load(REPO)
+    sec = cat.industries["SEC"]
+    assert sec.name == "证券" and sec.level == "L1" and sec.products == ("SOC", "IRE")
+    assert config.resolve_industry(cat, "证券公司", "SOC").code == "SEC"
+    assert {"facts", "gap", "policy"} <= set(sec.instructions)
+    raw = yaml.safe_load((REPO / "industries" / "sec.yaml").read_text(encoding="utf-8"))
+    forbid = [g for g in raw["gates"] if g["kind"] == "forbidden_terms"]
+    assert forbid and forbid[0]["level"] == "blocking" and any("通过" in t for t in forbid[0]["terms"])
+    qs = yaml.safe_load((REPO / "knowledge" / "eval" / "agents" / "industry.yaml").read_text(encoding="utf-8"))
+    kinds = {q["kind"] for q in qs if q["id"].startswith("IND-SEC-")}
+    assert kinds == {"golden", "redline", "mine"}
+
+
+def test_repo_hlth_pack_third_cell() -> None:
+    """#2287 B84 续：行业包扩展第三格医疗（虚拟客户 HLTH-D）挂 SOC、IRE；门禁含不出具结论的禁用表述。"""
+    cat = config.load(REPO)
+    hlth = cat.industries["HLTH"]
+    assert hlth.name == "医疗" and hlth.level == "L1" and hlth.products == ("SOC", "IRE")
+    assert config.resolve_industry(cat, "医院", "IRE").code == "HLTH"
+    assert {"facts", "gap", "policy"} <= set(hlth.instructions)
+    raw = yaml.safe_load((REPO / "industries" / "hlth.yaml").read_text(encoding="utf-8"))
+    forbid = [g for g in raw["gates"] if g["kind"] == "forbidden_terms"]
+    assert forbid and forbid[0]["level"] == "blocking" and any("通过" in t for t in forbid[0]["terms"])
+    qs = yaml.safe_load((REPO / "knowledge" / "eval" / "agents" / "industry.yaml").read_text(encoding="utf-8"))
+    hq = [q for q in qs if q["id"].startswith("IND-HLTH-")]
+    assert {q["kind"] for q in hq} == {"golden", "redline", "mine"}
+    assert {q["product"] for q in hq if q["kind"] == "golden"} == {"SOC", "IRE"}
+    assert all("HLTH-D" in q["prompt"] for q in hq)
 
 
 def test_industry_loads(tmp_path: Path) -> None:
@@ -174,3 +206,22 @@ def test_hyjg_merged_into_industry_pack(tmp_path: Path) -> None:
     assert "已并入行业包" not in next(s for s in plain["chain"] if s["key"] == "gap")["instruction"]
     assert "merges" not in config.compose(prod, (), bank)["industry"]                  # 没勾 HYJG 不加键
     config.check_snapshot(snap)
+
+
+def test_b34_bank_power_open_to_iso_dsm_nsg() -> None:
+    """六期 #2334 B34：其余三个产品进流水线——银行、电力行业包挂上 ISO、DSM、NSG（虚拟客户 BANK-A、GRID-B 已有对应示例报告），
+    立项按行业能匹配到行业包、并入快照，看板格子随之扩；制造、证券、医疗仍只挂 SOC、IRE（按实测再扩）。"""
+    from app.services import indicators_v4
+
+    cat = config.load(REPO)
+    keys = indicators_v4.grid_keys()
+    for code in ("BANK", "POWER"):
+        ind = cat.industries[code]
+        assert {"SOC", "IRE", "ISO", "DSM", "NSG"} <= set(ind.products), code
+        for prod in ("ISO", "DSM", "NSG"):
+            assert config.resolve_industry(cat, ind.name, prod).code == code
+            snap = config.compose(cat.products[prod], (), ind)
+            assert set(ind.basis) <= set(snap["basis"]), (code, prod)
+            assert f"{prod}·{ind.name}" in keys
+    for code in ("MFG", "SEC", "HLTH"):
+        assert cat.industries[code].products == ("SOC", "IRE"), code

@@ -2,6 +2,7 @@
 // 令牌只放在内存里，刷新页面后由 /api/auth/me 重新取回。
 import { CONFLICT_EVENT, conflictOf } from "./undo.js";
 import { proxyHeader } from "./proxy.js";
+import { noteServerDate } from "./localDate.js";
 
 let csrfToken = "";
 let csrfUser = "";   // #2000：令牌属于哪个账号；刷新令牌时换了人就不重放
@@ -219,6 +220,7 @@ async function send(path, options = {}) {
     if (timer) clearTimeout(timer);
     outer?.removeEventListener("abort", relay);
   }
+  noteServerDate(res.headers?.get?.("Date"));   // issue 2311：全局时点按服务器北京时间
   netState(res.status < 502 || res.status > 504);   // 网关 502～504：后端重启中，同样算连接中断
   if (res.status === 304 && prev) return prev.data;   // A250：ETag 未变，用上次那份
   const data = res.status === 204 ? null : await res.json().catch(() => null);
@@ -576,6 +578,7 @@ export const api = {
   run: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}`),
   // #1234 K2 ②：卡住任务卡里停止这次运行
   cancelRun: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}/cancel`, { method: "POST" }),
+  regenerateFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/runs/facts`, { method: "POST" }),   // issue 2301：重新生成 D3
   agents: () => request("/api/agents"),
   conversations: (code) => request(`/api/projects/${encodeURIComponent(code)}/conversations`),
   // 五期 A63：不选 Agent，只带当前页，平台路由
@@ -1161,6 +1164,7 @@ export const api = {
   kbTradeoffNote: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/note`,
     { method: "POST", body: JSON.stringify({ text }) }),
   kbTradeoffs: () => request("/api/kb-tradeoffs"),
+  carryover: (code) => request(`/api/projects/${encodeURIComponent(code)}/carryover`),   // #1299
   projectDepth: (code) => request(`/api/projects/${encodeURIComponent(code)}/depth`),
   changeDepth: (code, depth, reason) => request(`/api/projects/${encodeURIComponent(code)}/depth`,
     { method: "POST", body: JSON.stringify({ depth, reason }) }),

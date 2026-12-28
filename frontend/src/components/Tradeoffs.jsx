@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { EmptyState } from "./kit.jsx";
+import { DraftNotice, useDraft, useTierPersist } from "./useDraft.jsx";   // issue 2289 本地草稿
 
 // 六期 A114 方案取舍（问答型，示意 36 ⑭）：先列已知约束（会议回流、定制项、决定记录），Agent 逐题给 2～3 个选项。
 // 六期 A244（总成 v3.5 5.14.1、演示 v10 p59 取舍决策卡）：每个选项五项（做法、成本量级、周期、风险、对路线图的影响），
@@ -13,7 +14,7 @@ const COLS = [["text", "做法"], ["cost", "成本量级"], ["period", "周期"]
 const DECIDERS = { exec: "须客户高层定", consultant: "顾问可定" };
 const BADGES = [["D5", "目标方案"], ["D7", "整改建议路线图"], ["review_ppt", "评审 PPT"]];
 
-function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
+function DecisionCard({ no, code, q, manager, qaTo, onDone, persist }) {
   const [edit, setEdit] = useState(null);          // {key, vals}
   const [rec, setRec] = useState(null);            // {key, why}
   const [pv, setPv] = useState(null);              // {key, data}
@@ -23,6 +24,10 @@ function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
   const open = q.status === "open";
   const exec = q.decider === "exec";
   const canPick = open && (!exec || manager);
+  // issue 2289：建议理由、选定理由各存一份本机草稿；选定理由恢复时先重取联动预览
+  const recDraft = useDraft(`tradeoff-rec:${code}:${q.id}`, rec, rec ? { key: rec.key, why: "" } : null, persist);
+  const pvVal = pv ? { key: pv.key, reason } : null;
+  const whyDraft = useDraft(`tradeoff-why:${code}:${q.id}`, pvVal, pv ? { key: pv.key, reason: "" } : null, persist);
   async function run(fn) {
     setBusy(true);
     setError("");
@@ -35,7 +40,8 @@ function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
     }
   }
   const pick = (key) => run(async () => { setPv({ key, data: await api.tradeoffPreview(code, q.id, key) }); setReason(""); });
-  const confirm = () => run(async () => { await api.tradeoffChoose(code, q.id, { choice: pv.key, reason: reason.trim() }); setPv(null); await onDone(); });
+  const restoreWhy = (v) => run(async () => { setPv({ key: v.key, data: await api.tradeoffPreview(code, q.id, v.key) }); setReason(v.reason); });
+  const confirm = () => run(async () => { await api.tradeoffChoose(code, q.id, { choice: pv.key, reason: reason.trim() }); whyDraft.clear(); setPv(null); await onDone(); });
   const saveEdit = () => run(async () => {
     const o = q.options.find((x) => x.key === edit.key);
     const body = { key: edit.key };
@@ -44,7 +50,7 @@ function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
     setEdit(null);
     await onDone();
   });
-  const saveRec = () => run(async () => { await api.tradeoffRecommend(code, q.id, { key: rec.key, reason: rec.why.trim() }); setRec(null); await onDone(); });
+  const saveRec = () => run(async () => { await api.tradeoffRecommend(code, q.id, { key: rec.key, reason: rec.why.trim() }); recDraft.clear(); setRec(null); await onDone(); });
   const setWho = (d) => run(async () => { await api.tradeoffDecider(code, q.id, d); await onDone(); });
   return (
     <li className="card" aria-label={q.title}>
@@ -100,12 +106,14 @@ function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
         {qaTo && <> · <Link className="lnk" to={qaTo(q.id)}>预判问答</Link></>}
       </div>
       {open && exec && !manager && <div className="sub">这一项须客户高层定：方案会上表决后由项目经理记录选定。</div>}
+      {open && <DraftNotice draft={recDraft.pending} what="建议理由" onRestore={() => setRec(recDraft.pending.value)} onDiscard={recDraft.clear} />}
+      {open && <DraftNotice draft={whyDraft.pending} what="选定理由" onRestore={() => restoreWhy(whyDraft.pending.value)} onDiscard={whyDraft.clear} />}
       {rec && (
         <div className="d-g g6 mt6">
           <textarea aria-label="建议理由" rows={2} placeholder={`为什么建议 ${rec.key}（必填）`} value={rec.why}
             onChange={(e) => setRec({ ...rec, why: e.target.value })} />
           <div><button className="u-btn sm pri" disabled={busy || !rec.why.trim()} onClick={saveRec}>保存建议</button>
-            <button className="u-btn sm" disabled={busy} onClick={() => setRec(null)}>取消</button></div>
+            <button className="u-btn sm" disabled={busy} onClick={() => { recDraft.clear(); setRec(null); }}>取消</button></div>
         </div>
       )}
       {pv && (
@@ -123,7 +131,7 @@ function DecisionCard({ no, code, q, manager, qaTo, onDone }) {
           <textarea aria-label="一句理由" rows={2} placeholder={pv.key === q.recommendation ? "可写一句理由（选填）" : `没有选建议的 ${q.recommendation}，请写理由`}
             value={reason} onChange={(e) => setReason(e.target.value)} />
           <div><button className="u-btn pri" disabled={busy} onClick={confirm}>确认选定</button>
-            <button className="u-btn sm" disabled={busy} onClick={() => setPv(null)}>取消</button></div>
+            <button className="u-btn sm" disabled={busy} onClick={() => { whyDraft.clear(); setPv(null); }}>取消</button></div>
         </section>
       )}
       {error && <div className="sub err" role="alert">{error}</div>}
@@ -162,6 +170,7 @@ function Rewrite({ r, onDone }) {
 
 export default function Tradeoffs({ code, qaTo }) {
   const [v, setV] = useState(null);
+  const persist = useTierPersist(code);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
     try {
@@ -204,7 +213,7 @@ export default function Tradeoffs({ code, qaTo }) {
       )}
       {v.questions.length > 0 && (
         <ul className="lst mt10">
-          {v.questions.map((q, i) => <DecisionCard key={q.id} no={i + 1} code={code} q={q} manager={!!v.manager} qaTo={qaTo} onDone={done} />)}
+          {v.questions.map((q, i) => <DecisionCard key={q.id} no={i + 1} code={code} q={q} manager={!!v.manager} qaTo={qaTo} onDone={done} persist={persist} />)}
         </ul>
       )}
       {v.rewrites?.length > 0 && (

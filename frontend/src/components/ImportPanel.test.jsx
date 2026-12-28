@@ -138,7 +138,7 @@ test("issue 1687：项目全景导出件逐项列改动，只读与冲突带说�
   expect(c.textContent).toContain("已写回：项目全景 1 项");
 });
 
-test("AC-p59-onsite-06（issue 1789）：回收页签导入场次离线记录表，逐处接受后写回，场次变待收尾", async () => {
+test("AC-p59-onsite-06、AC-p59-onsite-collect-14（issue 1789）：回收页签导入场次离线记录表，逐处接受后写回，场次变待收尾", async () => {
   stub.importFile = async () => ({
     batch: "s0001", filename: "BANK-A-场次03-离线记录表.xlsx", format: "xlsx", type: "interview", type_name: "访谈记录",
     target: "场次 03 信息科技部", status: "matched", session: 7, note: "已按隐藏场次编号对上场次；写回后场次变“待收尾”",

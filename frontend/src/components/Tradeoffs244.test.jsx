@@ -41,6 +41,7 @@ const VIEW = (over = {}) => ({ constraints: [], questions: [Q()], decided: [], j
   directions: [], summary: {}, review_points: [], badges: { D5: false, D7: false, review_ppt: false },
   rewrites: [], appendix: [], manager: false, ...over });
 
+// AC-p59-plan-pack-06：选项引用的同业做法条目链接，新标签页打开知识全景对应条目
 test("五项选项、建议项与理由、须谁定、同业做法与预判问答入口", async () => {
   stub.tradeoffs = async () => VIEW();
   const c = await render(<Tradeoffs code="BANK-A" qaTo={(id) => `/project/BANK-A/n4-slides?tab=qa&card=${id}`} />);
@@ -55,6 +56,7 @@ test("五项选项、建议项与理由、须谁定、同业做法与预判问�
   expect(btn(card, "标为须客户高层定")).toBeUndefined();          // 只项目经理能切换
 });
 
+// AC-p59-plan-pack-10：选定先出联动预览，确认后才提交（未选项进附录见本文件最后一个用例与后端 test_unselected_options_into_appendix）
 test("选定先出联动预览，确认后才提交", async () => {
   stub.tradeoffs = async () => VIEW();
   stub.tradeoffPreview = async () => ({ sections: [{ seq: 2, title: "分类分级推进" }], roadmap_tasks: 3,
@@ -74,6 +76,7 @@ test("选定先出联动预览，确认后才提交", async () => {
   expect(sent).toEqual([["BANK-A", 7, { choice: "B", reason: "" }]]);
 });
 
+// AC-p59-plan-pack-07：设为建议项要写理由；须谁定只有项目经理能切（成员 403 见 test_tradeoffs_a244.py::test_recommend_and_decider）
 test("须客户高层定的卡显示客户选定；项目经理可切换须谁定、设建议项要写理由", async () => {
   stub.tradeoffs = async () => VIEW({ manager: true, questions: [Q({ decider: "exec", decider_name: "须客户高层定" })] });
   const calls = [];
@@ -88,6 +91,7 @@ test("须客户高层定的卡显示客户选定；项目经理可切换须谁�
   expect(calls).toEqual([["decider", 7, "consultant"], ["rec", 7, { key: "C", reason: "条线口径已统一" }]]);
 });
 
+// AC-p59-plan-pack-05：行内改选项五项只提交改过的字段（审计卡编号、字段名、版本见 test_tradeoffs_a244.py::test_edit_option_inline）
 test("选项五项行内改，只提交改过的字段", async () => {
   stub.tradeoffs = async () => VIEW();
   const sent = [];
@@ -99,6 +103,7 @@ test("选项五项行内改，只提交改过的字段", async () => {
   expect(sent).toEqual([{ key: "A", cost: "高" }]);
 });
 
+// AC-p59-plan-pack-11：目标方案、路线图、评审 PPT 标“需更新”，重写稿逐段采用 / 保留原文，不静默替换
 test("需更新角标与重写稿逐段确认（采用 / 保留原文）", async () => {
   stub.tradeoffs = async () => VIEW({ questions: [Q({ status: "resolved", choice: "B" })],
     badges: { D5: true, D7: true, review_ppt: true },

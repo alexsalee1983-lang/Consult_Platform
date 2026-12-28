@@ -47,16 +47,19 @@ def test_grids_follow_catalog(monkeypatch):
 
 
 def test_grids_from_repo_catalog():
-    """仓库配置：银行、电力、制造（#1538 B84）行业包限定 SOC、IRE，格子按配置得出（DSM 等没配行业包的产品不出格）。"""
+    """仓库配置：银行、电力、制造（#1538 B84）、证券（#2257）、医疗（#2287）行业包限定 SOC、IRE，格子按配置得出；#2334 B34 银行、电力再挂 ISO、DSM、NSG（制造、证券、医疗不挂的产品不出格）。"""
     keys = {g["key"] for g in indicators_v4.grid_rows()}
-    assert keys == {"SOC·银行", "SOC·电力", "SOC·制造", "IRE·银行", "IRE·电力", "IRE·制造"}
+    assert keys == {"SOC·银行", "SOC·电力", "SOC·制造", "SOC·证券", "SOC·医疗", "IRE·银行", "IRE·电力", "IRE·制造", "IRE·证券", "IRE·医疗",
+                    "ISO·银行", "ISO·电力", "DSM·银行", "DSM·电力", "NSG·银行", "NSG·电力"}
 
 
 def test_grid_of_project():
     with SessionLocal() as db:
         assert indicators_v4.grid_of(db, _p(db, "银行")) == "SOC·银行"
         assert indicators_v4.grid_of(db, _p(db, "电力", "IRE 应急响应")) == "IRE·电力"
-        assert indicators_v4.grid_of(db, _p(db, "证券")) == indicators_v4.OTHER
+        assert indicators_v4.grid_of(db, _p(db, "证券公司")) == "SOC·证券"        # #2257：FIN-C 的行业
+        assert indicators_v4.grid_of(db, _p(db, "医院")) == "SOC·医疗"            # #2287：HLTH-D 的行业
+        assert indicators_v4.grid_of(db, _p(db, "保险")) == indicators_v4.OTHER
         assert indicators_v4.grid_of(db, _p(db, "制造业")) == "SOC·制造"          # #1538：MFG-C 的行业
         db.rollback()
 
@@ -68,7 +71,8 @@ def test_grid_of_industry_aliases():
             assert indicators_v4.grid_of(db, _p(db, raw)) == "SOC·银行", raw
         assert indicators_v4.grid_of(db, _p(db, "电网", "IRE 应急响应")) == "IRE·电力"
         assert indicators_v4.grid_of(db, _p(db, "电信")) == indicators_v4.OTHER
-        assert indicators_v4.grid_of(db, _p(db, "医疗")) == indicators_v4.OTHER
+        assert indicators_v4.grid_of(db, _p(db, "医疗")) == "SOC·医疗"           # #2287 起医疗有行业包
+        assert indicators_v4.grid_of(db, _p(db, "教育")) == indicators_v4.OTHER
         db.rollback()
 
 
@@ -134,13 +138,19 @@ def test_summary_shape_and_api(library):  # noqa: F811
         rep = indicators_v4.summary(db, datetime(2001, 1, 1, tzinfo=timezone.utc),
                                     datetime(2001, 2, 1, tzinfo=timezone.utc), project_ids=[])
     assert set(rep) == {"extraction_skip", "grids", "writable_grids"}
-    assert len(rep["grids"]) == 6 and len(rep["writable_grids"]) == 6   # #1538 加制造两格
+    assert len(rep["grids"]) == 16 and len(rep["writable_grids"]) == 16   # #1538 制造、#2257 证券、#2287 医疗各两格，#2334 B34 六格
     from .conftest import create_user, logged_in_client
     from app.main import app
     lead = create_user(("consultant", "project_lead"), {})
     with logged_in_client(app, lead) as c:
         body = c.get("/api/indicators?days=30").json()
-        assert set(body["v4"]) == {"extraction_skip", "grids", "writable_grids"}
+        # #2290：看板不用的可写率格（看知识健康）和格子的产品、行业、自动发布数不进接口，CLI 报告仍有
+        assert set(body["v4"]) == {"extraction_skip", "grids"}
+        assert all(set(g) == {"key", "signed", "fabricated_clauses", "published", "auto_publish_rate"}
+                   for g in body["v4"]["grids"]) and len(body["v4"]["grids"]) == len(rep["grids"])
+        m = {x["key"]: x for x in body["metrics"]}
+        assert all("redline" not in x for x in m.values())       # 看板不用；服务层 compute 仍有
+        assert all(x.get("note", "x") and x.get("detail", {"x": 1}) for x in m.values())   # 空说明、空明细不出
 
 
 def test_cli_v4(capsys):
