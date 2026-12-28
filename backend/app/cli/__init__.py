@@ -102,6 +102,7 @@ from .kb import (  # noqa: F401
     kb_review_backfill,
     kb_ref_backfill,
     kb_sample_agent,
+    kb_sample_analysis,
     kb_agent_backfill,
     kb_evidence_fill_backfill,
     kb_evidence_fill_stats,
@@ -478,6 +479,14 @@ def main(argv: list[str] | None = None) -> int:
                      help="#2332 方案 B：旧口径“暂不生效”挂起的校准记录（只放 Agent 判通过的）按结论一次性生效，"
                      "仍留知识专家事后复核；配 --dry-run 只统计")
     ksa.set_defaults(func=kb_sample_agent)
+    ksn = sub.add_parser("kb-sample-analysis",
+                         help="#2347：抽检不通过按 原因×来源×类型×批次 计数（默认，只读）；--estimate 随机抽已发布依据层估缺陷率")
+    ksn.add_argument("--estimate", type=int, nargs="?", const=300, default=None, metavar="N",
+                     help="随机抽 N 条（默认 300）已发布依据层版本交知识审核 Agent 判，只估不生效、不进暂停窗口")
+    ksn.add_argument("--seed", type=int, default=None, help="随机种子（复现抽样）")
+    ksn.add_argument("--report", default="", metavar="RUN", help="按轮次号汇总缺陷率与 95%% 区间")
+    ksn.add_argument("--dry-run", action="store_true", help="配 --estimate 只报总体条数，不排队")
+    ksn.set_defaults(func=kb_sample_analysis)
     kbf = sub.add_parser("kb-review-backfill",
                          help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")
     kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")
