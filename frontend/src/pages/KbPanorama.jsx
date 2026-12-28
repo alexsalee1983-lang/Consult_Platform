@@ -633,7 +633,7 @@ export default function KbPanorama() {
         </div>
         {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
       </PageHeader>
-      <KbPending page="panorama" />
+      <KbPending page="panorama" domainGaps={dkey && !cid && !doc ? dgaps : undefined} />
     </>
   );
   const head = mkHead("知识全景");
