@@ -116,7 +116,10 @@ def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool
 
 
 def checklist(db: Session, p: Project) -> dict:
-    dels = list(db.scalars(select(Deliverable).where(Deliverable.project_id == p.id).order_by(Deliverable.id)))
+    from . import customizations
+    drops = customizations.dropped(db, p)            # issue 2365（总成 2.12 ③）：与交付件表同口径，整份去掉的不计数、不挡结项
+    dels = [d for d in db.scalars(select(Deliverable).where(Deliverable.project_id == p.id).order_by(Deliverable.id))
+            if d.code not in drops]
     unsigned = [{"code": d.code, "title": d.title, "status": d.status} for d in dels if d.status != "signed"]
     cards = [{"id": c.id, "kind": c.kind, "title": c.title} for c in db.scalars(
         select(Confirmation).where(Confirmation.project_id == p.id, Confirmation.status == "open")
