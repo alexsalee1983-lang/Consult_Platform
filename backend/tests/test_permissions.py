@@ -834,6 +834,15 @@ MATRIX = [
     (("POST", "/api/kb/batches", {"kind": "import", "path": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches/1/rollback", {"reason": "x"}), (403, 403, 403, 403, 403)),   # #1689 回滚批次
     (("POST", "/api/kb/batches/1/rollback/undo", None), (403, 403, 403, 403, 403)),
+    # #2341 总成 6.10 动作表逐行核对：补齐此前只在 PROTECTED、未进矩阵的知识侧动作
+    (("GET", "/api/kb/batches/screen", None),           (403, 403, 403, 403, 403)),   # 知识运营批次总览，只限知识管理员
+    (("GET", "/api/kb/archive/candidates", None),       (403, 403, 403, 403, 403)),   # 6.10 我的任务 › 归档候选，只限知识侧
+    (("GET", "/api/kb/archive", None),                  (403, 403, 403, 403, 403)),
+    (("POST", "/api/kb/archive", {"doc_ids": ["L4-NOPE-0000"]}), (403, 403, 403, 403, 403)),   # 一键归档只限知识管理员
+    (("POST", "/api/kb/archive/L4-NOPE-0000/restore", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/sources/packs", None),            (403, 403, 403, 403, 403)),   # 6.10 知识运营 › 下发包行，只限知识侧
+    (("GET", "/api/kb/sources/packs/PK-9999", None),    (403, 403, 403, 403, 403)),   # AC-kact-15 下发包详情，只读、只限知识侧
+    (("POST", "/api/kb/items/L4-NOPE-0000/reconfirm", None), (404, 404, 403, 403, 403)),   # 到期复核“仍有效”，只限知识专家（业务角色查无此条 404，同 versions/sample）
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/kb/versions/agree-agent", {"version_ids": [999999]}), (403, 403, 403, 403, 403)),   # #2227 只限知识专家、知识管理员
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
