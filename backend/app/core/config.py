@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     kb_sample_rate_src: float = 0.0
     kb_sample_rate_src_partial: float = 0.4   # 有条款被机密级检测退回的那几份（负责人 2026-11-16）
     kb_sample_fail_max: float = 0.1
+    # #2347 拍板 1 = B：停止规则触发且不通过集中在少数批次时按批次撤回（最多撤几批），不整类暂停
+    kb_sample_batch_withdraw: bool = True
+    kb_sample_withdraw_batches: int = 2
     # 六期 #1173 分层抽检：依据原文（auto_review=platform）的抽检交知识审核 Agent（默认关，测试 / 试用环境开）
     kb_sample_agent_src: bool = False
     kb_sample_agent_calibrate_rate: float = 0.1   # Agent 下了结论的按此比例留给知识专家复核（校准）
