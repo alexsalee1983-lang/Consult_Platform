@@ -1,0 +1,52 @@
+{
+ "DSM": [
+  {"code": "D1", "edit": "doc", "review_profile": "light", "producer": "form"},
+  {"code": "D2", "edit": "tool", "review_profile": "light", "producer": "program"},
+  {"code": "D3", "edit": "tool", "review_profile": "full", "producer": "chain:facts"},
+  {"code": "D4", "edit": "doc", "review_profile": "full", "producer": "chain:draft"},
+  {"code": "D5", "edit": "doc", "review_profile": "full", "producer": "chain:design_doc"},
+  {"code": "D6", "edit": "doc", "review_profile": "full", "producer": "chain:policy"},
+  {"code": "D7", "edit": "doc", "review_profile": "full", "producer": "chain:roadmap"},
+  {"code": "D8", "edit": "doc", "review_profile": "full", "producer": "chain:briefing"}
+ ],
+ "IRE": [
+  {"code": "D1", "edit": "doc", "review_profile": "light", "producer": "form"},
+  {"code": "D2", "edit": "tool", "review_profile": "light", "producer": "program"},
+  {"code": "D3", "edit": "tool", "review_profile": "full", "producer": "chain:facts"},
+  {"code": "D4", "edit": "doc", "review_profile": "full", "producer": "chain:draft"},
+  {"code": "D5", "edit": "doc", "review_profile": "full", "producer": "chain:design_doc"},
+  {"code": "D6", "edit": "doc", "review_profile": "full", "producer": "chain:policy"},
+  {"code": "D7", "edit": "doc", "review_profile": "full", "producer": "chain:roadmap"},
+  {"code": "D8", "edit": "doc", "review_profile": "full", "producer": "chain:briefing"}
+ ],
+ "ISO": [
+  {"code": "D1", "edit": "doc", "review_profile": "light", "producer": "form"},
+  {"code": "D2", "edit": "tool", "review_profile": "light", "producer": "program"},
+  {"code": "D3", "edit": "tool", "review_profile": "full", "producer": "chain:facts"},
+  {"code": "D4", "edit": "doc", "review_profile": "full", "producer": "chain:draft"},
+  {"code": "D5", "edit": "doc", "review_profile": "full", "producer": "chain:risk_doc"},
+  {"code": "D6", "edit": "doc", "review_profile": "full", "producer": "chain:policy"},
+  {"code": "D7", "edit": "doc", "review_profile": "full", "producer": "chain:roadmap"},
+  {"code": "D8", "edit": "doc", "review_profile": "full", "producer": "chain:briefing"}
+ ],
+ "NSG": [
+  {"code": "D1", "edit": "doc", "review_profile": "light", "producer": "form"},
+  {"code": "D2", "edit": "tool", "review_profile": "light", "producer": "program"},
+  {"code": "D3", "edit": "tool", "review_profile": "full", "producer": "chain:facts"},
+  {"code": "D4", "edit": "doc", "review_profile": "full", "producer": "chain:draft"},
+  {"code": "D5", "edit": "doc", "review_profile": "full", "producer": "chain:design_doc"},
+  {"code": "D6", "edit": "doc", "review_profile": "full", "producer": "chain:policy"},
+  {"code": "D7", "edit": "doc", "review_profile": "full", "producer": "chain:roadmap"},
+  {"code": "D8", "edit": "doc", "review_profile": "full", "producer": "chain:briefing"}
+ ],
+ "SOC": [
+  {"code": "D1", "edit": "doc", "review_profile": "light", "producer": "form"},
+  {"code": "D2", "edit": "tool", "review_profile": "light", "producer": "program"},
+  {"code": "D3", "edit": "tool", "review_profile": "full", "producer": "chain:facts"},
+  {"code": "D4", "edit": "doc", "review_profile": "full", "producer": "chain:draft"},
+  {"code": "D5", "edit": "doc", "review_profile": "full", "producer": "chain:design_doc"},
+  {"code": "D6", "edit": "doc", "review_profile": "full", "producer": "chain:policy"},
+  {"code": "D7", "edit": "doc", "review_profile": "full", "producer": "chain:roadmap"},
+  {"code": "D8", "edit": "doc", "review_profile": "full", "producer": "chain:briefing"}
+ ]
+}

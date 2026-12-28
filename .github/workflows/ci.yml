@@ -211,6 +211,30 @@ jobs:
       - name: 前端单元与组件测试（node --test：编辑器内核等；Vitest + jsdom：页面组件 *.test.jsx）
         run: npm test
 
+  # 六期 issue 2351（12-29 综合诊断第 10 条）：交付链无死路不变式，5 个产品全部交付件。
+  # 后端 pytest 管配置与状态机（工序可达、产出路径与签署出口、确认卡处理出口），前端 vitest 管交付件页动作
+  chain-deadend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+        working-directory: backend
+      - name: 后端：交付链配置与状态机无死路
+        run: pytest -q tests/test_chain_no_deadend.py
+        working-directory: backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+        working-directory: frontend
+      - name: 前端：交付件页动作无死路
+        run: npx vitest run src/chainNoDeadend.test.jsx
+        working-directory: frontend
+
   # 六期 G12（#1427）：首屏接口性能预算。新的 PostgreSQL 库里造试用机量级虚拟数据（34 个项目等），逐个跑首屏接口，
   # 断言耗时、响应字节、SQL 条数（预算表在 tests/test_perf_budget.py），实测表格写进 job 摘要
   perf-budget:
