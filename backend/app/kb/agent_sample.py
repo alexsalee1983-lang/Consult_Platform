@@ -303,13 +303,9 @@ def _clean(data: dict) -> tuple[str, dict, str]:
     return verdict, checks, problem
 
 
-def check(db: Session, v: KbVersion) -> str:
-    """抽检一条：返回 passed / failed（已生效）、calibration（已生效且进知识专家事后复核）、unsure / skipped（留人工）。"""
-    if not eligible(v):
-        return "skipped"
-    on, why = enabled(db)
-    if not on:
-        return "skipped"
+def judge(db: Session, v: KbVersion) -> tuple[str, str, dict, str, str]:
+    """知识审核 Agent 判一条（不写库）：返回 结论 passed / failed / unsure、说明、findings、模型、家族。
+    check 与 #2347 已发布依据层缺陷率估计（defect_estimate）共用。"""
     model, family, note, findings = "", "", "", {}
     try:
         doc = call.load(db, AGENT)
@@ -334,6 +330,17 @@ def check(db: Session, v: KbVersion) -> str:
         verdict, note = "unsure", "模型调用失败"
     except call.OutputInvalid:
         verdict, note = "unsure", "Agent 返回格式无法解析"
+    return verdict, note, findings, model, family
+
+
+def check(db: Session, v: KbVersion) -> str:
+    """抽检一条：返回 passed / failed（已生效）、calibration（已生效且进知识专家事后复核）、unsure / skipped（留人工）。"""
+    if not eligible(v):
+        return "skipped"
+    on, why = enabled(db)
+    if not on:
+        return "skipped"
+    verdict, note, findings, model, family = judge(db, v)
     calib = verdict in ("passed", "failed") and calibrate_draw()
     decision = {"passed": "approve", "failed": "reject"}.get(verdict, "flag")
     head = {"passed": "Agent 抽检：通过", "failed": "Agent 抽检：不通过", "unsure": "Agent 抽检：拿不准，转人工抽检"}[verdict]
