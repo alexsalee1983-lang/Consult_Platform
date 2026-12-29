@@ -86,7 +86,21 @@ def test_fill_exhausted_retryable_put_back_once_then_rejected():
     d = dp.classify(_v(), rows, [source_fill.REVIEWER], st)
     assert d.kind == dp.REJECT and d.reason == dp.RETRY_FAILED
     requeued = [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9, requeue=True)]
-    assert dp.classify(_v(), requeued, [source_fill.REVIEWER], st).reason == dp.EXHAUSTED_WAIT
+    fresh = {**st, "retry_at": _ago(0.1)}
+    assert dp.classify(_v(), requeued, [source_fill.REVIEWER], fresh).reason == dp.EXHAUSTED_WAIT
+
+
+def test_src_requeued_not_rescanned_rejected_after_retry_hours():
+    """#2374：SRC 放回后积压回扫一直不重扫，过 RETRY_HOURS 驳回回流，不只靠到期兜底。"""
+    requeued = [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9, requeue=True, at=NOW)]
+    st = {"kind": dp.AGENT, "since": _ago(1), dp.EXHAUSTED_RETRY: 1, "retry_at": _ago(1)}
+    d = dp.classify(_v(), requeued, [source_fill.REVIEWER], st)
+    assert d.kind == dp.REJECT and d.reason == dp.RETRY_FAILED
+    no_mark = {"kind": dp.AGENT, "since": _ago(1)}             # #2152 机密级重检放回（无放回标记）照旧等回扫
+    assert dp.classify(_v(), requeued, [source_fill.REVIEWER], no_mark).reason == dp.EXHAUSTED_WAIT
+    paused = [_sf(stuck=["paused"], done=["自动发布已暂停（虚拟）"], attempt=9, requeue=True)]
+    d = dp.classify(_v(), paused, [source_fill.REVIEWER], st)
+    assert d.kind == dp.MANUAL and d.reason == "retry_exhausted"
 
 
 def test_fill_exhausted_definite_failure_rejected_pre_2343_retried():

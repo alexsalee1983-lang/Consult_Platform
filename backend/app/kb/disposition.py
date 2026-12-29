@@ -330,9 +330,11 @@ def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], 
     if source_fill.temporary({"source_fill": sf}):
         if source_fill._attempt({"source_fill": sf}) <= source_fill.FILL_RETRY:
             return Disposition(AGENT, f"临时卡点（{where}），恢复后重排补全")
-        if source_fill._requeued({"source_fill": sf}):
+        st, now = st or {}, now or utcnow()
+        waited = st.get(EXHAUSTED_RETRY) and _age(st, "retry_at", now) * 24 >= RETRY_HOURS
+        if source_fill._requeued({"source_fill": sf}) and not waited:   # #2374：回扫不重扫的过时限走驳回
             return Disposition(AGENT, "重排满后已放回补全一次，等积压回扫（#2362）", EXHAUSTED_WAIT)
-        return _exhausted(st or {}, now or utcnow(), [str(x) for x in sf.get("done") or []], str(sf.get("at") or ""),
+        return _exhausted(st, now, [str(x) for x in sf.get("done") or []], str(sf.get("at") or ""),
                           f"Agent 已做：{done}；临时卡点重排 {source_fill.FILL_RETRY} 次仍卡在：{where}",
                           final=stuck != ["paused"])
     if "confidential" in stuck and sf.get("guard"):
