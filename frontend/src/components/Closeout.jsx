@@ -255,6 +255,21 @@ function Pause({ p, onDone }) {
   );
 }
 
+// issue 2426（v10 p59-wrapup ④ 处置规则，总成 5.10）：只读说明，不放按钮
+function DisposalRules() {
+  return (
+    <section className="pnl pad col g4" aria-label="处置规则">
+      <span className="cap">处置规则</span>
+      <ul className="lst sub">
+        <li>收尾四步顺序固定（验收 → 复盘 → 归档 → 处置），数据处置必须最后。</li>
+        <li>到期日 = 归档确认日 + 保存期限（告知书变量，结项后 6 个月）。</li>
+        <li>删除范围含项目全景、修订表、三本账、会议条目、成员事件、导入件。</li>
+        <li>审计只记哈希与类别，不记客户原文。</li>
+      </ul>
+    </section>
+  );
+}
+
 // tab 不传时（交付管理 › 异常处理）整页显示；收尾页按页签只显示一步
 export default function Closeout({ p, onChange, tab }) {
   const { user } = useAuth();
@@ -367,6 +382,7 @@ export default function Closeout({ p, onChange, tab }) {
       {show("dispose") && (
         <>
           {h3("数据处置")}
+          {tab && <DisposalRules />}
           {tab && <Disposal code={p.code} isManager={isManager} />}
           <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" exportLabel="生成数据处置确认书"
             onExport={() => api.disposalExport(p.code)} />

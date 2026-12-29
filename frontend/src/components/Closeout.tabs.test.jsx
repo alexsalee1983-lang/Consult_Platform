@@ -214,3 +214,14 @@ test("issue 1339 归档页签：项目经理生成归档包，已生成的可下
   c = await setup("archive", { ...LIST, archive: { ...LIST.archive, deliverables_signed: 0 } });
   expect(btn(c, "生成归档包")).toBeUndefined();
 });
+
+test("issue 2426 处置页签：右侧只读“处置规则”说明块（v10 p59-wrapup ④，总成 5.10）", async () => {
+  stub.disposal = vi.fn(async () => { throw new Error("500"); });
+  const c = await setup("dispose");
+  const r = c.querySelector('[aria-label="处置规则"]');
+  expect(r).toBeTruthy();
+  expect(r.textContent).toContain("处置规则");
+  for (const s of ["四步顺序固定", "处置必须最后", "归档确认日 + 保存期限", "6 个月",
+    "全景", "修订表", "三本账", "会议条目", "成员事件", "导入件", "只记哈希与类别"]) expect(r.textContent).toContain(s);
+  expect(r.querySelector("button, input")).toBeNull();
+});
