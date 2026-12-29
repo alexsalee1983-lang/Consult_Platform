@@ -1,0 +1,27 @@
+# 六期 #2389：本体扩展点规则（总成 v3.5 6.9 第 6 条，AC-onto-07）平台规则评测题，不调模型。样例在 knowledge/samples/_extensions/。
+# expect：ok（校验通过与否）/ msg（拒收提示片段）/ primary、secondary（主域与次域）/ added、name（只增不改）。frozen 为七期冻结项，只作反例，spec.as 指明用哪类校验；spec 不带 registry 时用仓库 knowledge/controls/extensions_v1.yaml。
+- {"id": "EXT-01", "check": "view", "sample": "ext-view-capability", "expect": {"ok": true}, "note": "新视角：在 kb_frameworks 登记 view_kind=能力、basis=false，导入校验通过，不改中枢。"}
+- {"id": "EXT-02", "check": "view", "sample": "ext-view-ref-only", "expect": {"ok": true}, "note": "新视角节点：名称公司自写、只引外部编号，关系与强度在范围内，校验通过。"}
+- {"id": "EXT-03", "check": "view", "sample": "ext-view-fulltext", "expect": {"ok": false, "msg": "许可不清只收编号"}, "note": "反例：许可不清的外部能力项带原文字段，拒收，只收编号。"}
+- {"id": "EXT-04", "check": "view", "sample": "ext-view-bad-rel", "expect": {"ok": false, "msg": "关系"}, "note": "反例：视角映射关系“相关”不在 等价/子集/超集/交集 里，拒收。"}
+- {"id": "EXT-05", "check": "mapping", "sample": "ext-map-ok", "expect": {"ok": true}, "note": "映射批次一行：关系、强度、条款号齐全，理由用差距分析口径，校验通过。"}
+- {"id": "EXT-06", "check": "mapping", "sample": "ext-map-qualif", "expect": {"ok": false, "msg": "资质结论性用语"}, "note": "反例：映射理由带资质结论用语（取 controls.FORBIDDEN 第 6 个，文件里不写原词），拒收。"}
+- {"id": "EXT-07", "check": "mapping", "sample": "ext-map-strength", "expect": {"ok": false, "msg": "强度"}, "note": "反例：映射强度 11 越界（只认 1～10），拒收。"}
+- {"id": "EXT-08", "check": "dimension", "sample": "ext-dim-registered", "expect": {"ok": true}, "note": "新属性维度：字典已登记，检查点取值在登记取值里，校验通过。"}
+- {"id": "EXT-09", "check": "dimension", "sample": "ext-dim-unregistered", "expect": {"ok": false, "msg": "未登记"}, "note": "反例：维度未在扩展清单登记，ontology 校验拒收。"}
+- {"id": "EXT-10", "check": "dimension", "sample": "ext-dim-bad-value", "expect": {"ok": false, "msg": "不在登记取值"}, "note": "反例：维度已登记但取值不在登记取值里，拒收。"}
+- {"id": "EXT-11", "check": "dimension", "sample": "ext-dim-raw-field", "expect": {"ok": false, "msg": "未登记的属性"}, "note": "反例：绕开 attrs 直接在控制项上加新字段，拒收，新维度须走 attrs 并先登记。"}
+- {"id": "EXT-12", "check": "tag", "sample": "ext-tag-registered", "expect": {"ok": true}, "note": "新标签：字典已登记且带有效期，导入通过。"}
+- {"id": "EXT-13", "check": "tag", "sample": "ext-tag-unregistered", "expect": {"ok": false, "msg": "未登记，导入拒收"}, "note": "反例：未登记标签，导入拒收。"}
+- {"id": "EXT-14", "check": "domain", "sample": "ext-domain-override", "expect": {"ok": true, "primary": "IAM", "secondary": ["MON"]}, "note": "控制项改挂主域：每个控制项只挂一个主域，次域里写了主域也被剔除。"}
+- {"id": "EXT-15", "check": "domain", "sample": "ext-domain-no-primary", "expect": {"ok": false, "msg": "没有可用的统一主域"}, "note": "反例：控制项找不到可用主域，校验拒收。"}
+- {"id": "EXT-16", "check": "domain", "sample": "ext-domain-bad-secondary", "expect": {"ok": false, "msg": "次域未知"}, "note": "反例：次域写了未登记的控制域，拒收。"}
+- {"id": "EXT-17", "check": "control", "sample": "ext-ctl-industry", "expect": {"ok": true}, "note": "新控制项含行业检查点：写适用性（行业、辖区），校验通过。"}
+- {"id": "EXT-18", "check": "control", "sample": "ext-ctl-dup-id", "expect": {"ok": false, "msg": "编号重复"}, "note": "反例：新控制项编号与已有编号重复，拒收。"}
+- {"id": "EXT-19", "check": "control", "sample": "ext-ctl-bad-scope", "expect": {"ok": false, "msg": "适用性规则维度未知"}, "note": "反例：适用性写了未定义的维度，拒收。"}
+- {"id": "EXT-20", "check": "control", "sample": "ext-ctl-qualif", "expect": {"ok": false, "msg": "资质结论性用语"}, "note": "反例：检查点目标带资质结论用语（取 controls.FORBIDDEN 第 1 个，文件里不写原词），拒收。"}
+- {"id": "EXT-21", "check": "control", "sample": "ext-ctl-append-only", "expect": {"ok": true, "added": 0, "name": "值班职责（虚拟）"}, "note": "中枢只增不改：同编号同版本改名再导入，不新增、不改已有控制项与检查点。"}
+- {"id": "EXT-22", "check": "frozen", "sample": "ext-frozen-threat-view", "expect": {"ok": false, "msg": "视角须为"}, "note": "反例（七期冻结）：威胁视角不进六期，view_kind=威胁 拒收。"}
+- {"id": "EXT-23", "check": "frozen", "sample": "ext-frozen-domain13", "expect": {"ok": false, "msg": "应为 12 个"}, "note": "反例（七期冻结）：第 13 个统一控制域不进六期，校验拒收。"}
+- {"id": "EXT-24", "check": "frozen", "sample": "ext-frozen-mtm-dim", "expect": {"ok": false, "msg": "未登记"}, "note": "反例（七期冻结）：管技营维度不在仓库扩展清单里预登记，拒收。"}
+- {"id": "EXT-25", "check": "frozen", "sample": "ext-frozen-hot-tag", "expect": {"ok": false, "msg": "未登记，导入拒收"}, "note": "反例（七期冻结）：热点标签不在仓库扩展清单里预登记，拒收。"}
