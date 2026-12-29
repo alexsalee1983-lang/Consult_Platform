@@ -1,0 +1,9 @@
+# 六期 #2446：知识中心与项目交付对接（总成 v3.5 6.8 AC-kdeliv-08）写签分离后端纯规则评测题，不调模型。样例在 knowledge/samples/_kdeliv/（只用虚拟客户）。
+# check：writers 起草人（各章第 1 版作者）与最后修改人（各章当前版本作者），平台自动写入与空作者不算人（app/project/quality.writers）；blocked = 审阅专家在两者之中（expert_refusal 写签分离）。
+# 由 backend/tests/test_kfeed_kdeliv_rules_eval.py 逐题跑。
+- {"id": "KD-01", "check": "writers", "sample": "kd-wr-other-expert", "expect": {"drafters": ["consultant_a"], "last": ["consultant_a"], "blocked": false}, "note": "AC-kdeliv-08：顾问起草、顾问改，另一位知识专家可以审。"}
+- {"id": "KD-02", "check": "writers", "sample": "kd-wr-expert-drafted", "expect": {"drafters": ["consultant_a", "expert_b"], "last": ["consultant_a"], "blocked": true}, "note": "AC-kdeliv-08：专家起草过其中一章，写签分离，不能审。"}
+- {"id": "KD-03", "check": "writers", "sample": "kd-wr-expert-last", "expect": {"drafters": ["consultant_a"], "last": ["expert_b"], "blocked": true}, "note": "AC-kdeliv-08：专家改出当前版本，写签分离，不能审。"}
+- {"id": "KD-04", "check": "writers", "sample": "kd-wr-platform", "expect": {"drafters": [], "last": ["consultant_a"], "blocked": false}, "note": "反例：平台自动写入与空作者不算人，不计入起草人。"}
+- {"id": "KD-05", "check": "writers", "sample": "kd-wr-no-sections", "expect": {"drafters": [], "last": [], "blocked": false}, "note": "反例：还没有章节时起草人与修改人都为空，不误拦。"}
+- {"id": "KD-06", "check": "writers", "sample": "kd-wr-current-missing", "expect": {"drafters": ["consultant_a"], "last": [], "blocked": false}, "note": "反例：当前版本号取不到时不编修改人，只按第 1 版计起草人。"}
