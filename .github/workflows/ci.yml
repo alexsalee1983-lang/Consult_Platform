@@ -491,6 +491,17 @@ jobs:
           grep -q '^演练通过' /tmp/drill.log && grep -q 'consult.projects .*一致' /tmp/drill.log
           ! BACKUP_PASSPHRASE_FILE=/tmp/wrong.pass bash scripts/restore_drill.sh "$d"
           test "$(docker compose exec -T postgres psql -U consult -d postgres -tAc "select count(*) from pg_database where datname like '%drill'")" = "0"
+          grep -q '"encryption": {"mode": "symmetric"}' "$d/manifest.json"
+          # 公钥收件人加密（#2387）：备份 → 清单记方式与收件人指纹 → 不给口令文件也能演练通过（私钥在密钥环）
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key 'BANK-A 备份 CI <backup@bank-a.invalid>' future-default default 1y 2>/dev/null
+          fpr="$(gpg --batch --with-colons --fixed-list-mode -k | awk -F: '$1=="pub"{p=1;next} p&&$1=="fpr"{print $10;exit}')"
+          BACKUP_GPG_RECIPIENT="$fpr" bash scripts/backup.sh /tmp/bkpk
+          pd=$(ls -d /tmp/bkpk/20*Z | tail -1)
+          grep -q "\"encryption\": {\"mode\": \"pubkey\", \"recipient\": \"$fpr\"}" "$pd/manifest.json"
+          bash scripts/restore_drill.sh "$pd" | tee /tmp/drill_pk.log
+          grep -q '^演练通过' /tmp/drill_pk.log
+          gpgconf --kill gpg-agent; rm -rf /tmp/bkpk "$GNUPGHOME"; unset GNUPGHOME
           docker compose exec -T postgres psql -U consult -d consult_kb -qc "CREATE TABLE drill_marker (id int)"   # 备份后才有，恢复后应消失
           ! BACKUP_PASSPHRASE_FILE=/tmp/bk.pass bash scripts/restore_drill.sh "$d"   # 表的集合与当前库不一致：演练不通过
           ! grep -aq "audit_logs" "$d/db.dump.gpg"                   # 备份文件是密文

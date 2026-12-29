@@ -10,14 +10,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 SRC="${1:?用法：bash scripts/restore.sh <备份目录>}"
 SRC="${SRC%/}"
-PASS_FILE="${BACKUP_PASSPHRASE_FILE:-}"
 stamp="$(basename "$SRC")"
 . "$ROOT/scripts/db_names.sh"   # 恢复到本机后端实际连的库（#2266），不用备份机的库名
 
 die() { echo "恢复失败：$*" >&2; exit 2; }
 [ -f "$SRC/manifest.json" ] && [ -f "$SRC/db.dump.gpg" ] || die "$SRC 不是完整的备份目录"
-[ -n "$PASS_FILE" ] && [ -r "$PASS_FILE" ] || die "要设置 BACKUP_PASSPHRASE_FILE"
-command -v gpg >/dev/null || die "没有 gpg"
 
 manifest() {  # 按键路径取清单里的值，例如 manifest files db.dump.gpg sha256
   python3 -c 'import json,sys
@@ -26,6 +23,15 @@ for k in sys.argv[2:]:
     v = v[k]
 print("" if v is None else v)' "$SRC/manifest.json" "$@"
 }
+manifest_opt() {  # 同上，键不存在时返回空
+  python3 -c 'import json,sys
+v = json.load(open(sys.argv[1], encoding="utf-8"))
+for k in sys.argv[2:]:
+    v = v.get(k) if isinstance(v, dict) else None
+print("" if v is None else v)' "$SRC/manifest.json" "$@"
+}
+. "$ROOT/scripts/backup_crypto.sh"   # dec_setup / dec：按清单的加密方式解密（#2387；旧备份无此字段按对称）
+dec_setup "$(manifest_opt encryption mode)" "$(manifest_opt encryption recipient)"
 for f in "$SRC"/*.gpg; do
   n="$(basename "$f")"
   [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$(manifest files "$n" sha256)" ] || die "$n 的 sha256 与清单不一致"
@@ -42,7 +48,6 @@ fi
 umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-dec() { gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$PASS_FILE" -d "$1" > "$2"; }
 dec "$SRC/db.dump.gpg" "$tmp/db.dump" || die "解密失败（口令不对或文件损坏）"
 [ -f "$SRC/objects.tar.gpg" ] && { dec "$SRC/objects.tar.gpg" "$tmp/objects.tar" || die "对象存储备份解密失败"; }
 [ -f "$SRC/kb.dump.gpg" ] && { dec "$SRC/kb.dump.gpg" "$tmp/kb.dump" || die "知识区数据库备份解密失败"; }

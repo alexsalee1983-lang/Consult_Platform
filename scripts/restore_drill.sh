@@ -11,7 +11,6 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 SRC="${1:?用法：bash scripts/restore_drill.sh <备份目录>}"
 SRC="${SRC%/}"
-PASS_FILE="${BACKUP_PASSPHRASE_FILE:-}"
 STRICT="${DRILL_STRICT:-0}"
 stamp="$(basename "$SRC")"
 . "$ROOT/scripts/db_names.sh"   # 与本机后端实际连的库比对（#2266）
@@ -20,8 +19,6 @@ DRILL_KB=consult_kb_drill
 
 die() { echo "演练不通过：$*" >&2; exit 2; }
 [ -f "$SRC/manifest.json" ] && [ -f "$SRC/db.dump.gpg" ] || die "$SRC 不是完整的备份目录"
-[ -n "$PASS_FILE" ] && [ -r "$PASS_FILE" ] || die "要设置 BACKUP_PASSPHRASE_FILE"
-command -v gpg >/dev/null || die "没有 gpg"
 
 manifest() {
   python3 -c 'import json,sys
@@ -30,6 +27,15 @@ for k in sys.argv[2:]:
     v = v[k]
 print("" if v is None else v)' "$SRC/manifest.json" "$@"
 }
+manifest_opt() {  # 同上，键不存在时返回空
+  python3 -c 'import json,sys
+v = json.load(open(sys.argv[1], encoding="utf-8"))
+for k in sys.argv[2:]:
+    v = v.get(k) if isinstance(v, dict) else None
+print("" if v is None else v)' "$SRC/manifest.json" "$@"
+}
+. "$ROOT/scripts/backup_crypto.sh"   # dec_setup / dec：按清单的加密方式解密（#2387；旧备份无此字段按对称）
+dec_setup "$(manifest_opt encryption mode)" "$(manifest_opt encryption recipient)"
 psql_su() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U consult -qtA "$@" </dev/null; }   # 不读 stdin：否则会吃掉下面 while read 的输入，只比到第一张表
 
 started_at="$(date +%s)"
@@ -47,7 +53,6 @@ cleanup() {
   psql_su -d postgres -c "DROP DATABASE IF EXISTS $DRILL_KB WITH (FORCE)" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-dec() { gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$PASS_FILE" -d "$1" > "$2"; }
 dec "$SRC/db.dump.gpg" "$tmp/db.dump" || die "解密失败（口令不对或文件损坏）"
 [ -f "$SRC/kb.dump.gpg" ] && { dec "$SRC/kb.dump.gpg" "$tmp/kb.dump" || die "知识区备份解密失败"; }
 [ -f "$SRC/objects.tar.gpg" ] && { dec "$SRC/objects.tar.gpg" "$tmp/objects.tar" || die "对象存储备份解密失败"; }

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 备份（M5 ④，docs/备份与恢复.md）：数据库、对象存储、审计链头，在部署机仓库根目录执行：
-#   BACKUP_PASSPHRASE_FILE=/etc/consult-platform/backup.pass bash scripts/backup.sh [备份根目录]
+#   BACKUP_GPG_RECIPIENT=<公钥指纹> bash scripts/backup.sh [备份根目录]                          # 公钥加密（#2387，设了优先）
+#   BACKUP_PASSPHRASE_FILE=/etc/consult-platform/backup.pass bash scripts/backup.sh [备份根目录]   # 对称口令
 # 备份根目录：第一个参数 > 环境变量 BACKUP_DIR > ./backups。每次备份一个子目录（UTC 时间戳）：
-#   db.dump.gpg       pg_dump 自定义格式，gpg 对称加密（AES-256）
+#   db.dump.gpg       pg_dump 自定义格式，gpg 加密（公钥，或对称 AES-256；见 scripts/backup_crypto.sh）
 #   kb.dump.gpg       知识区数据库（M5 ③ 分库后才有），同上
 #   objects.tar.gpg   MinIO 数据卷打包（对象本身已经服务端加密），再 gpg 加密；备份期间暂停 MinIO 几秒，保证一致
-#   manifest.json     时间、迁移版本、审计链头、文件大小和 sha256（不含任何业务内容和密钥）
+#   manifest.json     时间、迁移版本、审计链头、加密方式与收件人指纹、文件大小和 sha256（不含任何业务内容、口令和密钥）
 # 另把链头追加到 备份根目录/audit-heads.log（链外留存，防止审计记录末尾被删后链仍自洽）。
 # 超过 BACKUP_KEEP_DAYS（环境变量或 .env，默认 30）天的备份子目录自动删除：已删除项目的资料最迟在这个期限后从备份里消失。
 # 备份口令文件只放部署机（权限 600 或 400），和备份文件分开保管；丢了口令备份无法恢复。
@@ -16,20 +17,13 @@ DEST_ROOT="${1:-${BACKUP_DIR:-$ROOT/backups}}"
 env_val() { { grep -E "^$1=" "$ROOT/.env" 2>/dev/null || true; } | tail -1 | cut -d= -f2- | tr -d '[:space:]"'; }   # 没有这一项时返回空（pipefail 下 grep 不报错退出）
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-$(env_val BACKUP_KEEP_DAYS)}"
 KEEP_DAYS="${KEEP_DAYS:-30}"   # 与后端同一个 .env 值：删除记录据此写“备份中的副本最迟清除日”
-PASS_FILE="${BACKUP_PASSPHRASE_FILE:-}"
+BACKUP_GPG_RECIPIENT="${BACKUP_GPG_RECIPIENT:-$(env_val BACKUP_GPG_RECIPIENT)}"   # 公钥指纹（#2387）：环境变量或 .env
 . "$ROOT/scripts/db_names.sh"   # MAIN_DB / KB_DB：后端实际连的库（#2266）
 
 die() { echo "备份失败：$*" >&2; exit 2; }
-[ -n "$PASS_FILE" ] && [ -r "$PASS_FILE" ] || die "要设置 BACKUP_PASSPHRASE_FILE（备份口令文件，只放部署机）"
-case "$(stat -c %a "$PASS_FILE")" in 600|400) ;; *) die "备份口令文件权限要是 600 或 400";; esac
-[ "$(wc -c < "$PASS_FILE")" -ge 20 ] || die "备份口令至少 20 个字符"
-command -v gpg >/dev/null || die "没有 gpg（Ubuntu：apt-get install gnupg）"
+. "$ROOT/scripts/backup_crypto.sh"   # enc_setup / enc / enc_manifest：公钥或对称口令（#2387）
+enc_setup   # 公钥：存在、指纹一致、未过期（不足 14 天告警）；对称：口令文件权限与长度
 [[ "$KEEP_DAYS" =~ ^[0-9]+$ ]] && [ "$KEEP_DAYS" -ge 1 ] || die "BACKUP_KEEP_DAYS 要是正整数"
-
-enc() {  # 标准输入 → 加密文件
-  gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$PASS_FILE" \
-      --symmetric --cipher-algo AES256 --compress-algo none -o "$1"
-}
 
 umask 077
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -74,7 +68,7 @@ for f in "$dir"/*.gpg; do
 done
 cat > "$dir/manifest.json" <<EOF
 {"stamp": "$stamp", "alembic": "$alembic", "alembic_kb": "$alembic_kb", "db": "$MAIN_DB", "kb_db": "$KB_DB", "audit_head": {"id": ${head_id:-null}, "hash": "$head_hash"},
- "keep_days": $KEEP_DAYS, "files": {${files%, }}}
+ "encryption": $(enc_manifest), "keep_days": $KEEP_DAYS, "files": {${files%, }}}
 EOF
 echo "$stamp id=$head_id hash=$head_hash" >> "$DEST_ROOT/audit-heads.log"
 total="$(du -sb "$dir" | cut -f1)"
