@@ -111,6 +111,11 @@ def _view(spec: Mapping[str, Any]) -> list[str]:
 
 
 def _mapping(spec: Mapping[str, Any]) -> list[str]:
+    if "batch" in spec:                         # #2390：映射批次作者不能自审、新视角须业务负责人批
+        roles = {k: set(v) for k, v in spec["roles"].items()}
+        err = _raises(lambda: controls.check_batch_approval({"frameworks": FW, "batch": spec["batch"]},
+                                                            actor=spec["actor"], known=set(spec["known"]), roles=roles))
+        return [err] if err else []
     row = {"fw": "EXTFW", **spec["row"]}
     if "why_forbidden" in spec:
         row["why"] = f"对应条款，{controls.FORBIDDEN[spec['why_forbidden']]}"
@@ -153,6 +158,12 @@ def _domain(spec: Mapping[str, Any]) -> tuple[list[str], ontology.Ontology]:
 
 
 def _control(spec: Mapping[str, Any]) -> list[str]:
+    if "reduce" in spec:                        # #2390：删减或降级须产品专家认可
+        r = spec["reduce"]
+        err = _raises(lambda: controls.check_reduction(r["action"], product=BASE_CTL["product"], actor=r["actor"],
+                                                       approver=r["approver"], reason=r["reason"],
+                                                       experts=spec["experts"]))
+        return [err] if err else []
     cat = {"version": "x0", "controls": copy.deepcopy(spec["controls"])}
     if "objective_forbidden" in spec:
         cat["controls"][0]["checkpoints"][0]["objective"] = f"已明确职责，{controls.FORBIDDEN[spec['objective_forbidden']]}"

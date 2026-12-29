@@ -99,6 +99,8 @@ from .kb import (  # noqa: F401
     kb_signoff_export,
     kb_control_link,
     kb_controls_import,
+    kb_control_reduce,
+    kb_mapping_import,
     kb_review_backfill,
     kb_ref_backfill,
     kb_sample_agent,
@@ -543,6 +545,20 @@ def main(argv: list[str] | None = None) -> int:
     kcl.set_defaults(func=kb_control_link)
     kci = sub.add_parser("kb-controls-import", help="导入控制项目录与映射（#744）：幂等（worker 每天自动执行）")
     kci.set_defaults(func=kb_controls_import)
+    kcr = sub.add_parser("kb-control-reduce", help="删减或降级控制项 / 检查点（#2390）：须产品专家认可，进审计")
+    kcr.add_argument("code")
+    kcr.add_argument("--version", required=True, help="目录版本")
+    kcr.add_argument("--checkpoint", default="", help="检查点后缀（如 a）；不给则作用于控制项")
+    kcr.add_argument("--action", required=True, choices=["删减", "降级"])
+    kcr.add_argument("--actor", required=True, help="提议人用户名")
+    kcr.add_argument("--approver", required=True, help="认可的产品专家用户名")
+    kcr.add_argument("--reason", required=True)
+    kcr.set_defaults(func=kb_control_reduce)
+    kmi = sub.add_parser("kb-mapping-import", help="导入扩展映射批次（#2390）：作者不能自审，新视角须业务负责人批")
+    kmi.add_argument("catalog", help="控制项清单 YAML")
+    kmi.add_argument("mappings", help="映射批次 YAML（batch.reviewer、新视角另写 batch.view_approver）")
+    kmi.add_argument("--actor", required=True, help="提交人（作者）用户名")
+    kmi.set_defaults(func=kb_mapping_import)
     ae = sub.add_parser("agent-eval", help="Agent 评测（二期 C4）：红线用例、黄金样例要点、埋雷，全部通过时退出码 0")
     ae.add_argument("path", help="评测集 YAML 文件或目录（knowledge/eval/agents）")
     ae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份调用（记用量）")

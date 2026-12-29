@@ -4,12 +4,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from sqlalchemy import select
 
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import SessionLocal
+from ..core.yamlx import yaml_load
 from ..core.permissions import roles_of
 from ..models import User
 from .accounts import SYSTEM_ACTORS
@@ -247,6 +249,35 @@ def kb_controls_import(args: argparse.Namespace) -> int:
     from ..kb import controls
     with SessionLocal() as db:
         added = controls.import_files(db)
+    print("新增 控制项 {controls}、检查点 {checkpoints}、框架 {frameworks}、映射 {mappings}".format(**added))
+    return 0
+
+
+def kb_control_reduce(args: argparse.Namespace) -> int:
+    """#2390：删减或降级控制项 / 检查点（产品专家认可，进审计）。"""
+    from ..kb import controls
+    with SessionLocal() as db:
+        try:
+            out = controls.reduce(db, args.code, version=args.version, checkpoint=args.checkpoint, action=args.action,
+                                  actor=args.actor, approver=args.approver, reason=args.reason)
+        except controls.ControlDataError as e:
+            print(f"拒收：{e}")
+            return 1
+    print(f"{out['code']}：{out['from']} → {out['to']}（{out['approver']} 认可）")
+    return 0
+
+
+def kb_mapping_import(args: argparse.Namespace) -> int:
+    """#2390：导入扩展映射批次（新视角 / 新映射）：核认可人后导入，进审计。"""
+    from ..kb import controls
+    catalog = yaml_load(Path(args.catalog).read_text(encoding="utf-8"))
+    mappings = yaml_load(Path(args.mappings).read_text(encoding="utf-8"))
+    with SessionLocal() as db:
+        try:
+            added = controls.import_batch(db, catalog, mappings, actor=args.actor)
+        except controls.ControlDataError as e:
+            print(f"拒收：{e}")
+            return 1
     print("新增 控制项 {controls}、检查点 {checkpoints}、框架 {frameworks}、映射 {mappings}".format(**added))
     return 0
 

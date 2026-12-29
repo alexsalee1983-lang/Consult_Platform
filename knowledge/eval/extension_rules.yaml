@@ -30,3 +30,10 @@
 - {"id": "EXT-28", "check": "dimension", "sample": "ext-dim-agent-bad-conf", "expect": {"ok": false, "msg": "置信应为 0～1"}, "note": "反例：Agent 标注置信 1.5 越界（只认 0～1），拒收。"}
 - {"id": "EXT-29", "check": "tag", "sample": "ext-tag-expired", "expect": {"ok": false, "msg": "已过有效期"}, "note": "反例：标签有效期已过，自动失效，再导入带它的控制项拒收。"}
 - {"id": "EXT-30", "check": "tag", "sample": "ext-tag-bad-expires", "expect": {"ok": false, "msg": "应为 YYYY-MM-DD"}, "note": "反例：标签有效期写法不是日期，拒收。"}
+- {"id": "EXT-31", "check": "control", "sample": "ext-ctl-reduce-ok", "expect": {"ok": true}, "note": "删减控制项：该产品的产品专家认可、写了理由，校验通过（中枢标 retired，行不删，进审计）。"}
+- {"id": "EXT-32", "check": "control", "sample": "ext-ctl-reduce-not-expert", "expect": {"ok": false, "msg": "不是 SOC 的产品专家"}, "note": "反例：删减由别的产品的专家认可，拒收，须由该产品的产品专家认可。"}
+- {"id": "EXT-33", "check": "control", "sample": "ext-ctl-downgrade-no-reason", "expect": {"ok": false, "msg": "须写理由"}, "note": "反例：降级没写理由，拒收。"}
+- {"id": "EXT-34", "check": "mapping", "sample": "ext-map-batch-ok", "expect": {"ok": true}, "note": "映射批次：作者 zj1 提交、另一名知识专家 zj2 认可，框架已登记，校验通过。"}
+- {"id": "EXT-35", "check": "mapping", "sample": "ext-map-batch-self", "expect": {"ok": false, "msg": "作者不能自审"}, "note": "反例：映射批次由作者自己认可，拒收。"}
+- {"id": "EXT-36", "check": "mapping", "sample": "ext-map-batch-new-view", "expect": {"ok": false, "msg": "须由业务负责人批"}, "note": "反例：批次带库里没有的新视角框架，没有业务负责人批，拒收。"}
+- {"id": "EXT-37", "check": "mapping", "sample": "ext-map-batch-new-view-lead", "expect": {"ok": true}, "note": "新视角映射批次：知识专家 zj2 认可、业务负责人 yw1 批视角，校验通过。"}
