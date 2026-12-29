@@ -406,7 +406,8 @@ def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Re
     if status == "ok" and get_settings().kb_dual_review:
         findings = _dual(db, v, cites, pre, findings, model)
         note = findings.pop("dual_note", "")
-    findings = conflict_rules.apply({**findings, "rules_failed": failed, "agent": status, "note": note}, pre)
+    findings = conflict_rules.apply({**findings, "rules_failed": failed, "agent": status, "note": note,
+                                     "at": utcnow().isoformat(timespec="seconds")}, pre)   # #2362：区分 #2343 前的卡点
     if expert_input(v):
         findings = relax_expert(findings) | {"rules_advice": rule_advice(v, cites),
                                               "format_tidied": tidied}
