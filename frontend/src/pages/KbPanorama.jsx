@@ -705,9 +705,9 @@ export default function KbPanorama() {
       )}
 
       {level > 0 && (
-        <nav className="row sub" aria-label="下钻路径">
-          <button type="button" className="u-btn" onClick={() => go({})}>知识全景</button>
-          {dkey && <> › <button type="button" className="u-btn" onClick={() => go({ domain: dkey })}>{domain?.name || dkey}</button></>}
+        <nav className="row sub" aria-label="下钻路径">{/* issue 2401 AC-kpano-06：页顶回跳也是真链接（可新开、可复制地址） */}
+          <Link className="u-btn" to={href({})}>知识全景</Link>
+          {dkey && <> › <Link className="u-btn" to={href({ domain: dkey })}>{domain?.name || dkey}</Link></>}
           {cid && <> › {doc ? <Link className="u-btn" to={href({ domain: dkey, control: cid })}>{cid}</Link> : <span className="mono">{cid}</span>}</>}
           {doc && <> › <span className="mono">{doc}</span></>}
           <span>（{STEP[level]}）</span>
