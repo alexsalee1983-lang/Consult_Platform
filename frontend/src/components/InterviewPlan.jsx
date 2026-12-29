@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import ClientFileBench from "./ClientFileBench.jsx";
 import { api } from "../api.js";
-import { byDay, moveTo, patchAt, same, scheduleBody, sorted } from "../survey/interview.js";
+import { byDay, calWeeks, inBlackout, mondayOf, moveTo, patchAt, same, scheduleBody, sorted, weekDays, weekTitle } from "../survey/interview.js";
+import { mmdd } from "../fmt.js";
 import { EmptyState } from "./kit.jsx";
 import { scheduleConflicts } from "../closeoutTeam.js";
 
@@ -9,6 +10,7 @@ import { scheduleConflicts } from "../closeoutTeam.js";
 // 平台自动排日程，顾问拖动或改时间后保存（与自动排的差异计数记 B73 候选），一键发客户接口人确认，
 // 登记确认后回填主计划；访谈计划与提纲（一角色一卡）可下载 Word。
 // #1297：提纲卡标控制项覆盖，日程只列覆盖不足的场次给人看，覆盖够的自动通过。
+const WD = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
 
 // view="schedule" | "outline"：六期 #1179 访谈准备页按页签只显示一面，不再套一层页签
@@ -26,6 +28,7 @@ export default function InterviewPlan({ code, view, onSaved, onDownloaded }) {
   const [drag, setDrag] = useState(null);
   const [msg, setMsg] = useState({});
   const [busy, setBusy] = useState(false);
+  const [wk, setWk] = useState(null);           // issue 2422：周历当前第几周（null = 第一场所在的周）
   const [cap, setCap] = useState(null);         // issue 1531：客户排期上限（每部门每周小时）+ 每日现场场次上限
 
   const adopt = useCallback((s) => {
@@ -92,6 +95,13 @@ export default function InterviewPlan({ code, view, onSaved, onDownloaded }) {
   const conflicts = scheduleConflicts(work, cap);
   const people = inputs?.people || [];
   const st = saved?.status;
+  // issue 2422：周历（一周一屏；默认显示第一场所在的周）
+  const weeks = calWeeks(work, win);
+  const firstWk = work.length ? Math.max(0, weeks.indexOf(mondayOf(sorted(work)[0].date))) : 0;
+  const w = Math.min(wk ?? firstWk, Math.max(0, weeks.length - 1));
+  const days = weeks.length ? weekDays(weeks[w], work) : [];
+  const perDay = new Map(byDay(work));
+  const overDays = new Set(conflicts.filter((x) => x.kind === "day").map((x) => x.key.slice(1)));
 
   return (
     <section className="pnl pad g8" aria-label="访谈">
@@ -130,26 +140,52 @@ export default function InterviewPlan({ code, view, onSaved, onDownloaded }) {
             <ul className="lst">{unscheduled.map((u) => <li key={u.name + u.role} className="sb"><span>{u.name} · {u.role}</span><span className="sub">{u.reason}</span></li>)}</ul>
           )}
 
-          {byDay(work).map(([day, xs]) => (
-            <div key={day} className="pnl pad g4" aria-label={`访谈日 ${day}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); if (drag !== null) setWork(moveTo(work, drag, day)); setDrag(null); }}>
-              <span className="cap mono">{day}</span>
-              {xs.map(({ s, i }) => (
-                <div key={i} className="row wrap grab" draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
-                  title="拖到另一天，或直接改日期与时间">
-                  <span className="mono" aria-hidden="true">⋮⋮</span>
-                  <b>{s.name}</b><span className="sub">{s.role}</span>
-                  <input className="inp" type="date" aria-label={`${s.name} 日期`} value={s.date}
-                    onChange={(e) => e.target.value && setWork(moveTo(work, i, e.target.value))} />
-                  <input className="inp" type="time" aria-label={`${s.name} 开始`} value={s.start}
-                    onChange={(e) => setWork(patchAt(work, i, { start: e.target.value }))} />
-                  <input className="inp" type="time" aria-label={`${s.name} 结束`} value={s.end}
-                    onChange={(e) => setWork(patchAt(work, i, { end: e.target.value }))} />
-                </div>
-              ))}
-            </div>
-          ))}
+          {work.length > 0 && (
+            <section className="pnl pad g8" aria-label="周历">
+              <div className="sb">
+                <b>{weekTitle(weeks[w], w, weeks.length)}</b>
+                {weeks.length > 1 && (
+                  <span className="row assist-seg" role="group" aria-label="切周">
+                    {weeks.map((m, i) => <button key={m} type="button" className={`u-btn sm${i === w ? " on" : ""}`} aria-pressed={i === w}
+                      onClick={() => setWk(i)}>第 {i + 1} 周</button>)}
+                  </span>
+                )}
+                <span className="sub">拖动场次卡片改期，或在卡片里改日期与时间；放下后自动查冲突</span>
+              </div>
+              <div className={`wkcal${days.length > 5 ? " d7" : ""}`}>
+                {days.map((day, k) => {
+                  const busy = inBlackout(day, inputs?.blackout);
+                  const over = overDays.has(day);
+                  return (
+                    <div key={day} className={`wk-day${busy ? " busy" : ""}${over ? " over" : ""}`} aria-label={`访谈日 ${day}`}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => { e.preventDefault(); if (drag !== null) setWork(moveTo(work, drag, day)); setDrag(null); }}>
+                      <div className="wk-h"><span>{WD[k]} <span className="mono">{mmdd(day)}</span></span>{busy && <span className="sub">客户不可用</span>}</div>
+                      {(perDay.get(day) || []).map(({ s, i }) => (
+                        <div key={i} className={`wk-ev${over ? " conf" : ""}`} draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
+                          title="拖到另一天，或直接改日期与时间">
+                          <b>{s.name}</b><span className="sub">{s.role} · <span className="mono">{s.start}</span></span>
+                          <input className="inp" type="date" aria-label={`${s.name} 日期`} value={s.date}
+                            onChange={(e) => e.target.value && setWork(moveTo(work, i, e.target.value))} />
+                          <span className="row">
+                            <input className="inp" type="time" aria-label={`${s.name} 开始`} value={s.start}
+                              onChange={(e) => setWork(patchAt(work, i, { start: e.target.value }))} />
+                            <input className="inp" type="time" aria-label={`${s.name} 结束`} value={s.end}
+                              onChange={(e) => setWork(patchAt(work, i, { end: e.target.value }))} />
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="row wrap sub" aria-label="周历图例">
+                <span className="row"><i className="wk-sq" aria-hidden="true" />访谈场次</span>
+                <span className="row"><i className="wk-sq conf" aria-hidden="true" />有冲突（当日超场次上限）</span>
+                <span className="row"><i className="wk-sq busy" aria-hidden="true" />客户不可用</span>
+              </div>
+            </section>
+          )}
           {work.length > 0 && cap && (
             <div className={conflicts.length ? "note-amber" : "sub"} role="status" aria-label="日程冲突检查">
               {conflicts.length
