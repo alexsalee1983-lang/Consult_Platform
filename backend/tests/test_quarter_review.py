@@ -64,6 +64,7 @@ def test_summary_four_metrics_three_quarters() -> None:
         assert p.code not in str(rep)           # 只出数字，不出项目代号
 
 
+# AC-kact-09
 def test_sign_edit_last_signing_only(monkeypatch: pytest.MonkeyPatch) -> None:
     # 审计时钟固定到独立时段，避开同库其他用例刚写的签字校准记录（审计表只追加，不能事后改 at）
     at = datetime(2029, 3, 1, tzinfo=timezone.utc)

@@ -49,6 +49,7 @@ def test_ac_kpano_09_item_detail_citations_state_reference() -> None:
     assert all(isinstance(x["citations"], int) and x["citations"] == 0 for x in got.values())
 
 
+# AC-kact-04
 def test_ac_fresh_05_expiry_review_author_cannot_self_review() -> None:
     """AC-fresh-05（6.10 动作表“我的任务 › 到期异常复核”）：差异视图卡，作者不能自审（403 并记审计 blocked），
     其他知识专家可以处理。"""

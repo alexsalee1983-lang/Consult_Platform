@@ -290,6 +290,7 @@ def test_candidates_four_origins_and_sort(mem):
     assert _tpl_cards(_c(("project_lead",))) == []
 
 
+# AC-kact-18
 def test_skip_review_rejected_then_two_levels(mem):
     km, km2, lead = _c(("knowledge_admin",)), _c(("knowledge_admin",)), _c(("project_lead",))
     v = _cand(km, _tpl(cover="两级审批"), "basis", ref="条款 5.2").json()
