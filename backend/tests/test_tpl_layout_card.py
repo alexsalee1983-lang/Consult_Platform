@@ -46,6 +46,7 @@ def test_layout_card_for_expert_after_review(store):
             if t["kind"] == "template_approval"] == [v2["id"]]              # 转给业务负责人批
 
 
+# AC-kact-04
 def test_layout_author_cannot_self_ack(store):
     """作者不能自审：上传人、审核人都不出卡，认可 403；另一位知识专家出卡。"""
     both, both2 = _c(("knowledge_admin", "knowledge_expert")), _c(("knowledge_admin", "knowledge_expert"))

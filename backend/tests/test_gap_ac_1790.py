@@ -38,6 +38,7 @@ def test_ac_gap_02_status_reason_same_on_board_and_readiness():
     assert reconcile.gap_status(None)["status"] == ""          # 对不上对账的不编状态
 
 
+# AC-kact-10
 def test_ac_gap_03_basis_gap_points_to_source_row():
     tag = secrets.token_hex(3)
     url = f"{HOST}/{tag}/"

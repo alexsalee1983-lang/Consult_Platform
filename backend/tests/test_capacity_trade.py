@@ -79,6 +79,7 @@ def test_lead_gets_one_trade_card_per_full_expert(lead_and_expert):
         assert _trade_cards(c) == []
 
 
+# AC-kact-09
 def test_lead_decides_once_card_gone_and_audited(lead_and_expert):
     lead, _, ex_id = lead_and_expert
     with logged_in_client(app, lead) as c:

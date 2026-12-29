@@ -25,6 +25,7 @@ def _content(title: str, body: str) -> VersionContent:
                           ref_document="GB/T 22239", ref_version="2019", ref_status="current")
 
 
+# AC-kact-02
 def test_updated_and_retired_items_flag_sections_until_rewritten():
     expert, expert2, admin = (create_user(r) for r in (("knowledge_expert",), ("knowledge_expert",),
                                                        ("knowledge_admin",)))

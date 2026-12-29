@@ -70,6 +70,7 @@ def test_queue_lists_confirm_lane_grouped_by_host(people):
     assert people["consultant"].get("/api/kb/sources/confirm-queue").status_code == 403
 
 
+# AC-kact-05
 def test_only_admin_decides_and_reject_closes(people):
     ids = _seed()
     gid = ids["GB/T 22239"]
@@ -123,6 +124,7 @@ def test_approve_source_must_cover_urls(people):
     assert r.status_code == 200 and r.json() == {"decided": 1, "source": None}
 
 
+# AC-kact-05
 def test_legal_holds_gap_out_of_queue_and_weekly_plan(people):
     """总成 6.5 / 6.10（D1）：来源确认卡“转法务”——缺口不关闭、移出确认队列，每周计划不重排，卡点看板记“待法务”。"""
     from app.kb import gap_board
