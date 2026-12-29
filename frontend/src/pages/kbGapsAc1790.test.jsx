@@ -56,7 +56,7 @@ test("AC-gap-02 缺口与补齐与项目全景准备度卡的状态与原因一�
   expect(handCards(pre)[0].status).toBe(onBoard);
 });
 
-test("AC-gap-03 依据层缺口“去补”跳来源与采集该来源那一行", async () => {
+test("AC-kact-10 AC-gap-03 依据层缺口“去补”跳来源与采集该来源那一行", async () => {
   Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD) });
   const c = await render("/kb/gaps");
   const a = [...c.querySelectorAll('[aria-label="卡在人身上"] a')].find((x) => x.textContent.includes("去补"));

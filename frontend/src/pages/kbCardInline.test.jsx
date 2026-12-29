@@ -62,7 +62,7 @@ test("来源确认：只显示任务卡这一组，确认后组没了回我的�
   expect(c.textContent).toContain("我的任务页 已收 1 张");
 });
 
-test("来源确认（总成 6.10 D1）：卡内三个动作——加入白名单 / 不采 / 转法务；转法务带 legal", async () => {
+test("AC-kact-05：来源确认（总成 6.10 D1）：卡内三个动作——加入白名单 / 不采 / 转法务；转法务带 legal", async () => {
   const groups = [{ group: "d30.example.org", items: [{ id: 7, gap_key: "https://d30.example.org/n/1", kinds: {}, score: 1, impact: 1, authority: 1, opened_at: "2026-12-01T00:00:00Z" }] }];
   stub.kbConfirmQueue = vi.fn(async () => groups);
   stub.kbConfirmDecide = vi.fn(async () => { groups.shift(); return {}; });
