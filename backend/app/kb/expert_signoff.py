@@ -8,7 +8,8 @@
   （两位各 0.5 人天）；逐域 采纳 / 改名 / 驳回，进审计 kb.domain_review，按文件内容指纹记。
 - **B76 复核关闭与升本体版本**：驳回须写理由（理由只记长度与摘要哈希）；当前版本的复核人全部提交后，自动把本体版本 +1
   （起点取统一域文件 version，之后取上一次升版），审计 kb.ontology_version 记前后版本、复核人、结论计数、改名与驳回的域
-  和一句变更摘要；每个文件指纹只升一次。知识健康快照记本体版本，趋势线在升版点标“口径变更”（health_snapshot.trend_v33）。
+  和一句变更摘要；每个文件指纹只升一次。统一域增删（域 key 集合与上一次升版记下的不同）升大版本（v1.x → v2，#2390），
+  审计另记 keys、added、removed；业务负责人批准后当天知识健康快照按新本体重算（owner_gate._apply_ontology）。知识健康快照记本体版本，趋势线在升版点标“口径变更”（health_snapshot.trend_v33）。
 - 卡片预计分钟按条数估（槽位 8 分钟、域 20 分钟），进 A97 每周工时上限自动排，装不下的排队到下周。
 - 平台不写仓库：`kb-signoff-export` 导出结论，由开发线 2 改 yaml、`expert_review: done`、升版本走 PR。
 - 审计只记编号、指纹、结论与改后的配置值（槽位检索词、域名称是产品配置，不是客户内容），说明只记长度。
@@ -288,18 +289,25 @@ def bump_version(v: str) -> str:
     return f"{v[:m.start()]}{int(m.group(1)) + 1}" if m else f"{v}.2"
 
 
-def ontology_version(db: Session, base: Path | None = None) -> str:
-    """当前本体版本：最近一次自动升版的版本；还没升过取统一域文件 version。"""
+def bump_major(v: str) -> str:
+    """大版本 +1、去掉小版本：v1 → v2，v1.9 → v2；没有数字的按 bump_version。"""
+    m = re.search(r"\d+", v or "")
+    return f"{v[:m.start()]}{int(m.group(0)) + 1}" if m else bump_version(v)
+
+
+def _last_bump(db: Session) -> dict[str, Any]:
     last = db.scalar(select(AuditLog.detail).where(AuditLog.action == ONTOLOGY_ACTION, AuditLog.result == "ok")
                      .order_by(AuditLog.id.desc()).limit(1))
-    if last:
-        try:
-            v = str(json.loads(last).get("version") or "")
-        except ValueError:
-            v = ""
-        if v:
-            return v
-    return str(_domains_doc(base).get("version") or "")
+    try:
+        d = json.loads(last) if last else {}
+    except ValueError:
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def ontology_version(db: Session, base: Path | None = None) -> str:
+    """当前本体版本：最近一次自动升版的版本；还没升过取统一域文件 version。"""
+    return str(_last_bump(db).get("version") or "") or str(_domains_doc(base).get("version") or "")
 
 
 def _close_review(db: Session, sig: str, base: Path | None) -> int:
@@ -323,12 +331,17 @@ def _close_review(db: Session, sig: str, base: Path | None) -> int:
             elif dec == "reject":
                 rejected.add(str(x.get("key")))
     before = ontology_version(db, base)
-    after = bump_version(before)
-    summary = (f"12 统一域复核关闭：{len(reviews)} 人复核，采纳 {counts['accept']}、改名 {counts['rename']}、"
-               f"驳回 {counts['reject']}；本体 {before or '—'} → {after}")
+    keys = [str(d.get("key")) for d in _domains_doc(base).get("domains") or [] if isinstance(d, dict) and d.get("key")]
+    old = _last_bump(db).get("keys")
+    added = sorted(set(keys) - set(old)) if isinstance(old, list) else []
+    removed = sorted(set(old) - set(keys)) if isinstance(old, list) else []
+    after = bump_major(before) if added or removed else bump_version(before)     # 统一域增删升大版本（#2390）
+    change = f"；统一域增 {'、'.join(added) or '—'}、删 {'、'.join(removed) or '—'}，升大版本" if added or removed else ""
+    summary = (f"统一域复核关闭：{len(reviews)} 人复核，采纳 {counts['accept']}、改名 {counts['rename']}、"
+               f"驳回 {counts['reject']}{change}；本体 {before or '—'} → {after}")
     detail = {"version": after, "reviewers": sorted(a for a, _ in reviews), "counts": counts, "summary": summary,
               "from": before, "renamed": [{"key": k, "name": v} for k, v in sorted(renamed.items())],
-              "rejected": sorted(rejected)}
+              "rejected": sorted(rejected), "keys": keys, "added": added, "removed": removed}
     return owner_gate.propose_ontology(db, sig, before, detail).id
 
 

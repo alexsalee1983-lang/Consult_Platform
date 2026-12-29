@@ -187,6 +187,10 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
         {"role": _apply_roles, "onto": _apply_ontology, "tpl": _apply_template}[kind](db, actor, v, i)
     v.status, v.decided_by, v.decided_at = (APPLIED if approve else REJECTED), actor, utcnow()
     db.commit()
+    if approve and kind == "onto":           # #2390：本体升版批准即按新本体重算当天知识健康快照（触发重算）
+        from ..kb import health_snapshot
+
+        health_snapshot.take(db, actor=actor, refresh=True)
     if not approve:
         audit.record(db, actor=actor, action={"role": "user.roles_reject", "onto": "kb.ontology_reject",
                                               "tpl": "template.candidate_reject"}[kind],

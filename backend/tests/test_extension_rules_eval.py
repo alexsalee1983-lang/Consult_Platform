@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -118,7 +119,10 @@ def _mapping(spec: Mapping[str, Any]) -> list[str]:
     return [err] if err else []
 
 
-def _extensions(spec: Mapping[str, Any]) -> list[str]:
+TODAY = date(2026, 12, 1)         # 标签有效期按固定日期判，题目结论不随运行日期变化；spec.today 可覆盖
+
+
+def _ext_catalog(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     ctl: dict[str, Any] = {**BASE_CTL, "checkpoints": [{"id": "a", "objective": "o", "methods": ["examine"]}]}
     if "attrs" in spec:
         (ctl["checkpoints"][0] if spec.get("on") == "checkpoint" else ctl)["attrs"] = spec["attrs"]
@@ -128,8 +132,13 @@ def _extensions(spec: Mapping[str, Any]) -> list[str]:
     reg = _repo_ext()
     if "registry" in spec:
         reg = {"dimensions": spec["registry"]} if "attrs" in spec or "field" in spec else {"tags": spec["registry"]}
+    return {"controls": [ctl]}, reg
+
+
+def _extensions(spec: Mapping[str, Any]) -> list[str]:
+    cat, reg = _ext_catalog(spec)
     problems: list[str] = []
-    ontology.check_extensions({"controls": [ctl]}, reg, problems)
+    ontology.check_extensions(cat, reg, problems, date.fromisoformat(spec["today"]) if "today" in spec else TODAY)
     return problems
 
 
@@ -171,6 +180,24 @@ def test_rule(case: dict, spec: dict) -> None:
         c = _domain(spec)[1].controls[BASE_CTL["id"]]
         assert c.domain_key == case["expect"]["primary"] and list(c.secondary) == case["expect"]["secondary"]
         assert c.domain_key not in c.secondary                           # 每个控制项只挂一个主域
+
+
+@pytest.mark.parametrize("case,spec", [x for x in _cases("dimension") if "sample" in x[0]["expect"]], ids=_ids)
+def test_attr_confidence_triage(case: dict, spec: dict) -> None:
+    """#2390：Agent 标注取值置信 ≥0.8 直接用，<0.8 转知识专家抽检、不进生效取值。"""
+    cat, _ = _ext_catalog(spec)
+    tri = ontology.attr_triage(cat)
+    assert len(tri["sample"]) == case["expect"]["sample"] and len(tri["use"]) == 1 - case["expect"]["sample"]
+    node = cat["controls"][0]["checkpoints"][0] if spec.get("on") == "checkpoint" else cat["controls"][0]
+    assert ("effort" in ontology.effective_attrs(node["attrs"])) is (case["expect"]["sample"] == 0)
+
+
+def test_tag_expiry_and_not_in_writable_numerator() -> None:
+    """#2390：标签到期当天仍有效、次日自动失效；控制项标签不进本体 Control（B70 可写率读不到，不进分子）。"""
+    ext = {"tags": {"季度专项": {"expires": "2026-06-30"}, "常设": {}}}
+    assert ontology.active_tags(["季度专项", "常设", "未登记"], ext, date(2026, 6, 30)) == ["季度专项", "常设"]
+    assert ontology.active_tags(["季度专项", "常设"], ext, date(2026, 7, 1)) == ["常设"]
+    assert "tags" not in ontology.Control.__dataclass_fields__
 
 
 @pytest.fixture()

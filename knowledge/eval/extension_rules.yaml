@@ -1,5 +1,5 @@
 # 六期 #2389：本体扩展点规则（总成 v3.5 6.9 第 6 条，AC-onto-07）平台规则评测题，不调模型。样例在 knowledge/samples/_extensions/。
-# expect：ok（校验通过与否）/ msg（拒收提示片段）/ primary、secondary（主域与次域）/ added、name（只增不改）。frozen 为七期冻结项，只作反例，spec.as 指明用哪类校验；spec 不带 registry 时用仓库 knowledge/controls/extensions_v1.yaml。
+# expect：ok（校验通过与否）/ sample（Agent 标注置信 <0.8 转知识专家抽检的条数，#2390）/ msg（拒收提示片段）/ primary、secondary（主域与次域）/ added、name（只增不改）。frozen 为七期冻结项，只作反例，spec.as 指明用哪类校验；spec 不带 registry 时用仓库 knowledge/controls/extensions_v1.yaml。
 - {"id": "EXT-01", "check": "view", "sample": "ext-view-capability", "expect": {"ok": true}, "note": "新视角：在 kb_frameworks 登记 view_kind=能力、basis=false，导入校验通过，不改中枢。"}
 - {"id": "EXT-02", "check": "view", "sample": "ext-view-ref-only", "expect": {"ok": true}, "note": "新视角节点：名称公司自写、只引外部编号，关系与强度在范围内，校验通过。"}
 - {"id": "EXT-03", "check": "view", "sample": "ext-view-fulltext", "expect": {"ok": false, "msg": "许可不清只收编号"}, "note": "反例：许可不清的外部能力项带原文字段，拒收，只收编号。"}
@@ -25,3 +25,8 @@
 - {"id": "EXT-23", "check": "frozen", "sample": "ext-frozen-domain13", "expect": {"ok": false, "msg": "应为 12 个"}, "note": "反例（七期冻结）：第 13 个统一控制域不进六期，校验拒收。"}
 - {"id": "EXT-24", "check": "frozen", "sample": "ext-frozen-mtm-dim", "expect": {"ok": false, "msg": "未登记"}, "note": "反例（七期冻结）：管技营维度不在仓库扩展清单里预登记，拒收。"}
 - {"id": "EXT-25", "check": "frozen", "sample": "ext-frozen-hot-tag", "expect": {"ok": false, "msg": "未登记，导入拒收"}, "note": "反例（七期冻结）：热点标签不在仓库扩展清单里预登记，拒收。"}
+- {"id": "EXT-26", "check": "dimension", "sample": "ext-dim-agent-high", "expect": {"ok": true, "sample": 0}, "note": "新属性维度：Agent 标注取值置信 0.9（≥0.8），直接用，不转抽检。"}
+- {"id": "EXT-27", "check": "dimension", "sample": "ext-dim-agent-low", "expect": {"ok": true, "sample": 1}, "note": "新属性维度：Agent 标注取值置信 0.6（<0.8），校验通过但不直接用，转知识专家抽检。"}
+- {"id": "EXT-28", "check": "dimension", "sample": "ext-dim-agent-bad-conf", "expect": {"ok": false, "msg": "置信应为 0～1"}, "note": "反例：Agent 标注置信 1.5 越界（只认 0～1），拒收。"}
+- {"id": "EXT-29", "check": "tag", "sample": "ext-tag-expired", "expect": {"ok": false, "msg": "已过有效期"}, "note": "反例：标签有效期已过，自动失效，再导入带它的控制项拒收。"}
+- {"id": "EXT-30", "check": "tag", "sample": "ext-tag-bad-expires", "expect": {"ok": false, "msg": "应为 YYYY-MM-DD"}, "note": "反例：标签有效期写法不是日期，拒收。"}
