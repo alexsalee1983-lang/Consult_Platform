@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app import worker
+from app.core import audit
 from app.core.db import SessionLocal
 from app.kb import flow_beat as fb
 from app.kb import gap_loop
@@ -212,6 +213,32 @@ def test_watch_logs_and_records_hints(monkeypatch, caplog, no_card):
     assert got["hints"] == ["示例提示"]
     assert any("示例提示" in r.getMessage() for r in caplog.records)
 
+
+def test_recent_reports_latest_per_day_newest_first():
+    """#2350：kb-flow --daily N 读最近 N 份日报，结果单脚本据此判连续达标。"""
+    days = ["2098-01-01", "2098-01-02", "2098-01-02", "2098-01-03"]
+    with SessionLocal() as db:
+        for i, d in enumerate(days):
+            audit.record(db, actor="platform", action=fb.DAILY_ACTION, result="allowed",
+                         day=d, flows=_flows(publish=i), stalled_6h=[])
+        db.commit()
+        got = [r for r in fb.recent_reports(db, 50) if r["day"].startswith("2098-")]
+    assert [r["day"] for r in got] == ["2098-01-03", "2098-01-02", "2098-01-01"]
+    assert got[1]["flows"]["publish"]["out"] == 2                     # 同日取最后一份
+
+
+def test_recent_reports_stops_at_n_and_cli_prints(capsys):
+    """#2350：只取 n 份；kb-flow --daily 文本与 JSON 两种输出，有日报返回 0。"""
+    from app.cli import main as cli_main
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=fb.DAILY_ACTION, result="allowed",
+                     day="2099-12-30", flows=_flows(publish=7), stalled_6h=[])
+        db.commit()
+        assert len(fb.recent_reports(db, 1)) == 1
+    assert cli_main(["kb-flow", "--daily", "1"]) == 0
+    assert "出 " in capsys.readouterr().out
+    assert cli_main(["kb-flow", "--daily", "1", "--json"]) == 0
+    assert len(json.loads(capsys.readouterr().out.strip().splitlines()[-1])["reports"]) == 1
 
 # ---- #2349：终态流量口径（发布 + 驳回 + 重提），补全 / 抽检覆盖旧行刷新 created_at 不再虚高 ----
 

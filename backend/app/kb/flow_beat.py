@@ -13,6 +13,7 @@ worker 每小时 tick()：
     审计 kb.flow_stall、错误日志、指标 cp_kb_flow_stalled{stage}；全部恢复流出即自动关卡（resolved_by=platform）。
   daily_report()：北京时间每天 REPORT_HOUR（9）点后第一轮记一份日报（审计 kb.flow_daily：近 24 小时五环节 + 当时停滞环节），
     同一北京日期只记一次；python -m app.cli kb-flow [--json] 随时现算。
+  recent_reports()：最近 N 份日报（#2350：python -m app.cli kb-flow --daily N --json，结果单由 scripts/result_close.py 判连续达标）。
   beat_plan()：周计划按存量触发——在途直接采集缺口不足 gap_pool.DEFAULT_CAP、还有待排缺口、没有在跑的计划任务时
     立刻排 kb.gap_week（原来只每周一次）；每周一次的兜底照旧。候选晋级与补排抽检每小时一轮见 candidate（#2248）。
 #2345：停滞时 hints() 按部署配置给出可能原因（近 24 小时没出下发包 → 部署机 kb_acquire_sync.sh 定时任务；
@@ -213,6 +214,19 @@ def daily_report(db: Session, now: datetime | None = None, actor: str = "platfor
              "；".join(f"{LABELS[s]} 入 {fl[s]['in']} 出 {fl[s]['out']} 存 {fl[s]['stock']}" for s in STAGES),
              fl["sample"].get("manual", 0), fl["sample"].get("calib", 0))
     return out
+
+
+def recent_reports(db: Session, n: int) -> list[dict[str, Any]]:
+    """最近 n 份日报（按北京日期新到旧，每天取最后一份），只含 day / flows / stalled_6h 条数字段。"""
+    out: dict[str, dict[str, Any]] = {}
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == DAILY_ACTION).order_by(AuditLog.id.desc())):
+        d = json.loads(detail or "{}")                     # detail 只经 audit.record 写入，总是 JSON
+        day = str(d.get("day") or "")
+        if day and day not in out:
+            out[day] = {"day": day, "flows": d.get("flows") or {}, "stalled_6h": d.get("stalled_6h") or []}
+        if len(out) >= n:
+            break
+    return sorted(out.values(), key=lambda r: r["day"], reverse=True)
 
 
 def plan_due(*, pending: bool, direct: int, waiting: int) -> bool:
