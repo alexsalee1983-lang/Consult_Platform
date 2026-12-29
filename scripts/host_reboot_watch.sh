@@ -54,8 +54,10 @@ if [ "$DRY_RUN" = "1" ]; then
   echo "DRY-RUN would comment on $REPO#$ISSUE: $body (hour=$hour, state=$STATE)"
   exit 0
 fi
-URL=$(cd "$GH_DIR" && gh issue comment "$ISSUE" --repo "$REPO" --body "$body" 2>>"$LOG" | tail -1)
+OUT=$(cd "$GH_DIR" && gh issue comment "$ISSUE" --repo "$REPO" --body "$body" 2>>"$LOG")
 RC=$?
+URL=$(printf '%s
+' "$OUT" | tail -1)
 if [ "$RC" -eq 0 ]; then echo "$hour" > "$STATE"; fi
 echo "$(date -Iseconds) posted rc=$RC boots=$count $URL" >> "$LOG"
 exit "$RC"
