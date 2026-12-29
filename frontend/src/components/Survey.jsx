@@ -4,6 +4,7 @@ import SelfEval from "./SelfEval.jsx";
 import { LoadFail, useFails } from "./common.jsx";
 import { clampInterval, registerShell, REMIND_CHOICES, REMIND_DEFAULT_MIN, reminderState } from "../survey/offline.js";
 import { clashes, itemsByQid, PHASES, phases, REASONS, sourceLabel } from "../survey/agenda.js";
+import { xlsxPreview } from "../survey/xlsxPreview.js";
 import { canPersist, checkResponses, clearDraft, listDrafts, loadDraft, progress, resultsBody, saveDraft } from "../survey/draft.js";
 
 const store = () => globalThis.localStorage;
@@ -28,6 +29,7 @@ export default function Survey({ code, tier }) {
   const [busy, setBusy] = useState(false);
   const [agenda, setAgenda] = useState(null);
   const [phase, setPhase] = useState("quick_confirm");
+  const [preview, setPreview] = useState(false);   // issue 2427：预览 Excel 弹框
   // 严格保护定时导出摘要卡提醒：计时与间隔只在内存，不写 storage（E2②b）
   const [interval, setIntervalMin] = useState(REMIND_DEFAULT_MIN);
   const [since, setSince] = useState(() => Date.now());
@@ -153,10 +155,13 @@ export default function Survey({ code, tier }) {
               {(packs || []).filter((k) => k.code === pub.code).map((k) => ` · 已回传 ${k.returned} 次`)}</span>
             {/* 六期 A107（#1204）：交给客户的问卷 Excel（封面、进度页、分领域、下拉、隐藏编号），导回按隐藏编号对上 */}
             {tier !== "strict" && <button type="button" className="u-btn sm" onClick={() => api.clientQuestionnaireXlsx(code, pub.code).catch((e) => setError(e.message || "下载失败"))}>下载给客户的问卷（Excel）</button>}
+            {tier !== "strict" && <button type="button" className="u-btn sm" onClick={() => setPreview(true)}>预览 Excel（封面 + 填写页）</button>}
           </>
         )}
         {pub?.error && <span className="sub">{pub.error}</span>}
       </div>
+      {preview && pub && !pub.error && <XlsxPreview code={code} pack={pub} onClose={() => setPreview(false)}
+        onDownload={() => { setPreview(false); api.clientQuestionnaireXlsx(code, pub.code).catch((e) => setError(e.message || "下载失败")); }} />}
       {drafts.length > 0 && (
         <div className="row wrap">
           <span className="cap">本机草稿</span>
@@ -252,5 +257,43 @@ export default function Survey({ code, tier }) {
 
       {persist && packs && <SelfEval code={code} packs={packs} />}
     </section>
+  );
+}
+
+// issue 2427：只读预览交给客户的问卷 Excel（封面 + 各领域填写页前 5 题），先看后发；版式与后端导出一致，不新增接口
+function XlsxPreview({ code, pack, onClose, onDownload }) {
+  const p = xlsxPreview(code, pack);
+  return (
+    <dialog open className="xlsx-dlg pnl pad" aria-label="预览 Excel" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <h2 className="h2">预览 Excel · 调研包 {pack.code}（共 {p.total} 题）</h2>
+      <div className="pnl pad gstack g4">
+        <h3 className="cap">封面与填写说明</h3>
+        <b>{p.title}</b>
+        <span className="sub">{p.pack}</span>
+        {p.notes.map((t) => <span key={t} className="sub">{t}</span>)}
+        <span className="err sub">{p.redLine}</span>
+      </div>
+      {p.sheets.map((s) => (
+        <div key={s.name} className="pnl pad gstack g4">
+          <h3 className="cap">填写页 · {s.name}（{s.total} 题）</h3>
+          <div className="tbl-wrap">
+            <table className="u-tbl">
+              <thead><tr><th>序号</th><th>题目</th><th>选项 / 说明</th><th>是否必填</th><th>回答（下拉）</th></tr></thead>
+              <tbody>
+                {s.rows.map((r) => (
+                  <tr key={r.no}><td>{r.no}</td><td>{r.text}</td><td>{r.hint}</td><td>{r.required}</td><td>{r.choices}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {s.total > s.rows.length && <span className="sub">其余 {s.total - s.rows.length} 题见下载的文件</span>}
+        </div>
+      ))}
+      <span className="sub">冻结表头 · 隐藏编号在“_编号”页，导回时逐题对上 · 不用宏</span>
+      <div className="row je">
+        <button type="button" className="u-btn" onClick={onClose}>关闭</button>
+        <button type="button" className="u-btn pri" onClick={onDownload}>下载 Excel</button>
+      </div>
+    </dialog>
   );
 }
