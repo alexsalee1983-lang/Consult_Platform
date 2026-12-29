@@ -1,0 +1,15 @@
+# 六期 #2421：各工序页“让 Agent 起草”前置依据齐（总成 v3.5 附录 F.10 AC-draft-basis-01～03）前端纯规则评测题，不调模型。样例在 knowledge/samples/_draftbasis/（只用虚拟客户）。
+# check：basis 依据齐判定（frontend/src/components/draftBasis.js draftBasis、basisTip）与“→ 去补齐”去向（gate0.js fillLink，按角色分流）。
+# expect：ok 是否放行；不放行时 missing 缺的章、tip 悬停原文、to 去补齐地址。由 frontend/src/components/draftBasisEval.test.jsx（vitest）逐题跑，格式与用词由 backend/tests/test_kprod_draft_basis_rules_eval.py 校验。
+- {"id": "DB-01", "check": "basis", "sample": "db-consultant-blocked", "expect": {"ok": false, "missing": ["差距分析报告 · 第 3 章"], "tip": "依据不齐：缺 差距分析报告 · 第 3 章 的知识，补齐后再起草", "to": "/kb/intake?gap=41"}, "note": "AC-draft-basis-01：置灰，悬停写缺哪章，顾问“→ 去补齐”到投料箱并预填该缺口。"}
+- {"id": "DB-02", "check": "basis", "sample": "db-expert-blocked", "expect": {"ok": false, "missing": ["差距分析报告 · 第 3 章"], "tip": "依据不齐：缺 差距分析报告 · 第 3 章 的知识，补齐后再起草", "to": "/kb/gaps?gap=41&scope=all"}, "note": "AC-draft-basis-02：知识专家“→ 去补齐”到缺口与补齐里那一条（6.8 A1 分流）。"}
+- {"id": "DB-03", "check": "basis", "sample": "db-admin-blocked", "expect": {"ok": false, "missing": ["差距分析报告 · 第 3 章"], "tip": "依据不齐：缺 差距分析报告 · 第 3 章 的知识，补齐后再起草", "to": "/kb/gaps?gap=41&scope=all"}, "note": "AC-draft-basis-02：知识管理员同样去缺口与补齐那一条，兼顾问也按知识侧分流。"}
+- {"id": "DB-04", "check": "basis", "sample": "db-no-gap-consultant", "expect": {"ok": false, "missing": ["差距分析报告 · 第 3 章"], "tip": "依据不齐：缺 差距分析报告 · 第 3 章 的知识，补齐后再起草", "to": "/kb/intake?topic=%E5%B7%AE%E8%B7%9D%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A%20%C2%B7%20%E7%AC%AC%203%20%E7%AB%A0"}, "note": "AC-draft-basis-01：没登记缺口时投料箱按章节名预填主题，不编缺口号。"}
+- {"id": "DB-05", "check": "basis", "sample": "db-no-gap-expert", "expect": {"ok": false, "missing": ["差距分析报告 · 第 3 章"], "tip": "依据不齐：缺 差距分析报告 · 第 3 章 的知识，补齐后再起草", "to": "/kb/gaps"}, "note": "AC-draft-basis-02：没登记缺口时知识专家去缺口与补齐列表。"}
+- {"id": "DB-06", "check": "basis", "sample": "db-many-blocked", "expect": {"ok": false, "missing": ["差距分析报告 · 第 1 章", "差距分析报告 · 第 2 章", "差距分析报告 · 第 3 章", "差距分析报告 · 第 4 章"], "tip": "依据不齐：缺 差距分析报告 · 第 1 章、差距分析报告 · 第 2 章、差距分析报告 · 第 3 章 等 4 章 的知识，补齐后再起草", "to": "/kb/intake?topic=%E5%B7%AE%E8%B7%9D%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A%20%C2%B7%20%E7%AC%AC%201%20%E7%AB%A0"}, "note": "AC-draft-basis-01：缺的章多于 3 章时悬停只列前 3 章并写总数。"}
+- {"id": "DB-07", "check": "basis", "sample": "db-decided-wait", "expect": {"ok": false, "missing": ["差距分析报告 · 第 3 章"], "tip": "依据不齐：缺 差距分析报告 · 第 3 章 的知识，补齐后再起草", "to": "/kb/intake?gap=41"}, "note": "AC-draft-basis-01：选“等补齐”仍按依据不齐拦。"}
+- {"id": "DB-08", "check": "basis", "sample": "db-weak-only", "expect": {"ok": true}, "note": "反例（AC-draft-basis-03）：短板能写、要核对，不拦，不出“去补齐”。"}
+- {"id": "DB-09", "check": "basis", "sample": "db-decided-go", "expect": {"ok": true}, "note": "反例（AC-draft-basis-03）：业务负责人选“不等”即放行。"}
+- {"id": "DB-10", "check": "basis", "sample": "db-other-deliv", "expect": {"ok": true}, "note": "反例（AC-draft-basis-03）：只按本交付件筛章节，别的交付件的无知识章节不拦。"}
+- {"id": "DB-11", "check": "basis", "sample": "db-undefined", "expect": {"ok": true}, "note": "反例（AC-draft-basis-03）：需求未定义不拦。"}
+- {"id": "DB-12", "check": "basis", "sample": "db-precheck-missing", "expect": {"ok": true}, "note": "反例（AC-draft-basis-03）：预检取不到按依据齐处理，不因预检失败拦起草。"}
