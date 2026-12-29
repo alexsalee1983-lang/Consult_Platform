@@ -179,11 +179,14 @@ export default function QuestionnaireEditor({ code }) {
         <div className="row assist-seg" role="group" aria-label="部门">
           {tabs.map((t) => (
             <button key={t.dept || "_"} type="button" aria-pressed={t === cur} className={`u-btn sm${t === cur ? " on" : ""}`}
-              onClick={() => { setAt(t.dept); setEdit(null); setDel(null); setAdd(""); }}>{t.name}（{t.rows.length}）</button>
+              onClick={() => { setAt(t.dept); setEdit(null); setDel(null); setAdd(""); }}>{t.name}（{t.rows.length}）
+              {t.stale && <span className="u-chip c-a" data-testid="qstale">需更新</span>}</button>
           ))}
         </div>
         <span className="sub" data-testid="qver">{cur.label}</span>
       </div>
+      {cur.stale && <div className="note-amber mb8" role="note" data-testid="qstale-why">
+        <span className="u-chip c-a">需更新</span> {cur.stale}（总成 2.12 第 4 条：改完题或发放后角标消失）</div>}
       <div className="sub mb8">一题一行；点题直接改：题干、闭合选项、建议填写角色、跳题条件；拖动左侧把手排序（键盘 Alt+↑/↓）。</div>
       {msg.ok && <div className="sub ok-msg mb8" role="status">{msg.ok}</div>}
       {msg.err && (msg.retry ? <SaveFail msg={msg.err} onRetry={msg.retry} />

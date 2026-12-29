@@ -170,6 +170,11 @@ def build(db: Session, p: Project, user: User) -> dict:
     if (o := scope_ripple.resign_due(db, p)) is not None:
         stale.setdefault(scope_ripple.RESIGN_SEG, []).append(
             {"what": "范围与计划确认单待补签", "why": scope_ripple.resign_text(o), "to": scope_ripple.RESIGN_SEG})
+    ao, auths = scope_ripple.auth_resign(db, p)                      # #2385：授权与告知书一并补签
+    if ao is not None:
+        stale.setdefault(scope_ripple.RESIGN_SEG, []).append(
+            {"what": f"{scope_ripple.AUTH_DOC}待补签", "why": f"{scope_ripple.resign_text(ao)}：{'、'.join(auths)}",
+             "to": scope_ripple.RESIGN_SEG})
     today = clock.today().isoformat()
     due = _due(db, p, nodes)
     held = {m.kind for m in meetings.list_meetings(db, p) if m.status != "open"}

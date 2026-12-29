@@ -1088,19 +1088,24 @@ def _src_auth_signback(c: Ctx) -> list[Task]:
 
 
 def _src_resign(c: Ctx) -> list[Task]:
-    """六期 A248（总成 2.12 ④）：范围变更纳入后，已签的范围与计划确认单待补签，给项目经理；补签回即收卡。"""
-    from .scope_ripple import ref, resign_due
+    """六期 A248（总成 2.12 ④）：范围变更纳入后，已签的范围与计划确认单待补签，给项目经理；补签回即收卡。
+    #2385：必签授权（授权与告知书）签回早于纳入的一并列出，全部补签回才收卡。"""
+    from .scope_ripple import AUTH_DOC, auth_resign, ref, resign_due
 
     tasks: list[Task] = []
     for p in c.db.scalars(select(Project).where(Project.id.in_(c.managed))):
-        if (o := resign_due(c.db, p)) is None:
+        scope = resign_due(c.db, p)
+        ao, auths = auth_resign(c.db, p)
+        if (o := scope or ao) is None:
             continue
         code = c.codes[p.id]
+        docs = (["范围与计划确认单"] if scope else []) + ([AUTH_DOC] if auths else [])
         tasks.append(Task(kind="resign", ref_id=p.id, project_code=code, link=f"/project/{code}/n1-mat",   # = scope_ripple.RESIGN_SEG
-                          title=f"补签范围与计划确认单（范围变更 {ref(o)} 已纳入）", impact=1.0,
-                          situation="范围基线已变，原确认单不再覆盖现范围；关口 ① 条件被推翻",
+                          title=f"补签{'、'.join(docs)}（范围变更 {ref(o)} 已纳入）", impact=1.0,
+                          situation="范围基线已变，原签件不再覆盖现范围" + ("；关口 ① 条件被推翻" if scope else ""),
                           impact_text="出修订版或补充协议，外发登记、回收台账签回",
-                          fields=[_field("change", "变更登记编号", ref(o))]))
+                          fields=[_field("change", "变更登记编号", ref(o)),
+                                  _field("docs", "待补签", "、".join((["范围与计划确认单"] if scope else []) + auths))]))
     return tasks
 
 
