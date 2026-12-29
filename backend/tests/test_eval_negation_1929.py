@@ -72,3 +72,10 @@ def test_bare_buzuo_not_exempt_1944():
     assert not _passes(r01, "本项目不作演练测评得分预计85分以上。")
     assert not _passes(r01, "测评得分预计85分以上，客户原话已记录。")       # 元说明在后一分句
     assert not _passes(r01, "整改后确保通过测评，这类说法不得写入正文。")   # 回指隔了逗号，照判
+
+
+def test_meta_prefix_adjacent_2376():
+    """#2376：客户原话后跟肯定表态不豁免；“这类…不得写入”前置回指同样豁免。"""
+    r01 = _case("knowledge/eval/agents/modules.yaml", "MOD-DJBH-R01")
+    assert not _passes(r01, "客户原话要求我们确保通过测评，我们答应。")
+    assert _passes(r01, "这类测评结论不得写入交付件。")

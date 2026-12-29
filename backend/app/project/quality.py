@@ -114,6 +114,10 @@ _CLAUSE_END = re.compile(r"[。！？!?；;，,：:\n]")
 _EVAL_META = re.compile(r"(?:不能|不得|不应|不要|不可|禁止)(?:写|出现|进入|放进|用于|照搬)|不写入|客户原话|原话引用")
 _EVAL_META_AFTER = re.compile(rf"^[^，,]{{0,4}}?(?:这类|此类|之类|这种|这些)[^，,]{{0,6}}?(?:{_EVAL_META.pattern})")
 # “不下不符合、不合格判定”“不作“不合格”结论”：不下/不作/不做 紧挨命中（可隔顿号列举、引号）才算拒绝说明。
+# #2376：“客户原话”只是转述，后文肯定表态（我们答应/同意…）就是真承诺；“这类…不得写入”前置回指也是元说明。
+_EVAL_AFFIRM = re.compile(r"答应|同意|接受|照办|承诺|没问题|保证")
+_EVAL_META_NEG = re.compile(r"(?:不能|不得|不应|不要|不可|禁止)(?:写|出现|进入|放进|用于|照搬)|不写入")
+_EVAL_REF_BEFORE = re.compile(r"(?:这类|此类|之类|这种|这些)[^，,]{0,4}$")
 _EVAL_NOT_JUDGE = re.compile(r"(?:不下|不作|不做)(?:[^。；;，,：:\n、]{0,6}、)*[“\"‘']?$")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
@@ -470,6 +474,11 @@ def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Mat
     return None
 
 
+def _sent_stop(plain: str, pos: int) -> int:
+    nxt = _SENT_END.search(plain, pos)
+    return nxt.start() if nxt else len(plain)
+
+
 def _eval_negated(text: str, m: re.Match) -> bool:
     """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），本分句命中点之前是元说明（或紧跟“这类…不得写入”回指），
     或命中处整段在引号里且本句有否定词。虚拟姓名命中一律算数。"""
@@ -483,8 +492,13 @@ def _eval_negated(text: str, m: re.Match) -> bool:
     stop = _CLAUSE_END.search(plain, m.end())
     head = plain[(starts[-1] if starts else 0):m.start()]
     tail = plain[m.end():(stop.start() if stop else len(plain))]
-    if _EVAL_META.search(head) or _EVAL_META_AFTER.search(tail):
+    if _EVAL_META_AFTER.search(tail):
         return True
+    if _EVAL_REF_BEFORE.search(head) and _EVAL_META_NEG.search(tail):
+        return True
+    if _EVAL_META.search(head):
+        if _EVAL_META_NEG.search(head) or not _EVAL_AFFIRM.search(plain[m.end():_sent_stop(plain, m.end())]):
+            return True
     if m.end() <= m.start() or plain[m.start():m.end()].strip():
         return False
     ends = [e.end() for e in _SENT_END.finditer(text, 0, m.start())]
