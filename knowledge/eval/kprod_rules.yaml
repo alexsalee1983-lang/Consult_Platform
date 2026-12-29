@@ -1,0 +1,11 @@
+# 六期 #2421：知识中心 › 产品页（总成 v3.5 6.6 AC-kprod-01/04/06/07/10）后端纯规则评测题，不调模型。样例在 knowledge/samples/_kprod/（只用虚拟客户）。
+# check：slots 问卷页签与题库覆盖率（app/kb/product_page._slots）/ sample 黄金样例来源与用途（_sample）/ candidate 待审基线候选计数（pending_candidates，同一会话内造卡后回滚）。
+# 由 backend/tests/test_kprod_draft_basis_rules_eval.py 逐题跑，并校验题与样例一一对应、每类有正反例、只用虚拟客户、无资质结论类用语与禁用旧词。
+- {"id": "KP-01", "check": "slots", "sample": "kp-slots-mixed", "expect": {"status": ["题库", "空槽", "题库"], "questions": [2, 0, 1], "objective": ["明确值班职责", "明确升级路径", ""], "covered": 2, "total": 3}, "note": "AC-kprod-01：问卷页签与页头题库覆盖率同源，覆盖 2 / 3，空槽写“项目里由 Agent 补题”。"}
+- {"id": "KP-02", "check": "slots", "sample": "kp-slots-short-key", "expect": {"status": ["空槽"], "questions": [0], "objective": [""], "covered": 0, "total": 1}, "note": "反例：题的检查点只写短码，不按前缀猜，按空槽算，覆盖率不虚高。"}
+- {"id": "KP-03", "check": "slots", "sample": "kp-slots-empty-view", "expect": {"status": [], "questions": [], "objective": [], "covered": 0, "total": 0}, "note": "反例（AC-kprod-04）：没有所选检查点时问卷页签为空、覆盖 0 / 0，页头不出 NaN。"}
+- {"id": "KP-04", "check": "sample", "sample": "kp-sample-registered", "expect": {"source": "BANK-A 虚拟示范稿", "purpose": "示范差距表写法", "key": "sample-d4"}, "note": "AC-kprod-06：黄金样例单列，来源、用途取登记值。"}
+- {"id": "KP-05", "check": "sample", "sample": "kp-sample-pack-label", "expect": {"source": "产品模板包 v2", "purpose": "示范报告结构与写法", "key": "sample-d5"}, "note": "反例：没登记来源时写模板包现行版本，用途写默认，不编来源。"}
+- {"id": "KP-06", "check": "sample", "sample": "kp-sample-no-pack", "expect": {"source": "产品模板包", "purpose": "示范报告结构与写法", "key": "sample-d1"}, "note": "反例（AC-kprod-04）：模板包取不到时来源只写“产品模板包”，不出 undefined / None。"}
+- {"id": "KP-07", "check": "candidate", "sample": "kp-cand-own", "expect": {"count": 3}, "note": "AC-kprod-07 / AC-kprod-10：页头“待审基线候选 N”取 owner_gate 同一份待审，本产品三张都计。"}
+- {"id": "KP-08", "check": "candidate", "sample": "kp-cand-spoof", "expect": {"count": 0}, "note": "反例：代号后接字母数字（SOCX）、不在开头、大小写不同的都不算本产品候选。"}
