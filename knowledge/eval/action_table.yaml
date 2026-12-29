@@ -1,0 +1,25 @@
+# 六期 #2378：知识中心动作表（总成 v3.5 6.10）“谁能看见 / 前置条件 / 写什么·审计”三列的平台规则评测题，不调模型。样例在 knowledge/samples/_action_table/。
+# expect：status（接口或服务返回码）、reason / text（拒绝原因、提示文案）、lane（来源计划路数）、candidate、cap / overflow、cards、audit（审计必有字段）、ok（审计判定：含原文即 false）。
+- {"id": "ACT-01", "check": "self_approve", "sample": "act-self-approve-own", "expect": {"status": 403, "reason": "self_review"}, "note": "作者本人认可 403，审计记 blocked、原因 self_review。"}
+- {"id": "ACT-02", "check": "self_approve", "sample": "act-self-approve-other", "expect": {"status": 200}, "note": "另一位知识专家认可放行。"}
+- {"id": "ACT-03", "check": "self_review", "sample": "act-self-review-layout", "expect": {"status": 403, "text": "作者不能自审"}, "note": "版式认可作者不能自审，提示含“作者不能自审”。"}
+- {"id": "ACT-04", "check": "self_review", "sample": "act-self-review-other", "expect": {"status": 200}, "note": "另一位知识专家认可版式放行。"}
+- {"id": "ACT-05", "check": "source_confirm", "sample": "act-src-new", "expect": {"lane": "confirm"}, "note": "白名单外新来源进来源确认。"}
+- {"id": "ACT-06", "check": "source_confirm", "sample": "act-src-known", "expect": {"lane": "direct"}, "note": "白名单内直接采集，不出卡。"}
+- {"id": "ACT-07", "check": "source_held", "sample": "act-src-legal-paid", "expect": {"held": true, "decisions": ["approve", "reject", "legal"], "paid_card": "决定采购"}, "note": "转法务挂起不重排；付费标准走决定采购卡。"}
+- {"id": "ACT-08", "check": "archive", "sample": "act-arc-zero", "expect": {"candidate": true}, "note": "满 180 天零引用进归档候选。"}
+- {"id": "ACT-09", "check": "archive", "sample": "act-arc-cited", "expect": {"candidate": false}, "note": "有引用不进归档候选。"}
+- {"id": "ACT-10", "check": "capacity", "sample": "act-cap-over", "expect": {"cap": 960, "overflow": true}, "note": "超 16 小时出取舍卡。"}
+- {"id": "ACT-11", "check": "capacity", "sample": "act-cap-within", "expect": {"cap": 960, "overflow": false}, "note": "不超 16 小时不出取舍卡。"}
+- {"id": "ACT-12", "check": "batch_select", "sample": "act-batch-empty", "expect": {"status": 400}, "note": "批量条未选 400。"}
+- {"id": "ACT-13", "check": "batch_select", "sample": "act-batch-one", "expect": {"status": 200, "audit": ["n", "ids_sha", "reason_hash"]}, "note": "选 1 条放行，审计有条数与哈希、无原文。"}
+- {"id": "ACT-14", "check": "rollback", "sample": "act-rb-unpublished", "expect": {"status": 404}, "note": "未发布批次回滚 404。"}
+- {"id": "ACT-15", "check": "rollback", "sample": "act-rb-published", "expect": {"status": 200, "audit": ["job_id", "count", "reason_hash"]}, "note": "已发布批次回滚放行，审计无原文。"}
+- {"id": "ACT-16", "check": "prev_step", "sample": "act-prev-not-reviewed", "expect": {"status": 409}, "note": "前一环未过 409。"}
+- {"id": "ACT-17", "check": "prev_step", "sample": "act-prev-reviewed", "expect": {"status": 200}, "note": "前一环已过放行。"}
+- {"id": "ACT-18", "check": "visibility", "sample": "act-vis-gap-batch", "expect": {"status": 403}, "note": "非知识管理员调批量条 403。"}
+- {"id": "ACT-19", "check": "visibility", "sample": "act-vis-rollback", "expect": {"status": 403, "text": "只有知识管理员能使用知识批次"}, "note": "非知识管理员调回滚 403。"}
+- {"id": "ACT-20", "check": "visibility", "sample": "act-vis-trade", "expect": {"cards": 0}, "note": "非业务负责人不显示取舍卡。"}
+- {"id": "ACT-21", "check": "visibility", "sample": "act-vis-project", "expect": {"status": 404}, "note": "非项目成员 404。"}
+- {"id": "ACT-22", "check": "audit_raw", "sample": "act-audit-raw", "expect": {"ok": false}, "note": "审计含原文即判错。"}
+- {"id": "ACT-23", "check": "audit_raw", "sample": "act-audit-hash", "expect": {"ok": true}, "note": "审计只有哈希与条数判对。"}
