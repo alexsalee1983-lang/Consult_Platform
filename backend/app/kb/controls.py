@@ -4,6 +4,7 @@
 - import_catalog：导入 knowledge/controls 的控制项清单（#237 格式）与映射（#245 格式），按（编号, 目录版本）幂等；
 - applies：适用性规则判定（行业、等保级别、辖区、部署形态；参照 800-53B 基线、OSCAL Profile）；
 - supersede_framework：标准换版，旧版标 superseded，返回受影响的映射与控制项（模板、在办项目的影响由 B15/A12 接上后补）；
+- reduce / import_batch（#2390，总成 6.9 第 6 条）：删减或降级须产品专家认可并进审计；扩展映射批次作者不能自审、新视角须业务负责人批；
 - relate_items：写条目关系（#1671，总成 6.7）；“取代”时被取代条目发布为已被替代（可写率原因“过时”），返回受影响条目与槽位。
 
 关系类型与 C12 同一套取值（NIST IR 8477、SCF STRM）；只存条款号与简短理由，不存标准原文。
@@ -345,3 +346,95 @@ def apply_pending_supersede(db: Session, src: Any, *, actor: str) -> list[str]:
         audit.record(db, actor=actor, action="kb.item_relation", result="allowed", relation=SUPERSEDE, to=d,
                      created=False, superseded=True, pending=False, affected=0, **{"from": src.doc_id})
     return done
+
+
+# ---- #2390：扩展点规则第 4、5 项（总成 6.9 第 6 条） ----
+# 中枢只增不改：删减 = 标 retired、降级 = active 退回 draft，行不删；须该产品的产品专家认可并进审计。
+REDUCE_ACTIONS = {"删减": "retired", "降级": "draft"}
+
+
+def check_reduction(action: str, *, product: str, actor: str, approver: str, reason: str,
+                    experts: Mapping[str, Any]) -> None:
+    """删减或降级控制项 / 检查点的认可校验（纯函数）：动作只认删减 / 降级，认可人须是该产品的产品专家
+    （档案擅长该产品的在用知识专家），须写理由且不带资质结论用语；提议人不能自己认可。"""
+    if action not in REDUCE_ACTIONS:
+        raise ControlDataError(f"动作须为 {'/'.join(REDUCE_ACTIONS)}")
+    if not approver:
+        raise ControlDataError(f"{action}须由产品专家认可：缺认可人")
+    if approver == actor:
+        raise ControlDataError(f"{action}须由产品专家认可：提议人不能自己认可")
+    if approver not in set(experts.get(product.upper()) or ()):
+        raise ControlDataError(f"{action}须由产品专家认可：{approver} 不是 {product} 的产品专家")
+    if not reason.strip():
+        raise ControlDataError(f"{action}须写理由")
+    _check_text(f"{action}理由", reason)
+
+
+def reduce(db: Session, code: str, *, version: str, action: str, actor: str, approver: str, reason: str,
+           checkpoint: str = "") -> dict[str, Any]:
+    """删减或降级一个控制项（或其下一个检查点）：产品专家认可后改状态并记审计（只记编号、状态与理由长度）；会提交。"""
+    from ..core import audit
+    from .baseline_review import product_experts
+
+    ctl = db.scalar(select(KbControl).where(KbControl.code == code, KbControl.catalog_version == version))
+    if ctl is None:
+        raise ControlDataError(f"控制项不存在：{code} {version}")
+    row: KbControl | KbControlCheckpoint | None = ctl
+    if checkpoint:
+        row = db.scalar(select(KbControlCheckpoint).where(KbControlCheckpoint.control_id == ctl.id,
+                                                          KbControlCheckpoint.code == f"{code}.{checkpoint}"))
+        if row is None:
+            raise ControlDataError(f"检查点不存在：{code}.{checkpoint}")
+    check_reduction(action, product=ctl.product, actor=actor, approver=approver, reason=reason,
+                    experts=product_experts(db))
+    old, new = row.status, REDUCE_ACTIONS[action]
+    if action == "降级" and old != "active":
+        raise ControlDataError(f"只有在用（active）的才能降级：现为 {old}")
+    if old == "retired":
+        raise ControlDataError("已删减，不能再改")
+    row.status = new
+    db.commit()
+    out = {"code": row.code, "version": version, "kind": action, "from": old, "to": new, "approver": approver}
+    audit.record(db, actor=actor, action="kb.control.reduce", result="ok", **out, reason_len=len(reason))
+    return out
+
+
+def check_batch_approval(mappings: Mapping[str, Any], *, actor: str, known: set[str],
+                         roles: Mapping[str, set[str]]) -> list[str]:
+    """映射批次的认可校验（纯函数）：作者不能自审，认可人须是另一名知识专家；批次里有库里还没有的框架（新视角）
+    须由业务负责人批（batch.view_approver）。作者取提交人（actor），不信批次里自报的 author。返回新框架编号。"""
+    from ..core.permissions import KNOWLEDGE_EXPERT, PROJECT_LEAD
+
+    b = mappings.get("batch") or {}
+    reviewer, lead = str(b.get("reviewer") or ""), str(b.get("view_approver") or "")
+    authors = {actor, str(b.get("author") or actor)}
+    if not reviewer:
+        raise ControlDataError("映射批次须由知识专家认可：缺认可人")
+    if reviewer in authors:
+        raise ControlDataError("映射批次作者不能自审，须由另一名知识专家认可")
+    if KNOWLEDGE_EXPERT not in roles.get(reviewer, set()):
+        raise ControlDataError(f"映射批次须由知识专家认可：{reviewer} 不是在用知识专家")
+    new = sorted(set(mappings.get("frameworks") or {}) - known)
+    if new and (not lead or PROJECT_LEAD not in roles.get(lead, set())):
+        raise ControlDataError(f"新视角 {'、'.join(new)} 须由业务负责人批（view_approver）")
+    return new
+
+
+def import_batch(db: Session, catalog: Mapping[str, Any], mappings: Mapping[str, Any], *, actor: str) -> dict[str, int]:
+    """扩展映射批次导入（新视角 / 新映射）：先核认可人再走 import_catalog，审计记认可人、新框架编号与计数；会提交。
+    随镜像发布的种子文件（import_files）已经 PR 审阅，不走这里。"""
+    from ..core import audit
+    from ..core.permissions import roles_of
+    from ..models import User
+
+    names = {str((mappings.get("batch") or {}).get(k) or "") for k in ("reviewer", "view_approver")} - {""}
+    roles = {u.username: roles_of(db, u.id) for u in db.scalars(
+        select(User).where(User.username.in_(names), User.is_active.is_(True)))}
+    known = set(db.scalars(select(KbFramework.code)))
+    new = check_batch_approval(mappings, actor=actor, known=known, roles=roles)
+    added = import_catalog(db, catalog, mappings)
+    db.commit()
+    b = mappings.get("batch") or {}
+    audit.record(db, actor=actor, action="kb.mapping_batch.import", result="ok", reviewer=b.get("reviewer"),
+                 view_approver=b.get("view_approver") or "", new_frameworks=new, **added)
+    return added

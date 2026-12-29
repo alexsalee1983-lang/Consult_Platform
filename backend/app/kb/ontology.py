@@ -14,12 +14,16 @@
 - 评分锚定从判断工具（TOOLS）迁为检查点下的评分标准节点：视图写 `rubric: true`，够不够按所选检查点逐个看有无
   评分标准节点（底数 rubrics）；旧写法 tools 里的“评分锚定”按 rubric: true 读。
 - 扩展点校验（6.9 第 6 条）：控制项 / 检查点的属性维度、标签只认 extensions_v1.yaml 已登记的；
+  属性取值可写成 {value, confidence}（Agent 标注）：置信 ≥ATTR_CONF_MIN 直接用，低于的转知识专家抽检（attr_triage），
+  不进 effective_attrs；标签可设有效期 expires，到期自动失效（active_tags）、再导入带它的控制项拒收；
+  控制项标签不进可写率分子（Control 不带标签，B70 对账读不到）。控制域增删升本体大版本见 expert_signoff（#2390）。
   产品槽位 mounts 的节点须在所挂视角里存在（依据 = 中枢控制项或检查点，能力 = 能力项）。
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -34,6 +38,8 @@ CONTROLS_FILE = Path("knowledge") / "controls" / "v0.yaml"
 CAPABILITY_FILE = Path("knowledge") / "controls" / "capability_v0.yaml"
 EXTENSIONS_FILE = Path("knowledge") / "controls" / "extensions_v1.yaml"
 MAX_WEIGHT = 10
+ATTR_CONF_MIN = 0.8                                                  # Agent 标注取值置信 ≥0.8 直接用（6.9 第 6 条）
+ATTR_VALUE_KEYS = {"value", "confidence"}
 BASIS, CAPABILITY = "依据", "能力"                                   # 视角（同 controls.VIEW_KINDS）
 # 控制项、检查点的基础字段；其余属性只能经 extensions_v1 登记的 attrs / tags 接入（6.9 第 6 条）
 CONTROL_KEYS = {"id", "name", "product", "domain", "industries", "status", "checkpoints", "params", "applicability",
@@ -144,22 +150,96 @@ def parse_capabilities(doc: Mapping[str, Any], onto: Ontology, problems: list[st
     return out
 
 
+def _attr_parts(v: Any) -> tuple[Any, Any]:
+    """属性取值：人写的直接是取值；Agent 标注写成 {value, confidence}。返回（取值，置信；人写为 None）。"""
+    if isinstance(v, dict):
+        return v.get("value"), v.get("confidence")
+    return v, None
+
+
 def _attrs_ok(where: str, attrs: Any, dims: Mapping[str, Any], problems: list[str]) -> None:
     if not isinstance(attrs, dict):
         problems.append(f"{where}：attrs 应为对象")
         return
-    for k, v in attrs.items():
+    for k, raw in attrs.items():
         spec = dims.get(k)
+        v, conf = _attr_parts(raw)
         if not isinstance(spec, dict):
             problems.append(f"{where}：属性维度 {k} 未登记（knowledge/controls/extensions_v1.yaml）")
+        elif isinstance(raw, dict) and (set(raw) - ATTR_VALUE_KEYS or "confidence" not in raw):
+            problems.append(f"{where}：属性 {k} 的 Agent 标注只写 value 和 confidence")
         elif v not in (spec.get("values") or []):
             problems.append(f"{where}：属性 {k} 的取值 {v!r} 不在登记取值 {spec.get('values')} 里")
+        elif conf is not None and (not _num(conf) or not 0 <= conf <= 1):
+            problems.append(f"{where}：属性 {k} 的置信应为 0～1 之间的数")
 
 
-def check_extensions(catalog: Mapping[str, Any], ext: Mapping[str, Any], problems: list[str]) -> None:
-    """6.9 第 6 条：控制项、检查点只认基础字段与已登记的属性维度、标签。"""
+def effective_attrs(attrs: Mapping[str, Any]) -> dict[str, Any]:
+    """直接可用的属性取值：人写的，或 Agent 标注置信 ≥ATTR_CONF_MIN 的；低于的等知识专家抽检，不用。"""
+    out: dict[str, Any] = {}
+    for k, raw in attrs.items():
+        v, conf = _attr_parts(raw)
+        if conf is None or (_num(conf) and conf >= ATTR_CONF_MIN):
+            out[k] = v
+    return out
+
+
+def attr_triage(catalog: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Agent 标注的属性取值分流：use = 置信 ≥ATTR_CONF_MIN 直接用；sample = 低于的转知识专家抽检。人写的不进分流。"""
+    out: dict[str, list[dict[str, Any]]] = {"use": [], "sample": []}
+
+    def one(where: str, attrs: Any) -> None:
+        for k, raw in (attrs or {}).items() if isinstance(attrs, dict) else ():
+            v, conf = _attr_parts(raw)
+            if conf is None or not _num(conf):
+                continue
+            out["use" if conf >= ATTR_CONF_MIN else "sample"].append(
+                {"node": where, "dim": k, "value": v, "confidence": conf})
+
+    for c in catalog.get("controls") or []:
+        cid = str(c.get("id", "?"))
+        one(cid, c.get("attrs"))
+        for cp in c.get("checkpoints") or []:
+            one(f"{cid}.{cp.get('id', '?')}", cp.get("attrs"))
+    return out
+
+
+def _expires(spec: Any) -> date | None | str:
+    """标签有效期：没写为 None；写错返回原值字符串（由调用方报错）。"""
+    raw = spec.get("expires") if isinstance(spec, dict) else None
+    if raw is None:
+        return None
+    if isinstance(raw, date):
+        return raw
+    try:
+        return date.fromisoformat(str(raw))
+    except ValueError:
+        return str(raw)
+
+
+def active_tags(tags: Any, ext: Mapping[str, Any], today: date | None = None) -> list[str]:
+    """生效的标签：已登记且没过有效期（到期当天仍有效，次日起自动失效）。"""
+    reg = ext.get("tags") or {}
+    day = today or date.today()
+    out = []
+    for t in tags or []:
+        if t not in reg:
+            continue
+        exp = _expires(reg[t])
+        if exp is None or (isinstance(exp, date) and exp >= day):
+            out.append(t)
+    return out
+
+
+def check_extensions(catalog: Mapping[str, Any], ext: Mapping[str, Any], problems: list[str],
+                     today: date | None = None) -> None:
+    """6.9 第 6 条：控制项、检查点只认基础字段与已登记的属性维度、标签；过了有效期的标签导入拒收。"""
     dims = ext.get("dimensions") or {}
     tags = ext.get("tags") or {}
+    day = today or date.today()
+    for t, spec in tags.items():
+        if isinstance(_expires(spec), str):
+            problems.append(f"标签 {t} 的有效期 expires 应为 YYYY-MM-DD（knowledge/controls/extensions_v1.yaml）")
     for c in catalog.get("controls") or []:
         cid = str(c.get("id", "?"))
         extra = set(c) - CONTROL_KEYS
@@ -170,6 +250,9 @@ def check_extensions(catalog: Mapping[str, Any], ext: Mapping[str, Any], problem
         bad_tags = [t for t in c.get("tags") or [] if t not in tags]
         if bad_tags:
             problems.append(f"{cid}：标签 {bad_tags} 未登记，导入拒收")
+        expired = [t for t in c.get("tags") or [] if t in tags and t not in active_tags([t], ext, day)]
+        if expired:
+            problems.append(f"{cid}：标签 {expired} 已过有效期，导入拒收（到期自动失效，续期须知识专家重新认可定义）")
         for cp in c.get("checkpoints") or []:
             where = f"{cid}.{cp.get('id', '?')}"
             extra = set(cp) - CHECKPOINT_KEYS

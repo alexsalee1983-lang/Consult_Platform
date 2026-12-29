@@ -227,3 +227,35 @@ def test_b76_bump_version():
     assert es.bump_version("v1.9") == "v1.10"
     assert es.bump_version("draft") == "draft.2"
     assert es.bump_version("") == "v1"
+
+
+def test_2390_domain_add_bumps_major_and_recomputes_snapshot(base, monkeypatch):
+    """#2390（总成 6.9 第 6 条“新控制域”）：统一域增删后复核关闭升本体大版本，审计记增删；批准即重算当天知识健康快照。"""
+    from app.kb import health_snapshot
+    from app.models.kb import KbHealthSnapshot
+
+    a = create_user(roles=("knowledge_expert",))
+    _owners(monkeypatch, f"SOC:{a[0]}")
+    ok = [{"key": "GOV", "decision": "accept"}, {"key": "NET", "decision": "accept"}]
+    with SessionLocal() as db:
+        card = es.review_domains(db, _user(a[0]), ok, base, experts=[a[0]])["ontology_approval"]
+        rule_set.decide(db, "lead_m1", card, True)
+        v1 = es.ontology_version(db, base)
+        assert es._last_bump(db)["keys"] == ["GOV", "NET"] and es._last_bump(db)["added"] == []
+        path = base / es.DOMAINS_FILE
+        path.write_text(path.read_text(encoding="utf-8") + "- {key: SUP, name: 供应链与外包}\n", encoding="utf-8")
+        card = es.review_domains(db, _user(a[0]), [*ok, {"key": "SUP", "decision": "accept"}], base,
+                                 experts=[a[0]])["ontology_approval"]
+        rule_set.decide(db, "lead_m2", card, True)
+        d = es._last_bump(db)
+        assert es.ontology_version(db, base) == es.bump_major(v1) == d["version"]
+        assert d["added"] == ["SUP"] and d["removed"] == [] and "升大版本" in d["summary"]
+        snap = db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date == health_snapshot.utcnow().date()))
+        assert snap is not None and snap.ontology_version == d["version"]
+
+
+def test_2390_bump_major():
+    assert es.bump_major("v1") == "v2"
+    assert es.bump_major("v1.9") == "v2"
+    assert es.bump_major("t-ab12.3") == "t-ab13"
+    assert es.bump_major("draft") == "draft.2"

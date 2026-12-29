@@ -5,5 +5,5 @@
 规则在 `backend/app/kb/controls.py`（`_validate_controls`、`_validate_mappings`、`import_catalog` 只增不改）、`backend/app/kb/ontology.py`（`check_extensions`、`parse_capabilities`、`_build` 主域与次域）。
 评测题 `knowledge/eval/extension_rules.yaml`（EXT-*），校验测试 `backend/tests/test_extension_rules_eval.py`；资质用语反例用 `controls.FORBIDDEN` 的下标取词，文件里不写原词。
 头部字段：sample / client / product / check（view / mapping / dimension / tag / domain / control / frozen）/ spec 造数参数 / why。
-现有校验未覆盖、列为延后项的：维度取值置信 ≥0.8 直接用与抽检、标签有效期到期处理与不进可写率分子、控制域增减升大版本触发重算、删减或降级须产品专家认可并进审计、映射批次作者不能自审（见 PR 描述所列延后单）。
+#2390 已补校验：维度取值置信 ≥0.8 直接用、<0.8 转知识专家抽检（EXT-26～28，`ontology.attr_triage`）；标签有效期到期自动失效、再导入拒收（EXT-29～30），控制项标签不进可写率分子；控制域增删升大版本、批准后重算知识健康快照（`test_kb_expert_signoff.py::test_2390_*`）。删减或降级须该产品的产品专家认可、写理由并进审计（EXT-31～33，`controls.check_reduction` / `reduce`，运维命令 `kb-control-reduce`）；映射批次作者不能自审、须另一名知识专家认可，新视角须业务负责人批（EXT-34～37，`controls.check_batch_approval` / `import_batch`，运维命令 `kb-mapping-import`）。
 全部为虚拟素材（BANK-A、GRID-B、MFG-C）。目录以 `_` 开头，`kb-import` 批量导入跳过。
