@@ -1,0 +1,13 @@
+# 六期 #2419：缺口与补齐（总成 v3.5 附录 F.10 示范三 AC-gap-02/03/04）平台纯规则评测题，不调模型。样例在 knowledge/samples/_gap/。
+# check：status 缺口状态与原因（reconcile.gap_status，各页唯一来源）/ source 依据层缺口去向（gap_board._source_of，白名单同口径）。
+# expect：status_label、reason_label、endorse_pending / source（来源编号，空为无去向）。由 backend/tests/test_strict_gap_rules_eval.py 逐题跑。
+- {"id": "GP-01", "check": "status", "sample": "gp-basis-stale-red", "expect": {"status_label": "不能写", "reason_label": "过时", "endorse_pending": false}, "note": "AC-gap-02：依据层缺口影响章节不能写、原因过时；各页同取 gap_status，说法一致。"}
+- {"id": "GP-02", "check": "status", "sample": "gp-method-weak-two", "expect": {"status_label": "勉强", "reason_label": "没有、找不到", "endorse_pending": false}, "note": "AC-gap-02：多个原因按固定四类顺序拼写，各页顺序一致。"}
+- {"id": "GP-03", "check": "status", "sample": "gp-practice-pending", "expect": {"status_label": "勉强", "reason_label": "不可信", "endorse_pending": true}, "note": "AC-gap-04：公司做法已发布待认可，单列“待认可（后补清单，不阻塞）”。"}
+- {"id": "GP-04", "check": "status", "sample": "gp-practice-red-untrusted", "expect": {"status_label": "不能写", "reason_label": "不可信", "endorse_pending": false}, "note": "反例：影响章节不能写，仍算阻塞，不进待认可。"}
+- {"id": "GP-05", "check": "status", "sample": "gp-practice-two-reasons", "expect": {"status_label": "勉强", "reason_label": "过时、不可信", "endorse_pending": false}, "note": "反例：除不可信还有过时，不只是等认可，不进待认可。"}
+- {"id": "GP-06", "check": "status", "sample": "gp-basis-untrusted", "expect": {"status_label": "勉强", "reason_label": "不可信", "endorse_pending": false}, "note": "反例：依据层不走专家认可，不进待认可。"}
+- {"id": "GP-07", "check": "status", "sample": "gp-unmatched", "expect": {"status_label": "", "reason_label": "", "endorse_pending": false}, "note": "反例：对不上对账的缺口不编状态与原因。"}
+- {"id": "GP-08", "check": "source", "sample": "gp-source-url", "expect": {"source": "SR-LAW1"}, "note": "AC-gap-03：依据层缺口要取的网址落在正式来源之下，“去补”跳来源与采集该行。"}
+- {"id": "GP-09", "check": "source", "sample": "gp-source-key", "expect": {"source": "SR-STD2"}, "note": "AC-gap-03：没有来源推荐网址时按缺口键本身找来源。"}
+- {"id": "GP-10", "check": "source", "sample": "gp-source-spoof", "expect": {"source": ""}, "note": "反例：主机名前缀冒充，不算落在正式来源之下，不给去向。"}

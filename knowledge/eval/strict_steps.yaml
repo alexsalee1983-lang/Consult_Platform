@@ -1,0 +1,13 @@
+# 六期 #2419：严格保护五步与保留期（总成 v3.5 5.11 AC-strict-01/02/03/05/06/10）前端纯规则评测题，不调模型。样例在 knowledge/samples/_strict/（只含去标识摘要卡元数据与占位符）。
+# check：steps 五步状态（frontend/src/strictSteps.js strictSteps）/ retention 保留期说明（retentionNote）。
+# expect：states 五步 done/mine/wait、note [第几步(0 起), 说明须含的词] / text 保留期原文。由 frontend/src/strictStepsEval.test.js 逐题跑（node --test），格式与用词由 backend/tests/test_strict_gap_rules_eval.py 校验。
+- {"id": "ST-01", "check": "steps", "sample": "st-signed-two", "expect": {"states": ["done", "done", "done", "mine", "wait"]}, "note": "AC-strict-01：已登记书面同意、2 张卡均已审签，①②③ 已完成，④ 当前，⑤ 等前一步。"}
+- {"id": "ST-02", "check": "steps", "sample": "st-one-unsigned", "expect": {"states": ["done", "mine", "wait", "wait", "wait"]}, "note": "AC-strict-02：1 张卡未经对接人审签，停在第 ② 步，后续一律等前一步。"}
+- {"id": "ST-03", "check": "steps", "sample": "st-no-consent", "expect": {"states": ["done", "mine", "wait", "wait", "wait"], "note": [1, "还没有登记客户书面同意"]}, "note": "AC-strict-03：没有登记客户书面同意，第 ② 步写明原因，③ 起不进入。"}
+- {"id": "ST-04", "check": "steps", "sample": "st-revoked-consent", "expect": {"states": ["done", "mine", "wait", "wait", "wait"], "note": [1, "还没有登记客户书面同意"]}, "note": "AC-strict-03：唯一的书面同意已撤回，按没有同意算，③ 起不进入。"}
+- {"id": "ST-05", "check": "steps", "sample": "st-no-cards", "expect": {"states": ["mine", "wait", "wait", "wait", "wait"]}, "note": "AC-strict-06：还没有上传摘要卡，① 为当前，其余等前一步。"}
+- {"id": "ST-06", "check": "steps", "sample": "st-withdrawn-not-counted", "expect": {"states": ["done", "done", "done", "mine", "wait"], "note": [2, "已上传 2 张"]}, "note": "AC-strict-10：3 张卡撤下 1 张，第 ③ 步“已上传 2 张”与审签表行数同源，撤下的不计。"}
+- {"id": "ST-07", "check": "steps", "sample": "st-withdrawn-unsigned", "expect": {"states": ["done", "done", "done", "mine", "wait"]}, "note": "反例：未审签的那张卡已撤下，不再拦第 ② 步。"}
+- {"id": "ST-08", "check": "steps", "sample": "st-all-signed", "expect": {"states": ["done", "done", "done", "done", "mine"], "note": [4, "真名版不回平台"]}, "note": "交付件全部签署，④ 完成；⑤ 平台看不到现场换回，一直是当前，真名版不回平台。"}
+- {"id": "ST-09", "check": "retention", "sample": "st-retention-due", "expect": {"text": "资料保留至 2027-07-15（结项后 6 个月删除，与标准保护相同）"}, "note": "AC-strict-05：保留期与标准保护相同，有删除日写日期。"}
+- {"id": "ST-10", "check": "retention", "sample": "st-retention-default", "expect": {"text": "结项后 6 个月删除，与标准保护相同"}, "note": "反例：项目未给保留期与删除日，按 6 个月兜底，不编日期。"}
