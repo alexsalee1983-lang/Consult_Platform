@@ -1,18 +1,21 @@
-"""六期 #2408：入库链路与 Agent 区隔（总成 v3.5 6.5 AC-kchain-05、AC-kchain-12，6.8 AC-kdeliv-06/07）虚拟样例与评测题校验。
+"""六期 #2408、#2411：入库链路与 Agent 区隔（总成 v3.5 6.5 AC-kchain-05/07/10/11/12，6.8 AC-kdeliv-06/07）虚拟样例与评测题校验。
 
 与既有测试的差异：test_f10_acceptance_1874.py 直接写数值断言；这里把同一批规则做成 knowledge/eval 评测题 + 虚拟样例，
-逐题调现有函数（autopublish.stop_rule、golden_nominate.hint_check、tools.violates_hard_rule），不改业务代码、不调模型。
+逐题调现有函数（autopublish.stop_rule、golden_nominate.hint_check/score、tools.violates_hard_rule、
+review.expert_confirmed、meta.derive_kind），不改业务代码、不调模型。
 """
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.agents import tools
 from app.core.config import get_settings
 from app.core.yamlx import yaml_load
-from app.kb import autopublish, controls
+from app.kb import autopublish, controls, meta
+from app.kb import review as rv
 from app.kb import golden_nominate as gn
 from app.project import quality
 from tests.test_pack_terms import _banned, _hits
@@ -22,7 +25,7 @@ DIR = ROOT / "knowledge/samples/_kchain"
 EVAL = ROOT / "knowledge/eval/kchain_rules.yaml"
 CUSTOMERS = {"BANK-A", "GRID-B", "MFG-C"}
 HEAD_KEYS = {"sample", "client", "product", "check", "spec", "why"}
-CHECKS = {"pause", "golden", "agent"}
+CHECKS = {"pause", "golden", "agent", "expert", "golden_rank"}
 
 
 def _samples() -> dict[str, dict]:
@@ -30,7 +33,8 @@ def _samples() -> dict[str, dict]:
     for p in sorted(DIR.glob("kc-*.md")):
         _, head, body = p.read_text(encoding="utf-8").split("---\n", 2)
         h = yaml_load(head)
-        assert set(h) == HEAD_KEYS and h["sample"] == p.stem, p.name
+        h["body"] = body
+        assert set(h) - {"body"} == HEAD_KEYS and h["sample"] == p.stem, p.name
         assert "虚拟" in body and h["check"] in CHECKS and h["client"] in CUSTOMERS, p.name
         out[p.stem] = h
     return out
@@ -60,6 +64,10 @@ def test_text_virtual_no_qualification_no_banned() -> None:
     assert not _hits(files, _banned())
 
 
+def test_golden_keep_max_and_expert_kinds() -> None:
+    assert gn.KEEP_MAX == 3 and set(meta.EXPERT_ONLY_KINDS) == {"practice", "golden"}
+
+
 def test_pause_window_is_twenty() -> None:
     assert autopublish.RECENT_SAMPLES == 20 and get_settings().kb_sample_fail_max == 0.10
 
@@ -75,6 +83,16 @@ def test_case(case: dict) -> None:
         assert kind == exp["kind"]
         if "contains" in exp:
             assert exp["contains"] in why
+    elif case["check"] == "expert":
+        kind = spec["kind"] if spec["kind"] is not None else meta.derive_kind(spec["doc_type"], spec["source_type"])
+        reviews = [SimpleNamespace(review_role=r["role"], decision=r["decision"], reviewer=r["reviewer"]) for r in spec["reviews"]]
+        a = spec["authors"]
+        v = SimpleNamespace(reviews=reviews, created_by=a[0], submitted_by=a[-1])
+        needs = kind in meta.EXPERT_ONLY_KINDS                      # 与 review.publish 的发布守卫同一判据
+        assert needs is exp["needs"]
+        assert (not needs or rv.expert_confirmed(v)) is exp["publish"]  # type: ignore[arg-type]
+    elif case["check"] == "golden_rank":
+        assert (gn.score(SS[case["sample"]]["body"]) > spec["weakest"]) is exp["better"]
     else:
         msg = tools.violates_hard_rule(spec["side"], spec["zone"], spec["access"])
         assert (msg is not None) is exp["denied"]

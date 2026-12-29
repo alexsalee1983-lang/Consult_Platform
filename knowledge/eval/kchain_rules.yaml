@@ -11,3 +11,14 @@
 - {"id": "KC-08", "check": "agent", "sample": "kc-agent-deliv-write-kb", "expect": {"denied": true, "msg": "交付侧 Agent 不能写知识区"}, "note": "交付侧 Agent 写待入库区与写知识区同一条硬规则。"}
 - {"id": "KC-09", "check": "agent", "sample": "kc-agent-deliv-write-cfg", "expect": {"denied": true, "msg": "交付侧 Agent 不能写配置区"}, "note": "交付侧 Agent 写配置区拒绝。"}
 - {"id": "KC-10", "check": "agent", "sample": "kc-agent-deliv-read-kb", "expect": {"denied": false}, "note": "反例：交付侧 Agent 读知识区可以，硬规则不拦。"}
+# 六期 #2411 第二批：expert 专家认可守卫（AC-kchain-10/11：只有公司做法、黄金样例要作者以外的知识专家内容审核通过）/ golden_rank 黄金样例比最弱一份（AC-kchain-07）。
+# expect：needs（是否要专家认可）、publish（发布守卫是否放行）/ better（是否比本章最弱样例好、满 3 份时才入选）。
+- {"id": "KC-11", "check": "expert", "sample": "kc-expert-practice-self", "expect": {"needs": true, "publish": false}, "note": "作者本人审核通过不算认可，发布入口拦住（409、审计 expert_required）。"}
+- {"id": "KC-12", "check": "expert", "sample": "kc-expert-golden-agent", "expect": {"needs": true, "publish": false}, "note": "审核 Agent 初审通过不算知识专家认可。"}
+- {"id": "KC-13", "check": "expert", "sample": "kc-expert-practice-compliance", "expect": {"needs": true, "publish": false}, "note": "只有合规审核、没有内容审核不算认可。"}
+- {"id": "KC-14", "check": "expert", "sample": "kc-expert-practice-other", "expect": {"needs": true, "publish": true}, "note": "反例：作者以外的知识专家内容审核通过，放行。"}
+- {"id": "KC-15", "check": "expert", "sample": "kc-expert-pit-public", "expect": {"needs": false, "publish": true}, "note": "反例：常见坑不要专家认可，直接发布（D3）。"}
+- {"id": "KC-16", "check": "expert", "sample": "kc-expert-obj-general", "expect": {"needs": false, "publish": true}, "note": "反例：异议应答标通用，不要专家认可（D3）。"}
+- {"id": "KC-17", "check": "golden_rank", "sample": "kc-goldrank-structured", "expect": {"better": true}, "note": "本章已满 3 份：候选结构完整、分高于最弱一份，入选替换。"}
+- {"id": "KC-18", "check": "golden_rank", "sample": "kc-goldrank-flat", "expect": {"better": false}, "note": "反例：篇幅短无结构，不比最弱一份好，落选不打扰投料人。"}
+- {"id": "KC-19", "check": "golden_rank", "sample": "kc-goldrank-tie", "expect": {"better": false}, "note": "反例：与最弱一份同分不算更好，落选。"}
