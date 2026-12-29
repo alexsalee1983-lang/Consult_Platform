@@ -1,0 +1,15 @@
+# 六期 #2398：中枢导入幂等与 basis 标记（AC-onto-01）、能力视角目录校验与未登记视角拒收（AC-onto-02）平台规则评测题，不调模型。
+# 样例在 knowledge/samples/_hub/。check：import 同编号同版本重复导入 / capability 能力视角目录 / view 框架视角。
+# expect：ok / msg（拒收提示片段）/ first、again（两次导入新增条数）/ basis（框架 → [视角, basis]）/ kept（再导入后控制项名称与检查点目标不变）/ views（视角目录各视角框架编号）。
+# 由 backend/tests/test_hub_import_eval.py 逐题跑。
+- {"id": "HB-01", "check": "import", "sample": "hb-import-twice", "expect": {"ok": true, "first": {"controls": 2, "checkpoints": 1, "mappings": 4, "frameworks": 4}, "again": {"controls": 0, "checkpoints": 0, "mappings": 0, "frameworks": 0}, "basis": {"VHBMLPS": ["依据", true], "VHBISO": ["依据", false], "VHBCSF": ["依据", false], "VHBCMM": ["能力", false]}}, "note": "中枢清单与映射导入后同编号同版本再导入一次：不新增；依据框架 basis=true，方法参考（ISO 27001、CSF 位置）与能力目录 basis=false。"}
+- {"id": "HB-02", "check": "import", "sample": "hb-import-changed", "expect": {"ok": true, "first": {"controls": 2, "checkpoints": 1, "mappings": 4, "frameworks": 4}, "again": {"controls": 0, "checkpoints": 0, "mappings": 0, "frameworks": 0}, "kept": {"VHB.ORG.01": ["值班职责（虚拟）", "已书面明确值班岗位职责（虚拟）"]}}, "note": "同编号同版本再导入时内容改了名称与检查点目标：不新增也不改已有控制项与检查点，内容修订须走新目录版本。"}
+- {"id": "HB-03", "check": "import", "sample": "hb-import-dup-code", "expect": {"ok": false, "msg": "控制项编号重复：VHB.MON.01"}, "note": "反例：清单内同一编号出现两次，整批拒收，一条不进中枢。"}
+- {"id": "HB-04", "check": "import", "sample": "hb-import-stray-mapping", "expect": {"ok": false, "msg": "映射的控制项不在清单里：VHB.XXX.99"}, "note": "反例：映射挂到清单里没有的控制项，整批拒收。"}
+- {"id": "HB-05", "check": "capability", "sample": "hb-cap-repo", "expect": {"ok": true}, "note": "仓库能力视角目录加载校验通过：能力项覆盖 SOC、IRE 全部控制项，名称公司自写中文，只引编号。"}
+- {"id": "HB-06", "check": "capability", "sample": "hb-cap-virtual", "expect": {"ok": true}, "note": "虚拟能力项名称自写中文、ref 只写编号或留空（公司自设项），校验通过。"}
+- {"id": "HB-07", "check": "capability", "sample": "hb-cap-text-field", "expect": {"ok": false, "msg": "未登记字段 ['text']"}, "note": "反例：能力项带 text 原文字段：许可不清只收编号，拒收。"}
+- {"id": "HB-08", "check": "capability", "sample": "hb-cap-english-name", "expect": {"ok": false, "msg": "CAP.VH.04：名称须为公司自写中文"}, "note": "反例：能力项名称照搬英文而非公司自写中文，拒收。"}
+- {"id": "HB-09", "check": "capability", "sample": "hb-cap-uncovered", "expect": {"ok": false, "msg": "未覆盖 SOC.PRC.06"}, "note": "反例：仓库能力目录去掉所有挂到 SOC.PRC.06 的挂载后，该控制项没有能力项覆盖，拒收。"}
+- {"id": "HB-10", "check": "view", "sample": "hb-view-threat", "expect": {"ok": false, "msg": "框架 VHBATT 视角须为 依据/能力"}, "note": "反例：导入 view_kind=威胁 的框架（七期冻结项，只作反例）：依据 / 能力以外的视角拒收，一条不进中枢。"}
+- {"id": "HB-11", "check": "view", "sample": "hb-view-two", "expect": {"ok": true, "views": {"依据": ["VHBCSF", "VHBISO", "VHBMLPS"], "能力": ["VHBCMM"]}}, "note": "只用 依据、能力 两个视角导入，视角目录只列这两个，能力视角下列出虚拟能力目录。"}
