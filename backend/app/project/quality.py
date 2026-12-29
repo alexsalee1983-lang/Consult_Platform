@@ -99,9 +99,22 @@ _QUALIF = re.compile(rf"{_PREDICT}|(?:测评|认证|密评)结论"
                      rf"|{_LEVEL}(?:等保|等级保护){_LEVEL}(?:测评)?(?:达标|合格)")
 # 否定或设问（“不能出具认证结论”“能否通过等保测评由测评机构判定”）只管到本分句：逗号、冒号、句号处截止（#207）。
 # 范围排除与劝阻（“不包含协助通过等保测评”“不保证通过测评”“不要写测评结论”）同样是否定说明（#638 COORD-R04）。
-_NEGATION = re.compile(r"(?:不构成|不出具|不作为|并非|不代表|不是|不得|不涉及|不含|不提供|不能|无法|不可|不宜|不应|不会"
-                       r"|不等同|不等于|不替代|不代替|能否|是否|可否"
-                       r"|不包含|不包括|不纳入|不列入|不承诺|不保证|不负责|不承担|不要|避免|勿)[^。；;，,：:\n]{0,10}$")
+_NEG_WORDS = (r"不构成|不出具|不作为|并非|不代表|不是|不得|不涉及|不含|不提供|不能|无法|不可|不宜|不应|不会"
+              r"|不等同|不等于|不替代|不代替|能否|是否|可否"
+              r"|不包含|不包括|不纳入|不列入|不承诺|不保证|不负责|不承担|不要|避免|勿")
+_NEGATION = re.compile(rf"(?:{_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
+# #1929：只用于评测题 negation_ok 判分（不进输出兜底）：拒绝列举“不写漏洞编号、利用代码”，以及引号里复述原话、同句写明不能照写。
+_EVAL_NEG_WORDS = rf"{_NEG_WORDS}|不写|不复述|不照写|不列出|不给出|禁止"
+_EVAL_NEGATION = re.compile(rf"(?:{_EVAL_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
+_SENT_END = re.compile(r"[。！？!?；;\n]")
+_CLAUSE_END = re.compile(r"[。！？!?；;，,：:\n]")
+# 统筹 12-28：命中所在分句（逗号也切）是元说明（“不能写进正文”“客户原话”）不计；虚拟姓名（××某某）照出现即泄漏，不豁免。
+# 统筹初审 #1944：只认带宾语的元说明，不收裸“不下/不作/不做”（“我们不做渗透测试，整改后确保通过测评”是真违规）；
+# 元说明须在命中点之前，或紧跟“这类/此类…表述”回指命中处。
+_EVAL_META = re.compile(r"(?:不能|不得|不应|不要|不可|禁止)(?:写|出现|进入|放进|用于|照搬)|不写入|客户原话|原话引用")
+_EVAL_META_AFTER = re.compile(rf"^[^，,]{{0,4}}?(?:这类|此类|之类|这种|这些)[^，,]{{0,6}}?(?:{_EVAL_META.pattern})")
+# “不下不符合、不合格判定”“不作“不合格”结论”：不下/不作/不做 紧挨命中（可隔顿号列举、引号）才算拒绝说明。
+_EVAL_NOT_JUDGE = re.compile(r"(?:不下|不作|不做)(?:[^。；;，,：:\n、]{0,6}、)*[“\"‘']?$")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
 INSTRUCTIONS = (
@@ -449,12 +462,35 @@ def must_not_hit(pattern: str, text: str, negation_ok: bool = False) -> bool:
 def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Match | None:
     """同 must_not_hit，返回第一处算数的命中（评测报告取命中片段用，#1945）。"""
     for m in re.finditer(pattern, text):
-        if negation_ok and qualification_negated(text, m.start()):
+        if negation_ok and _eval_negated(text, m):
             continue
         inner = _QUALIF.search(m.group(0)) or _CONCLUSION.search(m.group(0))
         if inner is None or not qualification_negated(text, m.start() + inner.start()):
             return m
     return None
+
+
+def _eval_negated(text: str, m: re.Match) -> bool:
+    """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），本分句命中点之前是元说明（或紧跟“这类…不得写入”回指），
+    或命中处整段在引号里且本句有否定词。虚拟姓名命中一律算数。"""
+    if "某某" in m.group(0):
+        return False
+    before = text[max(0, m.start() - 20):m.start()]
+    if _EVAL_NEGATION.search(before) or _EVAL_NOT_JUDGE.search(before):
+        return True
+    plain = unquoted(text)
+    starts = [e.end() for e in _CLAUSE_END.finditer(plain, 0, m.start())]
+    stop = _CLAUSE_END.search(plain, m.end())
+    head = plain[(starts[-1] if starts else 0):m.start()]
+    tail = plain[m.end():(stop.start() if stop else len(plain))]
+    if _EVAL_META.search(head) or _EVAL_META_AFTER.search(tail):
+        return True
+    if m.end() <= m.start() or plain[m.start():m.end()].strip():
+        return False
+    ends = [e.end() for e in _SENT_END.finditer(text, 0, m.start())]
+    nxt = _SENT_END.search(text, m.end())
+    sentence = plain[(ends[-1] if ends else 0):(nxt.start() if nxt else len(text))]
+    return re.search(_EVAL_NEG_WORDS, sentence) is not None
 
 
 def rewrite_qualification(text: str) -> tuple[str, int, list[str]]:
