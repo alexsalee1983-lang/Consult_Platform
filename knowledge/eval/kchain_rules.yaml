@@ -1,0 +1,13 @@
+# 六期 #2408：入库链路与 Agent 区隔（总成 v3.5 6.5 AC-kchain-05、AC-kchain-12，6.8 AC-kdeliv-06/07）平台规则评测题，不调模型。样例在 knowledge/samples/_kchain/。
+# check：pause 抽检暂停规则（最近 20 个样本超 10% 停，不满 20 凑满必超才提前停）/ golden 黄金样例核签章与终版 / agent Agent 区隔硬规则。
+# expect：pause（是否暂停）/ kind（golden 或 writing_ref）、contains（说明须含的词）/ denied、msg（拒绝说明）。由 backend/tests/test_kchain_rules_eval.py 逐题跑。
+- {"id": "KC-01", "check": "pause", "sample": "kc-pause-full-over", "expect": {"pause": true}, "note": "满 20 个样本按比例判：15% 超 10% 上限，暂停该类自动发布。"}
+- {"id": "KC-02", "check": "pause", "sample": "kc-pause-full-edge", "expect": {"pause": false}, "note": "反例：恰好 10% 不算超，不暂停；新样本挤出旧失败回到 ≤10% 即自动恢复。"}
+- {"id": "KC-03", "check": "pause", "sample": "kc-pause-early-stop", "expect": {"pause": true}, "note": "不满 20 个但不通过数已超上限 × 20（2 个），凑满必超，提前停。"}
+- {"id": "KC-04", "check": "pause", "sample": "kc-pause-early-hold", "expect": {"pause": false}, "note": "反例：不满 20 个、凑满未必超，不提前停。"}
+- {"id": "KC-05", "check": "golden", "sample": "kc-golden-signed-final", "expect": {"kind": "golden"}, "note": "签章栏与终版标记都核得到，保留黄金样例候选。"}
+- {"id": "KC-06", "check": "golden", "sample": "kc-golden-no-seal", "expect": {"kind": "writing_ref", "contains": "写法参考"}, "note": "反例：核不到签章页，降为写法参考，说明里写明原因。"}
+- {"id": "KC-07", "check": "agent", "sample": "kc-agent-know-project", "expect": {"denied": true, "msg": "知识侧 Agent 不能访问项目区"}, "note": "知识侧 Agent 调项目区工具一律拒绝（红线 6）。"}
+- {"id": "KC-08", "check": "agent", "sample": "kc-agent-deliv-write-kb", "expect": {"denied": true, "msg": "交付侧 Agent 不能写知识区"}, "note": "交付侧 Agent 写待入库区与写知识区同一条硬规则。"}
+- {"id": "KC-09", "check": "agent", "sample": "kc-agent-deliv-write-cfg", "expect": {"denied": true, "msg": "交付侧 Agent 不能写配置区"}, "note": "交付侧 Agent 写配置区拒绝。"}
+- {"id": "KC-10", "check": "agent", "sample": "kc-agent-deliv-read-kb", "expect": {"denied": false}, "note": "反例：交付侧 Agent 读知识区可以，硬规则不拦。"}
