@@ -47,7 +47,7 @@ test("自动排 → 改时间 → 保存带自动排基线 → 发确认 → 登
   expect(c.textContent).toContain("王五");          // 解析不了的行提示顾问
   await click(btn(c, "自动排"));
   expect(calls.find(([k]) => k === "interviewSchedule")[2]).toEqual({ people: PEOPLE, window: { start: "2027-03-01", end: "2027-03-05" }, blackout: [] });
-  expect(c.textContent).toContain("2027-03-01");
+  expect(c.querySelector('[aria-label="访谈日 2027-03-01"]').textContent).toContain("张三");
   expect(btn(c, "发客户接口人确认").disabled).toBe(true);   // 未保存不能发
   const start = c.querySelector('input[aria-label="李四 开始"]');
   await act(async () => {
@@ -106,4 +106,40 @@ test("覆盖检查：只列覆盖不足的场次给人看，覆盖够的自动�
   await click([...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("提纲")));
   expect(c.querySelector('[aria-label="提纲 值班分析员"]').textContent).toContain("覆盖 3/4");
   expect(c.querySelector('[aria-label="提纲 SOC 主管"]').textContent).toContain("覆盖 3/3");
+});
+
+// issue 2422（60-v10 p59-survey-prep 日程页签）：日程按“周历”呈现——一周一屏、切周、周一到周五列（空日也能拖入）、客户不可用日斜纹、超上限的日标冲突、图例
+test("周历：窗口跨两周分两屏，切周；空日可拖入；客户不可用日标出；当日超场次上限标冲突", async () => {
+  const S2 = [
+    { name: "张三", role: "SOC 主管", date: "2027-03-04", start: "09:00", end: "10:00" },
+    { name: "李四", role: "值班分析员", date: "2027-03-04", start: "10:15", end: "11:00" },
+    { name: "王五", role: "安全管理员", date: "2027-03-09", start: "14:00", end: "15:00" },
+  ];
+  stub.interviewInputs = async () => ({ meeting_id: 7, window: { start: "2027-03-04", end: "2027-03-10" }, blackout: [{ start: "2027-03-05", end: null }], people: PEOPLE, unparsed: [] });
+  stub.interviewSaved = async () => saved("draft", S2);
+  stub.clientSchedule = async () => ({ daily_max: 1, limit: 0 });
+  const c = await render(<InterviewPlan code="BANK-A" view="schedule" />);
+  const cal = () => c.querySelector('[aria-label="周历"]');
+  expect(cal()).not.toBe(null);
+  expect(cal().textContent).toContain("周历 · 3 月 1 日 – 5 日（第 1 周 / 共 2 周）");
+  const days = () => [...cal().querySelectorAll('[aria-label^="访谈日 "]')].map((d) => d.getAttribute("aria-label").slice(4));
+  expect(days()).toEqual(["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05"]);
+  const day = (d) => cal().querySelector(`[aria-label="访谈日 ${d}"]`);
+  expect(day("2027-03-04").textContent).toContain("张三");
+  expect(day("2027-03-04").textContent).toContain("09:00");
+  expect(day("2027-03-04").className).toContain("over");            // 2 场 > 每日上限 1 场
+  expect(day("2027-03-05").className).toContain("busy");            // 客户不可用
+  expect(day("2027-03-05").textContent).toContain("客户不可用");
+  expect(cal().textContent).not.toContain("王五");                   // 第 2 周的场次不在本屏
+  expect(c.querySelector('[aria-label="周历图例"]').textContent).toMatch(/访谈场次.*有冲突.*客户不可用/);
+  // 拖到空日（03-03 当天没有场次）也能放下，产生未保存改动
+  const card = [...day("2027-03-04").querySelectorAll("[draggable]")][0];
+  await act(async () => { card.dispatchEvent(new Event("dragstart", { bubbles: true })); });
+  await act(async () => { day("2027-03-03").dispatchEvent(new Event("drop", { bubbles: true, cancelable: true })); });
+  expect(day("2027-03-03").textContent).toContain("张三");
+  expect(c.textContent).toContain("有未保存的改动");
+  await click(btn(c, "第 2 周"));
+  expect(cal().textContent).toContain("（第 2 周 / 共 2 周）");
+  expect(cal().textContent).toContain("王五");
+  expect(btn(c, "第 2 周").getAttribute("aria-pressed")).toBe("true");
 });
