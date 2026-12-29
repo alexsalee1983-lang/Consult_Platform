@@ -6,6 +6,9 @@
 - 补签（读时算，不落库）：本项目最近一份范围与计划确认单签字凭证早于最近一次纳入 → 待补签。
   关口 ① 的“确认单签回”条件据此判为未满足（gates.checks），已放行的关口显示“条件被推翻”而不是“已放行”，放行快照保留；
   “我的任务”给项目经理出“补签”卡（my_tasks 来源 resign），节点“需更新”列出一条；补签回（新凭证晚于纳入）即恢复、卡消失。
+- #2385（2.12 ④ 补齐）：补签扩到授权与告知书（走新立项流程的项目，必签授权最新签回早于纳入 → 补签卡一并列出）；
+  调研准备受影响部门的问卷标“需更新”（读时算）：变更内容 / 来源里点名的部门，没点名的取全部有题部门；该部门纳入后
+  改过题或新发放过即清；已发放的改完只增量补发（版本 +1，survey_qedit.issue kind=delta）。
 - 审计只记登记编号、交付件代号与章数，不记变更内容（红线 4）。
 """
 from __future__ import annotations
@@ -77,3 +80,34 @@ def resign_due(db: Session, p: Project) -> ChangeOrder | None:
 
 def resign_text(o: ChangeOrder) -> str:
     return f"范围变更 {ref(o)} 纳入后待补签修订版"
+
+
+AUTH_DOC = "授权与告知书"
+
+
+def auth_resign(db: Session, p: Project) -> tuple[ChangeOrder | None, list[str]]:
+    """#2385：必签授权（附件三、附件一 / 二）最新签回早于最近一次纳入 → (那条变更, 待补签的授权名称)。旧流程项目不看。"""
+    from . import intake
+    if not p.intake:
+        return None, []
+    o = latest_accepted(db, p)
+    decided = aware(o.decided_at) if o is not None else None
+    if decided is None:
+        return None, []
+    state = intake.auth_state(db, p)
+    names = [intake.AUTH_KINDS[k] for k in intake.required_auths(p)
+             if (r := state.get(k)) is not None and r.status == "signed" and aware(r.recorded_at) < decided]
+    return (o, names) if names else (None, [])
+
+
+def survey_stale(db: Session, p: Project, depts: list[str], touched: dict[str, datetime]) -> dict[str, str]:
+    """#2385：调研准备受影响部门的问卷“需更新”原因（部门 → 说明）。depts = 有题的部门页签；
+    touched = 部门最近一次改题或发放的时间（纳入后有过即算已处理）。"""
+    o = latest_accepted(db, p)
+    decided = aware(o.decided_at) if o is not None else None
+    if o is None or decided is None:
+        return {}
+    text = f"{o.request} {o.origin}"
+    hit = [d for d in depts if d and d in text] or depts
+    return {d: f"范围变更 {ref(o)} 纳入后需更新" for d in hit
+            if (t := touched.get(d)) is None or aware(t) <= decided}

@@ -55,6 +55,17 @@ test("按部门分页签、一题一行；人改与本版改动标记；页签�
   expect(btn(c, "生成增量补发件").disabled).toBe(true);
 });
 
+test("issue 2385（总成 2.12 第 4 条）：范围变更纳入后受影响部门页签标“需更新”角标并给原因，没受影响的不标", async () => {
+  stub.surveyQ = async () => VIEW({ stale: "范围变更 BG-03 纳入后需更新：改完只增量补发 v2" });
+  const c = await render();
+  const tabs = [...c.querySelectorAll('[aria-label="部门"] button')];
+  expect(tabs[0].querySelector('[data-testid="qstale"]').textContent).toBe("需更新");
+  expect(tabs[1].querySelector('[data-testid="qstale"]')).toBeNull();
+  expect(c.querySelector('[data-testid="qstale-why"]').textContent).toContain("范围变更 BG-03 纳入后需更新：改完只增量补发 v2");
+  await click(tabs[1]);
+  expect(c.querySelector('[data-testid="qstale-why"]')).toBeNull();
+});
+
 test("AC-p59-survey-prep-11：点题行内改：题干、选项（/ 分隔按顺序锚定）、角色、跳题一起保存", async () => {
   stub.surveyQ = async () => VIEW();
   stub.surveyQEdit = vi.fn(async () => VIEW());

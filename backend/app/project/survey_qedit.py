@@ -17,13 +17,14 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import SessionLocal, utcnow
+from ..core.db import SessionLocal, aware, utcnow
 from ..core.errors import ServiceError
 from ..core.permissions import membership
 from ..models import Project, User
@@ -128,6 +129,7 @@ def view(db: Session, project: Project) -> dict[str, Any]:
     bank = _bank(db, [it.code for it in rows])
     vers = _versions(db, project)
     tabs = names + ([NO_DEPT] if any(it.dept not in names and it.status in LIVE for it in rows) or not names else [])
+    stale = _stale(db, project, tabs, names, rows)
     out = []
     for d in tabs:
         mine = [it for it in rows if (it.dept if it.dept in names else NO_DEPT) == d]
@@ -140,8 +142,28 @@ def view(db: Session, project: Project) -> dict[str, Any]:
                  else (f"v{issued} · 已发放" if issued else "v1 · 未发放"))
         out.append({"dept": d, "name": d or "未分部门", "code": dept_code(d), "issued": issued, "version": version,
                     "changed": changed, "label": label, "removed": [it.code for it in removed],
+                    "stale": (stale[d] + (f"：改完只增量补发 v{issued + 1}" if issued else "：改完再发放")) if d in stale else "",
                     "rows": [row_json(it, bank.get(it.code), issued) for it in live]})
     return {"depts": out, "human": sum(1 for it in rows if it.human and it.status == "active")}
+
+
+def _stale(db: Session, project: Project, tabs: list[str], names: list[str], rows: list[SurveyPrepItem]) -> dict[str, str]:
+    """#2385（总成 2.12 ④）：范围变更纳入后受影响部门的问卷“需更新”；纳入后改过题或发放过即清（scope_ripple）。"""
+    from . import scope_ripple
+    touched: dict[str, datetime] = {}
+
+    def seen(d: str, t: datetime | None) -> None:
+        if t is not None and (d not in touched or aware(t) > aware(touched[d])):
+            touched[d] = t
+    has = set()
+    for it in rows:
+        d = it.dept if it.dept in names else NO_DEPT
+        seen(d, it.updated_at)
+        if it.status in LIVE and it.channel != EVIDENCE:
+            has.add(d)
+    for x in db.scalars(select(SurveyQIssue).where(SurveyQIssue.project_id == project.id)):
+        seen(x.dept if x.dept in names else NO_DEPT, x.created_at)
+    return scope_ripple.survey_stale(db, project, [d for d in tabs if d in has], touched)
 
 
 # ---------- 改 ----------
