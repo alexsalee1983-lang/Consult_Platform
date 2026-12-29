@@ -8,6 +8,7 @@
 - SQLite：用 sqlite3 备份接口把整库拷进内存，复位时再拷回（页级拷贝，不触发只追加审计表的触发器）。
 - PostgreSQL：基线表数据存到单独模式 _test_base；复位时在一个事务里以 replica 角色（不触发审计只追加触发器和外键检查）
   TRUNCATE 全部表、按非生成列插回基线、序列恢复到基线值。需要超级用户（CI 与测试机的 consult 账号即是）。
+  复位前先终止本库其他客户端连接（#2394：前序文件残留连接持锁会让 TRUNCATE 锁超时），持测试库独占咨询锁的连接除外。
 - 设 TEST_DB_RESET=0 可关闭（排查用）。
 """
 
@@ -72,8 +73,22 @@ class _PgSnap:
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")).scalars()
             if t not in _SKIP_TABLES]
 
+    def _kick_others(self) -> int:
+        """#2394：前序文件残留的连接（后台任务线程、未关的 TestClient 会话、别的引擎、未提交事务）仍持表锁时，
+        TRUNCATE 会等到 lock_timeout 后整文件 ERROR。复位前先终止本测试库上其他客户端连接——只限当前库、
+        只限普通客户端后端，跳过持咨询锁的连接（conftest 的测试库独占锁）。返回终止的连接数。"""
+        with self.engine.connect() as c:
+            n = len(c.execute(text(
+                "SELECT pg_terminate_backend(a.pid) FROM pg_stat_activity a "
+                "WHERE a.datname = current_database() AND a.pid <> pg_backend_pid() "
+                "AND a.backend_type = 'client backend' "
+                "AND NOT EXISTS (SELECT 1 FROM pg_locks l WHERE l.pid = a.pid AND l.locktype = 'advisory')")).all())
+            c.commit()
+        return n
+
     def restore(self) -> None:
         self.engine.dispose()
+        self._kick_others()
         with self.engine.begin() as c:
             c.execute(text("SET LOCAL lock_timeout = '30s'"))
             c.execute(text("SET LOCAL session_replication_role = replica"))
