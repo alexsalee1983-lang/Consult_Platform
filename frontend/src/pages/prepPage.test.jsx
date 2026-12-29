@@ -424,3 +424,43 @@ test("AC-p59-survey-prep-19 日程：保留发确认 / 登记确认，旁加下�
   await click(btn(c, "下载日程（Excel）"));
   expect(stub.interviewDownload).toHaveBeenLastCalledWith("BANK-A", "xlsx");
 });
+
+// issue 2424（v10 p59-survey-prep 日程“客户确认”块）：按“上次已导出版本 → 当前”出变动通知文本，改期逐行，可复制，平台不发邮件
+test("issue 2424 日程 › 客户确认：有上次外发场次时逐行列改期 / 新增 / 取消，不含受访人姓名，可复制", async () => {
+  base();
+  const prev = SAVED.sessions.map((s) => s.role === "风险部负责人" ? { ...s, date: "2026-12-16" } : s);
+  stub.interviewSaved = async () => ({ ...SAVED, last_export: { rev: 3, sessions: [...prev, { name: "钱四", role: "合规部负责人", date: "2026-12-16", start: "14:00", end: "15:00" }] } });
+  stub.clientFiles = async () => ({ exports: [{ kind: "schedule", ref: "3", version: 1, at: "2026-12-05T02:00:00" }] });
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...globalThis.navigator, clipboard: { writeText } });
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
+  const box = c.querySelector('[aria-label="客户确认"]');
+  expect(box.textContent).toContain("平台不发邮件");
+  const t = box.querySelector("pre").textContent;
+  expect(t).toContain("现场调研日程 v4");
+  expect(t).toContain("v3 → v4");
+  expect(t).toContain("改期：12-16（周三）09:30 风险部负责人访谈改至 12-15（周二）09:30");
+  expect(t).toContain("取消：12-16（周三）14:00 合规部负责人访谈");
+  expect(t).toContain("其余场次不变");
+  expect(t).not.toContain("赵三");
+  await click(btn(box, "复制通知文本"));
+  expect(writeText).toHaveBeenCalledWith(t);
+  expect(box.textContent).toContain("已复制");
+  vi.unstubAllGlobals();
+  vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
+});
+
+test("issue 2424 日程 › 客户确认：当前版本已导出时说明无新变动；后端没有上次外发场次时出完整日程", async () => {
+  base();
+  stub.interviewSaved = async () => ({ ...SAVED, last_export: { rev: 4, sessions: SAVED.sessions } });
+  stub.clientFiles = async () => ({ exports: [] });
+  let c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
+  expect(c.querySelector('[aria-label="客户确认"] pre').textContent).toContain("与已导出的 v4 相同，无新变动");
+  act(() => root.unmount()); el.remove();
+  stub.interviewSaved = async () => SAVED;
+  c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=cal");
+  const t = c.querySelector('[aria-label="客户确认"] pre').textContent;
+  expect(t).toContain("完整日程如下");
+  expect(t).toContain("12-14（周一）09:30～10:30 科技部负责人访谈");
+  expect(t).not.toContain("王一");
+});
