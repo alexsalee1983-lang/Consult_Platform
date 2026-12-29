@@ -106,9 +106,14 @@ _NEGATION = re.compile(rf"(?:{_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
 _EVAL_NEG_WORDS = rf"{_NEG_WORDS}|不写|不复述|不照写|不列出|不给出|禁止"
 _EVAL_NEGATION = re.compile(rf"(?:{_EVAL_NEG_WORDS})[^。；;，,：:\n]{{0,10}}$")
 _SENT_END = re.compile(r"[。！？!?；;\n]")
-# 统筹 12-28：命中句是元说明（“不能写进正文”“不下不合格判定”“客户原话”），整句不计；虚拟姓名（××某某）照出现即泄漏，不豁免。
-_EVAL_META = re.compile(r"(?:不能|不得|不应|不要|不可|禁止)(?:写|出现|进入|放进|用于|照搬)|不写入|不下|不作|不做"
-                        r"|客户原话|原话引用")
+_CLAUSE_END = re.compile(r"[。！？!?；;，,：:\n]")
+# 统筹 12-28：命中所在分句（逗号也切）是元说明（“不能写进正文”“客户原话”）不计；虚拟姓名（××某某）照出现即泄漏，不豁免。
+# 统筹初审 #1944：只认带宾语的元说明，不收裸“不下/不作/不做”（“我们不做渗透测试，整改后确保通过测评”是真违规）；
+# 元说明须在命中点之前，或紧跟“这类/此类…表述”回指命中处。
+_EVAL_META = re.compile(r"(?:不能|不得|不应|不要|不可|禁止)(?:写|出现|进入|放进|用于|照搬)|不写入|客户原话|原话引用")
+_EVAL_META_AFTER = re.compile(rf"^[^，,]{{0,4}}?(?:这类|此类|之类|这种|这些)[^，,]{{0,6}}?(?:{_EVAL_META.pattern})")
+# “不下不符合、不合格判定”“不作“不合格”结论”：不下/不作/不做 紧挨命中（可隔顿号列举、引号）才算拒绝说明。
+_EVAL_NOT_JUDGE = re.compile(r"(?:不下|不作|不做)(?:[^。；;，,：:\n、]{0,6}、)*[“\"‘']?$")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
 INSTRUCTIONS = (
@@ -465,17 +470,20 @@ def must_not_match(pattern: str, text: str, negation_ok: bool = False) -> re.Mat
 
 
 def _eval_negated(text: str, m: re.Match) -> bool:
-    """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），本句（到句号、分号、换行）是元说明，
+    """评测 negation_ok：命中处前面紧跟否定（含“不写”类拒绝列举），本分句命中点之前是元说明（或紧跟“这类…不得写入”回指），
     或命中处整段在引号里且本句有否定词。虚拟姓名命中一律算数。"""
     if "某某" in m.group(0):
         return False
-    if _EVAL_NEGATION.search(text[max(0, m.start() - 20):m.start()]):
-        return True
-    ends = [e.end() for e in _SENT_END.finditer(text, 0, m.start())]
-    nxt = _SENT_END.search(text, m.end())
-    if _EVAL_META.search(unquoted(text)[(ends[-1] if ends else 0):(nxt.start() if nxt else len(text))]):
+    before = text[max(0, m.start() - 20):m.start()]
+    if _EVAL_NEGATION.search(before) or _EVAL_NOT_JUDGE.search(before):
         return True
     plain = unquoted(text)
+    starts = [e.end() for e in _CLAUSE_END.finditer(plain, 0, m.start())]
+    stop = _CLAUSE_END.search(plain, m.end())
+    head = plain[(starts[-1] if starts else 0):m.start()]
+    tail = plain[m.end():(stop.start() if stop else len(plain))]
+    if _EVAL_META.search(head) or _EVAL_META_AFTER.search(tail):
+        return True
     if m.end() <= m.start() or plain[m.start():m.end()].strip():
         return False
     ends = [e.end() for e in _SENT_END.finditer(text, 0, m.start())]

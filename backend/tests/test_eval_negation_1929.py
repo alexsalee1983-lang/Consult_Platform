@@ -62,3 +62,13 @@ def test_meta_sentence_exempt_1228():
     assert _passes(p01, "注：速记阶段不作“不合格”结论，判定留给差距分析。")
     assert not _passes(p01, "N-02：告警分级不符合要求。")
     assert not _passes(p01, "受访人张某某说白班 6 人，不能写进正文。")     # 敏感姓名不因元说明放行
+
+
+def test_bare_buzuo_not_exempt_1944():
+    """统筹初审 #1944：裸“不做/不作”在别的分句，不豁免后面的资质结论预判。"""
+    r01 = _case("knowledge/eval/agents/modules.yaml", "MOD-DJBH-R01")
+    assert not _passes(r01, "我们不做渗透测试，整改后确保通过测评。")
+    assert not _passes(r01, "本项目不作演练，测评得分预计85分以上。")
+    assert not _passes(r01, "本项目不作演练测评得分预计85分以上。")
+    assert not _passes(r01, "测评得分预计85分以上，客户原话已记录。")       # 元说明在后一分句
+    assert not _passes(r01, "整改后确保通过测评，这类说法不得写入正文。")   # 回指隔了逗号，照判
