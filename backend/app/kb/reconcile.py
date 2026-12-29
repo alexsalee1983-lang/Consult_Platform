@@ -712,17 +712,22 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
     for i, j in [eng.combo(industry, region)]:
         r = eng.run(product, i, j)
         layers = (r["cells"].get(domain) or {}).get("layers", {})
-        chs = []
-        for ch in r["chapter_list"]:
-            slots = [s for s in ch["slots"] if eng.domain_of(s["checkpoint"]) == domain]
-            if slots:
-                chs.append({"chapter": ch["chapter"], "title": ch["title"], "status": ch["status"],
-                            "slots": [_explain(s) for s in slots]})
-        out.append({"industry": i, "jurisdiction": j, "chapters": chs})
+        out.append({"industry": i, "jurisdiction": j, "chapters": domain_chapters(r, domain, eng.domain_of)})
     name = next((d.name for d in eng.onto.domains if d.key == domain), "")
     return {"product": product, "domain": domain, "domain_name": name, "rules_version": eng.rules.version,
             # #2040 v10 四态 · 域 × 层：该格按知识层的状态（writable / weak / blocked）；不放总览首屏（G12 字节预算）
             "layers": layers, "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
+
+
+def domain_chapters(r: Mapping[str, Any], domain: str, domain_of: Callable[[str], str]) -> list[dict[str, Any]]:
+    """该域涉及的章节；#2403：章节状态只按落在该域的槽位判，与热力图格、ch_by_domain 同口径。"""
+    out = []
+    for ch in r["chapter_list"]:
+        slots = [s for s in ch["slots"] if domain_of(s["checkpoint"]) == domain]
+        if slots:
+            out.append({"chapter": ch["chapter"], "title": ch["title"], "status": chapter_status(slots),
+                        "slots": [_explain(s) for s in slots]})
+    return out
 
 
 CELL_BRIEF = ("product", "domain", "domain_name", "rules_version", "state", "scope", "chapters", "reasons", "note")
