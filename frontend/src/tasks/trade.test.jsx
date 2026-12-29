@@ -36,7 +36,7 @@ const TRADE = { kind: "capacity_trade", ref_id: 42, title: "取舍：知识专�
 const MINE = (tasks) => ({ tasks, kinds: { capacity_trade: { name: "排不上，需取舍", count: tasks.length } }, quota: 10,
   pending: tasks.length, minutes: 5, auto_done: 0, member_projects: 1, week: null });
 
-test("负责人：取舍卡就地打开抽屉，选一项确定后重算收卡", async () => {
+test("AC-kact-09：负责人：取舍卡就地打开抽屉，选一项确定后重算收卡", async () => {
   let tasks = [TRADE];
   stub.myTasks = () => Promise.resolve(MINE(tasks));
   const sent = [];

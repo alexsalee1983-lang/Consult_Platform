@@ -999,7 +999,7 @@ test("写稿助手 A35②：选中一段给几种改法，一键选用替换原�
 });
 
 // ---- 六期 issue 1586（总成 6.8 A3）：“知识有更新 · 重写本章”带要求打开写稿助手 ----
-test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", async () => {
+test("AC-kact-02：写稿助手：外部请求带 prompt 时预填要求框并锁定全章", async () => {
   const { default: AssistPanel } = await import("../components/AssistPanel.jsx");
   const body = "第 4 章正文。";
   const c = await render(<AssistPanel code="BANK-A" dcode="D4" seq={4} getContext={() => body} getRange={() => null}
@@ -1008,7 +1008,7 @@ test("写稿助手：外部请求带 prompt 时预填要求框并锁定全章", 
 });
 
 // ---- 六期 issue 1586（总成 6.7 项目侧）：章头“依据已换版 · 看勘误”→ 勘误卡 → 保留并注明存新版本 ----
-test("AC-fresh-08：在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
+test("AC-kact-02 AC-fresh-08：在办章节依据换版：章头角标开勘误卡，保留并注明在受影响段末加注存新版本", async () => {
   const basis = { doc_id: "L3-X-001", ref: "L3-X-001", change: "basis", old: "L4-REG-009 已被替代", new: "某办法（2031 修订）" };
   stubDeliverable({ ...DELIV, status: "drafting", sections: [
     { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [basis], human_final: false }] },

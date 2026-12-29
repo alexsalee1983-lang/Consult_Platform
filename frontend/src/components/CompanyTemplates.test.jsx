@@ -120,7 +120,7 @@ test("版本与审批：候选按后端顺序（涉及项目多的在前）显�
   expect(c.textContent).not.toMatch(BANNED);
 });
 
-test("两级审批按钮按角色显隐：知识管理员只审候选、负责人只批已审、版式变更等专家认可", async () => {
+test("AC-kact-18：两级审批按钮按角色显隐：知识管理员只审候选、负责人只批已审、版式变更等专家认可", async () => {
   cand("maintain");
   let c = await render(<TemplateCandidates />);
   expect(btnIn(rowOf(c, 5), "审")).toBeTruthy();
