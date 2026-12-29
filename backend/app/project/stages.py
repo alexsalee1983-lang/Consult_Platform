@@ -36,6 +36,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..models import AuditLog, ChangeOrder, Confirmation, Deliverable, DeliverableSection, Project, User
@@ -336,7 +337,7 @@ def schedule(db: Session, p: Project, today: date | None = None) -> dict:
         start = date.fromisoformat(ds[0]) if ds else None
     except ValueError:
         start = None
-    week = max((today or date.today()) - start, timedelta(0)).days // 7 + 1 if start else p.week
+    week = max((today or clock.today()) - start, timedelta(0)).days // 7 + 1 if start else p.week
     reasons = []
     for stage, when, _ in rows:
         i, end = phase_index(stage), _end_week(when, start)

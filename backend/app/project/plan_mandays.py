@@ -16,7 +16,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core import allowed, audit
+from ..core import allowed, audit, clock
 from . import bulk
 from ..core.db import utcnow
 from ..models import (
@@ -219,7 +219,7 @@ def signoffs(db: Session, project: Project) -> dict[str, GateSignoff]:
 def due_for(d: Deliverable, row: GateSignoff | None) -> date | None:
     if row is not None and row.due:
         return row.due
-    return d.updated_at.date() + timedelta(days=DEFAULT_SIGN_DAYS) if d.updated_at else None
+    return clock.today(d.updated_at) + timedelta(days=DEFAULT_SIGN_DAYS) if d.updated_at else None   # 签署时点按北京时间折日（issue 2371）
 
 
 def _ack_deliverable(project: Project, dcode: str) -> Deliverable:

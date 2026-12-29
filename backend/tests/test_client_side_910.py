@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.models import AuditLog, InterviewSchedule, Project
 
@@ -32,7 +33,7 @@ def _cell(body: dict, dept: str, week: date) -> dict:
 
 def test_dept_week_hours_from_interviews_and_tasks_and_overload():
     code, member, pm = _clients()
-    mon = _mon(date.today())
+    mon = _mon(clock.today())
     nxt = mon + timedelta(days=7)
     _sched(code, [("科技部", nxt, "09:00", "11:00"), ("风险部", nxt, "09:00", "10:00")])
     assert member.post(f"/api/projects/{code}/client-schedule/tasks",
@@ -53,7 +54,7 @@ def test_dept_week_hours_from_interviews_and_tasks_and_overload():
 
 def test_suggestion_moves_movable_task_and_adopt():
     code, member, pm = _clients()
-    mon = _mon(date.today())
+    mon = _mon(clock.today())
     nxt = mon + timedelta(days=7)
     _sched(code, [("科技部", nxt, "09:00", "12:00")])                 # 访谈不可挪
     tid = pm.post(f"/api/projects/{code}/client-schedule/tasks",
@@ -77,7 +78,7 @@ def test_suggestion_moves_movable_task_and_adopt():
 
 def test_task_delete_and_limit_and_guard():
     code, member, pm = _clients()
-    nxt = _mon(date.today()) + timedelta(days=7)
+    nxt = _mon(clock.today()) + timedelta(days=7)
     tid = pm.post(f"/api/projects/{code}/client-schedule/tasks",
                   json={"dept": "合规部", "week": nxt.isoformat(), "hours": 3, "label": "制度清单核对",
                         "kind": "review"}).json()["id"]
@@ -97,7 +98,7 @@ def test_task_delete_and_limit_and_guard():
 
 def test_prereads_by_meeting_and_add_hours():
     code, member, pm = _clients()
-    nxt = _mon(date.today()) + timedelta(days=7)
+    nxt = _mon(clock.today()) + timedelta(days=7)
     meet = (nxt + timedelta(days=2)).isoformat()
     assert pm.post(f"/api/projects/{code}/client-meetings", json={"name": "专题会", "date": meet, "reason": "加一场专题会"}).status_code == 201
     _sched(code, [("科技部", nxt, "09:00", "10:00")])

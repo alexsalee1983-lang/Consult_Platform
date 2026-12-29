@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, ChangeOrder, ClientMeetingPlan, ClientSideTask, MaterialReceipt, PlanVersion, Project
@@ -42,7 +43,7 @@ def _seed(code: str) -> tuple[str, str, int]:
         its = materials.items(p)
         assert len(its) >= 2
         a, b = its[0].code, its[1].code
-        today = date.today()
+        today = clock.today()
         db.add(MaterialReceipt(project_id=p.id, item_code=a, status="missing", due_on=date(2027, 2, 10)))
         db.add(MaterialReceipt(project_id=p.id, item_code=b, status="missing", due_on=today - timedelta(days=5)))
         t = ClientSideTask(project_id=p.id, dept="信息科技部", week=date(2027, 2, 15), hours=2, label="资料补交",
@@ -98,7 +99,7 @@ def test_confirm_within_contract_cascades_and_idempotent(proj):
         pid = _pid(db, code)
         recs = {x.item_code: x for x in db.scalars(select(MaterialReceipt).where(MaterialReceipt.project_id == pid))}
         assert recs[a].due_on == date(2027, 2, 17)                     # 2-10 顺延 5 个工作日
-        assert recs[b].due_on == date.today() - timedelta(days=5)      # 已逾期保留
+        assert recs[b].due_on == clock.today() - timedelta(days=5)      # 已逾期保留
         assert db.get(ClientSideTask, tid).week == date(2027, 2, 15)   # 段被压缩后仍落在原周
         assert db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == pid)).first() is None
     s = member.get(f"/api/projects/{code}/plan/adjust").json()

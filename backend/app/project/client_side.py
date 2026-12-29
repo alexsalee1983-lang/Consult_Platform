@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..models import ClientPreread, ClientProfile, ClientSideTask, InterviewSchedule, Project, User
@@ -147,7 +148,7 @@ def _prereads(db: Session, p: Project, meetings: list[dict], grid: dict[str, dic
 
 
 def view(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
-    today = today or date.today()
+    today = today or clock.today()
     meetings = _meetings(db, p)
     items = _items(db, p, meetings)
     limit = _limit(db, p)
@@ -209,7 +210,7 @@ def adopt(db: Session, user: User, p: Project, tid: int, week: date, today: date
     action = "plan.client_adopt"
     _need_manager(db, p, user, action)
     t = _task(db, p, tid)
-    today = today or date.today()
+    today = today or clock.today()
     items = _items(db, p, _meetings(db, p))
     if not any(s["task_id"] == tid and s["to_week"] == monday(week).isoformat()
                for s in _suggest(items, _limit(db, p), today)):
@@ -280,7 +281,7 @@ def format_out(db: Session, p: Project) -> dict[str, Any]:
 def cover(p: Project, fmt: dict[str, Any], level: str, today: date | None = None) -> dict[str, Any]:
     """封面预览字段：客户代号、服务、版本页（版本、日期由导出时填，预览给示意）、密级、交付语言、联合署名。"""
     return {"client": p.code, "service": p.service, "language": fmt["language"], "co_sign": fmt["co_sign"],
-            "level": level, "date": (today or date.today()).isoformat(), "version": "v1.0（导出时自动填）",
+            "level": level, "date": (today or clock.today()).isoformat(), "version": "v1.0（导出时自动填）",
             "footer": "差距分析、符合性初判与整改建议，不构成测评或认证结论"}
 
 

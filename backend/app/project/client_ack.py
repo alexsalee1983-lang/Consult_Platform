@@ -20,6 +20,7 @@ from email import policy
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..models import ClientAck, Deliverable, Project, SignOff, SummaryCard, User
 from ..services import guard, storage
@@ -123,7 +124,7 @@ def add(db: Session, user: User, p: Project, d: Deliverable, *, role: str, confi
         raise ClientAckError(409, f"{d.code} 签署后再登记客户确认")
     if role not in ROLES:
         raise ClientAckError(422, "请选择确认人角色（不写姓名）")
-    if confirmed_on > date.today():
+    if confirmed_on > clock.today():
         raise ClientAckError(422, "确认日期不能晚于今天")
     scope = (scope or "").strip() or "全文"
     if len(scope) > 200:

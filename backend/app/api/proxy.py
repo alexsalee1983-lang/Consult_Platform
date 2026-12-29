@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import proxy
 from ..core.auth import current_user
 from ..core.db import get_db
@@ -48,7 +49,7 @@ class ProxyOut(BaseModel):
 
 
 def _out(db: Session, user: User) -> ProxyOut:
-    row, today = proxy.mine(db, user), date.today()
+    row, today = proxy.mine(db, user), clock.today()
     mine = None
     if row is not None:
         who = db.get(User, row.proxy_id)

@@ -376,7 +376,7 @@ def split_long(tasks: list[Task]) -> list[Task]:
 
 def rank(tasks: list[Task], w: Weights, today: date | None = None) -> list[Task]:
     """A84：先按急缓分层，层内按排序值 = 紧迫度 ÷ 预估工时（项目卡、知识卡同一口径），同值先来的在前。"""
-    today = today or date.today()
+    today = today or clock.today()
     for t in tasks:
         t.score = round(score(t, w), 4)
         t.priority = round(t.score / (t.minutes / 60), 2)
@@ -1075,7 +1075,7 @@ def _src_auth_signback(c: Ctx) -> list[Task]:
     tasks: list[Task] = []
     from .intake import signback_reminders                   # 六期 A104：授权书承诺签回到期提醒
 
-    today = date.today()
+    today = clock.today()
     for p, due in signback_reminders(db, managed, today):
         code = codes[p.id]
         tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
@@ -1107,7 +1107,7 @@ def _src_resign(c: Ctx) -> list[Task]:
 def _src_meeting_return(c: Ctx) -> list[Task]:
     db, codes, managed = c.db, c.codes, c.managed
     tasks: list[Task] = []
-    today = date.today()
+    today = clock.today()
     from . import meeting_returns, meetings                   # issue 1342：会后固定回流材料逾期
 
     late_by: dict[tuple[int, int], list[dict]] = {}          # 一会一张卡，列逾期的材料
@@ -1132,7 +1132,7 @@ def _src_material_chase(c: Ctx) -> list[Task]:
     已登记“已发”的不出卡，补齐后自动消失。"""
     from . import materials
 
-    today = date.today()
+    today = clock.today()
     tasks: list[Task] = []
     for p in c.db.scalars(select(Project).where(Project.id.in_(c.managed)).order_by(Project.id)):
         got = materials.reminders(c.db, p, today)
@@ -1159,7 +1159,7 @@ def _src_meeting_reflow(c: Ctx) -> list[Task]:
     from . import meeting_reflow as mr, meetings
 
     db, codes, managed, me = c.db, c.codes, c.managed, c.me
-    today = date.today()
+    today = clock.today()
     tasks: list[Task] = []
     for m, i in mr.open_actions(db, set(codes)):
         if i.owner != me:
@@ -2006,7 +2006,7 @@ def _summary(db: Session, user: User, have: dict, current: dict[str, int], stamp
     from .panorama import auto_done
 
     live_m = _memberships(db, user)
-    today = date.today()                               # 与接口里卡片的 overdue 同一口径
+    today = clock.today()                               # 与接口里卡片的 overdue 同一口径
     return {"pending": len(counts["all"]), "minutes": sum(t.minutes for t in ranked),
             "auto_done": auto_done(db, {m.project_id for m in live_m}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": len(counts["kind", k])} for k, n in KINDS.items()},

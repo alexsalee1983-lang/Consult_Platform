@@ -2,11 +2,12 @@
 关口 ③ 放行按验收单签字日期起算收尾倒计时）。只用虚拟客户。"""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Project, ProjectAuthorization, ProjectFactRevision
@@ -35,7 +36,7 @@ def _auth(code: str) -> None:
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         for k in intake.required_auths(p):
-            db.add(ProjectAuthorization(project_id=p.id, kind=k, status="signed", signed_on=date.today(),
+            db.add(ProjectAuthorization(project_id=p.id, kind=k, status="signed", signed_on=clock.today(),
                                         recorded_by="gates-test"))
         db.commit()
 
@@ -126,7 +127,7 @@ def test_contract_map_optional_gate_and_manual_revision(team):
 def test_gate3_acceptance_signback_starts_countdown(team):
     code, c, _ = team
     _auth(code)
-    signed = date.today() - timedelta(days=5)
+    signed = clock.today() - timedelta(days=5)
     assert _proof(c, code, _signed_page(), signed_on=signed.isoformat()).status_code == 201
     g3 = _gate(c.get(_url(code)).json(), "3")
     assert g3["status"] == "ready" and g3["checks"][0]["met"]

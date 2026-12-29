@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from sqlalchemy import delete, select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD
 from app.kb import expert_bench, gap_pool
@@ -108,7 +109,7 @@ def test_remind_after_3_workdays_and_escalate_after_7_days(gaps):
         db.commit()
     by = {t.ref_id: t for t in _mine(expert) if t.kind == "practice"}
     assert not by[fresh].late
-    assert by[mid].late and by[mid].layer_on(date.today()) == "today" and "3 个工作日" in by[mid].situation
+    assert by[mid].late and by[mid].layer_on(clock.today()) == "today" and "3 个工作日" in by[mid].situation
     assert by[old].late and "已升级" in by[old].situation
     esc = [t for t in _mine(lead) if t.kind == "kb_overdue"]
     assert len(esc) == 1 and esc[0].count >= 2           # 超 7 天的公司做法 1 条 + 来源确认 2 条

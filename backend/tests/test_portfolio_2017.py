@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import ClientMeetingPlan, Confirmation, Project
@@ -29,7 +30,7 @@ def _meeting(code: str, name: str, on: date | None, arrangement: str = "added") 
 
 
 def _monday() -> date:
-    t = date.today()
+    t = clock.today()
     return t - timedelta(days=t.weekday())
 
 

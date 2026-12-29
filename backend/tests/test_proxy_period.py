@@ -1,10 +1,11 @@
 """六期 #1767（总成附录 F.7）：代理期（请假代理）——账户区设起止日与代理人（须同项目成员）；
 期间本人卡同时进代理人“我的任务”并标“代 〈某人〉”；代理动作审计记“代理”；签署不可代理（403）。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Confirmation, Project, User
@@ -22,8 +23,8 @@ def _project() -> tuple[str, int]:
 
 
 def _period(days: int = 3, start: int = 0) -> dict:
-    return {"start": (date.today() + timedelta(days=start)).isoformat(),
-            "end": (date.today() + timedelta(days=start + days)).isoformat()}
+    return {"start": (clock.today() + timedelta(days=start)).isoformat(),
+            "end": (clock.today() + timedelta(days=start + days)).isoformat()}
 
 
 def _named(user: tuple, name: str) -> None:
@@ -53,8 +54,8 @@ def test_proxy_must_be_member_of_a_shared_project():
         r = c.put("/api/me/proxy", json={"proxy": stranger[0], **_period()})
         assert r.status_code == 422 and "同项目成员" in r.json()["detail"]
         assert c.put("/api/me/proxy", json={"proxy": boss[0], **_period()}).status_code == 422
-        bad = {"proxy": stranger[0], "start": date.today().isoformat(),
-               "end": (date.today() - timedelta(days=1)).isoformat()}
+        bad = {"proxy": stranger[0], "start": clock.today().isoformat(),
+               "end": (clock.today() - timedelta(days=1)).isoformat()}
         assert c.put("/api/me/proxy", json=bad).status_code == 422
         assert c.get("/api/me/proxy").json()["mine"] is None
 

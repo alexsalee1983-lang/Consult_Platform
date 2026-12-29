@@ -2,11 +2,12 @@
 轻量关口证据，不加签字流程；接到 A66 冻结点：下游签署前上游须有晚于最近签署的确认记录。虚拟客户，模型打桩。"""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal, utcnow
 from app.models import AuditLog, ClientAck, Deliverable, Project, ProjectConsent, SignOff, SummaryCard
 from app.project import client_ack
@@ -30,7 +31,7 @@ def store(monkeypatch):
 
 def _ack(c, code: str, dcode: str = "D4", *, data: bytes = MAIL, name: str = "确认.eml", source: str = "email",
          role: str = "security_head", on: str | None = None, scope: str = "全文", card: str = ""):
-    form = {"source": source, "role": role, "confirmed_on": on or date.today().isoformat(), "scope": scope, "card": card}
+    form = {"source": source, "role": role, "confirmed_on": on or clock.today().isoformat(), "scope": scope, "card": card}
     files = {"file": (name, data, "application/octet-stream")} if data else None
     return c.post(_url(code, dcode, "client-acks"), data=form, files=files)
 
@@ -77,7 +78,7 @@ def test_ack_rejects_bad_input_and_guard_hits(team, model, store):  # noqa: F811
     assert _sign(member, mgr, code, "D4").status_code == 200
     assert _ack(member, code, "D3").status_code == 422          # 只用于 D4、D5
     assert _ack(member, code, role="张三").status_code == 422    # 角色只取固定选项
-    assert _ack(member, code, on=(date.today() + timedelta(days=1)).isoformat()).status_code == 422
+    assert _ack(member, code, on=(clock.today() + timedelta(days=1)).isoformat()).status_code == 422
     assert _ack(member, code, source="phone").status_code == 422
     assert _ack(member, code, name="x.exe").status_code == 422
     assert _ack(member, code, data=b"").status_code == 422
@@ -97,11 +98,11 @@ def test_strict_tier_only_takes_summary_card(team, model, store):  # noqa: F811
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         p.tier = "strict"
-        consent = ProjectConsent(project_id=p.id, doc_ref="TY-2026-01", signed_on=date.today(), recorded_by="mgr")
+        consent = ProjectConsent(project_id=p.id, doc_ref="TY-2026-01", signed_on=clock.today(), recorded_by="mgr")
         db.add(consent)
         db.flush()
         db.add(SummaryCard(project_id=p.id, consent_id=consent.id, code="S-01", seq=1, item="安全运营",
-                           finding="已确认", client_reviewed_on=date.today(), sha256="a" * 64, uploaded_by="mgr"))
+                           finding="已确认", client_reviewed_on=clock.today(), sha256="a" * 64, uploaded_by="mgr"))
         db.commit()
     r = _ack(member, code)
     assert r.status_code == 422 and "严格保护" in r.json()["detail"]

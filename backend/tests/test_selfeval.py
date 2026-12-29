@@ -16,6 +16,7 @@ import xlsxwriter
 from Crypto.Cipher import AES  # nosec B413  用的是 pycryptodome（持续维护），不是已停维护的 pycrypto
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.main import app
@@ -61,7 +62,7 @@ def _setup(tier: str = "standard", due: date | None = None):
     user = create_user(("consultant",), {code: "manager"})
     c = logged_in_client(app, user)
     pack = survey_pack(code)
-    due = due or date.today() + timedelta(days=7)
+    due = due or clock.today() + timedelta(days=7)
     r = c.post(f"/api/projects/{code}/survey/selfeval",
                json={"pack": pack["code"], "respondent_role": ROLE, "due_date": due.isoformat()})
     return code, c, pack, r
@@ -133,11 +134,11 @@ def test_strict_tier_and_bad_input_rejected():
     code, c, pack, r = _setup()
     url = f"/api/projects/{code}/survey/selfeval"
     assert c.post(url, json={"pack": "P-99", "respondent_role": ROLE,
-                             "due_date": date.today().isoformat()}).status_code == 404
+                             "due_date": clock.today().isoformat()}).status_code == 404
     assert c.post(url, json={"pack": pack["code"], "respondent_role": ROLE,
-                             "due_date": (date.today() - timedelta(days=1)).isoformat()}).status_code == 422
+                             "due_date": (clock.today() - timedelta(days=1)).isoformat()}).status_code == 422
     assert c.post(url, json={"pack": pack["code"], "respondent_role": "张三 13812345678",
-                             "due_date": date.today().isoformat()}).status_code == 422
+                             "due_date": clock.today().isoformat()}).status_code == 422
 
 
 def test_import_goes_to_pool_as_self_assess_and_follows_rules():
@@ -178,7 +179,7 @@ def test_import_checks_hash_version_guard_and_unknown_question():
         assert not db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == pid)).all()
     # 同一角色重新生成 → 新版本，旧版本不能再导入
     r2 = c.post(f"/api/projects/{code}/survey/selfeval",
-                json={"pack": pack["code"], "respondent_role": ROLE, "due_date": date.today().isoformat()})
+                json={"pack": pack["code"], "respondent_role": ROLE, "due_date": clock.today().isoformat()})
     assert r2.json()["version"] == 2
     _import(c, code, s, _body(s, _full(s)), 409)
 
@@ -243,7 +244,7 @@ def test_excel_template_and_import_lists_extras():
 
 
 def test_reminders_and_escalation_go_to_my_tasks():
-    due = date.today() + timedelta(days=3)
+    due = clock.today() + timedelta(days=3)
     code, c, pack, r = _setup(due=due)
     assert r.status_code == 201
     member = create_user(("consultant",), {code: "member"})

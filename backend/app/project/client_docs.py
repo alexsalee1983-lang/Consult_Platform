@@ -22,6 +22,7 @@ from docx.text.paragraph import Paragraph
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.permissions import require_manager
 from ..models import ClientSignProof, Deliverable, Project, User
@@ -184,7 +185,7 @@ def add_proof(db: Session, user: User, p: Project, kind: str, signed_on: date, p
             disposal.require_confirmed(db, p)
         except disposal.DisposalError as e:
             raise ClientDocError(e.status, e.detail) from e
-    if signed_on > date.today():
+    if signed_on > clock.today():
         raise ClientDocError(422, "签字日期不能晚于今天")
     if not data:
         raise ClientDocError(422, "请选择签字页文件")
@@ -243,7 +244,7 @@ def pause(db: Session, user: User, p: Project, reason: str, today: date | None =
         raise ClientDocError(422, "请填写暂停原因")
     if guard.check(reason).blocked:
         raise ClientDocError(422, "原因里有机密级内容，请删改后再提交")
-    p.paused_on, p.pause_reason = today or date.today(), reason
+    p.paused_on, p.pause_reason = today or clock.today(), reason
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
                  reason_len=len(reason))
     db.commit()
@@ -255,7 +256,7 @@ def resume(db: Session, user: User, p: Project, today: date | None = None) -> Pr
     _require_manager(db, user, p, action)
     if p.paused_on is None:
         raise ClientDocError(409, "项目没有暂停")
-    days = ((today or date.today()) - p.paused_on).days
+    days = ((today or clock.today()) - p.paused_on).days
     p.paused_on, p.pause_reason = None, ""
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, paused_days=days)
     db.commit()

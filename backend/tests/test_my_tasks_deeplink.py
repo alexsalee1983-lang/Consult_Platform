@@ -1,8 +1,9 @@
 """六期 F2（走查 14 条）：任务卡深链直达要办的那一项；驾驶舱“本项目待办 · 逾期”；卡片 ≤15 分钟；
 全组与“我的”同一排序口径；不在本人清单里的卡告诉在谁那里。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import Confirmation, KbGap, Project, User
@@ -39,9 +40,9 @@ def test_confirmation_card_deep_links_to_the_card_and_flags_overdue():
 
 
 def test_overdue_by_due_date():
-    t = mt.Task(kind="selfeval", ref_id=1, title="x", link="/", due=date.today() - timedelta(days=1))
-    assert t.overdue_on(date.today()) is True
-    assert mt.Task(kind="selfeval", ref_id=2, title="y", link="/", due=date.today()).overdue_on(date.today()) is False
+    t = mt.Task(kind="selfeval", ref_id=1, title="x", link="/", due=clock.today() - timedelta(days=1))
+    assert t.overdue_on(clock.today()) is True
+    assert mt.Task(kind="selfeval", ref_id=2, title="y", link="/", due=clock.today()).overdue_on(clock.today()) is False
 
 
 def test_long_batch_card_splits_into_parts_of_at_most_15_minutes():
@@ -132,9 +133,9 @@ def test_deletion_card_links_to_the_request_and_early_start_card_for_lead():
     code, pid = _project()
     with SessionLocal() as db:
         p = db.get(Project, pid)
-        p.early_start_on = date.today() - timedelta(days=3)
+        p.early_start_on = clock.today() - timedelta(days=3)
         d = ProjectDeletion(project_id=pid, kind="early", status="pending", requested_by="someone_else",
-                            due_by=date.today() + timedelta(days=10))
+                            due_by=clock.today() + timedelta(days=10))
         db.add(d)
         db.commit()
         did = d.id

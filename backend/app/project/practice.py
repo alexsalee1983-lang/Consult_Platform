@@ -19,8 +19,9 @@ from __future__ import annotations
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
-from datetime import date, timedelta
+from datetime import timedelta
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..models import Confirmation, GateSignoff, Project, User
@@ -122,7 +123,7 @@ def _create(db: Session, user: User) -> Project:
 
 def _samples(db: Session, user: User, p: Project) -> None:
     """issue 1282：8 步各预置一份样例，见模块说明。"""
-    today = date.today()
+    today = clock.today()
     roles = [r["role"] for r in interview_plan._persona_rows(p)][:4] or ["安全运营负责人", "值班分析员"]
     people = [{"name": f"受访人{i + 1}（虚拟）", "role": r} for i, r in enumerate(roles)]
     plan = interview_plan.schedule_for(p, {"people": people, "window": {

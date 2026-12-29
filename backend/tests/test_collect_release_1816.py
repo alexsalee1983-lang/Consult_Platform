@@ -11,6 +11,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.audit_names import NAMES
 from app.core.db import SessionLocal
 from app.main import app
@@ -117,7 +118,7 @@ def test_nudge_overdue_row_records_date_and_audits(proj):
 
 def test_nudge_not_due_or_bad_channel_rejected(proj):
     code, pm, _ = proj
-    _due(pm, code, "M-02", date.today() + timedelta(days=10))
+    _due(pm, code, "M-02", clock.today() + timedelta(days=10))
     assert pm.post(f"/api/projects/{code}/materials/M-02/nudge", json={"channel": "email"}).status_code == 409
     assert pm.post(f"/api/projects/{code}/materials/M-01/nudge", json={"channel": "fax"}).status_code == 422
     assert pm.post(f"/api/projects/{code}/materials/M-XX/nudge", json={"channel": "email"}).status_code == 404

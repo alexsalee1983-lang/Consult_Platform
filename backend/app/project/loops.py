@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER
@@ -168,7 +169,7 @@ def errata_page(db: Session, project: Project, d: Deliverable) -> dict:
     items = [{"section": seq, "title": titles.get(seq, ""), "ref": ref, "change": change}
              for seq, refs in sorted(found.items()) for ref, change in refs]
     lines = [f"# {project.code} {d.code} {d.title} 勘误页", "",
-             f"原签署版本：v{d.revision}（保留不改）；生成日期：{date.today().isoformat()}", ""]
+             f"原签署版本：v{d.revision}（保留不改）；生成日期：{clock.today().isoformat()}", ""]
     lines += [f"- 第 {i['section']} 章 {i['title']}：引用的 {i['ref']} {i['change']}，该处依据以更新后的公司知识库为准，"
               "请顾问复核后向客户说明" for i in items] or ["- 目前没有需要勘误的引用"]
     return {"deliverable": d.code, "signed": d.status == "signed", "revision": d.revision, "items": items,

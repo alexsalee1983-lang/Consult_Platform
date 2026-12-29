@@ -1,10 +1,11 @@
 """issue 1837（接 #1835，总成附录 F.10 续第三批续单）：AC-kpano-09 条目详情字段、AC-fresh-05 到期异常复核作者不能自审、
 AC-health-11 缺口与补齐与格子抽屉跨页一致。只用虚拟数据。"""
 import secrets
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.kb import auto_renew, gap_board
 from app.kb import reconcile as rc
@@ -53,7 +54,7 @@ def test_ac_fresh_05_expiry_review_author_cannot_self_review() -> None:
     其他知识专家可以处理。"""
     author = create_user(("knowledge_expert",))
     doc, vid = _item(layer="L3", doc_type="MTD", source_type="expert", created_by=author[0],
-                     review_date=date.today() - timedelta(days=1), recheck_state="pending",
+                     review_date=clock.today() - timedelta(days=1), recheck_state="pending",
                      recheck_reason=f"{auto_renew.REASON}本周期有签字改动")
     with logged_in_client(app, author) as c:
         assert c.get(f"/api/kb/versions/{vid}").json()["expiry_diff"] is True

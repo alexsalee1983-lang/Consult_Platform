@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from docx import Document
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
@@ -31,7 +32,7 @@ def _deletion(code: str, **kw) -> int:
         p = db.scalar(select(Project).where(Project.code == code))
         d = ProjectDeletion(project_id=p.id, kind=kw.pop("kind", "early"), status=kw.pop("status", "pending"),
                             requested_by=kw.pop("requested_by", "pm-x"), request_ref=REF,
-                            due_by=kw.pop("due_by", date.today()), **kw)
+                            due_by=kw.pop("due_by", clock.today()), **kw)
         db.add(d)
         db.commit()
         return d.id
@@ -58,7 +59,7 @@ def test_overdue_rules_and_date_boundary():
 def test_auditor_reads_deletion_records_without_content():
     pm = create_user((CONSULTANT,))
     code = _project(pm[0])
-    late = date.today() - timedelta(days=3)
+    late = clock.today() - timedelta(days=3)
     open_id = _deletion(code, due_by=late)
     done_id = _deletion(code, status="done", due_by=late, requested_by="lead-x", confirmed_by="lead-x",
                         confirmed_at=_done_at(late), completed_at=_done_at(late), counts={"evidences": 2})
@@ -89,7 +90,7 @@ def test_auditor_reads_deletion_records_without_content():
 def test_lead_exports_deletion_records_docx():
     pm = create_user((CONSULTANT,))
     code = _project(pm[0])
-    day = date.today() - timedelta(days=5)
+    day = clock.today() - timedelta(days=5)
     did = _deletion(code, status="done", due_by=day, confirmed_by="lead-y", confirmed_at=_done_at(day),
                     completed_at=_done_at(day), counts={"evidences": 3, "section_versions": 4, "messages": 0})
     lead, auditor = create_user((PROJECT_LEAD,)), create_user(("security_auditor",))
@@ -125,7 +126,7 @@ def test_manager_exports_own_project_deletion_records():
     pm = create_user((CONSULTANT,))
     code = _project(pm[0])
     other = _project(create_user((CONSULTANT,))[0])
-    day = date.today() - timedelta(days=2)
+    day = clock.today() - timedelta(days=2)
     for c in (code, other):
         _deletion(c, status="done", due_by=day, confirmed_by="lead-z", confirmed_at=_done_at(day),
                   completed_at=_done_at(day), counts={"evidences": 1})

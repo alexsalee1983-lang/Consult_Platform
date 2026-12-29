@@ -29,6 +29,7 @@ from io import BytesIO
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import allowed, audit
 from ..core.db import utcnow
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
@@ -217,7 +218,7 @@ def signers() -> list[dict[str, str]]:
 
 def _signed_check(signed_on: date | None, signer: str) -> None:
     from . import client_ack
-    if signed_on is not None and signed_on > date.today():
+    if signed_on is not None and signed_on > clock.today():
         raise RequirementError(422, "签回日期不能晚于今天")
     if signer and signer not in client_ack.ROLES:
         raise RequirementError(422, "签署人只能选客户角色：" + "、".join(client_ack.ROLES.values()))
@@ -227,7 +228,7 @@ def _save_signed(db: Session, project: Project, o: ChangeOrder, signed_on: date 
     from . import depth
     cur = depth._snap(db, project).get(SIGNED_KEY)
     cur = dict(cur) if isinstance(cur, dict) else {}
-    cur[str(o.id)] = {"on": (signed_on or date.today()).isoformat(), "signer": signer}
+    cur[str(o.id)] = {"on": (signed_on or clock.today()).isoformat(), "signer": signer}
     depth._save(db, depth._row(db, project), SIGNED_KEY, cur)
 
 
@@ -339,7 +340,7 @@ def _num(x: float) -> float | int:
 def summary(db: Session, project: Project, today: date | None = None, contract: bool = True) -> dict:
     """登记册页头（A227 去人日）：计数、已生效与待定工期（天）、合同工期、基线版本、累计工期线（已生效，按生效时间）
     与一句结论、本周新增（周报取用）、合同工期（#2012 老人日口径已去掉）。"""
-    today = today or date.today()
+    today = today or clock.today()
     rows = orders(db, project)
     eff = sorted((r for r in rows if r.status == "effective"), key=lambda r: (r.decided_at or r.created_at, r.id))
     series, cum = [], 0

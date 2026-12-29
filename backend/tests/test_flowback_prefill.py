@@ -6,11 +6,11 @@
 """
 import json
 import secrets
-from datetime import date
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, KNOWLEDGE_EXPERT, PROJECT_LEAD
@@ -82,7 +82,7 @@ def test_deletion_detail_prefills_flowback_refs(monkeypatch):
     c, ld = logged_in_client(app, pm), logged_in_client(app, lead)
     try:
         r = c.post(f"/api/projects/{code}/deletions", json={"request_ref": "删函-FB-1",
-                                                           "received_on": date.today().isoformat()})
+                                                           "received_on": clock.today().isoformat()})
         assert r.status_code == 201, r.text
         d = r.json()
         assert d["flowback_suggested"] == sorted(passed)

@@ -40,6 +40,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..agents import call
 from ..core import allowed, audit
 from ..core.config import get_settings
@@ -212,7 +213,7 @@ def promise(db: Session, p: Project, today: date | None = None) -> dict | None:
         .order_by(ProjectAuthorization.id.desc()).limit(1))
     if r is None:
         return None
-    today = today or date.today()
+    today = today or clock.today()
     return {"due": r.signed_on.isoformat(), "overdue": r.signed_on < today and bool(data_missing(db, p)),
             "recorded_by": r.recorded_by, "recorded_at": r.recorded_at.isoformat() if r.recorded_at else None}
 
@@ -284,7 +285,7 @@ def early_start(db: Session, p: Project, today: date | None = None) -> dict | No
     if p.early_start_on is None:
         return None
     signed = contract_signed(db, p)
-    days = ((today or date.today()) - p.early_start_on).days + 1
+    days = ((today or clock.today()) - p.early_start_on).days + 1
     limit = get_settings().early_start_escalate_days
     return {"on": p.early_start_on.isoformat(), "days": days, "approved": bool(p.early_start_approved_by),
             "approved_by": p.early_start_approved_by, "contract_signed": signed,
@@ -755,7 +756,7 @@ def record_auth(db: Session, user: User, p: Project, kind: str, status: str, ver
     version = " ".join(version.split())[:32]
     if version and guard.check(version).blocked:
         raise IntakeError(422, "版本号命中机密级检测，请只写版本编号")
-    if signed_on > date.today():
+    if signed_on > clock.today():
         raise IntakeError(422, "签署日期不能晚于今天")
     _lock(db, p)
     r = ProjectAuthorization(project_id=p.id, kind=kind, status=status, version=version, signed_on=signed_on,
@@ -826,7 +827,7 @@ def verify_signature(db: Session, user: User, p: Project, filename: str, data: b
                      reason=type(e).__name__, chars=len(text), digest=evidence.text_digest(text))
         db.commit()
         raise IntakeError(503, "签字页核验暂时不可用，请稍后重试或手工登记授权台账") from None
-    reasons, signed_on = _sign_reasons(p, out, date.today())
+    reasons, signed_on = _sign_reasons(p, out, clock.today())
     if reasons:
         audit.record(db, actor=user.username, action=action, result="rejected", project_code=p.code,
                      reasons=len(reasons), chars=len(text), digest=evidence.text_digest(text))
@@ -867,7 +868,7 @@ def set_promise(db: Session, user: User, p: Project, due: date) -> ProjectAuthor
 
 def signback_reminders(db: Session, project_ids: set[int], today: date | None = None) -> list[tuple[Project, date]]:
     """未签回且承诺日期在一天内或已过的项目（我的任务提醒卡用）。"""
-    today = today or date.today()
+    today = today or clock.today()
     out: list[tuple[Project, date]] = []
     projects = {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(project_ids)))}   # #1115：一次取齐
     for pid in project_ids:

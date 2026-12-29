@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, object_session
 
+from ..core import clock
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
@@ -107,7 +108,7 @@ def _out(d: ProjectDeletion, cls=DeletionOut, user: User | None = None):
     acts = svc.actions(d, user) if user is not None else {}
     return cls(id=d.id, project_code=p.code, tier=p.tier, kind=d.kind, status=d.status, requested_by=d.requested_by,
                requested_at=d.requested_at, request_ref=d.request_ref, received_on=d.received_on, due_by=d.due_by,
-               overdue=d.status in svc.OPEN and date.today() > d.due_by, confirmed_by=d.confirmed_by,
+               overdue=d.status in svc.OPEN and clock.today() > d.due_by, confirmed_by=d.confirmed_by,
                confirmed_at=d.confirmed_at, flowback=d.flowback, flowback_refs=d.flowback_refs or [],
                flowback_allowed=p.flowback_allowed, cancelled_by=d.cancelled_by, cancel_reason=d.cancel_reason,
                completed_at=d.completed_at, counts=d.counts or {}, certificate_no=svc.certificate_no(d),

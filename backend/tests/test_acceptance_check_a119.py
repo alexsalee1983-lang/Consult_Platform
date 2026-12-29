@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import io
-from datetime import date
 
 import docx
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Project
@@ -82,7 +82,7 @@ def test_acceptance_docx_and_gate(pm):
                                               AuditLog.action == "acceptance.export")).all()
     assert len(a) == 1 and "甲方" not in a[0].detail
 
-    assert _proof(c, code, _signed_page(), signed_on=date.today().isoformat()).status_code == 201
+    assert _proof(c, code, _signed_page(), signed_on=clock.today().isoformat()).status_code == 201
     gate = c.get(f"/api/projects/{code}/acceptance-check").json()["gate"]
     assert gate["id"] == "3" and gate["ready"] is True
 

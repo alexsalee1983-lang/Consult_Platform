@@ -21,6 +21,7 @@ from docx.shared import Pt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.config import get_settings
 from ..core.permissions import CONSULTANT, PROJECT_MANAGER, membership, roles_of
@@ -49,7 +50,7 @@ class RecordsError(ServiceError):
 
 
 def is_overdue(d: ProjectDeletion, today: date | None = None) -> bool:
-    today = today or date.today()
+    today = today or clock.today()
     if d.status in deletion.OPEN:
         return today > d.due_by
     if d.status == deletion.DONE and d.completed_at is not None:

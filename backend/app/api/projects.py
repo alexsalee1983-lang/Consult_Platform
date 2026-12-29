@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..core import clock
 from ..core import allowed, audit
 from ..core.auth import current_user
 from ..core.db import get_db
@@ -104,7 +105,7 @@ def projects_health(db: Session = Depends(get_db), user: User = Depends(current_
                       .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
     stages.prefetch_plan_sections(db, rows)          # A251：主计划只读 D1 正文，只取 D1 章节
     configs.prefetch(db, [p.id for p in rows])
-    today = date.today()
+    today = clock.today()
     out: dict[str, dict] = {}
     with bulk.scope(db, [p.id for p in rows]):
         for p in rows:            # #2017：另给本周全部客户会（一项目一周两场都列），复用健康卡的主计划
@@ -545,7 +546,7 @@ def member_work(code: str, username: str, db: Session = Depends(get_db), user: U
 def team(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """issue 1531（A231）：团队成员时间线与每人作业汇总（含已离开的人，只标离开不删）；成员可看，非成员 404。"""
     p = project_for_member(db, code, user)
-    return {"today": date.today().isoformat(), "people": member_events.team(db, p)}
+    return {"today": clock.today().isoformat(), "people": member_events.team(db, p)}
 
 
 @router.put("/projects/{code}/members/{username}", response_model=list[MemberOut])

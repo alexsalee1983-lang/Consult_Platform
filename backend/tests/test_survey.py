@@ -4,12 +4,13 @@
 封闭题直转待确认事实、“不清楚”只计数；跨角色矛盾标出、确认一条取代同题其他条；
 开放题过 guard，严格档按摘要卡规则拒收原文、须有有效同意；审计不记原文；删项目清干净。"""
 import secrets
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Project
@@ -185,7 +186,7 @@ def test_strict_requires_consent_and_card_rules():
     body = {"pack_hash": pack["pack_hash"], "responses": [_answers("值班组长")]}
     r = c.post(url, json=body)
     assert r.status_code == 422 and "同意" in r.text
-    signed = (date.today() - timedelta(days=1)).isoformat()
+    signed = (clock.today() - timedelta(days=1)).isoformat()
     assert c.post(f"/api/projects/{code}/consents", json={"doc_ref": "计划-9", "signed_on": signed}).status_code == 201
     raw = {"pack_hash": pack["pack_hash"], "responses": [_answers("值班组长", text="由张经理负责审批交接")]}
     r = c.post(url, json=raw)

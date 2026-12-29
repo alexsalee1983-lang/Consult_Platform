@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
 from typing import Any
 
 from sqlalchemy import Text, cast, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.permissions import BUSINESS_ROLES, roles_of
 from ..models import Deliverable, Project, ProjectConfig, ProjectMember, User
@@ -258,7 +258,7 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
     if intake or early_start:                       # 四期 A32 新立项流程：授权台账生效，经验积累默认未同意
         p.intake, p.flowback_allowed = True, False
         if early_start:
-            p.early_start_on = date.today()
+            p.early_start_on = clock.today()
     p.deliverables = [Deliverable(code=d["code"], title=d["title"], status="not_started")
                       for d in snap["deliverables"]]
     db.add(p)

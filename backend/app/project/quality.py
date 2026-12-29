@@ -61,6 +61,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..agents import call, knowledge, runtime, tools
 from ..core import allowed, audit
 from ..kb import refs as kb_refs_svc
@@ -171,7 +172,7 @@ def kb_ref_states(db: Session, refs: set[str], today: date | None = None) -> dic
     即将实施（或施行日期晚于今天）→ upcoming；正常的不返回。"""
     if not refs:
         return {}
-    today = today or date.today()
+    today = today or clock.today()
     resolved = kb_refs_svc.resolve(db, refs)          # 现行编号或别名（B15）
     vids = {r.current_version_id for r in resolved.values() if r.current_version_id is not None}
     vers = {i: (st, eff) for i, st, eff in db.execute(

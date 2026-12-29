@@ -21,6 +21,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import Project, User
@@ -78,7 +79,7 @@ class Status:
 def status(p: Project, today: date | None = None) -> Status:
     if (p.accepted_on is None and p.terminated_on is None) or p.deletion_due_on is None:
         return Status(ACTIVE, None)
-    left = (p.deletion_due_on - (today or date.today())).days
+    left = (p.deletion_due_on - (today or clock.today())).days
     if left <= 0:
         return Status(DUE, left)
     return Status(DUE_SOON if left <= REMIND_DAYS else RETAINED, left)
@@ -100,7 +101,7 @@ def accept(db: Session, user: User, p: Project, accepted_on: date, months: int |
     why = intake.contract_block(db, p)               # 四期 A32：先行启动合同未签不能结项
     if why:
         raise RetentionError(409, why)
-    if accepted_on > (today or date.today()):
+    if accepted_on > (today or clock.today()):
         raise RetentionError(422, "验收日不能晚于今天")
     agreed = contract_months(db, p)
     if months is None:

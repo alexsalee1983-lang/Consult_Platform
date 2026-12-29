@@ -10,12 +10,12 @@
 """
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core.errors import ServiceError
 from ..models import Project
 from ..models.survey import SelfEvalPack, SurveyAnswer, SurveyQuestion
@@ -134,7 +134,7 @@ def brief(db: Session, project: Project, mid: int) -> dict[str, Any]:
 def ledger(db: Session, project: Project, mid: int) -> dict[str, Any]:
     view, dept, names = _session(db, project, mid)
     mats = [m for m in materials.ledger(db, project)["items"] if source_map.role_matches(m["provider"], dept, names)]
-    today = date.today()
+    today = clock.today()
     surveys = [{"code": p.code, "role": p.respondent_role, "status": p.status, "due": p.due_date.isoformat(),
                 "overdue": p.status != "imported" and p.due_date < today}
                for p in _packs(db, project, dept, names)]

@@ -1,11 +1,12 @@
 """六期 A166：资料删除两步确认流（收尾“处置”节点发起 → 咨询业务负责人终确认 → 删除确认书 DC-编号）。"""
 import json
 import secrets
-from datetime import date, datetime
+from datetime import datetime
 from types import SimpleNamespace
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD, SECURITY_AUDITOR
@@ -51,7 +52,7 @@ def test_closing_two_step_flow(monkeypatch):
         body = {"project_code": code, "declared": True}
         assert c.post(url, json=body).status_code == 409                                  # 前三步未完成
 
-        _set(code, accepted_on=date.today(), retro_state="skipped")
+        _set(code, accepted_on=clock.today(), retro_state="skipped")
         assert [s["done"] for s in c.get(url).json()["steps"]] == [True, True, False]
         archived["v"] = True
         assert c.get(url).json()["ready"] is True

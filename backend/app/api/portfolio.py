@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
@@ -103,7 +104,7 @@ def _week(db: Session, p: Project, pl: dict, today: date) -> list[WeekMeeting]:
 
 def _summary(db: Session, p: Project) -> dict:
     """单 1250：组合视图卡与知识可写情况行，只取 health5 的灯和计数（不含问题文字、章名）。"""
-    today = date.today()
+    today = clock.today()
     h, pl = health5.card_plan(db, p, today)
     g = h["next_gate"]
     kb = h["kb"]
@@ -213,7 +214,7 @@ def _meetings_and_cards(db: Session, by_project: dict[int, list[tuple[int, str]]
     cards: Counter[int] = Counter()
     if not by_project:
         return meetings, cards
-    today = date.today()
+    today = clock.today()
     projects = list(db.scalars(select(Project).where(Project.id.in_(by_project))))
     stages.prefetch_deliverables(db, projects)
     stages.prefetch_plan_sections(db, projects)

@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import audit
 from ..core.db import utcnow
 from ..models import ConfirmWhere, Meeting, MeetingReturn, Project, User
@@ -59,7 +60,7 @@ def _returned(db: Session, m: Meeting) -> dict[str, MeetingReturn]:
 
 def rows(db: Session, project: Project, m: Meeting, today: date | None = None,
          done: dict[str, MeetingReturn] | None = None) -> list[dict]:
-    today = today or date.today()
+    today = today or clock.today()
     days, items = config(project, m.kind)
     due = due_of(m, days)
     done = _returned(db, m) if done is None else done
@@ -107,14 +108,14 @@ def pending(db: Session, project: Project, today: date | None = None) -> list[di
     """已确认的会还没回流的固定材料（催收用）；带截止日。列表接口（bulk.scope 内）全部项目一次取齐。"""
     from . import bulk
 
-    today = today or date.today()
+    today = today or clock.today()
     got = bulk.rows(db, "meeting_returns_pending", project.id, lambda ids: bulk.group(_pending_bulk(
         db, [p for i in ids if (p := db.get(Project, i)) is not None], today), lambda x: x[0].id))   # #1719：项目已在会话里，不再查
     return [r for _, r in (got if got is not None else _pending_bulk(db, [project], today))]
 
 
 def overdue(db: Session, projects: list[Project], today: date | None = None) -> list[tuple[Project, dict]]:
-    return [(p, r) for p, r in _pending_bulk(db, projects, today or date.today()) if r["state"] == "late"]
+    return [(p, r) for p, r in _pending_bulk(db, projects, today or clock.today()) if r["state"] == "late"]
 
 
 # ---- 会上 / 会后打标 ----

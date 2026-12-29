@@ -2,11 +2,12 @@
 import io
 import json
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from docx import Document
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD, SECURITY_AUDITOR
@@ -23,7 +24,7 @@ def _deletion(manager: str, lead: str, confirmed: bool) -> tuple[str, int]:
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         d = ProjectDeletion(project_id=p.id, kind="closing", status="confirmed" if confirmed else "pending",
-                            requested_by=manager, due_by=date.today() + timedelta(days=10),
+                            requested_by=manager, due_by=clock.today() + timedelta(days=10),
                             confirmed_by=lead if confirmed else "",
                             confirmed_at=datetime(2027, 1, 8, 3, 0, tzinfo=timezone.utc) if confirmed else None,
                             flowback="none")

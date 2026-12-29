@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT
@@ -58,7 +59,7 @@ def test_manager_registers_acceptance_and_retention():
         r = c.get(f"/api/projects/{code}")
         assert r.json()["retention_state"] == "active" and r.json()["deletion_due_on"] is None
 
-        today = date.today()
+        today = clock.today()
         assert m.post(url, json={"accepted_on": today.isoformat()}).status_code == 403            # 只有项目经理
         tomorrow = (today + timedelta(days=1)).isoformat()
         assert c.post(url, json={"accepted_on": tomorrow}).status_code == 422                       # 不能晚于今天
@@ -98,7 +99,7 @@ def test_retention_report_cli(capsys):
     code = _project(mgr[0])
     c = logged_in_client(app, mgr)
     try:
-        c.post(f"/api/projects/{code}/acceptance", json={"accepted_on": date.today().isoformat(),
+        c.post(f"/api/projects/{code}/acceptance", json={"accepted_on": clock.today().isoformat(),
                                                           "retention_months": 0})
     finally:
         c.__exit__(None, None, None)
@@ -117,5 +118,5 @@ def test_d35_accept_without_months_uses_project_default_from_creation():
         db.scalar(select(Project).where(Project.code == code)).retention_months = 3
         db.commit()
     with logged_in_client(app, mgr) as c:
-        r = c.post(f"/api/projects/{code}/acceptance", json={"accepted_on": date.today().isoformat()})
+        r = c.post(f"/api/projects/{code}/acceptance", json={"accepted_on": clock.today().isoformat()})
     assert r.status_code == 200 and r.json()["retention_months"] == 3

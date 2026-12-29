@@ -7,10 +7,10 @@
 - 补充协议与最新已核对卡逐字段比对；保密条款核对完成后转定制项；multifile 只读已核对卡的 value。
 虚拟客户数据。
 """
-from datetime import date
 
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal
 from app.models import Confirmation, ContractCard, Customization, Project, User
 from app.project import contract_checks as cc
@@ -160,7 +160,7 @@ def test_retention_defaults_to_card_and_needs_reason_when_different(lead):
         p.retro_state = "skipped"
         db.commit()
     url = f"/api/projects/{code}/acceptance"
-    today = date.today().isoformat()
+    today = clock.today().isoformat()
     r = lead.post(url, json={"accepted_on": today, "retention_months": 6})
     assert r.status_code == 422 and "12" in r.json()["detail"]
     r = lead.post(url, json={"accepted_on": today})

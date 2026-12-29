@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import io
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from docx import Document
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import AuditLog, ClientSignProof, Confirmation, DeliverableSection, Project
@@ -94,7 +95,7 @@ def test_import_comments_refuses_guard_hits_empty_and_strict(pm):
 def _proof(c, code: str, data: bytes, kind: str = "acceptance", signed_on: str | None = None, pages: int = 1,
            name: str = "签字页.docx"):
     return c.post(f"/api/projects/{code}/sign-proofs", data={"kind": kind, "signed_on": signed_on or
-                                                             date.today().isoformat(), "pages": str(pages)},
+                                                             clock.today().isoformat(), "pages": str(pages)},
                   files={"file": (name, data, "application/octet-stream")})
 
 
@@ -126,7 +127,7 @@ def test_sign_proof_rejects_bad_input(pm):
     code, c = pm
     assert _proof(c, code, _docx("验收单 口令 Abc@12345")).status_code == 422       # 过 guard
     assert _proof(c, code, _docx("a"), kind="other").status_code == 422
-    future = (date.today() + timedelta(days=1)).isoformat()
+    future = (clock.today() + timedelta(days=1)).isoformat()
     assert _proof(c, code, _docx("b"), signed_on=future).status_code == 422
     assert _proof(c, code, b"\x89PNG....", name="签字页.png", pages=0).status_code == 422   # 图片要填页数
     assert _proof(c, code, b"\x89PNG....", name="签字页.png", pages=1).status_code == 201
@@ -147,7 +148,7 @@ def test_pause_freezes_reminders_and_resume(pm):
         cid = card.id
     assert c.post(f"/api/projects/{code}/pause", json={"reason": ""}).status_code == 422
     r = c.post(f"/api/projects/{code}/pause", json={"reason": "客户内部调整，暂缓两周"})
-    assert r.status_code == 200 and r.json()["paused_on"] == date.today().isoformat()
+    assert r.status_code == 200 and r.json()["paused_on"] == clock.today().isoformat()
     assert c.post(f"/api/projects/{code}/pause", json={"reason": "再停"}).status_code == 409
     with SessionLocal() as db:
         loops.scan_reminders(db)

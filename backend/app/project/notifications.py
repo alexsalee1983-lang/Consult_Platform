@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core import sessions
 from ..core.permissions import BUSINESS_ROLES, SYS_ADMIN, roles_of
 from sqlalchemy import select
@@ -104,7 +105,7 @@ def kb_updated(db: Session, user: User, today: date | None = None) -> list[mt.Ta
         owner = meeting_reflow.file_owner(db, d)
         if owner == user.username or (not owner and d.project_id in managed):
             mine.setdefault(d.project_id, []).append(d)
-    day = f"{today or date.today():%Y%m%d}"
+    day = f"{today or clock.today():%Y%m%d}"
     out: list[mt.Task] = []
     for pid, ds in sorted(mine.items()):
         p = ds[0].project

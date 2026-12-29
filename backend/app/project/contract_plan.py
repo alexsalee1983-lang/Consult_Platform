@@ -23,6 +23,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..models import ContractCard, Project
 from . import configs
 
@@ -201,7 +202,7 @@ def master_plan(db: Session, p: Project, card: ContractCard | None) -> dict[str,
     except ValueError:
         start = None
     start_source = "合同周期起始日" if start else "立项日（启动会确认开工日后重排）"
-    start = start or (p.created_at.date() if p.created_at else date.today())
+    start = start or (p.created_at.date() if p.created_at else clock.today())
     dl = _product_deliverables(db, p)
     prod = SimpleNamespace(deliverables=[SimpleNamespace(stage=str(d.get("stage") or "")) for d in dl])
     when = stage_weeks(prod, weeks)

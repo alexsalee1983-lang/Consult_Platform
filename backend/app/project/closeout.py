@@ -40,6 +40,7 @@ import json
 import re
 from datetime import date
 
+from ..core import clock
 from ..core.db import utcnow
 
 from sqlalchemy import select
@@ -168,7 +169,7 @@ def terminate(db: Session, user: User, p: Project, reason: str, today: date | No
         raise CloseoutError(422, "只能选终止或提前结项")
     if not reason.strip():
         raise CloseoutError(422, f"请填写{TERMINATE_KINDS[kind]}原因")
-    today = today or date.today()
+    today = today or clock.today()
     p.terminated_on, p.terminate_reason, p.terminate_kind = today, reason, kind
     p.paused_on, p.pause_reason = None, ""
     p.deletion_due_on = retention.add_months(today, p.retention_months)
@@ -191,7 +192,7 @@ def _cycle(p: Project) -> dict:
     elif p.terminated_on:
         end, src = p.terminated_on, "terminated"
     else:
-        end, src = date.today(), "today"
+        end, src = clock.today(), "today"
     planned, actual = (need_by(p) - start).days, (end - start).days
     return {"start": start.isoformat(), "end": end.isoformat(), "end_source": src, "planned_days": planned,
             "actual_days": actual, "delta_days": actual - planned,
