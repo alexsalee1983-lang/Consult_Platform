@@ -1,0 +1,20 @@
+# 六期 #2381：保鲜与变化监测（总成 v3.5 6.7）触发、状态、谁处理、项目侧、指标的平台规则评测题，不调模型。样例在 knowledge/samples/_freshness/。
+# expect：marked / stale / reason（降级与复查）、outcome / by / route / label（到期去向）、status / change（关系与在途条）、before / after / note（勘误卡两种选择）、errata_card / section_unchanged（已签不动）、incidents / category（质量事件）、renewed / flagged / label（指标）。
+- {"id": "FRS-01", "check": "basis_change", "sample": "frs-basis-revised", "expect": {"marked": true, "stale": true, "reason": "依据已变："}, "note": "依据“修订”（已被替代、有新版）：引用它的已发布条目降为过时，进复查。"}
+- {"id": "FRS-02", "check": "basis_change", "sample": "frs-basis-repealed", "expect": {"marked": true, "stale": true, "reason": "依据已变："}, "note": "依据“废止”且无替代：受影响条目同样降为过时。"}
+- {"id": "FRS-03", "check": "basis_change", "sample": "frs-basis-current", "expect": {"marked": false, "stale": false}, "note": "反例：依据仍现行，不降级、不进复查。"}
+- {"id": "FRS-04", "check": "expiry", "sample": "frs-expiry-clean", "expect": {"outcome": "renewed", "by": "rule", "route": "none"}, "note": "到期无异常：程序规则自动续期，不进任何人工卡。"}
+- {"id": "FRS-05", "check": "expiry", "sample": "frs-expiry-method", "expect": {"outcome": "flagged", "route": "expert_card"}, "note": "到期有异常、方法层：进知识专家“到期异常复核”卡。"}
+- {"id": "FRS-06", "check": "expiry", "sample": "frs-expiry-practice", "expect": {"outcome": "flagged", "route": "expert_card"}, "note": "到期有异常、实践层（常见坑）：同样进知识专家复核卡。"}
+- {"id": "FRS-07", "check": "expiry", "sample": "frs-expiry-basis", "expect": {"outcome": "flagged", "route": "admin_exceptions", "label": "到期异常"}, "note": "到期有异常、依据层：进知识管理员例外清单，不给知识专家出卡。"}
+- {"id": "FRS-08", "check": "expiry", "sample": "frs-expiry-not-due", "expect": {"outcome": "skipped", "route": "none"}, "note": "反例：未到复审日不处理。"}
+- {"id": "FRS-09", "check": "framework", "sample": "frs-map-supersede", "expect": {"marked": true, "change": "basis"}, "note": "视角映射换版：受影响条目标“依据已变”，在途章节出“依据已换版”。"}
+- {"id": "FRS-10", "check": "framework", "sample": "frs-map-again", "expect": {"marked": false}, "note": "反例：已在复查队列的条目再次换版不重复标。"}
+- {"id": "FRS-11", "check": "relation", "sample": "frs-rel-supersede", "expect": {"status": 200, "change": "basis", "stale": true}, "note": "条目关系变更“取代”：被取代条目降为过时，在途章节出“依据已换版”并带旧 → 新条款。"}
+- {"id": "FRS-12", "check": "relation", "sample": "frs-rel-bad", "expect": {"status": 422, "change": null}, "note": "反例：不支持的关系类型 422，不触发勘误。"}
+- {"id": "FRS-13", "check": "section_choice", "sample": "frs-sec-rewrite", "expect": {"before": "basis", "after": 0}, "note": "勘误卡“按新版重写本段”：本章存新版本后“依据已换版”条消失。"}
+- {"id": "FRS-14", "check": "section_choice", "sample": "frs-sec-keep", "expect": {"before": "basis", "after": 0, "note": "依据已换版，保留并注明"}, "note": "勘误卡“保留并注明”：段末加注存新版本，条消失。"}
+- {"id": "FRS-15", "check": "signed", "sample": "frs-signed-errata", "expect": {"errata_card": 1, "section_unchanged": true, "title": "依据已换版"}, "note": "反例：已签交付件不被自动改写，按 2.12 第 4 条出勘误卡。"}
+- {"id": "FRS-16", "check": "quality", "sample": "frs-qe-signed", "expect": {"incidents": 1, "category": "repealed_basis"}, "note": "已签件引用已废止条目：登记质量事件“引用已废止依据”，去向勘误卡。"}
+- {"id": "FRS-17", "check": "quality", "sample": "frs-qe-open", "expect": {"incidents": 0}, "note": "反例：未签件只走复核提醒，不登记质量事件。"}
+- {"id": "FRS-18", "check": "metric", "sample": "frs-metric", "expect": {"renewed": 2, "flagged": 1, "label": "到期：自动续期 2 · 待复核 1"}, "note": "指标口径：知识运营 › 运营指标“到期：自动续期 N · 待复核 N”。"}
