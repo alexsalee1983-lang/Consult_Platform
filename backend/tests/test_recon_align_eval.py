@@ -94,13 +94,7 @@ def _heat(r: dict[str, Any], dom: str) -> dict[str, Any]:
 
 def _drawer(r: dict[str, Any], dom: str) -> dict[str, Any]:
     """同 cell() 组 contexts 再交 _page_cell()。"""
-    chs = []
-    for ch in r["chapter_list"]:
-        slots = [s for s in ch["slots"] if _dom(s["checkpoint"]) == dom]
-        if slots:
-            chs.append({"chapter": ch["chapter"], "title": ch["title"], "status": ch["status"],
-                        "slots": [rc._explain(s) for s in slots]})
-    return rc._page_cell([{"industry": "银行", "jurisdiction": "CN", "chapters": chs}])
+    return rc._page_cell([{"industry": "银行", "jurisdiction": "CN", "chapters": rc.domain_chapters(r, dom, _dom)}])
 
 
 def _ring(case: dict, spec: dict, exp: dict) -> None:
