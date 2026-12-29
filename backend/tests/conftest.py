@@ -141,6 +141,8 @@ def _app_started():
 
     product_config.STAMP_TTL = 0   # 测试里会改配置文件后立即读，关掉指纹限频；限频本身由 test_perf_dedupe 单测
     health_api.HEALTH_TTL = 0      # 同上：各测试改探测状态后立即查 /api/health
+    from app.services import indicators_snapshot
+    indicators_snapshot.SNAPSHOT_TTL = 0   # #2396：各测试改数据或打桩后立即查看板；快照本身由 test_indicators_snapshot 单测
     with TestClient(app):
         pass
     if os.environ.get("TEST_DB_RESET", "1") != "0":
@@ -166,6 +168,8 @@ def _db_per_file(_app_started):
 
     agent_md._seen.clear()
     notifications._mem.clear()
+    from app.services import indicators_snapshot
+    indicators_snapshot.clear()
     runtime_config.reset_process_state()
 
 
