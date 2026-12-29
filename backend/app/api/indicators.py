@@ -18,8 +18,8 @@ from ..core.permissions import PROJECT_LEAD, require_business, roles_of
 from ..models import User
 from ..kb import sign_calibration
 from ..project import card_model, practice
-from ..services import (automation_ledger, indicators, indicators_v4, peer_benchmark, quality_incidents, quarter_review,
-                       success_metrics)
+from ..services import (automation_ledger, indicators, indicators_snapshot, indicators_v4, peer_benchmark, quality_incidents,
+                       quarter_review, success_metrics)
 
 router = APIRouter(prefix="/api", tags=["indicators"], dependencies=[Depends(require_business)])
 
@@ -29,6 +29,13 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
                    user: User = Depends(current_user)) -> dict:
     if PROJECT_LEAD not in roles_of(db, user.id):
         raise HTTPException(403, "指标看板只给业务负责人")
+    # #2396：库里的数读快照（indicators_snapshot），依赖表有写入、跨天、改设置或超过兜底时长才按原口径重算；
+    # 速度块的交互计数在进程内，照旧每次现取
+    out = indicators_snapshot.get(db, days, lambda: _board(db, days))
+    return {**out, "speed": {**speed_summary(), **out["speed"]}}
+
+
+def _board(db: Session, days: int) -> dict:
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
     speed, success = success_metrics.blocks(db, start, end)
@@ -48,7 +55,7 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
             "ledger": {k: v for k, v in automation_ledger.ledger(db, start, end).items() if k != "entries"},
             # 六期 A251：“速度”块，交互慢于 100ms 的次数（自进程启动起，按页面路由模板，不随时间窗）
             # 六期 F.11（#1844）：速度块加每页主动作用时、Agent 建议采纳率、返工；另出 v3.5 成功指标块（只按产品聚合）
-            "speed": {**speed_summary(), **speed}, "success": success,
+            "speed": speed, "success": success,
             # 六期 F8（#1537）：同业对标只读知识库已发布的行业参考条目；没有就是空表，不出假数
             "peer_benchmark": peer_benchmark.rows(db, {m["key"] for m in base["metrics"]})}
 

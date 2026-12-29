@@ -64,7 +64,8 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     ("/api/kb/panorama", "lead", 200, 10, 10),
     ("/api/kb/health/overview", "lead", 300, 15, 15),
     ("/api/kb/gaps/board", "lead", 300, 15, 15),           # #1821：CI 实测 20ms，500 → 300ms
-    ("/api/indicators?days=30", "lead", 500, 12, 60),      # 目标 ≤40 条；#1652 产品代号一次取齐后 52 条（原 102 条）；#1844 加 v3.5 成功指标与速度块后实测 10.5KB，10 → 12KB
+    # #1844 加 v3.5 成功指标与速度块后实测 10.5KB，10 → 12KB；#2396 读快照后命中时本机实测 8ms / 5 条（原现算 52 条），500ms / 60 条 → 200ms / 10 条
+    ("/api/indicators?days=30", "lead", 200, 12, 10),
 ]
 
 
@@ -72,10 +73,13 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
 def _prod_ttl():
     """#1652：按生产口径测。conftest 为单测关掉了配置目录指纹限频（STAMP_TTL=0，每次 glob+stat），这里恢复生产值。"""
     from app.products import config as product_config
+    from app.services import indicators_snapshot   # #2396：指标看板读快照，按生产兜底时长测
 
     old, product_config.STAMP_TTL = product_config.STAMP_TTL, 3.0
+    old_snap, indicators_snapshot.SNAPSHOT_TTL = indicators_snapshot.SNAPSHOT_TTL, 600.0
     yield
     product_config.STAMP_TTL = old
+    indicators_snapshot.SNAPSHOT_TTL = old_snap
 
 
 @pytest.fixture(scope="module")
