@@ -1,0 +1,14 @@
+# 六期 #2402：对账一致性（总成 v3.5 6.9 AC-kpano-12、AC-health-11、AC-kfeed-09）平台规则评测题，不调模型。样例在 knowledge/samples/_recon/。
+# check：ring 领域页状态环 = 健康总览本域章节计数（同一份对账）/ cell 热力图格 = 格子抽屉 = 缺口与补齐（四态四类）/ wanted 投料箱“现在最缺”最多 3 条按统一紧迫度。
+# expect：counts、rate、controls、reasons、whole（整章状态）/ heat、drawer、slots（槽位页面原因）、gaps（槽位 → [状态, 原因, 待认可]）/ keys（返回顺序）；known_gap 为已登记缺陷，测试按 xfail(strict) 跑。
+# 由 backend/tests/test_recon_align_eval.py 逐题跑。
+- {"id": "RC-01", "check": "ring", "sample": "rc-ring-three", "expect": {"counts": {"writable": 1, "weak": 1, "blocked": 1}, "rate": 33, "controls": {"V.MON.01": "可写", "V.MON.02": "勉强", "V.MON.03": "不能写"}}, "note": "MON 域三章各一档：领域页状态环与健康总览本域章节计数同取一份对账，可写 1 / 勉强 1 / 不能写 1，本域可写率 33；控制项状态列按同一章节规则。"}
+- {"id": "RC-02", "check": "ring", "sample": "rc-ring-cross-domain", "expect": {"counts": {"writable": 1, "weak": 0, "blocked": 0}, "rate": 100, "controls": {"V.MON.01": "可写"}, "whole": {"SOC.c1": "blocked"}}, "note": "反例（陷阱）：整章因 OPS 域必填槽位缺而不能写，但 MON 域章节计数只看落在本域的槽位，记可写 1；不能拿整章状态去数本域。"}
+- {"id": "RC-03", "check": "ring", "sample": "rc-ring-grey", "expect": {"counts": {"undefined": 1}, "rate": null, "controls": {}}, "note": "反例：本产品没有落在 MON 域的槽位，格子灰（需求未定义），只给 undefined，可写率空，不出 0/0 也不出可写 0。"}
+- {"id": "RC-04", "check": "ring", "sample": "rc-ring-notfound", "expect": {"counts": {"writable": 0, "weak": 1, "blocked": 0}, "rate": 0, "controls": {"V.MON.01": "勉强"}, "reasons": {"unfound": 1}}, "note": "条目可用但该槽位被标“找不到”：可用降勉强，状态环与健康总览同记勉强 1，原因“找不到”。"}
+- {"id": "RC-05", "check": "cell", "sample": "rc-cell-stale", "expect": {"heat": "blocked", "drawer": "blocked", "reasons": {"stale": 1}, "slots": {"s1": "stale"}, "gaps": {"s1": ["不能写", "过时", false]}}, "note": "必填槽位只有过时条目：热力图格、格子抽屉、缺口与补齐三处同为“不能写”，原因同为“过时”。"}
+- {"id": "RC-06", "check": "cell", "sample": "rc-cell-untrusted", "expect": {"heat": "weak", "drawer": "weak", "reasons": {"untrusted": 1}, "slots": {"s1": "untrusted"}, "gaps": {"s1": ["勉强", "不可信", true]}}, "note": "实践层只有待认可条目：三处同为“勉强”、原因“不可信”，缺口标待认可（进后补清单，不算阻塞）。"}
+- {"id": "RC-07", "check": "cell", "sample": "rc-cell-optional-missing", "expect": {"heat": "weak", "drawer": "weak", "reasons": {"missing": 1}, "slots": {"s2": "missing"}, "gaps": {"s2": ["勉强", "没有", false]}}, "note": "可选样例层缺：章节勉强（非必填、非依据层的缺不阻塞），三处同为“勉强”、原因“没有”。"}
+- {"id": "RC-08", "check": "cell", "sample": "rc-cell-cross-domain", "expect": {"heat": "writable", "drawer": "writable", "reasons": {}, "slots": {"s1": "ok"}, "gaps": {}, "known_gap": "#2403"}, "note": "反例（已知缺陷 #2403）：一章跨 MON、OPS 两域，MON 格热力图按本域槽位为可写，抽屉须同为可写；现抽屉取整章状态为不能写，三处不一致。"}
+- {"id": "RC-09", "check": "wanted", "sample": "rc-wanted-top3", "expect": {"keys": ["SOC.rc-b", "SOC.rc-c", "SOC.rc-f"]}, "note": "六个缺口：法规类（走自动采集，投料不能补）与已关闭的不进；其余按统一紧迫度取前 3。"}
+- {"id": "RC-10", "check": "wanted", "sample": "rc-wanted-tie", "expect": {"keys": ["SOC.rc-h", "SOC.rc-g"]}, "note": "反例：紧迫度相同按涉及项目数排；能补的只有 2 条就只给 2 条，不拿投料不能补的“条目”类凑满 3 条。"}
