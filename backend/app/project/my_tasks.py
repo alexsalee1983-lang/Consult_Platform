@@ -27,6 +27,7 @@
 - 卡片统一格式：标题、情况（situation）与补充（supplement）两栏、推荐处理按钮（action，放第一个）、
   影响说明（impact_text）、预计分钟数（minutes，按类别估）。顶部：待处理数、预计分钟数合计、本周 AI 已自动办完多少件。
 - 网关排队（gateway_queue，六期 #922）：本进程网关排队数或最久等待超过阈值，推卡给系统管理员，恢复正常自动消失。
+- 运行告警（ops_alert，六期 #2450）：本进程接口 p95 超 API_P95_ALERT_MS、Prometheus 正在触发的告警，推卡给系统管理员，恢复自动消失。
 - 备份超时（backup_overdue，#1152 D39）：超过 26 小时没有成功备份（与 O8 同门槛），推卡给系统管理员，补跑成功自动消失。
 - 交付链延迟（run_delay）：AI 在写的一步超过预计用时 2 倍（app/project/panorama.py 的 run_eta），推卡给项目经理。
 
@@ -120,6 +121,7 @@ KINDS: dict[str, str] = {
     "ask_now": "补经验",                                # 六期 B49②：签署、结项、没按推荐选后的一句话问题（app/project/ask_now.py）
     "approval": "负责人审批",                           # 六期 C2：规则与阈值、运行层敏感项改动（app/services/rule_set.py）
     "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
+    "ops_alert": "运行告警",                            # 六期 #2450：接口 p95 超告警线、Prometheus 正在触发的告警，给系统管理员（v10 4480）
     "model_down": "模型暂不可用",                       # 总成附录 F.3：每次故障给系统管理员一张
     "model_expired": "排队等模型超时",                  # 总成附录 F.3：等满 24 小时转失败，给发起人“重新提交 / 改为手写”
     "backup_overdue": "备份超时",                       # #1152 D39：超过 26 小时没有成功备份，给系统管理员
@@ -139,13 +141,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "kb_pack": "看包", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "resign": "去补签", "meeting_return": "去催收", "meeting_action": "去落实", "meeting_reflow": "去回流", "reflow_stale": "去更新", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
-          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
+          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "ops_alert": "去查看", "model_down": "去查看", "model_expired": "去处理", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "template_layout": "去认可", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "kb_purchase": "去决定", "material_chase": "去催收", "kb_recheck": "去处理"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "deliv_sample": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "kb_pack": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "model_down": 5, "model_expired": 2, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "resign": 10, "meeting_return": 2, "meeting_action": 10, "meeting_reflow": 5, "reflow_stale": 15, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "ops_alert": 5, "model_down": 5, "model_expired": 2, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "template_layout": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -200,7 +202,7 @@ GROUP_OF = {"confirmation": "sign", "resign": "sign", "deliverable_review": "sig
             "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "template_layout": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception", "kb_pack": "exception",
-            "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "model_down": "exception", "model_expired": "exception", "backup_overdue": "exception", "audit_chain": "exception",
+            "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "ops_alert": "exception", "model_down": "exception", "model_expired": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "meeting_action": "material", "meeting_reflow": "sign", "reflow_stale": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material",
             "material_chase": "material", "kb_recheck": "exception"}
@@ -215,7 +217,7 @@ KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认�
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可", "ontology_check": "认可",
              "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可",
              "interview": "补经验", "ask_now": "补经验", "kb_archive": "认可"}
-TODAY_KINDS = {"client_overdue", "deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "model_down", "model_expired", "backup_overdue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
+TODAY_KINDS = {"client_overdue", "deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "ops_alert", "model_down", "model_expired", "backup_overdue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "benchmark": "Agent 已起草数值或区间，核对后认可", "source_confirm": "Agent 已核对域名与许可",
@@ -1710,6 +1712,7 @@ SOURCES: tuple[Source, ...] = (
     Source("deid", _src_deid, {"deid"}, None),
     Source("kb_admin", _src_kb_admin, {"link_pool", "ontology_check", "source_confirm", "kb_archive", "ingest_exception", "kb_alarm", "kb_pack"}, lambda c: bool(KNOWLEDGE_ADMIN in c.roles)),
     Source("gateway_queue", _src_gateway_queue, {"gateway_queue"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
+    Source("ops_alert", lambda c: _ops_alert(), {"ops_alert"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_down", lambda c: _model_down(c.db), {"model_down"}, lambda c: bool(SYS_ADMIN in c.roles), live=True),
     Source("model_expired", lambda c: _model_expired(c.db, c.me), {"model_expired"}, None),
     # 走查 C5：读后台任务结果现算（jobs 不记表版本号，不进待办表）
@@ -1737,6 +1740,49 @@ def _gateway_queue() -> list[Task]:
                  situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
                            f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
                  supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
+
+
+_PROM_CACHE: dict[str, tuple[float, list[dict]]] = {}
+PROM_TTL = 60          # 秒：Prometheus 连不上时收件箱每分钟最多等一次 3 秒超时
+P95_MIN_COUNT = 20     # 一小时请求不足 20 个不判 p95 告警（偶发慢请求不出卡）
+
+
+def _prom_firing(url: str) -> list[dict]:
+    import time
+
+    from ..api.admin import prometheus_alerts
+
+    hit = _PROM_CACHE.get(url)
+    if hit and time.monotonic() - hit[0] < PROM_TTL:
+        return hit[1]
+    try:
+        rows = prometheus_alerts(url)
+    except Exception:  # noqa: BLE001  连不上不影响收件箱，运行状况页会显示原因
+        rows = []
+    _PROM_CACHE[url] = (time.monotonic(), rows)
+    return rows
+
+
+def _ops_alert() -> list[Task]:
+    """六期 #2450（v10 4480）：运行告警卡给系统管理员——本进程最近一小时接口 p95 超告警线，
+    及 Prometheus 正在触发的告警（配了 PROMETHEUS_URL 才查）；只有告警名、级别、说明与毫秒数，恢复后自动消失。"""
+    from ..core import metrics
+
+    st = get_settings()
+    tasks: list[Task] = []
+    last = metrics.api_p95()[-1]
+    if last["count"] >= P95_MIN_COUNT and last["ms"] > st.api_p95_alert_ms:
+        tasks.append(Task(kind="ops_alert", ref_id=0, title="告警 · 接口 p95 超阈值", link="/admin/status",
+                          impact=1.5, urgent=True,
+                          situation=f"{last['hour']} 起这一小时 p95 {last['ms']} 毫秒（告警线 {st.api_p95_alert_ms}），"
+                                    f"共 {last['count']} 个请求",
+                          supplement="看运行状况页的接口 p95 趋势、模型可用性与后台任务；回落后这张卡自动消失"))
+    for i, a in enumerate(_prom_firing(st.prometheus_url) if st.prometheus_url else [], start=1):
+        tasks.append(Task(kind="ops_alert", ref_id=i, title=f"告警 · {a['name']}", link="/admin/status",
+                          impact=2.0 if a["severity"] == "critical" else 1.2, urgent=True,
+                          situation=f"{a['summary'] or '监控正在触发'}（级别 {a['severity'] or '未标'}，起于 {a['active_at'] or '未知'}）",
+                          supplement="按运维手册处置；监控不再触发后这张卡自动消失"))
+    return tasks
 
 
 def _model_down(db: Session) -> list[Task]:

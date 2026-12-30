@@ -550,6 +550,17 @@ function useFlip(box, deps) {
 }
 
 const PAGE = 30;                                  // issue 1999：首屏只取 30 条（brief），其余点开再取
+// #2450 v10 1459：颜色一色一义图例条（颜色只用 theme.css 令牌）
+const LEGEND = [["g", "绿 完成、已签"], ["a", "琥珀 要你动手"], ["r", "红 逾期、阻断"], ["v", "紫 严格保护"], ["c", "青 推进、链接"], ["n", "灰 等前置"]];
+
+export function ColorLegend() {
+  return (
+    <div className="colors" aria-label="颜色图例"><b>颜色一色一义：</b>
+      {LEGEND.map(([c, t]) => <span key={c}><i className={`dot ${c}`} />{t}</span>)}
+    </div>
+  );
+}
+
 export default function MyTasks() {
   const { user } = useAuth();
   const [d, setD] = useState(null);
@@ -789,15 +800,7 @@ export default function MyTasks() {
         <ConfirmRail tasks={inDomain} />
       </div>
       </div>}
-      <div className="xs t3 row g12 mt12" aria-label="颜色图例">
-        <span>颜色一色一义：</span>
-        <span className="tx-ok">绿 完成、已签</span>
-        <span className="tx-a">琥珀 要你动手</span>
-        <span className="tx-r">红 逾期、阻断</span>
-        <span className="tx-vio">紫 严格保护</span>
-        <span className="tx-c">青 推进、链接</span>
-        <span>灰 等前置</span>
-      </div>
+      <ColorLegend />
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
       {askId > 0 && <AskNowDrawer id={askId} onClose={() => setAskId(0)} onDone={load} />}
       {extractId > 0 && <ExtractionDrawer id={extractId} onClose={() => setExtractId(0)} onDone={load} />}
