@@ -137,10 +137,11 @@ function DocsHero({ p }) {
 
 // issue 2033：页头操作。导出接口待线 1（总表、会议表 xlsx，自动登记），上线前按钮置灰说明
 const PENDING_EXPORT = "导出接口待上线（线 1 后端）";
-function HeadActs({ tab, onAdd }) {
+// issue 2475（总成附录 C、2.11）：“登记变更”只给项目经理（项目 allowed_actions 含 manage），无权限不渲染
+function HeadActs({ tab, onAdd, pm }) {
   if (tab === "docs") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm" disabled title={PENDING_EXPORT}>导出总表</button></div>;
   if (tab === "plan") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm" disabled title={PENDING_EXPORT}>导出会议表</button></div>;
-  if (tab === "change") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
+  if (tab === "change") return pm && <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
   return null;
 }
 
@@ -187,7 +188,7 @@ export function DeliveryManagePage({ code }) {
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, "交付管理")}{/* issue 2033：v10 四页签同一标题“交付管理”，页签说明在哪一页 */}
-          <HeadActs tab={tab} onAdd={() => setAdd((n) => n + 1)} />
+          <HeadActs tab={tab} pm={can(p, "manage")} onAdd={() => setAdd((n) => n + 1)} />
           {tab === "docs" && (
             <>
               <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
