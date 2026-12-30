@@ -3,6 +3,8 @@
 - GET  /v1/models                列出 MOCK_MODELS 里的模型
 - POST /v1/chat/completions      普通和流式（stream=true，SSE）两种；流式最后一段带 usage
 - 问题里含 [mock-503-once] 时，同一个问题第一次返回 503，用于验证网关重试
+- 联网搜索桩（#2497）：web_search.enabled 时返回虚拟 search_results 和 search_queries；问题含 [mock-search-leak]
+  时关着也返回搜索结果（模拟关了仍搜索），含 [mock-search-term-leak] 时搜索词带 BANK-A（模拟搜索词泄露）
 - 问题里含 [mock-break] 时，流式输出几段后断开，用于验证“输出中断”的处理
 - 工具调用（二期 A7）：请求带 tools、tool_choice 不是 none、最后一条是用户提问时，先发起一次 kb_search
   （没有则 project_read）；收到工具结果后给固定回复，说明参考了几次工具结果
@@ -263,10 +265,13 @@ async def completions(request: Request):
     if not body.get("stream"):
         message = {"role": "assistant", "content": text}
         ws = body.get("web_search") or {}
-        if ws.get("enabled"):   # #2497 联网搜索桩：只返回虚拟的公开网址，限定域名时只给域内的
-            allow = ws.get("domains") or []
+        if ws.get("enabled") or "[mock-search-leak]" in question:   # #2497 联网搜索桩：只返回虚拟的公开网址，
+            allow = ws.get("domains") or []                               # 限定域名时只给域内的；leak 标记模拟关了仍搜索
             message["search_results"] = [h for h in SEARCH_HITS if not allow or any(
                 h["url"].split("/")[2] == a or h["url"].split("/")[2].endswith("." + a) for a in allow)]
+            message["search_queries"] = [question.replace("[mock-search-term-leak]", "").strip()[:40]]
+            if "[mock-search-term-leak]" in question:   # 模拟模型拼出的搜索词带客户代号（虚拟）
+                message["search_queries"].append("BANK-A 审计日志 留存")
         return {"id": "mock-" + key[:12], "object": "chat.completion", "created": created, "model": model,
                 "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
                 "usage": usage}

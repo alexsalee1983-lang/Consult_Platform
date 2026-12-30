@@ -23,6 +23,7 @@ import json
 import re
 import threading
 import time
+import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from collections.abc import Callable, Iterable, Iterator
@@ -105,6 +106,7 @@ class _Prepared:
     payload: dict
     pseudo: Pseudonymizer | None = None
     started: float = field(default_factory=time.monotonic)
+    call_id: str = ""            # #2497 补充 6：LLM_WEB_SEARCH 打开后每次调用带编号，供对照出口记录
 
 
 # ---- 测试钩子：注入模拟的传输层和睡眠函数 ----
@@ -235,12 +237,15 @@ def _prepare(message: str, tier: str, project_code: str, level: str, terms: dict
     model = model_for(level)
     payload = {"model": model, "messages": build_messages(text, tier, project_code, system, history),
                "temperature": 0.3}
-    if s.llm_web_search:   # #2497 两步法：带项目内容的调用恒关搜索，显式告诉模型方
+    call_id = ""
+    if s.llm_web_search:   # #2497 两步法：带项目内容的调用恒关搜索，显式告诉模型方；带调用编号供出口核实
+        call_id = uuid.uuid4().hex
         payload["web_search"] = {"enabled": False}
+        payload["metadata"] = {"call_id": call_id}
     if stream:
         payload["stream"] = True
         payload["stream_options"] = {"include_usage": True}
-    return _Prepared(model=model, payload=payload, pseudo=pseudo)
+    return _Prepared(model=model, payload=payload, pseudo=pseudo, call_id=call_id)
 
 
 def _backoff(attempt: int, resp: httpx.Response | None = None) -> None:
@@ -569,6 +574,9 @@ def complete(message: str, *, tier: str, project_code: str, level: str = "standa
                 part = choice["message"]["content"] or ""
             except (ValueError, KeyError, IndexError, TypeError) as e:
                 raise GatewayError("模型返回的结果无法解析", attempts) from e
+            if p.call_id and _search_domains(data, any_hit=True):
+                _search_leak(p.call_id, "response")
+                raise GatewayError("关搜索的调用返回了搜索结果，已告警并丢弃（#2497 出口核实）", attempts)
             text += part
             pt, ct = _usage(data)
             prompt_tokens += pt
@@ -849,14 +857,62 @@ class SearchResult:
     model: str = ""
 
 
-def _search_domains(data: dict) -> list[str]:
+def _message(data: dict) -> dict:
     try:
         msg = data["choices"][0]["message"]
     except (KeyError, IndexError, TypeError):
-        return []
+        return {}
+    return msg if isinstance(msg, dict) else {}
+
+
+def _search_domains(data: dict, any_hit: bool = False) -> list[str]:
+    msg = _message(data)
     hits = msg.get("search_results") or data.get("search_results") or []
+    if any_hit:   # 只问有没有搜索痕迹（结果或搜索词），出口核实用
+        return ["*"] if hits or msg.get("search_queries") else []
     hosts = {httpx.URL(h["url"]).host for h in hits if isinstance(h, dict) and h.get("url")}
     return sorted(h for h in hosts if h)
+
+
+def _search_leak(call_id: str, source: str, db=None, actor: str = "gateway") -> None:
+    """关搜索的调用却有搜索（模型返回了搜索结果 / 出口记录对不上）：计告警指标并写审计，只记调用编号。"""
+    from ..core import audit
+    from ..core.db import SessionLocal
+
+    metrics.WEB_SEARCH_ALERTS.labels("leak").inc()
+    if db is not None:
+        audit.record(db, actor=actor, action="gateway.web_search_leak", result="blocked", call_id=call_id, source=source)
+        return
+    with SessionLocal() as own:
+        audit.record(own, actor=actor, action="gateway.web_search_leak", result="blocked", call_id=call_id,
+                     source=source)
+
+
+def egress_reconcile(db, searched_call_ids: Iterable[str], *, actor: str) -> list[str]:
+    """#2497 补充 6：拿公司代理出口记录里“发出了搜索”的调用编号对照审计，不是 web_search() 放行（ok）的
+    一律判“关搜索仍搜索”，逐条告警并审计。返回对不上的编号。出口记录格式待 #2500 运维答复后接入。"""
+    from sqlalchemy import select
+
+    from ..models import AuditLog
+
+    approved: set[str] = set()
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == "gateway.web_search",
+                                                           AuditLog.result == "ok")):
+        try:
+            approved.add(json.loads(detail or "{}").get("call_id", ""))
+        except ValueError:
+            continue
+    bad = [c for c in dict.fromkeys(searched_call_ids) if c and c not in approved]
+    for c in bad:
+        _search_leak(c, "egress", db=db, actor=actor)
+    return bad
+
+
+def _identifiable(text: str) -> bool:
+    """严格档口径的可识别信息：去标识规则（客户名、地名、系统名、IP 等）或项目代号。"""
+    from ..kb.deid import deidentify
+
+    return bool(deidentify([("", text)], "q").total or _PROJECT_CODE_RE.search(text))
 
 
 def web_search(db, question: str, *, caller: str, actor: str, tier: str = "standard", project_code: str = "",
@@ -865,14 +921,14 @@ def web_search(db, question: str, *, caller: str, actor: str, tier: str = "stand
     带项目上下文（project_code 或项目区内容）一律拒绝；问题先过 guard，严格档再查可识别信息。
     每次都写审计 gateway.web_search：次数、问题长度、问题哈希、访问域名，不记问题和结果原文。"""
     from ..core import audit
-    from ..kb.deid import deidentify
 
     s = get_settings()
+    call_id = uuid.uuid4().hex
     q_hash = hashlib.sha256(question.encode("utf-8")).hexdigest()[:16]
 
     def note(result: str, **extra) -> None:
         audit.record(db, actor=actor, action="gateway.web_search", result=result, caller=caller, tier=tier,
-                     count=1, q_len=len(question), q_hash=q_hash, **extra)
+                     count=1, q_len=len(question), q_hash=q_hash, call_id=call_id, **extra)
 
     if project_code or context:
         note("refused", reason="project_context")
@@ -884,7 +940,7 @@ def web_search(db, question: str, *, caller: str, actor: str, tier: str = "stand
     if result.blocked:
         note("blocked", categories=sorted({f.kind for f in result.findings}))
         raise BlockedError(result)
-    if tier == "strict" and (deidentify([("", question)], "q").total or _PROJECT_CODE_RE.search(question)):
+    if tier == "strict" and _identifiable(question):
         note("refused", reason="identifiable")
         raise WebSearchRefused("identifiable", "严格保护：搜索问题含可识别信息，请改写成公开问题")
     if not s.llm_web_search or not s.llm_base_url:
@@ -895,6 +951,7 @@ def web_search(db, question: str, *, caller: str, actor: str, tier: str = "stand
         ws["domains"] = [d.strip() for d in s.llm_web_search_domains.split(",") if d.strip()]
     model = model_for(level)
     payload = {"model": model, "temperature": 0.3, "web_search": ws,
+               "metadata": {"call_id": call_id},
                "messages": [{"role": "system", "content": WEB_SEARCH_SYSTEM}, {"role": "user", "content": question}]}
     with _slot(current_lane()), _client() as client:
         resp, attempts = _send(client, payload, stream=False)
@@ -903,10 +960,18 @@ def web_search(db, question: str, *, caller: str, actor: str, tier: str = "stand
         text = data["choices"][0]["message"]["content"] or ""
     except (ValueError, KeyError, IndexError, TypeError) as e:
         raise GatewayError("模型返回的结果无法解析", attempts) from e
+    # 补充 7：模型最终拼出的搜索词再过 guard + 可识别信息检测（各档都查），命中即拦截、丢弃结果
+    terms = [t for t in _message(data).get("search_queries") or [] if isinstance(t, str)]
+    hit = sum(1 for t in terms if check(t).blocked or _identifiable(t))
+    if hit:
+        metrics.WEB_SEARCH_ALERTS.labels("search_term").inc()
+        note("blocked", reason="search_term", terms=len(terms), hit_terms=hit,
+             term_hashes=[hashlib.sha256(t.encode("utf-8")).hexdigest()[:16] for t in terms])
+        raise WebSearchRefused("search_term", "模型拼出的搜索词含机密级或可识别信息，已拦截")
     domains = _search_domains(data)
     allowed = ws.get("domains") or []
     off = [d for d in domains if allowed and not any(d == a or d.endswith("." + a) for a in allowed)]
-    note("ok", domains=domains, off_whitelist=len(off))
+    note("ok", domains=domains, off_whitelist=len(off), terms=len(terms))
     return SearchResult(enabled=True, text=text, domains=domains, model=data.get("model", model))
 
 

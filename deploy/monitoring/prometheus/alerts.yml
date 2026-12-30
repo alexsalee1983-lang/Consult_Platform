@@ -52,6 +52,10 @@ groups:
         expr: sum(increase(cp_audit_write_failures_total[15m])) > 0
         labels: {severity: critical}
         annotations: {summary: "有业务改动已生效但审计没写上，查后端日志和数据库（等保自查 8.1.4.3 d）"}
+      - alert: 联网搜索隔离告警
+        expr: sum(increase(cp_web_search_alerts_total[15m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "关搜索的调用发生了搜索或搜索词命中机密级/可识别信息（#2497），看审计 gateway.web_search_leak / gateway.web_search，按安全事件处理"}
       - alert: 审计链校验未通过
         # 只看 worker：backend 也导出这个量但从不校验，恒为 0（测试 #81）；没校验过的（时间为 0）不算
         expr: (cp_audit_chain_ok{job="worker"} == 0) and on(instance) (cp_audit_chain_verified_timestamp_seconds{job="worker"} > 0)

@@ -176,3 +176,115 @@ def test_mock_llm_search_stub_respects_domains():
     assert hits and all(httpx.URL(h["url"]).host.endswith("gov.cn") for h in hits)
     off = c.post("/v1/chat/completions", json={**base, "web_search": {"enabled": False}}).json()
     assert not off["choices"][0]["message"].get("search_results")
+
+
+# ---- 补充 6：出口核实（调用编号 + 关搜索仍搜索即告警）；补充 7：搜索词二次检测 ----
+
+class LeakyModel(SearchModel):
+    """模拟“关了仍搜索”和“模型拼出的搜索词带客户代号”。"""
+    def __init__(self, leak: bool = False, terms: list[str] | None = None) -> None:
+        super().__init__()
+        self.leak, self.terms = leak, terms
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        self.bodies.append(body)
+        msg: dict = {"content": "检索要点"}
+        if self.leak or (body.get("web_search") or {}).get("enabled"):
+            msg["search_results"] = [{"url": "https://www.gov.cn/zhengce/a.html"}]
+        if self.terms is not None:
+            msg["search_queries"] = self.terms
+        return httpx.Response(200, json={"model": body["model"], "choices": [{"message": msg}]})
+
+
+@pytest.fixture
+def leaky(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.test/v1")
+    monkeypatch.setenv("LLM_WEB_SEARCH", "true")
+    get_settings.cache_clear()
+
+    def use(m: LeakyModel) -> LeakyModel:
+        gateway.set_transport(httpx.MockTransport(m.handler))
+        return m
+    yield use
+    gateway.set_transport(None)
+    get_settings.cache_clear()
+
+
+def _audits(db, action: str) -> list[AuditLog]:
+    return list(db.scalars(select(AuditLog).where(AuditLog.action == action).order_by(AuditLog.id)))
+
+
+def test_every_call_carries_call_id(leaky):
+    m = leaky(LeakyModel())
+    gateway.complete("整改建议怎么写", tier="standard", project_code="BANK-A")
+    with SessionLocal() as db:
+        gateway.web_search(db, Q, caller="knowledge", actor="kb-agent")
+        a = _last_audit(db)
+    ids = [b["metadata"]["call_id"] for b in m.bodies]
+    assert len(set(ids)) == 2 and all(len(i) == 32 for i in ids)
+    assert json.loads(a.detail)["call_id"] == ids[1]
+
+
+def test_search_off_call_that_searched_alerts_and_refuses(leaky):
+    m = leaky(LeakyModel(leak=True))
+    with SessionLocal() as db:
+        before = len(_audits(db, "gateway.web_search_leak"))
+    with pytest.raises(gateway.GatewayError):
+        gateway.complete("整改建议怎么写", tier="standard", project_code="BANK-A")
+    with SessionLocal() as db:
+        rows = _audits(db, "gateway.web_search_leak")
+    assert len(rows) == before + 1 and rows[-1].result == "blocked"
+    d = json.loads(rows[-1].detail)
+    assert d["call_id"] == m.bodies[-1]["metadata"]["call_id"] and d["source"] == "response"
+    assert "整改建议" not in rows[-1].detail
+
+
+def test_egress_reconcile_flags_unapproved_search(leaky):
+    m = leaky(LeakyModel())
+    gateway.complete("整改建议怎么写", tier="standard", project_code="BANK-A")
+    off_id = m.bodies[-1]["metadata"]["call_id"]
+    with SessionLocal() as db:
+        gateway.web_search(db, Q, caller="knowledge", actor="kb-agent")
+        on_id = m.bodies[-1]["metadata"]["call_id"]
+        bad = gateway.egress_reconcile(db, [on_id, off_id], actor="ops")
+        rows = _audits(db, "gateway.web_search_leak")
+    assert bad == [off_id]
+    assert json.loads(rows[-1].detail) == {"call_id": off_id, "source": "egress"}
+
+
+@pytest.mark.parametrize("tier", ["standard", "strict"])
+def test_model_search_terms_with_client_code_are_blocked(leaky, tier):
+    leaky(LeakyModel(terms=["等保三级 日志留存", "BANK-A 审计日志 留存"]))
+    with SessionLocal() as db:
+        with pytest.raises(gateway.WebSearchRefused) as e:
+            gateway.web_search(db, Q, caller="delivery_step1", actor="zhangsan", tier=tier)
+        a = _last_audit(db)
+    assert e.value.reason == "search_term"
+    d = json.loads(a.detail)
+    assert a.result == "blocked" and d["reason"] == "search_term" and d["terms"] == 2 and d["hit_terms"] == 1
+    assert "BANK-A" not in a.detail
+
+
+def test_public_search_terms_pass(leaky):
+    leaky(LeakyModel(terms=["等保三级 日志留存"]))
+    with SessionLocal() as db:
+        assert gateway.web_search(db, Q, caller="knowledge", actor="kb-agent").enabled
+        assert json.loads(_last_audit(db).detail)["terms"] == 1
+
+
+def test_mock_llm_stub_leak_and_term_markers():
+    path = Path(__file__).resolve().parents[2] / "tools" / "mock_llm" / "app.py"
+    spec = importlib.util.spec_from_file_location("mock_llm_ws2", path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    c = TestClient(mod.app)
+    model_id = next(iter(mod.MODELS))
+
+    def ask(q: str, enabled: bool) -> dict:
+        body = {"model": model_id, "messages": [{"role": "user", "content": q}], "web_search": {"enabled": enabled}}
+        return c.post("/v1/chat/completions", json=body).json()["choices"][0]["message"]
+    assert ask("整改建议 [mock-search-leak]", False).get("search_results")
+    assert any("BANK-A" in t for t in ask(Q + " [mock-search-term-leak]", True)["search_queries"])
+    assert not any("BANK-A" in t for t in ask(Q, True)["search_queries"])
