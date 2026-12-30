@@ -172,6 +172,24 @@ test("issue 1690 收尾无演示开关：四步只按真实状态推进", async 
   expect(stub.startClosingDeletion).not.toHaveBeenCalled();
 });
 
+test("issue 2425 复盘补返工轮次、回流时效：有数出数，缺数或非数写暂无，不出 undefined/NaN", () => {
+  const base = { change_orders: { total: 1, effective: 1 } };
+  const pick = (cards, cap) => cards.find((k) => k.cap === cap);
+  // 后端还没给两个字段：照样出卡，写暂无
+  let cards = planActual(base);
+  expect(pick(cards, "返工轮次").num).toBe("暂无");
+  expect(pick(cards, "回流时效").num).toBe("暂无");
+  // 有数：返工轮次每份材料平均、回流时效天（会后到提交），一位小数
+  cards = planActual({ ...base, rework: { avg_rounds: 1.43, materials: 7 }, backflow: { avg_days: 0.6, count: 3 } });
+  expect(pick(cards, "返工轮次")).toEqual({ cap: "返工轮次", num: "1.4", sub: "每份材料平均 · 共 7 份" });
+  expect(pick(cards, "回流时效")).toEqual({ cap: "回流时效", num: "0.6 天", sub: "会后到提交 · 共 3 次" });
+  // 字段在但为空或非数
+  cards = planActual({ ...base, rework: { avg_rounds: null, materials: 0 }, backflow: { avg_days: "x", count: 0 } });
+  expect(pick(cards, "返工轮次").num).toBe("暂无");
+  expect(pick(cards, "回流时效").num).toBe("暂无");
+  expect(JSON.stringify(cards)).not.toMatch(/undefined|NaN/);
+});
+
 test("issue 1334 纯函数：计划 vs 实际卡、处置状态", () => {
   expect(planActual(null)).toEqual([]);
   // #2012 人日下线：老接口带 mandays 也不出人日卡
