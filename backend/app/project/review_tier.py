@@ -133,13 +133,29 @@ def sections(db: Session, project: Project, d: Deliverable) -> list[dict]:
     return out
 
 
+def self_check(db: Session, d: Deliverable, lv: str) -> dict:
+    """issue 2477（总成附录 C“定稿”前置：草稿通过自检）：当前草稿版本有完成的评审且没有未过项才算通过。
+    看级、免级不评审，不设此前置；未过项只给“位置 · 维度”，不带问题原文。"""
+    from .quality import latest_done_review, pending_reason
+
+    if lv in review_issues.NOT_REVIEWED:
+        return {"passed": True, "missing": []}
+    r = latest_done_review(db, d)
+    if r is None or r.revision != d.revision:
+        why = pending_reason(db, d) if r is None else "草稿改过，还没重新自检"
+        return {"passed": False, "missing": [why]}
+    miss = [" · ".join(x for x in (str(i.get("location") or ""), str(i.get("dimension") or "")) if x) or "未过项"
+            for i in review_issues.self_check_misses(list(r.issues or []))]
+    return {"passed": not miss, "missing": miss}
+
+
 def view(db: Session, project: Project, d: Deliverable) -> dict:
     b, src = base(db, project, d)
     lv = level(db, project, d)
     rows = sections(db, project, d)
     return {"deliverable": d.code, "level": lv, "level_name": NAMES[lv], "base": b, "source": src,
             "raised": raised(db, d), "escalated": escalated(db, d),
-            "in_sign_chain": lv not in review_issues.NOT_REVIEWED,
+            "in_sign_chain": lv not in review_issues.NOT_REVIEWED, "self_check": self_check(db, d, lv),
             "sections": rows if lv == "review" else [],
             "bulk_passable": sum(1 for x in rows if x["baseline_match"] and not x["passed"]) if lv == "review" else 0}
 

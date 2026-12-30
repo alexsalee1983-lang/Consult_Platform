@@ -76,6 +76,12 @@ export const TIERS = {
   exempt: { name: "免", chip: "", rule: "免：程序产出，直接留痕，无定稿按钮" },
 };
 
+// issue 2477：定稿前置“草稿通过自检”（总成附录 C）；没给自检结果（取不到审阅级）返回空串不拦，后端定稿仍按级把关
+export function selfCheckWhy(sc) {
+  if (!sc || sc.passed) return "";
+  return `草稿未通过自检：${(sc.missing || []).join("；") || "原因未给出"}`;
+}
+
 // 定稿弹框能否确认：签级要定稿链齐、输入项目代号二次确认；审级要无未通过段；看级要勾“已阅”；免级不出弹框
 export function finalCheck(level, { chain = { ok: true }, pending = 0, code = "", typed = "", seen = false } = {}) {
   if (level === "exempt") return { ok: false, why: "免级材料程序产出，无定稿按钮" };
