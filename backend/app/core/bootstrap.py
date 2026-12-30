@@ -84,6 +84,8 @@ def check_settings(s: Settings) -> None:
         raise BootstrapError("生产环境不得使用外部重排服务（RERANK_EXTERNAL=true 只允许开发和测试环境，决策记录 2026-11-14）")
     if s.kb_candidate_days < 0:
         raise BootstrapError(f"候选观察期天数不能为负数（KB_CANDIDATE_DAYS={s.kb_candidate_days}）")
+    if s.kb_candidate_days_basis < 0:
+        raise BootstrapError(f"依据层候选观察期天数不能为负数（KB_CANDIDATE_DAYS_BASIS={s.kb_candidate_days_basis}）")
     if s.is_prod and s.kb_candidate_days == 0 and not (s.kb_ingest_dir and s.kb_ingest_user):
         # 生产不设观察期时靠入库流水线评测退化整批撤回兜底（部署手册上线前检查第 15 项，#1228 Q1），两者缺一不可（A196）
         raise BootstrapError("生产环境 KB_CANDIDATE_DAYS=0 时必须启用知识入库流水线（KB_INGEST_DIR、KB_INGEST_USER），"

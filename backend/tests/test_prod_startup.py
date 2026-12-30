@@ -40,6 +40,7 @@ def test_prod_baseline_starts() -> None:
     ({"embed_base_url": "http://mock-llm:8000/v1"}, "模拟模型"),
     ({"rerank_base_url": "http://mock-llm:8000/v1"}, "模拟模型"),
     ({"kb_candidate_days": -1}, "KB_CANDIDATE_DAYS"),
+    ({"kb_candidate_days_basis": -1}, "KB_CANDIDATE_DAYS_BASIS"),   # #2496：依据层单独配置，校验同 KB_CANDIDATE_DAYS
     ({"kb_candidate_days": 0}, "KB_INGEST_DIR"),   # A196：生产观察期 0 时必须有入库流水线整批撤回兜底
 ])
 def test_prod_refuses_unsafe_setting(override: dict[str, object], message: str) -> None:
