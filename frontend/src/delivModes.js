@@ -120,6 +120,11 @@ export function signConfirm(a, name, n = 0) {
   if (a === "sign" || a === "merged") {
     return { title: `签署「${name}」？`, risk: `阻断问题 0。${SIGN_PLEDGE}`, okText: "签署" };
   }
+  // issue 2479（总成附录 C 交付管理行）：补签限签署人，走同一签署弹框（责任声明 + 补签说明）
+  if (a === "resign") {
+    return { title: `补签「${name}」？`, okText: "补签", reason: "补签说明（上游变更为何不影响本件结论）",
+      risk: `原签署版本不动；补签记入签署记录并清除“需更新”。签署不可代理。${SIGN_PLEDGE}` };
+  }
   if (a === "accept-all") {
     return { title: `「${name}」的 ${n} 条待确认卡全部按推荐处理？`, risk: "正文按推荐写法写入，签署时项目经理会看到处数。", okText: "全部按推荐处理" };
   }

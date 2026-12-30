@@ -10,6 +10,7 @@ vi.mock("../api.js", async (orig) => ({
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
 }));
 const { DocsTable } = await import("./DocsBoard.jsx");
+const { SIGN_PLEDGE } = await import("../delivModes.js");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -32,10 +33,11 @@ const btn = (tr) => [...tr.querySelectorAll("button")].find((b) => b.textContent
 
 test("AC-docs-07 已签且需更新：签署人在交付件总表该行见“补签”；非签署人、未签、无需更新的行不出按钮", async () => {
   const c = await render([D("D1", "signed", true, ["resign"]), D("D2", "signed", true, []), D("D3", "drafting", true, []),
-    D("D4", "signed", false, [])]);
+    D("D4", "signed", false, []), D("D5", "signed", true, undefined)]);
   expect(btn(rowOf(c, 0))).toBeTruthy();
   expect(rowOf(c, 0).textContent).toContain("需更新");
-  for (const i of [1, 2, 3]) expect(btn(rowOf(c, i))).toBeUndefined();
+  // issue 2479：对象没带 allowed_actions（后端漏发）时补签不放行
+  for (const i of [1, 2, 3, 4]) expect(btn(rowOf(c, i))).toBeUndefined();
 });
 
 test("AC-docs-07 点“补签”打开签署弹框，写说明确认后调补签接口并刷新", async () => {
@@ -46,6 +48,8 @@ test("AC-docs-07 点“补签”打开签署弹框，写说明确认后调补签
   await act(async () => { btn(rowOf(c, 0)).click(); });
   const dlg = document.querySelector("dialog");
   expect(dlg.getAttribute("aria-label")).toContain("补签");
+  // issue 2479：补签走签署弹框，带签署责任声明
+  expect(dlg.textContent).toContain(SIGN_PLEDGE);
   const ta = dlg.querySelector("textarea");
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "范围变更不影响本件结论");
