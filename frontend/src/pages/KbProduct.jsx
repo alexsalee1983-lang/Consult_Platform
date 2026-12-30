@@ -18,7 +18,9 @@ const COLS = {
   // #2453 v10 kprod：分工按控制项，默认主责 / 默认印证 / 适合方式（后端按访谈角色关注与题库渠道推）
   roles: [["控制项", (r) => <><span className="mono">{r.control}</span> {r.name}</>], ["默认主责", (r) => r.lead || "—"],
     ["默认印证", (r) => (r.witness?.length ? r.witness.join("、") : "—")], ["适合方式", (r) => (r.ways?.length ? r.ways.join(" · ") : "—")]],
-  questions: [["检查点", (r) => <span className="mono">{r.checkpoint}</span>], ["目标", (r) => r.objective || "—"],
+  // #2430（v10 kprod）：槽位 · 检查点 · 闭合选项（题库封闭题选项，键序即级序，按 1、2、3…编号）· 状态
+  questions: [["槽位", (r) => <span className="mono">{r.checkpoint}</span>], ["检查点", (r) => r.objective || "—"],
+    ["闭合选项（1～5 级 · 由评分标准生成）", (r) => (r.options?.length ? r.options.map((o, i) => `${i + 1} ${o}`).join(" / ") : "—")],
     ["状态", (r) => <span className="u-chip">{SLOT[r.status]?.(r) ?? r.status}</span>]],
   observe: [["编号", (r) => <span className="mono">{r.qid}</span>], ["观察项", (r) => r.item || r.control],
     ["两行提示", (r) => (r.look || r.pitfall ? <>{r.look || "—"}<div className="sub">常见坑：{r.pitfall || "—"}</div></> : "—")]],
