@@ -18,7 +18,7 @@ export const ADMIN_TABS = [
   { to: "/admin/users", label: "用户与权限", show: see("platform") },
   { to: "/admin/models", label: "模型与网关", show: see("platform") },
   { to: "/admin/runtime-config", label: "运行配置", show: see("platform") },
-  { to: "/admin/status", label: "运行状况", show: see("platform") },
+  { to: "/admin/status", label: "运行状况", badge: "alerts", show: see("platform") },
 ];
 
 // #1152 D38（54-v4 审计日志两页签）：删除记录（A151 只读）从左栏收进审计日志页签，原地址照旧
