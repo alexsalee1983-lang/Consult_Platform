@@ -1,0 +1,12 @@
+# 六期 #2446：知识中心 › 投料箱（总成 v3.5 6.4 AC-kfeed-01/02/04/11）前端纯规则评测题，不调模型。样例在 knowledge/samples/_kfeed/（只用虚拟客户）。
+# check：summary 进展汇总环计数（frontend/src/pages/KbIntake.jsx 的 intakeSummary）/ step 8 步处理进度落在第几步（stepOf，-1 全灰、8 全亮）。
+# 由 frontend/src/pages/kfeedRulesEval.test.jsx（vitest）逐题跑；格式、用词由 backend/tests/test_kfeed_kdeliv_rules_eval.py 校验。
+- {"id": "KF-01", "check": "summary", "sample": "kf-sum-pub-reject", "expect": {"total": 2, "published": 1, "busy": 0, "rejected": 1}, "note": "AC-kfeed-01 / AC-kfeed-11：一份已发布、一份去标识退回，环与列表同一份数据，合计 2。"}
+- {"id": "KF-02", "check": "summary", "sample": "kf-sum-mixed", "expect": {"total": 5, "published": 1, "busy": 3, "rejected": 1}, "note": "AC-kfeed-11：已收到、已解析、待去标识都算处理中，三段之和等于行数。"}
+- {"id": "KF-03", "check": "summary", "sample": "kf-sum-failed", "expect": {"total": 2, "published": 0, "busy": 0, "rejected": 2}, "note": "反例：解析失败算退回，不算处理中，环里不虚报处理中。"}
+- {"id": "KF-04", "check": "summary", "sample": "kf-sum-empty", "expect": {"total": 0, "published": 0, "busy": 0, "rejected": 0}, "note": "反例（AC-kfeed-04）：没投过时全为 0，不出 NaN / undefined。"}
+- {"id": "KF-05", "check": "step", "sample": "kf-step-received", "expect": {"step": 0}, "note": "8 步进度：刚收到停在第 1 步“入口检查”。"}
+- {"id": "KF-06", "check": "step", "sample": "kf-step-deid-passed", "expect": {"step": 6}, "note": "8 步进度：去标识通过、还没发布，停在“两家模型审”。"}
+- {"id": "KF-07", "check": "step", "sample": "kf-step-published", "expect": {"step": 8}, "note": "AC-kfeed-01：已发布 8 步全亮，与“我投的”写“已发布”同一判断。"}
+- {"id": "KF-08", "check": "step", "sample": "kf-step-unknown", "expect": {"step": -1}, "note": "反例：不认识的状态全灰，不乱亮。"}
+- {"id": "KF-09", "check": "step", "sample": "kf-step-none", "expect": {"step": -1}, "note": "反例（AC-kfeed-02 / 04）：还没选投料时全灰，不报错。"}
