@@ -128,3 +128,20 @@ def test_api_p95_hourly_24_and_threshold() -> None:
     d = _get(("sys_admin",), "/api/admin/status-trend")
     assert len(d["api_p95"]) == 24 and d["p95_alert_ms"] == 1000
     assert d["api_p95"][-1]["count"] >= 1      # 登录等 /api/ 请求已进本小时
+
+
+def test_api_p95_tasks_second_series_2449() -> None:
+    """#2449：运行状况 p95 图第二系列“我的任务 p95”，只算 /api/my-tasks 路由模板，只有毫秒数。"""
+    metrics.reset_api_latency()
+    now = time.time()
+    metrics.record_api_ms(50, now, route="/api/my-tasks")
+    metrics.record_api_ms(70, now, route="/api/my-tasks/{task_id}")
+    metrics.record_api_ms(900, now, route="/api/projects")
+    xs = metrics.api_p95_tasks(now)
+    assert len(xs) == 24 and xs[-1]["ms"] == 70 and xs[-1]["count"] == 2
+    assert metrics.api_p95(now)[-1]["count"] == 3          # 全部接口照算
+    metrics.reset_api_latency()
+    assert metrics.api_p95_tasks(now)[-1]["count"] == 0
+    d = _get(("sys_admin",), "/api/admin/status-trend")
+    assert len(d["api_p95_tasks"]) == 24
+    assert set(d["api_p95_tasks"][0]) == {"hour", "ms", "count"}

@@ -131,6 +131,19 @@ test("A-42：平台管理——标题平台管理，运行状况有接口 p95 �
   expect(c.textContent).toContain("06:00 超阈值");
 });
 
+test("#2449：接口 p95 图两条折线（全部接口 + 我的任务）与图例", async () => {
+  stub.health = vi.fn(async () => ({ status: "ok", checks: {} }));
+  stub.adminStatusTrend = vi.fn(async () => ({ days: ["12-22"], queue: { waiting: 0, alert: 10 }, llm_calls: [1], guard_blocks: [0], job_failed: [0],
+    api_p95: [{ hour: "05:00", ms: 300 }, { hour: "06:00", ms: 2300 }],
+    api_p95_tasks: [{ hour: "05:00", ms: 120 }, { hour: "06:00", ms: 150 }], p95_alert_ms: 2000 }));
+  const c = await render(<AdminStatus />);
+  const svg = c.querySelector('svg[aria-label="接口 p95 近 24 小时"]');
+  expect(svg.querySelectorAll("polyline").length).toBe(2);
+  expect(c.querySelector(".chart-legend").textContent).toContain("全部接口 p95");
+  expect(c.querySelector(".chart-legend").textContent).toContain("我的任务 p95");
+  expect(c.textContent).toContain("06:00 超阈值");
+});
+
 test("A-44：指标看板——7/30/90 天 u-seg、三条红线与质量事件两块、质量事件链接", async () => {
   roles = ["project_lead"];
   stub.indicators = vi.fn(async () => ({ metrics: [], series: [] }));
