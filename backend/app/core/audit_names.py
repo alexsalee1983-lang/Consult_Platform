@@ -163,6 +163,7 @@ NAMES: dict[str, str] = {
     "kb.source_fill_backfill": "依据原文补全积压回扫", "kb.source_fill_error": "依据原文补全回扫出错",
     "kb.source_fill_guard_recheck": "依据原文补全机密级重检",
     "kb.disposition": "在审逐条定去向", "kb.disposition_owner": "须人担责人工卡每日推负责人",
+    "kb.disposition_undo": "按批次撤回程序退回",
     "kb.evidence_fill": "Agent 补条目依据", "kb.evidence_fill_done": "Agent 补条目依据完成去向", "kb.evidence_fill_backfill": "条目依据补全积压回扫",
     "kb.source_supersede": "来源替代", "kb.split": "拆分条目", "kb.stage_write": "阶段写入", "kb.collector_screen": "采集初筛", "kb.submit": "提交审核",
     "kb.transfer_import": "迁移导入", "kb.trial_calibration": "试写校准",
