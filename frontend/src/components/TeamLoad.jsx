@@ -19,7 +19,7 @@ export default function TeamLoad() {
   return (
     <section className="pnl mt14" aria-label="团队负载">
       <div className="row">
-        <b>团队负载（本周）</b><span className="sp" />
+        <b>团队负载（本周）</b><span className="xs t3">本周会议场次 + 待处理卡</span><span className="sp" />
         <span className="xs t3">按平台内记录估算，以本人确认数为准</span>
       </div>
       {rows.length === 0 && <div className="sub mt6">暂无进行中的项目或本周审阅记录。</div>}

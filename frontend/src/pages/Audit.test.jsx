@@ -83,3 +83,17 @@ test("六期 2009 近 7 天事件按类别：四类图例带合计，机密级�
   expect(p.querySelectorAll("rect").length).toBe(7);
   state.trend = null;
 });
+
+test("表头分段：点“机密级命中”按 guard. 前缀查询，点“全部”清空", async () => {
+  state.rows = [];
+  const c = await render();
+  const btn = (n) => [...c.querySelectorAll('[aria-label="快速筛选"] button')].find((b) => b.textContent === n);
+  expect(btn("全部").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => { btn("机密级命中").click(); });
+  expect(calls[calls.length - 1].action).toBe("guard.");
+  expect(btn("机密级命中").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => { btn("删除").click(); });
+  expect(calls[calls.length - 1].action).toBe("project.deletion.");
+  await act(async () => { btn("全部").click(); });
+  expect(calls[calls.length - 1].action).toBeFalsy();
+}, 30000);
