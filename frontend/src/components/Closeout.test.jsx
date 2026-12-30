@@ -127,6 +127,15 @@ test("工作项 1087：需更新的章、未落实的修订指令只写交付件
   expect(c.textContent).not.toMatch(/D4|来源卡|#17/);
 });
 
+test("issue 2493：事实清单客户确认未闭环列为结项清单待办（从调研 → 分析关口移到收尾）", async () => {
+  stub.closeout = vi.fn(async () => ({ ...LIST, d3_confirm_missing: ["D3 客户确认版还有 2 条客户未回"] }));
+  stub.members = vi.fn(async () => [{ username: "pm1", project_role: "manager" }]);
+  const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
+  expect(c.textContent).toContain("事实清单客户确认未闭环");
+  expect(c.textContent).toContain("客户确认版还有 2 条客户未回");
+  expect(c.textContent).not.toMatch(/D3/);
+});
+
 // issue 1933：归档登记签字页可选数据处置确认书；处置清单确认有效后才可选
 const kindOpt = (c) => c.querySelector('select[aria-label="凭证类型"] option[value="disposal"]');
 test("issue 1933 凭证类型含数据处置确认书，清单未确认时不可选", async () => {

@@ -112,10 +112,8 @@ def target(db: Session, p: Project, groups: dict[int, list[Deliverable]] | None 
     while k < LAST and _done(groups[k]):
         if k == 0 and gate1_exit_missing(db, p):     # 五期 A79：关口 1 退出还要客户范围确认单签字凭证
             break
-        if k == 1 and phase2_exit_missing(db, p):    # #1243 Q3：调研 → 分析只看资料回收完成
-            break
-        if k == ANALYSIS and analysis_exit_missing(db, p):   # 六期 A111，#1243 后移：分析 → 设计要 D3 客户确认全部闭环
-            break
+        if k == 1 and phase2_exit_missing(db, p):    # #1243 Q3：调研 → 分析只看资料回收（总成 5.13 v3.5 六条）；
+            break                                    # D3 客户确认不卡阶段推进，在收尾结项清单查（#2493，closeout.d3_missing）
         if k == DESIGN and design_exit_missing(db, p):   # 六期 A117：设计 → 验收要方案评审回流闭环、定稿签字
             break
         k += 1
@@ -142,15 +140,6 @@ def phase2_exit_missing(db: Session, p: Project) -> list[str]:
         return gap
     n = materials.required_open(db, p)
     return ([f"必需资料还有 {n} 项未回收（未提供或被拦截退回）"] if n else []) + gap
-
-
-def analysis_exit_missing(db: Session, p: Project) -> list[str]:
-    """分析 → 设计（中期汇报 / 差距分析报告签署）之前还差的事（六期 A111，#1243 从调研 → 分析后移）：
-    D3 事实清单客户确认未闭环。新流程（intake）项目，或开过客户确认轮次的项目才查；旧流程没开过的返回空。"""
-    from . import d3_confirm
-    if not p.intake and not d3_confirm.rounds(db, p):
-        return []
-    return d3_confirm.missing(db, p)
 
 
 def design_exit_missing(db: Session, p: Project) -> list[str]:
@@ -310,7 +299,7 @@ def overview(db: Session, p: Project) -> dict:
               for i, name in enumerate(PHASES)]
     cur = p.phase if 0 <= p.phase < len(PHASES) else 0
     return {"current": PHASES[cur], "target": PHASES[target(db, p, groups)], "phases": phases,
-            "exit_missing": {0: gate1_exit_missing, 1: phase2_exit_missing, ANALYSIS: analysis_exit_missing,
+            "exit_missing": {0: gate1_exit_missing, 1: phase2_exit_missing,
                              DESIGN: design_exit_missing}.get(cur, lambda *_: [])(db, p)}
 
 
