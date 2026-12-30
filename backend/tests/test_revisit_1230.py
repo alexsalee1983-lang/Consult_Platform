@@ -69,7 +69,7 @@ def test_retro_summary_has_no_mandays(pm):  # noqa: F811
                            created_by="u", days=6))
         db.commit()
     s = c.get(f"/api/projects/{code}/closeout").json()["retro_summary"]
-    assert "mandays" not in s and set(s) == {"cycle", "edit_rate", "change_orders"}
+    assert "mandays" not in s and set(s) == {"cycle", "edit_rate", "change_orders", "rework", "backflow"}   # #2432 加两项
     assert "人日" not in c.get(f"/api/projects/{code}/retro/answers").text
 
 

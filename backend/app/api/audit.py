@@ -12,8 +12,8 @@ GET /api/audit/heads   最近几次备份记下的链头，页面下拉选一个
 六期 #2009（60-v10 auditlog）：GET /api/audit/trend 近 7 天事件按类别（登录与权限、网关调用、机密级命中、规则与删除），
 北京时间逐日计数，只给计数。
 
-六期 #2448（60-v10 auditlog）：列表、导出与 GET /api/audit/count 支持快捷分段 seg（guard 机密级命中 / rules 规则变更 /
-delete 删除，口径同 trend 的机密级命中与规则与删除），count 只回 {"total": N}，给事件表标题条“共 N 条”。
+六期 #2448（60-v10 auditlog）：GET /api/audit/count 按与列表相同的筛选只回 {"total": N}，给事件表标题条“共 N 条”
+（快捷分段复用 #2437 的 action 前缀筛选）。
 
 六期 D37（#1142，负责人选 A）：GET /api/audit/chain-status 给业务负责人的只读入口（审计员也可），
 只回哈希链状态与失败条目摘要（同 /audit/status，不含记录原文）；（#1236 只读页 /audit/chain 下线，前端暂无调用方，失败卡在“我的任务”里自带摘要）。
@@ -62,7 +62,6 @@ class Filters(BaseModel):
     project_code: str | None = None
     since: datetime | None = None
     until: datetime | None = None
-    seg: str | None = None
 
 
 def filters(
@@ -72,23 +71,8 @@ def filters(
     project_code: str | None = Query(None, max_length=32),
     since: datetime | None = None,
     until: datetime | None = None,
-    seg: str | None = Query(None, pattern="^(guard|rules|delete)$", description="快捷分段：机密级命中 / 规则变更 / 删除"),
 ) -> Filters:
-    return Filters(actor=actor, action=action, result=result, project_code=project_code, since=since, until=until,
-                   seg=seg)
-
-
-def _seg_cond(seg: str):
-    from sqlalchemy import or_
-
-    from .admin import guard_hit
-
-    a = AuditLog.action
-    return {
-        "guard": (AuditLog.result == "blocked") & guard_hit(),
-        "rules": or_(a.startswith("config."), a.like("kb.rule%")),
-        "delete": or_(a.startswith("project.deletion."), a.startswith("disposal.")),
-    }[seg]
+    return Filters(actor=actor, action=action, result=result, project_code=project_code, since=since, until=until)
 
 
 def _where(stmt: Select, f: Filters) -> Select:
@@ -105,8 +89,6 @@ def _where(stmt: Select, f: Filters) -> Select:
         stmt = stmt.where(AuditLog.at >= since)
     if until:
         stmt = stmt.where(AuditLog.at < until)
-    if f.seg:
-        stmt = stmt.where(_seg_cond(f.seg))
     return stmt
 
 

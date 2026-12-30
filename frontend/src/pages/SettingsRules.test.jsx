@@ -331,3 +331,10 @@ test("A234：知识管理员提议改字段清单，须写理由，提交后出�
   expect(stub.proposeFieldList).toHaveBeenCalledWith("DSM", "constraints", "约束维度加上线窗口");
   expect(sec.textContent).toContain("审批卡");
 });
+
+test("版本与审批页签带待审数（v10 rules-*）", async () => {
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, pending: [{ id: 3, items: [], reason: "x" }, { id: 4, items: [], reason: "y" }] }));
+  stub.approvals = vi.fn(async () => ({ cards: [] }));
+  const c = await render();
+  expect([...c.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toContain("版本与审批 2");
+});

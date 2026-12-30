@@ -20,6 +20,7 @@
 六期 A121 ㉑ 复盘与沉淀（docs/项目交付整体框架.md v0.3、示意 36）：
 - 结项清单另出 retro_summary：实际周期（对计划，主计划 A100 未上线前取立项日期 + 计划周数，同 kb_precheck.need_by）、
   签字前改动率（读 B73 已记的审计 kb.sign_calibration，同一交付件重签取最后一次，不重算）、变更单数。只出数字。
+  #2432 加返工轮次（每份已提交交付件平均退回次数，sign_offs）与回流时效（客户会议会后到提交回流的平均天数，meetings）。
 - 预览候选除改稿差异外，加“题库改写”：A105 调研准备里人工改过的题面（标准版 → 本项目版；Agent 改写待核对的不算），
   A105 未合并时跳过；同样换项目代号、过机密级检测。
 - 一两句心得选填（note，≤200 字），与勾选的候选拼进同一份投料；只有心得也可提交；审计只记长度。
@@ -227,13 +228,37 @@ def _edit_rate(db: Session, p: Project) -> dict:
     return {"rate": round(sum(allr) / len(allr), 4) if allr else None, "chapters": len(allr), "deliverables": per}
 
 
+def _rework(db: Session, p: Project) -> dict:
+    """#2432：每份已提交过的交付件平均被退回次数（sign_offs.action=return，同季度评审“返工次数”口径）。"""
+    from ..models import SignOff
+
+    rows = db.execute(select(SignOff.deliverable_id, SignOff.action).where(SignOff.project_id == p.id)).all()
+    submitted = {d for d, a in rows if a == "submit"}
+    returns = sum(a == "return" and d in submitted for d, a in rows)
+    return {"avg_rounds": round(returns / len(submitted), 2) if submitted else None, "materials": len(submitted)}
+
+
+BACKFLOW_KINDS = ("kickoff", "midterm", "review", "closing", "monthly")   # 客户会议；现场访谈与调研场次不算回流时效
+
+
+def _backflow(db: Session, p: Project) -> dict:
+    """#2432：客户会议会后（day，没有取建会时间）到一键提交回流（reflowed_at）的平均天数；未提交的不计。"""
+    from ..models import Meeting
+
+    days = [(r.date() - (d or c.date())).days for d, c, r in db.execute(
+        select(Meeting.day, Meeting.created_at, Meeting.reflowed_at).where(
+            Meeting.project_id == p.id, Meeting.kind.in_(BACKFLOW_KINDS), Meeting.reflowed_at.is_not(None)))]
+    return {"avg_days": round(sum(days) / len(days), 1) if days else None, "count": len(days)}
+
+
 def retro_summary(db: Session, p: Project) -> dict:
-    """六期 A121：复盘页的三项数字（实际周期、签字前改动率、变更单数），只出数字不出正文。"""
+    """六期 A121：复盘页的数字（实际周期、签字前改动率、变更单数；#2432 加返工轮次、回流时效），只出数字不出正文。"""
     from ..models import ChangeOrder
 
     status = list(db.scalars(select(ChangeOrder.status).where(ChangeOrder.project_id == p.id)))
     return {"cycle": _cycle(p), "edit_rate": _edit_rate(db, p),
-            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)}}
+            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)},
+            "rework": _rework(db, p), "backflow": _backflow(db, p)}
 
 
 def _archive(db: Session, p: Project, dels: list[Deliverable], proofs: list[dict]) -> dict:

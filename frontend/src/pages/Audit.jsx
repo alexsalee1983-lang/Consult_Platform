@@ -137,14 +137,16 @@ export function TrendPanel() {
 }
 
 // 六期 A200：生效的筛选写在地址里（可存成视图）；起止日期不写时默认近 7 天
-export const AUDIT_KEYS = ["from", "to", "actor", "action", "result", "project_code", "seg"];
-
-// 六期 #2448（60-v10 auditlog）：事件表快捷分段（后端 seg，与其他筛选叠加）
-export const SEGS = [["", "全部"], ["guard", "机密级命中"], ["rules", "规则变更"], ["delete", "删除"]];
+// 六期 #2437（60-v10 auditlog）：表头快速筛选分段，与“操作类别”下拉同源（都写地址里的 action 前缀）
+export const AUDIT_SEGMENTS = [
+  { label: "全部", action: "" }, { label: "机密级命中", action: "guard." },
+  { label: "规则变更", action: "config." }, { label: "删除", action: "project.deletion." },
+];
+export const AUDIT_KEYS = ["from", "to", "actor", "action", "result", "project_code"];
 
 // 详情里只有元数据：长度、摘要哈希、命中类别；没有就回“—”，摘要哈希没有时用本条链哈希
 export function detailMeta(detail, rowHash) {
-  let d = {};
+  let d;
   try { d = JSON.parse(detail || "{}") || {}; } catch { d = {}; }
   const len = d.length ?? d.len;
   const h = d.sha256 || d.hash || rowHash || "";
@@ -237,11 +239,15 @@ export default function Audit() {
       <TrendPanel />
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
-        <div className="sb"><h2 className="h2">事件{total != null && <span className="sub">　共 {total} 条</span>}</h2>
-          <span className="u-seg" role="tablist" aria-label="快捷分段">{SEGS.map(([k, n]) => (
-            <button key={k || "all"} type="button" role="tab" aria-selected={filters.seg === k} className={filters.seg === k ? "on" : ""}
-              onClick={() => setFilters({ ...filters, seg: k })}>{n}</button>))}</span></div>
+        <div className="sb"><h2 className="h2">事件{total != null && <span className="sub">　共 {total} 条</span>}</h2></div>
         <ListBar page="audit" keys={AUDIT_KEYS} />
+        <div className="row wrap" role="group" aria-label="快速筛选">
+          {AUDIT_SEGMENTS.map((g) => (
+            <button key={g.label} type="button" className={`u-btn${filters.action === g.action ? " pri" : ""}`}
+              aria-pressed={filters.action === g.action}
+              onClick={() => { const next = { ...draft, action: g.action }; setDraft(next); setFilters(next); }}>{g.label}</button>
+          ))}
+        </div>
         <form className="row wrap ai-e" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
           <label className="field"><span>起</span><input type="date" value={draft.from} max={draft.to || undefined} onChange={pick("from")} /></label>
           <label className="field"><span>止</span><input type="date" value={draft.to} min={draft.from || undefined} onChange={pick("to")} /></label>

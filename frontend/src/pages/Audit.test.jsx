@@ -86,7 +86,7 @@ test("六期 2009 近 7 天事件按类别：四类图例带合计，机密级�
   state.trend = null;
 });
 
-test("#2448 v10 事件表：七列、长度/摘要哈希首4…尾4/命中类别从详情取，标题条共 N 条，快捷分段带 seg", async () => {
+test("六期 2448 v10 事件表：七列、长度/摘要哈希首4…尾4/命中类别从详情取，标题条共 N 条", async () => {
   state.status = { auto: null, alert: null };
   state.rows = [{ id: 9, at: "2027-01-08T01:12:00Z", actor: "zl", action: "kb.publish", result: "blocked",
     project_code: "BANK-A", detail: '{"length": 412, "sha256": "9f3a00000000c21e", "kinds": ["IP 规划"]}', hash: "b".repeat(64) }];
@@ -96,18 +96,25 @@ test("#2448 v10 事件表：七列、长度/摘要哈希首4…尾4/命中类别
   const tds = [...c.querySelectorAll("tbody td")].map((x) => x.textContent);
   expect(tds.slice(3)).toEqual(["BANK-A", "412", "9f3a…c21e", "IP 规划"]);
   expect(c.textContent).toContain("共 1208 条");
-  const segs = [...c.querySelectorAll('[aria-label="快捷分段"] button')];
-  expect(segs.map((b) => b.textContent)).toEqual(["全部", "机密级命中", "规则变更", "删除"]);
-  expect(segs[0].className).toBe("on");
-  await act(async () => { segs[1].click(); });
-  await act(async () => {});
-  expect(calls[calls.length - 1].seg).toBe("guard");
-  expect(counts[counts.length - 1].seg).toBe("guard");
 }, 30000);
 
-test("#2448 detailMeta：没有元数据回“—”、摘要哈希退回链哈希、类别字段兼容 categories", () => {
+test("六期 2448 detailMeta：没有元数据回“—”、摘要哈希退回链哈希、类别字段兼容 categories", () => {
   expect(detailMeta('{"reason": "x"}', "")).toEqual({ length: "—", digest: "—", cats: [] });
   expect(detailMeta("", "4b07".padEnd(60, "0") + "e9d0").digest).toBe("4b07…e9d0");
   expect(detailMeta('{"len": 3, "categories": "密钥"}', null)).toEqual({ length: 3, digest: "—", cats: ["密钥"] });
   expect(detailMeta("not json", null).cats).toEqual([]);
 });
+
+test("表头分段：点“机密级命中”按 guard. 前缀查询，点“全部”清空", async () => {
+  state.rows = [];
+  const c = await render();
+  const btn = (n) => [...c.querySelectorAll('[aria-label="快速筛选"] button')].find((b) => b.textContent === n);
+  expect(btn("全部").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => { btn("机密级命中").click(); });
+  expect(calls[calls.length - 1].action).toBe("guard.");
+  expect(btn("机密级命中").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => { btn("删除").click(); });
+  expect(calls[calls.length - 1].action).toBe("project.deletion.");
+  await act(async () => { btn("全部").click(); });
+  expect(calls[calls.length - 1].action).toBeFalsy();
+}, 30000);
