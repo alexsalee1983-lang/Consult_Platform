@@ -164,3 +164,27 @@ def test_download_schedule_blocked_by_guard_issue_1825(monkeypatch):
     r = member.get(f"{base}/saved/download")
     assert r.status_code == 422 and "机密" in r.json()["detail"]
     assert member.get(f"/api/projects/{code}/client-files").json()["exports"] == []
+
+
+def test_last_export_snapshot_for_change_notice_issue_2433():
+    """issue 2433：下载给客户确认时存本次导出的版本与场次，saved 返回 last_export 供“上次已导出 → 当前”改期通知；没导出过为 null。"""
+    code = _new_project()
+    member = logged_in_client(app, create_user(("consultant",), {code: "member"}))
+    base = f"/api/projects/{code}/survey/interview-plan"
+    s1 = [{"name": "虚拟丙", "role": "运维岗", "date": "2027-03-08", "start": "09:00", "end": "10:00"},
+          {"name": "虚拟丁", "role": "安全岗", "date": "2027-03-08", "start": "10:00", "end": "11:00"}]
+    assert member.put(f"{base}/saved", json={"sessions": s1}).status_code == 200
+    assert member.get(f"{base}/saved").json()["last_export"] is None
+    assert member.get(f"{base}/saved/download").status_code == 200
+    got = member.get(f"{base}/saved").json()
+    assert got["last_export"] == {"rev": 1, "sessions": s1}
+
+    s2 = [dict(s1[0], date="2027-03-09"), {"name": "虚拟戊", "role": "开发岗", "date": "2027-03-10", "start": "14:00", "end": "15:00"}]
+    assert member.put(f"{base}/saved", json={"sessions": s2, "base_rev": 1}).status_code == 200
+    got = member.get(f"{base}/saved").json()
+    assert got["rev"] == 2 and got["last_export"] == {"rev": 1, "sessions": s1}     # 改了没导出，仍是上次外发版本
+    assert member.get(f"{base}/saved/download?fmt=xlsx").status_code == 200
+    assert member.get(f"{base}/saved").json()["last_export"]["rev"] == 2
+    with SessionLocal() as db:
+        logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code)).all()
+        assert all("虚拟丙" not in str(lg.detail) for lg in logs)

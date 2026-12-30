@@ -25,3 +25,5 @@ class InterviewSchedule(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_by: Mapped[str] = mapped_column(String(64), default="")
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # issue 2433（迁移 0119）：最近一次下载给客户确认时的 {"rev", "sessions"} 快照，供改期通知；没导出过为 null
+    exported: Mapped[dict | None] = mapped_column(JSON, nullable=True)
