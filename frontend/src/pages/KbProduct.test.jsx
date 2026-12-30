@@ -82,7 +82,7 @@ test("2310 页头标视角：能力视角产品显示“视角：能力”，未
   expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
 });
 
-test("#2430 v10 kprod 问卷页签：槽位 · 检查点 · 闭合选项（按级编号）· 状态；空槽无选项写“—”", async () => {
+test("2430 v10 kprod 问卷页签：槽位 · 检查点 · 闭合选项（按级编号）· 状态；空槽无选项写“—”", async () => {
   await render();
   await tab("问卷");
   const t = el.querySelector("table[aria-label='问卷']");
