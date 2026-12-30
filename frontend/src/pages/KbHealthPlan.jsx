@@ -35,6 +35,34 @@ export function planFocus(items, weeks) {
   });
 }
 
+// #2455（v10 health 月度计划）：“计划 vs 实际累积”两条线 + 结论一句；只读同一份 weeks（累计计划 / 累计完成）
+export function planConclusion(d) {
+  const head = `本月计划补齐 ${d.target} 格`;
+  const w = [...(d.weeks || [])].reverse().find((x) => x.done != null);
+  if (!w) return `${head}，还没有完成记录。`;
+  const cmp = w.done > w.planned ? "略快于计划" : w.done < w.planned ? "慢于计划" : "与计划持平";
+  return `${head}，截至第 ${w.week} 周已补 ${w.done} 格，${cmp}（计划 ${w.planned} 格）。`;
+}
+
+export function PlanLine({ weeks, w = 560, h = 160 }) {
+  const ws = weeks || [];
+  const max = Math.max(1, ...ws.map((x) => Math.max(x.planned || 0, x.done || 0)));
+  const x = (i) => +(30 + (ws.length > 1 ? (i / (ws.length - 1)) * (w - 50) : 0)).toFixed(1);
+  const y = (v) => +(h - 24 - (v / max) * (h - 40)).toFixed(1);
+  const line = (vals) => vals.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(" ");
+  const done = ws.map((p) => p.done ?? null);
+  const label = `计划 vs 实际累积：计划 ${ws.map((p) => p.planned).join("、")}；实际 ${done.filter((v) => v != null).join("、") || "—"}`;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label}>
+      <line x1="30" y1={h - 24} x2={w - 20} y2={h - 24} stroke="var(--ln2)" />
+      <polyline points={line(ws.map((p) => p.planned))} fill="none" stroke="var(--tx3)" strokeWidth="2" strokeDasharray="6 4" />
+      <polyline points={line(done)} fill="none" stroke="var(--cyan)" strokeWidth="2.5" />
+      {ws.map((p, i) => <text key={p.week} x={x(i)} y={h - 6} fill="var(--tx3)" fontSize="11" textAnchor="middle">第 {p.week} 周</text>)}
+      <text x={w - 20} y="14" fill="var(--tx2)" fontSize="11" textAnchor="end">虚线 计划 · 实线 实际</text>
+    </svg>
+  );
+}
+
 export function prevMonth(month) {
   const [y, m] = month.split("-").map(Number);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
@@ -104,6 +132,8 @@ export function MonthPlan() {
             <StatusChip tone="warn">未完成 {d.open}</StatusChip>
             <span className="sub">剩余工作量 {hours(d.planned_minutes)} · 本月产能 {hours(d.capacity_minutes)} · 专家 {d.experts} 人 · 第 {d.revision} 版</span>
           </div>
+          {d.weeks?.length > 0 && <PlanLine weeks={d.weeks} />}
+          <div className="chartnote"><b>结论：</b>{planConclusion(d)}</div>
           {d.weeks?.length > 0 && (
             <div className="tbl-wrap">
               <table className="tbl" aria-label="按周累积">

@@ -44,7 +44,7 @@ DECISIONS = {"accept": "批准", "dismiss": "不批准"}
 COLORS = {"writable": "绿", "blocked": "红"}
 LAYERS = meta.TRUST_ADJUSTABLE_LAYERS          # 依据层须原文核对过（负责人 12-05 第 3 条），不给放宽或收紧建议
 DEFAULT = {"interval_days": 30, "green": 3, "red": 3, "agent": "compliance-basis", "good": 80, "poor": 50,
-           "points": ["差距", "整改|建议"]}
+           "warn_rate": 5, "points": ["差距", "整改|建议"]}
 CLIENT = "BANK-A"                              # 只用虚拟客户
 
 
@@ -230,6 +230,8 @@ def listing(db: Session) -> dict[str, Any]:
     runs = _runs(db)
     pending = cards(db)
     last = runs[-1] if runs else None
-    return {"last": {"date": last["date"], "deviated": last["deviated"], "judged": last["judged"],
+    # #2455 v10“偏差 x%（阈值 5%）”：偏差占比 = 偏差格 / 判过格；阈值 reconcile.trial.warn_rate（百分数，只做提示，不改规则）
+    rate = round(last["deviated"] * 100 / last["judged"], 1) if last and last["judged"] else None
+    return {"last": {"date": last["date"], "deviated": last["deviated"], "judged": last["judged"], "rate": rate,
                      "rules_version": last["rules_version"]} if last else None,
-            "pending": len(pending), "cards": pending}
+            "threshold": load_config()["warn_rate"], "pending": len(pending), "cards": pending}
