@@ -593,6 +593,8 @@ export const api = {
   // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
   auditMeta: () => request("/api/audit/meta"),
   auditTrend: () => request("/api/audit/trend"),
+  auditCount: (params) => request(`/api/audit/count?${new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),   // 六期 #2448 事件表“共 N 条”
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),

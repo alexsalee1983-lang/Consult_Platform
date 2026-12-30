@@ -12,6 +12,9 @@ GET /api/audit/heads   最近几次备份记下的链头，页面下拉选一个
 六期 #2009（60-v10 auditlog）：GET /api/audit/trend 近 7 天事件按类别（登录与权限、网关调用、机密级命中、规则与删除），
 北京时间逐日计数，只给计数。
 
+六期 #2448（60-v10 auditlog）：GET /api/audit/count 按与列表相同的筛选只回 {"total": N}，给事件表标题条“共 N 条”
+（快捷分段复用 #2437 的 action 前缀筛选）。
+
 六期 D37（#1142，负责人选 A）：GET /api/audit/chain-status 给业务负责人的只读入口（审计员也可），
 只回哈希链状态与失败条目摘要（同 /audit/status，不含记录原文）；（#1236 只读页 /audit/chain 下线，前端暂无调用方，失败卡在“我的任务”里自带摘要）。
 """
@@ -100,6 +103,13 @@ def query_audit(
     if before_id:
         stmt = stmt.where(AuditLog.id < before_id)
     return db.scalars(stmt.order_by(AuditLog.id.desc()).limit(limit)).all()
+
+
+@router.get("/audit/count")
+def count_audit(db: Session = Depends(get_db), f: Filters = Depends(filters)) -> dict:
+    from sqlalchemy import func
+
+    return {"total": db.scalar(_where(select(func.count(AuditLog.id)), f)) or 0}
 
 
 # (键, 中文, 条件)：登录与权限含越权被拒；规则与删除含规则提议/审批、知识规则变更、资料删除与数据处置。
