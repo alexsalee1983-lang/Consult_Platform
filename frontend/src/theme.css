@@ -754,6 +754,11 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .tierbox .wk-arc { transition: stroke-dasharray .8s cubic-bezier(.2,.7,.2,1); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tx3); flex: none; }
 .dot.r { background: var(--crim); } .dot.a { background: var(--amber); } .dot.g { background: var(--ok); } .dot.n { background: var(--tx3); }
+/* issue 2450 · v10 1459：工作台“颜色一色一义”图例条 */
+.dot.v { background: var(--vio); }   /* 紫只表示严格保护 */
+.colors { margin-top: 18px; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--ln2); border-radius: var(--r-2); display: flex; gap: 22px; flex-wrap: wrap; font-size: var(--fs-6); color: var(--tx3); }
+.colors span { display: inline-flex; align-items: center; gap: 6px; }
+.colors b { color: var(--tx2); }
 .later { display: flex; align-items: center; gap: var(--sp-2); padding: 10px var(--sp-3); border: 1px dashed var(--ln2); border-radius: var(--r-2); font-size: var(--fs-6); color: var(--tx3); }
 .later .u-btn { margin-left: auto; }
 /* 首页“待办”单面板（57-v3 C 页）：表头 + 分段筛选，急缓分层用细标题，不再一层一个面板 */
