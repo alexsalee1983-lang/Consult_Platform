@@ -791,11 +791,11 @@ export default function MyTasks() {
       </div>}
       <div className="xs t3 row g12 mt12" aria-label="颜色图例">
         <span>颜色一色一义：</span>
-        <span style={{ color: "var(--ok)" }}>绿 完成、已签</span>
-        <span style={{ color: "var(--amber)" }}>琥珀 要你动手</span>
-        <span style={{ color: "var(--crim)" }}>红 逾期、阻断</span>
-        <span style={{ color: "var(--vio)" }}>紫 严格保护</span>
-        <span style={{ color: "var(--cyan)" }}>青 推进、链接</span>
+        <span className="tx-ok">绿 完成、已签</span>
+        <span className="tx-a">琥珀 要你动手</span>
+        <span className="tx-r">红 逾期、阻断</span>
+        <span className="tx-vio">紫 严格保护</span>
+        <span className="tx-c">青 推进、链接</span>
         <span>灰 等前置</span>
       </div>
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
