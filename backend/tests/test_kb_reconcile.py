@@ -181,6 +181,11 @@ def test_collect_gaps_severity_over_hours(rules):
     # 只在默认组合以外的范围出现的缺口按兜底 0.5 计
     gaps, _ = rc.collect_gaps([("X", bank, False)], FWS, rules)
     assert {g["key"]: g["gap"] for g in gaps}[bnk] == 2
+    # #2444：传 domain_of 时每个缺口带涉及的域（月度计划按 域 · 层 汇总）；不传时为空
+    assert all(g["domains"] == [] for g in gaps)
+    gaps, _ = rc.collect_gaps([("X", bank, True)], FWS, rules, domain_of=lambda ref: "GOV" if ref.startswith("X.M") else "ACC")
+    by = {g["key"]: g for g in gaps}
+    assert by["slot:X:实践-X.M.01"]["domains"] == ["GOV"] and by["slot:X:方法-X.A.01"]["domains"] == ["ACC"]
 
 
 def test_approval_gains_same_gaps_as_fill_order(rules, monkeypatch):

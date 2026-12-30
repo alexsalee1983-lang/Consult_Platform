@@ -16,7 +16,9 @@ const COLS = {
     ["控制项", (r) => <>{r.control ? <><span className="mono">{r.control}</span> {r.name}</> : r.name}{r.required ? "" : <span className="sub"> · 非必选</span>}</>],
     ["检查点", (r) => r.checkpoints ?? "—"]],
   roles: [["受访角色", (r) => r.role], ["关注", (r) => r.focus.join(" · ")], ["时长（分钟）", (r) => r.minutes ?? "—"]],
-  questions: [["检查点", (r) => <span className="mono">{r.checkpoint}</span>], ["目标", (r) => r.objective || "—"],
+  // #2430（v10 kprod）：槽位 · 检查点 · 闭合选项（题库封闭题选项，键序即级序，按 1、2、3…编号）· 状态
+  questions: [["槽位", (r) => <span className="mono">{r.checkpoint}</span>], ["检查点", (r) => r.objective || "—"],
+    ["闭合选项（1～5 级 · 由评分标准生成）", (r) => (r.options?.length ? r.options.map((o, i) => `${i + 1} ${o}`).join(" / ") : "—")],
     ["状态", (r) => <span className="u-chip">{SLOT[r.status]?.(r) ?? r.status}</span>]],
   // #2441 对齐 60-v10 kprod：观察 = 编号 / 观察项 / 两行提示（题库没写提示时标“提示待补”）；资料 = 资料 / 对应检查点（配置没写时“待配置”）
   observe: [["编号", (r) => <span className="mono">{r.qid}</span>], ["观察项", (r) => r.item || "—"],
