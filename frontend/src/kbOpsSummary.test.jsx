@@ -50,3 +50,15 @@ test("知识运营外壳：待你处理 → 进展汇总 → 页签，各页签�
   expect(line.indexOf("<KbPending")).toBeLessThan(line.indexOf("<KbOpsSummary"));
   expect(line.indexOf("<KbOpsSummary")).toBeLessThan(line.indexOf("<SysTabs"));
 });
+
+test("#2454 本周入库副行带最近完成的入库批次号；批次表取不到只写近 7 天发布", async () => {
+  stub.kbOpsMetrics = vi.fn(async () => ({ published_7d: 74 }));
+  stub.kbHealthOverview = vi.fn(async () => ({}));
+  stub.kbBatches = vi.fn(async () => [{ job_id: 108, status: "failed" }, { job_id: 107, status: "done" }, { job_id: 99, status: "done" }]);
+  let c = await render(<KbOpsSummary />);
+  expect(c.querySelector(".u-kpi .d").textContent).toBe("近 7 天发布 · 批次 107");
+  act(() => root.unmount()); el.remove(); root = undefined;
+  stub.kbBatches = vi.fn(async () => { throw new Error("403"); });
+  c = await render(<KbOpsSummary />);
+  expect(c.querySelector(".u-kpi .d").textContent).toBe("近 7 天发布");
+});

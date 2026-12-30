@@ -10,7 +10,7 @@ import {
 } from "../sourceRegistry.js";
 import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { fmtTime } from "../localDate.js";
+import { bjDay, fmtTime } from "../localDate.js";
 
 // 三期 B16②：来源与采集页面（#978 起页名统一为“来源与采集”，补最近采集批次只读块；登记表单降为兜底，
 // 主路径是缺口与补齐里来源确认时勾“确认时登记为候选来源”）。候选 → 试用 → 正式 → 降级 → 停用；转正式在页面上由知识管理员批准。
@@ -334,6 +334,37 @@ function WeeklyPanel() {
   );
 }
 
+// #2454（v10 kopsk“来源与采集”表）：按权威类别汇总——白名单网址数（正式来源）、最近采集（最近回传过的下发包）、
+// 状态（那一包整包拒收记“N 条核验失败”，没回传过为“未采集”）。只读；逐来源明细在下面的来源列表。
+export function SummaryPanel() {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { api.kbSourceSummary().then(setRows).catch(setErr); }, []);
+  return (
+    <section className="pnl pad" aria-label="来源与采集汇总">
+      {!rows ? <Loading error={err} /> : (
+        <div className="tbl-wrap">
+        <table className="u-tbl">
+          <thead><tr><th>来源</th><th>白名单网址</th><th>最近采集</th><th>状态</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.kind}>
+                <td className="k">{r.kind}</td>
+                <td>{r.urls}</td>
+                <td>{r.last_at ? bjDay(r.last_at).slice(5) : "—"}</td>
+                <td>{r.failed > 0 ? <span className="u-chip c-a">{r.failed} 条核验失败</span>
+                  : r.last_at ? <span className="u-chip c-g">正常</span> : <span className="u-chip c-n">未采集</span>}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={4} className="sub">还没有正式来源</td></tr>}
+          </tbody>
+        </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ReturnsPanel({ admin }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
@@ -398,6 +429,7 @@ export default function KbSources() {
       <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
       <AlarmPanel want={Number(params.get("alarm")) || 0} />
       <WeeklyPanel />
+      <SummaryPanel />
       <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">
