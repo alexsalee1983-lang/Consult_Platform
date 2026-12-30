@@ -178,7 +178,7 @@ export default function SlidesPage({ code, seg }) {
       {c.closing && <DelivRing code={code} />}{/* issue 2008：交付件清单环与验收单模板（60-v10 p59-close-pack） */}
       <Workbench key={at} title={BENCHES[c.bench].title} tabs={benchTabs(c.bench, render, c.bench === "plan" ? { ppt: deck.extra } : {})} at={at} reopen="version"
         members={members} drafter="Agent" changeTo={`${b}/change`} guide={{ text: c.desc }}
-        level={fin.level} pending={fin.pending} sections={fin.sections} bulkPassable={fin.bulkPassable} onPass={fin.onPass}
+        level={fin.level} pending={fin.pending} sections={fin.sections} bulkPassable={fin.bulkPassable} onPass={fin.onPass} selfCheck={fin.selfCheck}
         onBatchPass={fin.bulkPassable ? fin.onBatchPass : undefined} projectCode={code}
         onExport={busy ? undefined : exportPpt} onFinal={() => run(async () => { await fin.finalize(); navigate(deliv(code, c.from)); })}
         basisExtra={c.bench === "mid" ? <MidBasis code={code} /> : null} />

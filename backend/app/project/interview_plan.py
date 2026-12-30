@@ -344,7 +344,8 @@ def saved_out(row: InterviewSchedule | None) -> dict | None:
             "updated_by": row.updated_by, "updated_at": row.updated_at.isoformat() if row.updated_at else None,
             "sent_by": row.sent_by, "sent_at": row.sent_at.isoformat() if row.sent_at else None,
             "confirmed_by": row.confirmed_by,
-            "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None}
+            "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None,
+            "last_export": row.exported or None}
 
 
 class FlowError(ServiceError):
@@ -487,6 +488,7 @@ def download_schedule(db: Session, user: User, project: Project, fmt: str = "doc
     if guard.check("\n".join("\t".join(r) for r in rows)).blocked:
         raise FlowError(422, "日程内容命中机密级检测，不能外发；请改角色或议题后再下载")
     data = _schedule_docx(project, STATUSES.get(row.status, ""), rows) if fmt == "docx" else _schedule_xlsx(rows)
+    row.exported = {"rev": row.rev or 0, "sessions": [dict(s) for s in row.sessions]}   # issue 2433：上次外发版本，供改期通知
     audit.record(db, actor=user.username, action="survey.interview_download", result="ok", project_code=project.code,
                  fmt=fmt, rev=row.rev or 0, sessions=len(rows), size=len(data),
                  sha256=hashlib.sha256(data).hexdigest()[:16])
