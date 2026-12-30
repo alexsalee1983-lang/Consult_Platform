@@ -27,6 +27,57 @@ export function scheduleVersion(saved, exports = []) {
   return parts.filter(Boolean).join(" · ");
 }
 
+// issue 2424（v10 p59-survey-prep 日程“客户确认”块）：按“上次已导出版本 → 当前”出变动通知文本，改期逐行。
+// 上次外发场次读保存记录 last_export（{ rev, sessions }）；后端没给时出完整日程（后端存快照见 issue 2433）。按受访人 + 角色配对，文本只写角色不写姓名。
+const NL = String.fromCharCode(10);
+const WEEK = "日一二三四五六";
+const md = (d) => `${String(d || "").slice(5, 10)}（周${WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()] || "?"}）`;
+const at = (s) => `${md(s.date)}${s.start}`;
+const skey = (s) => JSON.stringify([s.name || "", s.role || ""]);
+export function scheduleNotice(code, saved) {
+  if (!saved?.sessions?.length) return "";
+  const rev = saved.rev || 0;
+  const head = `【${code} · 现场调研日程 v${rev}】`;
+  const tail = "请接口人转告受访同事，谢谢。";
+  const last = saved.last_export;
+  if (!last?.sessions) {
+    const rows = [...saved.sessions].sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`))
+      .map((s) => `${md(s.date)}${s.start}～${s.end} ${s.role}访谈`);
+    return [head, "完整日程如下：", ...rows, tail].join(NL);
+  }
+  if (String(last.rev) === String(rev)) return [head, `与已导出的 v${rev} 相同，无新变动。`].join(NL);
+  const before = new Map(last.sessions.map((s) => [skey(s), s]));
+  const now = new Map(saved.sessions.map((s) => [skey(s), s]));
+  const lines = [];
+  for (const [k, s] of now) {
+    const o = before.get(k);
+    if (!o) lines.push(`新增：${at(s)}～${s.end} ${s.role}访谈。`);
+    else if (o.date !== s.date || o.start !== s.start || o.end !== s.end) lines.push(`改期：${at(o)} ${s.role}访谈改至 ${at(s)}。`);
+  }
+  for (const [k, o] of before) if (!now.has(k)) lines.push(`取消：${at(o)} ${o.role}访谈。`);
+  if (!lines.length) return [head, `与 v${last.rev} 相比场次时间无变动。`].join(NL);
+  return [head, `变动（v${last.rev} → v${rev}）：`, ...lines, "其余场次不变。" + tail].join(NL);
+}
+
+function ClientConfirm({ code, saved, exports }) {
+  const [copied, setCopied] = useState("");
+  const text = scheduleNotice(code, saved);
+  useEffect(() => setCopied(""), [text]);
+  const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(text))
+    .then(() => setCopied("通知文本已复制；平台不发邮件，请经公司渠道自行发送")).catch(() => setCopied("复制失败，请手动选中文本复制"));
+  return (
+    <section className="pnl pad mt8" aria-label="客户确认">
+      <div className="row"><b>客户确认</b><span className="sp" /><span className="sub">{scheduleVersion(saved, exports)}</span></div>
+      <div className="sub mt8">导出给客户确认后再改，版本 +1，需重新通知客户。平台不发邮件，复制下面的通知文本自行发送。</div>
+      {text ? <pre className="notice-txt mt8">{text}</pre> : <EmptyState>先保存日程，再出通知文本</EmptyState>}
+      <div className="row mt8">
+        <button type="button" className="u-btn sm" disabled={!text} onClick={copy}>复制通知文本</button>
+        {copied && <span className="sub">{copied}</span>}
+      </div>
+    </section>
+  );
+}
+
 export function CalTab({ code, base }) {
   const [saved, setSaved] = useState(null);
   const [exports, setExports] = useState([]);
@@ -39,6 +90,7 @@ export function CalTab({ code, base }) {
         <span className="sub">保存即版本 +1；下载日程即外发登记；已发客户确认后再改，回到草稿并需重新发确认。</span>
       </div>
       <InterviewPlan code={code} view="schedule" onSaved={setSaved} onDownloaded={loadExports} />
+      <ClientConfirm code={code} saved={saved} exports={exports} />
       <section className="pnl pad mt8" aria-label="延期怎么办">
         <b>延期怎么办</b>
         <ul className="lst sub">
