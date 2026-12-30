@@ -921,6 +921,9 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .d-f { display: flex; } .d-g { display: grid; } .d-b { display: block; } .tc { text-align: center; } .as-c { align-self: center; } .g16 { gap: var(--sp-4); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .refs.refs-c { display: block; } .chat-scroll { max-height: var(--mh, none); overflow-y: auto; }
+/* 六期 issue 2499：网络参考与知识库依据区分（未入库、不可作依据） */
+.refs-web { border-left: 2px solid var(--amber-d); padding-left: var(--sp-2); }
+.refs .ref.web { background: transparent; border-style: dashed; color: var(--tx3); }
 .bar > i.wc, .as-stack > * { background: var(--c); }
 .btn-plain { border: 0; background: transparent; color: var(--tx); padding: 0; text-align: left; font: inherit; cursor: pointer; }
 .as-score { position: relative; height: 8px; background: var(--s3); border-radius: var(--r-1); }
