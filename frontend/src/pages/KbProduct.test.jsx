@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FORBIDDEN_WORDS } from "../kbPanorama.js";
 
 let admin = false;
+let observeRows = [];
 const asked = [];
 const DATA = () => ({
   code: "SOC", name: "SOC 运营体系设计", view_kind: "能力",
@@ -20,8 +21,9 @@ const DATA = () => ({
     questions: [{ checkpoint: "SOC.ORG.01.a", control: "SOC.ORG.01", objective: "职责逐岗写明", questions: 2, status: "题库", options: ["未建立", "临时做法", "有制度并执行"], layer: "产品基线" },
       { checkpoint: "SOC.PRC.07.b", control: "SOC.PRC.07", objective: "误报回顾", questions: 0, status: "空槽", options: [], layer: "产品基线" },
       { checkpoint: "SOC.PRC.02.a", control: "SOC.PRC.02", objective: "处置升级时限", questions: 1, status: "待审候选", candidates: 2, options: [], layer: "产品基线" }],
-    observe: [],
-    docs: [{ id: "M-01", name: "组织架构与安全岗位职责文件", provider: "安全负责人", required: true, layer: "产品基线" }],
+    observe: observeRows,
+    docs: [{ id: "M-01", name: "组织架构与安全岗位职责文件", provider: "安全负责人", required: true, checkpoints: ["SOC.ORG.01"], layer: "产品基线" },
+      { id: "M-05", name: "近 3 个月安全工单导出", provider: "安全分析", required: false, checkpoints: [], layer: "产品基线" }],
     outputs: [{ code: "D4", title: "现状评估报告", stage: "分析", source: "格式骨架 + 产品基线章节 5 节 + 行业包监管段", review: "签", layer: "公司格式骨架 + 产品基线 + 行业包" }],
   },
   samples: [{ key: "R1", title: "示例报告 · BANK-A（虚拟）" }],
@@ -34,7 +36,7 @@ const { default: KbPanorama } = await import("./KbPanorama.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; admin = false; asked.length = 0; });
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; admin = false; observeRows = []; asked.length = 0; });
 const render = async (url = "/kb/panorama?view=product&product=SOC&page=product") => {
   el = document.body.appendChild(document.createElement("div"));
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><KbPanorama /></MemoryRouter>); });
@@ -86,6 +88,24 @@ test("AC-kprod-07：知识管理员：待审基线候选 N 链到 版本与审�
 test("2310 页头标视角：能力视角产品显示“视角：能力”，未给时按依据", async () => {
   await render();
   expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
+});
+
+test("2441 观察、资料页签列对齐 v10：观察项与两行提示（缺则提示待补）、资料对应检查点（缺则待配置）", async () => {
+  observeRows = [
+    { qid: "SOC-OPS-011", control: "SOC.OPS.01", item: "值班现场", tips: ["看排班表与在岗人数", "常见坑：夜班一人兼多岗"], tips_missing: false, layer: "产品基线" },
+    { qid: "SOC-OPS-012", control: "SOC.OPS.02", item: "工单抽样", tips: [], tips_missing: true, layer: "产品基线" }];
+  await render();
+  await tab("观察");
+  const heads = () => [...el.querySelector("thead").querySelectorAll("th")].map((x) => x.textContent);
+  expect(heads()).toEqual(["编号", "观察项", "两行提示", "层"]);
+  expect(el.textContent).toContain("值班现场");
+  expect(el.textContent).toContain("常见坑：夜班一人兼多岗");
+  expect(el.textContent).toContain("提示待补");
+  await tab("资料");
+  expect(heads()).toEqual(["资料", "对应检查点", "层"]);
+  expect(el.textContent).toContain("SOC.ORG.01");
+  expect(el.textContent).toContain("待配置");
+  expect(el.textContent).not.toContain("提供方");
 });
 
 test("2430 v10 kprod 问卷页签：槽位 · 检查点 · 闭合选项（按级编号）· 状态；空槽无选项写“—”", async () => {
