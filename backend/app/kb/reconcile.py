@@ -836,20 +836,23 @@ def slot_product(key: str) -> str:
 
 
 def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], bool]], frameworks: Mapping[str, Any],
-                 rules: Rules) -> tuple[list[dict[str, Any]], set[str]]:
+                 rules: Rules, domain_of: Callable[[str], str] | None = None) -> tuple[list[dict[str, Any]], set[str]]:
     """对账结果 → 缺口清单（口径 v3.4 X21）。runs：（产品，对账结果，是否默认组合或本项目组合）。
     严重度 = 受益章节逐章按槽位计：必填（依据层同必填）2、可选 1；不是默认组合的 行业 × 地域 再乘兜底 0.5；
     同一章同一范围取最重，不同范围各算一次；排序值 = 严重度合计 ÷ 预估工时（按层），不再乘项目需求。
     依据层按条款清单逐条，同一框架合成一个缺口；缺映射的检查点不出缺口（线 2 补映射，B71 报告可查）。
-    返回（缺口，本次看过的全部键）。urgency 与 gap 同值（缺口池信号强度沿用）。"""
+    返回（缺口，本次看过的全部键）。urgency 与 gap 同值（缺口池信号强度沿用）。
+    #2444：传 domain_of 时 domains 给涉及的域键（月度计划按 域 · 层 汇总），不传为空。"""
     acc: dict[str, dict[str, Any]] = {}
     seen: set[str] = set()
     sev = rules.severity
 
     def add(key: str, layer: str, product: str, ch: Mapping[str, Any], ctx: tuple[str, str, str], weight: float,
-            what: str, reasons: Iterable[str] = ()) -> None:
+            what: str, reasons: Iterable[str] = (), checkpoint: str = "") -> None:
         g = acc.setdefault(key, {"key": key, "layer": layer, "products": set(), "chapters": {}, "what": set(),
-                                 "red": False, "reasons": set()})
+                                 "red": False, "reasons": set(), "domains": set()})
+        if domain_of and (dom := domain_of(checkpoint)):
+            g["domains"].add(dom)
         g["reasons"].update(reasons)
         g["products"].add(product)
         g["red"] = g["red"] or ch["status"] == "blocked"      # 六期 B50：有不能写的章节（红格）
@@ -868,12 +871,12 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], bool]], frameworks
                         k = basis_key(c["fw"], frameworks)
                         seen.add(k)
                         if c["state"] != "ok":
-                            add(k, "依据", product, ch, ctx, w, f"{c['fw']} {c['clause']}", c.get("reasons", ()))
+                            add(k, "依据", product, ch, ctx, w, f"{c['fw']} {c['clause']}", c.get("reasons", ()), s["checkpoint"])
                     continue
                 k = slot_key(product, s["slot"])
                 seen.add(k)
                 if s["state"] != "ok":
-                    add(k, s["layer"], product, ch, ctx, w, s["checkpoint"], s.get("reasons", ()))
+                    add(k, s["layer"], product, ch, ctx, w, s["checkpoint"], s.get("reasons", ()), s["checkpoint"])
     out = []
     for g in acc.values():
         gap = round(sum(g["chapters"].values()), 2)
@@ -881,7 +884,7 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], bool]], frameworks
         out.append({"key": g["key"], "layer": g["layer"], "products": sorted(g["products"]),
                     "chapters": sorted({c for _, c in g["chapters"]})[:MAX_LIST], "what": sorted(g["what"])[:MAX_LIST],
                     "gap": gap, "urgency": gap, "hours": hours, "sort": round(gap / hours, 2), "red": g["red"],
-                    "reasons": [x for x in REASONS if x in g["reasons"]]})
+                    "reasons": [x for x in REASONS if x in g["reasons"]], "domains": sorted(g["domains"])})
     out.sort(key=lambda g: (-g["sort"], g["key"]))
     return out, seen
 
@@ -911,7 +914,7 @@ def _gap_runs(eng: Engine) -> list[tuple[str, dict[str, Any], bool]]:
 def gap_list(db: Session, base: Path | None = None) -> tuple[list[dict[str, Any]], set[str]]:
     """缺口池的唯一来源（B41 feed、B45 排序共用）：每个产品按 v5.0 范围的 行业 × 地域 对账，默认组合为主。"""
     eng = Engine(db, base)
-    return collect_gaps(_gap_runs(eng), eng.frameworks, eng.rules)
+    return collect_gaps(_gap_runs(eng), eng.frameworks, eng.rules, eng.domain_of)
 
 
 def fills(s: Supply, gap: Mapping[str, Any]) -> bool:
