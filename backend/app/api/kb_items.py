@@ -797,6 +797,9 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
         "retired": db.scalar(select(func.count()).select_from(KbItem).where(KbItem.retired.is_(True))),
         "published_30d": db.scalar(select(func.count()).select_from(KbVersion)
                                    .where(KbVersion.published_at >= month_ago)),
+        # #2443：知识运营页头“本周入库”（近 7 天发布，与 published_30d 同口径）
+        "published_7d": db.scalar(select(func.count()).select_from(KbVersion)
+                                  .where(KbVersion.published_at >= utcnow() - timedelta(days=7))),
         "searches_30d": len(searches),
         "zero_hit_searches_30d": zero,
     }
