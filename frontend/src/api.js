@@ -369,8 +369,6 @@ export const api = {
   reviewTier: (code, dcode) => request(`${dpath(code, dcode)}/review-tier`),
   // issue 2480：项目经理改审阅级（只能升），带所读版本号 rev，别人改过 409
   raiseReviewTier: (code, dcode, level, rev) => request(`${dpath(code, dcode)}/review-tier`, { method: "POST", body: JSON.stringify({ level, rev }) }),
-  // issue 2480：项目经理改审阅级（只能升），带所读版本号 rev，别人改过 409
-  raiseReviewTier: (code, dcode, level, rev) => request(`${dpath(code, dcode)}/review-tier`, { method: "POST", body: JSON.stringify({ level, rev }) }),
   // #1724：审级逐段通过、批量通过与基线一致的段（返回同 reviewTier 的审阅级视图）
   reviewPass: (code, dcode, seq) => request(`${dpath(code, dcode)}/review/pass`, { method: "POST", body: JSON.stringify({ seq }) }),
   reviewBulkPass: (code, dcode) => request(`${dpath(code, dcode)}/review/bulk-pass`, { method: "POST" }),
