@@ -169,3 +169,45 @@ def test_outputs_chapter_source_per_deliverable():
         assert (f"产品基线章节 {len(d.outline)} 节" in src) if d.outline else ("产品基线" in src)
         assert ("行业包监管段" in src) == (d.stage == "分析" and bool(prod.industry_basis)), d.code
     assert len({r["source"] for r in rows.values()}) > 1     # 不是整列同一口径
+
+
+def _get_user(user) -> dict:
+    c = logged_in_client(app, user)
+    try:
+        return c.get("/api/kb/products/SOC").json()
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_roles_tab_default_lead_witness_and_ways():
+    """#2453（v10 kprod 分工）：按控制项一行——默认主责 / 默认印证取产品访谈角色（关注含该控制项所在域，
+    题库受访角色命中多的在前、并列按配置顺序），适合方式由本产品题库渠道推（自评→问、访谈/讨论→谈、预填→料、观察→看）。"""
+    prod = config.catalog().products["SOC"]
+    personas = [p for p in prod.raw["inputs"]["personas"]]
+    view = ontology.view_of(prod, ontology.load())
+    tag = secrets.token_hex(3).upper()
+    ctrl = view.controls[0].id
+    with SessionLocal() as db:
+        db.add(SurveyQuestion(qid=f"SOC-TSR-{tag}", control=ctrl, kind="open", text="虚拟题面", options=[], products=["SOC"],
+                              variants={survey.META: {"roles": ["管理层"], "channel": "prefill"}}, updated_at=utcnow()))
+        db.commit()
+    _, body = _get(("consultant",))
+    rows = body["tabs"]["roles"]
+    assert [r["control"] for r in rows] == [s.id for s in view.controls]
+    row = rows[0]
+    dom = row["domain"]
+    fit = [p["role"] for p in personas if dom in (p.get("focus") or [])]
+    assert row["lead"] in fit and set(row["witness"]) == set(fit) - {row["lead"]}
+    assert "料" in row["ways"] and row["layer"] == "产品基线"
+    assert body["roles_note"].startswith("项目立项后成为信息源地图")
+
+
+def test_in_use_codes_only_for_members():
+    """#2453（v10 KPI“在用项目 1 BANK-A”）：只列当前用户是成员的在用项目代号；非成员只见数（红线 6）。"""
+    tag = secrets.token_hex(3).upper()
+    code = f"BANK-M{tag}"
+    _project(code)
+    mine = _get_user(create_user(("consultant",), projects={code: "member"}))
+    assert code in mine["in_use_codes"]
+    other = _get_user(create_user(("consultant",)))
+    assert code not in other["in_use_codes"] and code not in str(other)

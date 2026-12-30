@@ -12,12 +12,12 @@ const DATA = () => ({
   code: "SOC", name: "SOC 运营体系设计", view_kind: "能力",
   coverage: { rate: 76, covered: 19, total: 25 },
   baseline: { version: "v0", expert_review: "pending", pack: { version: "v1", date: "2026-12-15" } },
-  in_use: 1, ...(admin ? { candidates: 3 } : {}),
+  in_use: 1, in_use_codes: ["BANK-A"], roles_note: "项目立项后成为信息源地图的 Agent 默认版本；项目里人改的格子结项时回写候选。", ...(admin ? { candidates: 3 } : {}),
   tabs: {
     scope: [{ domain: "GOV", control: "SOC.ORG.01", name: "运营组织", checkpoints: 6, required: true, layer: "产品基线" },
       { domain: "", control: "", name: "银行 行业依据 2 项", checkpoints: null, required: true, layer: "行业包 · 银行" },
       { domain: "", control: "", name: "报告框架与汇报大纲", checkpoints: null, required: true, layer: "公司格式骨架" }],
-    roles: [{ role: "安全负责人", focus: ["组织与人员"], minutes: 60, layer: "产品基线" }],
+    roles: [{ control: "SOC.ORG.01", name: "职责与编制", lead: "安全负责人", witness: ["管理层"], ways: ["问", "料"], layer: "产品基线" }],
     questions: [{ checkpoint: "SOC.ORG.01.a", control: "SOC.ORG.01", objective: "职责逐岗写明", questions: 2, status: "题库", options: ["未建立", "临时做法", "有制度并执行"], layer: "产品基线" },
       { checkpoint: "SOC.PRC.07.b", control: "SOC.PRC.07", objective: "误报回顾", questions: 0, status: "空槽", options: [], layer: "产品基线" },
       { checkpoint: "SOC.PRC.02.a", control: "SOC.PRC.02", objective: "处置升级时限", questions: 1, status: "待审候选", candidates: 2, options: [], layer: "产品基线" }],
@@ -55,6 +55,14 @@ test("AC-kprod-01：顾问：页头三指标、无基线候选；六个页签每
   expect(kpi).toContain("v0");
   expect(kpi).toContain("模板包 v1");
   expect(kpi).toContain("在用项目");
+  expect(kpi).toContain("BANK-A");   // #2453 只列本人是成员的在用项目代号（后端过滤）
+  await tab("分工");   // #2453 v10：控制项 · 默认主责 · 默认印证 · 适合方式 + 页尾说明
+  let ths = [...el.querySelectorAll("th")].map((x) => x.textContent);
+  expect(ths.slice(0, 4)).toEqual(["控制项", "默认主责", "默认印证", "适合方式"]);
+  expect(el.textContent).toContain("管理层");
+  expect(el.textContent).toContain("问 · 料");
+  expect(el.textContent).toContain("项目立项后成为信息源地图");
+  await tab("范围");
   expect(el.textContent).not.toContain("待审基线候选");
   expect([...el.querySelectorAll("[role=tab]")].map((x) => x.textContent)).toEqual(["范围", "分工", "问卷", "观察", "资料", "交付件结构"]);
   for (const l of ["产品基线", "行业包 · 银行", "公司格式骨架"]) expect(el.textContent).toContain(l);
@@ -66,7 +74,7 @@ test("AC-kprod-01：顾问：页头三指标、无基线候选；六个页签每
   expect(el.textContent).toContain("还没有现场观察题");
   await tab("交付件结构");
   expect(el.textContent).toContain("公司格式骨架 + 产品基线 + 行业包");
-  const ths = [...el.querySelectorAll("th")].map((x) => x.textContent);   // #2442 章节来源逐行写，替换阶段列
+  ths = [...el.querySelectorAll("th")].map((x) => x.textContent);   // #2442 章节来源逐行写，替换阶段列
   expect(ths).toContain("章节来源");
   expect(ths).not.toContain("阶段");
   expect(el.textContent).toContain("格式骨架 + 产品基线章节 5 节 + 行业包监管段");
