@@ -641,6 +641,8 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .confirm-dlg { width: min(440px, 92vw); color: var(--tx); display: flex; flex-direction: column; gap: 10px; z-index: 30; }
 .confirm-dlg::backdrop { background: var(--obs); opacity: .7; }
 .confirm-dlg .col { display: flex; flex-direction: column; gap: var(--sp-1); }
+/* issue 2427 调研助手：预览 Excel 弹框 */
+.xlsx-dlg { width: min(860px, 94vw); max-height: 86vh; overflow: auto; color: var(--tx); display: flex; flex-direction: column; gap: 10px; z-index: 30; }
 .confirm-ok:not(:disabled) { border-color: var(--crim); color: var(--crim); }
 .confirm-ok:disabled { opacity: .5; }
 /* 六期 A127：全局搜索（示意 54 v4 顶栏）放在顶部一行右侧、顾问对话入口左边；项目栏档位一行与项目管理分组 */
