@@ -137,15 +137,18 @@ def _validate(q: dict) -> dict:
     if channel and channel not in BANK_CHANNELS:
         raise SurveyError(422, f"{qid} 获取渠道只能是 " + " / ".join(BANK_CHANNELS))
     prefill = [str(x.get("source", "")).strip() for x in q.get("prefill") or [] if isinstance(x, dict)]
-    obs = q.get("observe")
-    obs = obs if isinstance(obs, dict) else {}   # #2453 现场观察两行提示：看什么 / 常见坑
-    observe = {k: str(obs.get(k) or "").strip()[:120] for k in ("look", "pitfall") if str(obs.get(k) or "").strip()}
-    if guard.check("\n".join([text, *variants.values(), *(o["label"] for o in options), *roles, *observe.values()])).blocked:
+    if guard.check("\n".join([text, *variants.values(), *(o["label"] for o in options), *roles])).blocked:
         raise SurveyError(422, f"{qid} 题面、选项或受访角色含机密级内容")
     checkpoints = [str(c).strip()[:48] for c in q.get("checkpoints") or [] if str(c).strip()]   # #1751 产品页题库覆盖率
+    raw_tips = q.get("observe_tips") or []
+    if not isinstance(raw_tips, list):
+        raise SurveyError(422, f"{qid} observe_tips 应为列表（最多两行：看什么、常见坑）")
+    tips = [str(t).strip()[:60] for t in raw_tips if str(t).strip()][:2]   # #2441 产品页观察“两行提示”
+    if tips and guard.check("\n".join(tips)).blocked:
+        raise SurveyError(422, f"{qid} 观察提示含机密级内容")
     meta = {"roles": roles, "domain": str(q.get("domain", "") or "").strip(), "channel": channel,
             "prefill": [x for x in prefill if x], **({"checkpoints": checkpoints} if checkpoints else {}),
-            **({"observe": observe} if observe else {})}
+            **({"tips": tips} if tips else {})}
     if any(meta.values()):
         variants[META] = meta
     return {"qid": qid, "control": ",".join(controls)[:64], "kind": kind, "text": text, "options": options,

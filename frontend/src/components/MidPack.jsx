@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useFinal } from "../bench/useFinal.js";
-import { signChain } from "../bench/workbench.js";
+import { selfCheckWhy, signChain } from "../bench/workbench.js";
 import { fmtTime } from "../localDate.js";
 import { STATUS, current, heatRows, HEAT_COLS, level, sourceRefs } from "../pages/FactsPage.jsx";
 import { Legend, Ring } from "./charts.jsx";
@@ -194,6 +194,7 @@ export default function MidPack({ p, dcode }) {
     ],
   };
   const pendingReview = fin.level === "review" && fin.pending > 0;
+  const scWhy = selfCheckWhy(fin.selfCheck);   // issue 2477：定稿前置“草稿通过自检”
   const finalize = useCallback(async () => {
     if (!(await askConfirm({ title: "定稿中期材料？", risk: "定稿后只读，进入评审签署链（起草 → 复核 → 签署）；改过来自上游的段落，定稿前会逐条问是否写回项目全景。", okText: "定稿" }))) return;
     setBusy(true); setMsg("");
@@ -224,8 +225,8 @@ export default function MidPack({ p, dcode }) {
         <div className="sb wrap">
           <span className="cap">待我处理</span>
           {signed ? <StatusChip tone="ok">已定稿 · 进入评审签署链</StatusChip> : fin.level === "exempt" ? <StatusChip>免级 · 程序产出</StatusChip> : (
-            <button type="button" className="u-btn sm pri" disabled={busy || pendingReview || !d}
-              title={!d ? "差距报告还没读到" : pendingReview ? `还有 ${fin.pending} 段待审核` : undefined} onClick={finalize}>定稿</button>
+            <button type="button" className="u-btn sm pri" disabled={busy || pendingReview || !d || !!scWhy}
+              title={!d ? "差距报告还没读到" : pendingReview ? `还有 ${fin.pending} 段待审核` : scWhy || undefined} onClick={finalize}>定稿</button>
           )}
         </div>
         <ul className="lst">

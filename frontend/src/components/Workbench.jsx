@@ -6,7 +6,7 @@
 // 纯外壳：数据与动作都由各工作台传入（onExport / onImport / onFinal / onReopen / onRewrite / onIgnore / onEdit），外壳不直接调接口。
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { finalCheck, FORMS, mineOnly, paginate, REOPEN, reopenChoices, signChain, tabMarks, TIERS } from "../bench/workbench.js";
+import { finalCheck, FORMS, mineOnly, paginate, REOPEN, reopenChoices, selfCheckWhy, signChain, tabMarks, TIERS } from "../bench/workbench.js";
 import ImportPanel from "./ImportPanel.jsx";
 import { Drawer } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
@@ -163,7 +163,7 @@ export function ReviewPane({ tab, chain, hints, onBatchPass, basisExtra = null }
 
 export default function Workbench({
   title, tabs = [], state = "drafting", reopen = "version", baseline = false, guide = null,
-  members = [], depth = "standard", drafter = "", changeTo = "", at = "", level = "sign", pending = 0, projectCode = "", sections = [], bulkPassable = 0, onPass,
+  members = [], depth = "standard", drafter = "", changeTo = "", at = "", level = "sign", pending = 0, projectCode = "", sections = [], bulkPassable = 0, onPass, selfCheck = null,
   onExport, onImport, onFinal, onReopen, onRewrite, onIgnore, onEdit, hints, onBatchPass, basisExtra = null,
 }) {
   const [cur, setCur] = useState(() => Math.max(0, tabs.findIndex((t) => t.key === at)));   // at：初始页签（老链接 ?tab= 直达）
@@ -193,6 +193,7 @@ export default function Workbench({
   };
   const choices = reopenChoices(reopen, { baseline });
   const tier = TIERS[level] || TIERS.sign;
+  const scWhy = selfCheckWhy(selfCheck);   // issue 2477：定稿前置“草稿通过自检”，置灰并悬停列未过项
   const fin = finalCheck(level, { chain, pending, code: projectCode, typed: dlg?.typed || "", seen: !!dlg?.seen });
   // #1724：审级通过失败（409 等）留在弹框里提示，不关弹框
   const passRun = (fn) => Promise.resolve().then(fn).then(() => setDlg((d) => d && { ...d, err: "" }))
@@ -211,7 +212,7 @@ export default function Workbench({
             ? <button type="button" className="u-btn sm" onClick={() => setDlg({ kind: "reopen" })}>重开</button>
             : level === "exempt"
               ? <span className="u-chip" title={tier.rule}>免级 · 程序产出</span>
-              : <button type="button" className="u-btn sm pri" disabled={state === "blocked" || !onFinal} onClick={() => setDlg({ kind: "final", typed: "", seen: false })}>定稿</button>}
+              : <button type="button" className="u-btn sm pri" disabled={state === "blocked" || !onFinal || !!scWhy} title={scWhy || undefined} onClick={() => setDlg({ kind: "final", typed: "", seen: false })}>定稿</button>}
         </span>
       </div>
       {guide && (
@@ -235,6 +236,7 @@ export default function Workbench({
       </div>
       {ro && <div className="sub">已定稿 · 只读</div>}
       {state === "blocked" && <div className="sub">前置未完成，先看已有内容。</div>}
+      {!done && level !== "exempt" && scWhy && <div className="sub">{scWhy}，处理后再定稿。</div>}
       <div className="wb-body">
         <nav className="col g4 sub" aria-label="目录">
           {(tab.toc || (tab.items || []).filter((i) => tab.form !== "doc" && tab.form ? true : i.kind === "h")).map((i) => (

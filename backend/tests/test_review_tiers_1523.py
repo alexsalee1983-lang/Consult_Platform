@@ -243,3 +243,42 @@ def test_non_member_404(team):  # noqa: F811
         assert c.post(_url(code, "review-tier"), json={"level": "sign"}).status_code == 404
         assert c.post(_url(code, "review/bulk-pass")).status_code == 404
         assert c.post(_url(code, "review/pass"), json={"seq": 1}).status_code == 404
+
+
+# ---- issue 2477：定稿前置“草稿通过自检”，审阅级视图给自检结果 ----
+def test_self_check_field_in_view(team):  # noqa: F811
+    code, member, *_ = team
+    _approve({"review_tier.D4": "review"})
+    _draft(member, code)
+    sc = member.get(_url(code, "review-tier")).json()["self_check"]
+    assert sc["passed"] is False and sc["missing"]                            # 还没评审：不算通过
+    with SessionLocal() as db:
+        p, d = _d(db, code)
+        db.add(QualityReview(project_id=p.id, deliverable_id=d.id, revision=d.revision, status="done",
+                             issues=[{"severity": "重要", "location": "第 1 章", "dimension": "口径冲突",
+                                      "problem": "人数不一致", "suggestion": "改", "by": "agent"},
+                                     {"severity": "建议", "location": "第 2 章", "dimension": "覆盖不足",
+                                      "problem": "x", "suggestion": "y", "by": "agent"}],
+                             created_by="t"))
+        db.commit()
+    sc = member.get(_url(code, "review-tier")).json()["self_check"]
+    assert sc == {"passed": False, "missing": ["第 1 章 · 口径冲突"]}             # 只列阻断 / 重要，不带问题原文
+    with SessionLocal() as db:
+        p, d = _d(db, code)
+        db.add(QualityReview(project_id=p.id, deliverable_id=d.id, revision=d.revision, status="done",
+                             issues=[], created_by="t"))
+        db.commit()
+    assert member.get(_url(code, "review-tier")).json()["self_check"] == {"passed": True, "missing": []}
+    with SessionLocal() as db:
+        p, d = _d(db, code)
+        d.revision += 1                                                        # 改稿后旧评审不算
+        db.commit()
+    assert member.get(_url(code, "review-tier")).json()["self_check"]["passed"] is False
+
+
+@pytest.mark.parametrize("lv", ["glance", "exempt"])
+def test_self_check_not_required_below_review(team, monkeypatch, lv):  # noqa: F811
+    code, member, *_ = team
+    _profile(monkeypatch, lv)
+    _draft(member, code)
+    assert member.get(_url(code, "review-tier")).json()["self_check"] == {"passed": True, "missing": []}

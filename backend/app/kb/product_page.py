@@ -13,8 +13,7 @@
 分工（#2453 v10 kprod）：按控制项一行，默认主责 / 默认印证取产品访谈角色（inputs.personas）里关注含该控制项原域的，
   题库受访角色命中多的在前、并列按配置顺序；第一个为主责、其余印证。适合方式按本产品题库渠道推：自评→问、访谈 / 讨论→谈、
   预填→料、带观察提示的现场题→看。立项后成为信息源地图的 Agent 默认版本（roles_note）。
-观察：编号 · 观察项（题面）· 两行提示（题库 observe.look / observe.pitfall）。
-资料“对应检查点”：题库里预填来源（prefill.source）等于该资料 prefill 键的题的检查点，没登记检查点的题记控制项。
+观察、资料页签列见 #2441（_observe / _docs）。
 在用项目代号（in_use_codes）：只列当前用户是成员的在用项目（红线 6），其他只见数。
 页签“层”：公司格式骨架（模板包报告框架）/ 产品基线（产品配置）/ 行业包（industry_basis）。
 """
@@ -117,19 +116,11 @@ def _roles(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], personas: 
         hits = {r: sum(r in (m.get("roles") or []) for m in qs) for r in (str(p.get("role", "")) for p in personas)}
         fit = [str(p.get("role", "")) for p in personas if dom and dom in (p.get("focus") or [])]
         fit.sort(key=lambda r: -hits.get(r, 0))          # 稳定排序：并列保持配置顺序
-        ways = {CHANNEL_WAY.get(str(m.get("channel") or ""), "") for m in qs} | ({"看"} if any(m.get("observe") for m in qs) else set())
+        ways = {CHANNEL_WAY.get(str(m.get("channel") or ""), "") for m in qs} | ({"看"} if any(m.get("tips") for m in qs) else set())
         out.append({"control": sel.id, "name": str((raw.get(sel.id) or {}).get("name", "")), "domain": dom,
                     "lead": fit[0] if fit else "", "witness": fit[1:], "ways": [w for w in WAYS if w in ways], "layer": BASELINE})
     return out
 
-
-def _material_checkpoints(bank: list[tuple[SurveyQuestion, dict[str, Any]]]) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {}
-    for q, m in bank:
-        for src in m.get("prefill") or []:
-            acc = out.setdefault(str(src), [])
-            acc += [x for x in ([str(c) for c in m.get("checkpoints") or []] or [q.control]) if x not in acc]
-    return out
 
 
 def _pending_cards(db: Session, code: str) -> list[dict[str, Any]]:
@@ -193,13 +184,8 @@ def build(db: Session, code: str, *, admin: bool, user_id: int | None = None) ->
               for f in files if f["kind"] == "report"]
     bank = _bank(db, code)
     roles = _roles(view, raw, [p for p in inputs.get("personas") or [] if isinstance(p, dict)], bank)
-    observe = [{"qid": q.qid, "control": q.control, "item": q.text, "look": str((m.get("observe") or {}).get("look", "")),
-                "pitfall": str((m.get("observe") or {}).get("pitfall", "")), "layer": BASELINE}
-               for q, m in bank if m.get("channel") == "onsite"]
-    mat_cps = _material_checkpoints(bank)
-    docs = [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
-             "required": bool(m.get("required")), "checkpoints": mat_cps.get(str(m.get("prefill") or ""), []), "layer": BASELINE}
-            for m in inputs.get("materials") or [] if isinstance(m, dict)]
+    observe = [_observe(q, m) for q, m in bank if m.get("channel") == "onsite"]
+    docs = _docs(inputs)
     ind = bool(prod.industry_basis)
     outputs = [{"code": d.code, "title": d.title, "stage": d.stage, "source": _source(d, ind),
                 "review": REVIEW_NAMES.get(d.review_profile, ""),
@@ -228,4 +214,19 @@ def _sample(f: dict[str, Any], pack: dict[str, Any] | None) -> dict[str, Any]:
     cur = (pack or {}).get("current") or {}
     src = f.get("source") or (f"产品模板包 {cur.get('label')}" if cur.get("label") else "产品模板包")
     return {"key": f["key"], "title": f["title"], "source": src, "purpose": f.get("purpose") or SAMPLE_PURPOSE}
+
+
+def _observe(q: SurveyQuestion, meta: Mapping[str, Any]) -> dict[str, Any]:
+    """#2441 观察行（60-v10 kprod：编号 / 观察项 / 两行提示）：观察项取题面，提示取题库 observe_tips（导入存 _meta.tips）；
+    题库没写提示时 tips 为空、tips_missing 为真，先列缺，内容由线2 补题库。"""
+    tips = [str(t) for t in meta.get("tips") or []][:2]
+    return {"qid": q.qid, "control": q.control, "item": q.text, "tips": tips, "tips_missing": not tips, "layer": BASELINE}
+
+
+def _docs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """#2441 资料行（60-v10 kprod：资料 / 对应检查点 / 层）：检查点取产品配置 inputs.materials[].checkpoints；没配置时为空（界面写“待配置”）。"""
+    return [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
+             "required": bool(m.get("required")),
+             "checkpoints": [str(c).strip() for c in m.get("checkpoints") or [] if str(c).strip()], "layer": BASELINE}
+            for m in inputs.get("materials") or [] if isinstance(m, dict)]
 

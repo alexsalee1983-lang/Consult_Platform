@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { finalCheck, TIERS } from "./bench/workbench.js";
+import { finalCheck, selfCheckWhy, TIERS } from "./bench/workbench.js";
 import Workbench from "./components/Workbench.jsx";
 
 const mocks = vi.hoisted(() => ({ reviewTier: vi.fn(), finalize: vi.fn(), reviewPass: vi.fn(), reviewBulkPass: vi.fn() }));
@@ -134,4 +134,27 @@ test("useFinal：通过与批量通过调后端并以返回的审阅级刷新未
   await act(async () => { await got.onBatchPass(); });
   expect(mocks.reviewBulkPass).toHaveBeenCalledWith("BANK-A", "D1");
   expect([got.pending, got.bulkPassable]).toEqual([0, 0]);
+});
+
+// issue 2477（总成附录 C 各工序页“定稿”前置：草稿通过自检）：没过自检置灰，悬停列未过项；取不到自检结果不拦（后端定稿仍按级把关）。
+test("定稿前置：草稿没过自检置灰、悬停列未过项；通过或没给结果照常", async () => {
+  expect(selfCheckWhy(null)).toBe("");
+  expect(selfCheckWhy({ passed: true, missing: [] })).toBe("");
+  expect(selfCheckWhy({ passed: false, missing: ["第 1 章 · 口径冲突", "第 3 章 · 保密"] })).toBe("草稿未通过自检：第 1 章 · 口径冲突；第 3 章 · 保密");
+  await render(<Workbench title="差距分析报告" tabs={TABS} members={MEMBERS} level="review" onFinal={vi.fn()}
+    selfCheck={{ passed: false, missing: ["第 1 章 · 口径冲突"] }} />);
+  expect(btn("定稿").disabled).toBe(true);
+  expect(btn("定稿").title).toContain("第 1 章 · 口径冲突");
+  expect(el.textContent).toContain("草稿未通过自检");
+  act(() => root.unmount()); el.remove();
+  await render(<Workbench title="差距分析报告" tabs={TABS} members={MEMBERS} level="review" onFinal={vi.fn()} selfCheck={{ passed: true, missing: [] }} />);
+  expect(btn("定稿").disabled).toBe(false);
+});
+
+test("useFinal：带出后端审阅级视图里的自检结果", async () => {
+  mocks.reviewTier.mockResolvedValue({ level: "sign", self_check: { passed: false, missing: ["还没有完成的质量评审"] } });
+  let got;
+  function Probe() { got = useFinal("BANK-A", "D4"); return null; }
+  await render(<Probe />);
+  expect(got.selfCheck).toEqual({ passed: false, missing: ["还没有完成的质量评审"] });
 });
