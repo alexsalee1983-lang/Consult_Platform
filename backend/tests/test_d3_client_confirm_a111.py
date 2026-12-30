@@ -1,7 +1,7 @@
 """六期 A111：D3 事实清单客户确认（app/project/d3_confirm.py）。
 
 导出客户确认版 Excel（只含事实与证据编号，隐藏编号列、下拉“认可/有异议”、异议说明列）；导入客户反馈按隐藏编号逐条对上，
-异议说明过机密级检测；逐条处理异议（补证 / 修改 / 认可）；全部确认后分析 → 设计关口不再卡（#1243 Q3 后移）。虚拟客户数据。
+异议说明过机密级检测；逐条处理异议（补证 / 修改 / 认可）；全部确认后结项清单不再卡（#2493，总成 5.13 v3.5：调研 → 分析只看回收六条，D3 客户确认移到收尾）。虚拟客户数据。
 """
 import io
 import secrets
@@ -15,7 +15,7 @@ from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Meeting, Project, User
 from app.models.survey import SurveyAnswer, SurveyPack, SurveyQuestion
-from app.project import d3_confirm, post_interview, selfeval, stages
+from app.project import closeout, d3_confirm, post_interview, selfeval, stages
 
 from .conftest import create_user, logged_in_client
 
@@ -163,7 +163,7 @@ def test_accept_resolves_and_stage_gate_blocks_until_done():
     _import(c, code, _feedback(rows, {Q1: ("有异议", "时限口径不同（虚拟）"), Q2: ("认可", "")}))
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.analysis_exit_missing(db, p)
+        assert closeout.d3_missing(db, p)
     st = c.get(f"/api/projects/{code}/d3/client-confirm").json()
     item = next(i for i in st["items"] if i["key"] == Q1)
     r = c.post(f"/api/projects/{code}/d3/client-confirm/items/{item['id']}", json={"action": "accept"})
@@ -172,14 +172,14 @@ def test_accept_resolves_and_stage_gate_blocks_until_done():
                   json={"action": "bogus"}).status_code == 409                  # 已确认的轮次不能再改
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.analysis_exit_missing(db, p) == []
+        assert closeout.d3_missing(db, p) == []
 
 
 def test_post_interview_decisions_included_and_old_projects_not_gated():
     code, c = _project()
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.analysis_exit_missing(db, p) == []                      # 旧流程、没开过确认的不卡
+        assert closeout.d3_missing(db, p) == []                      # 旧流程、没开过确认的不卡
         assert stages.phase2_exit_missing(db, p) == []
         # 生产方 A110：访谈后补充的决定记录（真实写入路径）
         user = db.scalar(select(User))
@@ -198,7 +198,8 @@ def test_wrong_round_or_not_xlsx_rejected():
 
 
 def test_gate_shift_q3_materials_then_d3(monkeypatch):
-    """#1243（#1228 Q3）：调研 → 分析只看资料回收完成；D3 客户确认未闭环能进分析、不能进设计；闭环后能进设计。"""
+    """#2493（总成 5.13 v3.5，#1228 第 3 项）：调研 → 分析只看资料回收；D3 客户确认不卡任何阶段推进，
+    移到收尾：结项清单列 d3_confirm_missing，未闭环 ready=False；闭环后清单不再列。"""
     from app.models import MaterialReceipt
     from app.project import materials
 
@@ -219,17 +220,19 @@ def test_gate_shift_q3_materials_then_d3(monkeypatch):
                                blocked_count=0))
         db.commit()
         assert stages.phase2_exit_missing(db, p) == []                # 可选项 M-02 未提供不卡
-        assert stages.analysis_exit_missing(db, p)                     # D3 还没交客户确认
-        assert stages.target(db, p, empty) == analysis                # 能进分析、不能进设计
+        assert closeout.d3_missing(db, p)                              # D3 还没交客户确认
+        assert stages.target(db, p, empty) >= stages.DESIGN           # 不卡分析，也不卡设计
         p.phase = analysis
         db.commit()
-        assert stages.overview(db, p)["exit_missing"] == stages.analysis_exit_missing(db, p)
+        assert stages.overview(db, p)["exit_missing"] == []           # 分析段退出不再列 D3
+        cl = closeout.checklist(db, p)
+        assert cl["d3_confirm_missing"] == closeout.d3_missing(db, p) and cl["ready"] is False
     rows = _rows(_export(c, code))
     assert _import(c, code, _feedback(rows, {Q1: ("认可", ""), Q2: ("认可", "")})).status_code == 200
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.analysis_exit_missing(db, p) == []
-        assert stages.target(db, p, empty) >= stages.DESIGN           # D3 闭环后能进设计
+        assert closeout.d3_missing(db, p) == []
+        assert closeout.checklist(db, p)["d3_confirm_missing"] == []
 
 
 def test_gate_shift_q3_legacy_project_unchanged():
@@ -239,5 +242,6 @@ def test_gate_shift_q3_legacy_project_unchanged():
         p.phase = 1
         db.commit()
         empty = {i: [] for i in range(len(stages.PHASES))}
-        assert stages.phase2_exit_missing(db, p) == [] and stages.analysis_exit_missing(db, p) == []
+        assert stages.phase2_exit_missing(db, p) == [] and closeout.d3_missing(db, p) == []
         assert stages.target(db, p, empty) > stages.DESIGN             # 旧流程没开过确认：不加关口
+        assert closeout.checklist(db, p)["d3_confirm_missing"] == []

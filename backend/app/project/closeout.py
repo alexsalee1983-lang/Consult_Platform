@@ -117,6 +117,15 @@ def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool
     return acceptance_items(db, p)
 
 
+def d3_missing(db: Session, p: Project) -> list[str]:
+    """收尾检查项（#2493，负责人 12-30，总成 5.13 v3.5）：D3 事实清单经客户确认闭环。原在分析 → 设计关口（A111、#1243），
+    调研 → 分析只看回收六条后移到收尾，不丢。新流程（intake）项目，或开过客户确认轮次的项目才查；旧流程没开过的返回空。"""
+    from . import d3_confirm
+    if not p.intake and not d3_confirm.rounds(db, p):
+        return []
+    return d3_confirm.missing(db, p)
+
+
 def checklist(db: Session, p: Project) -> dict:
     from . import customizations
     drops = customizations.dropped(db, p)            # issue 2365（总成 2.12 ③）：与交付件表同口径，整份去掉的不计数、不挡结项
@@ -143,10 +152,11 @@ def checklist(db: Session, p: Project) -> dict:
     req = requirements.closeout_blockers(db, p)      # 五期 A73：未处理的变更单、未落实的修订指令
     accept = acceptance_items(db, p)                 # 五期 A79：合同验收标准逐条
     unticked = sum(not i["checked"] for i in accept)
-    return {"acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
+    d3 = d3_missing(db, p)
+    return {"d3_confirm_missing": d3, "acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
             "contract": contract, "retro": retro_info(db, p), "retro_summary": retro_summary(db, p), **req,
             "revisit": revisit_info(db, p), "archive": _archive(db, p, dels, proofs),
-            "ready": not (unsigned or cards or stale or pending or contract or no_acceptance or unticked
+            "ready": not (d3 or unsigned or cards or stale or pending or contract or no_acceptance or unticked
                           or req["open_change_orders"] or req["open_revisions"]),   # 六期 A169：验收不等复盘
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
             "terminate_kind": p.terminate_kind, "paused_on": p.paused_on.isoformat() if p.paused_on else None}

@@ -325,6 +325,8 @@ export default function Closeout({ p, onChange, tab }) {
     ["未处理的变更单", (list.open_change_orders || []).map((o) => `${o.request}（${o.status_name}）`)],
     ["未落实的修订指令", (list.open_revisions || []).map((r) =>
       `${r.route_name} · ${delivName(r.deliverable)}${r.section ? ` 第 ${r.section} 章` : ""}`)],
+    // issue 2493（总成 5.13 v3.5）：事实清单经客户确认闭环从调研 → 分析关口移到收尾，不丢
+    ["事实清单客户确认未闭环", (list.d3_confirm_missing || []).map((t) => t.replace(/^D3 /, ""))],
     ["缺验收单签字凭证", list.acceptance_proof_missing ? ["请在下面登记验收单签字页"] : []],
   ];
   const [h1, hsub] = tab ? CLOSE_HEAD[tab] : ["结项清单", ""];
