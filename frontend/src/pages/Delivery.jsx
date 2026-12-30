@@ -150,10 +150,11 @@ function ExportBtn({ label, run }) {
       <button type="button" className="u-btn sm" disabled={busy} onClick={go}>{busy ? "导出中…" : label}</button></div>
   );
 }
-function HeadActs({ code, tab, onAdd }) {
+// issue 2475（总成附录 C、2.11）：“登记变更”只给项目经理（项目 allowed_actions 含 manage），无权限不渲染
+function HeadActs({ code, tab, onAdd, pm }) {
   if (tab === "docs") return <ExportBtn label="导出总表" run={() => api.docsTableExport(code)} />;
   if (tab === "plan") return <ExportBtn label="导出会议表" run={() => api.meetingsTableExport(code)} />;
-  if (tab === "change") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
+  if (tab === "change") return pm && <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
   return null;
 }
 
@@ -200,7 +201,7 @@ export function DeliveryManagePage({ code }) {
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, "交付管理")}{/* issue 2033：v10 四页签同一标题“交付管理”，页签说明在哪一页 */}
-          <HeadActs code={code} tab={tab} onAdd={() => setAdd((n) => n + 1)} />
+          <HeadActs code={code} tab={tab} pm={can(p, "manage")} onAdd={() => setAdd((n) => n + 1)} />
           {tab === "docs" && (
             <>
               <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
