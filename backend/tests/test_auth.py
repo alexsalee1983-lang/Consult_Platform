@@ -629,6 +629,7 @@ PROTECTED = [
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
     ("GET", "/api/kb/sources/returns"),
+    ("GET", "/api/kb/sources/summary"),
     ("GET", "/api/kb/sources/returns/weekly"),
     ("POST", "/api/kb/sources/returns"),
     ("GET", "/api/kb/sources/dispatch"),
