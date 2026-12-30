@@ -20,9 +20,9 @@ const COLS = {
     ["状态", (r) => <span className="u-chip">{SLOT[r.status]?.(r) ?? r.status}</span>]],
   // #2441 对齐 60-v10 kprod：观察 = 编号 / 观察项 / 两行提示（题库没写提示时标“提示待补”）；资料 = 资料 / 对应检查点（配置没写时“待配置”）
   observe: [["编号", (r) => <span className="mono">{r.qid}</span>], ["观察项", (r) => r.item || "—"],
-    ["两行提示", (r) => (r.tips?.length ? r.tips.map((t) => <div key={t} className="sub">{t}</div>) : <span className="u-chip a">提示待补</span>)]],
+    ["两行提示", (r) => (r.tips?.length ? r.tips.map((t) => <div key={t} className="sub">{t}</div>) : <span className="u-chip c-a">提示待补</span>)]],
   docs: [["资料", (r) => <><span className="mono">{r.id}</span> {r.name}{r.required ? "" : <span className="sub"> · 非必需</span>}</>],
-    ["对应检查点", (r) => (r.checkpoints?.length ? <span className="mono">{r.checkpoints.join(" · ")}</span> : <span className="u-chip a">待配置</span>)]],
+    ["对应检查点", (r) => (r.checkpoints?.length ? <span className="mono">{r.checkpoints.join(" · ")}</span> : <span className="u-chip c-a">待配置</span>)]],
   outputs: [["交付件", (r) => <><span className="mono">{r.code}</span> {r.title}</>], ["章节来源", (r) => r.source || "—"],
     ["审阅级", (r) => r.review || "—"]],
 };
