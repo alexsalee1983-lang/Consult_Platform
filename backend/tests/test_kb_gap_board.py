@@ -52,6 +52,8 @@ def test_kpis_flow_and_rows():
     assert b["kpis"]["open"] == 5 and b["kpis"]["human"] == 3
     assert b["kpis"]["done_week"] == 1                         # 不做 / 重复不算补齐；10 天前的不算本周
     assert b["kpis"]["avg_days"] == round((4 + 10) / 2, 1)     # 近 30 天补齐的平均
+    # #2455 v10 KPI 附注“本周 -N”：近 7 天新开 6（含后来关掉的 2）− 近 7 天关闭 2（含不做）= 净增 4
+    assert b["kpis"]["week_delta"] == 4
     f = b["flow"]
     assert (f["pool"], f["agent"], f["collecting"], f["human"], f["review"]) == (5, 1, 1, 3, 1)
     rows = b["rows"]
