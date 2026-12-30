@@ -101,7 +101,7 @@ test("2310 页头标视角：能力视角产品显示“视角：能力”，未
   expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
 });
 
-test("#2453 观察页签：编号 · 观察项 · 两行提示（看什么 / 常见坑）", async () => {
+test("2453 观察页签：编号 · 观察项 · 两行提示（看什么 / 常见坑）", async () => {
   obs = [{ qid: "SOC-ORG-090", control: "SOC.ORG.03", item: "值班现场", look: "看排班表与在岗人数", pitfall: "夜班一人兼多岗", layer: "产品基线" }];
   await render();
   await tab("观察");
