@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # 只处理虚拟客户数据时使用。开启后：严格保护项目一律拒绝调用；自动假名化强制开启；审计标记 external；
     # 界面提示“勿输入真实客户信息”；生产环境（APP_ENV=prod）开启则拒绝启动。
     llm_external: bool = False
+    # 六期 #2497 私有模型联网搜索两步法（决策记录 2026-12-30）：默认关；模型方接口确认前只挂空实现。
+    # 开搜索只经 gateway.web_search()（知识侧 / 交付侧第一步，只带公开问题）；带项目上下文的调用恒关。
+    llm_web_search: bool = False
+    llm_web_search_domains: str = ""   # 知识侧官方域名白名单，逗号分隔（随模型方能力；空 = 不限定）
     # 登录免动态码（决策记录 2026-12-03，负责人：“只是在试用期上面关掉”）：只在试用机打开，测试机与生产保持双因素。
     # 开启后登录只验口令（锁定、口令策略、CSRF、会话照常），每次登录审计带 totp_skipped；APP_ENV=prod 时开启则拒绝启动。
     login_totp_disabled: bool = False
