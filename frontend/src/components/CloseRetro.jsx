@@ -11,7 +11,7 @@ import { Opportunities, RetroAnswers } from "./RetroAnswers.jsx";
 
 const pct = (r) => `${Math.round(r * 100)}%`;
 
-// ① 计划 vs 实际：只用结项清单 retro_summary 已有的数（周期、签字前改动率、变更单；#2012 人日下线），缺的项不出卡
+// ① 计划 vs 实际：结项清单 retro_summary 的周期、签字前改动率、变更单（#2012 人日下线，缺的项不出卡）+ 返工轮次、回流时效（缺数写暂无）
 export function planActual(s) {
   if (!s) return [];
   const cards = [];
@@ -24,6 +24,14 @@ export function planActual(s) {
   if (er) cards.push({ cap: "签字前改动率", num: er.rate == null ? "暂无" : pct(er.rate), sub: er.chapters ? `共 ${er.chapters} 章，进档位校准` : "还没有签字稿" });
   const co = s.change_orders;
   if (co) cards.push({ cap: "变更单", num: `${co.total}`, sub: `生效 ${co.effective}` });
+  // issue 2425（工序 v2 6.14 ②、v10 p59-wrapup）：返工轮次、回流时效；后端字段由线1补，没给或非数时写“暂无”
+  if (!cards.length && !s.rework && !s.backflow) return cards;
+  const rw = s.rework || {};
+  const bf = s.backflow || {};
+  const ok = (n) => typeof n === "number" && Number.isFinite(n);
+  const cnt = (n, u) => (ok(n) && n > 0 ? ` · 共 ${n} ${u}` : "");
+  cards.push({ cap: "返工轮次", num: ok(rw.avg_rounds) ? rw.avg_rounds.toFixed(1) : "暂无", sub: `每份材料平均${cnt(rw.materials, "份")}` });
+  cards.push({ cap: "回流时效", num: ok(bf.avg_days) ? `${bf.avg_days.toFixed(1)} 天` : "暂无", sub: `会后到提交${cnt(bf.count, "次")}` });
   return cards;
 }
 
