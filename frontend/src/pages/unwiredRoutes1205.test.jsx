@@ -57,7 +57,7 @@ test("api.js 封装了四个接口，kb-usage 不再封装", () => {
   expect(real.api.kbUsage).toBeUndefined();
 });
 
-test("月度计划：明细上方按 域 · 层 汇总重点（格、目标、由谁），明细保留（#2444，v10 health 月度计划）", async () => {
+test("月度计划：明细上方按 域 · 层 汇总重点（格、目标、由谁），明细保留（v10 health 月度计划，issue 2444）", async () => {
   const c = await render(<MonthPlan />);
   const s = c.querySelector('[aria-label="月度计划"]');
   const sum = s.querySelector('[aria-label="按重点汇总"]');
