@@ -5,7 +5,7 @@
   交付侧（search 默认、工具、导出）继续用旧的已发布版本（若有）。人工审核后发布不经这里，照旧直接发布。
 - 晋级：promote_due()（#2248 起 worker 每小时排 kb.candidate_promote 任务，已有没做完的不重复排、同一时刻只跑一轮；应急 python -m app.cli kb-candidate-promote [--dry-run]）
   逐个看候选：抽检判不通过 → 退回人工审核（return_to_review）；抽检还没判 → 等；
-  满 KB_CANDIDATE_DAYS 天、自动发布未暂停 → 晋级（review.publish，切换现行版本、旧版本已替代）。
+  满期（依据层 KB_CANDIDATE_DAYS_BASIS 天，默认 1，#2496；其余层 KB_CANDIDATE_DAYS 天）、自动发布未暂停 → 晋级（review.publish，切换现行版本、旧版本已替代）。
   每轮扫描顺带把抽检待判、适用 Agent 抽检（平台核验）且不在队列里的候选补排 kb.sample_agent（#2248，不等每日补排）。
 - 去向（#2248，同 #2186 口径）：route_all() 给每条候选一个去向（ROUTES 之一），各去向之和 == 候选总数、无去向 == 0，
   条数随 kb.candidate_scan 审计记下（看门狗与日报读它）。
@@ -145,12 +145,23 @@ def _route(db: Session, v: KbVersion, now: datetime, days: int, agent_on: bool, 
     return "promote" if due else "wait_days"
 
 
+def days_for(v: KbVersion) -> int:
+    """#2496：候选影子期按层取天数。依据层取 KB_CANDIDATE_DAYS_BASIS 与 KB_CANDIDATE_DAYS 的较小值
+    （只缩短不延长：试用、生产 KB_CANDIDATE_DAYS=0 时依据层仍是 0）。"""
+    from . import meta
+
+    s = get_settings()
+    if v.item.doc_type in meta.KNOWLEDGE_LAYERS["依据"]:
+        return min(s.kb_candidate_days_basis, s.kb_candidate_days)
+    return s.kb_candidate_days
+
+
 def route_all(db: Session, now: datetime | None = None) -> dict[int, str]:
     """#2248：每条候选 → 去向（ROUTES 之一）。抽检待判的：适用 Agent 抽检（平台核验、开关开、校准达标、Agent 没下过
     “拿不准”）走 Agent，其余进知识专家抽检卡（超 3 天进入库例外清单，见 sample_overdue）。"""
     from . import agent_sample, autopublish
 
-    now, days = now or utcnow(), get_settings().kb_candidate_days
+    now = now or utcnow()
     agent_on = agent_sample.enabled(db)[0]
     cache: dict[str, bool] = {}
     out: dict[int, str] = {}
@@ -158,7 +169,7 @@ def route_all(db: Session, now: datetime | None = None) -> dict[int, str]:
         kind = v.auto_review or autopublish.PLATFORM
         if kind not in cache:
             cache[kind] = autopublish.suspended(db, kind)
-        out[v.id] = _route(db, v, now, days, agent_on, cache)
+        out[v.id] = _route(db, v, now, days_for(v), agent_on, cache)
     return out
 
 
@@ -198,7 +209,7 @@ def _promote(db: Session, actor: str, dry_run: bool, now: datetime | None) -> Pr
     from . import autopublish
 
     now = now or utcnow()
-    days = get_settings().kb_candidate_days
+    s = get_settings()
     out = PromoteReport(dry_run=dry_run)
     for v in candidates(db):
         label = f"{v.item.doc_id} v{v.version}"
@@ -216,6 +227,7 @@ def _promote(db: Session, actor: str, dry_run: bool, now: datetime | None) -> Pr
             if not dry_run:
                 return_to_review(db, v, actor, "sample_failed")
             continue
+        days = days_for(v)
         due = v.candidate_since is None or aware(v.candidate_since) + timedelta(days=days) <= aware(now)
         if not due or v.sample_state == "pending" or autopublish.suspended(db, v.auto_review or autopublish.PLATFORM):
             out.waiting.append(label)
@@ -232,7 +244,8 @@ def _promote(db: Session, actor: str, dry_run: bool, now: datetime | None) -> Pr
         by = {k: 0 for k in ROUTES}
         for r in route.values():
             by[r] += 1
-        audit.record(db, actor=actor, action="kb.candidate_scan", result="allowed", days=days, **out.counts(),
+        audit.record(db, actor=actor, action="kb.candidate_scan", result="allowed", days=s.kb_candidate_days,
+                     days_basis=s.kb_candidate_days_basis, **out.counts(),
                      sample_enqueued=out.sample_enqueued, routes=by)
     return out
 

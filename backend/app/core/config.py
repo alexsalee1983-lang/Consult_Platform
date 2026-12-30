@@ -197,6 +197,9 @@ class Settings(BaseSettings):
     kb_sample_rate_compliance: float = 0.1
     kb_candidate_shadow: bool = True
     kb_candidate_days: int = 7
+    # #2496（负责人 2026-12-30“同意”）：依据层（SRC、REF、ENF，已由独立家族 Agent 抽检，#2308）候选影子期单独配置，默认 1 天；
+    # 方法层、实践层等仍按 KB_CANDIDATE_DAYS；依据层取两者较小值（只缩短不延长，KB_CANDIDATE_DAYS=0 时仍为 0）。出问题按批次撤回（#2347），不放宽抽检闸门。
+    kb_candidate_days_basis: int = 1
     # 知识入库流水线（#1222，app/kb/ingest_run.py）：worker 每日扫 KB_INGEST_DIR 下的回传批次目录，以 KB_INGEST_USER 跑
     # kb-ingest-run；两项都配了才跑。题集默认同回归评测门；比上一批下降超过 DROP_MAX 或低于 KB_EVAL_MIN_ACCURACY 整批撤回
     kb_ingest_dir: str = ""
