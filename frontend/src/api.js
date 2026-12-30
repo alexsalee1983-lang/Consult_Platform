@@ -438,6 +438,9 @@ export const api = {
   clientMaterialsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/materials/client.xlsx`),
   // 六期 issue 1687：导出项目全景（xlsx 带隐藏编号，经统一导入回来）；观察要点抽屉（按场次列完整要点与知识条目）
   factsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/facts/export.xlsx`),
+  // issue 2478：交付管理页头导出交付件总表 / 客户会议表（xlsx，导出即自动登记，审计哈希与件型）
+  docsTableExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/docs/export`, { method: "POST" }),
+  meetingsTableExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/client-meetings/export`, { method: "POST" }),
   observeGuide: (code, role = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/observe-guide${role ? `?role=${encodeURIComponent(role)}` : ""}`),
   clientQuestionnaireXlsx: (code, pack) => download(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/client.xlsx`),
