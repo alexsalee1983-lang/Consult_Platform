@@ -231,6 +231,11 @@ def _tool_call(body: dict, model: str, key: str, name: str, args: dict):
     return StreamingResponse(events(), media_type="text/event-stream")
 
 
+SEARCH_HITS = [{"url": "https://www.gov.cn/zhengce/mock-1.html", "title": "（模拟）公开法规"},
+               {"url": "https://std.samr.gov.cn/mock-2", "title": "（模拟）国家标准"},
+               {"url": "https://example.com/mock-3", "title": "（模拟）非官方页面"}]
+
+
 @app.post("/v1/chat/completions")
 async def completions(request: Request):
     body = await request.json()
@@ -256,8 +261,14 @@ async def completions(request: Request):
     created = int(time.time())
 
     if not body.get("stream"):
+        message = {"role": "assistant", "content": text}
+        ws = body.get("web_search") or {}
+        if ws.get("enabled"):   # #2497 联网搜索桩：只返回虚拟的公开网址，限定域名时只给域内的
+            allow = ws.get("domains") or []
+            message["search_results"] = [h for h in SEARCH_HITS if not allow or any(
+                h["url"].split("/")[2] == a or h["url"].split("/")[2].endswith("." + a) for a in allow)]
         return {"id": "mock-" + key[:12], "object": "chat.completion", "created": created, "model": model,
-                "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
                 "usage": usage}
 
     def events():
