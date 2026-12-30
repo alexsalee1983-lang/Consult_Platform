@@ -106,7 +106,7 @@ export default function Settings() {
     <>
       <PageHeader cap="设置 · 所有人" title="设置" desc="个人设置人人可改，只影响自己" />
       <section className="pnl pad" aria-label="个人设置">
-        <h2 className="h2">个人设置</h2>
+        <h2 className="h2">个人设置 <span className="xs t3">本人可改</span></h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
         <div className="col g12 mt12"><Prefs /><ProxyPeriod /></div>
       </section>
