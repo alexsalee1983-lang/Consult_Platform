@@ -30,7 +30,8 @@ const SEVERITY = { critical: ["严重", "danger"], warning: ["警告", "warn"] }
 const fmtDate = (at) => fmtTime(at, { short: true, empty: "—" });   // A185：统一北京时间
 const ALERT_LABEL_NAMES = { route: "接口", service: "上游", kind: "类型", source: "来源" };
 
-function FiringAlerts() {
+// #2431：告警只取一次，计数行（正在触发的告警）与下面的告警表共用
+function useAlerts() {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
@@ -39,6 +40,10 @@ function FiringAlerts() {
     api.adminAlerts().then(setD).catch((e) => setError(e.message || String(e)));
   }, []);
   useEffect(load, [load]);
+  return { d, error, load };
+}
+
+function FiringAlerts({ d, error, load }) {
   if (error) return <div className="pnl pad err" role="alert">告警加载失败：{error} <button type="button" className="u-btn sm" onClick={load}>重试</button></div>;
   if (!d) return <Loading what="正在触发的告警" />;
   const alerts = d.alerts || [];
@@ -163,7 +168,9 @@ function QueueAndJobs() {
 
 // 六期 A192（#1435，54-v4 平台管理 › 运行状况）：四个计数 + 近 7 天小趋势（取 /api/admin/status-trend，图表复用 charts.jsx Spark）。
 // 网关排队只有当前值（排队不落库），超阈值标琥珀；其余三项按北京时间逐日计数。
-export function StatusTiles() {
+// #2431（60-v10 padmin）：四项改为 今日请求 / 后台任务（今天，含失败）/ 网关调用（今天，含机密级拒绝与排队）/ 正在触发的告警；
+// 有失败、排队超阈值、有告警的标琥珀。告警计数取页面已取的 alerts（未取到时显示“—”）。
+export function StatusTiles({ alerts }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
@@ -176,11 +183,17 @@ export function StatusTiles() {
   if (!d) return <Loading what="运行计数" />;
   const last = (xs) => xs[xs.length - 1] ?? 0;
   const q = d.queue || { waiting: 0, alert: 0 };
+  const failed = last(d.job_failed);
+  const queueHot = q.alert > 0 && q.waiting >= q.alert;
+  const firing = alerts?.available ? (alerts.alerts || []).length : null;
+  const alertNote = !alerts ? "" : alerts.available ? "" : alerts.configured ? "监控连不上" : "未接入监控";
+  // [标题, 数值, 近 7 天序列, 标琥珀, 补充说明]
   const tiles = [
-    ["网关排队", `${q.waiting} / ${q.alert}`, null, q.alert > 0 && q.waiting >= q.alert],
-    ["模型调用（今天）", last(d.llm_calls), d.llm_calls],
-    ["后台任务失败（今天）", last(d.job_failed), d.job_failed],
-    ["机密级拦截（近 7 天）", d.guard_blocks.reduce((a, b) => a + b, 0), d.guard_blocks],
+    ["今日请求", d.requests_today ?? "—", null, false, "本进程接口请求"],
+    ["后台任务（今天）", last(d.job_finished || []), d.job_finished, failed > 0, `失败 ${failed}`],
+    ["网关调用（今天）", last(d.llm_calls), d.llm_calls, queueHot,
+      `拒绝 ${last(d.guard_blocks)}（机密级） · 排队 ${q.waiting} / ${q.alert}`],
+    ["正在触发的告警", firing ?? "—", null, firing > 0, alertNote],
   ];
   // #2037（60-v10 padmin 运行状况）：接口 p95 近 24 小时逐时，超阈值标红；后端 api_p95 / p95_alert_ms 未到时只画底线（后端字段 #2043）
   const p95 = (d.api_p95 || []).map((x) => ({ label: x.hour, value: x.ms }));
@@ -188,13 +201,14 @@ export function StatusTiles() {
   return (
     <>
     <div className="kpis" aria-label="运行计数">
-      {tiles.map(([label, v, series, warn]) => (
+      {tiles.map(([label, v, series, warn, note]) => (
         <div key={label} className={warn ? "pnl pad bd-a" : "pnl pad"}>
           <div className="sub">{label}</div>
           <div className="row g8">
             <b className="kpi-v">{v}</b>
             {series && <div className="ml-a w-spark"><Spark values={series} w={110} h={28} area={false} label={`${label}近 7 天（${d.days[0]}～${last(d.days)}）`} /></div>}
           </div>
+          {note && <div className="sub">{note}</div>}
         </div>
       ))}
     </div>
@@ -210,13 +224,14 @@ export function StatusTiles() {
 export default function AdminStatus() {
   const [h, setH] = useState(null);
   const [error, setError] = useState(null);
+  const alerts = useAlerts();
   useEffect(() => { api.health().then(setH).catch(setError); }, []);
   if (!h) return <Loading error={error} />;
   return (
     <>
       <PageHeader cap="平台管理 · 系统管理员" title="平台管理" desc={`运行状况 · ${h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"}`} />
       <div className="col g12">
-      <StatusTiles />
+      <StatusTiles alerts={alerts.d} />
       <div className="tbl-wrap">
       <table className="tbl" aria-label="组件状况">
         <thead><tr><th>组件</th><th>状态</th></tr></thead>
@@ -228,7 +243,7 @@ export default function AdminStatus() {
         </tbody>
       </table>
       </div>
-      <FiringAlerts />
+      <FiringAlerts {...alerts} />
       <QueueAndJobs />
       <StorageBackup />
       </div>

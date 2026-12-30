@@ -321,6 +321,8 @@ def status_trend(db: Session = Depends(get_db)) -> dict:
         "llm_calls": _daily(db, LlmUsage.at, starts),
         "guard_blocks": _daily(db, AuditLog.at, starts, AuditLog.result == "blocked", guard),
         "job_failed": _daily(db, Job.finished_at, starts, Job.status == "failed"),
+        "job_finished": _daily(db, Job.finished_at, starts),   # #2431：每天跑完的后台任务（完成 + 失败）
+        "requests_today": metrics.api_requests_today(),      # #2431：今日接口请求数（本进程，只有计数）
         "api_p95": metrics.api_p95(),               # #2043：近 24 小时逐时接口 p95（本进程，只有毫秒数）
         "p95_alert_ms": s.api_p95_alert_ms,
     }

@@ -19,13 +19,15 @@ const COLS = {
   // #2430（v10 kprod）：槽位 · 检查点 · 闭合选项（题库封闭题选项，键序即级序，按 1、2、3…编号）· 状态
   questions: [["槽位", (r) => <span className="mono">{r.checkpoint}</span>], ["检查点", (r) => r.objective || "—"],
     ["闭合选项（1～5 级 · 由评分标准生成）", (r) => (r.options?.length ? r.options.map((o, i) => `${i + 1} ${o}`).join(" / ") : "—")],
-    ["状态", (r) => <span className="u-chip">{r.status === "题库" ? `题库 ${r.questions} 题` : "空槽 · 项目里由 Agent 补题"}</span>]],
+    ["状态", (r) => <span className="u-chip">{SLOT[r.status]?.(r) ?? r.status}</span>]],
   observe: [["题号", (r) => <span className="mono">{r.qid}</span>], ["控制项", (r) => <span className="mono">{r.control}</span>]],
   docs: [["编号", (r) => <span className="mono">{r.id}</span>], ["资料", (r) => r.name], ["提供方", (r) => r.provider],
     ["必需", (r) => (r.required ? "是" : "否")]],
-  outputs: [["交付件", (r) => <><span className="mono">{r.code}</span> {r.title}</>], ["阶段", (r) => r.stage],
+  outputs: [["交付件", (r) => <><span className="mono">{r.code}</span> {r.title}</>], ["章节来源", (r) => r.source || "—"],
     ["审阅级", (r) => r.review || "—"]],
 };
+// 问卷槽三态（#2442 v10 kprod）：“待审候选”只给知识管理员（张数 = 待审基线候选卡里指向该检查点或其控制项的张数）
+const SLOT = { 题库: (r) => `题库 ${r.questions} 题`, 空槽: () => "空槽 · 项目里由 Agent 补题", 待审候选: (r) => `待审候选 · ${r.candidates} 张` };
 const EMPTY = { observe: "题库里还没有现场观察题（获取渠道“现场”）。" };
 
 // 三层继承（60-v10 kprod 的步骤图）：公司格式骨架 → 产品基线（本页）→ 行业包叠加 → 项目裁剪；节点说明是固定口径文字，不是数据

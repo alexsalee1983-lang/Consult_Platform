@@ -202,6 +202,7 @@ class MetricsMiddleware:
 _HOUR_CAP = 5000
 _KEEP_HOURS = 24
 _hourly: dict[int, deque[float]] = {}
+_hour_n: dict[int, int] = {}   # #2431：每小时请求总数（不受 _HOUR_CAP 限制），给“今日请求”
 _BJ_SECONDS = 8 * 3600
 
 
@@ -212,7 +213,9 @@ def record_api_ms(ms: float, now: float | None = None) -> None:
         q = _hourly[hour] = deque(maxlen=_HOUR_CAP)
         for old in [h for h in _hourly if h <= hour - _KEEP_HOURS]:
             del _hourly[old]
+            _hour_n.pop(old, None)
     q.append(ms)
+    _hour_n[hour] = _hour_n.get(hour, 0) + 1
 
 
 def _p95(xs: list[float]) -> int:
@@ -232,8 +235,16 @@ def api_p95(now: float | None = None) -> list[dict]:
     return out
 
 
+def api_requests_today(now: float | None = None) -> int:
+    """#2431：北京时间今天 0 点起本进程的接口请求数（只有计数）。"""
+    t = time.time() if now is None else now
+    start = int(((t + _BJ_SECONDS) // 86400 * 86400 - _BJ_SECONDS) // 3600)
+    return sum(n for h, n in list(_hour_n.items()) if h >= start)
+
+
 def reset_api_latency() -> None:
     _hourly.clear()
+    _hour_n.clear()
 
 
 # 六期 A251（#1608）：前端交互耗时，只按路由模板计数（app/api/client_perf.py）；慢 = 超过 SLOW_MS

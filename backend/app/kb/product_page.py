@@ -6,6 +6,10 @@
 - 基线版本 = 产品配置 version（问卷、资料清单、观察清单的版本随产品配置，A234）；模板包当前生效版另列。
 - 在用项目数 = 立项快照产品为本产品、未删除、未终止、未验收的项目数（练习项目不算）；只给数，不列项目代号（红线 6）。
 - 待审基线候选数 = 待审批的“模板与产品基线升版候选”卡（owner_gate TPL）里 target 以本产品代号开头的张数；只给知识管理员。
+问卷槽状态（#2442 v10 kprod）：题库 / 空槽；知识管理员另见第三态“待审候选”——待审批 TPL 卡里 target 为本产品、basis 含该检查点
+  全码或其控制项的张数（candidates），其他角色不给。
+交付件结构“章节来源”（#2442）逐行写：文稿类 = 格式骨架 + 产品基线章节 N 节，工具类 = 程序生成 + 产品基线章节；
+  分析阶段交付件（差距分析）另加行业包监管段（产品有行业依据时）。
 页签“层”：公司格式骨架（模板包报告框架）/ 产品基线（产品配置）/ 行业包（industry_basis）。
 """
 from __future__ import annotations
@@ -50,7 +54,7 @@ def _question_checkpoints(db: Session, code: str) -> tuple[dict[str, int], dict[
 
 
 def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict[str, int],
-           options: Mapping[str, list[str]] | None = None) -> list[dict[str, Any]]:
+           options: Mapping[str, list[str]] | None = None, cand: dict[str, int] | None = None) -> list[dict[str, Any]]:
     out = []
     for sel in view.controls:
         objectives = {str(c.get("id")): str(c.get("objective", "")) for c in (raw.get(sel.id) or {}).get("checkpoints") or []}
@@ -59,6 +63,11 @@ def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict
             out.append({"checkpoint": full, "control": sel.id, "objective": objectives.get(cp, ""),
                         "questions": have.get(full, 0), "status": "题库" if have.get(full) else "空槽",
                         "options": list((options or {}).get(full, []))})
+            if cand is not None:
+                n = cand.get(full, 0) + cand.get(sel.id, 0)
+                out[-1]["candidates"] = n
+                if n:
+                    out[-1]["status"] = "待审候选"
     return out
 
 
@@ -68,13 +77,32 @@ def in_use(db: Session, code: str) -> int:
                                 Project.accepted_on.is_(None), ~Project.code.startswith("PRACTICE-"))) or 0)
 
 
-def pending_candidates(db: Session, code: str) -> int:
+def _pending_cards(db: Session, code: str) -> list[dict[str, Any]]:
     from ..services import owner_gate
 
     pat = re.compile(rf"{re.escape(code)}(?![A-Za-z0-9])")
     rows = db.execute(select(RuntimeConfigItem.value).join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
                       .where(RuntimeConfigVersion.status == owner_gate.PENDING, RuntimeConfigItem.key.like(owner_gate.TPL + "%")))
-    return sum(1 for (v,) in rows if pat.match(str((v or {}).get("target") or "")))
+    return [v or {} for (v,) in rows if pat.match(str((v or {}).get("target") or ""))]
+
+
+def pending_candidates(db: Session, code: str) -> int:
+    return len(_pending_cards(db, code))
+
+
+def _basis_counts(cards: list[dict[str, Any]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for c in cards:
+        for b in {str(x) for x in c.get("basis") or []}:
+            out[b] = out.get(b, 0) + 1
+    return out
+
+
+def _source(d: Any, industry: bool) -> str:
+    parts = ["格式骨架" if d.edit == "doc" else "程序生成", f"产品基线章节 {len(d.outline)} 节" if d.outline else "产品基线"]
+    if industry and d.stage == "分析":
+        parts.append("行业包监管段")
+    return " + ".join(parts)
 
 
 def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
@@ -91,7 +119,8 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
     except ValueError:
         view = ontology.View(product=code, controls=())
     raw = pn.catalog()
-    slots = _slots(view, raw, *_question_checkpoints(db, code))
+    cards = _pending_cards(db, code) if admin else None
+    slots = _slots(view, raw, *_question_checkpoints(db, code), _basis_counts(cards) if cards is not None else None)
     covered = sum(1 for s in slots if s["questions"])
     try:
         pack: dict[str, Any] | None = packs.get(code)
@@ -114,9 +143,11 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
                if (not q.products or code in q.products) and _channel(q) == "onsite"]
     docs = [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
              "required": bool(m.get("required")), "layer": BASELINE} for m in inputs.get("materials") or [] if isinstance(m, dict)]
-    layer_out = f"{SKELETON} + {BASELINE}" + (f" + {INDUSTRY}" if prod.industry_basis else "")
-    outputs = [{"code": d.code, "title": d.title, "stage": d.stage,
-                "review": REVIEW_NAMES.get(d.review_profile, ""), "layer": layer_out}
+    ind = bool(prod.industry_basis)
+    outputs = [{"code": d.code, "title": d.title, "stage": d.stage, "source": _source(d, ind),
+                "review": REVIEW_NAMES.get(d.review_profile, ""),
+                "layer": (f"{SKELETON} + " if d.edit == "doc" else "") + BASELINE
+                + (f" + {INDUSTRY}" if ind and d.stage == "分析" else "")}
                for d in prod.deliverables]
 
     head: dict[str, Any] = {
@@ -125,7 +156,7 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
                      "pack": (pack or {}).get("current")},
         "in_use": in_use(db, code)}
     if admin:
-        head["candidates"] = pending_candidates(db, code)
+        head["candidates"] = len(cards or [])
     return {"code": code, "name": prod.name, "view_kind": prod.view_kind, **head,
             "tabs": {"scope": scope, "roles": roles, "questions": slots, "observe": observe, "docs": docs, "outputs": outputs},
             "samples": [_sample(f, pack) for f in files if f["kind"] == "sample"]}
