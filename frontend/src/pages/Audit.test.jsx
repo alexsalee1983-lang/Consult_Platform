@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
+const counts = [];
 const state = { trend: null, rows: [], status: { auto: { at: "2027-01-08T03:00:00Z", ok: true, checked: 120 }, alert: null } };
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
@@ -18,11 +19,12 @@ vi.mock("../api.js", async (orig) => ({
     auditTrend: async () => state.trend,
     auditHeads: async () => [{ at: "2027-01-08T02:00:00Z", stamp: "20270108T020000Z", head_id: 7, head_hash: "c".repeat(64) }],
     audit: async (p) => { calls.push(p); return state.rows; },
+    auditCount: async (p) => { counts.push(p); return { total: 1208 }; },
     auditExport: async () => ({}),
     verifyAudit: async () => ({ ok: true, checked: 1, legacy: 0 }),
   },
 }));
-const { default: Audit, range, detailText } = await import("./Audit.jsx");
+const { default: Audit, range, detailText, detailMeta } = await import("./Audit.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -35,16 +37,16 @@ async function render() {
   await act(async () => {});
   return el;
 }
-afterEach(() => { act(() => root.unmount()); el.remove(); calls.length = 0; });
+afterEach(() => { act(() => root.unmount()); el.remove(); calls.length = 0; counts.length = 0; });
 
 test("操作列显示中文名、悬停看代码；越权被拒醒目；详情键名翻译", async () => {
   state.rows = [{ id: 3, at: "2027-01-08T03:00:00Z", actor: "u1", action: "project.read", result: "denied",
     project_code: "BANK-A", detail: '{"reason": "not_member", "length": 12}', hash: "a".repeat(64) }];
   const c = await render();
-  const td = [...c.querySelectorAll("td")].find((x) => x.textContent === "查看项目");
+  const td = [...c.querySelectorAll("td span")].find((x) => x.textContent === "查看项目");
   expect(td.title).toBe("project.read");
   expect(c.querySelector("td .u-chip b").textContent).toBe("越权被拒");
-  expect(c.textContent).toContain("原因：not_member；长度：12");
+  expect(c.querySelector("tbody tr").title).toContain("原因：not_member；长度：12");
   expect([...c.querySelectorAll("option")].map((o) => o.textContent)).toContain("资料删除");
   expect(c.textContent).toContain("最近自动校验（每小时）");
   expect(c.textContent).toContain("备份 20270108T020000Z");
@@ -82,4 +84,30 @@ test("六期 2009 近 7 天事件按类别：四类图例带合计，机密级�
   expect(p.textContent).toContain("机密级命中 6 次");
   expect(p.querySelectorAll("rect").length).toBe(7);
   state.trend = null;
+});
+
+test("#2448 v10 事件表：七列、长度/摘要哈希首4…尾4/命中类别从详情取，标题条共 N 条，快捷分段带 seg", async () => {
+  state.status = { auto: null, alert: null };
+  state.rows = [{ id: 9, at: "2027-01-08T01:12:00Z", actor: "zl", action: "kb.publish", result: "blocked",
+    project_code: "BANK-A", detail: '{"length": 412, "sha256": "9f3a00000000c21e", "kinds": ["IP 规划"]}', hash: "b".repeat(64) }];
+  const c = await render();
+  expect([...c.querySelectorAll("thead th")].map((x) => x.textContent))
+    .toEqual(["时间", "操作人", "事件", "对象", "长度", "摘要哈希", "命中类别"]);
+  const tds = [...c.querySelectorAll("tbody td")].map((x) => x.textContent);
+  expect(tds.slice(3)).toEqual(["BANK-A", "412", "9f3a…c21e", "IP 规划"]);
+  expect(c.textContent).toContain("共 1208 条");
+  const segs = [...c.querySelectorAll('[aria-label="快捷分段"] button')];
+  expect(segs.map((b) => b.textContent)).toEqual(["全部", "机密级命中", "规则变更", "删除"]);
+  expect(segs[0].className).toBe("on");
+  await act(async () => { segs[1].click(); });
+  await act(async () => {});
+  expect(calls[calls.length - 1].seg).toBe("guard");
+  expect(counts[counts.length - 1].seg).toBe("guard");
+}, 30000);
+
+test("#2448 detailMeta：没有元数据回“—”、摘要哈希退回链哈希、类别字段兼容 categories", () => {
+  expect(detailMeta('{"reason": "x"}', "")).toEqual({ length: "—", digest: "—", cats: [] });
+  expect(detailMeta("", "4b07".padEnd(60, "0") + "e9d0").digest).toBe("4b07…e9d0");
+  expect(detailMeta('{"len": 3, "categories": "密钥"}', null)).toEqual({ length: 3, digest: "—", cats: ["密钥"] });
+  expect(detailMeta("not json", null).cats).toEqual([]);
 });

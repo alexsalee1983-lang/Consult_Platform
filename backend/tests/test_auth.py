@@ -131,6 +131,7 @@ PROTECTED = [
     ("GET", "/api/audit/status"),
     ("GET", "/api/audit/trend"),                                    # 六期 #2009 近 7 天事件按类别
     ("GET", "/api/audit/heads"),
+    ("GET", "/api/audit/count"),                                    # 六期 #2448 事件表“共 N 条”
     ("GET", "/api/audit/chain-status"),
     ("GET", "/api/audit/deletions"),
     ("GET", "/api/auth/me"),
