@@ -22,9 +22,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 
-from sqlalchemy import Row, select
+from sqlalchemy import Row, and_, or_, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -34,6 +35,8 @@ from ..core.db import utcnow
 from ..models import Job, KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
 from . import agent_review, autopublish, candidate, meta, sources
+
+log = logging.getLogger(__name__)
 
 AGENT = "kb-reviewer"
 REVIEWER = f"agent:{AGENT}"
@@ -210,10 +213,58 @@ def due(db: Session) -> list[KbVersion]:
     return [v for v in autopublish.sample_queue(db) if eligible(v)]
 
 
+# #2468：待抽检（sample_state=pending）的去向，各去向之和 == 待抽检总数；只有 due 归 Agent 可跑
+REASONS = {"due": "Agent 可抽检、待排队", "busy": "已在排队 / 执行中的 Agent 抽检任务里",
+           "off_queue": "不是现行版本也不是候选（被新版取代、退回在审、已驳回），不进抽检队列",
+           "retired": "条目已下线", "human_rule": "按规则人工抽检（人审版本被合规关 / 认可类抽中，来源为空）",
+           "human_layer": "知识审核 Agent 发布的非依据层，按 #2308 人工抽检",
+           "agent_unsure": "Agent 拿不准，转人工抽检", "same_family": "审核模型与起草模型同家族，转人工抽检",
+           "guard": "条款含机密级内容，未发送给模型，转人工抽检", "calibration": "校准抽中，待知识专家复核",
+           "retry_exhausted": "模型不可用类重判满次数，留人工（换真实模型后可 --retry-temp）",
+           "other": "其他（已有 Agent 结论待回写等）"}
+
+
+def reason(v: KbVersion, busy: set[int]) -> str:
+    """#2468：一条待抽检版本为什么（不）被 Agent 选中；只返回去向键，不读正文。"""
+    if v.item.retired:
+        return "retired"
+    if v.item.current_version_id != v.id and v.status != candidate.STATUS:
+        return "off_queue"
+    if eligible(v):
+        return "busy" if v.id in busy else "due"
+    if v.auto_review != autopublish.PLATFORM and not basis_agent(v):
+        return "human_rule" if not v.auto_review else "human_layer"
+    r = next((r for r in v.reviews if r.review_role == ROLE), None)
+    f = (r.findings or {}) if r is not None else {}
+    note = str(f.get("note") or "")
+    if f.get("calibration"):
+        return "calibration"
+    if r is None:
+        return "other"
+    if temporary(r):
+        return "retry_exhausted"
+    if r.decision == "flag":
+        return "same_family" if f.get("degraded") else "guard" if "机密级" in note else "agent_unsure"
+    return "other"
+
+
+def breakdown(db: Session) -> dict[str, int]:
+    """#2468 只读：全部待抽检按去向计数（与 kb_rate_probe 的 sample_state=pending 总数同口径）。"""
+    busy = active_ids(db)
+    out: dict[str, int] = {}
+    for v in db.scalars(select(KbVersion).where(KbVersion.sample_state == "pending")):
+        k = reason(v, busy)
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
 def active_ids(db: Session) -> set[int]:
-    """#2117：排队中、执行中的 kb.sample_agent 已带的版本号（每日补排不重复排）。"""
+    """#2117：排队中、执行中的 kb.sample_agent 已带的版本号（每日补排不重复排）。
+    #2468 防卡死：执行中但租期已过的（worker 挂了、没回收）不算占着，免得这些版本永远补排不上。"""
     out: set[int] = set()
-    for p in db.scalars(select(Job.payload).where(Job.kind == JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING)))):
+    live = or_(Job.status == jobs.QUEUED,
+               and_(Job.status == jobs.RUNNING, or_(Job.locked_until.is_(None), Job.locked_until >= utcnow())))
+    for p in db.scalars(select(Job.payload).where(Job.kind == JOB, live)):
         try:
             out.update(int(x) for x in json.loads(p).get("version_ids") or [])
         except (ValueError, TypeError, AttributeError):
@@ -417,10 +468,16 @@ def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
 
 
 def run_batch(db: Session, ids: list[int]) -> dict[str, int]:
+    """#2468 防卡死：一条抛异常只回滚这一条（仍待抽检、下次补排再判），不拖垮整批；日志只记异常类名和版本号。"""
     counts: dict[str, int] = {}
     for vid in ids:
-        v = db.get(KbVersion, vid)
-        out = check(db, v) if v is not None else "skipped"
+        try:
+            v = db.get(KbVersion, vid)
+            out = check(db, v) if v is not None else "skipped"
+        except Exception as e:  # noqa: BLE001  注入的 JobTimeout 继承 BaseException，照常上抛
+            db.rollback()
+            log.warning("Agent 抽检版本 %s 出错：%s", vid, type(e).__name__)
+            out = "error"
         counts[out] = counts.get(out, 0) + 1
     return counts
 
