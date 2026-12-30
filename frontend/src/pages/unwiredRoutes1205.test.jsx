@@ -11,9 +11,9 @@ const PLAN = {
   planned_minutes: 180, capacity_minutes: 960, can_adjust: true, next_count: 1,
   weeks: [{ week: 1, end: "2026-12-07", planned: 2, done: 1 }, { week: 2, end: "2026-12-14", planned: 4, done: null }],
   items: [
-    { gap_id: 11, key: "SOC:GOV:依据", tier: "红格", layer: "依据", week: 1, minutes: 15, status: "done", pinned: false, who: "", who_kind: "" },
-    { gap_id: 12, key: "SOC:OPS:方法", tier: "橙格", layer: "方法", week: 2, minutes: 30, status: "open", pinned: true, who: "陈岩", who_kind: "human" },
-    { gap_id: 14, key: "SOC:GOV:方法", tier: "橙格", layer: "方法", week: 2, minutes: 30, status: "open", pinned: false, who: "平台在补", who_kind: "agent" },
+    { gap_id: 11, key: "SOC:GOV:依据", tier: "红格", layer: "依据", domain: "治理与战略", week: 1, minutes: 15, status: "done", pinned: false, who: "", who_kind: "" },
+    { gap_id: 12, key: "SOC:OPS:方法", tier: "橙格", layer: "方法", domain: "安全监测与运营", week: 2, minutes: 30, status: "open", pinned: true, who: "陈岩", who_kind: "human" },
+    { gap_id: 14, key: "SOC:GOV:方法", tier: "橙格", layer: "方法", domain: "治理与战略", week: 2, minutes: 30, status: "open", pinned: false, who: "平台在补", who_kind: "agent" },
   ],
   next: [{ gap_id: 13, key: "SOC:IR:实践" }],
 };
@@ -55,6 +55,23 @@ test("api.js 封装了四个接口，kb-usage 不再封装", () => {
     expect(typeof real.api[k], k).toBe("function");
   }
   expect(real.api.kbUsage).toBeUndefined();
+});
+
+test("月度计划：明细上方按 域 · 层 汇总重点（格、目标、由谁），明细保留（#2444，v10 health 月度计划）", async () => {
+  const c = await render(<MonthPlan />);
+  const s = c.querySelector('[aria-label="月度计划"]');
+  const sum = s.querySelector('[aria-label="按重点汇总"]');
+  expect(sum).toBeTruthy();
+  expect([...sum.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["重点", "格", "目标", "由谁"]);
+  const rows = [...sum.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
+  expect(rows).toEqual([
+    ["治理与战略 · 依据", "1", "12-07 前补齐 · 已完成 1 / 1", "—"],
+    ["安全监测与运营 · 方法", "1", "12-14 前补齐 · 已完成 0 / 1", "陈岩"],
+    ["治理与战略 · 方法", "1", "12-14 前补齐 · 已完成 0 / 1", "平台在补"],
+  ]);
+  const detail = s.querySelector('[aria-label="计划条目"]');
+  expect(detail).toBeTruthy();
+  expect(sum.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // 汇总在明细上方
 });
 
 test("上月：跨年取 12 月", () => {
