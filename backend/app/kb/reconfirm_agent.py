@@ -41,6 +41,11 @@ def _checked_this_cycle(db: Session, v: KbVersion) -> bool:
     return r is not None and v.review_date is not None and r.created_at.date() >= v.review_date
 
 
+def _in_scope(v: KbVersion) -> bool:
+    """范围同第二级；依据原文 SRC 虽然 #2506 起交 Agent 审核入库，复审照旧人工（只放开准入，不放开复审）。"""
+    return ar.eligible(v) and v.item.doc_type != "SRC"
+
+
 def due(db: Session, today: date | None = None) -> list[KbVersion]:
     today = today or date.today()
     rows = db.scalars(select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
@@ -49,7 +54,7 @@ def due(db: Session, today: date | None = None) -> list[KbVersion]:
                              KbVersion.sample_state != "failed")
                       .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews))
                       .order_by(KbVersion.review_date, KbVersion.id))
-    return [v for v in rows if ar.eligible(v) and not _checked_this_cycle(db, v)]
+    return [v for v in rows if _in_scope(v) and not _checked_this_cycle(db, v)]
 
 
 def scan_due(db: Session) -> list[int]:
@@ -72,7 +77,7 @@ def scan_due(db: Session) -> list[int]:
 def run(db: Session, v: KbVersion) -> str:
     """复查一个版本，返回 extended（已顺延）/ flagged（转人工）/ skipped（已不在范围）。"""
     item = v.item
-    if (v.status != "published" or item.retired or item.current_version_id != v.id or not ar.eligible(v)
+    if (v.status != "published" or item.retired or item.current_version_id != v.id or not _in_scope(v)
             or v.single_review or v.sample_state == "failed" or v.review_date is None or v.review_date > date.today()):
         return "skipped"
     r = _record(db, v)
