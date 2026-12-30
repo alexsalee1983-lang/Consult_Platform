@@ -84,7 +84,7 @@ test("2310 页头标视角：能力视角产品显示“视角：能力”，未
   expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
 });
 
-test("#2441 观察、资料页签列对齐 v10：观察项与两行提示（缺则提示待补）、资料对应检查点（缺则待配置）", async () => {
+test("2441 观察、资料页签列对齐 v10：观察项与两行提示（缺则提示待补）、资料对应检查点（缺则待配置）", async () => {
   observeRows = [
     { qid: "SOC-OPS-011", control: "SOC.OPS.01", item: "值班现场", tips: ["看排班表与在岗人数", "常见坑：夜班一人兼多岗"], tips_missing: false, layer: "产品基线" },
     { qid: "SOC-OPS-012", control: "SOC.OPS.02", item: "工单抽样", tips: [], tips_missing: true, layer: "产品基线" }];
