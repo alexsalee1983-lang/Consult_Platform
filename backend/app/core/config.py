@@ -182,6 +182,9 @@ class Settings(BaseSettings):
     # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，
     # 须负责人同意后才打开）。#1275：负责人 2026-12-11 同意方法层改为 Agent 先审，默认打开；practice / golden 仍须专家认可。
     kb_prereview_auto_publish: bool = True
+    # 六期 #2506（拆自 #2504，负责人 12-31“加速修复”）：公开、来源在官方白名单内的依据原文 SRC 交知识审核 Agent，
+    # 程序规则（prereview.src_failures）全过才调模型，通过进候选（依据层影子期）；关掉回到只出平台初审意见、等专家认可。
+    kb_src_agent_review: bool = True
     # 候选影子期（三期 B24①）：B10、B11 自动发布通过的版本先落 candidate，只供评测和影子检索，交付侧检索仍用旧的已发布版本；
     # 满 KB_CANDIDATE_DAYS 天且抽检没有判不通过的，每日计划任务自动晋级为 published。关掉回到自动发布直接 published。
     # 四期 B43 收录标准与判定（app/kb/intake_criteria.py）：知识审核 Agent 按 6 条收录标准给四种判定之一。

@@ -530,13 +530,13 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
 
 
 def backlog(db: Session) -> list[KbVersion]:
-    """积压回扫（issue 1986 第 3 条）：在审、适用知识审核 Agent（agent_review.eligible / advisory）却没有任何 Agent 审核记录的版本。"""
+    """积压回扫（issue 1986 第 3 条）：在审、适用知识审核 Agent（agent_review.eligible / advisory）却没有 Agent 审核记录的版本
+    （#2506：依据原文的平台初审记录不算，白名单内的 SRC 由此补排）。"""
     from . import agent_review
 
     out = []
     for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").order_by(KbVersion.id)):
-        if (agent_review.eligible(v) or agent_review.advisory(v)) and not any(
-                r.review_role == agent_review.ROLE for r in v.reviews):
+        if (agent_review.eligible(v) or agent_review.advisory(v)) and not agent_review.reviewed(v):   # #2506 平台初审不算
             out.append(v)
     return out
 
