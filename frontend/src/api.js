@@ -367,6 +367,8 @@ export const api = {
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
   // 六期 issue 1606 A249：审阅级（签 / 审 / 看 / 免）与按级定稿（签进定稿链、审通过即定稿、看直接定稿、免无定稿）
   reviewTier: (code, dcode) => request(`${dpath(code, dcode)}/review-tier`),
+  // issue 2480：项目经理改审阅级（只能升），带所读版本号 rev，别人改过 409
+  raiseReviewTier: (code, dcode, level, rev) => request(`${dpath(code, dcode)}/review-tier`, { method: "POST", body: JSON.stringify({ level, rev }) }),
   // #1724：审级逐段通过、批量通过与基线一致的段（返回同 reviewTier 的审阅级视图）
   reviewPass: (code, dcode, seq) => request(`${dpath(code, dcode)}/review/pass`, { method: "POST", body: JSON.stringify({ seq }) }),
   reviewBulkPass: (code, dcode) => request(`${dpath(code, dcode)}/review/bulk-pass`, { method: "POST" }),
