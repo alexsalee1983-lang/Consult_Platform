@@ -137,6 +137,11 @@ export function TrendPanel() {
 }
 
 // 六期 A200：生效的筛选写在地址里（可存成视图）；起止日期不写时默认近 7 天
+// 六期 #2437（60-v10 auditlog）：表头快速筛选分段，与“操作类别”下拉同源（都写地址里的 action 前缀）
+export const AUDIT_SEGMENTS = [
+  { label: "全部", action: "" }, { label: "机密级命中", action: "guard." },
+  { label: "规则变更", action: "config." }, { label: "删除", action: "project.deletion." },
+];
 export const AUDIT_KEYS = ["from", "to", "actor", "action", "result", "project_code"];
 
 export default function Audit() {
@@ -222,6 +227,13 @@ export default function Audit() {
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
         <ListBar page="audit" keys={AUDIT_KEYS} />
+        <div className="row wrap" role="group" aria-label="快速筛选">
+          {AUDIT_SEGMENTS.map((g) => (
+            <button key={g.label} type="button" className={`u-btn${filters.action === g.action ? " pri" : ""}`}
+              aria-pressed={filters.action === g.action}
+              onClick={() => { const next = { ...draft, action: g.action }; setDraft(next); setFilters(next); }}>{g.label}</button>
+          ))}
+        </div>
         <form className="row wrap ai-e" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
           <label className="field"><span>起</span><input type="date" value={draft.from} max={draft.to || undefined} onChange={pick("from")} /></label>
           <label className="field"><span>止</span><input type="date" value={draft.to} min={draft.from || undefined} onChange={pick("to")} /></label>
