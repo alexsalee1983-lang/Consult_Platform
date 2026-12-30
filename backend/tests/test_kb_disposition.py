@@ -278,7 +278,8 @@ def test_paused_resume_retry_not_counted_nor_exhausted(monkeypatch):
 
 def test_agent_flagged_and_expert_cards_stay_manual(monkeypatch):
     monkeypatch.setattr(ar, "eligible", lambda v: True)
-    flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])]
+    flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}],          # #2504：只有两家冲突裁决留人工
+                        dual={"conflict": True, "second": {"status": "ok"}})]
     d = dp.classify(_v(doc_type="REF"), [], [ar.REVIEWER], agent_rows=flagged)
     assert d.kind == dp.MANUAL and d.reason == "agent_flagged" and "1" in d.why
     monkeypatch.setattr(ar, "eligible", lambda v: False)
@@ -414,7 +415,8 @@ def test_code_stuck_and_human_cards_escalate_not_rejected():
 
 def test_agent_flagged_card_retried_once_then_rejected(monkeypatch):
     monkeypatch.setattr(ar, "eligible", lambda v: True)
-    flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])]
+    flagged = [_agent_f(conclusion="存疑", issues=[{"severity": "重要"}],
+                        dual={"conflict": True, "second": {"status": "ok"}})]
     v, who, days = _v(doc_type="REF"), [ar.REVIEWER], dp.MANUAL_DAYS["agent_flagged"] + 1
     d = dp.classify(v, [], who, _man(days), agent_rows=flagged)
     assert d.kind == dp.AGENT and d.reason == "deadline_retry"
@@ -427,7 +429,8 @@ def test_execute_deadline_retry_enqueues_agent_and_marks_state(monkeypatch):
     with SessionLocal() as db:
         vid = _make(db, _v(doc_type="REF"))
         db.add(KbReview(version_id=vid, reviewer=ar.REVIEWER, review_role=ar.ROLE, decision="flag", comment="虚拟",
-                        findings=_agent_f(conclusion="存疑", issues=[{"severity": "重要"}])))
+                        findings=_agent_f(conclusion="存疑", issues=[{"severity": "重要"}],
+                                          dual={"conflict": True, "second": {"status": "ok"}})))
         db.add(KbReview(version_id=vid, reviewer=dp.REVIEWER, review_role=dp.ROLE, decision="flag", comment="虚拟",
                         findings={"disposition": _man(9)}))
         db.commit()

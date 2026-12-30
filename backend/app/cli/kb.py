@@ -635,6 +635,15 @@ def kb_disposition(args: argparse.Namespace) -> int:
         assert isinstance(mr, dict)
         print(f"人工卡按原因（须人担责 {got.get('human_required', 0)}）："
               + "、".join(f"{disposition.MANUAL_REASONS[k]} {n}" for k, n in mr.items() if n))
+        ab = got.get("aged_by_kind") or {}
+        assert isinstance(ab, dict)
+        print(f"在审超 {disposition.AGED_DAYS} 天未流出 {got.get('aged', 0)}（#2504）："
+              + ("、".join(f"{disposition.LABELS[k]} {n}" for k, n in ab.items() if n) or "无"))
+        fb = got.get("flag_return_by") or {}
+        assert isinstance(fb, dict)
+        print("Agent 已审存疑按类别退回起草端（#2504）："
+              + ("、".join(f"{disposition.FLAG_LABELS.get(k, k)} {n}" for k, n in sorted(fb.items())) or "无")
+              + (f"；本轮批次 {got['return_batch']} 退回 {got.get('flag_returned', 0)}" if got.get("return_batch") else ""))
         cb = got.get("fill_code_by") or {}
         assert isinstance(cb, dict)
         cd = got.get("fill_code_docs") or {}
@@ -643,6 +652,17 @@ def kb_disposition(args: argparse.Namespace) -> int:
               + ("、".join(f"{disposition.source_fill.CODE_CHECKS.get(k, k)} {n} 条 / {cd.get(k, 0)} 份"
                           for k, n in sorted(cb.items())) or "无"))
     return 1 if got["none"] else 0
+
+
+def kb_disposition_undo(args: argparse.Namespace) -> int:
+    """#2504：按批次撤回程序退回（Agent 已审存疑退回起草端）；不带 --apply 只计数。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.undo_returns(db, args.batch, "cli", apply=args.apply)
+    print(f"批次 {got['batch']}：可撤回 {got['total']} 条，跳过 {got['skipped']} 条（已有新版本或已下线）"
+          + ("，已撤回" if got["applied"] else "，未写入（加 --apply 撤回）"))
+    return 0
 
 
 def kb_disposition_check(args: argparse.Namespace) -> int:

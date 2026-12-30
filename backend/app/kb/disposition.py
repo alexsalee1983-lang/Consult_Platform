@@ -46,6 +46,12 @@ fill_code_docs 按 code_check 类别报对应原件份数。
 法规原文含测评、认证用语的卡点（boundary，资质边界）单列须人担责的 BOUNDARY：维持人工，不进 5 天到期驳回、
 也不进 30 天批量驳回，到期只升级发群。须人担责的每条带责任人（owner：按专长派的知识专家 → 条目专家负责人；
 都没有为空，推负责人时标“未派，负责人定”），owner_digest 报 unowned（没有责任人的条数）。
+#2504（12-30“去等待：抽检退回自动驳回回流；无去向=0”，负责人“同意”）：知识审核 Agent 已审存疑（agent_flagged）的
+不再停在人工卡等 3+3 天——按未过的程序规则与检查项定类别（sub），程序退回起草端（FLAG_RETURN，驳回意见写类别与
+Agent 说明，有白名单原网址的记缺口信号重采）；资质边界类（boundary）留人工须人担责；两家冲突裁决、选优定主条目照旧
+人工卡。每轮最多 FLAG_BATCH 条，同一轮记一个批次号（return_batch），undo_returns 可按批次撤回（撤回的留人工，不再退回）。
+到期重排 Agent 带 retry（此前只排普通审核，run 判“已审过”直接跳过）。看门狗：在审超 AGED_DAYS 天未流出（aged）
+按去向计数，较上一轮没下降即发群。
 """
 
 from __future__ import annotations
@@ -82,6 +88,10 @@ MANUAL_REASONS = {
 BOUNDARY = "boundary"                     # #2353 拍板 4：资质用语卡点，维持人工、不进到期驳回
 HUMAN_REASONS = ("human", "expert", "not_applicable", BOUNDARY)
 RETURNED = "sample_returned"              # #2353 拍板 2：Agent 抽检不通过退回的直接驳回（sub 记未过的检查项）
+FLAG_RETURN = "flag_return"                # #2504：Agent 已审存疑按类别程序退回起草端（sub 记类别）
+FLAG_BATCH = 300                           # #2504：每轮最多退回条数（worker 每小时一轮）
+UNDO_ACTION = "kb.disposition_undo"
+AGED_DAYS = 7                              # #2504：在审超过这么多天仍未流出的计数（口径在审最老 ≤7 天）
 EXPIRED = "manual_expired"                # #2300：人工卡超 30 天按类别批量驳回的原因键（sub 记原类别）
 MANUAL_MAX_DAYS = 30                      # #2300：人工卡在审超过这么多天无人处理即批量驳回
 OWNER_DAILY = 10                          # #2300：须人担责的每天推负责人条数
@@ -292,8 +302,31 @@ def _agent_after_review(v: KbVersion, st: dict, agent_rows: list[dict | None], p
         return _exhausted(st, now, [str(f.get("note") or "")], str(f.get("at") or ""),
                           f"知识审核 Agent {what}，已重排 {AGENT_RETRY} 次仍未过")
     rules = "、".join(agent_review.RULES.get(k, k) for k in (f.get("rules_failed") or []))
-    return Disposition(MANUAL, "知识审核 Agent 已审：存疑" + (f"，程序规则未过：{rules}" if rules else "")
-                       + f"，问题 {len(f.get('issues') or [])} 条，请人看标出的问题", "agent_flagged")
+    manual = Disposition(MANUAL, "知识审核 Agent 已审：存疑" + (f"，程序规则未过：{rules}" if rules else "")
+                         + f"，问题 {len(f.get('issues') or [])} 条，请人看标出的问题", "agent_flagged")
+    dual = f.get("dual") if isinstance(f.get("dual"), dict) else {}
+    if st.get("undone") or dual.get("conflict") or f.get("precedence"):     # 撤回的、两家冲突裁决、选优定主条目留人
+        return manual
+    cats = flag_categories(f)
+    if "boundary" in cats:
+        return Disposition(MANUAL, manual.why + "（含资质边界用语，须人定）", BOUNDARY, "+".join(cats))
+    what = "、".join(FLAG_LABELS.get(k, k) for k in cats)
+    note = "；".join(str(i.get("problem") or "") for i in (f.get("issues") or [])[:3] if isinstance(i, dict))[:300]
+    return Disposition(REJECT, f"知识审核 Agent 已审存疑（未过：{what}）" + (f"：{note}" if note else "")
+                       + "；按 #2504 程序退回起草端，改后重新提交（不删除）", FLAG_RETURN, "+".join(cats))
+
+
+FLAG_LABELS = {**agent_review.CHECKS, **agent_review.RULES, "verdict": "收录判定未通过", "unknown": "未记类别"}
+
+
+def flag_categories(f: dict) -> list[str]:
+    """#2504：Agent 存疑的原因类别——没过的程序规则、没过的检查项、收录判定不是“收录”，去重排序；都没有为 unknown。"""
+    cats = set(map(str, f.get("rules_failed") or []))
+    checks = f.get("checks") if isinstance(f.get("checks"), dict) else {}
+    cats |= {k for k, c in checks.items() if isinstance(c, dict) and c.get("pass") is not True}
+    if (f.get("verdict") or {}).get("verdict", "include") != "include":
+        cats.add("verdict")
+    return sorted(cats) or ["unknown"]
 
 
 def _base(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict | None = None,
@@ -408,6 +441,7 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
     expired: dict[str, int] = defaultdict(int)
     drain: dict[str, int] = {k: 0 for k in DRAIN}
     back: dict[str, int] = defaultdict(int)
+    flag: dict[str, int] = defaultdict(int)
     got = list(got)
     for d in got:
         if d.kind != MANUAL and d.reason in drain:
@@ -415,6 +449,9 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
         if d.reason == RETURNED:
             for k in d.sub.split("+"):
                 back[k] += 1
+        if d.reason == FLAG_RETURN:
+            for k in d.sub.split("+"):
+                flag[k] += 1
         if d.reason == EXPIRED:
             expired[d.sub] += 1
         if d.reason == CODE:
@@ -427,7 +464,7 @@ def _reasons(got: Iterable[Disposition]) -> dict[str, int | dict[str, int]]:
     return {"manual_by_reason": by, "human_required": sum(by[k] for k in HUMAN_REASONS), "fill_stuck_by": dict(stuck),
             "fill_code_by": dict(code), "fill_code_docs": {k: len(v) for k, v in docs.items()},
             "manual_expired_by": dict(expired), "auto_drain_by": drain, "returned_by": dict(back),
-            "manual_overdue": sum(1 for d in got if d.kind == MANUAL and d.overdue)}
+            "flag_return_by": dict(flag), "manual_overdue": sum(1 for d in got if d.kind == MANUAL and d.overdue)}
 
 
 def summary(db: Session) -> dict[str, int | dict[str, int]]:
@@ -438,7 +475,20 @@ def summary(db: Session) -> dict[str, int | dict[str, int]]:
         counts[d.kind] += 1
     total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
     return {"total": total, "none": total - sum(counts.values()), "by_kind": counts,
-            "agent_no_record": _agent_no_record(db, got), **_reasons(got.values())}
+            "agent_no_record": _agent_no_record(db, got), **_reasons(got.values()), **_aged(db, got)}
+
+
+def _aged(db: Session, got: dict[int, Disposition], now: datetime | None = None) -> dict:
+    """#2504 看门狗：在审超 AGED_DAYS 天（自提交起，没有取创建时间）、本轮不驳回的版本条数与按去向分布。"""
+    now = now or utcnow()
+    by = {k: 0 for k in KINDS}
+    for vid, sub, cre in db.execute(select(KbVersion.id, KbVersion.submitted_at, KbVersion.created_at)
+                                    .where(KbVersion.id.in_(list(got)))) if got else ():
+        t = sub or cre
+        d = got[vid]
+        if t is not None and d.kind != REJECT and (now - aware(t)).total_seconds() > AGED_DAYS * 86400:
+            by[d.kind] += 1
+    return {"aged": sum(by.values()), "aged_by_kind": by}
 
 
 def _agent_no_record(db: Session, got: dict[int, Disposition]) -> int:
@@ -526,11 +576,17 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     busy = _pending_agent_reviews(db)
     idle = dispatch_idle(db)
     signals: list[acquisition.Signal] = []
-    for vid, d in got.items():
-        counts[d.kind] += 1
+    batch, returned_n = f"flag-{now:%Y%m%d%H%M}", 0
+    for vid, d in list(got.items()):
         v = vs[vid]
         r = _state_row(db, vid)
         old = dict(((r.findings if r else None) or {}).get("disposition") or {})
+        if d.reason == FLAG_RETURN:
+            if returned_n >= FLAG_BATCH:                 # #2504：每轮有上限，超出的下一轮退回
+                d = got[vid] = Disposition(MANUAL, f"{d.why}（本轮退回已满 {FLAG_BATCH} 条，下一轮退回）", "agent_flagged")
+            else:
+                returned_n += 1
+        counts[d.kind] += 1
         changed = old.get("kind") != d.kind
         if changed and d.kind in (AGENT, AUTO) and v.item.doc_type == "SRC":
             need_backfill = True                       # 只在去向变化时排一次；平时回扫仍是 worker 每日 _kb_backlog
@@ -542,13 +598,19 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
                 if d.reason in (NO_SOURCE, RETRY_FAILED):      # #2362：回流采集（缺口池按原网址或依据文件名）
                     key = _url(v) or (v.ref_document or "").strip() or v.item.doc_id
                     signals.append(acquisition.Signal(key[:500], "external", f"reject-{vid}", impact=2))
-                elif d.reason == RETURNED and (u := _url(v)):      # #2353：原因回流供给端，原件重采后重新入库
+                elif d.reason in (RETURNED, FLAG_RETURN) and (u := _url(v)):   # #2353 / #2504：原因回流供给端
                     signals.append(acquisition.Signal(u, "external", f"returned-{vid}", impact=3))
+                if d.reason == FLAG_RETURN:
+                    new["return_batch"] = batch
             elif d.kind == REFETCH:
                 u = _url(v)
                 if u and not old.get("refetch_at"):        # 只重采一次（拍板 3）
                     signals.append(acquisition.Signal(u, "external", f"refetch-{vid}", impact=3))
                     new["refetch_at"] = now.isoformat()
+            elif d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy and d.reason == "deadline_retry":
+                # #2504：到期重排要真重审（带 retry），普通排队会被 run 判“已审过”跳过
+                jobs.enqueue(db, "kb.agent_review", {"version_id": vid, "retry": True}, created_by=actor, max_attempts=3)
+                busy.add(vid)
             elif (d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy
                   and d.reason not in ("agent_retry", EXHAUSTED_RETRY, EXHAUSTED_WAIT)):
                 if agent_review.enqueue(db, v, actor) is not None:
@@ -594,12 +656,15 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
     total += sum(1 for d in got.values() if d.kind == REJECT)       # 本轮驳回的已不在审，按本轮开始时计
     out = {"total": total, "none": total - sum(counts.values()), **out, "agent_no_record": _agent_no_record(db, got),
-           **_reasons(got.values())}
+           **_reasons(got.values()), **_aged(db, got, now), "flag_returned": returned_n,
+           "return_batch": batch if returned_n else ""}
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
                  human_required=out["human_required"], manual_overdue=out["manual_overdue"], kicked=kicked,
                  agent_no_record=out["agent_no_record"], manual_expired_by=out["manual_expired_by"],
-                 auto_drain_by=out["auto_drain_by"], returned_by=out["returned_by"])
+                 auto_drain_by=out["auto_drain_by"], returned_by=out["returned_by"],
+                 flag_return_by=out["flag_return_by"], flag_returned=returned_n, return_batch=out["return_batch"],
+                 aged=out["aged"], aged_by_kind=out["aged_by_kind"])
     if stalled:
         log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布；已触发处理 %d 项",
                   "、".join(LABELS[k] for k in stalled), kicked)
@@ -677,7 +742,56 @@ def check(db: Session, now: datetime | None = None, max_hours: float = 3) -> lis
         out.append(f"知识人工卡在审超 {MANUAL_MAX_DAYS} 天无人处理，本轮按类别批量驳回 {sum(ex.values())} 条（"
                    + "、".join(f"{MANUAL_REASONS.get(k, k)} {n}" for k, n in sorted(ex.items()))
                    + "），驳回不删除，可重采或补原件后重新提交；#2300")
+    aged = int(d.get("aged") or 0)
+    if aged and aged >= _prev_aged(db, aged):
+        out.append(f"知识在审超 {AGED_DAYS} 天未流出 {aged} 条，较上一轮未下降（"
+                   + "、".join(f"{LABELS.get(k, k)} {n}" for k, n in (d.get("aged_by_kind") or {}).items() if n)
+                   + "）；#2504")
     return out
+
+
+def _prev_aged(db: Session, default: int) -> int:
+    """上一轮（倒数第二条 kb.disposition 审计）的 aged；没有上一轮按本轮算（第一次见到就报）。"""
+    rows = db.scalars(select(AuditLog.detail).where(AuditLog.action == ACTION).order_by(AuditLog.id.desc())
+                      .limit(2)).all()
+    try:
+        return int(json.loads(rows[1] or "{}").get("aged") or 0) if len(rows) > 1 else default
+    except (ValueError, TypeError, AttributeError):
+        return default
+
+
+def undo_returns(db: Session, batch: str, actor: str, apply: bool = False) -> dict:
+    """#2504：按批次撤回程序退回（FLAG_RETURN）——版本改回在审、删平台驳回记录，去向状态标 undone（留人工，不再退回）。
+    条目已有更新版本或已下线的不撤回（skipped）。apply=False 只计数；审计只记批次与条数。"""
+    picked: list[tuple[KbReview, KbVersion]] = []
+    skipped = 0
+    for r, v in db.execute(select(KbReview, KbVersion).join(KbVersion, KbVersion.id == KbReview.version_id)
+                           .where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
+                                  KbVersion.status == "rejected")).tuples():
+        st = (r.findings or {}).get("disposition") or {}
+        if not batch or st.get("return_batch") != batch:
+            continue
+        newer = db.scalar(select(KbVersion.id).where(KbVersion.item_id == v.item_id, KbVersion.version > v.version)
+                          .limit(1))
+        if newer is not None or v.item.retired:
+            skipped += 1
+            continue
+        picked.append((r, v))
+    if apply and picked:
+        now = utcnow().isoformat()
+        for r, v in picked:
+            pr = db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == autopublish.PLATFORM,
+                                                  KbReview.review_role == autopublish.PLATFORM))
+            if pr is not None:
+                db.delete(pr)
+            v.status = "in_review"
+            st = dict((r.findings or {}).get("disposition") or {})
+            r.findings = {"disposition": {**st, "kind": MANUAL, "since": now, "undone": 1}}
+            r.comment = f"在审去向：{LABELS[MANUAL]}；程序退回批次 {batch} 已撤回，留人工看标出的问题"
+        db.commit()
+        audit.record(db, actor=actor, action=UNDO_ACTION, result="allowed", batch=batch, undone=len(picked),
+                     skipped=skipped)
+    return {"batch": batch, "total": len(picked), "skipped": skipped, "applied": bool(apply and picked)}
 
 
 def owner_digest(db: Session, n: int = OWNER_DAILY, now: datetime | None = None) -> dict:
