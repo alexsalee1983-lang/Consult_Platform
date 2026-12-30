@@ -117,3 +117,55 @@ def test_unknown_product_404():
     assert status == 404
 
 
+
+
+def test_question_slot_closed_options():
+    """#2430（v10 kprod 问卷页签“闭合选项 1～5 级”）：槽位带本产品封闭题的选项（按级排序、去掉“不清楚”）；
+    只有开放题或空槽的检查点 options 为空。"""
+    cps = _cps()
+    _, before = _get(("consultant",))
+    covered = {s["checkpoint"] for s in before["tabs"]["questions"] if s["status"] == "题库"}
+    free = next(cp for cp in cps if cp not in covered)
+    opts = [{"key": "A", "label": "虚拟：未建立"}, {"key": "B", "label": "虚拟：临时做法"}, {"key": "C", "label": "虚拟：有制度并执行"}]
+    with SessionLocal() as db:
+        db.add(SurveyQuestion(qid=f"SOC-TST-{secrets.randbelow(10**6):06d}c", control=free.rsplit(".", 1)[0],
+                              kind="closed", text="虚拟封闭题面", options=opts, products=["SOC"],
+                              variants={survey.META: {"checkpoints": [free]}}, updated_at=utcnow()))
+        db.commit()
+    _, after = _get(("consultant",))
+    slots = {s["checkpoint"]: s for s in after["tabs"]["questions"]}
+    assert slots[free]["options"] == ["虚拟：未建立", "虚拟：临时做法", "虚拟：有制度并执行"]
+    assert all(s["options"] == [] for s in slots.values() if s["status"] == "空槽")
+
+
+def test_question_slot_pending_candidate_status():
+    """#2442（v10 kprod 问卷第三态）：待审基线候选卡 basis 指向某检查点（或其控制项）→ 该槽状态“待审候选”并给张数；
+    只给知识管理员，其他角色仍是题库 / 空槽、不带张数；别的产品的卡不算。"""
+    cp = _cps()[0]
+    ctrl = cp.rsplit(".", 1)[0]
+    with SessionLocal() as db:
+        for target, basis in (("SOC", [cp]), ("SOC", [ctrl]), ("IRE", [cp])):
+            owner_gate.propose_template(db, "test", uuid.uuid4().hex[:16], {
+                "target": target, "trigger": "项目里改过", "kind": "题库", "draft": "虚拟草稿", "basis": basis, "agent": ""})
+        db.commit()
+    _, body = _get(("knowledge_admin",))
+    slot = next(s for s in body["tabs"]["questions"] if s["checkpoint"] == cp)
+    assert slot["status"] == "待审候选" and slot["candidates"] >= 2
+    _, other = _get(("consultant",))
+    slot = next(s for s in other["tabs"]["questions"] if s["checkpoint"] == cp)
+    assert slot["status"] in ("题库", "空槽") and "candidates" not in slot
+
+
+def test_outputs_chapter_source_per_deliverable():
+    """#2442（v10 kprod 交付件结构“章节来源”）：逐行写——文稿类有格式骨架、工具类写程序生成；产品基线章节带节数；
+    行业包监管段只在分析阶段交付件（差距分析）。"""
+    prod = config.catalog().products["SOC"]
+    _, body = _get(("consultant",))
+    rows = {r["code"]: r for r in body["tabs"]["outputs"]}
+    for d in prod.deliverables:
+        src = rows[d.code]["source"]
+        assert ("格式骨架" in src) == (d.edit == "doc"), d.code
+        assert ("程序生成" in src) == (d.edit == "tool"), d.code
+        assert (f"产品基线章节 {len(d.outline)} 节" in src) if d.outline else ("产品基线" in src)
+        assert ("行业包监管段" in src) == (d.stage == "分析" and bool(prod.industry_basis)), d.code
+    assert len({r["source"] for r in rows.values()}) > 1     # 不是整列同一口径

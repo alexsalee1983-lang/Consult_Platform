@@ -163,7 +163,7 @@ def _entry(g: KbGap, rec: dict[str, Any] | None, month_end: date) -> dict[str, A
     tier = (0 if near else 1) if red else 2 if rec else 3
     return {"gap": g.id, "tier": tier, "score": float(rec["sort"] if rec else g.score or 0.0),
             "minutes": max(1, round(hours * 60)), "need_by": g.need_by.isoformat() if g.need_by else None,
-            "layer": layer}
+            "layer": layer, "domain": ((rec.get("domains") or [""])[0] if rec else "")}
 
 
 def fallback(db: Session, load: Counter, skip: list[str] | None = None) -> str:
@@ -307,6 +307,15 @@ def _numbers(db: Session, plan: dict[str, Any], day: date) -> tuple[dict[str, An
             "weeks": _weeks(plan["items"], gaps, day, plan["month"])}, gaps
 
 
+def _domain_names() -> dict[str, str]:
+    """#2444：域键 → 本体里的域名称（月度计划按 域 · 层 汇总）；本体读不出时给空，页面退回原键。"""
+    from . import ontology
+    try:
+        return {d.key: d.name for d in ontology.load().domains}
+    except Exception:  # noqa: BLE001 — 本体文件缺或坏不影响计划页
+        return {}
+
+
 def view(db: Session, *, can_adjust: bool, day: date | None = None) -> dict[str, Any]:
     """知识健康页“本月计划”块：目标格数、完成进度、按周累积、条目（缺口键是编号，不含原文）。"""
     day = day or today()
@@ -317,6 +326,7 @@ def view(db: Session, *, can_adjust: bool, day: date | None = None) -> dict[str,
     plan = cur[1]
     out, gaps = _numbers(db, plan, day)
     pins = plan.get("pins", {})
+    domains = _domain_names()
     names = dict(db.execute(select(User.username, User.display_name).where(
         User.username.in_({g.assignee for g in gaps.values() if g.assignee}))).all()) if gaps else {}
 
@@ -335,6 +345,7 @@ def view(db: Session, *, can_adjust: bool, day: date | None = None) -> dict[str,
     def row(e: dict[str, Any]) -> dict[str, Any]:
         g = gaps.get(e["gap"])
         return {"gap_id": e["gap"], "key": g.gap_key if g else "", "tier": TIERS[e["tier"]], "layer": e.get("layer", ""),
+                "domain": domains.get(e.get("domain", ""), e.get("domain", "")),
                 "week": e.get("week"), "minutes": e["minutes"], "need_by": e.get("need_by"), "status": _status(g),
                 "assigned": bool(g and g.assignee), "pinned": str(e["gap"]) in pins,
                 **dict(zip(("who", "who_kind"), who(g), strict=True))}

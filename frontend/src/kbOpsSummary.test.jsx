@@ -1,0 +1,52 @@
+// #2443（v10 kopsk）：知识运营页头“进展汇总”四数跨页签常驻。接口一律打桩，只用虚拟数据。
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("./api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+const { default: KbOpsSummary } = await import("./components/KbOpsSummary.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render(node) {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(node); });
+  return el;
+}
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; for (const k in stub) delete stub[k]; });
+
+test("四数：本周入库、护栏抽检不通过率、依据层可用率（与健康总览同源）、专家一致率口径待定", async () => {
+  stub.kbOpsMetrics = vi.fn(async () => ({ published_7d: 74, published_30d: 210, guard_spot: { checked: 40, failed: 2 } }));
+  stub.kbHealthOverview = vi.fn(async () => ({ basis_rate: 94 }));
+  const c = await render(<KbOpsSummary />);
+  expect(c.textContent).toContain("进展汇总 · 只读");
+  const tiles = [...c.querySelectorAll(".u-kpi")].map((x) => x.textContent);
+  expect(tiles).toHaveLength(4);
+  expect(tiles[0]).toContain("本周入库74");
+  expect(tiles[1]).toContain("护栏抽检不通过率5%");
+  expect(tiles[2]).toContain("依据层可用率94%");
+  expect(tiles[3]).toContain("专家一致率—");
+});
+
+test("取不到时四格显示“—”，不挡页签", async () => {
+  stub.kbOpsMetrics = vi.fn(async () => { throw new Error("x"); });
+  stub.kbHealthOverview = vi.fn(async () => { throw new Error("x"); });
+  const c = await render(<KbOpsSummary />);
+  const ns = [...c.querySelectorAll(".u-kpi .n")].map((x) => x.textContent);
+  expect(ns).toEqual(["—", "—", "—", "—"]);
+});
+
+test("知识运营外壳：待你处理 → 进展汇总 → 页签，各页签常驻", () => {
+  const s = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "App.jsx"), "utf8");
+  const line = s.split("\n").find((l) => l.startsWith("const Ops ="));
+  expect(line.indexOf("<KbPending")).toBeGreaterThan(-1);
+  expect(line.indexOf("<KbPending")).toBeLessThan(line.indexOf("<KbOpsSummary"));
+  expect(line.indexOf("<KbOpsSummary")).toBeLessThan(line.indexOf("<SysTabs"));
+});
