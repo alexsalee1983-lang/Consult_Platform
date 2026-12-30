@@ -194,7 +194,7 @@ class MetricsMiddleware:
             elapsed = time.perf_counter() - start
             HTTP_LATENCY.labels(method, route).observe(elapsed)
             if route.startswith("/api/"):
-                record_api_ms(elapsed * 1000)
+                record_api_ms(elapsed * 1000, route=route)
 
 
 # #2043 平台管理 › 运行状况“接口 p95 · 近 24 小时”：本进程内按整点小时留接口耗时（只有毫秒数，无路径、用户、内容），
@@ -203,19 +203,29 @@ _HOUR_CAP = 5000
 _KEEP_HOURS = 24
 _hourly: dict[int, deque[float]] = {}
 _hour_n: dict[int, int] = {}   # #2431：每小时请求总数（不受 _HOUR_CAP 限制），给“今日请求”
+_hourly_tasks: dict[int, deque[float]] = {}   # #2449：“我的任务 p95”第二系列，只算 /api/my-tasks 路由模板
+_TASKS_PREFIX = "/api/my-tasks"
 _BJ_SECONDS = 8 * 3600
 
 
-def record_api_ms(ms: float, now: float | None = None) -> None:
-    hour = int((time.time() if now is None else now) // 3600)
-    q = _hourly.get(hour)
+def _bucket(store: dict[int, deque[float]], hour: int) -> deque[float]:
+    q = store.get(hour)
     if q is None:
-        q = _hourly[hour] = deque(maxlen=_HOUR_CAP)
-        for old in [h for h in _hourly if h <= hour - _KEEP_HOURS]:
-            del _hourly[old]
-            _hour_n.pop(old, None)
-    q.append(ms)
+        q = store[hour] = deque(maxlen=_HOUR_CAP)
+        for old in [h for h in store if h <= hour - _KEEP_HOURS]:
+            del store[old]
+            if store is _hourly:
+                _hour_n.pop(old, None)
+    return q
+
+
+def record_api_ms(ms: float, now: float | None = None, route: str = "") -> None:
+    """route 是路由模板（不含参数值），只用来判断是否进“我的任务”系列，不留存。"""
+    hour = int((time.time() if now is None else now) // 3600)
+    _bucket(_hourly, hour).append(ms)
     _hour_n[hour] = _hour_n.get(hour, 0) + 1
+    if route == _TASKS_PREFIX or route.startswith(_TASKS_PREFIX + "/"):
+        _bucket(_hourly_tasks, hour).append(ms)
 
 
 def _p95(xs: list[float]) -> int:
@@ -223,16 +233,22 @@ def _p95(xs: list[float]) -> int:
     return round(s[max(0, math.ceil(len(s) * 0.95) - 1)])
 
 
-def api_p95(now: float | None = None) -> list[dict]:
+def api_p95(now: float | None = None, store: dict[int, deque[float]] | None = None) -> list[dict]:
     """近 24 小时逐时（旧的在前，北京时间整点“HH:00”）：p95 毫秒与请求数；没有请求的小时 ms 为 0。"""
+    store = _hourly if store is None else store
     cur = int((time.time() if now is None else now) // 3600)
     out = []
     for h in range(cur - _KEEP_HOURS + 1, cur + 1):
-        q = _hourly.get(h)
+        q = store.get(h)
         xs = list(q) if q else []  # 先复制：中间件在事件循环里 append，这里在线程池读，直接迭代 deque 会报 mutated
         out.append({"hour": time.strftime("%H:00", time.gmtime(h * 3600 + _BJ_SECONDS)),
                     "ms": _p95(xs) if xs else 0, "count": len(xs) if xs else 0})
     return out
+
+
+def api_p95_tasks(now: float | None = None) -> list[dict]:
+    """#2449：同 api_p95，只算 /api/my-tasks 路由模板。"""
+    return api_p95(now, _hourly_tasks)
 
 
 def api_requests_today(now: float | None = None) -> int:
@@ -245,6 +261,7 @@ def api_requests_today(now: float | None = None) -> int:
 def reset_api_latency() -> None:
     _hourly.clear()
     _hour_n.clear()
+    _hourly_tasks.clear()
 
 
 # 六期 A251（#1608）：前端交互耗时，只按路由模板计数（app/api/client_perf.py）；慢 = 超过 SLOW_MS

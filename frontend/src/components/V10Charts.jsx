@@ -45,6 +45,31 @@ export function MiniBars({ values = [], line, label, unit = "", w = 560, h = 120
   );
 }
 
+// 多折线：x = 横轴标签；series = [{ label, values, color }]；line = 阈值线（同单位，琥珀虚线），超阈值的点标红（#2449 v10 padmin p95）
+export function MultiLine({ x = [], series = [], line, label, unit = "", w = 560, h = 120 }) {
+  const max = Math.max(line || 0, ...series.flatMap((s) => s.values.map((v) => v || 0)), 1);
+  const step = x.length > 1 ? w / (x.length - 1) : w;
+  const px = (i) => (x.length > 1 ? i * step : w / 2);
+  const y = (v) => h - 18 - (v / max) * (h - 30);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label} className="ch">
+      <line x1="0" x2={w} y1={h - 18} y2={h - 18} stroke="var(--s3)" />
+      {line ? <line x1="0" x2={w} y1={y(line)} y2={y(line)} stroke="var(--amber)" strokeDasharray="4 3" /> : null}
+      {x.length > 0 && series.map((s) => (
+        <g key={s.label}>
+          <polyline fill="none" stroke={s.color} strokeWidth="2" points={s.values.map((v, i) => `${px(i)},${y(v || 0)}`).join(" ")} />
+          {s.values.map((v, i) => (
+            <circle key={i} cx={px(i)} cy={y(v || 0)} r={line && v > line ? 3.5 : 2} fill={line && v > line ? "var(--crim)" : s.color}>
+              <title>{`${s.label} ${x[i]} ${v || 0}${unit}`}</title>
+            </circle>
+          ))}
+        </g>
+      ))}
+      {!x.length && <text x={w / 2} y={h / 2} textAnchor="middle" fontSize="12" fill="var(--tx3)">没有数据</text>}
+    </svg>
+  );
+}
+
 // 热力格：rows = [{ label, cells: [number|null] }]，cols = 列名；格内写数字，深浅按占最大值比例
 export function HeatGrid({ rows = [], cols = [], label, w = 560 }) {
   const lw = 150;

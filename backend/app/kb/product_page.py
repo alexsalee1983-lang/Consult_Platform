@@ -34,28 +34,35 @@ class ProductPageError(Exception):
         self.status, self.detail = status, detail
 
 
-def _question_checkpoints(db: Session, code: str) -> dict[str, int]:
-    """本产品启用题按检查点计数（检查点全码，如 SOC.ORG.01.a）。"""
+def _question_checkpoints(db: Session, code: str) -> tuple[dict[str, int], dict[str, list[str]]]:
+    """本产品启用题按检查点计数（检查点全码，如 SOC.ORG.01.a）；另给每个检查点首道封闭题（按题号）的选项文字。
+
+    #2430（v10 kprod 问卷“闭合选项 1～5 级”）：选项按键序即级序（导入时已去掉“不清楚”），前端按序标 1、2、3……
+    """
     from ..project.survey import question_meta
 
     out: dict[str, int] = {}
-    for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True))):
+    options: dict[str, list[str]] = {}
+    for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid)):
         if q.products and code not in q.products:
             continue
         for cp in question_meta(q).get("checkpoints") or []:
             out[str(cp)] = out.get(str(cp), 0) + 1
-    return out
+            if q.kind == "closed" and q.options and str(cp) not in options:
+                options[str(cp)] = [str(o.get("label", "")) for o in q.options]
+    return out, options
 
 
 def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict[str, int],
-           cand: dict[str, int] | None = None) -> list[dict[str, Any]]:
+           options: Mapping[str, list[str]] | None = None, cand: dict[str, int] | None = None) -> list[dict[str, Any]]:
     out = []
     for sel in view.controls:
         objectives = {str(c.get("id")): str(c.get("objective", "")) for c in (raw.get(sel.id) or {}).get("checkpoints") or []}
         for cp in sel.checkpoints:
             full = f"{sel.id}.{cp}"
             out.append({"checkpoint": full, "control": sel.id, "objective": objectives.get(cp, ""),
-                        "questions": have.get(full, 0), "status": "题库" if have.get(full) else "空槽"})
+                        "questions": have.get(full, 0), "status": "题库" if have.get(full) else "空槽",
+                        "options": list((options or {}).get(full, []))})
             if cand is not None:
                 n = cand.get(full, 0) + cand.get(sel.id, 0)
                 out[-1]["candidates"] = n
@@ -113,7 +120,7 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
         view = ontology.View(product=code, controls=())
     raw = pn.catalog()
     cards = _pending_cards(db, code) if admin else None
-    slots = _slots(view, raw, _question_checkpoints(db, code), _basis_counts(cards) if cards is not None else None)
+    slots = _slots(view, raw, *_question_checkpoints(db, code), _basis_counts(cards) if cards is not None else None)
     covered = sum(1 for s in slots if s["questions"])
     try:
         pack: dict[str, Any] | None = packs.get(code)

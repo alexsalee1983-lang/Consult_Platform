@@ -119,6 +119,25 @@ def test_unknown_product_404():
 
 
 
+def test_question_slot_closed_options():
+    """#2430（v10 kprod 问卷页签“闭合选项 1～5 级”）：槽位带本产品封闭题的选项（按级排序、去掉“不清楚”）；
+    只有开放题或空槽的检查点 options 为空。"""
+    cps = _cps()
+    _, before = _get(("consultant",))
+    covered = {s["checkpoint"] for s in before["tabs"]["questions"] if s["status"] == "题库"}
+    free = next(cp for cp in cps if cp not in covered)
+    opts = [{"key": "A", "label": "虚拟：未建立"}, {"key": "B", "label": "虚拟：临时做法"}, {"key": "C", "label": "虚拟：有制度并执行"}]
+    with SessionLocal() as db:
+        db.add(SurveyQuestion(qid=f"SOC-TST-{secrets.randbelow(10**6):06d}c", control=free.rsplit(".", 1)[0],
+                              kind="closed", text="虚拟封闭题面", options=opts, products=["SOC"],
+                              variants={survey.META: {"checkpoints": [free]}}, updated_at=utcnow()))
+        db.commit()
+    _, after = _get(("consultant",))
+    slots = {s["checkpoint"]: s for s in after["tabs"]["questions"]}
+    assert slots[free]["options"] == ["虚拟：未建立", "虚拟：临时做法", "虚拟：有制度并执行"]
+    assert all(s["options"] == [] for s in slots.values() if s["status"] == "空槽")
+
+
 def test_question_slot_pending_candidate_status():
     """#2442（v10 kprod 问卷第三态）：待审基线候选卡 basis 指向某检查点（或其控制项）→ 该槽状态“待审候选”并给张数；
     只给知识管理员，其他角色仍是题库 / 空槽、不带张数；别的产品的卡不算。"""

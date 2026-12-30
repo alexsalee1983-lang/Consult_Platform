@@ -13,6 +13,28 @@ const GROUPS = { sections: "章节常被改", masters: "母版常被改", cards:
 const WHO_TONE = { human: "warn", agent: "info", review: "muted" };
 const hours = (m) => `${Math.round((m || 0) / 6) / 10} 小时`;
 
+// #2444（v10 health 月度计划工作区）：明细上方按 域 · 层 汇总重点——格（不含撤下的）、目标（最晚一周截至前补齐 · 已完成）、
+// 由谁（未完成条目的“由谁”去重）；只读同一份 items，不另取数。
+export function planFocus(items, weeks) {
+  const ends = Object.fromEntries((weeks || []).map((w) => [w.week, w.end]));
+  const groups = new Map();
+  for (const it of items || []) {
+    if (it.status === "dropped") continue;
+    const k = `${it.domain || "未归域"} · ${it.layer || "—"}`;
+    const g = groups.get(k) || { focus: k, cells: 0, done: 0, week: 0, who: [] };
+    g.cells += 1;
+    g.done += it.status === "done";
+    g.week = Math.max(g.week, it.week || 0);
+    if (it.status === "open" && it.who && !g.who.includes(it.who)) g.who.push(it.who);
+    groups.set(k, g);
+  }
+  return [...groups.values()].map((g) => {
+    const end = ends[g.week];
+    return { focus: g.focus, cells: g.cells, goal: `${end ? `${end.slice(5)} 前补齐` : "本月补齐"} · 已完成 ${g.done} / ${g.cells}`,
+      who: g.who.join(" + ") || "—" };
+  });
+}
+
 export function prevMonth(month) {
   const [y, m] = month.split("-").map(Number);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
@@ -89,6 +111,18 @@ export function MonthPlan() {
                 <tbody>
                   {d.weeks.map((w) => (
                     <tr key={w.week}><td>第 {w.week} 周</td><td>{w.end}</td><td>{w.planned}</td><td>{w.done ?? "—"}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {d.items.length > 0 && (
+            <div className="tbl-wrap">
+              <table className="tbl" aria-label="按重点汇总">
+                <thead><tr><th>重点</th><th>格</th><th>目标</th><th>由谁</th></tr></thead>
+                <tbody>
+                  {planFocus(d.items, d.weeks).map((r) => (
+                    <tr key={r.focus}><td>{r.focus}</td><td>{r.cells}</td><td>{r.goal}</td><td>{r.who}</td></tr>
                   ))}
                 </tbody>
               </table>

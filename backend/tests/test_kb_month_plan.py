@@ -43,10 +43,10 @@ def _gaps(db, tag: str, specs: list[tuple[str, int, date | None]]) -> dict[str, 
     return out
 
 
-def _rec(tag: str, specs: list[tuple[str, bool, float, str]]) -> list[dict]:
+def _rec(tag: str, specs: list[tuple[str, bool, float, str]], domains: dict[str, list[str]] | None = None) -> list[dict]:
     hours = {"依据": 0.25, "方法": 0.5, "实践": 1.0}
     return [{"key": f"b50-{tag}-{n}", "layer": la, "products": ["SOC"], "red": red, "sort": s, "projects": 0,
-             "hours": hours[la]} for n, red, s, la in specs]
+             "hours": hours[la], "domains": (domains or {}).get(n, [])} for n, red, s, la in specs]
 
 
 def _close(db, gid: int, reason: str = "published", on: date = DAY) -> None:
@@ -139,7 +139,8 @@ def test_api_view_readonly_and_admin_priority_with_reason(monkeypatch):
     with SessionLocal() as db:
         g = _gaps(db, tag, [("a", 0, None), ("b", 0, None)])
         ids = [g["a"].id, g["b"].id]
-        mp.build(db, day, reason="monthly", rec=_rec(tag, [("a", True, 5.0, "方法"), ("b", True, 1.0, "方法")]),
+        mp.build(db, day, reason="monthly", rec=_rec(tag, [("a", True, 5.0, "方法"), ("b", True, 1.0, "方法")],
+                                                          {"a": ["GOV"], "b": ["ZZ9"]}),
                  v33=_v33(), experts=1, week_minutes=100000)
     consultant = logged_in_client(app, create_user(("consultant",)))
     admin = logged_in_client(app, create_user(("knowledge_admin",)))
@@ -152,6 +153,8 @@ def test_api_view_readonly_and_admin_priority_with_reason(monkeypatch):
         assert len(v["weeks"]) == 5 and v["weeks"][-1]["planned"] == v["target"]
         mine = [x["gap_id"] for x in v["items"] if x["gap_id"] in ids]
         assert mine == ids
+        dom = {x["gap_id"]: x["domain"] for x in v["items"] if x["gap_id"] in ids}
+        assert dom == {ids[0]: "治理与战略", ids[1]: "ZZ9"}     # #2444：域按本体给名称，对不上本体的给原键
         body = {"gap_id": ids[1], "rank": 1, "reason": "下周银行项目要用，先补"}
         assert consultant.post("/api/kb/health/month-plan/priority", json=body).status_code == 403   # 业务角色只读
         assert admin.post("/api/kb/health/month-plan/priority", json={**body, "reason": ""}).status_code == 422
