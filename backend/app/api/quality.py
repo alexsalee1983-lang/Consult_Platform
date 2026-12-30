@@ -514,6 +514,7 @@ def batch_sign(body: BatchIn, db: Session = Depends(get_db), user: User = Depend
 
 class TierRaiseIn(BaseModel):
     level: str = Field(max_length=16)
+    rev: int | None = Field(default=None, ge=0)   # #2480：所读审阅级版本号，不一致 409
 
 
 class TierPassIn(BaseModel):
@@ -537,7 +538,7 @@ def tier_view(code: str, dcode: str, db: Session = Depends(get_db), user: User =
 def tier_raise(code: str, dcode: str, body: TierRaiseIn, db: Session = Depends(get_db),
                user: User = Depends(current_user)) -> dict:
     p, d = _load(db, code, dcode, user)
-    _tier(review_tier.raise_level, db, user, p, d, body.level, is_manager(db, p, user))
+    _tier(review_tier.raise_level, db, user, p, d, body.level, is_manager(db, p, user), body.rev)
     return review_tier.view(db, p, d)
 
 

@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
+from ..core.errors import EditConflict
 from ..core.db import utcnow
 from ..models import Deliverable, Project, SignOff, User
 from ..products import config
@@ -62,6 +63,16 @@ def raised(db: Session, d: Deliverable) -> str:
     return max((x for x in rows if x in ORDER), key=_rank, default="")
 
 
+def history(db: Session, d: Deliverable) -> tuple[int, str, str]:
+    """#2480 字段级版本：审阅级的版本号 = 项目升级次数，带最近一次谁改、何时（ISO）。"""
+    rows = db.execute(select(SignOff.actor, SignOff.created_at).where(SignOff.deliverable_id == d.id, SignOff.action == RAISE)
+                      .order_by(SignOff.id)).all()
+    if not rows:
+        return 0, "", ""
+    by, at = rows[-1]
+    return len(rows), by or "", at.isoformat() if at else ""
+
+
 def escalated(db: Session, d: Deliverable) -> bool:
     """Agent 自检不过（最近一次完成的质量评审）。"""
     from .quality import latest_done_review
@@ -78,9 +89,12 @@ def level(db: Session, project: Project, d: Deliverable, escalate: bool = True) 
     return lv
 
 
-def raise_level(db: Session, user: User, project: Project, d: Deliverable, want: str, is_manager: bool) -> None:
+def raise_level(db: Session, user: User, project: Project, d: Deliverable, want: str, is_manager: bool,
+                rev: int | None = None) -> None:
+    """rev：写请求带所读版本号（#2480 乐观锁），不一致 409 不写；None 不校验（兼容旧调用）。"""
     action = "deliverable.review_tier_raise"
     cur = level(db, project, d, escalate=False)
+    n, by, at = history(db, d)
 
     def refuse(status: int, reason: str, detail: str) -> None:
         audit.record(db, actor=user.username, action=action, result="denied" if status == 403 else "blocked",
@@ -92,12 +106,19 @@ def raise_level(db: Session, user: User, project: Project, d: Deliverable, want:
         refuse(403, "not_manager", "只有项目经理能调整审阅分级")
     if want not in ORDER:
         refuse(422, "bad_level", "级别须为 签 / 审 / 看 / 免 之一（sign / review / glance / exempt）")
+    if rev is not None and rev != n:
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                     deliverable=d.code, reason="stale_rev", object_type="deliverable", object_id=d.code,
+                     field="review_tier", version=n)
+        db.commit()
+        raise EditConflict("审阅级", n, rev, by=by, at=at, fields=["审阅级"])
     if _rank(want) <= _rank(cur):
         refuse(422, "not_higher", f"项目只能升级不能降级：当前为{NAMES[cur]}级，不能改为{NAMES[want]}级")
     db.add(SignOff(project_id=project.id, deliverable_id=d.id, action=RAISE, revision=d.revision, versions={},
                    comment=want, actor=user.username))
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
-                 deliverable=d.code, level=want, previous=cur)
+                 deliverable=d.code, level=want, previous=cur,
+                 object_type="deliverable", object_id=d.code, field="review_tier", version=n + 1)
     db.commit()
 
 
@@ -138,7 +159,7 @@ def view(db: Session, project: Project, d: Deliverable) -> dict:
     lv = level(db, project, d)
     rows = sections(db, project, d)
     return {"deliverable": d.code, "level": lv, "level_name": NAMES[lv], "base": b, "source": src,
-            "raised": raised(db, d), "escalated": escalated(db, d),
+            "raised": raised(db, d), "escalated": escalated(db, d), **dict(zip(("rev", "by", "at"), history(db, d))),
             "in_sign_chain": lv not in review_issues.NOT_REVIEWED,
             "sections": rows if lv == "review" else [],
             "bulk_passable": sum(1 for x in rows if x["baseline_match"] and not x["passed"]) if lv == "review" else 0}

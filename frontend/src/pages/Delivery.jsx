@@ -332,6 +332,52 @@ function TierBar({ p }) {
   );
 }
 
+// issue 2480（总成附录 C 交付设置“改审阅级”）：各交付件当前审阅级；项目经理行内往上改（降级在规则与阈值），写版本 v+1，
+// 带所读版本号保存，别人先改过（409）提示并重新取数，不覆盖
+const TIER_ORDER = ["exempt", "glance", "review", "sign"];
+const TIER_LV = { sign: "签", review: "审", glance: "看", exempt: "免" };
+function TierRow({ code, d, edit, setMsg }) {
+  const [v, setV] = useState(null);
+  const [want, setWant] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => Promise.resolve(api.reviewTier(code, d.code)).then((r) => { setV(r); setWant(r?.level || ""); }, () => setV(false)), [code, d.code]);
+  useEffect(() => { load(); }, [load]);
+  const save = () => {
+    setBusy(true);
+    api.raiseReviewTier(code, d.code, want, v.rev ?? 0).then((r) => { setV(r); setWant(r.level); setMsg(`已改 ${d.code} ${d.title} 为${TIER_LV[r.level]}级（v${r.rev}，留痕）`); },
+      (e) => { setMsg(e?.status === 409 ? `${e.message}，已重新取数` : e?.message || "没改成"); if (e?.status === 409) load(); }).finally(() => setBusy(false));
+  };
+  const from = v ? TIER_ORDER.indexOf(v.level) : -1;
+  return (
+    <tr>
+      <td>{d.code} · {d.title}</td>
+      <td className="sub">{v ? `${TIER_LV[v.base] || "—"}（${v.source === "rule" ? "交付规则" : "产品配置"}）` : "—"}</td>
+      <td>{v === null ? "…" : v === false ? "没取到" : edit ? (
+        <select className="sm" aria-label={`${d.code} 审阅级`} value={want} disabled={busy} onChange={(e) => setWant(e.target.value)}>
+          {TIER_ORDER.slice(Math.max(from, 0)).map((k) => <option key={k} value={k}>{TIER_LV[k]}</option>)}
+        </select>) : <b>{v.level_name || TIER_LV[v.level]}</b>}</td>
+      <td className="sub">{v ? `v${v.rev ?? 0}${v.by ? ` · ${v.by}` : ""}` : ""}</td>
+      {edit && <td>{v ? <button type="button" className="u-btn sm" disabled={busy || want === v.level} onClick={save}>保存</button> : null}</td>}
+    </tr>
+  );
+}
+function TierEdit({ p }) {
+  const [msg, setMsg] = useState("");
+  const edit = can(p, "manage"), ds = liveDelivs(p);
+  if (!ds.length) return null;
+  return (
+    <section className="pnl pad" aria-label="审阅分级">
+      <div className="sb"><b>审阅分级</b><span className="sub">签 / 审 / 看 / 免；项目只能往上调，往下调在 规则与阈值 › 交付规则</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+        <thead><tr><th>交付件</th><th>默认</th><th>本项目</th><th>版本</th>{edit && <th>操作</th>}</tr></thead>
+        <tbody>{ds.map((d) => <TierRow key={d.code} code={p.code} d={d} edit={edit} setMsg={setMsg} />)}</tbody>
+      </table></div>
+      {msg && <div className="sub" role="status">{msg}</div>}
+    </section>
+  );
+}
+
 // 对外格式：本项目导出时用的版式（现有平台能力，只读）；六期 #1149 D17 并入密级标注与术语口径（后端 client-template 一并给）
 // issue 1373（54-v4 P.settings fmt）：交付语言下拉、联合署名、术语映射新增、封面预览；字段由后端 client-template 的 format 给（issue 1372）
 const LANGS = [["zh", "中文"], ["zh-en", "中英对照"], ["en", "英文"]];
@@ -449,7 +495,7 @@ export function DeliverySettingsPage({ code }) {
               <FieldMatrix code={p.code} />
             </>
           )}
-          {tab === "custom" && <><TierBar p={p} /><div className="sub"><RelLink to={`${base(p.code)}/plan`}>客户会议表已移至计划页</RelLink></div><CustomDiff p={p} /></>}
+          {tab === "custom" && <><TierBar p={p} /><TierEdit p={p} /><div className="sub"><RelLink to={`${base(p.code)}/plan`}>客户会议表已移至计划页</RelLink></div><CustomDiff p={p} /></>}
           {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}
