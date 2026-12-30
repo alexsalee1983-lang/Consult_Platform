@@ -384,6 +384,13 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     from ..kb import agent_sample
 
     with SessionLocal() as db:
+        if getattr(args, "why", False):            # #2468：待抽检按去向计数（只读，只输出条数）
+            import json
+
+            by = agent_sample.breakdown(db)
+            print(json.dumps({"total": sum(by.values()), "by_reason": by,
+                              "labels": {k: agent_sample.REASONS[k] for k in by}}, ensure_ascii=False))
+            return 0
         if getattr(args, "calib_stats", False):    # #2331：校准比例只读统计
             st = agent_sample.calib_stats(db)
             share = st["calibrated"] / st["decided"] if st["decided"] else 0.0
