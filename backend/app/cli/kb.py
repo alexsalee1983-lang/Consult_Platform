@@ -455,7 +455,17 @@ def kb_agent_backfill(args: argparse.Namespace) -> int:
     """issue 1986 积压回扫：在审、适用知识审核 Agent（eligible / advisory）却没有 Agent 审核记录的版本各补排一次 kb.agent_review。"""
     from ..kb import agent_review, source_fill
 
+    from collections import Counter
+
+    from ..models import KbVersion
+
     with SessionLocal() as db:
+        adm: Counter = Counter()          # #2506：在审准入分布，Agent 之外的都是人工卡（须人担责的单列）
+        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review")):
+            adm[(v.item.doc_type, agent_review.admission(v))] += 1
+        print(f"在审准入（共 {sum(adm.values())} 条）：")
+        for (dt, k), n in sorted(adm.items(), key=lambda x: -x[1]):
+            print(f"  {dt}	{agent_review.ADMISSION[k]}	{n}")
         due = source_fill.backlog(db)
         kinds: dict[str, int] = {}
         for v in due:

@@ -27,7 +27,7 @@ from ..models import KbReview, KbVersion
 from . import agent_review, compliance_auto, conflict_rules, meta
 from . import review as rv
 
-REVIEWER = "platform:prereview"
+REVIEWER = agent_review.PREREVIEW_REVIEWER
 ROLE = agent_review.ROLE           # 与 Agent 审核同一类记录：专家工作台、成批认可、校准都按它判断
 RULES: dict[str, str] = {
     "ref_code": "没有文号或标准号",
