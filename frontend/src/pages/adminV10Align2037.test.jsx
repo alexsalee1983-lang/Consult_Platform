@@ -131,7 +131,7 @@ test("A-42：平台管理——标题平台管理，运行状况有接口 p95 �
   expect(c.textContent).toContain("06:00 超阈值");
 });
 
-test("#2449：接口 p95 图两条折线（全部接口 + 我的任务）与图例", async () => {
+test("工作项 2449：接口 p95 图两条折线（全部接口 + 我的任务）与图例", async () => {
   stub.health = vi.fn(async () => ({ status: "ok", checks: {} }));
   stub.adminStatusTrend = vi.fn(async () => ({ days: ["12-22"], queue: { waiting: 0, alert: 10 }, llm_calls: [1], guard_blocks: [0], job_failed: [0],
     api_p95: [{ hour: "05:00", ms: 300 }, { hour: "06:00", ms: 2300 }],
