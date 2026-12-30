@@ -855,6 +855,7 @@ class SearchResult:
     text: str = ""
     domains: list[str] = field(default_factory=list)
     model: str = ""
+    refs: list[dict] = field(default_factory=list)   # #2512 网络参考：标题、网址、摘要（只随回答返回，不进审计和日志）
 
 
 def _message(data: dict) -> dict:
@@ -872,6 +873,19 @@ def _search_domains(data: dict, any_hit: bool = False) -> list[str]:
         return ["*"] if hits or msg.get("search_queries") else []
     hosts = {httpx.URL(h["url"]).host for h in hits if isinstance(h, dict) and h.get("url")}
     return sorted(h for h in hosts if h)
+
+
+def _search_refs(data: dict) -> list[dict]:
+    """搜索结果整理成“网络参考”：只收 http(s) 网址，按网址去重；摘要截 300 字。"""
+    out: dict[str, dict] = {}
+    for h in _message(data).get("search_results") or data.get("search_results") or []:
+        url = h.get("url") if isinstance(h, dict) else None
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or url in out:
+            continue
+        summary = next((h[k] for k in ("summary", "snippet", "content") if isinstance(h.get(k), str)), "")
+        out[url] = {"kind": "web", "title": str(h.get("title") or "")[:200], "url": url[:500],
+                    "summary": summary[:300]}
+    return list(out.values())
 
 
 def _search_leak(call_id: str, source: str, db=None, actor: str = "gateway") -> None:
@@ -972,7 +986,8 @@ def web_search(db, question: str, *, caller: str, actor: str, tier: str = "stand
     allowed = ws.get("domains") or []
     off = [d for d in domains if allowed and not any(d == a or d.endswith("." + a) for a in allowed)]
     note("ok", domains=domains, off_whitelist=len(off), terms=len(terms))
-    return SearchResult(enabled=True, text=text, domains=domains, model=data.get("model", model))
+    return SearchResult(enabled=True, text=text, domains=domains, model=data.get("model", model),
+                        refs=_search_refs(data))
 
 
 class EmbeddingDisabled(GatewayError):
