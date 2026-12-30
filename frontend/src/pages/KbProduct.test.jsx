@@ -17,9 +17,9 @@ const DATA = () => ({
       { domain: "", control: "", name: "银行 行业依据 2 项", checkpoints: null, required: true, layer: "行业包 · 银行" },
       { domain: "", control: "", name: "报告框架与汇报大纲", checkpoints: null, required: true, layer: "公司格式骨架" }],
     roles: [{ role: "安全负责人", focus: ["组织与人员"], minutes: 60, layer: "产品基线" }],
-    questions: [{ checkpoint: "SOC.ORG.01.a", control: "SOC.ORG.01", objective: "职责逐岗写明", questions: 2, status: "题库", layer: "产品基线" },
-      { checkpoint: "SOC.PRC.07.b", control: "SOC.PRC.07", objective: "误报回顾", questions: 0, status: "空槽", layer: "产品基线" },
-      { checkpoint: "SOC.PRC.02.a", control: "SOC.PRC.02", objective: "处置升级时限", questions: 1, status: "待审候选", candidates: 2, layer: "产品基线" }],
+    questions: [{ checkpoint: "SOC.ORG.01.a", control: "SOC.ORG.01", objective: "职责逐岗写明", questions: 2, status: "题库", options: ["未建立", "临时做法", "有制度并执行"], layer: "产品基线" },
+      { checkpoint: "SOC.PRC.07.b", control: "SOC.PRC.07", objective: "误报回顾", questions: 0, status: "空槽", options: [], layer: "产品基线" },
+      { checkpoint: "SOC.PRC.02.a", control: "SOC.PRC.02", objective: "处置升级时限", questions: 1, status: "待审候选", candidates: 2, options: [], layer: "产品基线" }],
     observe: [],
     docs: [{ id: "M-01", name: "组织架构与安全岗位职责文件", provider: "安全负责人", required: true, layer: "产品基线" }],
     outputs: [{ code: "D4", title: "现状评估报告", stage: "分析", source: "格式骨架 + 产品基线章节 5 节 + 行业包监管段", review: "签", layer: "公司格式骨架 + 产品基线 + 行业包" }],
@@ -86,4 +86,14 @@ test("AC-kprod-07：知识管理员：待审基线候选 N 链到 版本与审�
 test("2310 页头标视角：能力视角产品显示“视角：能力”，未给时按依据", async () => {
   await render();
   expect(el.querySelector("[aria-label='产品视角']").textContent).toBe("视角：能力");
+});
+
+test("2430 v10 kprod 问卷页签：槽位 · 检查点 · 闭合选项（按级编号）· 状态；空槽无选项写“—”", async () => {
+  await render();
+  await tab("问卷");
+  const t = el.querySelector("table[aria-label='问卷']");
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["槽位", "检查点", "闭合选项（1～5 级 · 由评分标准生成）", "状态", "层"]);
+  const rows = [...t.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
+  expect(rows[0][2]).toBe("1 未建立 / 2 临时做法 / 3 有制度并执行");
+  expect(rows[1][2]).toBe("—");
 });
