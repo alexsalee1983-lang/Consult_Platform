@@ -109,16 +109,20 @@ def profile_block(name: str) -> str:
     return f"\n\n# 评审档案：{label}\n{text}"
 
 
-def self_check_failed(issues: list[dict]) -> bool:
-    """审级自检：平台判的资质边界用语、机密级，或评审 Agent 判的口径冲突、覆盖不足（及五类），有阻断或重要即不过。"""
+def self_check_misses(issues: list[dict]) -> list[dict]:
+    """审级自检未过项：平台判的资质边界用语、机密级，或评审 Agent 判的口径冲突、覆盖不足（及五类）里的阻断、重要（已驳回的不算）。"""
+    out = []
     for i in issues:
         if i.get("severity") not in (BLOCKING, MAJOR) or i.get("status") == WAIVED_MARK:
             continue
-        if i.get("by") == "rule" and i.get("dimension") in _PROGRAM_DIMS:
-            return True
-        if i.get("by") == "agent" and (i.get("dimension") in AGENT_CHECKS or category(i)):
-            return True
-    return False
+        if (i.get("by") == "rule" and i.get("dimension") in _PROGRAM_DIMS) or                 (i.get("by") == "agent" and (i.get("dimension") in AGENT_CHECKS or category(i))):
+            out.append(i)
+    return out
+
+
+def self_check_failed(issues: list[dict]) -> bool:
+    """审级自检：有阻断或重要的未过项即不过。"""
+    return bool(self_check_misses(issues))
 
 
 def apply_profile(issues: list[dict], counts: dict[str, int], name: str) -> int:
