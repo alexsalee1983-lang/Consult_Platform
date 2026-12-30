@@ -1074,3 +1074,18 @@ button.dist-st[aria-pressed="true"] { background: var(--s3); border-color: var(-
 .errp .code { font: var(--fw-b) var(--fs-d1)/1 var(--lat); color: var(--s3); }
 .errp h1 { margin: 10px 0 6px; }
 .errp p { color: var(--tx3); margin: 0 0 18px; }
+
+/* issue 2422（60-v10 p59-survey-prep 日程页签“周历”）：一周一屏，列 = 周一到周五（有周末场次才 7 列）；客户不可用斜纹，当日超上限描红 */
+.wkcal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; font-size: var(--fs-6); }
+.wkcal.d7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.wk-day { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 120px; padding: 0 3px 3px; border-left: 1px solid var(--ln); }
+.wk-day:first-child { border-left: 0; }
+.wk-day.busy, .wk-sq.busy { background: repeating-linear-gradient(135deg, var(--s2) 0 6px, transparent 6px 12px); }
+.wk-h { display: flex; justify-content: space-between; gap: var(--sp-1); margin: 0 -3px; padding: 6px var(--sp-2); background: var(--s2); border-bottom: 1px solid var(--ln); color: var(--tx2); }
+.wk-ev { display: flex; flex-direction: column; gap: 3px; padding: 3px 6px; border: 1px solid var(--ln2); border-left: 3px solid var(--cyan); border-radius: var(--r-1); background: var(--s2); cursor: grab; line-height: 1.35; }
+.wk-ev b { font-weight: var(--fw-m); color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-ev .inp { width: 100%; min-width: 0; }
+.wk-ev .row { flex-wrap: nowrap; gap: 3px; }
+.wk-ev.conf, .wk-sq.conf { border-color: var(--crim); border-left-color: var(--crim); }
+.wk-sq { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--ln2); border-left: 3px solid var(--cyan); border-radius: var(--r-1); background: var(--s2); }
+.wk-sq.busy { border: 1px solid var(--ln); }
