@@ -133,8 +133,13 @@ SRC_HUMAN = ("source", "confidential", "poison", "boundary", "copyright")
 
 
 def reviewed(v: KbVersion) -> bool:
-    """有知识审核 Agent 的审核记录（平台初审 platform:prereview 不算）。"""
-    return any(r.review_role == ROLE and r.reviewer != PREREVIEW_REVIEWER for r in v.reviews)
+    """有知识审核 Agent 的审核记录（平台初审 platform:prereview 不算）。
+    #2506 A2：只出初审意见且未见问题（findings.level=prereview、approve）的，现已适用 Agent 定去向（如 KB_PREREVIEW_AUTO_PUBLISH
+    后来打开）也不算，积压回扫重审一次，通过即进候选；否则会一直停在在审、等不来专家。"""
+    elig = eligible(v)
+    return any(r.review_role == ROLE and r.reviewer != PREREVIEW_REVIEWER
+               and not (elig and r.decision == "approve" and (r.findings or {}).get("level") == "prereview")
+               for r in v.reviews)
 
 
 def admission(v: KbVersion) -> str:

@@ -467,6 +467,12 @@ def kb_agent_backfill(args: argparse.Namespace) -> int:
         for (dt, k), n in sorted(adm.items(), key=lambda x: -x[1]):
             print(f"  {dt}	{agent_review.ADMISSION[k]}	{n}")
         due = source_fill.backlog(db)
+        ids = {x.id for x in due}
+        stuck: Counter = Counter()        # #2506 A2：已审核通过（含平台初审未见问题）仍在审的，按去向计数
+        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review")):
+            if any(r.review_role == agent_review.ROLE and r.decision == "approve" for r in v.reviews):
+                stuck[(v.item.doc_type, "补排 Agent" if v.id in ids else agent_review.ADMISSION[agent_review.admission(v)][:12])] += 1
+        print(f"已审核通过未流出 {sum(stuck.values())} 条：" + ("、".join(f"{d}（{k}）{n}" for (d, k), n in sorted(stuck.items())) or "无"))
         kinds: dict[str, int] = {}
         for v in due:
             kinds[v.item.doc_type] = kinds.get(v.item.doc_type, 0) + 1

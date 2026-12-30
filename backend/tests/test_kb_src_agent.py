@@ -96,7 +96,7 @@ def test_prereview_approved_backlog_requeued(lib, monkeypatch, capsys):
         assert vid in {x.id for x in source_fill.backlog(db)}
     assert cli.kb_agent_backfill(argparse.Namespace(dry_run=True)) == 0
     out = capsys.readouterr().out
-    assert "在审准入" in out and "交知识审核 Agent" in out
+    assert "在审准入" in out and "交知识审核 Agent" in out and "已审核通过未流出" in out
     assert cli.kb_agent_backfill(argparse.Namespace(dry_run=False)) == 0
     with SessionLocal() as db:
         assert any(json.loads(j.payload).get("version_id") == vid
@@ -111,3 +111,25 @@ def test_admission_level3_is_human(lib):
         v = ar._submitted(db, db.merge(author), law, ar.BODY, level3=True, doc_type="GLD", title="示范黄金样例")
         assert agent_review.admission(v) == "level3"
         assert agent_review.ADMISSION["level3"].startswith("须人担责")
+
+
+def test_tpl_prereview_advice_approved_flows_when_auto_publish(lib, model, monkeypatch):
+    """A2（TPL 1 条）：自动发布打开前只出初审意见且未见问题的模板，打开后不算已审，积压回扫重审即进候选。"""
+    (author, *_), law = lib
+    model(PASS)
+    monkeypatch.setattr(get_settings(), "kb_candidate_shadow", True)
+    monkeypatch.setattr(get_settings(), "kb_sample_rate_agent", 0.0)
+    monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", False)
+    with SessionLocal() as db:
+        v = ar._submitted(db, db.merge(author), law, ar.BODY, doc_type="TPL", title="示范模板2506")
+        assert agent_review.prereview(v)
+        agent_review.run(db, v)
+        r = next(x for x in v.reviews if x.reviewer == agent_review.REVIEWER and x.review_role == agent_review.ROLE)
+        assert r.decision == "approve" and r.findings["level"] == "prereview" and v.status == "in_review"
+        assert agent_review.reviewed(v)
+        monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", True)
+        assert not agent_review.reviewed(v) and v.id in {x.id for x in source_fill.backlog(db)}
+        out = agent_review.run(db, v)
+        assert out.status == "published" and v.candidate_since is not None
+        v.item.retired = True
+        db.commit()
