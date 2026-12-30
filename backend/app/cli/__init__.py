@@ -111,6 +111,7 @@ from .kb import (  # noqa: F401
     kb_disposition,
     kb_disposition_check,
     kb_disposition_owner,
+    kb_disposition_undo,
     kb_reject_reconcile,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
@@ -445,6 +446,11 @@ def main(argv: list[str] | None = None) -> int:
                          "有告警逐行打印并返回 1（kb_disposition_check.sh 发群用）")
     kdc.add_argument("--hours", type=float, default=3, help="超过几小时没跑一轮算告警，默认 3")
     kdc.set_defaults(func=kb_disposition_check)
+    kdu = sub.add_parser("kb-disposition-undo", help="#2504：按批次撤回程序退回（Agent 已审存疑退回起草端），撤回的留人工；"
+                         "默认只计数，--apply 才写")
+    kdu.add_argument("--batch", required=True, help="批次号（kb-disposition / 审计 kb.disposition 的 return_batch）")
+    kdu.add_argument("--apply", action="store_true", help="写入：改回在审并记审计")
+    kdu.set_defaults(func=kb_disposition_undo)
     kdo = sub.add_parser("kb-disposition-owner", help="#2300：须人担责的人工卡挑最老的几条（默认 10）打印成一段推负责人，"
                          "有条目返回 1（kb_disposition_check.sh 每天调一次）")
     kdo.add_argument("--n", type=int, default=10, help="推几条，默认 10")

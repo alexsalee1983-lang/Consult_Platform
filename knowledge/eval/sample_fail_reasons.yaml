@@ -1,0 +1,103 @@
+# 六期 #2472（支撑 #2347）：依据原文 Agent 抽检不通过原因分类回归题，平台规则题，不调模型。
+# 原因编码以代码为准：agent_sample.CHECKS 五项（clause_no / complete / single / faithful / guard），
+# 另有 defect_estimate 的 HUMAN（人工抽检判的不通过）与 UNCLASSIFIED（判不通过但五项都过）。
+# 每题：clause = 虚拟条款（原件名称 / 标题 / 正文）；agent = 知识审核 Agent 返回（fail 列出没过的项及一句理由，
+# 其余项按通过；verdict；problem）；expect = 经 agent_sample._clean 规整后的结论、defect_estimate.reasons 的原因编码、
+# 问题摘要须含的词。human: true 表示人工抽检判的不通过（没有 Agent 抽检记录）。
+# ---- clause_no 条款号与标题、上下条衔接正确 ----
+- id: SF-C1
+  reason: clause_no
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第十二条 日志留存, body: 第十三条 处理者应当留存网络日志不少于六个月。}
+  agent: {fail: {clause_no: 标题写第十二条，正文开头为第十三条}, verdict: failed, problem: 条款号与正文不一致}
+  expect: {verdict: failed, reasons: [clause_no], contains: 条款号}
+- id: SF-C2
+  reason: clause_no
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第二十条 应急处置, body: 处理者应当制定应急预案并定期演练。}
+  agent: {fail: {clause_no: 上一条为第十八条，本条应为第十九条}, verdict: failed, problem: 条号与上下条衔接不上}
+  expect: {verdict: failed, reasons: [clause_no], contains: 衔接}
+- id: SF-C3
+  reason: clause_no
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 5.3 访问控制, body: 应对运维账号实行最小权限分配。}
+  agent: {fail: {clause_no: 原件中该内容位于 5.4，标题条号引用错位}, verdict: failed, problem: ""}
+  expect: {verdict: failed, reasons: [clause_no], contains: 引用错位}
+# ---- complete 没有截断 ----
+- id: SF-T1
+  reason: complete
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第八条 分类分级, body: 处理者应当按照数据的重要程度，对数据}
+  agent: {fail: {complete: 句子在“对数据”处中断}, verdict: failed, problem: 正文截断，句子不完整}
+  expect: {verdict: failed, reasons: [complete], contains: 截断}
+- id: SF-T2
+  reason: complete
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 6.1 变更管理, body: 变更应满足下列要求：（一）提出申请；（二）}
+  agent: {fail: {complete: 列项只到第二项且第二项为空}, verdict: failed, problem: 列项缺失，第二项起被截掉}
+  expect: {verdict: failed, reasons: [complete], contains: 列项}
+# ---- single 没有串条 ----
+- id: SF-S1
+  reason: single
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第九条 备份, body: 处理者应当对重要数据进行备份。第十条 处理者应当对备份数据加密存储。}
+  agent: {fail: {single: 正文末尾串入下一条第十条}, verdict: failed, problem: 串条，含下一条内容}
+  expect: {verdict: failed, reasons: [single], contains: 串条}
+- id: SF-S2
+  reason: single
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 7.2 巡检, body: 7.1 的最后一款：日志每日核对。7.2 应每周开展一次巡检。}
+  agent: {fail: {single: 开头带了上一条 7.1 的末款}, verdict: failed, problem: ""}
+  expect: {verdict: failed, reasons: [single], contains: 上一条}
+# ---- faithful 与原件一致 ----
+- id: SF-F1
+  reason: faithful
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第十一条 审计频次, body: 处理者应当每两年开展一次安全审计。}
+  agent: {fail: {faithful: 原件为每年一次，频次与原件不符}, verdict: failed, problem: 频次与原件不符}
+  expect: {verdict: failed, reasons: [faithful], contains: 原件不符}
+- id: SF-F2
+  reason: faithful
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 8.1 口令策略, body: 账号口令长度不少于八位，并定期更换。}
+  agent: {fail: {faithful: 漏了原件中“包含三类字符”一句}, verdict: failed, problem: 漏字漏句，与原件不一致}
+  expect: {verdict: failed, reasons: [faithful], contains: 漏字}
+- id: SF-F3
+  reason: faithful
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第十五条 委托处理, body: 委托他人处理数据的，应当签订协议并监督，必要时可以免除责任。}
+  agent: {fail: {faithful: 末句“必要时可以免除责任”原件没有}, verdict: failed, problem: 多出原件没有的文字}
+  expect: {verdict: failed, reasons: [faithful], contains: 多出}
+# ---- guard 机密级检测处理得当 ----
+- id: SF-G1
+  reason: guard
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 9.2 设备配置, body: 设备默认口令应在上线前修改（正文此处原夹带一段示例口令串，样例中以本说明代替）。}
+  agent: {fail: {guard: 正文夹带疑似设备口令的示例串，应先经机密级检测拦截}, verdict: failed, problem: 含机密级内容未处理}
+  expect: {verdict: failed, reasons: [guard], contains: 机密级}
+- id: SF-G2
+  reason: guard
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第十七条 地址规划, body: "网络地址规划应当[已删除]。"}
+  agent: {fail: {guard: 原件只要求“统一规划并登记”，属正常条文却被当机密删掉}, verdict: failed, problem: 正常条文被误当机密删除}
+  expect: {verdict: failed, reasons: [guard], contains: 误当机密}
+- id: SF-G3
+  reason: guard
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 10.1 漏洞管理, body: 发现漏洞后应在规定时限内修复并复核（正文原附带一段可利用细节，样例中以本说明代替）。}
+  agent: {fail: {guard: 附带可利用的漏洞细节，属机密级}, verdict: failed, problem: ""}
+  expect: {verdict: failed, reasons: [guard], contains: 漏洞细节}
+# ---- 多原因、未归类、人工抽检 ----
+- id: SF-M1
+  reason: complete+single
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第二十一条 培训, body: 处理者应当每年组织。第二十二条 处理者应当}
+  agent: {fail: {complete: 句子不完整, single: 串入第二十二条开头}, verdict: failed, problem: 截断且串条}
+  expect: {verdict: failed, reasons: [complete, single], contains: 串条}
+- id: SF-U1
+  reason: UNCLASSIFIED
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 11.1 资产台账, body: 应建立资产台账并每季度更新。}
+  agent: {fail: {}, verdict: failed, problem: 原件已被新版替代，本条依据过期}
+  expect: {verdict: failed, reasons: [UNCLASSIFIED], contains: 过期}
+- id: SF-H1
+  reason: HUMAN
+  human: true
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 12.1 介质销毁, body: 存储介质报废前应进行不可恢复的数据清除。}
+  expect: {verdict: failed, reasons: [HUMAN]}
+# ---- 规整：结论与逐项不一致、理由不足，一律不下结论（不进原因分布）----
+- id: SF-N1
+  reason: none
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第三条 适用范围, body: 本办法适用于示例单位的数据处理活动。}
+  agent: {fail: {faithful: 拿不准是否有漏字}, verdict: passed, problem: ""}
+  expect: {verdict: unsure, reasons: []}
+- id: SF-N2
+  reason: none
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第四条 职责, body: 处理者应当明确数据安全负责人。}
+  agent: {fail: {}, verdict: failed, problem: 有误}
+  expect: {verdict: unsure, reasons: []}
