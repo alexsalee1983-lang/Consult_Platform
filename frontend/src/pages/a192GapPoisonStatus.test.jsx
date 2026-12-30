@@ -79,20 +79,37 @@ test("投毒处置页：列表页顶部有流程条，打开事件后按事件�
 });
 
 const TREND = { days: ["12-08", "12-09", "12-10", "12-11", "12-12", "12-13", "12-14"], queue: { waiting: 26, alert: 20 },
-  llm_calls: [2100, 2500, 2800, 3000, 3100, 3300, 3412], guard_blocks: [1, 0, 2, 1, 0, 1, 3], job_failed: [0, 0, 1, 0, 0, 2, 1] };
+  llm_calls: [2100, 2500, 2800, 3000, 3100, 3300, 3412], guard_blocks: [1, 0, 2, 1, 0, 1, 3], job_failed: [0, 0, 1, 0, 0, 2, 1],
+  job_finished: [200, 210, 220, 230, 240, 250, 312], requests_today: 18420 };
 
-test("运行状况：四个计数（排队超阈值标琥珀）+ 近 7 天小趋势", async () => {
+// #2431（60-v10 padmin）：计数行按 v10 四项：今日请求 / 后台任务（今天，含失败）/ 网关调用（今天，含机密级拒绝与排队）/ 正在触发的告警
+test("运行状况：v10 四个计数（排队超阈值标琥珀）+ 近 7 天小趋势", async () => {
   stub.adminStatusTrend = vi.fn(async () => TREND);
-  const c = await render(<StatusTiles />);
+  const c = await render(<StatusTiles alerts={{ available: true, alerts: [{ name: "ApiSlow" }] }} />);
   const box = c.querySelector('[aria-label="运行计数"]');
   const tiles = [...box.querySelectorAll(".pnl")];
   expect(tiles.map((t) => t.querySelector(".sub").textContent)).toEqual(
-    ["网关排队", "模型调用（今天）", "后台任务失败（今天）", "机密级拦截（近 7 天）"]);
-  expect(tiles[0].textContent).toContain("26 / 20");
-  expect(tiles[0].className).toContain("bd-a");
-  expect(tiles[1].textContent).toContain("3412");
-  expect(tiles[3].textContent).toContain("8");
-  expect(tiles.slice(1).every((t) => t.querySelector("svg.spark"))).toBe(true);
+    ["今日请求", "后台任务（今天）", "网关调用（今天）", "正在触发的告警"]);
+  expect(tiles[0].textContent).toContain("18420");
+  expect(tiles[1].textContent).toContain("312");
+  expect(tiles[1].textContent).toContain("失败 1");
+  expect(tiles[1].className).toContain("bd-a");
+  expect(tiles[2].textContent).toContain("3412");
+  expect(tiles[2].textContent).toContain("拒绝 3（机密级）");
+  expect(tiles[2].textContent).toContain("排队 26 / 20");
+  expect(tiles[2].className).toContain("bd-a");
+  expect(tiles[3].textContent).toContain("1");
+  expect(tiles[3].className).toContain("bd-a");
+  expect([tiles[1], tiles[2]].every((t) => t.querySelector("svg.spark"))).toBe(true);
+});
+
+test("运行状况：没失败、没超阈值、没告警时不标琥珀；未接入监控时告警计数写原因", async () => {
+  stub.adminStatusTrend = vi.fn(async () => ({ ...TREND, queue: { waiting: 0, alert: 20 }, job_failed: [0, 0, 0, 0, 0, 0, 0] }));
+  const c = await render(<StatusTiles alerts={{ configured: false, available: false, alerts: [] }} />);
+  const tiles = [...c.querySelectorAll('[aria-label="运行计数"] .pnl')];
+  expect(tiles.some((t) => t.className.includes("bd-a"))).toBe(false);
+  expect(tiles[1].textContent).toContain("失败 0");
+  expect(tiles[3].textContent).toContain("未接入监控");
 });
 
 test("运行状况页：计数在组件表之前；取数失败给原因和重试，不挡住页面", async () => {

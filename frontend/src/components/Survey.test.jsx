@@ -43,3 +43,26 @@ test("D2 已发布：用发布那一包开始填答；不再有现场议程块�
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "开始现场填答").click(); });
   expect(c.textContent).toContain("调研包 P-02");
 });
+
+test("issue 2427 预览 Excel：先看封面与填写页前几题，再下载；严格保护不给预览", async () => {
+  vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);   // 普通档读本机草稿；Node 自带的 localStorage 未启用
+  const xlsx = vi.fn(async () => {});
+  stub.clientQuestionnaireXlsx = xlsx;
+  stub.d2Pack = async () => ({ code: "P-02", pack_hash: "h", tier: "normal", questions: [
+    { qid: "SOC-X-001", control: "DS.RISK.01", kind: "closed", text: "评估覆盖处理活动", options: [{ key: "A", label: "是" }, { key: "X", label: "不清楚" }] }] });
+  const c = await render(<Survey code="BANK-A" tier="normal" />);
+  expect(xlsx).not.toHaveBeenCalled();
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "预览 Excel（封面 + 填写页）").click(); });
+  const dlg = c.querySelector("dialog[aria-label='预览 Excel']");
+  expect(dlg.textContent).toContain("BANK-A 调研问卷");
+  expect(dlg.textContent).toContain("包号：P-02");
+  expect(dlg.textContent).toContain("填写页 · RISK（1 题）");
+  expect(dlg.textContent).toContain("评估覆盖处理活动");
+  expect(dlg.textContent).toContain("A / X");
+  await act(async () => { [...dlg.querySelectorAll("button")].find((b) => b.textContent === "下载 Excel").click(); });
+  expect(xlsx).toHaveBeenCalledWith("BANK-A", "P-02");
+  expect(c.querySelector("dialog[aria-label='预览 Excel']")).toBeNull();
+  act(() => root.unmount()); el.remove();
+  const s = await render(<Survey code="BANK-A" tier="strict" />);
+  expect(btns(s)).not.toContain("预览 Excel（封面 + 填写页）");
+});

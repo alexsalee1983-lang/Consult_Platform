@@ -17,15 +17,17 @@ const COLS = {
     ["检查点", (r) => r.checkpoints ?? "—"]],
   roles: [["受访角色", (r) => r.role], ["关注", (r) => r.focus.join(" · ")], ["时长（分钟）", (r) => r.minutes ?? "—"]],
   questions: [["检查点", (r) => <span className="mono">{r.checkpoint}</span>], ["目标", (r) => r.objective || "—"],
-    ["状态", (r) => <span className="u-chip">{r.status === "题库" ? `题库 ${r.questions} 题` : "空槽 · 项目里由 Agent 补题"}</span>]],
+    ["状态", (r) => <span className="u-chip">{SLOT[r.status]?.(r) ?? r.status}</span>]],
   // #2441 对齐 60-v10 kprod：观察 = 编号 / 观察项 / 两行提示（题库没写提示时标“提示待补”）；资料 = 资料 / 对应检查点（配置没写时“待配置”）
   observe: [["编号", (r) => <span className="mono">{r.qid}</span>], ["观察项", (r) => r.item || "—"],
     ["两行提示", (r) => (r.tips?.length ? r.tips.map((t) => <div key={t} className="sub">{t}</div>) : <span className="u-chip a">提示待补</span>)]],
   docs: [["资料", (r) => <><span className="mono">{r.id}</span> {r.name}{r.required ? "" : <span className="sub"> · 非必需</span>}</>],
     ["对应检查点", (r) => (r.checkpoints?.length ? <span className="mono">{r.checkpoints.join(" · ")}</span> : <span className="u-chip a">待配置</span>)]],
-  outputs: [["交付件", (r) => <><span className="mono">{r.code}</span> {r.title}</>], ["阶段", (r) => r.stage],
+  outputs: [["交付件", (r) => <><span className="mono">{r.code}</span> {r.title}</>], ["章节来源", (r) => r.source || "—"],
     ["审阅级", (r) => r.review || "—"]],
 };
+// 问卷槽三态（#2442 v10 kprod）：“待审候选”只给知识管理员（张数 = 待审基线候选卡里指向该检查点或其控制项的张数）
+const SLOT = { 题库: (r) => `题库 ${r.questions} 题`, 空槽: () => "空槽 · 项目里由 Agent 补题", 待审候选: (r) => `待审候选 · ${r.candidates} 张` };
 const EMPTY = { observe: "题库里还没有现场观察题（获取渠道“现场”）。" };
 
 // 三层继承（60-v10 kprod 的步骤图）：公司格式骨架 → 产品基线（本页）→ 行业包叠加 → 项目裁剪；节点说明是固定口径文字，不是数据

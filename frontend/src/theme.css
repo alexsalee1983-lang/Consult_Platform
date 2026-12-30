@@ -641,6 +641,8 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .confirm-dlg { width: min(440px, 92vw); color: var(--tx); display: flex; flex-direction: column; gap: 10px; z-index: 30; }
 .confirm-dlg::backdrop { background: var(--obs); opacity: .7; }
 .confirm-dlg .col { display: flex; flex-direction: column; gap: var(--sp-1); }
+/* issue 2427 调研助手：预览 Excel 弹框 */
+.xlsx-dlg { width: min(860px, 94vw); max-height: 86vh; overflow: auto; color: var(--tx); display: flex; flex-direction: column; gap: 10px; z-index: 30; }
 .confirm-ok:not(:disabled) { border-color: var(--crim); color: var(--crim); }
 .confirm-ok:disabled { opacity: .5; }
 /* 六期 A127：全局搜索（示意 54 v4 顶栏）放在顶部一行右侧、顾问对话入口左边；项目栏档位一行与项目管理分组 */
@@ -838,7 +840,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .tl6 > a[data-light="ok"] { border-top-color: var(--ok); } .tl6 > a[data-light="b"] { border-top-color: var(--cyan); }
 .tl6 > a[data-light="y"] { border-top-color: var(--amber); } .tl6 > a[data-light="r"] { border-top-color: var(--crim); }
 svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
-.tx-a { color: var(--amber); } .tx-r { color: var(--crim); }
+.tx-a { color: var(--amber); } .tx-r { color: var(--crim); } .tx-vio { color: var(--vio); }   /* 严格档：图例“紫 严格保护” */
 .lt-ok { color: var(--ok); } .lt-y { color: var(--amber); } .lt-r { color: var(--crim); } .lt-g { color: var(--tx3); }
 .mr-2 { margin-right: var(--sp-2); } .mb-3 { margin-bottom: var(--sp-3); } .je { justify-content: flex-end; } .ai-s { align-items: flex-start; }
 /* 知识中心（A181 第 4 页）：静态内联样式换类；数据驱动的几何只经自定义属性 --w/--x/--p 传入，颜色仍取令牌 */
