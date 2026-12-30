@@ -219,7 +219,8 @@ def job_timeout(kind: str) -> int:
 
 # #2142：单条要跑很久的模型类任务固定走批量道（并发上限 = JOB_BULK_WORKERS），不占日常道唯一槽位饿死回扫；
 # .env 的 JOB_BULK_KINDS 只写了 kb.evidence_fill 也生效。
-BUILTIN_BULK_KINDS: frozenset[str] = frozenset({"kb.sample_agent"})
+# #2468：kb.source_fill_backfill 每个回传批次一条、单条可跑满 3600 秒，留在日常道会把晋级、刷新等日常任务堵上几十小时。
+BUILTIN_BULK_KINDS: frozenset[str] = frozenset({"kb.sample_agent", "kb.source_fill_backfill"})
 
 
 def bulk_kinds() -> set[str]:
