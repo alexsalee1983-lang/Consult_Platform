@@ -138,11 +138,9 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
               for f in files if f["kind"] == "report"]
     roles = [{"role": str(p.get("role", "")), "focus": [str(x) for x in p.get("focus") or []],
               "minutes": p.get("minutes"), "layer": BASELINE} for p in inputs.get("personas") or [] if isinstance(p, dict)]
-    observe = [{"qid": q.qid, "control": q.control, "layer": BASELINE}
-               for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
+    observe = [_observe(q) for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
                if (not q.products or code in q.products) and _channel(q) == "onsite"]
-    docs = [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
-             "required": bool(m.get("required")), "layer": BASELINE} for m in inputs.get("materials") or [] if isinstance(m, dict)]
+    docs = _docs(inputs)
     ind = bool(prod.industry_basis)
     outputs = [{"code": d.code, "title": d.title, "stage": d.stage, "source": _source(d, ind),
                 "review": REVIEW_NAMES.get(d.review_profile, ""),
@@ -170,6 +168,23 @@ def _sample(f: dict[str, Any], pack: dict[str, Any] | None) -> dict[str, Any]:
     cur = (pack or {}).get("current") or {}
     src = f.get("source") or (f"产品模板包 {cur.get('label')}" if cur.get("label") else "产品模板包")
     return {"key": f["key"], "title": f["title"], "source": src, "purpose": f.get("purpose") or SAMPLE_PURPOSE}
+
+
+def _observe(q: SurveyQuestion) -> dict[str, Any]:
+    """#2441 观察行（60-v10 kprod：编号 / 观察项 / 两行提示）：观察项取题面，提示取题库 observe_tips（导入存 _meta.tips）；
+    题库没写提示时 tips 为空、tips_missing 为真，先列缺，内容由线2 补题库。"""
+    from ..project.survey import question_meta
+
+    tips = [str(t) for t in question_meta(q).get("tips") or []][:2]
+    return {"qid": q.qid, "control": q.control, "item": q.text, "tips": tips, "tips_missing": not tips, "layer": BASELINE}
+
+
+def _docs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """#2441 资料行（60-v10 kprod：资料 / 对应检查点 / 层）：检查点取产品配置 inputs.materials[].checkpoints；没配置时为空（界面写“待配置”）。"""
+    return [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
+             "required": bool(m.get("required")),
+             "checkpoints": [str(c).strip() for c in m.get("checkpoints") or [] if str(c).strip()], "layer": BASELINE}
+            for m in inputs.get("materials") or [] if isinstance(m, dict)]
 
 
 def _channel(q: SurveyQuestion) -> str:
