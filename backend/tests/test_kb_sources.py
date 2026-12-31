@@ -735,3 +735,32 @@ def test_notice_two_line_joint_signature_both_dropped():
             "二、报送要求\n报送对象为安全小组\n示范管理办公室\n示范联合中心\n2030年1月5日\n")
     body, _ = sources._notice_parts([ln for ln in text.split("\n") if ln])
     assert body[-1] == "报送对象为安全小组"
+
+
+def _law_doc() -> sources.Doc:
+    return sources.Doc(file="law.txt", title="示范数据处理办法", code="示范令第1号", version="2030",
+                       url="https://example.gov.cn/l", mode="law")
+
+
+def test_split_law_cross_ref_line_not_split():
+    """#2519 D1：行首“第三条规定的……”且上一行没有句末标点，是正文续行，不切条（SD-S2）。"""
+    lines = ["第一条 处理者应当建立制度。", "第二条 处理者应当留存日志，", "第三条所称的情形、", "第四条至第五条所列事项除外。",
+             "第三条 本办法自发布之日起施行。"]
+    ps = sources.split_law(lines)
+    assert [p.clause for p in ps] == ["第一条", "第二条", "第三条"]
+    assert ps[1].text == "处理者应当留存日志，第三条所称的情形、第四条至第五条所列事项除外。"
+    # 上一行以句末标点结束：仍按条号切（不放宽正常切条）
+    ps = sources.split_law(["第一条 处理者应当建立制度。", "第二条的规定适用于全部处理者。"])
+    assert [p.clause for p in ps] == ["第一条", "第二条"]
+
+
+def test_verify_law_duplicate_article_line_fails_continuous():
+    """#2519 D2：同一条号在行首出现两次（D1 续行除外）判 continuous 没过，转人工。"""
+    d = _law_doc()
+    ok = "第一条 处理者应当建立制度。\n第二条 处理者应当留存日志，\n第三条规定的情形除外。\n第三条 本办法自发布之日起施行。\n"
+    entries, rejected, _ = sources.split_doc(d, ok.encode())
+    assert len(entries) == 3
+    assert "continuous" not in sources.verify(d, ok.encode(), entries, rejected)
+    bad = "第一条 处理者应当建立制度。\n第二条 处理者应当留存日志。\n第三条规定的情形除外。\n第三条 本办法自发布之日起施行。\n"
+    entries, rejected, _ = sources.split_doc(d, bad.encode())
+    assert "continuous" in sources.verify(d, bad.encode(), entries, rejected)
