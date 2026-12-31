@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
+from datetime import datetime
 
 from sqlalchemy import Row, and_, or_, select
 from sqlalchemy.orm import Session
@@ -98,6 +99,33 @@ def accuracy(db: Session) -> dict:
     rate = agree / len(pairs) if pairs else 1.0
     return {"checked": len(pairs), "agree": agree, "rate": rate, "min": floor,
             "fallback": len(pairs) >= CALIB_MIN and rate < floor}
+
+
+def agreement(db: Session, since: datetime, until: datetime) -> dict:
+    """#2456（负责人 2027-01-01“按建议”选 B）专家一致率，按条、只出计数：
+    basis 依据层家族 Agent 抽检（ROLE）与原审一致的比例——被抽版本都是原审判通过后自动发布的，抽检判通过即一致；
+    拿不准（flag）不计分母、单列 unsure。manual 经验 / 方法层等非依据层的人工抽检（sample）另列，同一口径。
+    依据层的人工 sample 是校准复核，算在 accuracy()，不进这里。rate 为百分数（一位小数），无样本为 None。"""
+    basis_types = meta.KNOWLEDGE_LAYERS["依据"]
+    rows = db.execute(select(KbReview.version_id, KbReview.review_role, KbReview.decision, KbItem.doc_type)
+                      .join(KbVersion, KbVersion.id == KbReview.version_id).join(KbItem, KbItem.id == KbVersion.item_id)
+                      .where(KbReview.review_role.in_((ROLE, "sample")), KbReview.created_at >= since,
+                             KbReview.created_at < until).order_by(KbReview.id)).all()
+    basis: dict[int, str] = {}
+    manual: dict[int, str] = {}
+    for vid, role, decision, doc_type in rows:       # 按条：同一版本取最后一次结论
+        if role == ROLE and doc_type in basis_types:
+            basis[vid] = decision
+        elif role == "sample" and doc_type not in basis_types and decision in ("approve", "reject"):
+            manual[vid] = decision
+
+    def rate(ds: list[str]) -> dict:
+        n = sum(d in ("approve", "reject") for d in ds)
+        ok = sum(d == "approve" for d in ds)
+        return {"checked": n, "agree": ok, "rate": round(ok * 100 / n, 1) if n else None}
+
+    return {"basis": {**rate(list(basis.values())), "unsure": sum(d == "flag" for d in basis.values())},
+            "manual": rate(list(manual.values()))}
 
 
 def calibrate_draw() -> bool:

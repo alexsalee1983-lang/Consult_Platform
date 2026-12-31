@@ -187,7 +187,7 @@ def test_series_buckets() -> None:
 
 
 def test_kb_board_counts_only() -> None:
-    """六期 A131：知识格“顾问反馈”按窗内“过时 / 不对”计数（已删项目不计），专家一致率口径未定给空，零命中提议复用 B72。"""
+    """六期 A131：知识格“顾问反馈”按窗内“过时 / 不对”计数（已删项目不计），专家一致率窗内无抽检给空，零命中提议复用 B72。"""
     from sqlalchemy import select as sel
 
     from app.models import KnowledgeFeedback, User

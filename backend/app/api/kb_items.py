@@ -771,7 +771,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
                                                        AuditLog.result == "allowed", AuditLog.at >= month_ago)).all()
     zero = sum(1 for d in searches if '"results": 0' in (d or ""))
     from ..kb import feedback as kb_feedback
-    from ..kb import auto_renew, autopublish, kbmap
+    from ..kb import agent_sample, auto_renew, autopublish, kbmap
     from ..services import calibration
 
     # #1960：护栏抽检不通过率与自动发布暂停门禁同源（autopublish.sample_stats，各类最近窗口、pending 与 #1675
@@ -787,6 +787,8 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
         "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
         "renew": auto_renew.summary(db),            # #1188 D27：近 30 天到期续期 / 转复核计数（运营指标“保鲜”）
         "guard_spot": guard_spot,                  # #1960：运营指标“护栏抽检不通过率”
+        # #2456 B：运营指标“专家一致率”近 30 天（依据层家族 Agent 抽检；非依据层人工抽检另列），只出计数
+        "expert_agreement": {"days": 30, **agent_sample.agreement(db, month_ago, utcnow() + timedelta(seconds=1))},
         "published": len(rows),
         "by_source": by_source,
         "coverage": coverage,
