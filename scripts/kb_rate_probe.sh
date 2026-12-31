@@ -12,6 +12,8 @@
 #   published_24h = 近 24 小时 published_at；rejected_24h = 状态 rejected 且近 24 小时有驳回记录；
 #   resubmitted_24h = 版本号 >1 且近 24 小时提交（驳回后改了再建新版本）；
 #   车道存量 candidate = 候选未出结果、sample_pending = 候选里抽检待判。与 app/kb/flow_beat.terminal() 同口径。
+#   #2514：return_stuck = 有没有开着的“回传批次连续失败”报警卡（kb_alarms，app/kb/gap_loop.return_stuck），
+#   return_stuck_h = 它开了几个小时；统筹心跳据此告警（#2511：12-27 起开着 4 天无人看到）。
 # 失败时也写一行 “<时间> probe_error ...”，kb_rate_post.sh 会把它贴出去，不再静默断流。
 set -u
 L=${KB_RATE_LOG_DIR:-$HOME/cp-logs/1722}
@@ -43,12 +45,16 @@ with e.connect() as c:
     resub = q(f"select count(*) from kb_versions where version > 1 and submitted_at > {day}")
     cand = q("select count(*) from kb_versions where status='candidate' and candidate_result=''")
     samp = q("select count(*) from kb_versions where status='candidate' and sample_state='pending'")
+    rs = q("select min(created_at) from kb_alarms where kind='return_stuck' and status='open'")
+from datetime import datetime, timezone
+rs_h = int((datetime.now(timezone.utc) - (rs if rs.tzinfo else rs.replace(tzinfo=timezone.utc))).total_seconds() // 3600) if rs else 0
 print(f"in_review={v.get('in_review',0)} published={v.get('published',0)} manual_open={manual_open} "
-      f"published_24h={pub} rejected_24h={rej} resubmitted_24h={resub} candidate={cand} sample_pending={samp}")
+      f"published_24h={pub} rejected_24h={rej} resubmitted_24h={resub} candidate={cand} sample_pending={samp} "
+      f"return_stuck={int(rs is not None)} return_stuck_h={max(rs_h, 0)}")
 PY
 )
 
-if echo "$out" | grep -Eq '^in_review=[0-9]+ published=[0-9]+ manual_open=[0-9]+ published_24h=[0-9]+ rejected_24h=[0-9]+ resubmitted_24h=[0-9]+ candidate=[0-9]+ sample_pending=[0-9]+$'; then
+if echo "$out" | grep -Eq '^in_review=[0-9]+ published=[0-9]+ manual_open=[0-9]+ published_24h=[0-9]+ rejected_24h=[0-9]+ resubmitted_24h=[0-9]+ candidate=[0-9]+ sample_pending=[0-9]+ return_stuck=[01] return_stuck_h=[0-9]+$'; then
   echo "$d $out" >> "$LOG"
 else
   # 只记长度，不记输出原文（日志不记原文）

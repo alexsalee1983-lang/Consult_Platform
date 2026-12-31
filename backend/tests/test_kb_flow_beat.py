@@ -308,3 +308,22 @@ def test_probe_reports_published_24h_not_handled15m():
             "resubmitted_24h=1 candidate=4 sample_pending=2")
     pat = re.search(r"grep -Evq '(\^\[0-9T:\+-\]\+ \(.*\)\$)'", post).group(1)
     assert re.fullmatch(pat.replace("[0-9T:+-]", r"[0-9T:+\-]"), line)
+
+
+def test_probe_reports_return_stuck_for_heartbeat():
+    """#2514：探针行尾带 return_stuck 报警卡（#2511：12-27 起开着 4 天无人看到），贴帖白名单与探针自检都放行。"""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "scripts"
+    probe = (root / "kb_rate_probe.sh").read_text(encoding="utf-8")
+    post = (root / "kb_rate_post.sh").read_text(encoding="utf-8")
+    assert "kind='return_stuck' and status='open'" in probe and "return_stuck_h=" in probe
+    base = ("2096-07-01T04:00:00+0800 in_review=5 published=9 manual_open=1 published_24h=3 rejected_24h=2 "
+            "resubmitted_24h=1 candidate=4 sample_pending=2")
+    pat = re.search(r"grep -Evq '(\^\[0-9T:\+-\]\+ \(.*\)\$)'", post).group(1).replace("[0-9T:+-]", r"[0-9T:+\-]")
+    for line in (base, base + " return_stuck=1 return_stuck_h=96", base + " return_stuck=0 return_stuck_h=0"):
+        assert re.fullmatch(pat, line), line
+    assert not re.fullmatch(pat, base + " return_stuck=x")
+    self_check = re.search(r"grep -Eq '\^(in_review=.*)\$'; then", probe).group(1)
+    assert re.fullmatch(self_check, base.split(" ", 1)[1] + " return_stuck=1 return_stuck_h=96")
+    assert not re.fullmatch(self_check, base.split(" ", 1)[1])
