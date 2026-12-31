@@ -98,3 +98,12 @@ def test_api_archive_and_task_card() -> None:
     with SessionLocal() as db:
         assert qr.tasks(db) == [] and qr.tasks(db, FAR + timedelta(days=400))[0]["kind"] == "quarter_review"
         assert mt.ACTION["quarter_review"] == "去看"
+
+
+def test_default_today_is_beijing_at_quarter_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#2456 CI：UTC 12-31 23:43 已是北京 01-01，默认“今天”按北京时间，评审季度与 clock.today() 一致。"""
+    at = datetime(2026, 12, 31, 23, 43, tzinfo=timezone.utc)
+    monkeypatch.setattr(qr, "clock_today", lambda: clock.today(at))
+    with SessionLocal() as db:
+        assert qr.summary(db)["quarter"] == str(date(2026, 10, 1))
+        assert qr.tasks(db) == [] or "2026 年第 4 季度" in qr.tasks(db)[0]["title"]
