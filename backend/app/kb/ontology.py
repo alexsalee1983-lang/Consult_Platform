@@ -157,6 +157,16 @@ def _attr_parts(v: Any) -> tuple[Any, Any]:
     return v, None
 
 
+# 角色型维度（#2445）：取值是受访角色名，不限枚举——role 单值、roles 列表
+ROLE_KINDS = {"role": "一个非空角色名", "roles": "非空角色名列表"}
+
+
+def _role_ok(v: Any, kind: str) -> bool:
+    def one(x: Any) -> bool:
+        return isinstance(x, str) and bool(x.strip())
+    return one(v) if kind == "role" else isinstance(v, list) and bool(v) and all(map(one, v))
+
+
 def _attrs_ok(where: str, attrs: Any, dims: Mapping[str, Any], problems: list[str]) -> None:
     if not isinstance(attrs, dict):
         problems.append(f"{where}：attrs 应为对象")
@@ -168,6 +178,11 @@ def _attrs_ok(where: str, attrs: Any, dims: Mapping[str, Any], problems: list[st
             problems.append(f"{where}：属性维度 {k} 未登记（knowledge/controls/extensions_v1.yaml）")
         elif isinstance(raw, dict) and (set(raw) - ATTR_VALUE_KEYS or "confidence" not in raw):
             problems.append(f"{where}：属性 {k} 的 Agent 标注只写 value 和 confidence")
+        elif spec.get("kind") in ROLE_KINDS:
+            if not _role_ok(v, spec["kind"]):
+                problems.append(f"{where}：属性 {k} 应为{ROLE_KINDS[spec['kind']]}")
+            elif conf is not None and (not _num(conf) or not 0 <= conf <= 1):
+                problems.append(f"{where}：属性 {k} 的置信应为 0～1 之间的数")
         elif v not in (spec.get("values") or []):
             problems.append(f"{where}：属性 {k} 的取值 {v!r} 不在登记取值 {spec.get('values')} 里")
         elif conf is not None and (not _num(conf) or not 0 <= conf <= 1):

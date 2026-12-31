@@ -160,3 +160,30 @@ def test_view_kind_unknown_falls_back_to_basis() -> None:
     views = {"A": ontology.parse_view("A", {"include": ["A"]}, onto, [])}
     out = ontology.heat_by_view(views, {}, lambda ids: {}, onto)
     assert out["A"]["view_kind"] == "依据"
+
+
+def test_role_dimensions_default_owner_corroborate() -> None:
+    """#2445（负责人 01-01 选 A）：分工的默认主责 / 默认印证走扩展点登记的角色型维度——
+    role 单值、roles 列表，取值为非空角色名（不限枚举，产品访谈角色名由线2 补）；Agent 标注同样写 value + confidence。"""
+    ext = ontology._read_opt(ontology._root(None) / ontology.EXTENSIONS_FILE) if hasattr(ontology, "_root") else None
+    ext = {"dimensions": {"default_owner": {"name": "默认主责", "kind": "role"},
+                          "corroborate": {"name": "默认印证", "kind": "roles"}}}
+    ok = {"id": "A.X.01", "name": "甲", "product": "A", "domain": "d", "industries": [], "status": "draft",
+          "attrs": {"default_owner": "安全运营", "corroborate": {"value": ["人力资源", "管理层"], "confidence": 0.9}},
+          "checkpoints": []}
+    bad = {"id": "A.X.02", "name": "乙", "product": "A", "domain": "d", "industries": [], "status": "draft",
+           "attrs": {"default_owner": ["两个", "主责"], "corroborate": ["", "x"]}, "checkpoints": []}
+    problems: list[str] = []
+    ontology.check_extensions({"controls": [ok, bad]}, ext, problems)
+    joined = "\n".join(problems)
+    assert "A.X.01" not in joined
+    assert "A.X.02：属性 default_owner" in joined and "A.X.02：属性 corroborate" in joined
+    assert ontology.effective_attrs(ok["attrs"]) == {"default_owner": "安全运营", "corroborate": ["人力资源", "管理层"]}
+
+
+def test_repo_registers_role_dimensions() -> None:
+    from pathlib import Path
+
+    ext = ontology._read_opt(Path(__file__).resolve().parents[2] / ontology.EXTENSIONS_FILE)
+    dims = ext.get("dimensions") or {}
+    assert dims["default_owner"]["kind"] == "role" and dims["corroborate"]["kind"] == "roles"

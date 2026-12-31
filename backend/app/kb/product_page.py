@@ -10,6 +10,8 @@
   全码或其控制项的张数（candidates），其他角色不给。
 交付件结构“章节来源”（#2442）逐行写：文稿类 = 格式骨架 + 产品基线章节 N 节，工具类 = 程序生成 + 产品基线章节；
   分析阶段交付件（差距分析）另加行业包监管段（产品有行业依据时）。
+分工（#2445 负责人选 A）：本体控制项扩展属性 default_owner / corroborate（extensions_v1 登记的角色型维度，人写或 Agent 置信 ≥0.8）
+  有值时优先，source=本体；没有时按下面访谈角色推，source=推算。适合方式另并入检查点 methods（examine→料、interview→谈、test→验）。
 分工（#2453 v10 kprod）：按控制项一行，默认主责 / 默认印证取产品访谈角色（inputs.personas）里关注含该控制项原域的，
   题库受访角色命中多的在前、并列按配置顺序；第一个为主责、其余印证。适合方式按本产品题库渠道推：自评→问、访谈 / 讨论→谈、
   预填→料、带观察提示的现场题→看。立项后成为信息源地图的 Agent 默认版本（roles_note）。
@@ -95,8 +97,9 @@ def in_use_codes(db: Session, code: str, user_id: int | None) -> list[str]:
                                  .where(ProjectMember.user_id == user_id, *_in_use_where(code)))))
 
 
-WAYS = ("问", "谈", "看", "料")
+WAYS = ("问", "料", "谈", "看", "验")                     # v10 kprod 适合方式顺序
 CHANNEL_WAY = {"self": "问", "onsite": "谈", "discussion": "谈", "prefill": "料"}
+METHOD_WAY = {"examine": "料", "interview": "谈", "test": "验"}   # #2445：检查点 methods → 适合方式
 ROLES_NOTE = "项目立项后成为信息源地图的 Agent 默认版本；项目里人改的格子结项时回写候选。"
 
 
@@ -116,9 +119,15 @@ def _roles(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], personas: 
         hits = {r: sum(r in (m.get("roles") or []) for m in qs) for r in (str(p.get("role", "")) for p in personas)}
         fit = [str(p.get("role", "")) for p in personas if dom and dom in (p.get("focus") or [])]
         fit.sort(key=lambda r: -hits.get(r, 0))          # 稳定排序：并列保持配置顺序
+        ctl = raw.get(sel.id) or {}
         ways = {CHANNEL_WAY.get(str(m.get("channel") or ""), "") for m in qs} | ({"看"} if any(m.get("tips") for m in qs) else set())
-        out.append({"control": sel.id, "name": str((raw.get(sel.id) or {}).get("name", "")), "domain": dom,
-                    "lead": fit[0] if fit else "", "witness": fit[1:], "ways": [w for w in WAYS if w in ways], "layer": BASELINE})
+        ways |= {METHOD_WAY.get(str(x), "") for cp in ctl.get("checkpoints") or [] for x in cp.get("methods") or []}
+        attrs = ontology.effective_attrs(ctl.get("attrs") or {})
+        owner, corr = attrs.get("default_owner"), attrs.get("corroborate")
+        lead = owner if isinstance(owner, str) and owner else (fit[0] if fit else "")
+        witness = list(corr) if isinstance(corr, list) and corr else [r for r in fit if r != lead]
+        out.append({"control": sel.id, "name": str(ctl.get("name", "")), "domain": dom, "lead": lead, "witness": witness,
+                    "source": "本体" if owner or corr else "推算", "ways": [w for w in WAYS if w in ways], "layer": BASELINE})
     return out
 
 
