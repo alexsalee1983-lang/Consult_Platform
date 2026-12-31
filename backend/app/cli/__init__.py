@@ -131,6 +131,7 @@ from .kb import (  # noqa: F401
     kb_reconfirm_scan,
     kb_source_registry,
     kb_source_seed,
+    kb_retire,
     kb_source_transition,
     kb_acquire_sources,
     extraction_week,
@@ -366,6 +367,16 @@ def main(argv: list[str] | None = None) -> int:
     kst.add_argument("--reason", default="", help="理由（降级、停用必填）")
     kst.add_argument("--dry-run", action="store_true", help="只校验不写库")
     kst.set_defaults(func=kb_source_transition)
+    krt = sub.add_parser("kb-retire", help="以知识管理员账号下线知识条目（按条目号或 import_key 前缀），审计写主库；"
+                                           "--audit-only 给已下线但缺审计的条目补记（#2532）")
+    krt_sel = krt.add_mutually_exclusive_group(required=True)
+    krt_sel.add_argument("--doc-id", action="append", default=[], help="条目号，可重复")
+    krt_sel.add_argument("--import-key-prefix", default="", help="import_key 前缀，如 src-d2865553（匹配“前缀-”开头）")
+    krt.add_argument("--by", required=True, help="操作人：已启用的知识管理员个人账号")
+    krt.add_argument("--reason", required=True, help="下线原因（审计只记前 200 字）")
+    krt.add_argument("--audit-only", action="store_true", help="不改条目，只给已下线、缺 kb.retire 审计的条目补记")
+    krt.add_argument("--dry-run", action="store_true", help="只列出将处理的条数，不写库")
+    krt.set_defaults(func=kb_retire)
     sub.add_parser("kb-reconfirm-scan", help="立即扫描复审到期的公开知识条目，排知识审核 Agent 复查（worker 每小时自动执行）")         .set_defaults(func=kb_reconfirm_scan)
     ke = sub.add_parser("kb-eval", help="依据查询评测：准确率、命中率、相似度分布（准确率 ≥ 90%% 时退出码 0）")
     ke.add_argument("questions", help="评测题目文件（YAML）")

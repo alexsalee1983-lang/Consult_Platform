@@ -416,7 +416,8 @@ def retire(db: Session, user: User, item: KbItem, reason: str) -> KbItem:
     for v in item.versions:
         if v.status in ("published", "draft", "in_review", "candidate"):
             v.status = "retired"
-    db.commit()
+    db.flush()
+    # #2532：下线与审计同一次提交（audit.record 提交整个会话）；审计写不进主库就整体回滚，不留“已下线、缺审计”
     audit.record(db, actor=user.username, action="kb.retire", result="allowed", doc_id=item.doc_id,
                  reason=reason[:200])
     return item

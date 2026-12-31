@@ -1154,6 +1154,68 @@ def kb_source_seed(args: argparse.Namespace) -> int:
     return 3 if bad else 0
 
 
+def _retire_logged(db, doc_id: str) -> bool:
+    from ..models import AuditLog
+    return db.scalar(select(AuditLog.id).where(AuditLog.action == "kb.retire",
+                                               AuditLog.detail.like(f'%"doc_id": "{doc_id}"%')).limit(1)) is not None
+
+
+def kb_retire(args: argparse.Namespace) -> int:
+    """#2532：以知识管理员账号下线条目（会话同时连主库与知识区库，审计写主库，审计失败整体回滚）；
+    --audit-only 给已下线但缺 kb.retire 审计的条目补记（只记条目号、操作人、原因，detail 标 backfill），可重复执行。"""
+    from ..core.permissions import KNOWLEDGE_ADMIN
+    from ..kb import review
+    from ..models import KbItem
+
+    reason, by = args.reason.strip(), (args.by or "").strip()
+    if not reason:
+        print("--reason 不能为空", file=sys.stderr)
+        return 1
+    if not by or ":" in by or by.lower() in SYSTEM_ACTORS:
+        print("--by 须是真实知识管理员的个人账号，不能用系统账号", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == by))
+        if user is None or not user.is_active:
+            print(f"用户 {by} 不存在或已停用", file=sys.stderr)
+            return 1
+        if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+            print(f"用户 {by} 不是知识管理员", file=sys.stderr)
+            return 1
+        q = select(KbItem).order_by(KbItem.id)
+        q = (q.where(KbItem.doc_id.in_(args.doc_id)) if args.doc_id
+             else q.where(KbItem.import_key.like(f"{args.import_key_prefix}-%")))
+        items = list(db.scalars(q))
+        missing = sorted(set(args.doc_id) - {i.doc_id for i in items})
+        done = skip_retired = skip_logged = skip_live = 0
+        for item in items:
+            if args.audit_only:
+                if not item.retired:
+                    skip_live += 1
+                elif _retire_logged(db, item.doc_id):
+                    skip_logged += 1
+                else:
+                    done += 1
+                    if not args.dry_run:
+                        audit.record(db, actor=user.username, action="kb.retire", result="allowed",
+                                     doc_id=item.doc_id, reason=reason[:200], backfill=True)
+            elif item.retired:
+                skip_retired += 1
+            else:
+                done += 1
+                if not args.dry_run:
+                    review.retire(db, user, item, reason)
+    will = "将" if args.dry_run else ""
+    if args.audit_only:
+        print(f"{will}补记审计 {done} 条，已有审计跳过 {skip_logged} 条，未下线跳过 {skip_live} 条")
+    else:
+        print(f"{will}下线 {done} 条，已下线跳过 {skip_retired} 条")
+    if missing:
+        print(f"未找到条目：{'、'.join(missing)}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def kb_source_transition(args: argparse.Namespace) -> int:
     """来源状态流转（四期 A48）：以指定的真实知识管理员账号执行，逐条只调 source_registry.transition()。
 
