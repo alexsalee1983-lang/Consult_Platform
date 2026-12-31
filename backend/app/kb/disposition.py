@@ -52,6 +52,12 @@ Agent 说明，有白名单原网址的记缺口信号重采）；资质边界�
 人工卡。每轮最多 FLAG_BATCH 条，同一轮记一个批次号（return_batch），undo_returns 可按批次撤回（撤回的留人工，不再退回）。
 到期重排 Agent 带 retry（此前只排普通审核，run 判“已审过”直接跳过）。看门狗：在审超 AGED_DAYS 天未流出（aged）
 按去向计数，较上一轮没下降即发群。
+#2511：整批撤回（#2347 停止规则按批次撤回，candidate_result=rolled_back）的在审版本，依据原文补全已通过、没有人工意见的，
+此前判“自动发布”却没有任何路径再发布（积压回扫只排没有补全记录的），两天后转停滞人工。现逐条复核回发布（REPUBLISH）：
+Agent 抽检已通过的直接回候选；没抽过的 100% 重抽检（sample_state=pending）后回候选（依据层影子期，抽检出结论、
+未暂停才晋级）；抽检不通过的按 #2353 驳回回流。候选影子期关闭时直接发布、照样 100% 抽检，自动发布暂停中则等恢复。
+同一轮记一个批次号（republish_batch），undo_returns 按批次撤回（退回在审、记回 rolled_back，留人工不再回发布）；
+运维命令 kb-disposition-republish 默认只计数。审计只记批次与条数。
 """
 
 from __future__ import annotations
@@ -71,7 +77,8 @@ from ..core import audit
 from ..core.db import aware, utcnow
 from ..models import AuditLog, Job, KbDispatchPack, KbItem, KbReview, KbReviewAssignment, KbVersion
 from ..services import guard, jobs
-from . import acquisition, agent_review, agent_sample, autopublish, conflict_rules, gap_pool, source_fill, sources
+from . import acquisition, agent_review, agent_sample, autopublish, candidate, conflict_rules, gap_pool, ingest_run, source_fill, sources
+from . import review as rv
 
 AUTO, AGENT, REFETCH, REJECT, MANUAL = "auto_publish", "agent_fill", "refetch", "reject", "manual"
 KINDS = (AUTO, AGENT, REFETCH, REJECT, MANUAL)
@@ -91,6 +98,8 @@ RETURNED = "sample_returned"              # #2353 拍板 2：Agent 抽检不通�
 FLAG_RETURN = "flag_return"                # #2504：Agent 已审存疑按类别程序退回起草端（sub 记类别）
 FLAG_BATCH = 300                           # #2504：每轮最多退回条数（worker 每小时一轮）
 UNDO_ACTION = "kb.disposition_undo"
+REPUBLISH, REPUBLISH_WAIT = "rolled_back_republish", "rolled_back_wait"   # #2511 整批撤回逐条复核回发布
+REPUBLISH_ACTION = "kb.disposition_republish"
 AGED_DAYS = 7                              # #2504：在审超过这么多天仍未流出的计数（口径在审最老 ≤7 天）
 EXPIRED = "manual_expired"                # #2300：人工卡超 30 天按类别批量驳回的原因键（sub 记原类别）
 MANUAL_MAX_DAYS = 30                      # #2300：人工卡在审超过这么多天无人处理即批量驳回
@@ -189,6 +198,10 @@ def classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str
             and all(r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers)
             and not guard.check("\n".join((v.title or "", v.summary or "", v.body or ""))).blocked):
         return returned(sample)
+    if v.candidate_result == autopublish.ROLLED_BACK and not v.item.retired:      # #2511 整批撤回
+        d = _rolled_back(v, fill_rows, reviewers, st, paused, sample)
+        if d is not None:
+            return d
     if settled and source_fill.released(v.ref_document, {"source_fill": _fill(fill_rows)}, settled) and not any(
             not r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers):
         return Disposition(AGENT, "只卡文号，同一原件文号已核定，排积压回扫随整份条款一起放行（#2298）")
@@ -214,6 +227,29 @@ def returned(sample: dict | None) -> Disposition:
     return Disposition(REJECT, f"Agent 抽检不通过退回（未过：{what}）" + (f"：{note}" if note else "")
                        + "；按 #2353 直接驳回，原因回流供给端（有白名单原网址的发采集机重采后重新入库）",
                        RETURNED, "+".join(bad) or "unknown")
+
+
+def _rolled_back(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[str], st: dict, paused: str,
+                 sample: dict | None) -> Disposition | None:
+    """#2511：整批撤回、依据原文补全已通过、没有人工意见的去向；不符合的返回 None 走常规判断。"""
+    if any(not r.startswith(autopublish.AUTO_REVIEWERS) for r in reviewers):
+        return None
+    if guard.check("\n".join((v.title or "", v.summary or "", v.body or ""))).blocked:
+        return None
+    if st.get("undone"):
+        return Disposition(MANUAL, "整批撤回后回发布已按批次撤销，留人工定（#2511）", "human")
+    if v.sample_state == "failed":
+        return returned(sample)
+    sf = _fill(fill_rows)
+    if not sf or sf.get("stuck"):
+        return None
+    passed = v.sample_state == "passed"
+    sub = "passed" if passed else "resample"
+    how = "Agent 抽检已通过，直接回候选" if passed else "未抽检，100% 重抽检后回候选（依据层影子期）"
+    if paused and not candidate.enabled():
+        return Disposition(AUTO, f"整批撤回（#2347）后依据原文补全已通过；自动发布暂停中（{paused}），恢复后逐条复核回发布",
+                           REPUBLISH_WAIT, sub)
+    return Disposition(AUTO, f"整批撤回（#2347）后依据原文补全已通过，逐条复核回发布：{how}（#2511）", REPUBLISH, sub)
 
 
 def idle_days(v: KbVersion, human_at: datetime | None, now: datetime) -> float:
@@ -577,6 +613,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     idle = dispatch_idle(db)
     signals: list[acquisition.Signal] = []
     batch, returned_n = f"flag-{now:%Y%m%d%H%M}", 0
+    rbatch = f"republish-{now:%Y%m%d%H%M}"
     for vid, d in list(got.items()):
         v = vs[vid]
         r = _state_row(db, vid)
@@ -635,12 +672,15 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
             new[EXHAUSTED_RETRY], new["retry_at"] = 1, now.isoformat()
         if d.reason == "deadline_retry":
             new["deadline_retry"] = 1                     # 到期只重排一次，再到期即驳回
+        if d.reason == REPUBLISH:
+            new["republish_batch"] = rbatch               # #2511：本轮回发布的批次号（undo_returns 按批次撤回）
         if r is None:
             r = KbReview(version_id=vid, reviewer=REVIEWER, review_role=ROLE, decision="flag")
             db.add(r)
         if new != old:
             r.comment, r.findings = f"在审去向：{LABELS[d.kind]}；{d.why}"[:1000], {"disposition": new}
     db.commit()
+    rep = _republish(db, [vs[k] for k, d in got.items() if d.reason == REPUBLISH], actor, rbatch)
     out = {"published_2h": source_fill.progress(db, 2)["published"], "by_kind": counts, "acted": acted}
     stalled = stall(db, out)
     fresh = [k for k in stalled if k not in (_last(db).get("stalled") or [])]   # 同一段停滞只在第一轮触发
@@ -655,9 +695,11 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
         db.commit()
     total = int(db.scalar(select(func.count()).select_from(KbVersion).where(KbVersion.status == "in_review")) or 0)
     total += sum(1 for d in got.values() if d.kind == REJECT)       # 本轮驳回的已不在审，按本轮开始时计
+    total += rep["republished"]                                     # #2511 本轮回发布的同理
     out = {"total": total, "none": total - sum(counts.values()), **out, "agent_no_record": _agent_no_record(db, got),
            **_reasons(got.values()), **_aged(db, got, now), "flag_returned": returned_n,
-           "return_batch": batch if returned_n else ""}
+           "return_batch": batch if returned_n else "", "republished": rep["republished"],
+           "republish_batch": rep["batch"]}
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
                  human_required=out["human_required"], manual_overdue=out["manual_overdue"], kicked=kicked,
@@ -762,7 +804,10 @@ def _prev_aged(db: Session, default: int) -> int:
 
 def undo_returns(db: Session, batch: str, actor: str, apply: bool = False) -> dict:
     """#2504：按批次撤回程序退回（FLAG_RETURN）——版本改回在审、删平台驳回记录，去向状态标 undone（留人工，不再退回）。
-    条目已有更新版本或已下线的不撤回（skipped）。apply=False 只计数；审计只记批次与条数。"""
+    条目已有更新版本或已下线的不撤回（skipped）。apply=False 只计数；审计只记批次与条数。
+    #2511：republish- 开头的批次撤回整批撤回后的回发布（见 undo_republish）。"""
+    if batch.startswith("republish-"):
+        return undo_republish(db, batch, actor, apply)
     picked: list[tuple[KbReview, KbVersion]] = []
     skipped = 0
     for r, v in db.execute(select(KbReview, KbVersion).join(KbVersion, KbVersion.id == KbReview.version_id)
@@ -789,6 +834,86 @@ def undo_returns(db: Session, batch: str, actor: str, apply: bool = False) -> di
             r.findings = {"disposition": {**st, "kind": MANUAL, "since": now, "undone": 1}}
             r.comment = f"在审去向：{LABELS[MANUAL]}；程序退回批次 {batch} 已撤回，留人工看标出的问题"
         db.commit()
+        audit.record(db, actor=actor, action=UNDO_ACTION, result="allowed", batch=batch, undone=len(picked),
+                     skipped=skipped)
+    return {"batch": batch, "total": len(picked), "skipped": skipped, "applied": bool(apply and picked)}
+
+
+def _republish(db: Session, picked: list[KbVersion], actor: str, batch: str) -> dict:
+    """#2511：整批撤回的版本逐条回发布——没抽过的标 100% 重抽检，候选影子期开着落候选，关着直接发布
+    （发布前检查拦下的留在审，计 blocked）。审计只记批次与条数。"""
+    n = {"republished": 0, "passed": 0, "resample": 0, "blocked": 0}
+    for v in picked:
+        db.refresh(v, ["status"])
+        if v.status != "in_review":
+            continue
+        passed = v.sample_state == "passed"
+        try:
+            if not candidate.enabled():
+                rv.publish_gate(db, v)
+            if not passed:
+                v.sample_state = "pending"
+            v.candidate_result = ""
+            db.commit()
+            candidate.stage(db, v, actor) if candidate.enabled() else rv.publish(db, v)
+        except rv.ReviewError:
+            db.rollback()
+            n["blocked"] += 1
+            continue
+        n["republished"] += 1
+        n["passed" if passed else "resample"] += 1
+    if n["republished"] or n["blocked"]:
+        audit.record(db, actor=actor, action=REPUBLISH_ACTION, result="allowed", batch=batch, **n)
+    return {**n, "batch": batch if n["republished"] else ""}
+
+
+def republish(db: Session, actor: str, apply: bool = False, now: datetime | None = None) -> dict:
+    """#2511 运维命令：列出（apply=False）或立即执行整批撤回版本的逐条回发布（apply=True 跑一轮 execute）。只出条数。"""
+    got = disposition_all(db, now)
+    picks = [d for d in got.values() if d.reason in (REPUBLISH, REPUBLISH_WAIT)]
+    out = {"total": sum(d.reason == REPUBLISH for d in picks), "wait": sum(d.reason == REPUBLISH_WAIT for d in picks),
+           "passed": sum(d.reason == REPUBLISH and d.sub == "passed" for d in picks),
+           "resample": sum(d.reason == REPUBLISH and d.sub == "resample" for d in picks),
+           "rejected": sum(d.reason == RETURNED for vid, d in got.items()
+                           if db.scalar(select(KbVersion.candidate_result).where(KbVersion.id == vid))
+                           == autopublish.ROLLED_BACK),
+           "applied": False, "batch": ""}
+    if apply and (out["total"] or out["rejected"]):
+        ran = execute(db, actor, now)
+        out["applied"], out["batch"] = True, ran["republish_batch"]
+    return out
+
+
+def undo_republish(db: Session, batch: str, actor: str, apply: bool = False) -> dict:
+    """#2511：按批次撤回回发布——候选退回在审，已发布的撤回（之前的现行版本恢复），都记回 rolled_back；
+    去向状态标 undone（留人工，不再回发布）。条目已有更新版本或已下线的不撤回（skipped）。"""
+    picked: list[tuple[KbReview, KbVersion]] = []
+    skipped = 0
+    for r, v in db.execute(select(KbReview, KbVersion).join(KbVersion, KbVersion.id == KbReview.version_id)
+                           .where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
+                                  KbVersion.status.in_((candidate.STATUS, "published")))).tuples():
+        if ((r.findings or {}).get("disposition") or {}).get("republish_batch") != batch:
+            continue
+        newer = db.scalar(select(KbVersion.id).where(KbVersion.item_id == v.item_id, KbVersion.version > v.version)
+                          .limit(1))
+        if newer is not None or v.item.retired:
+            skipped += 1
+            continue
+        picked.append((r, v))
+    if apply and picked:
+        now = utcnow().isoformat()
+        for r, v in picked:
+            if v.status == candidate.STATUS:
+                candidate.return_to_review(db, v, actor, "republish_undo")
+                if v.sample_state == "pending":
+                    v.sample_state = ""
+                v.candidate_result = autopublish.ROLLED_BACK
+            else:
+                ingest_run.withdraw(db, v, actor, autopublish.ROLLED_BACK)
+            st = dict((r.findings or {}).get("disposition") or {})
+            r.findings = {"disposition": {**st, "kind": MANUAL, "since": now, "undone": 1}}
+            r.comment = f"在审去向：{LABELS[MANUAL]}；整批撤回后回发布批次 {batch} 已撤销，留人工定"
+            db.commit()
         audit.record(db, actor=actor, action=UNDO_ACTION, result="allowed", batch=batch, undone=len(picked),
                      skipped=skipped)
     return {"batch": batch, "total": len(picked), "skipped": skipped, "applied": bool(apply and picked)}

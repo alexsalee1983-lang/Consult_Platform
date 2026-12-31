@@ -681,6 +681,19 @@ def kb_disposition_undo(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_disposition_republish(args: argparse.Namespace) -> int:
+    """#2511：整批撤回且补全已通过的在审版本逐条回发布；不带 --apply 只计数。只出条数与批次号。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.republish(db, "cli", apply=args.apply)
+    print(f"整批撤回可回发布 {got['total']} 条（抽检已通过 {got['passed']}、须重抽检 {got['resample']}），"
+          f"等自动发布恢复 {got['wait']} 条，抽检不通过驳回 {got['rejected']} 条"
+          + (f"；已执行，回发布批次 {got['batch'] or '无'}（kb-disposition-undo --batch 可撤回）" if got["applied"]
+             else "；未写入（加 --apply 执行）"))
+    return 0
+
+
 def kb_disposition_check(args: argparse.Namespace) -> int:
     """#2269：读最近一轮在审去向审计，停滞、人工卡超时须人或超过 --hours 小时没跑一轮的，每条打印一行告警并返回 1
     （scripts/kb_disposition_check.sh 每小时调，发统筹群）。只出条数。"""
