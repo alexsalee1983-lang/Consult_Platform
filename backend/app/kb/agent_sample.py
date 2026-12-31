@@ -377,6 +377,8 @@ def judge(db: Session, v: KbVersion) -> tuple[str, str, dict, str, str]:
         verdict, note = "unsure", "知识审核 Agent 未登记、已停用或 md 缺失"
     except gateway.BlockedError:
         verdict, note = "unsure", "条款含机密级内容，未发送给模型"
+    except gateway.RateLimited:                  # #2517：限流不记重判次数，交 run_batch 停下本批
+        raise
     except gateway.GatewayError:
         verdict, note = "unsure", "模型调用失败"
     except call.OutputInvalid:
@@ -468,12 +470,18 @@ def reconcile(db: Session, ids: list[int] | None = None) -> dict[str, int]:
 
 
 def run_batch(db: Session, ids: list[int]) -> dict[str, int]:
-    """#2468 防卡死：一条抛异常只回滚这一条（仍待抽检、下次补排再判），不拖垮整批；日志只记异常类名和版本号。"""
+    """#2468 防卡死：一条抛异常只回滚这一条（仍待抽检、下次补排再判），不拖垮整批；日志只记异常类名和版本号。
+    #2517：撞模型限流（RateLimited）则整批停下，余下的不记重判次数，计 rate_limited。"""
     counts: dict[str, int] = {}
-    for vid in ids:
+    for i, vid in enumerate(ids):
         try:
             v = db.get(KbVersion, vid)
             out = check(db, v) if v is not None else "skipped"
+        except gateway.RateLimited:              # #2517：撞限流整批停下，余下的仍待抽检、下轮补排，不连打 429
+            db.rollback()
+            log.warning("Agent 抽检撞模型限流，本批余下 %s 条下轮再判", len(ids) - i)
+            counts["rate_limited"] = counts.get("rate_limited", 0) + len(ids) - i
+            break
         except Exception as e:  # noqa: BLE001  注入的 JobTimeout 继承 BaseException，照常上抛
             db.rollback()
             log.warning("Agent 抽检版本 %s 出错：%s", vid, type(e).__name__)

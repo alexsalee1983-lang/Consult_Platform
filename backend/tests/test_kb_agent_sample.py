@@ -451,3 +451,29 @@ def test_cli_calib_release_only_agent_passed(tmp_path, capsys):
         assert vs[0].id in agent_sample.calib_due_ids(db)                         # 仍等知识专家事后复核
         assert agent_sample.release_calib(db, "t", apply=False) == 0
         assert db.scalar(select(AuditLog).where(AuditLog.action == "kb.sample_calib_release")) is not None
+
+
+def test_rate_limited_stops_batch_without_burning_retries(tmp_path, monkeypatch):
+    """#2517：429 限流不算“模型调用失败”的重判次数，整批停下、版本仍待抽检，下轮补排再判；限流解除后照常判。"""
+    monkeypatch.setattr(get_settings(), "llm_max_retries", 0)
+    monkeypatch.setattr(get_settings(), "llm_rate_limit_cooldown_seconds", 0.0)
+    calls: list[int] = []
+
+    def limited(r: httpx.Request) -> httpx.Response:
+        if r.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "glm-s"}]})
+        calls.append(1)
+        return httpx.Response(429, json={})
+
+    gateway.set_transport(httpx.MockTransport(limited))
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        ids = [v.id for v in vs]
+        got = agent_sample.run_batch(db, ids)
+        assert got == {"rate_limited": 3} and len(calls) == 1          # 第一条撞限流即停，不再打后两条
+        for v in vs:
+            db.refresh(v)
+            assert v.sample_state == "pending" and agent_sample.eligible(v)
+            assert not [r for r in v.reviews if r.review_role == agent_sample.ROLE]
+        _model(OK)
+        assert agent_sample.run_batch(db, ids) == {"passed": 3}

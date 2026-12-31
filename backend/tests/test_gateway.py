@@ -420,3 +420,55 @@ def test_wall_clock_deadline_off_or_fast_reply_unaffected(fake, monkeypatch):
 
 def test_wall_clock_deadline_default_300():
     assert get_settings().llm_call_deadline_seconds == 300
+
+
+# ---- #2517：429 限流退避，知识后台不被 429 整体卡死 ----
+
+@pytest.fixture()
+def cool(fake, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_rate_limit_cooldown_seconds", 30.0)
+    return fake
+
+
+def test_429_exhausted_raises_rate_limited(cool):
+    cool.fail = [429, 429, 429]
+    with pytest.raises(gateway.RateLimited) as e:
+        _call()
+    assert isinstance(e.value, GatewayError) and e.value.attempts == 3
+
+
+def test_429_cools_kb_lane_only(cool):
+    """一次 429 之后，知识后台的调用先等冷却期过去再发（全进程共享），对话、交付链不等。"""
+    cool.fail = [429]
+    _call()                                   # 交付链：退避 1 秒后重试成功
+    assert cool.sleeps == [1.0]
+    n = len(cool.calls)
+    with gateway.lane("kb"):
+        out = _call()
+    assert out.text == REPLY and len(cool.calls) == n + 1
+    assert cool.sleeps[1] > 25.0              # 等到冷却期结束才发
+    cool.sleeps.clear()
+    _call()                                   # 交付链不等冷却
+    assert cool.sleeps == []
+
+
+def test_kb_lane_cooldown_past_deadline_fails_fast(cool, monkeypatch):
+    """冷却期长于本次调用剩余的整体截止：不发请求，直接抛 RateLimited（调用方不记重判次数，下轮再排）。"""
+    monkeypatch.setattr(get_settings(), "llm_total_deadline_seconds", 10.0)
+    cool.fail = [429]
+    cool.headers = {"retry-after": "120"}
+    _call()
+    n = len(cool.calls)
+    with gateway.lane("kb"), pytest.raises(gateway.RateLimited):
+        _call()
+    assert len(cool.calls) == n
+
+
+def test_cooldown_off(cool, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_rate_limit_cooldown_seconds", 0.0)
+    cool.fail = [429]
+    _call()
+    cool.sleeps.clear()
+    with gateway.lane("kb"):
+        _call()
+    assert cool.sleeps == []
