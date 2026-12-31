@@ -29,7 +29,7 @@ const TEMPLATE = [
   ["3-4", "范围与交付件", "取合同要点卡"], ["5-7", "工作方法与 5 场客户会", "按档位生成"],
   ["8-9", "调研安排与访谈日程", "取主计划"], ["10-14", "请您确认（A～G）", "取请您确认清单"],
   ["15-16", "数据保护承诺、下一步", "固定文本"],
-];   // 后端可单件下载的两件；PPT 在 D1 页预览导出，资料清单随 A107 版式接入
+];   // 后端可单件下载的两件；PPT 在 D1 工作台导出，资料清单 Excel 走 A107 接口（issue 2518）
 
 // issue 2034（60-v10 p59-kickoff-pack）：确认事项分布图——A～G 每类一根条，会上定（绿）/ 会后定（琥珀），数据即本页清单
 const PS = 12;   // 待确认事项每页 12 项（上一页 / 下一页）
@@ -120,6 +120,10 @@ export default function KickoffPack({ code }) {
             <div className="sb"><b>{it.name}</b><StatusChip tone="info">{FORMAT[it.format] || it.format}</StatusChip></div>
             <div className="sub">{it.note}</div>
             {it.key === "ppt" && <Link className="sub" to={d1}>在启动包预览 ›</Link>}
+            {it.key === "materials" && ( /* issue 2518：资料清单 Excel 复用 A107 交给客户的资料清单导出（同一版式） */
+              <button type="button" className="u-btn sm" disabled={busy}
+                onClick={() => run(() => api.clientMaterialsXlsx(code))}>导出 Excel</button>
+            )}
             {SINGLE.has(it.key) && (
               <button type="button" className="u-btn sm" disabled={busy}
                 onClick={() => run(() => api.kickoffPackFile(code, it.key))}>下载</button>
