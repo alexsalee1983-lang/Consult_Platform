@@ -39,7 +39,7 @@ from . import sources
 OFFICIAL, INDUSTRY, EXCLUDED = "official", "industry", "excluded"
 TIER_LABELS = {OFFICIAL: "官方发布（可作依据）", INDUSTRY: "行业参考（不作依据）", EXCLUDED: "不入库"}
 _GOV = ("gov.cn",)
-_INDUSTRY = ("org.cn", "org", "edu.cn", "ac.cn")
+_INDUSTRY = ("org.cn", "edu.cn", "ac.cn", "owasp.org", "cisecurity.org", "cloudsecurityalliance.org")  # 不含裸 org：任意 .org 不算行业参考
 BATCH = 50                 # disposition 每轮至多搜这么多条（worker 每小时一轮）
 GAP_BATCH = 30             # fill_gaps 每周至多搜这么多个缺口
 WATCH_DAYS = 6             # watch 一周一次（缺口池任务按存量也会触发，6 天内跑过即跳过）
