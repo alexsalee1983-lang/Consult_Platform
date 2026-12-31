@@ -94,6 +94,12 @@ def _draft_got(c: dict) -> dict:
         return {"parts": sources.split_long(lines[0], c["size"])}
     if fn == "join":
         return {"text": sources._join(lines)}
+    if fn == "running":     # #2527 D6：每项是一页 PDF 的文字
+        pdf = sources.parse.ParsedDoc(kind="pdf", sections=[sources.parse.Section(f"第 {i} 页", t)
+                                                             for i, t in enumerate(lines, 1)])
+        return {"lines": sources._lines(pdf)}
+    if fn == "cut_tail":    # #2527 D4
+        return {"truncated": sum(sources.cut_tail(ln) for ln in lines)}
     if fn == "page_no":
         return {"text": sources._PAGE_NO.sub("", lines[0])}
     if fn == "guard":

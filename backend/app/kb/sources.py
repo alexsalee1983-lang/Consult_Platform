@@ -168,6 +168,7 @@ class DocResult:
     rejected: int = 0
     message: str = ""
     failed: list[str] = field(default_factory=list)     # 核验没通过的规则（VERIFY_RULES 的键）
+    truncated: int = 0      # #2527 D4：条文末不是句末标点的条数（只记数，不拦发布；供取数核对截断集中在哪些原件）
 
 
 @dataclass
@@ -254,18 +255,59 @@ def _lines(doc: parse.ParsedDoc) -> list[str]:
             out.append(s.heading.split(" / ")[-1])
         out += [ln.strip() for ln in s.text.splitlines()]
     if doc.kind == "pdf":
-        out = [_PAGE_NO.sub("", ln) for ln in out]
+        out = [_PAGE_NO.sub("", ln) for ln in _drop_cn_running(doc)]
     return _drop_web_residue([ln.lstrip("#").strip() for ln in out if ln.strip()])
 
 
+def _drop_cn_running(doc: parse.ParsedDoc) -> list[str]:
+    """#2527 D6：中文 PDF 每页重复的页眉页脚——同一行（数字归一，页码不同也算同一行）在 3 页以上的页首或页尾两行出现，
+    去掉；条、章、项标题行不算。比照新加坡 _drop_running。返回去掉后的各行。"""
+    pages = [[ln.strip() for ln in s.text.splitlines() if ln.strip()] for s in doc.sections]
+
+    def norm(ln: str) -> str:
+        return re.sub(r"\d+", "#", re.sub(r"\s+", "", ln))
+
+    edge = [{norm(ln) for ln in pg[:2] + pg[-2:]} for pg in pages]
+    count: dict[str, int] = {}
+    for keys in edge:
+        for k in keys:
+            count[k] = count.get(k, 0) + 1
+    out: list[str] = []
+    for pg in pages:
+        for i, ln in enumerate(pg):
+            at_edge = i < 2 or i >= len(pg) - 2
+            if (at_edge and len(pages) >= 3 and count.get(norm(ln), 0) >= 3
+                    and not (_ARTICLE.match(ln) or _CHAPTER.match(ln) or _ITEM.match(ln))):
+                continue
+            out.append(ln)
+    return out
+
+
+def _drop_sign(body: list[str]) -> list[str]:
+    """#2527 D5：law 方式最后一条后的成文日期行和日期前的落款机关（联合发文最多 3 行）剥掉，不并进最后一条；
+    没有成文日期行不猜落款。比照 notice 方式的 _notice_parts。"""
+    if not body or not _CN_DATE.match(body[-1]):
+        return body
+    body = body[:-1]
+    for k in range(3):
+        ln = body[-1] if body else ""
+        if (ln and len(ln) <= 30 and not ln.endswith(_END) and not _ARTICLE.match(ln) and _ORG.search(ln)
+                and (k == 0 or (len(ln) <= 12 and not re.search("[为于按应须将对的和与及，,]", ln)))):
+            body = body[:-1]
+        else:
+            break
+    return body
+
+
 def _body(lines: list[str]) -> list[str]:
-    """法规正文到“附件：××表”这类附件行为止：附件（审核表、指南）不并进最后一条，另按 item 切或不收。"""
+    """法规正文到“附件：××表”这类附件行为止：附件（审核表、指南）不并进最后一条，另按 item 切或不收；
+    最后一条后的落款机关、成文日期也不并进（D5）。"""
     seen = False
     for i, ln in enumerate(lines):
         seen = seen or bool(_ARTICLE.match(ln))
         if seen and _APPENDIX.match(ln):
-            return lines[:i]
-    return lines
+            return _drop_sign(lines[:i])
+    return _drop_sign(lines) if seen else lines
 
 
 def _join(lines: list[str]) -> str:
@@ -1036,6 +1078,17 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
     return failed
 
 
+def cut_tail(text: str) -> bool:
+    """#2527 D4：条文末不是句末标点（。；：等，外文 .;:）——截断的迹象。"""
+    text = text.rstrip()
+    return bool(text) and not text.endswith(_SENT_END + (".", ";", ":", "!", "?"))
+
+
+def truncated(entries: list[Entry]) -> int:
+    """条文末不是句末标点的条数（只记数，不拦发布）。"""
+    return sum(cut_tail(e.content.body.split("\n\n", 1)[-1].removesuffix(LICENSED_NOTE)) for e in entries)
+
+
 def split_all(manifest: Path, src_dir: Path, out_dir: Path) -> SplitReport:
     docs, skipped = read_manifest(manifest.read_bytes())
     report = SplitReport(skipped=skipped)
@@ -1056,6 +1109,8 @@ def split_all(manifest: Path, src_dir: Path, out_dir: Path) -> SplitReport:
             r.failed = ["complete"]
             continue
         r.failed = verify(d, data, entries, rejected)
+        if d.mode in ("law", "item", "notice"):
+            r.truncated = truncated(entries)
         for e in entries:
             (out_dir / f"{e.key}.md").write_text(format_entry(e), encoding="utf-8")
         if rejected:
