@@ -278,6 +278,15 @@ def _join(lines: list[str]) -> str:
     return text.strip()
 
 
+_XREF = ("规定", "所称", "所列", "的", "至", "、")      # 行首条号后紧跟这些词：引用前文条款，不是新条
+_SENT_END = ("。", "；", "：", "！", "？", "」", "”")
+
+
+def _cross_ref(prev: str | None, m: re.Match[str]) -> bool:
+    """#2519 D1：行首“第三条规定的……”且上一行没以句末标点结尾，是上一条的续行（PDF 断行），不切条。"""
+    return prev is not None and not prev.rstrip().endswith(_SENT_END) and m.group(3).startswith(_XREF)
+
+
 def split_law(lines: list[str]) -> list[Piece]:
     pieces: list[Piece] = []
     context: dict[str, str] = {}
@@ -290,8 +299,13 @@ def split_law(lines: list[str]) -> list[Piece]:
             pieces.append(Piece(clause=label, key_part=f"{n}" + (f"-{sub}" if sub else ""), heading="",
                                 text=_join(buf), context=" ".join(v for v in context.values() if v)))
 
+    prev: str | None = None                     # 上一行正文（章节标题不算）
     for ln in lines:
         m = _ARTICLE.match(ln)
+        if m and cur is not None and _cross_ref(prev, m):
+            buf.append(ln)
+            prev = ln
+            continue
         if m:
             n, sub = cn_int(m.group(1)), cn_int(m.group(2)) if m.group(2) else 0
             last, last_sub = (cur[0], cur[1]) if cur else (0, 0)
@@ -300,6 +314,7 @@ def split_law(lines: list[str]) -> list[Piece]:
                 ch = ln.lstrip()[1 + len(m.group(1))]      # 条 或繁体 條
                 cur = (n, sub, f"第{m.group(1)}{ch}" + (f"之{m.group(2)}" if m.group(2) else ""))
                 buf = [m.group(3)] if m.group(3) else []
+                prev = ln
                 continue
         c = _CHAPTER.match(ln)
         if c and len(ln) <= 40 and not ln.endswith(("。", "；")):
@@ -307,9 +322,11 @@ def split_law(lines: list[str]) -> list[Piece]:
                 context = {"章": f"第{c.group(1)}章 {c.group(3)}".strip(), "节": ""}
             else:
                 context["节"] = f"第{c.group(1)}{c.group(2)} {c.group(3)}".strip()
+            prev = None
             continue
         if cur is not None:
             buf.append(ln)
+            prev = ln
     flush()
     return pieces
 
@@ -997,13 +1014,18 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
                 break
     elif d.mode == "law":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
+        seen: set[str] = set()
+        prev: str | None = None
         for ln in _body(lines):
             m = _ARTICLE.match(ln)
-            if m and cn_int(m.group(1)):
+            if m and cn_int(m.group(1)) and not _cross_ref(prev, m):
                 part = f"{cn_int(m.group(1))}" + (f"-{cn_int(m.group(2))}" if m.group(2) else "")
-                if _key(d, part) not in got:        # 行首像条号却没切出来：前面有漏切、条号跳号
+                # 行首像条号却没切出来（漏切、跳号），或同一条号行首出现两次（#2519 D2：引用句被误切）
+                if _key(d, part) not in got or part in seen:
                     failed.append("continuous")
                     break
+                seen.add(part)
+            prev = None if _CHAPTER.match(ln) and len(ln) <= 40 else ln
     elif d.mode == "item":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
         for ln in _lines(parse.parse(d.file, data)):
