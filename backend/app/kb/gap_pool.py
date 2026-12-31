@@ -712,6 +712,10 @@ def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
         gap_loop.feed(db, today)                # 四期 B41（六期改接 B70 对账）：对账缺口、引用缺失、法规换版、依据到期 → 缺口；已补齐的关闭
         gap_loop.retry_unavailable(db, today)   # 暂无可用来源满一个月再试
         patrol(db, today)
+        from . import web_find
+
+        web_find.watch(db, today)               # 六期 #2498：联网时效监测（LLM_WEB_SEARCH 关着跳过；6 天内跑过跳过）
+        web_find.fill_gaps(db)                  # 六期 #2498：缺口先联网搜官方原文网址，再排计划、再来源推荐
         run_week(db, today, cap=int(payload.get("cap", DEFAULT_CAP)))
         gap_loop.recommend_week(db)             # 来源推荐 Agent（经网关；没接模型或命中率低于门槛时不调）
         from . import gap_plan
