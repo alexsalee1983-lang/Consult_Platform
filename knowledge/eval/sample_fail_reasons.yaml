@@ -151,7 +151,6 @@
 - id: SD-S2
   stage: draft
   reason: single+complete+clause_no
-  pending: 改法 D1（行首条号交叉引用不切条）
   fn: split_law
   lines: [第一条 处理者应当建立制度。, 第二条 处理者应当留存日志，, 第三条规定的情形除外。, 第三条 本办法自发布之日起施行。]
   expect: {pieces: ["第一条|处理者应当建立制度。", "第二条|处理者应当留存日志，第三条规定的情形除外。", "第三条|本办法自发布之日起施行。"]}
