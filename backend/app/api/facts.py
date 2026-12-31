@@ -50,10 +50,11 @@ def get_facts(code: str, db: Session = Depends(get_db), user: User = Depends(cur
 @router.get("/{code}/facts/export.xlsx")
 def export_facts(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
     """导出项目全景（issue 1687）：xlsx 带隐藏编号，离线核对后经 回收 › 统一导入 回来。"""
-    from ..project import facts_excel
-    name, data = facts_excel.export(db, user, project_for_member(db, code, user))
+    from ..project import client_files, facts_excel
+    p = project_for_member(db, code, user)
+    name, data = facts_excel.export(db, user, p)
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"panorama.xlsx\"; filename*=UTF-8''{quote(name)}"})
+                    headers={**client_files.register(db, user, p, "facts", data), "Content-Disposition": f"attachment; filename=\"panorama.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.put("/{code}/facts/{key}")

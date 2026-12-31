@@ -399,6 +399,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/offline.xlsx"),   # issue 1789
+    ("GET", "/api/projects/BANK-A/research/sessions/1/pack"),          # issue 2526 场次离线包
     ("GET", "/api/projects/BANK-A/research/asks/written.xlsx"),        # #1846
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),

@@ -35,7 +35,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
-from ..project import export, export_pptx
+from ..project import client_files, export, export_pptx
 from ..project import plan_d5d7 as svc
 from ..project import plan_review as review
 from ..project import review_deck as deck
@@ -87,7 +87,9 @@ def review_pptx(code: str, db: Session = Depends(get_db), user: User = Depends(c
         r = svc.review_pptx(db, user, p)
     except svc.PlanError as e:
         _raise(e)
-    return _file(r, p.code, "plan-review.pptx", export_pptx.MIME)
+    resp = _file(r, p.code, "plan-review.pptx", export_pptx.MIME)
+    resp.headers.update(client_files.register(db, user, p, "plan_review", r.data, export_id=r.export_id))
+    return resp
 
 
 # ---- 评审 PPT 工作台（六期 A246） ----
