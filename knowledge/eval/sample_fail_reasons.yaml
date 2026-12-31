@@ -101,3 +101,87 @@
   clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第四条 职责, body: 处理者应当明确数据安全负责人。}
   agent: {fail: {}, verdict: failed, problem: 有误}
   expect: {verdict: unsure, reasons: []}
+# ---- 六期 #2507：原因 × 起草端补题 ----
+# 未归类、人工抽检再各补一道（同上，走 _clean / reasons）。
+- id: SF-U2
+  reason: UNCLASSIFIED
+  clause: {doc: 虚拟《数据处理安全管理办法（示例）》, title: 第六条 重要数据, body: 处理者应当识别本单位的重要数据并登记。}
+  agent: {fail: {}, verdict: failed, problem: 与同一原件另一条目内容重复}
+  expect: {verdict: failed, reasons: [UNCLASSIFIED], contains: 重复}
+- id: SF-H2
+  reason: HUMAN
+  human: true
+  clause: {doc: 虚拟《信息系统运维规范（示例）》, title: 13.1 外包管理, body: 运维外包应签订保密协议并定期评估。}
+  expect: {verdict: failed, reasons: [HUMAN]}
+# 起草端题（stage: draft）：依据层条款由 app/kb/sources.py 机械切条，不经模型。题目喂虚拟原件行给切条函数，
+# 核对切出来的结果；对应改法见 docs/抽检不通过原因回流起草端.md。
+# fn：split_law（先过 _body）/ split_long（size 为段长上限）/ join / page_no / guard / status。
+# pending：现状还做不到、等改法落地的题，测试按“现在一定不符合预期”校验，改法上线后去掉 pending 即转成普通回归题。
+- id: SD-C1
+  stage: draft
+  reason: clause_no
+  fn: split_law
+  lines: [第一章 总则, 第一条 为规范示例单位数据处理活动，制定本办法。, 第二条 处理者应当按照数据的重要程度实行分类分级保护。, 第五条规定的情形除外。, 第三条 本办法自发布之日起施行。]
+  expect: {pieces: ["第一条|为规范示例单位数据处理活动，制定本办法。", "第二条|处理者应当按照数据的重要程度实行分类分级保护。第五条规定的情形除外。", "第三条|本办法自发布之日起施行。"]}
+- id: SD-C2
+  stage: draft
+  reason: clause_no
+  fn: split_law
+  lines: [第一条 处理者应当建立制度。, 第二条 处理者应当留存日志。, 第二条之一 处理者应当定期核对日志。, 第三条 本办法自发布之日起施行。]
+  expect: {pieces: ["第一条|处理者应当建立制度。", "第二条|处理者应当留存日志。", "第二条之一|处理者应当定期核对日志。", "第三条|本办法自发布之日起施行。"]}
+- id: SD-T1
+  stage: draft
+  reason: complete
+  fn: join
+  lines: [处理者应当按照数据的重要程度，对数据, 实行分类分级保护。]
+  expect: {text: 处理者应当按照数据的重要程度，对数据实行分类分级保护。}
+- id: SD-T2
+  stage: draft
+  reason: complete
+  fn: split_long
+  size: 20
+  lines: [处理者应当建立制度。处理者应当留存日志不少于六个月。处理者应当定期演练。]
+  expect: {parts: [处理者应当建立制度。, 处理者应当留存日志不少于六个月。, 处理者应当定期演练。]}
+- id: SD-S1
+  stage: draft
+  reason: single
+  fn: split_law
+  lines: [第一条 处理者应当建立制度。, 第二条 本办法自发布之日起施行。, 附件：示例审核表, 一、审核项]
+  expect: {pieces: ["第一条|处理者应当建立制度。", "第二条|本办法自发布之日起施行。"]}
+- id: SD-S2
+  stage: draft
+  reason: single+complete+clause_no
+  pending: 改法 D1（行首条号交叉引用不切条）
+  fn: split_law
+  lines: [第一条 处理者应当建立制度。, 第二条 处理者应当留存日志，, 第三条规定的情形除外。, 第三条 本办法自发布之日起施行。]
+  expect: {pieces: ["第一条|处理者应当建立制度。", "第二条|处理者应当留存日志，第三条规定的情形除外。", "第三条|本办法自发布之日起施行。"]}
+- id: SD-F1
+  stage: draft
+  reason: faithful
+  fn: page_no
+  lines: [处理者应当— 5 —留存日志不少于六个月。]
+  expect: {text: 处理者应当留存日志不少于六个月。}
+- id: SD-F2
+  stage: draft
+  reason: faithful
+  fn: join
+  lines: [The controller shall, keep records of processing.]
+  expect: {text: The controller shall keep records of processing.}
+- id: SD-G1
+  stage: draft
+  reason: guard
+  fn: guard
+  lines: [网络地址规划应当统一规划并登记。]
+  expect: {blocked: false}
+- id: SD-G2
+  stage: draft
+  reason: guard
+  fn: guard
+  lines: [运维账号应当实行最小权限分配，口令定期更换。]
+  expect: {blocked: false}
+- id: SD-U1
+  stage: draft
+  reason: UNCLASSIFIED
+  fn: status
+  lines: [已废止, 已被替代, 已修订, 尚未施行]
+  expect: {current: false}

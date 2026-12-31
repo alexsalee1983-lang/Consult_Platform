@@ -111,6 +111,7 @@ from .kb import (  # noqa: F401
     kb_disposition,
     kb_disposition_check,
     kb_disposition_owner,
+    kb_disposition_republish,
     kb_disposition_undo,
     kb_reject_reconcile,
     kb_source_fill_stats,
@@ -451,6 +452,10 @@ def main(argv: list[str] | None = None) -> int:
     kdu.add_argument("--batch", required=True, help="批次号（kb-disposition / 审计 kb.disposition 的 return_batch）")
     kdu.add_argument("--apply", action="store_true", help="写入：改回在审并记审计")
     kdu.set_defaults(func=kb_disposition_undo)
+    kdr = sub.add_parser("kb-disposition-republish", help="#2511：整批撤回（rolled_back）且依据原文补全已通过的在审版本逐条回发布"
+                         "（未抽检的 100%% 重抽检后回候选；抽检不通过的驳回回流）；默认只计数，--apply 才跑一轮")
+    kdr.add_argument("--apply", action="store_true", help="写入：跑一轮在审去向执行，打印回发布批次号（可用 kb-disposition-undo 撤回）")
+    kdr.set_defaults(func=kb_disposition_republish)
     kdo = sub.add_parser("kb-disposition-owner", help="#2300：须人担责的人工卡挑最老的几条（默认 10）打印成一段推负责人，"
                          "有条目返回 1（kb_disposition_check.sh 每天调一次）")
     kdo.add_argument("--n", type=int, default=10, help="推几条，默认 10")
