@@ -472,6 +472,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ checkpoint, rev }) }),
     mark: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/marks`, { method: "POST", body: JSON.stringify(body) }),
     offlineXlsx: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/offline.xlsx`),   // issue 1789
+    sessionPack: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/pack`),   // issue 2526 场次离线包
     writtenXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/research/asks/written.xlsx`),   // #1846 书面追问表
     wrapView: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`),
     wrap: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`, { method: "POST", body: JSON.stringify(body) }),

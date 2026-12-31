@@ -304,10 +304,10 @@ function Pre({ code, s, strict, onSubmitted }) {
     try { await api.research.offlineXlsx(code, s.id); setMsg({ ok: "已下载离线记录表（带隐藏场次编号），填好后到 回收 页签导入" }); }
     catch (e) { setMsg({ err: e.message || "导出失败" }); }
   };
-  // issue 2518（总成 5.13.3 会前 ④“打印 / 离线包”）：复用调研准备的离线包导出（访谈计划与提纲 Word，导出即外发登记）；严格保护不导出
+  // issue 2526（总成 5.13.3 会前 ④“打印 / 离线包”）：按本场次导出离线包（提纲与观察表 Word + 离线记录表 Excel，导出即外发登记）；严格保护不导出
   const pack = async () => {
     setMsg({});
-    try { await api.interviewExport(code); setMsg({ ok: "已导出离线包（访谈计划与提纲，含现场要看），已自动外发登记" }); }
+    try { await api.research.sessionPack(code, s.id); setMsg({ ok: "已导出本场离线包（提纲与观察表、离线记录表），已自动外发登记" }); }
     catch (e) { setMsg({ err: e.message || "导出失败" }); }
   };
   return (

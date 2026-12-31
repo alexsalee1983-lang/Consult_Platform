@@ -22,7 +22,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import d4_midterm as svc
-from ..project import export_pptx
+from ..project import client_files, export_pptx
 
 router = APIRouter(prefix="/api/projects", tags=["d4-midterm"], dependencies=[Depends(require_business)])
 
@@ -51,7 +51,8 @@ def midterm_pptx(code: str, version: str = Query(default="mgmt", pattern="^(mgmt
         _raise(e)
     return Response(r.data, media_type=export_pptx.MIME, headers={
         "Content-Disposition": f"attachment; filename=\"{p.code}-midterm.pptx\"; filename*=UTF-8''{quote(r.filename)}",
-        "X-Export-Id": r.export_id, "Cache-Control": "no-store"})
+        **client_files.register(db, user, p, "midterm", r.data, version, export_id=r.export_id),
+        "Cache-Control": "no-store"})
 
 
 @router.get("/{code}/d4/midterm-return")

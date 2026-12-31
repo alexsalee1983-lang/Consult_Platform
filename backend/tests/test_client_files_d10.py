@@ -54,7 +54,9 @@ def test_kinds_cover_all_client_files(pm):
     body = _ledger(c, code)
     names = {k["kind"]: k["name"] for k in body["kinds"]}
     assert set(names) == {"weekly", "interview", "schedule", "change_order", "disposal", "acceptance", "offline", "deletion",
-                          "docs_table", "client_meetings"}   # issue 2048
+                          "docs_table", "client_meetings",   # issue 2048
+                          "questionnaire", "materials", "d3_confirm", "facts", "session_offline", "session_pack",
+                          "written_asks", "midterm", "plan_review", "kickoff_pack"}   # issue 2526
     assert body["exports"] == []
 
 
