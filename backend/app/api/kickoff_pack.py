@@ -18,6 +18,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
+from ..project import client_files
 from ..project import export as export_svc
 from ..project import kickoff_pack as svc
 
@@ -56,7 +57,9 @@ def export_all(code: str, db: Session = Depends(get_db), user: User = Depends(cu
         data = svc.export_all(db, user, p)
     except svc.PackError as e:
         raise HTTPException(e.status, e.detail) from e
-    return _file(f"{p.code}-启动包会前版.zip", data, "application/zip")
+    resp = _file(f"{p.code}-启动包会前版.zip", data, "application/zip")
+    resp.headers.update(client_files.register(db, user, p, "kickoff_pack", data))
+    return resp
 
 
 @router.get("/{code}/kickoff-pack/{item}")

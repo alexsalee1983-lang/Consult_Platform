@@ -188,9 +188,9 @@ def list_packs(code: str, db: Session = Depends(get_db), user: User = Depends(cu
                     created_at=k.created_at, returned=k.returned) for k in svc.list_packs(db, p)]
 
 
-def _xlsx_response(name: str, data: bytes) -> Response:
+def _xlsx_response(name: str, data: bytes, reg: dict[str, str]) -> Response:
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"client.xlsx\"; filename*=UTF-8''{quote(name)}"})
+                    headers={**reg, "Content-Disposition": f"attachment; filename=\"client.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.get("/{code}/survey/packs/{pack}/client.xlsx")
@@ -198,7 +198,8 @@ def client_questionnaire(code: str, pack: str, db: Session = Depends(get_db), us
     """六期 A107：交给客户的问卷 Excel；导回由 A108 用 client_excel.read_back 按隐藏编号对上。"""
     p = project_for_member(db, code, user)
     try:
-        return _xlsx_response(*client_excel.export_questionnaire(db, user, p, pack))
+        name, data = client_excel.export_questionnaire(db, user, p, pack)
+        return _xlsx_response(name, data, client_files.register(db, user, p, "questionnaire", data, pack))
     except svc.SurveyError as e:
         _raise(e)
 
@@ -207,7 +208,8 @@ def client_questionnaire(code: str, pack: str, db: Session = Depends(get_db), us
 def client_materials(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     p = project_for_member(db, code, user)
     try:
-        return _xlsx_response(*client_excel.export_materials(db, user, p))
+        name, data = client_excel.export_materials(db, user, p)
+        return _xlsx_response(name, data, client_files.register(db, user, p, "materials", data))
     except svc.SurveyError as e:
         _raise(e)
 
@@ -768,7 +770,8 @@ def d3_confirm_export(code: str, db: Session = Depends(get_db), user: User = Dep
         _raise(e)
     name = f"{p.code}-{file_label('D3', '调研事实清单')}-客户确认版-第{m.id}轮.xlsx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-confirm.xlsx\"; "
+                    headers={**client_files.register(db, user, p, "d3_confirm", data, m.id),
+                             "Content-Disposition": f"attachment; filename=\"{p.code}-confirm.xlsx\"; "
                                                     f"filename*=UTF-8''{quote(name)}"})
 
 

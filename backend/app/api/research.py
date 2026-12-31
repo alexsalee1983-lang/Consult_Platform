@@ -6,6 +6,7 @@ POST /api/projects/{code}/research/sessions                          建场次�
 GET  /api/projects/{code}/research/sessions/{mid}                    场次详情（条目、本场先确认、访谈标签集）
 POST /api/projects/{code}/research/sessions/{mid}/start|end|cancel   开始 / 会上结束（待收尾）/ 取消
 GET  /api/projects/{code}/research/sessions/{mid}/offline.xlsx       离线记录表（隐藏场次编号；只从回收页签统一导入，issue 1789）
+GET  /api/projects/{code}/research/sessions/{mid}/pack               场次离线包 zip（提纲与观察表 Word + 离线记录表；严格保护不出，#2526）
 POST /api/projects/{code}/research/sessions/{mid}/notes              速记（5 个访谈专用标签）
 POST /api/projects/{code}/research/sessions/{mid}/items/{iid}/checkpoint   改挂点（checkpoint_by=user，rev 乐观锁；只给作者）
 GET  /api/projects/{code}/research/sessions/{mid}/items/{iid}/history      速记版本历史（#1780，总成附录 F.4）
@@ -48,7 +49,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
-from ..project import cofill
+from ..project import client_files, cofill
 from ..project import dept_slice
 from ..project import research as svc
 from ..project import research_offline, research_written
@@ -187,7 +188,17 @@ def offline_xlsx(code: str, mid: int, user: User = Depends(current_user), db: Se
     p = project_for_member(db, code, user)
     name, data = research_offline.export(db, user, p, svc.get_session(db, p, mid))
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"offline.xlsx\"; filename*=UTF-8''{quote(name)}"})
+                    headers={**client_files.register(db, user, p, "session_offline", data, mid), "Content-Disposition": f"attachment; filename=\"offline.xlsx\"; filename*=UTF-8''{quote(name)}"})
+
+
+@router.get(P + "/sessions/{mid}/pack")
+def session_pack(code: str, mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
+    """issue 2526（总成 5.13.3 会前 ④）：按场次导出离线包 zip（提纲与观察表 Word + 离线记录表 Excel），导出即外发登记。"""
+    p = project_for_member(db, code, user)
+    name, data = research_offline.session_pack(db, user, p, svc.get_session(db, p, mid))
+    return Response(data, media_type="application/zip",
+                    headers={**client_files.register(db, user, p, "session_pack", data, mid),
+                             "Content-Disposition": f"attachment; filename=\"pack.zip\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.get(P + "/sessions/{mid}/brief")
@@ -329,7 +340,7 @@ def written_xlsx(code: str, user: User = Depends(current_user), db: Session = De
     p = project_for_member(db, code, user)
     name, data = research_written.export(db, user, p)
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"written.xlsx\"; filename*=UTF-8''{quote(name)}"})
+                    headers={**client_files.register(db, user, p, "written_asks", data), "Content-Disposition": f"attachment; filename=\"written.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.post(P + "/asks/{aid}/transfer")
