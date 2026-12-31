@@ -55,6 +55,7 @@ vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
     cofill: async () => ({ questions: [], unanswered: 19, open: true }),
+    interviewExport: async (c) => { calls.push(["interviewExport", c]); },
     research: {
       sessions: async () => ({ sessions: sessList || [{ ...sess, points_pending: 3, receivables: 2 }], legacy }),
       legacyPoints: async (c, ev) => { calls.push(["legacy", ev]); return { session: { id: 9 } }; },
@@ -559,4 +560,17 @@ test("取证矩阵 300 个检查点只渲染可见窗口，上下占位行撑高
   expect(real.length).toBeLessThan(60);
   expect(tb.querySelector("tr.vpad[aria-hidden]")).toBeTruthy();
   expect(el.querySelector('[aria-label="取证矩阵"] .tbl-wrap[data-vbox]')).toBeTruthy();
+});
+
+test("issue 2518（总成 5.13.3 会前 ④）：场次会前给“导出离线包”（复用调研准备的访谈计划与提纲导出）；严格保护置灰写原因", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  await act(async () => { btn("会前").click(); });
+  await act(async () => { btn("导出离线包").click(); });
+  expect(calls.at(-1)).toEqual(["interviewExport", "BANK-A"]);
+  expect(el.textContent).toContain("已导出离线包");
+  act(() => root.unmount()); el.remove();
+  await render(<SessionsTab code="BANK-A" tier="strict" />);
+  await act(async () => { btn("会前").click(); });
+  expect(btn("导出离线包").disabled).toBe(true);
+  expect(el.textContent).toContain("严格保护资料不出现场");
 });

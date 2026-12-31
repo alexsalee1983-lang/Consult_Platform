@@ -297,11 +297,17 @@ export function DayConfirm({ code, session, onChange }) {
 }
 
 // ---------- 场次：会前 / 会上（会上末尾“收尾”） ----------
-function Pre({ code, s, onSubmitted }) {
+function Pre({ code, s, strict, onSubmitted }) {
   const [msg, setMsg] = useState({});
   const offline = async () => {   // issue 1789（AC-p59-onsite-06）：场次页只导出离线记录表，导入只在 回收 页签
     setMsg({});
     try { await api.research.offlineXlsx(code, s.id); setMsg({ ok: "已下载离线记录表（带隐藏场次编号），填好后到 回收 页签导入" }); }
+    catch (e) { setMsg({ err: e.message || "导出失败" }); }
+  };
+  // issue 2518（总成 5.13.3 会前 ④“打印 / 离线包”）：复用调研准备的离线包导出（访谈计划与提纲 Word，导出即外发登记）；严格保护不导出
+  const pack = async () => {
+    setMsg({});
+    try { await api.interviewExport(code); setMsg({ ok: "已导出离线包（访谈计划与提纲，含现场要看），已自动外发登记" }); }
     catch (e) { setMsg({ err: e.message || "导出失败" }); }
   };
   return (
@@ -312,9 +318,11 @@ function Pre({ code, s, onSubmitted }) {
         : <div className="sub">本场没有遗留追问。</div>}
       {s.kind === "interview" && s.status === "planned" && <CoFillEntry code={code} session={s} onSubmitted={onSubmitted} />}
       <div className="row g8 mt8">
-        <span className="sub f1">问卷汇总切片、本场提纲与打印 / 离线包在 调研准备；离线记录一律从 回收 页签导入。</span>
+        <span className="sub f1">问卷汇总切片与本场提纲在 调研准备；离线记录一律从 回收 页签导入。</span>
         {s.kind !== "tech" && <button type="button" className="u-btn sm" onClick={offline}>下载离线记录表</button>}
+        <button type="button" className="u-btn sm" disabled={strict} onClick={pack}>导出离线包</button>
       </div>
+      {strict && <div className="sub mt6" role="note">严格保护资料不出现场，不导出离线包，用现场工具带回摘要卡。</div>}
       {msg.ok && <div className="sub ok-msg mt6" role="status">{msg.ok}</div>}
       {msg.err && <div className="err sub mt6" role="alert">{msg.err}</div>}
     </section>
@@ -534,7 +542,7 @@ function SessionView({ code, sid, checkpoints, onChange, tier }) {
           {segs.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? "on" : ""} onClick={() => setSeg(k)}>{n}</button>)}
         </span>
       </div>
-      {cur === "pre" && <Pre code={code} s={s} onSubmitted={reload} />}
+      {cur === "pre" && <Pre code={code} s={s} strict={tier === "strict"} onSubmitted={reload} />}
       {cur === "in" && (
         <>
           <div className="row mt8">
