@@ -93,6 +93,8 @@ def test_source_tier(src):
         assert web_find.source_tier("https://www.example.gov.cn/b") == web_find.OFFICIAL
         assert web_find.source_tier("https://xiehui.example.org.cn/jd") == web_find.INDUSTRY
         assert web_find.source_tier("https://news.example.com/x") == web_find.EXCLUDED
+        assert web_find.source_tier("https://random-blog.example.org/x") == web_find.EXCLUDED
+        assert web_find.source_tier("https://www.owasp.org/x") == web_find.INDUSTRY
         assert web_find.source_tier("ftp://x.gov.cn/a") == web_find.EXCLUDED
 
 
