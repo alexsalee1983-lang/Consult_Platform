@@ -1299,7 +1299,19 @@ def kb_acquire_dispatch(args: argparse.Namespace) -> int:
 
 
 def kb_acquire_import(args: argparse.Namespace) -> int:
-    """采集回传批次导入（三期 B25③）：先核对清单、哈希、白名单，通过才关缺口；带 --manifest 时接着走 kb-source-publish。"""
+    """采集回传批次导入（三期 B25③）：先核对清单、哈希、白名单，通过才关缺口；带 --manifest 时接着走 kb-source-publish。
+    #2541：整批导入成功（返回 0）就把这一批从“回传批次连续失败”报警卡上去掉——重传或删 .fail 行后重导时脚本不再记 ok。"""
+    rc = _acquire_import(args)
+    if rc == 0:
+        from pathlib import Path
+
+        from ..kb import gap_loop
+        with SessionLocal() as db:
+            gap_loop.return_stuck(db, Path(args.batch).name, ok=True, actor="cli")
+    return rc
+
+
+def _acquire_import(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from ..kb import gap_pool

@@ -289,3 +289,30 @@ def test_recent_returns_lists_batch_ref_counts_and_result(tmp_path):
     r = c.get("/api/kb/sources/returns")
     assert r.status_code == 200, r.text
     assert r.json()[0]["batch"] == rows[0]["batch"] and "a.html" not in r.text and url not in r.text
+
+
+def test_import_ok_drops_batch_from_return_stuck_card(tmp_path):
+    """#2541：重传（清单变了）或删掉 .fail 行后重导，脚本里失败次数已归零、不会再记 ok；
+    导入成功时平台自己把这一批从“回传批次连续失败”卡上去掉，卡上没批次了就关卡。核对没过的不动卡。"""
+    from app.kb import gap_loop
+    from app.models import KbAlarm
+
+    with SessionLocal() as db:
+        for a in db.scalars(select(KbAlarm).where(KbAlarm.kind == "return_stuck", KbAlarm.status == "open")):
+            a.status = "resolved"
+        db.commit()
+        url = _planned_direct(db)
+        card = gap_loop.return_stuck(db, "batch", ok=False)
+        gap_loop.return_stuck(db, "other-p01", ok=False)
+        card_id = card.id
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    assert cli.main(["kb-acquire-import", str(_batch(bad, url, tamper=True))]) == 2
+    with SessionLocal() as db:
+        assert db.get(KbAlarm, card_id).batches == ["batch", "other-p01"]
+    assert cli.main(["kb-acquire-import", str(_batch(tmp_path, url))]) == 0
+    with SessionLocal() as db:
+        a = db.get(KbAlarm, card_id)
+        assert a.status == "open" and a.batches == ["other-p01"]
+        gap_loop.return_stuck(db, "other-p01", ok=True)
+        assert db.get(KbAlarm, card_id).status == "resolved"
