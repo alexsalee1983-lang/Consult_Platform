@@ -274,15 +274,34 @@ def _note_rate_limited(resp: httpx.Response) -> None:
     _rate_until = max(_rate_until, time.monotonic() + min(max(cool, _retry_after(resp)), RATE_COOL_MAX))
 
 
+def rate_cool_left() -> float:
+    """#2517：共享冷却还剩多少秒（0 = 不在冷却期），jobs 据此给撞限流的任务排下次领取时间。"""
+    return max(_rate_until - time.monotonic(), 0.0)
+
+
+_cool_wait: ContextVar[bool] = ContextVar("gateway_cool_wait", default=False)
+
+
+@contextmanager
+def cool_wait(on: bool = True) -> Iterator[None]:
+    """#2517 复核：只有 worker 的批量道 / 长任务道 / 补全道允许睡在冷却期上（jobs.run_once 设）；
+    日常道和 API 请求遇冷却期直接抛 RateLimited，不占住 worker 主循环、下轮再做。"""
+    token = _cool_wait.set(on)
+    try:
+        yield
+    finally:
+        _cool_wait.reset(token)
+
+
 def _wait_rate_cool(attempt: int) -> None:
-    """知识后台：冷却期内先等；剩余整体截止等不到冷却结束就不发请求，抛 RateLimited。"""
+    """知识后台：冷却期内先等（仅允许等待的道）；日常道或剩余整体截止等不到冷却结束就不发请求，抛 RateLimited。"""
     if _lane.get() != "kb" or get_settings().llm_rate_limit_cooldown_seconds <= 0:
         return
     wait = _rate_until - time.monotonic()
     if wait <= 0:
         return
     left = _remaining()
-    if left is not None and wait > left:
+    if not _cool_wait.get() or (left is not None and wait > left):
         raise RateLimited("模型服务限流冷却中，本次不发送", max(attempt - 1, 0))
     _sleep(wait)
 

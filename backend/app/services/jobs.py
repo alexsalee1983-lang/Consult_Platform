@@ -30,6 +30,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 import ctypes
 import functools
 import inspect
@@ -424,6 +425,24 @@ def _outage(db: Session, job: Job) -> str:
     return QUEUED
 
 
+def _rate_limited(e: BaseException) -> bool:
+    from . import gateway
+
+    return isinstance(e, gateway.RateLimited)
+
+
+def _rate_wait(db: Session, job: Job, error: str) -> str:
+    """#2517：模型限流（日常道遇冷却期直接抛 RateLimited）：不消耗重试次数，按网关共享冷却截止（至少 30 秒）再排队。"""
+    from . import gateway
+
+    job.attempts = max(job.attempts - 1, 0)
+    job.status, job.locked_until, job.last_error = QUEUED, None, error[:200]
+    wait = max(gateway.rate_cool_left(), 30.0)
+    job.run_after = utcnow() + timedelta(seconds=wait)
+    db.commit()
+    return QUEUED
+
+
 def release_waiting(db: Session) -> int:
     """worker 每分钟调用：先做健康检查（结果有缓存，领取前的判定据此生效）；恢复后等模型恢复的任务全部立即到期，
     claim 按 (run_after, id) 领取即入队先后（先进先出）。返回放出的条数。"""
@@ -494,7 +513,8 @@ def _call_with_timeout(fn: Callable[[dict, JobContext], None], payload: dict, ct
         except BaseException as e:  # noqa: BLE001  交回调用线程处理
             box["error"] = e
 
-    t = threading.Thread(target=target, name=f"job-{ctx.job_id}", daemon=True)
+    # #2517：带上调用线程的上下文（批量道设的“可等 429 冷却”等），新线程默认是空上下文
+    t = threading.Thread(target=contextvars.copy_context().run, args=(target,), name=f"job-{ctx.job_id}", daemon=True)
     t.start()
     t.join(timeout)
     if t.is_alive():
@@ -581,6 +601,8 @@ def _run(db: Session, job: Job) -> str:
         if isinstance(e, JobTimeout):            # 超时即失败，不重试、不续租
             e = JobError(f"超过 {limit} 秒未完成，已结束", retry=False)
             error = f"JobTimeout: {e}"
+        elif _rate_limited(e):                   # #2517：撞限流不耗重试次数，冷却期过后再领
+            return _rate_wait(db, job, f"RateLimited: {e}")
         elif model and _model_down(e):
             return _outage(db, job)
         else:
@@ -607,8 +629,13 @@ def _run(db: Session, job: Job) -> str:
 
 def run_once(db: Session, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS,
              kinds: Sequence[str] | None = None, lane: str | None = None) -> str | None:
+    from . import gateway
+
     job = claim(db, worker_id, lease_seconds, kinds, lane)
-    return run(db, job) if job else None
+    if not job:
+        return None
+    with gateway.cool_wait(lane in (LANE_BULK, LANE_LONG, LANE_FILL)):   # #2517：只有这几道睡在 429 冷却上
+        return run(db, job)
 
 
 def retry(db: Session, job_id: int) -> Job | None:

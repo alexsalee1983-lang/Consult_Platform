@@ -443,7 +443,7 @@ def test_429_cools_kb_lane_only(cool):
     _call()                                   # 交付链：退避 1 秒后重试成功
     assert cool.sleeps == [1.0]
     n = len(cool.calls)
-    with gateway.lane("kb"):
+    with gateway.lane("kb"), gateway.cool_wait():
         out = _call()
     assert out.text == REPLY and len(cool.calls) == n + 1
     assert cool.sleeps[1] > 25.0              # 等到冷却期结束才发
@@ -459,7 +459,7 @@ def test_kb_lane_cooldown_past_deadline_fails_fast(cool, monkeypatch):
     cool.headers = {"retry-after": "120"}
     _call()
     n = len(cool.calls)
-    with gateway.lane("kb"), pytest.raises(gateway.RateLimited):
+    with gateway.lane("kb"), gateway.cool_wait(), pytest.raises(gateway.RateLimited):
         _call()
     assert len(cool.calls) == n
 
@@ -472,3 +472,54 @@ def test_cooldown_off(cool, monkeypatch):
     with gateway.lane("kb"):
         _call()
     assert cool.sleeps == []
+
+
+def test_kb_lane_short_lane_does_not_sleep_on_cooldown(cool):
+    """统筹复核：日常道（含 API 请求）里的知识侧调用遇冷却期不睡，直接抛 RateLimited，不占住 worker 主循环。"""
+    cool.fail = [429]
+    _call()
+    cool.sleeps.clear()
+    n = len(cool.calls)
+    with gateway.lane("kb"), pytest.raises(gateway.RateLimited):
+        _call()
+    assert cool.sleeps == [] and len(cool.calls) == n
+
+
+def test_short_lane_job_not_blocked_by_cooldown(cool, monkeypatch):
+    """日常道任务里的 kb 调用遇冷却期立即失败，同道下一条任务照常领到；批量道才等冷却。"""
+    from app.services import jobs
+
+    cool.fail = [429]
+    _call()
+    cool.sleeps.clear()
+    seen: list[str] = []
+
+    def fake_run(db, job):
+        with gateway.lane("kb"):
+            try:
+                _call()
+                seen.append("ok")
+            except gateway.RateLimited:
+                seen.append("rate_limited")
+        return "done"
+
+    monkeypatch.setattr(jobs, "claim", lambda *a, **k: object())
+    monkeypatch.setattr(jobs, "run", fake_run)
+    jobs.run_once(None, "w", lane=jobs.LANE_SHORT)
+    jobs.run_once(None, "w", lane=jobs.LANE_SHORT)
+    assert seen == ["rate_limited", "rate_limited"] and cool.sleeps == []
+    jobs.run_once(None, "w", lane=jobs.LANE_BULK)
+    assert seen[-1] == "ok" and cool.sleeps and cool.sleeps[0] > 25.0
+
+
+def test_cool_wait_reaches_job_handler_thread():
+    """处理器在执行线程里跑（_call_with_timeout），批量道设的“可等冷却”要带进去。"""
+    from app.services import jobs
+
+    seen: list[bool] = []
+    ctx = jobs.JobContext.__new__(jobs.JobContext)
+    ctx.job_id = 1
+    with gateway.cool_wait():
+        jobs._call_with_timeout(lambda p, c: seen.append(gateway._cool_wait.get()), {}, ctx, 5)
+    jobs._call_with_timeout(lambda p, c: seen.append(gateway._cool_wait.get()), {}, ctx, 5)
+    assert seen == [True, False]
