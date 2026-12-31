@@ -406,7 +406,9 @@ def selfeval_dispatch(code: str, s: str, db: Session = Depends(get_db), user: Us
     """issue 1802 导出 Excel（某部门）：下载并记“已发出”，回收台账算应收。"""
     p = project_for_member(db, code, user)
     try:
-        return _xlsx_response(*se.dispatch(db, user, p, se.get(db, p, s)))
+        sp = se.get(db, p, s)
+        name, data = se.dispatch(db, user, p, sp)
+        return _xlsx_response(name, data, client_files.register(db, user, p, "questionnaire", data, sp.code))
     except svc.SurveyError as e:
         _raise(e)
 
