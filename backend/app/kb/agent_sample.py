@@ -330,9 +330,15 @@ def _neighbor(db: Session, v: KbVersion, step: int) -> str:
     return "（无）" if other is None else f"{other.title}\n{other.body[:MAX_NEIGHBOR]}"
 
 
-def _message(db: Session, v: KbVersion) -> str:
+def _message(db: Session, v: KbVersion, web: dict | None = None) -> str:
+    ref = ""
+    if web and web.get("searched"):            # #2498 第 3 点：联网核对只作网络参考，不作依据（不改 agents/*.md）
+        ref = "\n联网核对（网络参考，不作依据）：" + (
+            f"官方原文网址 {web['url']}，与来源说明{'同一网站' if web.get('same_host') else '不是同一网站'}"
+            if web.get("found") else "没有搜到官方原文网址")
     return (f"# 原件信息\n名称：{v.ref_document}　文号或标准号：{v.ref_code}　版本：{v.ref_version}　"
-            f"现行状态：{v.ref_status}\n来源：{v.source_detail}\n平台核验：{'、'.join(sources.VERIFY_RULES.values())}\n\n"
+            f"现行状态：{v.ref_status}\n来源：{v.source_detail}\n平台核验：{'、'.join(sources.VERIFY_RULES.values())}"
+            f"{ref}\n\n"
             f"# 待抽检条款\n标题：{v.title}\n\n{v.body[:MAX_BODY]}\n\n"
             f"# 上一条\n{_neighbor(db, v, -1)}\n\n# 下一条\n{_neighbor(db, v, 1)}")
 
@@ -354,13 +360,13 @@ def _clean(data: dict) -> tuple[str, dict, str]:
     return verdict, checks, problem
 
 
-def judge(db: Session, v: KbVersion) -> tuple[str, str, dict, str, str]:
+def judge(db: Session, v: KbVersion, web: dict | None = None) -> tuple[str, str, dict, str, str]:
     """知识审核 Agent 判一条（不写库）：返回 结论 passed / failed / unsure、说明、findings、模型、家族。
     check 与 #2347 已发布依据层缺陷率估计（defect_estimate）共用。"""
     model, family, note, findings = "", "", "", {}
     try:
         doc = call.load(db, AGENT)
-        r = call.call(db, AGENT, _message(db, v), actor=AGENT, doc=doc, extra=OUTPUT_RULES, parse=call.json_object,
+        r = call.call(db, AGENT, _message(db, v, web), actor=AGENT, doc=doc, extra=OUTPUT_RULES, parse=call.json_object,
                       role="review", exclude_families=sorted(avoid := avoid_families(v)))
         out = r.completion
         model, family = out.model, agent_review.family(out.family, out.model)   # issue 2055：没记家族按模型 ID 认
@@ -391,7 +397,12 @@ def check(db: Session, v: KbVersion) -> str:
     on, why = enabled(db)
     if not on:
         return "skipped"
-    verdict, note, findings, model, family = judge(db, v)
+    from . import web_find
+
+    web = web_find.cross_check(db, v, actor=REVIEWER)
+    verdict, note, findings, model, family = judge(db, v, web)
+    if web:
+        findings = {**findings, "web_check": web}
     calib = verdict in ("passed", "failed") and calibrate_draw()
     decision = {"passed": "approve", "failed": "reject"}.get(verdict, "flag")
     head = {"passed": "Agent 抽检：通过", "failed": "Agent 抽检：不通过", "unsure": "Agent 抽检：拿不准，转人工抽检"}[verdict]

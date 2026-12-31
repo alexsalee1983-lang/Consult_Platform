@@ -71,7 +71,7 @@ from ..core import audit
 from ..core.db import aware, utcnow
 from ..models import AuditLog, Job, KbDispatchPack, KbItem, KbReview, KbReviewAssignment, KbVersion
 from ..services import guard, jobs
-from . import acquisition, agent_review, agent_sample, autopublish, conflict_rules, gap_pool, source_fill, sources
+from . import acquisition, agent_review, agent_sample, autopublish, conflict_rules, gap_pool, source_fill, sources, web_find
 
 AUTO, AGENT, REFETCH, REJECT, MANUAL = "auto_publish", "agent_fill", "refetch", "reject", "manual"
 KINDS = (AUTO, AGENT, REFETCH, REJECT, MANUAL)
@@ -119,6 +119,8 @@ DEADLINE_EXIT = {"human": "escalate", "expert": "escalate", "not_applicable": "e
 # “清单里找不到”先排回扫按新口径（规范化名称、网址、标准号、sha256）重比。重排满仍未过的：可重试的（模型调用失败、
 # 超时、Agent 未登记或演示模式、#2343 修复之前卡住的）放回一次，放回后仍未过或确定失败（格式解析不了等）驳回回流。
 NO_SOURCE, RETRY_FAILED = "no_source", "retry_failed"
+# #2498：原件找不到（NO_SOURCE）和重采超期（REFETCH_EXPIRED）的先联网搜官方原文网址一次，找到即转重采（WEB_FOUND）
+REFETCH_EXPIRED, WEB_FOUND = "refetch_expired", "web_found"
 EXHAUSTED_RETRY, EXHAUSTED_WAIT, REMATCH = "exhausted_retry", "exhausted_wait", "rematch"
 DRAIN = (NO_SOURCE, RETRY_FAILED, EXHAUSTED_RETRY, REMATCH)
 RETRYABLE_NOTES = ("模型调用失败", "知识审核 Agent 未登记、已停用或 md 缺失", "未接入模型（演示模式）", "自动发布已暂停")
@@ -245,7 +247,7 @@ def _classify(v: KbVersion, fill_rows: list[dict | None], reviewers: Iterable[st
     if (st.get("refetch_at") and d.kind in (AGENT, REFETCH)
             and _age(st, "refetch_at", now) - _refetch_paused(st, now, idle) > REFETCH_DAYS):
         return Disposition(REJECT, f"已发采集机重采 {REFETCH_DAYS} 天（派包为 0 期间不计）仍找不到原件，驳回下线（拍板 3）",
-                           *((CODE, d.sub) if d.reason == CODE else ()))
+                           *((CODE, d.sub) if d.reason == CODE else (REFETCH_EXPIRED,)))
     if d.kind == REFETCH:
         if st.get("refetch_at"):
             return d
@@ -577,20 +579,39 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     idle = dispatch_idle(db)
     signals: list[acquisition.Signal] = []
     batch, returned_n = f"flag-{now:%Y%m%d%H%M}", 0
+    web_on, web_asked, web_found = web_find.enabled(), 0, 0
+    wl = _whitelist(db) if web_on else ()
     for vid, d in list(got.items()):
         v = vs[vid]
         r = _state_row(db, vid)
         old = dict(((r.findings if r else None) or {}).get("disposition") or {})
+        web_url, tried = "", False
+        if (web_on and d.reason in (NO_SOURCE, REFETCH_EXPIRED) and not old.get("web_tried")
+                and web_asked < web_find.BATCH):
+            web_asked, tried = web_asked + 1, True   # #2498：驳回前先联网搜一次官方原文网址（每版本一次），找到即转重采
+            with sources.official_whitelist(wl):
+                web_url = web_find.find_official(db, v.ref_document or "", v.ref_code or "", actor=actor, whitelist=wl)
+            if web_url and web_url != _url(v) and web_url != old.get("web_url"):
+                web_found += 1
+                d = got[vid] = Disposition(REFETCH, "原件找不到，联网搜索找到官方原文网址，发采集机重采一次，"
+                                           "再失败按 12-25 拍板下线（#2498）", WEB_FOUND)
+            else:
+                web_url = ""
         if d.reason == FLAG_RETURN:
             if returned_n >= FLAG_BATCH:                 # #2504：每轮有上限，超出的下一轮退回
                 d = got[vid] = Disposition(MANUAL, f"{d.why}（本轮退回已满 {FLAG_BATCH} 条，下一轮退回）", "agent_flagged")
             else:
                 returned_n += 1
         counts[d.kind] += 1
-        changed = old.get("kind") != d.kind
+        changed = old.get("kind") != d.kind or bool(web_url)
         if changed and d.kind in (AGENT, AUTO) and v.item.doc_type == "SRC":
             need_backfill = True                       # 只在去向变化时排一次；平时回扫仍是 worker 每日 _kb_backlog
         new = {**old, "kind": d.kind, "why": d.why, "since": old.get("since") if not changed else now.isoformat()}
+        if tried:
+            new["web_tried"] = 1
+        if web_url:                                    # 新网址重采：重采计时从本轮重新起算
+            for k in ("refetch_at", "refetch_paused", "refetch_tick"):
+                new.pop(k, None)
         if changed or d.kind == REJECT:              # #2243：去向已记驳回、版本却仍在审的，照样驳回
             acted[d.kind] += 1
             if d.kind == REJECT:
@@ -603,8 +624,10 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
                 if d.reason == FLAG_RETURN:
                     new["return_batch"] = batch
             elif d.kind == REFETCH:
-                u = _url(v)
-                if u and not old.get("refetch_at"):        # 只重采一次（拍板 3）
+                u = web_url or _url(v)
+                if web_url:
+                    new["web_url"] = web_url[:500]
+                if u and not new.get("refetch_at"):        # 只重采一次（拍板 3）
                     signals.append(acquisition.Signal(u, "external", f"refetch-{vid}", impact=3))
                     new["refetch_at"] = now.isoformat()
             elif d.kind == AGENT and v.item.doc_type != "SRC" and vid not in busy and d.reason == "deadline_retry":
@@ -657,6 +680,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
     total += sum(1 for d in got.values() if d.kind == REJECT)       # 本轮驳回的已不在审，按本轮开始时计
     out = {"total": total, "none": total - sum(counts.values()), **out, "agent_no_record": _agent_no_record(db, got),
            **_reasons(got.values()), **_aged(db, got, now), "flag_returned": returned_n,
+           "web_asked": web_asked, "web_found": web_found,
            "return_batch": batch if returned_n else ""}
     audit.record(db, actor=actor, action=ACTION, result="allowed", total=total, by_kind=counts, acted=acted,
                  published_2h=out["published_2h"], stalled=stalled, manual_by_reason=out["manual_by_reason"],
@@ -664,7 +688,7 @@ def execute(db: Session, actor: str = autopublish.PLATFORM, now: datetime | None
                  agent_no_record=out["agent_no_record"], manual_expired_by=out["manual_expired_by"],
                  auto_drain_by=out["auto_drain_by"], returned_by=out["returned_by"],
                  flag_return_by=out["flag_return_by"], flag_returned=returned_n, return_batch=out["return_batch"],
-                 aged=out["aged"], aged_by_kind=out["aged_by_kind"])
+                 aged=out["aged"], aged_by_kind=out["aged_by_kind"], web_asked=web_asked, web_found=web_found)
     if stalled:
         log.error("知识在审去向停滞：%s 两轮条数不变、近 2 小时无新发布；已触发处理 %d 项",
                   "、".join(LABELS[k] for k in stalled), kicked)

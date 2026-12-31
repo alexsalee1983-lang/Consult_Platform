@@ -172,6 +172,8 @@ NAMES: dict[str, str] = {
     "llm.chat": "模型调用",
     "gateway.web_search": "模型联网搜索（两步法第一步）",
     "gateway.web_search_leak": "联网搜索告警（关搜索仍搜索）",
+    "kb.web_watch": "知识联网时效监测（每周）",
+    "kb.web_gap": "缺口联网搜官方原文网址",
     "loadtest.accounts": "压测账号",
     "e2e.seed": "e2e 分段造数",
     "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.return": "登记会后回流材料", "meeting.where": "确认项会上 / 会后打标", "meeting.note": "会上记录", "meeting.tag": "会议条目速记标签", "meeting.reflow": "会议回流一键提交", "meeting.prep_roles": "保存会前分工", "meeting.prep_agenda": "保存会议议题", "meeting.action_done": "会议行动项完成", "meeting.minutes": "会议纪要", "meeting.offline_export": "导出离线确认表", "meeting.offline_import": "导入离线确认表", "meeting.offline_apply": "应用离线确认表",
