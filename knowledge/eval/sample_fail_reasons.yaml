@@ -184,3 +184,21 @@
   fn: status
   lines: [已废止, 已被替代, 已修订, 尚未施行]
   expect: {current: false}
+- id: SD-S3
+  stage: draft
+  reason: single
+  fn: split_law
+  lines: [第一条 处理者应当建立制度。, 第二条 本办法自发布之日起施行。, 示范市数据管理局, 2030年1月1日]
+  expect: {pieces: ["第一条|处理者应当建立制度。", "第二条|本办法自发布之日起施行。"]}
+- id: SD-F3
+  stage: draft
+  reason: faithful
+  fn: running
+  lines: ["示范数据处理办法\n第一条 处理者应当建立制度。\n示范公报 第1页", "示范数据处理办法\n第二条 处理者应当留存日志。\n示范公报 第2页", "示范数据处理办法\n第三条 本办法自发布之日起施行。\n示范公报 第3页"]
+  expect: {lines: [第一条 处理者应当建立制度。, 第二条 处理者应当留存日志。, 第三条 本办法自发布之日起施行。]}
+- id: SD-T3
+  stage: draft
+  reason: complete
+  fn: cut_tail
+  lines: [处理者应当建立制度。, 处理者应当留存日志，, 本办法自发布之日起施行]
+  expect: {truncated: 2}

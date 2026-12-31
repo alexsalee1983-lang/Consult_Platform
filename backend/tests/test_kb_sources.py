@@ -1,4 +1,5 @@
 """依据原文切条（二期 B7）：法规按条、标准只收条款目录、清单解析、切出的条目能导入，已被替代按已废止判。"""
+import json
 from datetime import date
 
 from sqlalchemy import select
@@ -764,3 +765,45 @@ def test_verify_law_duplicate_article_line_fails_continuous():
     bad = "第一条 处理者应当建立制度。\n第二条 处理者应当留存日志。\n第三条规定的情形除外。\n第三条 本办法自发布之日起施行。\n"
     entries, rejected, _ = sources.split_doc(d, bad.encode())
     assert "continuous" in sources.verify(d, bad.encode(), entries, rejected)
+
+
+def test_law_strips_trailing_org_and_date():
+    """#2527 D5：law 方式最后一条后的落款机关、成文日期不并进最后一条（SD-S3），比照 notice。"""
+    lines = ["第一条 处理者应当建立制度。", "第二条 本办法自发布之日起施行。", "示范市数据管理局", "示范市网信办",
+             "2030年1月1日"]
+    ps = sources.split_law(sources._body(lines))
+    assert [p.text for p in ps] == ["处理者应当建立制度。", "本办法自发布之日起施行。"]
+    # 没有成文日期行：不猜落款，原样保留
+    ps = sources.split_law(sources._body(["第一条 处理者应当建立制度。", "第二条 下列单位适用本办法：", "示范市数据管理局"]))
+    assert ps[-1].text == "下列单位适用本办法：示范市数据管理局"
+    # 落款在附件之前也剥掉
+    ps = sources.split_law(sources._body(["第一条 处理者应当建立制度。", "示范市数据管理局", "二〇三〇年一月一日",
+                                          "附件：示范审核表", "一、审核项"]))
+    assert ps[0].text == "处理者应当建立制度。"
+
+
+def test_pdf_drops_cn_running_header_footer():
+    """#2527 D6：中文 PDF 每页重复的页眉页脚行（同一行在多页页首页尾出现）去掉（SD-F3）。"""
+    pages = [f"示范数据处理办法（试行）\n第{n}条 处理者应当履行第{n}项义务。\n示范市人民政府公报 第{i}页 共3页"
+             for i, n in enumerate("一二三", 1)]
+    pdf = sources.parse.ParsedDoc(kind="pdf", sections=[sources.parse.Section(heading=f"第 {i} 页", text=t)
+                                                         for i, t in enumerate(pages, 1)])
+    assert sources._lines(pdf) == ["第一条 处理者应当履行第一项义务。", "第二条 处理者应当履行第二项义务。",
+                                   "第三条 处理者应当履行第三项义务。"]
+    # 只在两页出现、或条文行在页首重复：不当页眉去掉
+    two = sources.parse.ParsedDoc(kind="pdf", sections=[sources.parse.Section(heading="", text="页眉示例标题\n正文一。"),
+                                                         sources.parse.Section(heading="", text="页眉示例标题\n正文二。")])
+    assert sources._lines(two)[0] == "页眉示例标题"
+
+
+def test_split_all_reports_truncated_count(tmp_path):
+    """#2527 D4：条文末不是句末标点的条数记入 _report.json（只记数，不进 failed、不拦发布）（SD-T3）。"""
+    src, out = tmp_path / "src", tmp_path / "out"
+    src.mkdir()
+    (src / "law.txt").write_text("第一条 处理者应当建立制度。\n第二条 处理者应当留存日志，\n第三条 本办法自发布之日起施行\n",
+                                 encoding="utf-8")
+    (tmp_path / "m.csv").write_text("文件名,名称,切分方式\nlaw.txt,示范截断办法,law\n", encoding="utf-8")
+    r = sources.split_all(tmp_path / "m.csv", src, out)
+    assert r.docs[0].entries == 3 and r.docs[0].truncated == 2
+    assert "complete" not in r.docs[0].failed
+    assert json.loads((out / "_report.json").read_text(encoding="utf-8"))["docs"][0]["truncated"] == 2
