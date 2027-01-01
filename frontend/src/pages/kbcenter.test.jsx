@@ -304,7 +304,7 @@ test("AC-health-01：A191 健康总览四类图表——三环、30 天走势、
   expect(c.textContent).not.toContain("演示数据");
 });
 
-test("A191 perf：试写校准与对账并发取，不等对账返回（#2566：缺口看板不再另取）", async () => {
+test("A191 perf：试写校准与对账并发取，不等对账返回（2566 号单：缺口看板不再另取）", async () => {
   roles = ["knowledge_admin"];
   const trial = vi.fn(() => new Promise(() => {}));
   const board = vi.fn(() => new Promise(() => {}));

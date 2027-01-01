@@ -40,7 +40,7 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
   cells: [{ product: "SOC", rate: 75, domains: { GOV: { writable: 1, blocked: 1, reasons: { missing: 2 } }, MON: { writable: 3 } },
     domain_rates: { GOV: 50, MON: 100 } }] };
 
-test("health：页签“总览”“月度计划”，h3 四块；#2566 v10.2 删写死的认可 / 定义 / 拍板三个按钮", async () => {
+test("health：页签“总览”“月度计划”，h3 四块；v10.2（2566 号单） 删写死的认可 / 定义 / 拍板三个按钮", async () => {
   Object.assign(stub, { myTasks: () => Promise.resolve({ tasks: [] }), kbHealthOverview: () => Promise.resolve(OVERVIEW),
     kbTrialCalibration: () => Promise.resolve(null), kbGapBoard: () => Promise.resolve({ flow: {}, rows: [] }) });
   const c = await render(<KbHealth />, "/kb/health");
