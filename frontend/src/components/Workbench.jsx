@@ -201,7 +201,7 @@ export default function Workbench({
   const [reason, setReason] = [dlg?.reason || "", (r) => setDlg({ ...dlg, reason: r })];
 
   return (
-    <section className="pnl pad" aria-label={`工作台 · ${title || tab.name}`}>
+    <section className="wb pad" aria-label={`工作台 · ${title || tab.name}`}>
       <div className="sb wrap">
         {/* issue 2583：同演示 v10.2 工作台不另起标题（节点名在页头），title 只作区域名与弹框标题 */}
         <span className="row wrap">

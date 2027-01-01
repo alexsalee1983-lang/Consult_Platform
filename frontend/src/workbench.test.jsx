@@ -73,6 +73,8 @@ test("三栏与页签：页签按给定依赖顺序，角标待处理数与需�
   // issue 2583：同演示 v10.2 工作台不另起标题（节点名在页头），标题只作区域名
   expect(el.querySelector("h2")).toBeNull();
   expect(el.querySelector("[aria-label='工作台 · 启动材料']")).not.toBeNull();
+  // issue 2583：外壳同演示 v10.2 用 .wb，不是面板卡片（否则版面对比把里面第一个标题当成多出的面板）
+  expect(el.querySelector("[aria-label='工作台 · 启动材料']").matches(".wb:not(.pnl)")).toBe(true);
 });
 
 test("页头四按钮：只看待我处理写地址、导出编辑、导入刷新（未接时置灰）、定稿弹定稿链", async () => {
