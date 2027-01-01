@@ -115,7 +115,7 @@ function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
   if (pts.length < 2) {
     // 点不够也留区块，写空态（字段由后端补：trend.points[{date, rate}] 至少 2 个）
-    return <section aria-label="30 天走势" className="pnl pad"><h3 className="h2">30 天趋势</h3><div className="sub">待后端补字段：趋势点不足 2 个</div></section>;
+    return <section aria-label="30 天走势" className="pnl pad"><h3 className="h2">30 天趋势</h3><div className="sub" data-ch="line">待后端补字段：趋势点不足 2 个</div></section>;   // data-ch 标图表槽位（issue 2584：版面门禁比版面不比数据）
   }
   const x = pts.map((p) => mmdd(p.date));
   const series = [{ label: "可写率", values: pts.map((p) => p.rate), color: "var(--ok)", cls: "lt-ok" }];
@@ -186,7 +186,7 @@ export function gridConclusion(d) {
 function GridHeat({ d, fullView, onCell }) {
   const name = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
   const lays = d.grid_layers || [];
-  if (!d.grid?.length) return <div className="sub">待后端补字段：所选组合的域 × 层格子（grid）</div>;
+  if (!d.grid?.length) return <div className="sub" data-ch="heat">待后端补字段：所选组合的域 × 层格子（grid）</div>;
   return (
     <div className="tbl-wrap">
       <table className="hm" aria-label="域 × 层热力图" data-ch="heat">
@@ -233,11 +233,13 @@ function FocusTable({ f, d, fullView }) {
       <div className="sb wrap g8"><h3 className="h2">先补这几格</h3>
         <span className="sub">按影响排序 · 等人做 {c.person ?? 0} · 平台在补 {c.agent ?? 0} · 等投料 {c.feed ?? 0}</span>
         {fullView && <RelLink to={GAP_PATH}>看补齐方案</RelLink>}</div>
-      {!f ? <div className="sub">待后端补字段：先补这几格（focus）</div> : rows.length ? (
+      {/* issue 2584：没 focus 或没行时表头照样在（同演示版面），空态写在表里 */}
+      {!f || rows.length ? (
         <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>格</th><th>状态</th><th>影响</th><th>卡在</th><th /></tr></thead>
           <tbody>
+            {!f && <tr><td colSpan={5} className="sub">待后端补字段：先补这几格（focus）</td></tr>}
             {rows.map((r, i) => {
               const dom = (r.cell || "").split(":").pop();
               return (
@@ -374,7 +376,7 @@ function CapView({ v }) {
       <div className="cap">{v.product} 按{v.view_kind}视角展开 · {v.nodes.length} 个能力项（已定义 {n} 个）— 同一份槽位换分组</div>
       {v.nodes.length ? (
         <div className="tbl-wrap">
-          <table className="hm" aria-label={`${v.product} 能力视角热力图`}>
+          <table className="hm" aria-label={`${v.product} 能力视角热力图`} data-ch="heat">
             <thead><tr>{v.nodes.map((x) => <th key={x.key} title={x.ref ? `SOC-CMM ${x.ref}` : "公司自设"}>{x.name}</th>)}</tr></thead>
             <tbody>
               <tr>

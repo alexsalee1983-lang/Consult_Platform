@@ -186,7 +186,7 @@ function Trend({ trend }) {
           <text x="20" y="166" fill="var(--tx3)" fontSize="12">{(trend.points[0]?.date || "").slice(5)}</text>
           <text x={g.last[0] - 14} y="166" fill="var(--tx3)" fontSize="12">今天</text>
         </svg>
-      ) : <div className="sub mt8">每日快照还不够，暂无趋势。</div>}
+      ) : <div className="sub mt8" data-ch="line">每日快照还不够，暂无趋势。</div>}
     </section>
   );
 }

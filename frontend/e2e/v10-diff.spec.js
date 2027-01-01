@@ -1,7 +1,7 @@
 // 六期 v10 对齐第 2 步（负责人 12-22 同意）：按身份登录，逐个 v10 落点抽平台实际元素，口径同 scripts/v10-inventory.cjs。
 // 账号只取环境变量（同 role-walk）；没配账号的身份 skip。项目默认 BANK-A（E2E_PROJECT）。
 // 结果：frontend/e2e/out/v10-app.json（已 gitignore），交统筹与 docs/v10元素清单.md 逐页比对出差异表。
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -85,7 +85,11 @@ const DEMO_ROOT = ".page.on";
 const STRICT = process.env.V10_LAYOUT_STRICT === "1";
 const layout = {};
 
+// 各账号一个用例、可能在不同 worker 里跑：写之前并上盘上已有的别页结果，免得后跑的用例把先跑的覆盖掉（issue 2584）
 function report() {
+  let disk = {};
+  try { disk = JSON.parse(readFileSync(`${LAYOUT_OUT}.json`, "utf8")); } catch { /* 首次写 */ }
+  for (const [id, r] of Object.entries(disk)) if (!(id in layout)) layout[id] = r;
   const md = ["## v10.2 版面自动对比（issue 2564）", "", "| 页 | 强制 | 差异 | 未登记 | 过期保留 |", "|---|---|---|---|---|"];
   for (const [id, r] of Object.entries(layout)) md.push(`| ${id} | ${r.enforce ? "是" : "否"} | ${r.diffs.length} | ${r.fresh.length} | ${r.stale.length} |`);
   for (const [id, r] of Object.entries(layout)) {

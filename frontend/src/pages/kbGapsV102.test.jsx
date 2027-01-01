@@ -119,3 +119,12 @@ test("可写率累积线：虚线标“预计”", async () => {
   expect(c.querySelector('[data-testid="eta-line"]')).toBeTruthy();
   expect(texts(c, '[aria-label="可写率趋势"] svg text')).toContain("预计");
 });
+
+// issue 2584：快照不够时累积线留 data-ch 槽位（版面门禁比版面不比数据）
+test("可写率累积线数据不足：仍留 line 槽位并说明", async () => {
+  Object.assign(stub, { kbGapBoard: () => Promise.resolve({ ...BOARD, trend: { points: [], target: 70 } }) });
+  const c = await render("/kb/gaps");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const slot = c.querySelector("[aria-label='可写率趋势'] [data-ch='line']");
+  expect(slot?.textContent).toContain("暂无趋势");
+});

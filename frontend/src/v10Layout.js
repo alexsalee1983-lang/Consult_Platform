@@ -114,7 +114,8 @@ export function judge(diffs, page) {
 // rail：另测工序栏同一时刻只展开一个节点（2.13 第 2 条）。
 export const PAGES = [
   { id: "kpano", route: "/kb/panorama", role: "ld", acct: "LEAD", enforce: true, keep: [] },
-  { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  // health keep：能力视角热力图（六期 O8，总成 v3.5 6.9 第 3 条：产品选能力视角时同一份槽位按能力项展开），演示无此块，保留平台
+  { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: true, keep: ["图表多出「heat」"] },
   { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: false, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: false, keep: [] },
