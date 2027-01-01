@@ -1,0 +1,681 @@
+{
+ "demo": "design/screens/60-全平台规划设计演示-v10.2.html",
+ "sha256": "11e76dd98a59e5b9ccb2ce4113a3abc54a8fef905555e745261a39908e45f944",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "pages": {
+  "kpano": {
+   "panels": [
+    "12 域 × 4 层",
+    "标准映射",
+    "引用与复用",
+    "行业参考",
+    "条目"
+   ],
+   "grids": [
+    {
+     "cols": "2:1",
+     "panels": [
+      "12 域 × 4 层",
+      "标准映射"
+     ]
+    }
+   ],
+   "charts": [
+    "heat",
+    "donut"
+   ],
+   "tables": [
+    "条目|标题|域|层|来源|被引用|状态"
+   ],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 3,
+     "probed": 3,
+     "changed": 3
+    },
+    "pri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "seg": {
+     "n": 2,
+     "probed": 2,
+     "changed": 2
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 5,
+     "probed": 3,
+     "changed": 3
+    },
+    "row": {
+     "n": 50,
+     "probed": 3,
+     "changed": 3
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "工作区",
+    "控制域",
+    "控制项 · 检查点",
+    "依据",
+    "方法",
+    "实践",
+    "样例",
+    "行业参考只提示，不作依据",
+    "30 天",
+    "工作区",
+    "控制域|控制项 · 检查点|依据|方法|实践|样例|行业参考只提示，不作依据|30 天",
+    "动作表",
+    "反查",
+    "治理与战略",
+    "人员与组织",
+    "风险与合规"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "health": {
+   "panels": [
+    "30 天趋势",
+    "四态 · 域 × 层",
+    "各域可写率",
+    "先补这几格",
+    "按产品 × 域看",
+    "逐产品可写率"
+   ],
+   "grids": [
+    {
+     "cols": "1:2",
+     "panels": [
+      "30 天趋势"
+     ]
+    },
+    {
+     "cols": "1:1",
+     "panels": [
+      "四态 · 域 × 层",
+      "各域可写率"
+     ]
+    }
+   ],
+   "charts": [
+    "rings",
+    "line",
+    "heat",
+    "radar",
+    "heat",
+    "hbar"
+   ],
+   "tables": [
+    "格|状态|影响|卡在|"
+   ],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 4,
+     "probed": 1,
+     "changed": 1
+    },
+    "pri": {
+     "n": 2,
+     "probed": 1,
+     "changed": 1
+    },
+    "seg": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "tab": {
+     "n": 1,
+     "probed": 1,
+     "changed": 1
+    },
+    "chip": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "row": {
+     "n": 5,
+     "probed": 3,
+     "changed": 3
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "总览 · 工作区",
+    "|治理与战略|人员与组织|风险与合规|资产与配置|网络与边界|主机与应用|身份与访问|数据安全与个人信息|安全监测与运营|事件响应与报告|业务连续性与恢复|供应",
+    "总览 · 动作表",
+    "去处理",
+    "看补齐方案"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "gap": {
+   "panels": [
+    "流向",
+    "可写率累积线",
+    "缺口"
+   ],
+   "grids": [
+    {
+     "cols": "3:2",
+     "panels": [
+      "流向",
+      "可写率累积线"
+     ]
+    }
+   ],
+   "charts": [
+    "flow",
+    "line"
+   ],
+   "tables": [
+    "编号|缺口 · 怎么来的|影响|域 · 层|状态|来源|卡在|"
+   ],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 22,
+     "probed": 3,
+     "changed": 3
+    },
+    "pri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "seg": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 7,
+     "probed": 3,
+     "changed": 3
+    },
+    "row": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "工作区",
+    "格子（产品 × 控制域）",
+    "缺什么",
+    "补法",
+    "谁",
+    "卡了",
+    "为谁急",
+    "补完解锁",
+    "动作表",
+    "去处理"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "projects": {
+   "panels": [
+    "本周客户会"
+   ],
+   "grids": [],
+   "charts": [
+    "radar",
+    "radar",
+    "radar",
+    "radar"
+   ],
+   "tables": [],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 1,
+     "probed": 1,
+     "changed": 1
+    },
+    "pri": {
+     "n": 1,
+     "probed": 1,
+     "changed": 1
+    },
+    "seg": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "row": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "动作表",
+    "开始练习",
+    "项目总览"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "portfolio": {
+   "panels": [
+    "项目与关口",
+    "项目",
+    "团队负载"
+   ],
+   "grids": [
+    {
+     "cols": "3:2",
+     "panels": [
+      "项目",
+      "团队负载"
+     ]
+    }
+   ],
+   "charts": [
+    "gantt",
+    "hbar"
+   ],
+   "tables": [
+    "代号|产品|交付深度|数据保护|五灯|下一关口"
+   ],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "seg": {
+     "n": 2,
+     "probed": 2,
+     "changed": 2
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "row": {
+     "n": 1,
+     "probed": 1,
+     "changed": 1
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "进展汇总 / 工作区",
+    "知识取舍（是否等补齐）",
+    "工作区",
+    "项目",
+    "可写情况",
+    "备注",
+    "动作表",
+    "等补齐",
+    "不等，按勉强写"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "deletions": {
+   "panels": [
+    "删除范围",
+    "删除记录"
+   ],
+   "grids": [
+    {
+     "cols": "1:1",
+     "panels": [
+      "删除范围",
+      "删除记录"
+     ]
+    }
+   ],
+   "charts": [
+    "steps",
+    "hbar"
+   ],
+   "tables": [
+    "确认书|项目|发起|终确认|客户签收"
+   ],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 1,
+     "probed": 1,
+     "changed": 1
+    },
+    "pri": {
+     "n": 1,
+     "probed": 1,
+     "changed": 1
+    },
+    "seg": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "row": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "动作表",
+    "待处理",
+    "已删除",
+    "已撤销",
+    "全部"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "rail": {
+   "panels": [],
+   "grids": [],
+   "charts": [],
+   "tables": [],
+   "details": [],
+   "groups": [
+    {
+     "name": "立项",
+     "items": [
+      "项目全景"
+     ],
+     "open": true
+    },
+    {
+     "name": "启动",
+     "items": [
+      "启动材料",
+      "启动会"
+     ],
+     "open": true
+    },
+    {
+     "name": "调研",
+     "items": [
+      "调研准备",
+      "现场调研"
+     ],
+     "open": true
+    },
+    {
+     "name": "中期",
+     "items": [
+      "中期材料",
+      "中期会"
+     ],
+     "open": true
+    },
+    {
+     "name": "方案",
+     "items": [
+      "方案材料",
+      "方案会"
+     ],
+     "open": true
+    },
+    {
+     "name": "结项",
+     "items": [
+      "结项材料",
+      "结项会"
+     ],
+     "open": true
+    },
+    {
+     "name": "收尾",
+     "items": [
+      "收尾"
+     ],
+     "open": true
+    }
+   ],
+   "hover": {
+    "btn": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "seg": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "row": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "ri": {
+     "n": 12,
+     "probed": 2,
+     "changed": 2
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "进展汇总 / 工作区",
+    "9 维度完整度",
+    "动作表",
+    "交付管理 › 变更"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  },
+  "workbench": {
+   "panels": [
+    "项目级汇总"
+   ],
+   "grids": [],
+   "charts": [
+    "donut",
+    "radar",
+    "heat"
+   ],
+   "tables": [
+    "事实|领域|来源|置信|处理",
+    "控制项|触发|来源|去向",
+    "控制项|要点（按部门聚合）|证据线索|客户意见",
+    "观察|符合|部分|不符合|未看到"
+   ],
+   "details": [],
+   "hover": {
+    "btn": {
+     "n": 3,
+     "probed": 3,
+     "changed": 3
+    },
+    "pri": {
+     "n": 4,
+     "probed": 3,
+     "changed": 3
+    },
+    "seg": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "tab": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "chip": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "row": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "ri": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    },
+    "pnl": {
+     "n": 0,
+     "probed": 0,
+     "changed": 0
+    }
+   },
+   "keep": [
+    "进展汇总 / 工作区",
+    "成熟度与符合性",
+    "动作表",
+    "再加一条",
+    "回驾驶舱",
+    "我的任务（专家审阅）"
+   ],
+   "accordion": {
+    "details": [],
+    "groups": null
+   }
+  }
+ }
+}

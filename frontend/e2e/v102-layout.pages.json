@@ -1,0 +1,19 @@
+{
+  "_说明": "六期 #2564 版面门禁按页开关。enforce=false 只出差异报告（CI 产物 v102-layout-diff），不判失败；该页对齐的 PR 合并时把 enforce 翻为 true。demo=演示页 id（window.v5Go），role=演示身份，as=平台测试账号键（TEST_ACCOUNT_<as>_*），route 里 {P} 换成项目编号。",
+  "demo": "design/screens/60-全平台规划设计演示-v10.2.html",
+  "viewport": { "width": 1440, "height": 900 },
+  "pages": {
+    "kpano": { "name": "知识全景", "demo": "kpano", "role": "ld", "as": "LEAD", "route": "/kb/panorama", "owner": "线3", "enforce": false },
+    "health": { "name": "健康总览", "demo": "health", "role": "ld", "as": "LEAD", "route": "/kb/health", "owner": "线3", "enforce": false },
+    "gap": { "name": "缺口与补齐", "demo": "gap", "role": "ld", "as": "LEAD", "route": "/kb/gaps", "owner": "线3", "enforce": false },
+    "projects": { "name": "项目列表", "demo": "projects", "role": "pm", "as": "PM", "route": "/projects", "owner": "线4", "enforce": false },
+    "portfolio": { "name": "项目总览", "demo": "portfolio", "role": "ld", "as": "LEAD", "route": "/portfolio", "owner": "线4", "enforce": false },
+    "deletions": { "name": "资料删除", "demo": "deletions", "role": "ld", "as": "LEAD", "route": "/deletions", "owner": "线4", "enforce": false },
+    "rail": { "name": "工序栏", "demo": "p59-overview", "role": "pm", "as": "PM", "route": "/project/{P}/p0-facts", "scope": "rail", "owner": "线4", "enforce": false },
+    "workbench": { "name": "工作台", "demo": "p59-mid-pack", "role": "pm", "as": "PM", "route": "/project/{P}/n3-report", "owner": "线4", "enforce": false }
+  },
+  "scopes": {
+    "page": { "demo": ".page.on", "app": "main.content", "exclude": [".v102", ".v101", ".topline"] },
+    "rail": { "demo": "#p59Nav", "app": "nav.rail", "exclude": [], "groups": true }
+  }
+}

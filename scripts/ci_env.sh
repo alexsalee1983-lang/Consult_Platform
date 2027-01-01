@@ -9,6 +9,10 @@ import base64, secrets
 print("TEST_ACCOUNT_USERNAME=ci-smoke")
 print("TEST_ACCOUNT_PASSWORD=Ci1!" + secrets.token_urlsafe(18))
 print("TEST_ACCOUNT_TOTP_SECRET=" + base64.b32encode(secrets.token_bytes(20)).decode())
+# issue 2564：v10.2 版面门禁的知识三页、项目总览、资料删除要业务负责人看（演示身份 ld）
+print("TEST_LEAD_USERNAME=ci-lead")
+print("TEST_LEAD_PASSWORD=Ci1!" + secrets.token_urlsafe(18))
+print("TEST_LEAD_TOTP_SECRET=" + base64.b32encode(secrets.token_bytes(20)).decode())
 print("MINIO_SECRET_KEY=" + secrets.token_urlsafe(30))
 print("MINIO_KMS_SECRET_KEY=ci-key:" + base64.b64encode(secrets.token_bytes(32)).decode())
 print("TOTP_KEYS=ci1:" + base64.b64encode(secrets.token_bytes(32)).decode())

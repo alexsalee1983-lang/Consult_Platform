@@ -309,6 +309,29 @@ jobs:
           secret="$(env_val TEST_ACCOUNT_TOTP_SECRET)"
           export E2E_TOTP="$(cd .. && docker compose exec -T backend python -c 'import pyotp, sys; print(pyotp.TOTP(sys.argv[1]).now())' "$secret")"
           npx playwright test
+      # issue 2564：v10.2 版面门禁，按页开关（frontend/e2e/v102-layout.pages.json 的 enforce）；未开的页只出差异报告，不判失败。
+      # 单独一步跑：上一步冒烟刚用过测试账号的动态码，这里经 accounts.js 领更大的时间步，不重放
+      - name: v10.2 版面门禁（面板顺序、栅格、图表、表格列、悬停、手风琴）
+        working-directory: frontend
+        run: |
+          env_val() { grep -E "^$1=" ../.env | tail -1 | cut -d= -f2-; }
+          export TEST_ACCOUNT_PM_USERNAME="$(env_val TEST_ACCOUNT_USERNAME)" TEST_ACCOUNT_PM_PASSWORD="$(env_val TEST_ACCOUNT_PASSWORD)" TEST_ACCOUNT_PM_TOTP_SECRET="$(env_val TEST_ACCOUNT_TOTP_SECRET)"
+          export TEST_ACCOUNT_LEAD_USERNAME="$(env_val TEST_LEAD_USERNAME)" TEST_ACCOUNT_LEAD_PASSWORD="$(env_val TEST_LEAD_PASSWORD)" TEST_ACCOUNT_LEAD_TOTP_SECRET="$(env_val TEST_LEAD_TOTP_SECRET)"
+          echo "::add-mask::$TEST_ACCOUNT_PM_PASSWORD"; echo "::add-mask::$TEST_ACCOUNT_LEAD_PASSWORD"
+          set +e
+          npx playwright test e2e/v102-layout.spec.js --output test-results/v102-layout
+          rc=$?
+          cat e2e/out/v102-layout-diff.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+          exit $rc
+      - name: 上传 v10.2 版面差异报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v102-layout-diff
+          path: |
+            frontend/e2e/out/v102-layout-diff.md
+            frontend/e2e/out/v102-layout-diff.json
+          if-no-files-found: ignore
       - name: 上传端到端失败截图与 trace
         if: failure()
         uses: actions/upload-artifact@v4
