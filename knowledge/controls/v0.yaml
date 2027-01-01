@@ -5,6 +5,7 @@
 # 资质边界：这里是差距分析的评估维度，不是测评或认证的判定项。
 # 检查点（checkpoints）参照 SP 800-53A 评估目标：objective 写可核查的事实，methods 取 examine / interview / test；
 # applicability 空=不限；params 为组织定义参数，default 只是起草建议值，以客户制度为准。题库、评分锚定、发现初判挂到检查点（kb_control_checkpoints）。
+# attrs（#2549，#2445 负责人选 A）：default_owner 默认主责、corroborate 默认印证，取所属产品访谈角色（inputs.personas.role），人写起草、待产品专家复核；立项后为信息源地图的默认版本。
 version: v0
 status: draft
 expert_review: pending
@@ -51,6 +52,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层, 运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 已书面明确值班、分析、处置岗位职责, methods: [examine, interview]}
@@ -61,6 +63,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析, 运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 各岗位有书面的技能要求, methods: [examine]}
@@ -71,6 +74,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 运营值班, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 有覆盖约定时段的排班表且与值班记录一致, methods: [examine]}
@@ -83,6 +87,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [运营值班, IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 外包服务合同写明服务范围、时限与交付物, methods: [examine]}
@@ -93,6 +98,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 运营制度已发布并标明版本与生效日期, methods: [examine]}
@@ -105,6 +111,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [银行]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层, 运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 外包运营服务已纳入第三方风险管理清单, methods: [examine]}
@@ -118,6 +125,7 @@ controls:
   product: SOC
   domain: 组织与人员
   industries: [电力]
+  attrs: {default_owner: 运营值班, corroborate: [IT运维, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 厂站与集控中心的告警联络机制已书面明确, methods: [examine, interview]}
@@ -129,6 +137,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 告警分级标准已书面明确且与工单系统字段一致, methods: [examine, test]}
@@ -142,6 +151,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [运营值班, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件处置流程覆盖受理、研判、处置、关闭各环节, methods: [examine]}
@@ -155,6 +165,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 威胁情报来源有清单并标明可信度, methods: [examine]}
@@ -165,6 +176,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 检测规则变更有申请、审核、上线记录, methods: [examine]}
@@ -175,6 +187,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析, 运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件复盘按约定条件开展并形成报告, methods: [examine]}
@@ -187,6 +200,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 威胁狩猎有计划和假设清单, methods: [examine, interview]}
@@ -197,6 +211,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 漏洞扫描结果能与告警研判关联查看, methods: [examine, test]}
@@ -209,6 +224,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 常见事件类型有书面处置手册, methods: [examine]}
@@ -221,6 +237,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [银行]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 需报送监管的事件类型与时限已书面明确, methods: [examine, interview]}
@@ -232,6 +249,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [电力]
+  attrs: {default_owner: 运营值班, corroborate: [IT运维, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 与调度系统的安全事件联络人与路径已书面明确, methods: [examine, interview]}
@@ -243,6 +261,7 @@ controls:
   product: SOC
   domain: 流程
   industries: [电力]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 向行业主管部门通报的事件类型与时限已书面明确, methods: [examine, interview]}
@@ -254,6 +273,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 有数据源接入清单并标明覆盖的资产范围, methods: [examine]}
@@ -266,6 +286,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 检测用例有清单并映射到攻击技术框架, methods: [examine]}
@@ -276,6 +297,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 平台功能覆盖采集、关联分析、工单处置, methods: [examine, test]}
@@ -286,6 +308,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 有资产清单并标明责任人与重要程度, methods: [examine]}
@@ -298,6 +321,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 日志留存期限已书面规定, methods: [examine]}
@@ -311,6 +335,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 关键网络区域部署了流量检测, methods: [examine, test]}
@@ -321,6 +346,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 登录鉴别与特权操作日志已接入平台, methods: [examine, test]}
@@ -333,6 +359,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 云平台与容器环境的日志已接入平台, methods: [examine, test]}
@@ -343,6 +370,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 检测平台有可用性监控与告警, methods: [examine, test]}
@@ -353,6 +381,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [银行]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维, 运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 核心业务系统及其依赖组件已纳入监测范围, methods: [examine, test]}
@@ -364,6 +393,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [银行]
+  attrs: {default_owner: 安全分析, corroborate: [运营值班]}
   status: draft
   checkpoints:
   - {id: a, objective: 交易与渠道异常的检测规则已上线, methods: [examine, test]}
@@ -375,6 +405,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [电力]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 生产控制区与管理信息区的监测分别部署, methods: [examine, test]}
@@ -386,6 +417,7 @@ controls:
   product: SOC
   domain: 技术平台与数据源
   industries: [电力]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 工控协议流量已纳入检测, methods: [examine, test]}
@@ -397,6 +429,7 @@ controls:
   product: SOC
   domain: 度量与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析, 管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 运营指标有书面定义与计算口径, methods: [examine]}
@@ -409,6 +442,7 @@ controls:
   product: SOC
   domain: 度量与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 运营报告按约定周期提交管理层, methods: [examine]}
@@ -421,6 +455,7 @@ controls:
   product: SOC
   domain: 度量与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 有改进事项清单并标明来源、负责人、期限, methods: [examine]}
@@ -431,6 +466,7 @@ controls:
   product: SOC
   domain: 度量与改进
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 检测有效性验证按约定频次开展, methods: [examine]}
@@ -443,6 +479,7 @@ controls:
   product: SOC
   domain: 度量与改进
   industries: [通用]
+  attrs: {default_owner: 管理层, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 有年度人员与工具预算规划, methods: [examine, interview]}
@@ -453,6 +490,7 @@ controls:
   product: SOC
   domain: 度量与改进
   industries: [银行]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析, 管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 重要业务清单与对应的监测指标已书面明确, methods: [examine]}
@@ -464,6 +502,7 @@ controls:
   product: IRE
   domain: 事件经过与影响
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [安全负责人, IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件时间线覆盖首次入侵到发现、处置各节点, methods: [examine]}
@@ -474,6 +513,7 @@ controls:
   product: IRE
   domain: 事件经过与影响
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [业务负责人, 安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 受影响资产、账号、数据已列出清单, methods: [examine]}
@@ -484,6 +524,7 @@ controls:
   product: IRE
   domain: 事件经过与影响
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 初始入侵途径已识别并有证据支撑, methods: [examine]}
@@ -494,6 +535,7 @@ controls:
   product: IRE
   domain: 事件经过与影响
   industries: [银行]
+  attrs: {default_owner: 业务负责人, corroborate: [安全负责人, 合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件涉及的重要业务已识别, methods: [examine, interview]}
@@ -505,6 +547,7 @@ controls:
   product: IRE
   domain: 事件经过与影响
   industries: [电力]
+  attrs: {default_owner: 业务负责人, corroborate: [IT运维, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件对调度与运行的影响已评估, methods: [examine, interview]}
@@ -516,6 +559,7 @@ controls:
   product: IRE
   domain: 防护
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 入侵途径所涉边界的访问控制策略已复核, methods: [examine, test]}
@@ -526,6 +570,7 @@ controls:
   product: IRE
   domain: 防护
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 被利用漏洞的补丁状态已核实, methods: [examine, test]}
@@ -538,6 +583,7 @@ controls:
   product: IRE
   domain: 防护
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件涉及账号的权限与使用情况已核查, methods: [examine, test]}
@@ -550,6 +596,7 @@ controls:
   product: IRE
   domain: 防护
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件涉及的敏感数据已识别, methods: [examine, interview]}
@@ -560,6 +607,7 @@ controls:
   product: IRE
   domain: 防护
   industries: [电力]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 横向隔离装置的策略已复核, methods: [examine, test]}
@@ -571,6 +619,7 @@ controls:
   product: IRE
   domain: 检测与监测
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件发现途径已记录（内部检测、外部通知等）, methods: [examine]}
@@ -581,6 +630,7 @@ controls:
   product: IRE
   domain: 检测与监测
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件涉及系统的日志在当时已采集, methods: [examine, test]}
@@ -591,6 +641,7 @@ controls:
   product: IRE
   domain: 检测与监测
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 已提取本次事件的失陷指标, methods: [examine]}
@@ -601,6 +652,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析, 管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 有书面的应急预案并标明版本, methods: [examine]}
@@ -611,6 +663,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 遏制措施及其执行时间已记录, methods: [examine]}
@@ -621,6 +674,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 外部协同对象（服务商、监管、执法）的联络方式已明确, methods: [examine]}
@@ -631,6 +685,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [通用]
+  attrs: {default_owner: 安全分析, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 证据采集有记录，含采集人、时间、方法, methods: [examine]}
@@ -641,6 +696,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层, 业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 应急决策的授权人与决策记录已留存, methods: [examine, interview]}
@@ -651,6 +707,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [银行]
+  attrs: {default_owner: 业务负责人, corroborate: [安全负责人, 合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件涉及的客户资金与交易风险已识别, methods: [examine, interview]}
@@ -662,6 +719,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [银行]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维, 合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 涉事第三方服务商已识别并通知, methods: [examine, interview]}
@@ -673,6 +731,7 @@ controls:
   product: IRE
   domain: 响应与处置
   industries: [电力]
+  attrs: {default_owner: IT运维, corroborate: [安全分析, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 生产控制区内的受影响设备已隔离或确认未受影响, methods: [examine, interview]}
@@ -684,6 +743,7 @@ controls:
   product: IRE
   domain: 恢复与业务连续性
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 恢复流程与恢复顺序已书面明确, methods: [examine]}
@@ -694,6 +754,7 @@ controls:
   product: IRE
   domain: 恢复与业务连续性
   industries: [通用]
+  attrs: {default_owner: 业务负责人, corroborate: [IT运维, 管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 业务中断时长与恢复目标已对比, methods: [examine]}
@@ -704,6 +765,7 @@ controls:
   product: IRE
   domain: 恢复与业务连续性
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 恢复后的系统经扫描或检查未见残留威胁, methods: [examine, test]}
@@ -716,6 +778,7 @@ controls:
   product: IRE
   domain: 恢复与业务连续性
   industries: [银行]
+  attrs: {default_owner: IT运维, corroborate: [业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 灾备切换的决策与执行过程有记录, methods: [examine, interview]}
@@ -729,6 +792,7 @@ controls:
   product: IRE
   domain: 恢复与业务连续性
   industries: [电力]
+  attrs: {default_owner: IT运维, corroborate: [安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 工控系统取证方式不影响生产运行, methods: [examine, interview]}
@@ -740,6 +804,7 @@ controls:
   product: IRE
   domain: 通报与报告
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 内部上报路径与时限已书面明确, methods: [examine]}
@@ -752,6 +817,7 @@ controls:
   product: IRE
   domain: 通报与报告
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人, 业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 需通报的监管机构与客户范围已识别, methods: [examine, interview]}
@@ -764,6 +830,7 @@ controls:
   product: IRE
   domain: 通报与报告
   industries: [通用]
+  attrs: {default_owner: 管理层, corroborate: [合规风控, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 对外信息发布有授权人与审批流程, methods: [examine]}
@@ -774,6 +841,7 @@ controls:
   product: IRE
   domain: 通报与报告
   industries: [银行]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 金融监管要求报告的事件类型与时限已书面明确, methods: [examine]}
@@ -785,6 +853,7 @@ controls:
   product: IRE
   domain: 通报与报告
   industries: [电力]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 本次事件已按电力行业分级标准定级并记录依据, methods: [examine, interview]}
@@ -796,6 +865,7 @@ controls:
   product: IRE
   domain: 治理与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层, 安全分析]}
   status: draft
   checkpoints:
   - {id: a, objective: 事件复盘已开展并形成书面报告, methods: [examine]}
@@ -806,6 +876,7 @@ controls:
   product: IRE
   domain: 治理与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [安全分析, IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 应急演练按约定频次开展, methods: [examine]}
@@ -818,6 +889,7 @@ controls:
   product: IRE
   domain: 治理与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 有书面的事件分级标准, methods: [examine]}
@@ -828,6 +900,7 @@ controls:
   product: IRE
   domain: 治理与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 整改项有跟踪台账, methods: [examine]}
@@ -838,6 +911,7 @@ controls:
   product: DSM
   domain: 数据安全组织与职责
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [合规风控, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 已书面明确数据安全负责人和归口管理部门, methods: [examine]}
@@ -848,6 +922,7 @@ controls:
   product: DSM
   domain: 数据安全组织与职责
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [合规风控, 法务]}
   status: draft
   checkpoints:
   - {id: a, objective: 数据安全管理制度已发布并覆盖分类分级、使用与共享, methods: [examine]}
@@ -860,6 +935,7 @@ controls:
   product: DSM
   domain: 数据安全组织与职责
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 接触重要数据的岗位已识别并签署保密承诺, methods: [examine]}
@@ -870,6 +946,7 @@ controls:
   product: DSM
   domain: 数据资产与分类分级
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [业务负责人, IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 有数据资产清单并记录所属系统和责任部门, methods: [examine]}
@@ -881,6 +958,7 @@ controls:
   product: DSM
   domain: 数据资产与分类分级
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [业务负责人, 合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 已制定数据分类分级规则并参照所在行业标准, methods: [examine]}
@@ -891,6 +969,7 @@ controls:
   product: DSM
   domain: 数据资产与分类分级
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [IT运维, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 各级数据对应的保护要求已书面规定, methods: [examine]}
@@ -901,6 +980,7 @@ controls:
   product: DSM
   domain: 数据全生命周期安全
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [数据负责人, 业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 收集数据有明确用途和最小必要范围说明, methods: [examine]}
@@ -911,6 +991,7 @@ controls:
   product: DSM
   domain: 数据全生命周期安全
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [业务负责人, 数据负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 重要数据访问按岗位授权并定期复核, methods: [examine, test]}
@@ -923,6 +1004,7 @@ controls:
   product: DSM
   domain: 数据全生命周期安全
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [数据负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 重要数据传输采用加密通道, methods: [examine, test]}
@@ -933,6 +1015,7 @@ controls:
   product: DSM
   domain: 数据出境与共享
   industries: [通用]
+  attrs: {default_owner: 法务, corroborate: [合规风控, 业务负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 对外提供数据前有安全评估和审批记录, methods: [examine]}
@@ -943,6 +1026,7 @@ controls:
   product: DSM
   domain: 数据出境与共享
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [法务, 数据负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 已梳理出境数据的类型、数量和境外接收方, methods: [examine, interview]}
@@ -953,6 +1037,7 @@ controls:
   product: DSM
   domain: 数据出境与共享
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [业务负责人, 数据负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 对外数据接口有清单并标明数据范围, methods: [examine]}
@@ -963,6 +1048,7 @@ controls:
   product: DSM
   domain: 监测与事件处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 重要数据的访问与导出有日志并集中留存, methods: [examine, test]}
@@ -974,6 +1060,7 @@ controls:
   product: DSM
   domain: 监测与事件处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维, 合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 有数据安全事件应急预案并写明报告时限, methods: [examine]}
@@ -986,6 +1073,7 @@ controls:
   product: DSM
   domain: 监测与事件处置
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [数据负责人, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 按约定周期开展数据安全风险评估, methods: [examine]}
@@ -997,6 +1085,7 @@ controls:
   product: ISO
   domain: 体系范围与领导作用
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 体系范围文件写明边界、接口和排除项, methods: [examine]}
@@ -1006,6 +1095,7 @@ controls:
   product: ISO
   domain: 体系范围与领导作用
   industries: [通用]
+  attrs: {default_owner: 管理层, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 信息安全方针经最高管理者批准并发布, methods: [examine]}
@@ -1016,6 +1106,7 @@ controls:
   product: ISO
   domain: 体系范围与领导作用
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 体系文件有编号、版本和审批记录, methods: [examine]}
@@ -1025,6 +1116,7 @@ controls:
   product: ISO
   domain: 风险评估与处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 风险评估方法书面规定了准则和风险接受标准, methods: [examine]}
@@ -1037,6 +1129,7 @@ controls:
   product: ISO
   domain: 风险评估与处置
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控, 管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 风险处置计划有责任人和完成时限, methods: [examine]}
@@ -1047,6 +1140,7 @@ controls:
   product: ISO
   domain: 组织控制
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 主题安全策略覆盖所选附录 A 控制, methods: [examine]}
@@ -1056,6 +1150,7 @@ controls:
   product: ISO
   domain: 组织控制
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 资产清单记录责任人并按约定周期更新, methods: [examine]}
@@ -1065,6 +1160,7 @@ controls:
   product: ISO
   domain: 组织控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 访问权限按申请审批授予并定期复核, methods: [examine, test]}
@@ -1076,6 +1172,7 @@ controls:
   product: ISO
   domain: 组织控制
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人, IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 供应商协议包含信息安全要求, methods: [examine]}
@@ -1086,6 +1183,7 @@ controls:
   product: ISO
   domain: 组织控制
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 有信息安全事件报告、评估和响应流程, methods: [examine]}
@@ -1096,6 +1194,7 @@ controls:
   product: ISO
   domain: 人员控制
   industries: [通用]
+  attrs: {default_owner: 人力行政, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 入职前按岗位风险开展背景审查, methods: [examine]}
@@ -1105,6 +1204,7 @@ controls:
   product: ISO
   domain: 人员控制
   industries: [通用]
+  attrs: {default_owner: 人力行政, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 全员信息安全意识教育有计划和记录, methods: [examine]}
@@ -1114,6 +1214,7 @@ controls:
   product: ISO
   domain: 人员控制
   industries: [通用]
+  attrs: {default_owner: 人力行政, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 离职调岗时按时回收资产与权限, methods: [examine, test]}
@@ -1123,6 +1224,7 @@ controls:
   product: ISO
   domain: 物理控制
   industries: [通用]
+  attrs: {default_owner: 人力行政, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 安全区域已划定并有出入控制措施, methods: [examine, test]}
@@ -1132,6 +1234,7 @@ controls:
   product: ISO
   domain: 物理控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [人力行政]}
   status: draft
   checkpoints:
   - {id: a, objective: 设备维护与带出有审批记录, methods: [examine]}
@@ -1142,6 +1245,7 @@ controls:
   product: ISO
   domain: 技术控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 终端有防恶意代码和补丁管理措施, methods: [examine, test]}
@@ -1151,6 +1255,7 @@ controls:
   product: ISO
   domain: 技术控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 关键系统有安全基线配置并定期核查, methods: [examine, test]}
@@ -1162,6 +1267,7 @@ controls:
   product: ISO
   domain: 技术控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 关键系统日志集中留存并防篡改, methods: [examine, test]}
@@ -1173,6 +1279,7 @@ controls:
   product: ISO
   domain: 技术控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 网络按安全需求分区并有访问控制, methods: [examine, test]}
@@ -1182,6 +1289,7 @@ controls:
   product: ISO
   domain: 技术控制
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 开发过程有安全要求和代码审查记录, methods: [examine]}
@@ -1191,6 +1299,7 @@ controls:
   product: ISO
   domain: 绩效评价与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 安全指标按约定周期测量并有记录, methods: [examine]}
@@ -1202,6 +1311,7 @@ controls:
   product: ISO
   domain: 绩效评价与改进
   industries: [通用]
+  attrs: {default_owner: 管理层, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 管理评审输入覆盖标准要求的各项事项, methods: [examine]}
@@ -1211,6 +1321,7 @@ controls:
   product: ISO
   domain: 绩效评价与改进
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 不符合项有原因分析和纠正措施, methods: [examine]}
@@ -1220,6 +1331,7 @@ controls:
   product: NSG
   domain: 战略与治理架构
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [管理层]}
   status: draft
   checkpoints:
   - {id: a, objective: 网络安全规划已发布并与业务战略衔接, methods: [examine, interview]}
@@ -1229,6 +1341,7 @@ controls:
   product: NSG
   domain: 战略与治理架构
   industries: [通用]
+  attrs: {default_owner: 管理层, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 设有网络安全领导机构并明确议事规则, methods: [examine]}
@@ -1240,6 +1353,7 @@ controls:
   product: NSG
   domain: 战略与治理架构
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 制度体系分层清晰并覆盖主要管理领域, methods: [examine]}
@@ -1249,6 +1363,7 @@ controls:
   product: NSG
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [人力行政]}
   status: draft
   checkpoints:
   - {id: a, objective: 设有专门的安全管理机构和负责人, methods: [examine]}
@@ -1258,6 +1373,7 @@ controls:
   product: NSG
   domain: 组织与人员
   industries: [通用]
+  attrs: {default_owner: 人力行政, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 安全人员能力要求与培训计划已制定, methods: [examine]}
@@ -1267,6 +1383,7 @@ controls:
   product: NSG
   domain: 合规与风险管理
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 已梳理适用的法律法规与监管要求清单, methods: [examine]}
@@ -1276,6 +1393,7 @@ controls:
   product: NSG
   domain: 合规与风险管理
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 网络安全风险纳入公司风险管理体系, methods: [examine, interview]}
@@ -1285,6 +1403,7 @@ controls:
   product: NSG
   domain: 合规与风险管理
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [合规风控, IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 已明确本单位是否涉及关键信息基础设施, methods: [examine, interview]}
@@ -1294,6 +1413,7 @@ controls:
   product: NSG
   domain: 安全技术体系
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 有整体的安全技术架构说明, methods: [examine]}
@@ -1303,6 +1423,7 @@ controls:
   product: NSG
   domain: 安全技术体系
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 有统一的身份与权限管理措施, methods: [examine, test]}
@@ -1312,6 +1433,7 @@ controls:
   product: NSG
   domain: 安全技术体系
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 新建系统同步规划安全措施并经安全评审, methods: [examine]}
@@ -1321,6 +1443,7 @@ controls:
   product: NSG
   domain: 安全运营
   industries: [通用]
+  attrs: {default_owner: 安全负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 有持续的安全监测和告警处置机制, methods: [examine, interview]}
@@ -1332,6 +1455,7 @@ controls:
   product: NSG
   domain: 安全运营
   industries: [通用]
+  attrs: {default_owner: IT运维, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 漏洞发现与修复有闭环跟踪, methods: [examine]}
@@ -1341,6 +1465,7 @@ controls:
   product: NSG
   domain: 数据安全
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [合规风控]}
   status: draft
   checkpoints:
   - {id: a, objective: 已明确数据安全责任部门与制度, methods: [examine]}
@@ -1350,6 +1475,7 @@ controls:
   product: NSG
   domain: 数据安全
   industries: [通用]
+  attrs: {default_owner: 数据负责人, corroborate: [IT运维]}
   status: draft
   checkpoints:
   - {id: a, objective: 重要数据有加密、脱敏或访问控制措施, methods: [examine, test]}
@@ -1359,6 +1485,7 @@ controls:
   product: NSG
   domain: 供应链与第三方
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 供应商准入有安全要求和评估, methods: [examine]}
@@ -1368,6 +1495,7 @@ controls:
   product: NSG
   domain: 供应链与第三方
   industries: [通用]
+  attrs: {default_owner: 合规风控, corroborate: [IT运维, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 外包人员访问有授权和监督, methods: [examine, test]}
@@ -1377,6 +1505,7 @@ controls:
   product: NSG
   domain: 投入与考核
   industries: [通用]
+  attrs: {default_owner: 管理层, corroborate: [安全负责人, 人力行政]}
   status: draft
   checkpoints:
   - {id: a, objective: 网络安全预算单独列支并有执行记录, methods: [examine]}
@@ -1388,6 +1517,7 @@ controls:
   product: NSG
   domain: 投入与考核
   industries: [通用]
+  attrs: {default_owner: 人力行政, corroborate: [管理层, 安全负责人]}
   status: draft
   checkpoints:
   - {id: a, objective: 网络安全纳入部门和个人绩效考核, methods: [examine]}
