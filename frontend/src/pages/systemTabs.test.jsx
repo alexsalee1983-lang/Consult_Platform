@@ -122,8 +122,8 @@ test("工作项1188 D27：运营指标补齐依据层可用率、需求已定义
   const q = c.querySelector('[aria-label="质量指标"]').textContent;
   expect(q).toContain("依据层可用率91%");
   expect(q).toContain("需求已定义率88%");
-  expect(q).toContain("专家一致率—");
-  expect(q).toContain("口径待定");
+  expect(q).toContain("专家一致率（近 30 天）—");   // #2456 B：无抽检样本不编数字
+  expect(q).toContain("暂无数据：依据层家族 Agent 抽检");
   expect(c.querySelectorAll('[aria-label="质量指标"] svg.spark').length).toBe(2);
   const r = c.querySelector('[aria-label="到期复核"]').textContent;
   expect(r).toContain("21/23");

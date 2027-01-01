@@ -76,7 +76,7 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
   expect([val("feedback"), val("zero_hit"), val("expert")]).toEqual(["4 条", "2 张", "—"]);
   expect(tiles.basis.dataset.tone).toBe("bad");
   expect(tiles.writable.dataset.tone).toBeUndefined();
-  expect(tiles.expert.textContent).toContain("口径待定");
+  expect(tiles.expert.textContent).toContain("暂无抽检");
   expect(c.textContent).toContain("暂无数据 1 项：客户评审轮次（随客户评审登记）");
   const d = c.querySelector("details");
   expect(d.open).toBe(false);

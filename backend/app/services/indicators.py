@@ -318,8 +318,8 @@ def kb_board(db: Session, start: datetime, end: datetime) -> dict[str, float | i
     可写率（全产品）、依据层可用率、需求已定义率取健康总览同一份对账（前端复用 /api/kb/health/overview），
     签字校准一致率见接口的 sign_calibration（B73）；这里补签字前修改率（与季度评审同口径）、顾问“不对 / 过时”反馈
     （窗内最后一次标记落在窗内，已删项目不计）、待处理零命中提议（B72 需求发现）。
-    专家一致率口径未定（#1105 评论），先给空，不编数字。"""
-    from ..kb import demand_discovery
+    专家一致率（#2456 选 B）：窗内依据层家族 Agent 抽检与原审一致率，与 /api/kb/stats 的 expert_agreement 同源；无样本为空。"""
+    from ..kb import agent_sample, demand_discovery
     from ..kb.feedback import FLAGS
     from ..models import KnowledgeFeedback
     from .quarter_review import sign_edit
@@ -329,7 +329,7 @@ def kb_board(db: Session, start: datetime, end: datetime) -> dict[str, float | i
                              KnowledgeFeedback.rating.in_(FLAGS),
                              KnowledgeFeedback.updated_at >= start, KnowledgeFeedback.updated_at < end))
     return {"sign_edit_rate": sign_edit(db, start, end), "feedback_flags": int(flags or 0),
-            "zero_hit_proposals": len(demand_discovery.proposals(db, now=aware(end))), "expert_agreement": None}
+            "zero_hit_proposals": len(demand_discovery.proposals(db, now=aware(end))), "expert_agreement": agent_sample.agreement(db, start, end)["basis"]["rate"]}
 
 
 def qualified_count(db: Session, start: datetime, end: datetime) -> int:

@@ -358,7 +358,7 @@ function KbEight({ health, cal, kb }) {
     ["sign_edit", "签字前修改率", per(kb?.sign_edit_rate)],
     ["feedback", "顾问“不对 / 过时”", num(kb?.feedback_flags, "条")],
     ["zero_hit", "零命中提议", num(kb?.zero_hit_proposals, "张"), false, "待产品专家处理"],
-    ["expert", "专家一致率", per(kb?.expert_agreement), false, kb?.expert_agreement == null ? "口径待定" : ""],
+    ["expert", "专家一致率", per(kb?.expert_agreement), false, kb?.expert_agreement == null ? "暂无抽检" : "依据层家族 Agent 抽检"],
   ];
   return (
     <section className="pnl pad ind-card" aria-label="知识八项">

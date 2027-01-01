@@ -70,3 +70,32 @@ test("运营指标：到期环标题旁有“看待复核”，去审核台待�
   const a = [...sec.querySelectorAll("a")].find((x) => x.textContent === "看待复核");
   expect(a.getAttribute("href")).toBe("/kb/card/version?tab=recheck");
 });
+
+// #2456 B：专家一致率接 /api/kb/stats 的 expert_agreement（依据层家族 Agent 抽检；非依据层人工抽检另列）
+const OPS = { by_source: {}, published: 0, published_30d: 0, in_review: 0, drafts: 0, review_due: 0, review_due_30d: 0,
+  zero_hit_searches_30d: 0, searches_30d: 0, retired: 0 };
+
+test("运营指标：专家一致率显示依据层 Agent 抽检一致率，人工抽检另列", async () => {
+  Object.assign(stub, {
+    kbOpsMetrics: () => Promise.resolve({ ...OPS, expert_agreement: { days: 30,
+      basis: { checked: 200, agree: 182, unsure: 3, rate: 91 }, manual: { checked: 10, agree: 9, rate: 90 } } }),
+    kbHealthOverview: () => Promise.resolve({}),
+  });
+  await show(<KbOpsMetrics />);
+  const box = el.querySelector('[aria-label="专家一致率"]');
+  expect(box.querySelector(".kpi-v").textContent).toBe("91%");
+  expect(box.textContent).toContain("依据层家族 Agent 抽检 200 条，与原审一致 182 条（拿不准 3 条不计）");
+  expect(box.textContent).toContain("经验 / 方法层人工抽检：90%（9 / 10 条通过）");
+});
+
+test("运营指标：专家一致率无样本显示暂无数据，不编数字", async () => {
+  Object.assign(stub, {
+    kbOpsMetrics: () => Promise.resolve({ ...OPS, expert_agreement: { days: 30,
+      basis: { checked: 0, agree: 0, unsure: 0, rate: null }, manual: { checked: 0, agree: 0, rate: null } } }),
+    kbHealthOverview: () => Promise.resolve({}),
+  });
+  await show(<KbOpsMetrics />);
+  const box = el.querySelector('[aria-label="专家一致率"]');
+  expect(box.querySelector(".kpi-v").textContent).toBe("—");
+  expect(box.textContent).toContain("暂无数据");
+});

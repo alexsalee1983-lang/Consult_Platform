@@ -1203,6 +1203,9 @@ export const api = {
   gateSign: (code, phase, comment = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/gates/${phase}/sign`, { method: "POST", body: JSON.stringify({ comment }) }),
   reviseState: (code, dcode) => request(`${dpath(code, dcode)}/revise`),
+  // issue 2476：让 Agent 起草（后台任务，完成后写成草稿新版本；seq 空 = 全部章节）
+  draftJobState: (code, dcode) => request(`${dpath(code, dcode)}/draft-jobs`),
+  draftJobStart: (code, dcode, seq = null) => request(`${dpath(code, dcode)}/draft-jobs`, { method: "POST", body: JSON.stringify({ seq }) }),
   // 五期 A21：签署锁定的依据清单、一键生成更正版 / 增量版、基线交付包
   basis: (code, dcode) => request(`${dpath(code, dcode)}/basis`),
   startCorrection: (code, dcode) => request(`${dpath(code, dcode)}/correction`, { method: "POST" }),
