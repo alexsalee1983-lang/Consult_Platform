@@ -104,7 +104,7 @@ test("issue 1335 请您确认清单：在哪确认列（v10 表头“定于”�
   stub.kickoffPack = async () => pack();
   const c = await render(<KickoffPack code="BANK-A" />);
   const sec = c.querySelector("[aria-label='请您确认清单']");
-  expect([...sec.querySelectorAll("th")].map((t) => t.textContent)).toContain("定于");
+  expect([...sec.querySelectorAll("th")].map((t) => t.textContent)).toEqual(["类", "事项", "建议答案", "定于", "会上结果"]);   // issue 2583：列同演示 v10.2
   expect(sec.textContent).toContain("会上确认 2 · 会后确认 1");
   const row = [...sec.querySelectorAll("tr")].find((r) => r.textContent.includes("高层汇报对象"));
   expect(row.textContent).toContain("会后");

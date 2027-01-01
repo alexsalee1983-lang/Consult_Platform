@@ -25,7 +25,7 @@ export function deletionSteps(d, readOnly) {
 function StepsChart({ steps }) {
   const W = 560, step = W / steps.length;
   return (
-    <svg className="ch" width={W} height={120} viewBox={`0 0 ${W} 120`} role="img" aria-label="两步分人担责">
+    <svg className="ch" data-ch="steps" width={W} height={120} viewBox={`0 0 ${W} 120`} role="img" aria-label="两步分人担责">
       {steps.map(([name, st, note], i) => {
         const cx = step * i + step / 2;
         return (
@@ -41,14 +41,15 @@ function StepsChart({ steps }) {
   );
 }
 
+// issue 2583：没有待删计数时按全部类画 0 条（同演示 hbar），结论写“没有要删除的内容”，版面不随有无申请变
 function ScopeChart({ counts }) {
-  const rows = Object.entries(DELETION_COUNTS).filter(([k]) => counts?.[k] > 0).map(([k, name]) => [k, name, counts[k]]);
-  if (!rows.length) return <div className="sub">没有要删除的内容。</div>;
-  const max = Math.max(...rows.map((r) => r[2])), W = 440, X0 = 120, rowH = 26;
+  const has = Object.entries(DELETION_COUNTS).filter(([k]) => counts?.[k] > 0).map(([k, name]) => [k, name, counts[k]]);
+  const rows = has.length ? has : Object.entries(DELETION_COUNTS).map(([k, name]) => [k, name, 0]);
+  const max = Math.max(1, ...rows.map((r) => r[2])), W = 440, X0 = 120, rowH = 26;
   const total = rows.reduce((s, r) => s + r[2], 0);
   return (
     <>
-      <svg className="ch" width={W} height={rows.length * rowH + 8} viewBox={`0 0 ${W} ${rows.length * rowH + 8}`} role="img" aria-label="删除范围计数">
+      <svg className="ch" data-ch="hbar" width={W} height={rows.length * rowH + 8} viewBox={`0 0 ${W} ${rows.length * rowH + 8}`} role="img" aria-label="删除范围计数">
         {rows.map(([k, name, n], i) => {
           const y = 4 + i * rowH, w = Math.max(2, ((W - X0 - 50) * n) / max);
           return (
@@ -60,7 +61,7 @@ function ScopeChart({ counts }) {
           );
         })}
       </svg>
-      <div className="chartnote"><b>结论：</b>{rows.length} 类共 {total} 项在删除范围内，终确认后不可恢复；保留项以删除记录为准。</div>
+      <div className="chartnote"><b>结论：</b>{has.length ? `${rows.length} 类共 ${total} 项在删除范围内，终确认后不可恢复；保留项以删除记录为准。` : "没有要删除的内容；发起删除后按以上各类计数。"}</div>
     </>
   );
 }
@@ -72,6 +73,7 @@ function confCell(d) {
 }
 
 // rows：当前筛选下的删除申请；onOpen(id, back)：展开该申请（back = 退回，聚焦撤销理由）
+// issue 2583（v10.2 版面门禁）：没有申请时也出英雄区步骤图与 删除范围 | 删除记录 两栏，只是全部“待”、计数为 0
 export default function DeletionHero({ rows, readOnly, onOpen }) {
   const focus = rows.find((d) => d.status === "pending") || rows[0];
   const [counts, setCounts] = useState(null);
@@ -84,14 +86,14 @@ export default function DeletionHero({ rows, readOnly, onOpen }) {
     api.deletion(id).then((x) => { if (live) setCounts(x.pending_counts || {}); }).catch(() => { if (live) setCounts({}); });
     return () => { live = false; };
   }, [id, pending]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!focus) return null;
   const n = rows.filter((d) => d.status === "pending").length;
+  const steps = focus ? deletionSteps(focus, readOnly) : [["项目经理发起", "wait", ""], ["业务负责人终确认", "wait", ""], ["生成删除确认书", "wait", ""], ["客户签收", "wait", ""]];
   return (
     <>
       <section className="pnl hero" aria-label="删除进度">
-        <StepsChart steps={deletionSteps(focus, readOnly)} />
+        <StepsChart steps={steps} />
         <div>
-          <div className="cap">{focus.project_code} · 删除申请</div>
+          <div className="cap">{focus ? `${focus.project_code} · 删除申请` : "没有删除申请"}</div>
           <div className="kpi-v">{n}</div>
           <div className="sub">件待终确认 · 发起人不能自己确认，终确认后生成删除确认书交客户签收</div>
           {!readOnly && pending && (
@@ -106,8 +108,8 @@ export default function DeletionHero({ rows, readOnly, onOpen }) {
       </section>
       <div className="g2c">
         <section className="pnl pad" aria-label="删除范围">
-          <div className="sb"><h3 className="h2 fs3">删除范围</h3><span className="sub">{focus.project_code} · 计数</span></div>
-          {counts ? <ScopeChart counts={counts} /> : <div className="sub">正在取计数</div>}
+          <div className="sb"><h3 className="h2 fs3">删除范围</h3><span className="sub">{focus ? `${focus.project_code} · 计数` : "计数"}</span></div>
+          {counts || !focus ? <ScopeChart counts={counts || {}} /> : <div className="sub">正在取计数</div>}
         </section>
         <section className="pnl pad" aria-label="删除记录">
           <h3 className="h2 fs3">删除记录</h3>
@@ -124,6 +126,7 @@ export default function DeletionHero({ rows, readOnly, onOpen }) {
                     <td>{d.certificate_no ? <span className="u-chip c-a">待客户签收</span> : "—"}</td>
                   </tr>
                 ))}
+                {!rows.length && <tr><td colSpan={5} className="sub">没有删除记录</td></tr>}
               </tbody>
             </table>
           </div>

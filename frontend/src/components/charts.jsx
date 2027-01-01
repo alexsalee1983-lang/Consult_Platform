@@ -109,7 +109,7 @@ export function Radar({ items = [], size = CHART_H.main, pad = 26, warn = 60, la
   const R = c - pad;
   const poly = (v) => items.map((x, i) => radarPt(i, n, typeof v === "function" ? v(x) : v, c, R).join(",")).join(" ");
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={label} className="f-none">
+    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={label} className="f-none" data-ch="radar">
       {[25, 50, 75, 100].map((r) => <polygon key={r} points={poly(r)} fill="none" stroke="var(--ln2)" strokeWidth="1" />)}
       {warn > 0 && <polygon points={poly(warn)} fill="none" stroke="var(--crim)" strokeWidth="1" strokeDasharray="3 3" opacity=".7" />}
       {items.map((x, i) => {

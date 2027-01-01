@@ -19,10 +19,11 @@ export default function TeamLoad() {
   return (
     <section className="pnl mt14" aria-label="团队负载">
       <div className="row">
-        <b>团队负载（本周）</b><span className="xs t3">本周会议场次 + 待处理卡</span><span className="sp" />
+        <h3 className="h2 fs3">团队负载（本周）</h3><span className="xs t3">本周会议场次 + 待处理卡</span><span className="sp" />
         <span className="xs t3">按平台内记录估算，以本人确认数为准</span>
       </div>
       {rows.length === 0 && <div className="sub mt6">暂无进行中的项目或本周审阅记录。</div>}
+      <div data-ch="hbar">{/* v10.2 版面对比：图表类型同演示 hbar */}
       {rows.map((r) => (
         <div key={r.name} className="row xs tl-row">
           <span className="mw0 tl-name">{r.name}</span>
@@ -32,6 +33,7 @@ export default function TeamLoad() {
           <span className="t2 num">{detail(r)}{r.over && "（超常值）"}</span>
         </div>
       ))}
+      </div>
       <div className="xs t3 mt4">
         {over.length
           ? `${over.map((r) => r.name).join("、")}超过常值（${normal.projects} 个项目或每周审阅 ${normal.reviews} 份），建议把新项目或审阅分给负载低的同事`

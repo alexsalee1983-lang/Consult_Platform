@@ -49,6 +49,8 @@ test("负责人在项目总览页签看到团队负载：估算口径、超常�
   const bars = [...panel.querySelectorAll('[role="meter"] > i')];
   expect(bars.map((b) => b.style.getPropertyValue("--w"))).toEqual(["100", "67"]);
   expect(bars[0].className).toContain("bg-r");
+  expect(panel.querySelector("h3").textContent).toBe("团队负载（本周）");   // issue 2583：v10.2 版面签名
+  expect(panel.querySelectorAll('[data-ch="hbar"] [role="meter"]')).toHaveLength(2);
 });
 
 test("顾问看不到团队负载，也不请求接口", async () => {
