@@ -20,6 +20,8 @@ export const HEALTH_TABS = [
   { id: "plan", label: "月度计划" },
 ];
 const MOVED = ["stock", "usage"];
+// #2590 AC-v102-06：切页签只改 tab，产品 × 行业 × 地域组合留在地址里
+const tabParams = (params, id) => { const n = new URLSearchParams(params); if (id === "ready") n.delete("tab"); else n.set("tab", id); return n; };
 
 export default function KbHealth() {
   const { user } = useAuth();
@@ -38,7 +40,7 @@ export default function KbHealth() {
       {tabs.length > 1 && <div className="u-tabs" role="tablist" aria-label="健康总览分页">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined}
-            onClick={() => setParams(t.id === "ready" ? {} : { tab: t.id })}>{t.label}</button>
+            onClick={() => setParams(tabParams(params, t.id))}>{t.label}</button>
         ))}
       </div>}
       {tab === "ready" && <KbHealthOverview fill={fill} />}
