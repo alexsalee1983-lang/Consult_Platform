@@ -314,3 +314,11 @@ def _official_sources(monkeypatch):
     real = sources._registry_whitelist
     monkeypatch.setattr(sources, "_registry_whitelist", lambda: TEST_OFFICIAL_SOURCES + real())
     yield
+
+
+@pytest.fixture(autouse=True)
+def _gateway_rate_cool(monkeypatch):
+    """#2517：429 冷却截止是进程级全局量，每个测试从“未冷却”开始，免得前一个测试的 429 让后面知识侧调用真等。"""
+    from app.services import gateway
+
+    monkeypatch.setattr(gateway, "_rate_until", 0.0)

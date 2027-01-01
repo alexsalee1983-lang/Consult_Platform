@@ -181,3 +181,24 @@ def test_concurrent_workers_never_claim_same_job():
     for t in threads:
         t.join()
     assert sorted(claimed) == sorted(ids)            # 每条恰好领取一次
+
+
+@jobs.handler("test.rate_limited")
+def _rate_limited(payload, ctx):
+    from app.services import gateway
+
+    raise gateway.RateLimited("模型服务限流冷却中，本次不发送", 0)
+
+
+def test_rate_limited_requeues_without_spending_attempts(monkeypatch):
+    """#2517：撞模型限流的任务不消耗重试次数、不转失败，等冷却期过后再领（日常道不睡在冷却上）。"""
+    from app.services import gateway
+
+    monkeypatch.setattr(gateway, "_rate_until", gateway.time.monotonic() + 60)
+    jid = _enqueue("test.rate_limited", max_attempts=1)
+    for _ in range(3):
+        assert _run(["test.rate_limited"]) == jobs.QUEUED
+        j = _job(jid)
+        assert j.attempts == 0 and j.status == "queued" and j.last_error.startswith("RateLimited")
+        assert jobs.aware(j.run_after) > utcnow() + timedelta(seconds=30)    # 按冷却截止再排
+        _make_due(jid)

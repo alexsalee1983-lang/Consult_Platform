@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     llm_total_deadline_seconds: float = 600       # #2343 一次 complete()/stream() 的整体截止（含重试、备选、续写、流式输出；0 = 关），短于任务限时 900
     llm_max_retries: int = 2                      # 连接失败、超时、429、5xx 时重试次数（流式只在开始输出前重试）
     llm_retry_backoff_seconds: float = 1.0        # 指数退避基数：1s、2s、4s……
+    llm_rate_limit_cooldown_seconds: float = 30   # #2517 429 后知识后台调用的共享冷却秒数（取它与 Retry-After 的较大值，最多 300；0 = 关）
     llm_max_concurrency: int = 0                  # 四期 A31⑪：同时在途的模型调用上限（0 = 不限），满了按 对话>交付链>知识后台 排队
     llm_queue_alert: int = 20                     # 六期 #922：网关排队数达到这个数，给系统管理员出“网关排队超过阈值”卡
     llm_queue_alert_seconds: int = 120            # 六期 #922：最久的排队调用等了这么多秒，也出卡

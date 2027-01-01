@@ -73,6 +73,11 @@ class GatewayError(Exception):
         self.timeout = timeout          # 总成附录 F.3：连接或等待回复超时（计入“连续超时”判定）
 
 
+class RateLimited(GatewayError):
+    """#2517：模型服务限流（429 重试后仍是 429，或知识后台的冷却期长过本次调用剩余的整体截止）。
+    调用方不当作“模型调用失败”记重判次数，停下本批、下轮再排。"""
+
+
 class ModelUnavailable(GatewayError):
     """总成附录 F.3：网关已判“模型不可用”（健康检查失败或同类调用连续超时），本次调用不发出；调用方排队等恢复。"""
 
@@ -248,13 +253,63 @@ def _prepare(message: str, tier: str, project_code: str, level: str, terms: dict
     return _Prepared(model=model, payload=payload, pseudo=pseudo, call_id=call_id)
 
 
+# #2517：429 后全进程共享的冷却截止时刻（monotonic）。知识后台（lane=kb）的调用先等到冷却期过去再发，
+# 不让十几个补全 / 抽检线程同时撞限流；对话、交付链不等（只按自己的重试退避）。
+_rate_until = 0.0
+RATE_COOL_MAX = 300.0      # Retry-After 再长，冷却也不超过 5 分钟
+
+
+def _retry_after(resp: httpx.Response) -> float:
+    try:
+        return float(resp.headers.get("retry-after", 0))
+    except ValueError:
+        return 0.0
+
+
+def _note_rate_limited(resp: httpx.Response) -> None:
+    global _rate_until
+    cool = get_settings().llm_rate_limit_cooldown_seconds
+    if cool <= 0:
+        return
+    _rate_until = max(_rate_until, time.monotonic() + min(max(cool, _retry_after(resp)), RATE_COOL_MAX))
+
+
+def rate_cool_left() -> float:
+    """#2517：共享冷却还剩多少秒（0 = 不在冷却期），jobs 据此给撞限流的任务排下次领取时间。"""
+    return max(_rate_until - time.monotonic(), 0.0)
+
+
+_cool_wait: ContextVar[bool] = ContextVar("gateway_cool_wait", default=False)
+
+
+@contextmanager
+def cool_wait(on: bool = True) -> Iterator[None]:
+    """#2517 复核：只有 worker 的批量道 / 长任务道 / 补全道允许睡在冷却期上（jobs.run_once 设）；
+    日常道和 API 请求遇冷却期直接抛 RateLimited，不占住 worker 主循环、下轮再做。"""
+    token = _cool_wait.set(on)
+    try:
+        yield
+    finally:
+        _cool_wait.reset(token)
+
+
+def _wait_rate_cool(attempt: int) -> None:
+    """知识后台：冷却期内先等（仅允许等待的道）；日常道或剩余整体截止等不到冷却结束就不发请求，抛 RateLimited。"""
+    if _lane.get() != "kb" or get_settings().llm_rate_limit_cooldown_seconds <= 0:
+        return
+    wait = _rate_until - time.monotonic()
+    if wait <= 0:
+        return
+    left = _remaining()
+    if not _cool_wait.get() or (left is not None and wait > left):
+        raise RateLimited("模型服务限流冷却中，本次不发送", max(attempt - 1, 0))
+    _sleep(wait)
+
+
 def _backoff(attempt: int, resp: httpx.Response | None = None) -> None:
     delay = get_settings().llm_retry_backoff_seconds * (2 ** (attempt - 1))
     if resp is not None:  # 服务端给了 Retry-After 时照办，但不超过 30 秒
-        try:
-            delay = min(max(delay, float(resp.headers.get("retry-after", 0))), 30.0)
-        except ValueError:
-            pass
+        delay = min(max(delay, _retry_after(resp)), 30.0)
     _sleep(delay)
 
 
@@ -319,6 +374,7 @@ def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: 
     max_attempts = get_settings().llm_max_retries + 1
     last_error = "unknown"
     for attempt in range(1, max_attempts + 1):
+        _wait_rate_cool(attempt)
         try:
             req = client.build_request("POST", target, json=payload, headers=_headers() if headers is None else headers)
             resp = _send_within_deadline(client, req, stream)
@@ -333,9 +389,13 @@ def _send_with_retry(client: httpx.Client, payload: dict, stream: bool, target: 
         if resp.status_code in RETRY_STATUS:
             last_error = f"HTTP {resp.status_code}"
             resp.close()
+            if resp.status_code == 429:
+                _note_rate_limited(resp)
             if attempt < max_attempts:
                 _backoff(attempt, resp)
                 continue
+            if resp.status_code == 429:
+                raise RateLimited(f"模型服务限流：{last_error}", attempt)
             raise GatewayError(f"模型服务暂时不可用：{last_error}", attempt)
         if resp.status_code >= 400:
             resp.close()
