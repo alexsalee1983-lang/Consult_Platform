@@ -72,7 +72,7 @@ function Gates({ rows }) {
   const late = rows.map((r) => [r, delayedGate(r)]).filter(([, g]) => g);
   return (
     <section className="pnl pad" aria-label="项目与关口">
-      <div className="row wrap"><b>项目与关口</b><span className="f1" /><span className="sub">菱形 = 关口；虚线 = 预测</span></div>
+      <div className="row wrap"><h3 className="h2 fs3">项目与关口</h3><span className="f1" /><span className="sub">菱形 = 关口；虚线 = 预测</span></div>
       <PortfolioGantt rows={rows} />
       <div className="sub"><b>结论：</b>{rows.length} 个项目中
         {late.length
@@ -87,7 +87,7 @@ const LAMP = { ok: "l-ok", y: "l-y", r: "l-r", g: "l-g" };
 function ProjectTable({ rows }) {
   return (
     <section className="pnl pad" aria-label="项目明细">
-      <b>项目</b>
+      <h3 className="h2 fs3">项目</h3>
       <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>代号</th><th>产品</th><th>交付深度</th><th>数据保护</th><th>五灯</th><th>下一关口</th></tr></thead>

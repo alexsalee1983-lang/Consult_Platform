@@ -224,7 +224,7 @@ export default function Deletions({ embedded = false, readOnly = false }) {
       {!rows && !error && <Loading inline />}
       {want && rows && filter === "open" && !rows.some((d) => d.id === want) && (
         <section className="pnl pad sub" role="status">删除申请 #{want} 已处理，不在待处理里。</section>)}
-      {rows?.length > 0 && <DeletionHero rows={rows} readOnly={readOnly} onOpen={openFrom} />}
+      {rows && <DeletionHero rows={rows} readOnly={readOnly} onOpen={openFrom} />}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}
       {rows?.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;

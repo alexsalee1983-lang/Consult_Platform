@@ -48,7 +48,7 @@ test("A-13-1～3 启动材料：表头 类 / 建议答案 / 定于 / 会上结�
   const c = await render(<KickoffPack code="BANK-A" />);
   await act(async () => btn(c, "显示全部 14 项").click());
   const sec = c.querySelector("[aria-label='请您确认清单']");
-  expect(ths(sec)).toEqual(expect.arrayContaining(["类", "确认事项", "建议答案", "定于", "会上结果", "来源"]));
+  expect(ths(sec)).toEqual(["类", "事项", "建议答案", "定于", "会上结果"]);
   expect(sec.textContent).toContain("改为：分两批");
   expect(sec.querySelectorAll("tbody tr").length).toBe(12);
   expect(btn(sec, "上一页").disabled).toBe(true);

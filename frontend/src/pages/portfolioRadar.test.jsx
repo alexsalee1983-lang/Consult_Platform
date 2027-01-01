@@ -100,3 +100,10 @@ test("纯函数：本周范围、本周会、延后判定、横轴", () => {
     .toEqual(["2026-11-16", "2027-03-20"]);
   expect(monthTicks(["2026-11-16", "2027-02-01"])).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
 });
+
+test("issue 2583（v10.2 版面门禁）：面板标题用 h3（项目与关口、项目），甘特标 data-ch=gantt，同演示签名", async () => {
+  await render();
+  expect(el.querySelector('[aria-label="项目与关口"] h3').textContent).toBe("项目与关口");
+  expect(el.querySelector('[aria-label="项目明细"] h3').textContent).toBe("项目");
+  expect(el.querySelector('[aria-label="项目与关口"] [data-ch="gantt"]')).not.toBeNull();
+});

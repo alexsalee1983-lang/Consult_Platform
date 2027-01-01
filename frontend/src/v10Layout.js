@@ -117,10 +117,10 @@ export const PAGES = [
   // health keep：能力视角热力图（六期 O8，总成 v3.5 6.9 第 3 条：产品选能力视角时同一份槽位按能力项展开），演示无此块，保留平台
   { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: true, keep: ["图表多出「heat」"] },
   { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: true, keep: [] },
-  { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: false, keep: [] },
-  { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "p59-kickoff-pack", route: "/project/BANK-A/n1-mat", role: "gw", acct: "CONSULTANT", rail: true, enforce: false, keep: [] },
+  { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
+  { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  { id: "p59-kickoff-pack", route: "/project/BANK-A/n1-mat", role: "gw", acct: "CONSULTANT", rail: true, enforce: true, keep: [] },
 ];
 
 // 演示里不属于页面本身的说明块：本页改动（v10.2）、平台保留项（v10.1）、演示说明、来源回链

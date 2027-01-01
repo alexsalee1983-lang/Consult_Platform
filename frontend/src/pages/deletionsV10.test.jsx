@@ -69,7 +69,7 @@ test("删除范围条形图按待删计数画（只画有数的类），删除�
   expect(rec.textContent).toContain("审计只记确认书编号、计数与哈希，不记客户原文");
 });
 
-test("审计员只读：有步骤图与记录表，没有终确认 / 退回按钮；没有申请时不出英雄区", async () => {
+test("审计员只读：有步骤图与记录表，没有终确认 / 退回按钮；没有申请时版面不变（issue 2583：步骤全待、范围 0 条、记录表空行）", async () => {
   stub.deletions = vi.fn(async () => [PEND]);
   stub.deletion = vi.fn(async () => ({ ...PEND, pending_counts: {} }));
   const c = await render(<Deletions readOnly />);
@@ -80,5 +80,11 @@ test("审计员只读：有步骤图与记录表，没有终确认 / 退回按�
   act(() => root.unmount()); el.remove();
   stub.deletions = vi.fn(async () => []);
   const c2 = await render(<Deletions />);
-  expect(c2.querySelector('[aria-label="删除进度"]')).toBeNull();
+  const hero2 = c2.querySelector('[aria-label="删除进度"]');
+  expect([...hero2.querySelectorAll("[data-st]")].map((g) => g.getAttribute("data-st"))).toEqual(["wait", "wait", "wait", "wait"]);
+  expect(hero2.querySelectorAll("button")).toHaveLength(0);
+  const scope = c2.querySelector('[aria-label="删除范围"] svg[data-ch="hbar"]');
+  expect(scope.querySelectorAll("[data-k]").length).toBeGreaterThan(0);
+  expect(c2.querySelector('[aria-label="删除范围"] .chartnote').textContent).toContain("没有要删除的内容");
+  expect(c2.querySelector('[aria-label="删除记录"] tbody').textContent).toBe("没有删除记录");
 });

@@ -17,7 +17,7 @@ export default function PortfolioGantt({ rows, today = bjToday() }) {
   const ticks = monthTicks(span);
   const go = (r) => r.is_member && nav(`/project/${encodeURIComponent(r.code)}`);
   return (
-    <svg className="ch" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="项目与关口甘特">
+    <svg className="ch" data-ch="gantt" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="项目与关口甘特">
       {ticks.map((t) => (
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={TOP - 6} y2={H} stroke="var(--ln)" strokeWidth="1" />

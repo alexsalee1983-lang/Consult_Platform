@@ -321,8 +321,9 @@ jobs:
           echo "::add-mask::$TEST_ACCOUNT_CONSULTANT_PASSWORD"; echo "::add-mask::$TEST_ACCOUNT_LEAD_PASSWORD"
           rc=0; V10_LAYOUT=1 npx playwright test v10-diff -g "v10.2 版面" || rc=$?
           cat e2e/out/v10-layout.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "v10.2 版面对比没有产出报告" >> "$GITHUB_STEP_SUMMARY"
+          cat e2e/out/v10-layout.md 2>/dev/null || true   # issue 2583：报告也进日志，各线不开网页也能看
           exit $rc
-      - name: 上传 v10.2 版面对比差异清单
+      - name: 上传 v10.2 版面差异清单（含两边签名，供各线逐条对齐）
         if: always()
         uses: actions/upload-artifact@v4
         with:
