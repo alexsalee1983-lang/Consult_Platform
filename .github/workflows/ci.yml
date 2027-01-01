@@ -322,6 +322,13 @@ jobs:
           rc=0; V10_LAYOUT=1 npx playwright test v10-diff -g "v10.2 版面" || rc=$?
           cat e2e/out/v10-layout.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "v10.2 版面对比没有产出报告" >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      - name: 上传 v10.2 版面对比差异清单
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v102-layout-diff
+          path: frontend/e2e/out/v10-layout.*
+          if-no-files-found: ignore
       - name: 上传端到端失败截图与 trace
         if: failure()
         uses: actions/upload-artifact@v4
