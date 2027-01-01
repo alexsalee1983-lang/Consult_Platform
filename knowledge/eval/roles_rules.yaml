@@ -1,0 +1,13 @@
+# 六期 #2569：产品页“分工”页签回归评测题（#2445 方案 A）。挂 knowledge/controls/v0.yaml 的控制项，
+# 断言默认主责 lead、默认印证 witness 与来源 source=本体（不是按访谈角色推算）。仅评估维度，无测评/认证结论。
+# 校验见 backend/tests/test_kprod_roles_eval_2569.py；控制项的 attrs 改动须同步改这里（待产品专家复核后以复核结果为准）。
+- {id: RL-01, product: SOC, control: SOC.ORG.01, lead: 安全负责人, witness: [管理层, 运营值班]}
+- {id: RL-02, product: SOC, control: SOC.ORG.03, lead: 运营值班, witness: [安全负责人]}
+- {id: RL-03, product: SOC, control: SOC.PWR.05, lead: 运营值班, witness: [IT运维, 安全负责人]}
+- {id: RL-04, product: IRE, control: IRE.INC.01, lead: 安全分析, witness: [安全负责人, IT运维]}
+- {id: RL-05, product: IRE, control: IRE.REC.01, lead: IT运维, witness: [业务负责人]}
+- {id: RL-06, product: DSM, control: DSM.XFR.01, lead: 法务, witness: [合规风控, 业务负责人]}
+- {id: RL-07, product: ISO, control: ISO.PPL.01, lead: 人力行政, witness: [安全负责人]}
+- {id: RL-08, product: ISO, control: ISO.TEC.01, lead: IT运维, witness: [安全负责人]}
+- {id: RL-09, product: NSG, control: NSG.CMP.01, lead: 合规风控, witness: [安全负责人]}
+- {id: RL-10, product: NSG, control: NSG.INV.01, lead: 管理层, witness: [安全负责人, 人力行政]}
