@@ -309,6 +309,19 @@ jobs:
           secret="$(env_val TEST_ACCOUNT_TOTP_SECRET)"
           export E2E_TOTP="$(cd .. && docker compose exec -T backend python -c 'import pyotp, sys; print(pyotp.TOTP(sys.argv[1]).now())' "$secret")"
           npx playwright test
+      # 六期 #2564：v10.2 版面自动对比门禁（总成附录 H.3 第 1 条）。演示 v10.2 与种子数据的平台逐页比版面签名，
+      # 差异清单进 job 摘要；src/v10Layout.js 的 PAGES 里 enforce: true 的页有未登记差异即不过
+      - name: v10.2 版面自动对比（面板顺序、栅格比例、图表类型、表格列、悬停、手风琴、工序栏）
+        timeout-minutes: 40
+        working-directory: frontend
+        run: |
+          env_val() { grep -E "^$1=" ../.env | tail -1 | cut -d= -f2-; }
+          export TEST_ACCOUNT_CONSULTANT_USERNAME="$(env_val TEST_ACCOUNT_USERNAME)" TEST_ACCOUNT_CONSULTANT_PASSWORD="$(env_val TEST_ACCOUNT_PASSWORD)" TEST_ACCOUNT_CONSULTANT_TOTP_SECRET="$(env_val TEST_ACCOUNT_TOTP_SECRET)"
+          export TEST_ACCOUNT_LEAD_USERNAME="$(env_val TEST_LEAD_USERNAME)" TEST_ACCOUNT_LEAD_PASSWORD="$(env_val TEST_LEAD_PASSWORD)" TEST_ACCOUNT_LEAD_TOTP_SECRET="$(env_val TEST_LEAD_TOTP_SECRET)"
+          echo "::add-mask::$TEST_ACCOUNT_CONSULTANT_PASSWORD"; echo "::add-mask::$TEST_ACCOUNT_LEAD_PASSWORD"
+          rc=0; V10_LAYOUT=1 npx playwright test v10-diff -g "v10.2 版面" || rc=$?
+          cat e2e/out/v10-layout.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "v10.2 版面对比没有产出报告" >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - name: 上传端到端失败截图与 trace
         if: failure()
         uses: actions/upload-artifact@v4

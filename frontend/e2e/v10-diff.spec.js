@@ -1,12 +1,14 @@
 // 六期 v10 对齐第 2 步（负责人 12-22 同意）：按身份登录，逐个 v10 落点抽平台实际元素，口径同 scripts/v10-inventory.cjs。
 // 账号只取环境变量（同 role-walk）；没配账号的身份 skip。项目默认 BANK-A（E2E_PROJECT）。
 // 结果：frontend/e2e/out/v10-app.json（已 gitignore），交统筹与 docs/v10元素清单.md 逐页比对出差异表。
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { account, login } from "./accounts.js";
 import { P, WALK } from "../src/v10Walk.js";
+import { DEMO_SKIP, PAGES, diffSig, judge } from "../src/v10Layout.js";
+import { railSig, sigOf } from "./layoutProbe.js";
 
 // 演示身份 → 测试账号（知识管理员暂无专用账号，用知识专家账号看；审计员优先 TEST_ACCOUNT_AUDITOR_*，没配时退回负责人账号）
 const ROLES = [["gw", "CONSULTANT"], ["pm", "PM"], ["ex", "KB_EXPERT"], ["km", "KB_EXPERT"], ["ld", "LEAD"], ["sa", "SYSADMIN"], ["au", "AUDITOR", "LEAD"]];
@@ -69,3 +71,74 @@ for (const [role, key, alt] of ROLES) {
     writeFileSync(OUT, JSON.stringify(res, null, 1));
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// 六期 #2564：v10.2 版面自动对比门禁（总成附录 H.3 第 1 条）。演示 v10.2 与种子数据的真实平台逐页抽同一份版面签名
+// （面板顺序与标题、栅格列比例、图表类型 data-ch、表格列头、可点元素悬停、同级 details 手风琴、工序栏只展开一个），
+// 差异清单写 e2e/out/v10-layout.md（CI 附进 job 摘要）；页表与“保留平台”清单在 src/v10Layout.js 的 PAGES。
+// 只在 V10_LAYOUT=1 时跑（CI compose job 单独一步，免与冒烟抢同一动态码）；V10_LAYOUT_STRICT=1 时未对齐的页也按差异拦。
+
+const DEMO = process.env.V10_DEMO || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "design", "screens", "60-全平台规划设计演示-v10.2.html");
+const LAYOUT_OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "v10-layout");
+const APP_ROOT = "main.content, main";
+const DEMO_ROOT = ".page.on";
+const STRICT = process.env.V10_LAYOUT_STRICT === "1";
+const layout = {};
+
+function report() {
+  const md = ["## v10.2 版面自动对比（issue 2564）", "", "| 页 | 强制 | 差异 | 未登记 | 过期保留 |", "|---|---|---|---|---|"];
+  for (const [id, r] of Object.entries(layout)) md.push(`| ${id} | ${r.enforce ? "是" : "否"} | ${r.diffs.length} | ${r.fresh.length} | ${r.stale.length} |`);
+  for (const [id, r] of Object.entries(layout)) {
+    if (!r.diffs.length && !r.stale.length) continue;
+    md.push("", `### ${id}（${r.route}）`, ...r.diffs.map((d) => `- ${r.fresh.includes(d) ? "" : "保留平台："}${d}`), ...r.stale.map((d) => `- 过期保留（差异已不存在，请从 keep 删掉）：${d}`));
+  }
+  mkdirSync(dirname(LAYOUT_OUT), { recursive: true });
+  writeFileSync(`${LAYOUT_OUT}.json`, JSON.stringify(layout, null, 1));
+  writeFileSync(`${LAYOUT_OUT}.md`, md.join("\n") + "\n");
+}
+
+test.describe("v10.2 版面对比", () => {
+  test.use({ viewport: { width: 1600, height: 1000 } });   // 宽于演示与平台的堆叠断点（1300 / 1440），比并排时的列比例
+  const byAcct = {};
+  for (const p of PAGES) (byAcct[p.acct] = byAcct[p.acct] || []).push(p);
+  for (const [key, pages] of Object.entries(byAcct)) {
+    test(`v10.2 版面 · ${key} · ${pages.map((p) => p.id).join("、")}`, async ({ page, browser }) => {
+      test.skip(process.env.V10_LAYOUT !== "1", "只在 V10_LAYOUT=1 时跑");
+      test.skip(!existsSync(DEMO), `没有演示文件 ${DEMO}`);
+      const acct = account(key);
+      test.skip(!acct, `未配置 TEST_ACCOUNT_${key}_*`);
+      test.setTimeout(25 * 60 * 1000);   // 演示 v10.2 单文件 670KB，每页抽签名约半分钟到一分钟
+      const demo = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: "reduce" });
+      await demo.goto(pathToFileURL(DEMO).href, { waitUntil: "domcontentloaded" });
+      await login(page, acct, expect);
+      for (const p of pages) {
+        let want, got;
+        try {
+          await demo.evaluate((r) => document.querySelector(`#v5Role button[data-role="${r}"]`)?.click(), p.role);   // 身份条可能收起，直接点 DOM
+          await demo.evaluate((id) => window.v5Go(id), p.id);
+          await demo.waitForTimeout(400);
+          want = await sigOf(demo, DEMO_ROOT, DEMO_SKIP);
+          await page.goto(p.route, { waitUntil: "load" });
+          await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+          got = await sigOf(page, APP_ROOT, "");
+          if (p.rail) got.rail = await railSig(page);
+        } catch (e) {
+          // 抽取本身出错：记进差异清单（强制页照样拦），不让一页出错把其余页的对比带掉
+          const diffs = [`抽取失败：${String(e).split(String.fromCharCode(10))[0].slice(0, 160)}`];
+          const enforce = p.enforce || STRICT;
+          layout[p.id] = { route: p.route, enforce, diffs, fresh: diffs, stale: [], pass: !enforce };
+          report();
+          expect.soft(enforce ? diffs : [], `${p.id}：抽取失败`).toEqual([]);
+          continue;
+        }
+        const diffs = diffSig(want, got);
+        const j = judge(diffs, { ...p, enforce: p.enforce || STRICT });
+        layout[p.id] = { route: p.route, enforce: p.enforce || STRICT, diffs, ...j, demo: want, app: got };
+        report();
+        expect.soft(j.fresh, `${p.id}：未登记的版面差异`).toEqual(j.pass ? j.fresh : []);
+        expect.soft(j.stale, `${p.id}：保留平台清单里已不存在的差异`).toEqual(j.pass ? j.stale : []);
+      }
+      await demo.close();
+    });
+  }
+});
