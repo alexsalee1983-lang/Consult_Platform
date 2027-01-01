@@ -91,7 +91,7 @@ test("H.1：能力矩阵只在“按产品”视角出，统一本体视角即�
   expect(el.querySelector("section[aria-label='能力视角']")).not.toBeNull();
 });
 
-test("H.1：保留反查与“统一本体 | 按产品”；选按产品出产品选择并取该产品数", async () => {
+test("AC-v102-01 AC-v102-02 H.1：保留反查与“统一本体 | 按产品”；选按产品出产品选择并取该产品数", async () => {
   await render();
   expect(el.querySelector("input[aria-label='反查']")).not.toBeNull();
   const seg = el.querySelector(".u-seg[aria-label='视图']");
@@ -104,7 +104,7 @@ test("H.1：保留反查与“统一本体 | 按产品”；选按产品出产�
   expect(sel.value).toBe("SOC");
 });
 
-test("H.1：对照某日格子显示与该日相比的 ±增减（现状 − 对照日），单色深浅按幅度", async () => {
+test("AC-v102-02 H.1：对照某日格子显示与该日相比的 ±增减（现状 − 对照日），单色深浅按幅度", async () => {
   await render("/kb/panorama?mode=asof&as_of=2026-12-01");
   expect(calls).toContain("view=ontology");   // 取现状作差（后端 delta 未上线前）
   expect(calls.at(-1)).toBe("view=ontology&as_of=2026-12-01");
@@ -121,7 +121,7 @@ test("H.2 接口位：后端给了 delta 时直接用", async () => {
   expect(cellsOf("治理与战略")[0]).toBe("+9");
 });
 
-test("H.1：引用卡加被引前 3 与零引用 N → 归档候选；知识管理员可点进我的任务，顾问只读", async () => {
+test("AC-v102-04 H.1：引用卡加被引前 3 与零引用 N → 归档候选；知识管理员可点进我的任务，顾问只读", async () => {
   roles = ["knowledge_admin"];
   await render();
   let r = el.querySelector("[aria-label='引用 · 复用']");
