@@ -26,6 +26,15 @@ const ITEMS = [
   { doc_id: "KB-000003", title: "虚拟行业参考写法", layer: "行业参考", domain: "GOV", control_ids: [], current: { id: 3, version: 1 }, retired: false },
   { doc_id: "KB-000004", title: "虚拟已归档", layer: "依据", domain: "GOV", control_ids: [], current: { id: 4, version: 1 }, retired: true },
 ];
+// #2566：条目接口按附录 H.2 打桩——服务端筛选（status / layer / q），回 { items, offset, total }；不带 offset 的全量调用（域详情）回数组
+const SERVER = { active: (x) => !x.retired, pending: (x) => !x.retired && !x.current, published: (x) => !x.retired && !!x.current,
+  archive_candidate: (x) => !!x.archive_candidate, superseded: (x) => !!x.superseded };
+function serverItems(q) {
+  if (q.offset === undefined) return ITEMS;
+  const rows = ITEMS.filter((x) => (q.layer ? x.layer === q.layer : (SERVER[q.status] || SERVER.active)(x)))
+    .filter((x) => !q.q || `${x.doc_id}${x.title}`.includes(q.q));
+  return { items: rows.slice(q.offset, q.offset + q.limit), offset: q.offset, total: rows.length };
+}
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
@@ -33,7 +42,7 @@ vi.mock("../api.js", async (orig) => ({
     kbPanoramaDomain: async () => ({ key: "MON", name: "安全监测与运营", items: 25, checkpoints: 9, products: ["SOC"],
       controls: [{ id: "SOC.MET.05", name: "告警分级与研判", products: ["SOC"], checkpoints: 3, citations: 12, state: "可写",
         clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 依据: 3, 方法: 2, 实践: 1, 样例: 0, 行业参考: 0 } }] }),
-    kbItemList: async () => ITEMS,
+    kbItemList: async (q = {}) => serverItems(q),
     kbHealthOverview: async () => ({ cells: [{ product: "SOC", domains: { MON: { writable: 4, weak: 2, blocked: 1, undefined: 0 } } }] }),
     kbItemsBatch: async (ids) => ({ done: ids, skipped: [] }),
     kbGapAssignees: async () => ({ people: [] }),
@@ -70,9 +79,10 @@ test("A-29 kpano：h3 区块、切换项、条目表头、按钮与筛选芯片�
   expect(segs()).toContain("现状|对照某日");
   expect(ths().some((t) => t.endsWith("条目|标题|域|层|来源|被引用|状态"))).toBe(true);
   const b = btns();
-  for (const x of ["→ 产品", "只看行业参考", "上一页", "下一页", "认可", "抽检", "裁决", "补这个", "确认", "退回", "归档", "转派"]) expect(b).toContain(x);
-  // 芯片：全部 = 未归档 3；待认可 1；已发布 2（含行业参考一条）；行业参考 1；归档候选 0；已换版 0
-  for (const x of ["全部 3", "待认可 1", "已发布 2", "行业参考 1", "归档候选 0", "已换版 0"]) expect(b).toContain(x);
+  for (const x of ["→ 产品", "只看行业参考", "上一页", "下一页", "确认", "退回", "归档", "转派"]) expect(b).toContain(x);
+  // #2566（v10.2）：条目表上方四个通用按钮删去；服务端分页后芯片只给当前筛选的条数（全部 = 未归档 3）
+  for (const x of ["认可", "抽检", "裁决", "补这个"]) expect(b).not.toContain(x);
+  for (const x of ["全部 3", "待认可", "已发布", "行业参考", "归档候选", "已换版"]) expect(b).toContain(x);
   expect(el.querySelector("a[href*='page=product']").getAttribute("href")).toContain("product=SOC");
   for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
 });

@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { buildIndex, pageOf, readList, searchIndex, writeList } from "../kbList.js";
+import { buildIndex, KB_PAGE, pageOf, readList, searchIndex, writeList } from "../kbList.js";
 import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "./ListTools.jsx";
 
 // rows：已取到的全部行；text：可搜文本；filters：[[编号, 名称, 判定]]（可无）；prefix：同页多表时区分地址参数
@@ -28,6 +28,47 @@ export function useKbList({ rows, text, filters = null, defaultFilter = "", pref
     setQ: (v) => set({ q: v }, true),          // 敲字 replace，不堆历史
     setF: (v) => set({ f: v }, false),         // 切筛选、翻页 push（A187）
     setPage: (n) => set({ p: n }, false),
+  };
+}
+
+// #2566（总成 v3.7 6.1、附录 H.2）：服务端分页版——筛选、搜索、页码仍写进地址，取数交给 load({ f, q, offset, limit })，
+// 接口回 { items, offset, total }；旧接口回数组时按“本页满 50 条就还有下一页”降级。筛选芯片只给当前筛选的条数（总数来自服务端）
+export function useKbServerList({ load, filters = null, defaultFilter = "", prefix = "", off = false }) {
+  const [params, setParams] = useSearchParams();
+  const dflt = defaultFilter || filters?.[0]?.[0] || "";
+  const st = readList(params, prefix, dflt);
+  const f = filters ? (filters.find((x) => x[0] === st.f) || filters[0])[0] : "";
+  const want = Math.max(1, Math.floor(Number(st.p)) || 1);
+  const [res, setRes] = useState(undefined);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (off) return undefined;
+    let live = true;
+    setRes(undefined);
+    const offset = (want - 1) * KB_PAGE;
+    const t = setTimeout(() => {
+      Promise.resolve().then(() => load({ f, q: st.q, offset, limit: KB_PAGE })).then((r) => {
+        if (!live) return;
+        const rows = Array.isArray(r) ? r : r?.items || [];
+        const total = Array.isArray(r) ? offset + rows.length + (rows.length === KB_PAGE ? 1 : 0) : Number(r?.total) || 0;
+        setRes({ rows, total, offset });
+      }).catch(() => live && setRes(null));
+    }, st.q ? 250 : 0);   // 敲字停 250ms 再取，不逐字请求
+    return () => { live = false; clearTimeout(t); };
+  }, [f, st.q, want, off, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = res?.rows || [];
+  const total = res ? res.total : 0;
+  const pages = Math.max(1, Math.ceil(total / KB_PAGE));
+  const from = rows.length ? (res.offset || 0) + 1 : 0;
+  const set = (next, replace) => setParams((cur) => writeList(cur, prefix, next, dflt), { replace });
+  return {
+    rows, matched: rows, total, pages, page: want, from, to: from ? from + rows.length - 1 : 0, state: res,
+    q: st.q, f,
+    filters: filters ? filters.map(([id, label]) => ({ id, label, n: id === f && res ? total : null })) : null,
+    setQ: (v) => set({ q: v }, true),
+    setF: (v) => set({ f: v }, false),
+    setPage: (n) => set({ p: n }, false),
+    reload: () => setTick((n) => n + 1),
   };
 }
 
@@ -103,7 +144,7 @@ export default function KbTable({
         <div className="row g6 wrap mb8" aria-label="列表筛选">
           {list.filters?.map((x) => (
             <button key={x.id} type="button" className={`u-btn sm${list.f === x.id ? " on" : ""}`} aria-pressed={list.f === x.id}
-              onClick={() => list.setF(x.id)}>{x.label} {x.n}</button>
+              onClick={() => list.setF(x.id)}>{x.n == null ? x.label : `${x.label} ${x.n}`}</button>
           ))}
           {search && <input className="inp sm" type="search" aria-label={search.label} placeholder={search.placeholder}
             value={list.q} onChange={(e) => list.setQ(e.target.value)} />}

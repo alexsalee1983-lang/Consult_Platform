@@ -987,7 +987,8 @@ export const api = {
   kbItemRelations: (docId) => request(`/api/kb/panorama/items/${encodeURIComponent(docId)}/relations`),   // 六期 O9 条目关系
   globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
-  kbItemList: (q = {}) => request(`/api/kb/items?${new URLSearchParams(q)}`),   // 2036 知识全景条目列表（只读，后端最多 500 条）
+  // 2036 知识全景条目列表（只读）；#2566 附录 H.2：带 offset/limit 时回 { items, offset, total }，status=active/pending/published/archive_candidate/superseded、layer、q 交服务端
+  kbItemList: (q = {}) => request(`/api/kb/items?${new URLSearchParams(q)}`),
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchScreen: () => request("/api/kb/batches/screen"),            // #2176：初筛例外小表（总成 6.5）
