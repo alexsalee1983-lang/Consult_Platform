@@ -215,7 +215,7 @@ def test_api_item_by_alias_and_search():
         r = c.get(f"/api/kb/items/{old}")
         assert r.status_code == 200 and r.json()["doc_id"] == live and r.json()["aliases"] == [old]
         assert c.get(f"/api/kb/items/{old}/usage").status_code == 200
-        hits = [x["doc_id"] for x in c.get("/api/kb/items", params={"q": old}).json()]
+        hits = [x["doc_id"] for x in c.get("/api/kb/items", params={"q": old}).json()["items"]]
         assert hits == [live]
     finally:
         c.__exit__(None, None, None)

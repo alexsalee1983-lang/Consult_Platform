@@ -1169,6 +1169,7 @@ def rerank(query: str, documents: list[str]) -> Rerank:
             raise GatewayError("重排服务返回的条数不对", attempts)
     except GatewayError as e:
         _rerank_last[s.rerank_base_url] = str(e)
+        _health_cache.pop("rerank-recheck:" + s.rerank_base_url, None)   # 新的失败：下一次健康检查重新复查
         raise
     _rerank_last[s.rerank_base_url] = None
     for j, i in enumerate(send):
@@ -1177,7 +1178,8 @@ def rerank(query: str, documents: list[str]) -> Rerank:
 
 
 def rerank_availability() -> str:
-    """ok / not enabled / down: 原因。最近一次真实重排调用失败（如欠费 HTTP 402）直接报 down，下一次调用成功后恢复。
+    """ok / not enabled / down: 原因。最近一次真实重排调用失败（如欠费 HTTP 402）直接报 down；之后健康检查（看门狗、
+    侧栏定时拉取）发一次最小重排请求复查，通过即清掉粘滞状态（#2565），下一次真实调用成功也清。复查结果同样缓存。
     外部平台的模型列表可能不列重排模型、欠费时也照样返回，所以外部模式再发一次最小的重排请求探测，
     结果缓存 LLM_HEALTH_TTL_SECONDS 秒，避免健康检查频繁打到收费接口。"""
     s = get_settings()
@@ -1186,7 +1188,23 @@ def rerank_availability() -> str:
     base = s.rerank_base_url.rstrip("/")
     failed = _rerank_last.get(s.rerank_base_url)
     if failed:
-        return f"down: 最近一次重排失败（{failed}）"
+        rk = "rerank-recheck:" + s.rerank_base_url
+        hit = _health_cache.get(rk)
+        if hit and time.monotonic() - hit[0] < s.llm_health_ttl_seconds:
+            return hit[1]
+        try:
+            with httpx.Client(timeout=httpx.Timeout(3.0, connect=2.0), transport=_transport) as client:
+                probe = client.post(base + "/rerank", headers=_rerank_headers(),
+                                    json={"model": s.rerank_model, "query": "健康检查", "documents": ["健康检查"]})
+            passed = probe.status_code == 200
+        except httpx.HTTPError:
+            passed = False
+        if not passed:
+            status = f"down: 最近一次重排失败（{failed}）"
+            _health_cache[rk] = (time.monotonic(), status)
+            return status
+        _rerank_last[s.rerank_base_url] = None
+        _health_cache.pop(rk, None)
     key = "rerank:" + s.rerank_base_url
     cached = _health_cache.get(key)
     if cached and time.monotonic() - cached[0] < s.llm_health_ttl_seconds:

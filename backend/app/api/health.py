@@ -81,12 +81,36 @@ def _checks() -> dict[str, str]:
     return dict(checks)
 
 
+# #2565（总成 v3.7 附录 H.2）：异常原因类别，界面据此写“密钥被拒 / 欠费 / 超时 / 连不上 / 未启用”，不带地址与密钥
+REASON_LABELS = {"auth_rejected": "密钥被拒", "billing": "欠费", "timeout": "超时", "unreachable": "连不上",
+                 "not_enabled": "未启用", "other": "其他"}
+_REASON_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("not_enabled", ("not enabled", "demo")),
+    ("auth_rejected", ("HTTP 401", "HTTP 403", "密钥")),
+    ("billing", ("HTTP 402", "欠费", "余额")),
+    ("timeout", ("Timeout", "超时", "截止时间", "时限")),
+    ("unreachable", ("ConnectError", "连接失败", "RemoteProtocolError", "OperationalError", "ConnectionError",
+                     "没有在线", "HTTP 502", "HTTP 503", "HTTP 504")),
+)
+
+
+def reason_of(status: str) -> str | None:
+    """探测结果 → 原因类别；ok 返回 None。按字符串里的 HTTP 码、异常类名判断，原文不外露到类别里。"""
+    if status == "ok":
+        return None
+    for code, marks in _REASON_RULES:
+        if any(m in status for m in marks):
+            return code
+    return "other"
+
+
 @router.get("/api/health")
 def health() -> dict:
     checks = _checks()
+    reasons = {k: r for k, v in checks.items() if (r := reason_of(v))}
     db_ok = checks["database"] == "ok" and checks.get("kb_database", "ok") == "ok"
     # llm_external：界面据此提示“当前为外部测试模型，勿输入真实客户信息”
-    return {"status": "ok" if db_ok else "degraded", "checks": checks,
+    return {"status": "ok" if db_ok else "degraded", "checks": checks, "reasons": reasons, "reason_labels": REASON_LABELS,
             "llm_external": uses_external_model(),
             # 试用机免动态码（决策记录 2026-12-03）：登录页据此隐藏动态码输入框
             "login_totp_disabled": get_settings().login_totp_disabled and not get_settings().is_prod}
