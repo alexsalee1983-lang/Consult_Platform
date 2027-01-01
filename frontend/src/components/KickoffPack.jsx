@@ -134,7 +134,7 @@ export default function KickoffPack({ code }) {
   const render = (k) => {
     if (k === "confirm") return (
       <>{/* issue 2583：同演示 v10.2，待你处理排在清单下方，不另起并排栅格 */}
-          <section className="pnl pad" aria-label="请您确认清单">
+          <section className="pad" aria-label="请您确认清单">{/* issue 2583：演示 v10.2 清单表直接在工作台里，不套面板卡片 */}
             <div className="sb">
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
               <button type="button" className="u-btn sm" onClick={() => { setAll(!all); setPg(0); }}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>

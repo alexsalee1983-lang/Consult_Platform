@@ -62,6 +62,7 @@ test("四件、A～G 预填与来源、右栏只放存疑与未过质量门；�
   expect(rail.textContent).toContain("无机密级内容");
   expect(rail.textContent).not.toContain("黄金样例");           // 没有差异就不放
   expect(c.querySelector(".grid-main")).toBeNull();            // issue 2583：同演示 v10.2，待你处理排在清单下方，不另起并排栅格
+  expect(c.querySelector("[aria-label='请您确认清单']").classList.contains("pnl")).toBe(false); // issue 2583：演示清单表直接在工作台里，不是面板卡片
   expect(btn(c, "导出编辑").disabled).toBe(true);
   expect(c.textContent).toContain("内部评审签字（D1 已签署）后可一键导出全部");
 });
