@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
+import { canSee } from "../visibility.js";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
@@ -474,9 +475,10 @@ export default function KbHealthOverview({ fill = false }) {
 
   return (
     <>
+      {/* #2590 AC-v102-12：依据层横幅的“去处理”去知识运营（来源与采集），只给能进知识运营的知识管理员，知识专家只看横幅 */}
       {(d.banners || []).map((b) => (
         <div key={b.kind} role="alert" className="pnl pad row alert-r">
-          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
+          <span>⚠ {b.text}</span>{fill && (b.kind !== "basis_rate" || canSee(user, "kbOps")) && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">

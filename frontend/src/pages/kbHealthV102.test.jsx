@@ -2,7 +2,7 @@
 // 接口字段按 H.2 与 PR #2572：overview.grid_layers / grid（12 域 × 4 层）/ focus {rows, counts}；接口打桩，只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
@@ -20,10 +20,11 @@ const { default: KbHealth } = await import("./KbHealth.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
-let root, el;
+let root, el, loc;
+function Loc() { loc = useLocation(); return null; }
 async function render(path = "/kb/health") {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}><KbHealth /></MemoryRouter>); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}><KbHealth /><Loc /></MemoryRouter>); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return el;
 }
@@ -146,4 +147,80 @@ test("先补这几格没有行时照样留表头，空态在表里", async () =>
   const heads = [...c.querySelectorAll("[aria-label='先补这几格'] th")].map((x) => x.textContent.trim());
   expect(heads).toEqual(["格", "状态", "影响", "卡在", ""]);
   expect(c.querySelector("[aria-label='先补这几格'] tbody").textContent).toContain("没有要人做或等投料的格");
+});
+
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const pick = async (c, label, v) => {
+  const s = c.querySelector(`select[aria-label='${label}']`);
+  await act(async () => { s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await flush();
+};
+
+// #2590：AC-v102-06 健康总览组合与页签写进地址并重取，热图 12 域 × 4 层随组合变（总成 F.10、6.10 组合与页签行）
+test("AC-v102-06 改产品 × 行业 × 地域写进地址并重取、热图随组合变；切月度计划页签写进地址且组合不丢；带地址打开可还原", async () => {
+  baseStub();
+  const qs = [];
+  stub.kbHealthOverview = (q) => { qs.push(q); const soc = q.product === "SOC";
+    return Promise.resolve({ ...OVERVIEW, filters: { ...OVERVIEW.filters, industries: ["银行", "电力"], regions: ["中国大陆", "香港"] },
+      combo: { product: q.product || "DSG", industry: q.industry || "银行", region: q.region || "中国大陆", is_default: !q.product },
+      grid: OVERVIEW.grid.map((g) => ({ ...g, layers: Object.fromEntries(LAY.map((l) => [l, { status: soc ? "blocked" : "writable", reasons: soc ? { notfound: 1 } : {} }])) })) }); };
+  const c = await render();
+  const heat = () => c.querySelector("table[aria-label='域 × 层热力图']");
+  expect(heat().querySelectorAll("tbody tr").length).toBe(12);
+  expect(heat().querySelector("[aria-label='治理与战略 · 依据 可写']")).toBeTruthy();
+  await pick(c, "产品", "SOC");
+  await pick(c, "行业", "电力");
+  await pick(c, "地域", "香港");
+  expect(qs.at(-1)).toEqual({ product: "SOC", industry: "电力", region: "香港" });
+  const p = new URLSearchParams(loc.search);
+  expect([p.get("product"), p.get("industry"), p.get("region")]).toEqual(["SOC", "电力", "香港"]);
+  expect(heat().querySelectorAll("tbody tr").length).toBe(12);
+  expect(heat().querySelector("[aria-label='治理与战略 · 依据 不能写']")).toBeTruthy();
+  expect(c.textContent).toContain("SOC × 电力 × 香港");
+  const tab = [...c.querySelectorAll("[role='tab']")].find((b) => b.textContent === "月度计划");
+  await act(async () => { tab.click(); });
+  const p2 = new URLSearchParams(loc.search);
+  expect(p2.get("tab")).toBe("plan");
+  expect([p2.get("product"), p2.get("industry"), p2.get("region")]).toEqual(["SOC", "电力", "香港"]);
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  act(() => root.unmount()); el.remove(); qs.length = 0;
+  const c2 = await render("/kb/health?product=SOC&industry=电力&region=香港");
+  expect(qs[0]).toEqual({ product: "SOC", industry: "电力", region: "香港" });
+  expect(c2.querySelector("select[aria-label='产品']").value).toBe("SOC");
+  expect(c2.querySelector("select[aria-label='行业']").value).toBe("电力");
+  act(() => root.unmount()); el.remove();
+  const c3 = await render("/kb/health?tab=plan&product=SOC");
+  expect([...c3.querySelectorAll("[role='tab']")].find((b) => b.getAttribute("aria-selected") === "true").textContent).toBe("月度计划");
+});
+
+// #2590：AC-v102-12 依据层可用率低于门槛 95% 出页顶红色横幅；知识管理员“去处理”到知识运营来源与采集，知识专家不出（总成 F.10、6.10 红色横幅行）
+const BASIS_LOW = { basis_rate: 93, banners: [{ key: "basis_rate", kind: "basis_rate", text: "依据层可用率 93% 低于 95%" }] };
+test("AC-v102-12 依据层可用率 93% 低于门槛：页顶红色横幅，知识管理员点“去处理”到知识运营来源与采集", async () => {
+  baseStub();
+  stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, ...BASIS_LOW });
+  const c = await render();
+  const b = c.querySelector("[role='alert']");
+  expect(b).toBeTruthy();
+  expect(b.classList.contains("alert-r")).toBe(true);
+  expect(b.compareDocumentPosition(c.querySelector("[aria-label='健康总览']")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(b.textContent).toContain("依据层可用率 93% 低于 95%");
+  const a = [...b.querySelectorAll("a")].find((x) => x.textContent.includes("去处理"));
+  expect(a.getAttribute("href")).toBe("/kb/sources");
+  expect(c.querySelector("[aria-label='依据层可用率'] b").classList.contains("lt-r")).toBe(true);
+});
+
+test("AC-v102-12 知识专家同看：有横幅但不出“去处理”（知识运营只给知识管理员）", async () => {
+  who.roles = ["knowledge_expert"];
+  baseStub();
+  stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, ...BASIS_LOW });
+  const c = await render();
+  const b = c.querySelector("[role='alert']");
+  expect(b.textContent).toContain("依据层可用率 93%");
+  expect(b.querySelector("a")).toBeNull();
+});
+
+test("AC-v102-12 可用率 ≥95% 且无红线异常：不出横幅", async () => {
+  baseStub();
+  const c = await render();
+  expect(c.querySelector("[role='alert']")).toBeNull();
 });

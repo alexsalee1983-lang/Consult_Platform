@@ -14,20 +14,22 @@ GLOBAL = "v102Global.test.jsx"
 
 PANO = "pages/kbPanoramaV102.test.jsx"
 PANO_OLD = "pages/KbPanorama.test.jsx"
+ENTRIES = "pages/kbPanoramaEntriesV102.test.jsx"   # #2590
+PROJ_NAV = "v102ProjectsNav.test.jsx"   # #2590
 
 REGISTRY: dict[str, str | None] = {
     "AC-v102-01": PANO,
     "AC-v102-02": PANO,
     "AC-v102-03": PANO_OLD,
     "AC-v102-04": PANO,
-    "AC-v102-05": None,  # 条目表服务端分页与地址还原：尚无专测，待补
-    "AC-v102-06": None,  # 健康总览组合与页签写地址：尚无专测，待补
+    "AC-v102-05": ENTRIES,
+    "AC-v102-06": HEALTH,
     "AC-v102-07": HEALTH,
     "AC-v102-08": HEALTH,
     "AC-v102-09": GAPS,
     "AC-v102-10": HEALTH,
     "AC-v102-11": HEALTH,
-    "AC-v102-12": None,  # 依据层红色横幅：尚无专测，待补
+    "AC-v102-12": HEALTH,
     "AC-v102-13": GAPS,
     "AC-v102-14": GAPS,
     "AC-v102-15": GAPS,
@@ -39,7 +41,7 @@ REGISTRY: dict[str, str | None] = {
     "AC-v102-21": GLOBAL,
     "AC-v102-22": GLOBAL,
     "AC-v102-23": GLOBAL,
-    "AC-v102-24": None,  # 去重复页签：尚无专测，待补
+    "AC-v102-24": PROJ_NAV,
     "AC-v102-25": GLOBAL,
     "AC-v102-26": GLOBAL,
 }
@@ -52,6 +54,11 @@ def test_v102_ac_registry_points_to_real_tests() -> None:
             f = SRC / path
             assert f.is_file(), f"{ac} 指向的测试不存在：{path}"
             assert ac in f.read_text(encoding="utf-8"), f"{ac} 未出现在 {path}"
+
+
+def test_v102_ac_all_covered() -> None:
+    """#2590：05/06/12/24 补齐专测后，26 条全部有实测，不再留 None。"""
+    assert [ac for ac, path in REGISTRY.items() if not path] == []
 
 
 def test_v102_global_old_numbers_gone() -> None:
