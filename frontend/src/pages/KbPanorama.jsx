@@ -362,7 +362,7 @@ function useItemList(off) {
   useEffect(() => {
     let live = true;
     if (off) return undefined;
-    Promise.resolve().then(() => api.kbItemList()).then((r) => live && setItems(Array.isArray(r) ? r : [])).catch(() => live && setItems(null));
+    Promise.resolve().then(() => api.kbItemList()).then((r) => live && setItems(Array.isArray(r) ? r : (r?.items || []))).catch(() => live && setItems(null));
     return () => { live = false; };
   }, [off]);
   return items;
