@@ -98,3 +98,13 @@ def test_api_archive_and_task_card() -> None:
     with SessionLocal() as db:
         assert qr.tasks(db) == [] and qr.tasks(db, FAR + timedelta(days=400))[0]["kind"] == "quarter_review"
         assert mt.ACTION["quarter_review"] == "去看"
+
+
+def test_today_follows_beijing_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#2531 CI：UTC 12-31 23:30 已是北京 01-01，评审季度与任务卡按 clock.today()（总成 2.12 ①），不用 UTC 日期。"""
+    bj = datetime(2030, 4, 1, 7, 30, tzinfo=clock.BJ)   # UTC 仍是 03-31
+    monkeypatch.setattr(clock, "now", lambda at=None: bj)
+    q = qr.reviewed(bj.date())
+    with SessionLocal() as db:
+        assert qr.summary(db)["quarter"] == str(q)
+        assert qr.tasks(db)[0]["ref_id"] == q.year * 10 + (q.month - 1) // 3 + 1
