@@ -80,6 +80,7 @@ def test_dispatch_one_dept_marks_sent_and_audits_hash(proj):
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert _status(code, s0) == "sent"
+    assert r.headers["X-Export-Version"] == "1"                     # issue 2526：给客户文件统一外发登记
     assert _survey_ring(mb, code)["total"] == 1
     [a] = _audits(code, "survey.selfeval_dispatch")
     assert a["file_hash"] == hashlib.sha256(r.content).hexdigest()

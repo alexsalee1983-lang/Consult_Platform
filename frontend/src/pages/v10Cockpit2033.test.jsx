@@ -149,3 +149,31 @@ test("A-10 严格保护：五步进度图、摘要卡审签表、占位符写稿
   expect(has(c, "上传", "/project/GRID-B/n2-prep")).toBe(true);
   expect(has(c, "导出占位符版", "/project/GRID-B/n3-report")).toBe(true);
 });
+
+test("issue 2478 页头导出总表 / 导出会议表：按钮可点，调真实导出接口并提示已登记", async () => {
+  base();
+  const calls = [];
+  stub.docsTableExport = async (code) => { calls.push(["docs", code]); return { name: "交付件总表.xlsx" }; };
+  stub.meetingsTableExport = async (code) => { calls.push(["meet", code]); return { name: "客户会议表.xlsx" }; };
+  const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent === t);
+  let c = await MANAGE("/project/BANK-A/docs");
+  expect(btn(c, "导出总表").disabled).toBe(false);
+  await act(async () => { btn(c, "导出总表").click(); });
+  expect(calls).toEqual([["docs", "BANK-A"]]);
+  expect(c.textContent).toContain("已导出 交付件总表.xlsx，已自动登记");
+  act(() => root.unmount()); el.remove();
+  c = await MANAGE("/project/BANK-A/plan");
+  await act(async () => { btn(c, "导出会议表").click(); });
+  expect(calls[1]).toEqual(["meet", "BANK-A"]);
+  expect(c.textContent).toContain("已导出 客户会议表.xlsx，已自动登记");
+});
+
+test("issue 2478 导出失败：按接口原因提示，按钮恢复可点", async () => {
+  base();
+  stub.docsTableExport = async () => { throw new Error("严格保护项目不导出"); };
+  const c = await MANAGE("/project/BANK-A/docs");
+  const b = [...c.querySelectorAll("button")].find((x) => x.textContent === "导出总表");
+  await act(async () => { b.click(); });
+  expect(c.textContent).toContain("导出失败：严格保护项目不导出");
+  expect(b.disabled).toBe(false);
+});

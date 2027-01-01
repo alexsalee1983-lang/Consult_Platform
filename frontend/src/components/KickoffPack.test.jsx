@@ -161,3 +161,14 @@ test("页头：有 level 1 标题“材料”（每页四层的页头层）", as
   const c = await render(<KickoffPack code="BANK-A-1" />);
   expect(c.querySelector("h1")?.textContent).toBe("材料");
 });
+
+test("issue 2518（总成附录 C“各工序页导出 Excel”）：资料清单页签导出 Excel，复用 A107 资料清单接口", async () => {
+  stub.kickoffPack = async () => pack();
+  stub.clientMaterialsXlsx = vi.fn(async () => ({}));
+  const c = await render(<KickoffPack code="BANK-A" />);
+  await tab(c, "资料清单");
+  const b = btn(c.querySelector("[aria-label='资料清单']"), "导出 Excel");
+  expect(b).toBeTruthy();
+  await act(async () => { b.click(); });
+  expect(stub.clientMaterialsXlsx).toHaveBeenCalledWith("BANK-A");
+});

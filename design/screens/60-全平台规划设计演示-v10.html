@@ -17,7 +17,7 @@
   v8 相对 v7：v6 之后讨论回溯（docs/v7差异核对-2026-12-15.md）——调研取证主线（总成 5.12）：调研准备首页签为信息源地图（取证方式图标、接口人列头、
         人改高亮与恢复 Agent 版本、实时检查与需更新）、取证计划五态、问卷按检查点出闭合题（题库 / 新生成、在线填写模式）、提纲四类继承、观察 A4 打印表与要点抽屉、
         按部门 Excel 发放与通知文本；现场改为作战板四件事（负责人 12-15“驻场日报下线，先不做”）；访谈会（会议页适配）+ 右侧 Agent 提示栏
-        （负责人 12-15“调研助手按照建议”）；统一导入抽屉（页头同一按钮、台账“导入这份”）；追问清单闭环与回收完成五条；会议离线两种形态；
+        （负责人 12-15“调研助手按照建议”）；统一导入抽屉（页头同一按钮、台账“导入这份”）；追问清单闭环与回收完成六条（v3.5 加取证覆盖率）；会议离线两种形态；
         原信息源地图改名数据源头表；知识中心 › 产品页（三层继承、题库覆盖率、黄金样例单列）。
   v7 相对 v6：12-15 决定——Agent 分工（只在 指标看板 › Agent 运行结果 看结果）、模板刷新（公司模板 新版候选与产品模板包 SOC / IRE、版本与审批、交付件“有新版”与按新版重套）、
         严格保护五步与不回流（GRID-B › 严格保护）、保留期结项后 6 个月、调研包由程序组装、延期两方案由程序算。
@@ -1145,7 +1145,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
       <span class="u-seg" id="p59LedG" style="margin-left:8px"><button class="on" data-g="src">按来源</button><button data-g="dept">按部门</button></span></div>
       <div class="bd"><table class="u-tbl" id="p59Ledger"></table><div class="pager" id="p59LedPager"></div></div>
     </div>
-  <div class="pnl mt"><div class="hd"><h3>调研 → 分析：回收完成（v3.3 五条）</h3><span class="more">12-28 已通过</span></div><div class="bd"><div class="gate" data-gate="gC"></div></div></div>
+  <div class="pnl mt"><div class="hd"><h3>调研 → 分析：回收完成（六条）</h3><span class="more">12-28 已通过</span></div><div class="bd"><div class="gate" data-gate="gC"></div></div></div>
   </div>
 </section>
 <template id="p59SumTpl"><div class="hd"><h3>项目级汇总</h3><span class="more">程序聚合 · 事实可追到台账与场次</span></div><div class="bd">
@@ -1289,6 +1289,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
     <tr><td class="k">第 6.2 条</td><td>提交目标方案与整改建议路线图</td><td>方案会纪要（客户版）</td><td><span class="u-chip g">满足</span></td></tr>
     <tr><td class="k">第 6.3 条</td><td>提交数据安全管理制度 4 份</td><td>制度包定稿</td><td><span class="u-chip g">满足</span></td></tr>
     <tr><td class="k">第 6.4 条</td><td>甲方签署验收单</td><td>验收单签回件</td><td><span class="u-chip">待上传</span></td></tr>
+    <tr><td class="k">收尾检查</td><td>事实清单经客户确认闭环（v3.5 从调研 → 分析关口移到收尾）</td><td>事实清单客户确认版</td><td><span class="u-chip g">满足</span></td></tr>
   </table><div style="margin-top:10px"><button class="u-btn pri" onclick="p59Toast('上传验收单签回件：先过机密级检测，按隐藏编号对位，满足第 6.4 条后解锁第 ② 步')">上传签回件</button></div></div></div></div>
   <div class="spart" data-s="2"><div class="g2">
     <div class="pnl"><div class="hd"><h3>复盘数据</h3><span class="more">自动汇总</span></div><div class="bd"><div class="kpis"><div class="u-kpi"><span class="cap">返工轮次</span><div class="n">1.4</div><div class="d">每份材料平均</div></div><div class="u-kpi"><span class="cap">回流时效</span><div class="n">0.6</div><div class="d">天 · 会后到提交</div></div><div class="u-kpi"><span class="cap">变更</span><div class="n">1</div><div class="d">工期 +0 · 交付件 +0</div></div><div class="u-kpi"><span class="cap">逾期回收</span><div class="n">2</div><div class="d">均已补齐</div></div></div></div></div>
@@ -1305,11 +1306,11 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
   </div></div>
   <div class="spart" data-s="3"><div class="pnl"><div class="hd"><h3>归档包清单</h3></div><div class="bd"><table class="u-tbl">
     <tr><th>类别</th><th>内容</th><th>份数</th></tr>
-    <tr><td class="k">交付件</td><td>定稿版本 + 签回件</td><td>9 + 4</td></tr>
-    <tr><td class="k">会议</td><td>5 场会纪要（客户版、内部版）、回流记录</td><td>10</td></tr>
-    <tr><td class="k">台账</td><td>回收台账、变更登记册、任务</td><td>3</td></tr>
-    <tr><td class="k">依据清单</td><td>每份交付件的依据与版本</td><td>9</td></tr>
-  </table><button class="u-btn sm mt" onclick="p59Toast('一键生成归档包；核对后确认，第 ④ 步解锁')">生成归档包</button></div></div></div>
+    <tr><td class="k">终版交付件</td><td>已签署交付件的终版导出</td><td>9</td></tr>
+    <tr><td class="k">签字页登记</td><td>范围确认单、验收单等签字页（日期、页数、摘要哈希）</td><td>4</td></tr>
+    <tr><td class="k">外发登记</td><td>对外导出的版本、摘要哈希、导出人</td><td>12</td></tr>
+    <tr><td class="k">验收对照表</td><td>合同验收条款逐条对照</td><td>1</td></tr>
+  </table><p class="note">不含：访谈纪要、客户原始资料、内部记录。</p><button class="u-btn sm mt" onclick="p59Toast('一键生成归档包；核对后确认，第 ④ 步解锁')">生成归档包</button></div></div></div>
   <div class="spart" data-s="4"><div class="g2">
     <div class="pnl"><div class="hd"><h3>处置规则</h3></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">四步顺序固定，处置必须最后。到期日 = 归档确认日 + 保存期限（告知书变量）。删除范围含全景、修订表、三本账、会议条目、成员事件、导入件；审计只记哈希与类别。</div></div>
     <div class="pnl"><div class="hd"><h3>数据处置</h3></div><div class="bd" style="font-size:var(--fs-5);color:var(--tx2)">
@@ -2264,7 +2265,7 @@ window.SRC.taskRows = function () {
   var GATES = {
     g0: { items: [[1, "每个缺口都有去向（5 / 5）", "p59-overview"], [1, "合同、技术应答书、售前纪要不一致已选定（3 / 3）", "p59-overview"], [1, "知识准备度没有“来不及补”的红格", "p59-overview"], [1, "签署人与项目经理已指定", "p59-team"], [1, "5 场会计划日期已定", "p59-overview"]], btn: "放行", done: "已放行 11-20 · 锁定合同要点基线 v1（现 v2）" },
     g1: { items: [[1, "范围与计划确认单 v2 已签回（12-02）", "p59-collect"], [1, "授权与告知书已签回（12-03）", "p59-collect"]], btn: "通过关口 ①", done: "12-03 已满足 · 不卡开工，卡进现场" },
-    gC: { items: [[1, "资料 58 项：已收 56，2 项标“转后补”（有理由）", "p59-collect"], [1, "问卷 7 份全部回收（含在线填写 1）", "p59-collect"], [1, "场次记录 22 场全部回录", "p59-onsite"], [1, "未闭合追问 = 0（自动闭合 29 · 转后补 2，均有理由）", "p59-collect"], [1, "无未处置的“有冲突”检查点", "p59-survey-prep"]], btn: "进入分析", done: "12-28 已通过" },
+    gC: { items: [[1, "资料 58 项：已收 56，2 项标“转后补”（有理由）", "p59-collect"], [1, "问卷 7 份全部回收（含在线填写 1）", "p59-collect"], [1, "场次记录 22 场全部回录", "p59-onsite"], [1, "未闭合追问 = 0（自动闭合 29 · 转后补 2，均有理由）", "p59-collect"], [1, "无未处置的“有冲突”检查点", "p59-survey-prep"], [1, "取证覆盖率：无“未取证”行，已证实 54 / 64（84%）≥ 80%", "p59-onsite"]], btn: "进入分析", done: "12-28 已通过" },
     g2: { items: [[0, "会上异议全部处理完（示意：还剩 2 条）", "p59-mid-mtg"], [0, "差距报告客户确认件签回", "p59-collect"], [1, "事实确认表已外发（01-07）", "p59-mid-pack"]], btn: "通过关口 ②" },
     g3: { items: [[0, "结项会意见全部处理完", "p59-close-mtg"], [0, "验收单签回", "p59-collect"]], btn: "通过关口 ③" }
   };
@@ -3369,7 +3370,8 @@ window.SRC.taskRows = function () {
       [q.got === q.n ? 1 : 0, "问卷 " + q.n + " 份全部回收（含陪填 1）", "p59-collect"],
       [1, "场次记录 22 场全部回录", "p59-assistant"],
       [fo.total - fo.closed - fo.later === 0 ? 1 : 0, "追问已全部闭合（" + fo.total + " 条：自动闭合 " + fo.closed + " · 转后补 " + fo.later + "，均有理由）", "p59-collect"],
-      [cf === 0 ? 1 : 0, "冲突已处置（" + (S.CONFL.length - cf) + " / " + S.CONFL.length + "）", "p59-collect"]
+      [cf === 0 ? 1 : 0, "冲突已处置（" + (S.CONFL.length - cf) + " / " + S.CONFL.length + "）", "p59-collect"],
+      [1, "取证覆盖率：无“未取证”行，已证实 54 / 64（84%）≥ 80%（阈值在交付设置可调）", "p59-onsite"]
     ];
     var all = GATES.gC.items.every(function (x) { return x[0]; });
     GATES.gC.done = all ? "12-28 已通过 · 条件按台账与追问实时复核，至 " + S.TODAY + " 仍满足" : null;

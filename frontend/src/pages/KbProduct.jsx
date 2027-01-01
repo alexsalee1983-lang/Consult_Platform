@@ -15,14 +15,18 @@ const COLS = {
   scope: [["域", (r) => r.domain || "—"],
     ["控制项", (r) => <>{r.control ? <><span className="mono">{r.control}</span> {r.name}</> : r.name}{r.required ? "" : <span className="sub"> · 非必选</span>}</>],
     ["检查点", (r) => r.checkpoints ?? "—"]],
-  roles: [["受访角色", (r) => r.role], ["关注", (r) => r.focus.join(" · ")], ["时长（分钟）", (r) => r.minutes ?? "—"]],
+  // #2453 v10 kprod：分工按控制项，默认主责 / 默认印证 / 适合方式（后端按访谈角色关注与题库渠道推）
+  roles: [["控制项", (r) => <><span className="mono">{r.control}</span> {r.name}</>], ["默认主责", (r) => r.lead || "—"],
+    ["默认印证", (r) => (r.witness?.length ? r.witness.join("、") : "—")], ["适合方式", (r) => (r.ways?.length ? r.ways.join(" · ") : "—")]],
   // #2430（v10 kprod）：槽位 · 检查点 · 闭合选项（题库封闭题选项，键序即级序，按 1、2、3…编号）· 状态
   questions: [["槽位", (r) => <span className="mono">{r.checkpoint}</span>], ["检查点", (r) => r.objective || "—"],
     ["闭合选项（1～5 级 · 由评分标准生成）", (r) => (r.options?.length ? r.options.map((o, i) => `${i + 1} ${o}`).join(" / ") : "—")],
     ["状态", (r) => <span className="u-chip">{SLOT[r.status]?.(r) ?? r.status}</span>]],
-  observe: [["题号", (r) => <span className="mono">{r.qid}</span>], ["控制项", (r) => <span className="mono">{r.control}</span>]],
-  docs: [["编号", (r) => <span className="mono">{r.id}</span>], ["资料", (r) => r.name], ["提供方", (r) => r.provider],
-    ["必需", (r) => (r.required ? "是" : "否")]],
+  // #2441 对齐 60-v10 kprod：观察 = 编号 / 观察项 / 两行提示（题库没写提示时标“提示待补”）；资料 = 资料 / 对应检查点（配置没写时“待配置”）
+  observe: [["编号", (r) => <span className="mono">{r.qid}</span>], ["观察项", (r) => r.item || "—"],
+    ["两行提示", (r) => (r.tips?.length ? r.tips.map((t) => <div key={t} className="sub">{t}</div>) : <span className="u-chip c-a">提示待补</span>)]],
+  docs: [["资料", (r) => <><span className="mono">{r.id}</span> {r.name}{r.required ? "" : <span className="sub"> · 非必需</span>}</>],
+    ["对应检查点", (r) => (r.checkpoints?.length ? <span className="mono">{r.checkpoints.join(" · ")}</span> : <span className="u-chip c-a">待配置</span>)]],
   outputs: [["交付件", (r) => <><span className="mono">{r.code}</span> {r.title}</>], ["章节来源", (r) => r.source || "—"],
     ["审阅级", (r) => r.review || "—"]],
 };
@@ -95,7 +99,7 @@ export default function KbProduct({ code }) {
         <div className="pnl pad"><div className="kpi-v">{cov.rate}%</div><div className="sub">题库覆盖率 · 有槽位题的检查点 {cov.covered} / {cov.total}</div></div>
         <div className="pnl pad"><div className="kpi-v">{b.version}</div>
           <div className="sub">基线版本{b.expert_review === "pending" ? " · 待专家复核" : ""}{b.pack ? ` · 模板包 ${b.pack.version}（${b.pack.date} 生效）` : ""}</div></div>
-        <div className="pnl pad"><div className="kpi-v">{data.in_use}</div><div className="sub">在用项目</div></div>
+        <div className="pnl pad"><div className="kpi-v">{data.in_use}</div><div className="sub">在用项目{data.in_use_codes?.length ? ` · ${data.in_use_codes.join("、")}` : ""}</div></div>
         {data.candidates != null && (
           <div className="pnl pad"><div className="kpi-v">{data.candidates}</div>
             <div className="sub">待审基线候选 {data.candidates} · 同类改动 ≥2 个项目或专家标记 · <RelLink to="/settings/rules?tab=ver">去版本与审批</RelLink>
@@ -122,6 +126,7 @@ export default function KbProduct({ code }) {
               <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(([h, f]) => <td key={h}>{f(r)}</td>)}<td><Layer v={r.layer} /></td></tr>)}</tbody>
             </table></div>
           ) : <EmptyState title="暂无">{EMPTY[tab] || "产品配置里还没有这一项。"}</EmptyState>}
+          {tab === "roles" && data.roles_note && <div className="sub">{data.roles_note}</div>}
           {tab === "outputs" && <div className="sub">产出口径统一为差距分析、符合性初判、整改建议。</div>}
         </section>
         <section className="pnl pad" aria-label="黄金样例">

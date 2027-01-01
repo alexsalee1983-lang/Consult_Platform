@@ -111,6 +111,8 @@ from .kb import (  # noqa: F401
     kb_disposition,
     kb_disposition_check,
     kb_disposition_owner,
+    kb_disposition_republish,
+    kb_disposition_undo,
     kb_reject_reconcile,
     kb_source_fill_stats,
     kb_fill_guard_recheck,
@@ -129,6 +131,7 @@ from .kb import (  # noqa: F401
     kb_reconfirm_scan,
     kb_source_registry,
     kb_source_seed,
+    kb_retire,
     kb_source_transition,
     kb_acquire_sources,
     extraction_week,
@@ -364,6 +367,16 @@ def main(argv: list[str] | None = None) -> int:
     kst.add_argument("--reason", default="", help="理由（降级、停用必填）")
     kst.add_argument("--dry-run", action="store_true", help="只校验不写库")
     kst.set_defaults(func=kb_source_transition)
+    krt = sub.add_parser("kb-retire", help="以知识管理员账号下线知识条目（按条目号或 import_key 前缀），审计写主库；"
+                                           "--audit-only 给已下线但缺审计的条目补记（#2532）")
+    krt_sel = krt.add_mutually_exclusive_group(required=True)
+    krt_sel.add_argument("--doc-id", action="append", default=[], help="条目号，可重复")
+    krt_sel.add_argument("--import-key-prefix", default="", help="import_key 前缀，如 src-d2865553（匹配“前缀-”开头）")
+    krt.add_argument("--by", required=True, help="操作人：已启用的知识管理员个人账号")
+    krt.add_argument("--reason", required=True, help="下线原因（审计只记前 200 字）")
+    krt.add_argument("--audit-only", action="store_true", help="不改条目，只给已下线、缺 kb.retire 审计的条目补记")
+    krt.add_argument("--dry-run", action="store_true", help="只列出将处理的条数，不写库")
+    krt.set_defaults(func=kb_retire)
     sub.add_parser("kb-reconfirm-scan", help="立即扫描复审到期的公开知识条目，排知识审核 Agent 复查（worker 每小时自动执行）")         .set_defaults(func=kb_reconfirm_scan)
     ke = sub.add_parser("kb-eval", help="依据查询评测：准确率、命中率、相似度分布（准确率 ≥ 90%% 时退出码 0）")
     ke.add_argument("questions", help="评测题目文件（YAML）")
@@ -445,6 +458,15 @@ def main(argv: list[str] | None = None) -> int:
                          "有告警逐行打印并返回 1（kb_disposition_check.sh 发群用）")
     kdc.add_argument("--hours", type=float, default=3, help="超过几小时没跑一轮算告警，默认 3")
     kdc.set_defaults(func=kb_disposition_check)
+    kdu = sub.add_parser("kb-disposition-undo", help="#2504：按批次撤回程序退回（Agent 已审存疑退回起草端），撤回的留人工；"
+                         "默认只计数，--apply 才写")
+    kdu.add_argument("--batch", required=True, help="批次号（kb-disposition / 审计 kb.disposition 的 return_batch）")
+    kdu.add_argument("--apply", action="store_true", help="写入：改回在审并记审计")
+    kdu.set_defaults(func=kb_disposition_undo)
+    kdr = sub.add_parser("kb-disposition-republish", help="#2511：整批撤回（rolled_back）且依据原文补全已通过的在审版本逐条回发布"
+                         "（未抽检的 100%% 重抽检后回候选；抽检不通过的驳回回流）；默认只计数，--apply 才跑一轮")
+    kdr.add_argument("--apply", action="store_true", help="写入：跑一轮在审去向执行，打印回发布批次号（可用 kb-disposition-undo 撤回）")
+    kdr.set_defaults(func=kb_disposition_republish)
     kdo = sub.add_parser("kb-disposition-owner", help="#2300：须人担责的人工卡挑最老的几条（默认 10）打印成一段推负责人，"
                          "有条目返回 1（kb_disposition_check.sh 每天调一次）")
     kdo.add_argument("--n", type=int, default=10, help="推几条，默认 10")
@@ -475,6 +497,8 @@ def main(argv: list[str] | None = None) -> int:
                      "的记录重判次数归零后照常排队；已下结论和校准记录不动")
     ksa.add_argument("--drop", type=int, action="append", default=[], metavar="VERSION_ID",
                      help="#2320：删掉该版本上误落的 Agent 抽检临时记录（只删没下结论的，可多次）")
+    ksa.add_argument("--why", action="store_true",
+                     help="#2468：只读，全部待抽检（sample_state=pending）按去向计数（Agent 可跑、已排队、人工规则、不在队列等）")
     ksa.add_argument("--calib-stats", action="store_true",
                      help="#2331：只读统计校准比例（全量与待抽检两种口径）和等知识专家复核的条数，不写库")
     ksa.add_argument("--calib-release", action="store_true",

@@ -170,11 +170,16 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     week = [g for g in closed if aware(g.closed_at) >= now - timedelta(days=7)]  # type: ignore[operator]
     month = [g for g in closed if aware(g.closed_at) >= now - timedelta(days=30)]  # type: ignore[operator]
     spans = [(aware(g.closed_at) - aware(g.opened_at)).total_seconds() / 86400 for g in month]  # type: ignore[operator]
+    # #2455 v10 KPI 附注“本周 -N”：近 7 天未补缺口净变化 = 新开（含已关掉的）− 关闭（任何关闭原因）
+    ago = now - timedelta(days=7)
+    gone = [g for g in db.scalars(select(KbGap).where(KbGap.status == "closed", KbGap.closed_at.is_not(None)))
+            if aware(g.closed_at) >= ago and _match(info.get(g.gap_key), product, industry, region, cell)]  # type: ignore[operator]
+    born = sum(1 for g in [*rows, *gone] if g.opened_at and aware(g.opened_at) >= ago)
 
     trend = reconcile._page_trend(health_snapshot.trend_v33(db, 90, end=now.date(), product=product))
     return {"filter": {"product": product or "", "industry": industry or "", "region": region or "", "cell": cell or "",
                        "mine": mine is not None},
-            "kpis": {"open": len(rows), "human": blocking, "pending": len(pending), "done_week": len(week),
+            "kpis": {"open": len(rows), "human": blocking, "pending": len(pending), "done_week": len(week), "week_delta": born - len(gone),
                      "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
             "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
                      "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},

@@ -168,6 +168,7 @@ class DocResult:
     rejected: int = 0
     message: str = ""
     failed: list[str] = field(default_factory=list)     # 核验没通过的规则（VERIFY_RULES 的键）
+    truncated: int = 0      # #2527 D4：条文末不是句末标点的条数（只记数，不拦发布；供取数核对截断集中在哪些原件）
 
 
 @dataclass
@@ -254,18 +255,59 @@ def _lines(doc: parse.ParsedDoc) -> list[str]:
             out.append(s.heading.split(" / ")[-1])
         out += [ln.strip() for ln in s.text.splitlines()]
     if doc.kind == "pdf":
-        out = [_PAGE_NO.sub("", ln) for ln in out]
+        out = [_PAGE_NO.sub("", ln) for ln in _drop_cn_running(doc)]
     return _drop_web_residue([ln.lstrip("#").strip() for ln in out if ln.strip()])
 
 
+def _drop_cn_running(doc: parse.ParsedDoc) -> list[str]:
+    """#2527 D6：中文 PDF 每页重复的页眉页脚——同一行（数字归一，页码不同也算同一行）在 3 页以上的页首或页尾两行出现，
+    去掉；条、章、项标题行不算。比照新加坡 _drop_running。返回去掉后的各行。"""
+    pages = [[ln.strip() for ln in s.text.splitlines() if ln.strip()] for s in doc.sections]
+
+    def norm(ln: str) -> str:
+        return re.sub(r"\d+", "#", re.sub(r"\s+", "", ln))
+
+    edge = [{norm(ln) for ln in pg[:2] + pg[-2:]} for pg in pages]
+    count: dict[str, int] = {}
+    for keys in edge:
+        for k in keys:
+            count[k] = count.get(k, 0) + 1
+    out: list[str] = []
+    for pg in pages:
+        for i, ln in enumerate(pg):
+            at_edge = i < 2 or i >= len(pg) - 2
+            if (at_edge and len(pages) >= 3 and count.get(norm(ln), 0) >= 3
+                    and not (_ARTICLE.match(ln) or _CHAPTER.match(ln) or _ITEM.match(ln))):
+                continue
+            out.append(ln)
+    return out
+
+
+def _drop_sign(body: list[str]) -> list[str]:
+    """#2527 D5：law 方式最后一条后的成文日期行和日期前的落款机关（联合发文最多 3 行）剥掉，不并进最后一条；
+    没有成文日期行不猜落款。比照 notice 方式的 _notice_parts。"""
+    if not body or not _CN_DATE.match(body[-1]):
+        return body
+    body = body[:-1]
+    for k in range(3):
+        ln = body[-1] if body else ""
+        if (ln and len(ln) <= 30 and not ln.endswith(_END) and not _ARTICLE.match(ln) and _ORG.search(ln)
+                and (k == 0 or (len(ln) <= 12 and not re.search("[为于按应须将对的和与及，,]", ln)))):
+            body = body[:-1]
+        else:
+            break
+    return body
+
+
 def _body(lines: list[str]) -> list[str]:
-    """法规正文到“附件：××表”这类附件行为止：附件（审核表、指南）不并进最后一条，另按 item 切或不收。"""
+    """法规正文到“附件：××表”这类附件行为止：附件（审核表、指南）不并进最后一条，另按 item 切或不收；
+    最后一条后的落款机关、成文日期也不并进（D5）。"""
     seen = False
     for i, ln in enumerate(lines):
         seen = seen or bool(_ARTICLE.match(ln))
         if seen and _APPENDIX.match(ln):
-            return lines[:i]
-    return lines
+            return _drop_sign(lines[:i])
+    return _drop_sign(lines) if seen else lines
 
 
 def _join(lines: list[str]) -> str:
@@ -276,6 +318,15 @@ def _join(lines: list[str]) -> str:
             text += " "
         text += ln
     return text.strip()
+
+
+_XREF = ("规定", "所称", "所列", "的", "至", "、")      # 行首条号后紧跟这些词：引用前文条款，不是新条
+_SENT_END = ("。", "；", "：", "！", "？", "」", "”")
+
+
+def _cross_ref(prev: str | None, m: re.Match[str]) -> bool:
+    """#2519 D1：行首“第三条规定的……”且上一行没以句末标点结尾，是上一条的续行（PDF 断行），不切条。"""
+    return prev is not None and not prev.rstrip().endswith(_SENT_END) and m.group(3).startswith(_XREF)
 
 
 def split_law(lines: list[str]) -> list[Piece]:
@@ -290,8 +341,13 @@ def split_law(lines: list[str]) -> list[Piece]:
             pieces.append(Piece(clause=label, key_part=f"{n}" + (f"-{sub}" if sub else ""), heading="",
                                 text=_join(buf), context=" ".join(v for v in context.values() if v)))
 
+    prev: str | None = None                     # 上一行正文（章节标题不算）
     for ln in lines:
         m = _ARTICLE.match(ln)
+        if m and cur is not None and _cross_ref(prev, m):
+            buf.append(ln)
+            prev = ln
+            continue
         if m:
             n, sub = cn_int(m.group(1)), cn_int(m.group(2)) if m.group(2) else 0
             last, last_sub = (cur[0], cur[1]) if cur else (0, 0)
@@ -300,6 +356,7 @@ def split_law(lines: list[str]) -> list[Piece]:
                 ch = ln.lstrip()[1 + len(m.group(1))]      # 条 或繁体 條
                 cur = (n, sub, f"第{m.group(1)}{ch}" + (f"之{m.group(2)}" if m.group(2) else ""))
                 buf = [m.group(3)] if m.group(3) else []
+                prev = ln
                 continue
         c = _CHAPTER.match(ln)
         if c and len(ln) <= 40 and not ln.endswith(("。", "；")):
@@ -307,9 +364,11 @@ def split_law(lines: list[str]) -> list[Piece]:
                 context = {"章": f"第{c.group(1)}章 {c.group(3)}".strip(), "节": ""}
             else:
                 context["节"] = f"第{c.group(1)}{c.group(2)} {c.group(3)}".strip()
+            prev = None
             continue
         if cur is not None:
             buf.append(ln)
+            prev = ln
     flush()
     return pieces
 
@@ -997,13 +1056,18 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
                 break
     elif d.mode == "law":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
+        seen: set[str] = set()
+        prev: str | None = None
         for ln in _body(lines):
             m = _ARTICLE.match(ln)
-            if m and cn_int(m.group(1)):
+            if m and cn_int(m.group(1)) and not _cross_ref(prev, m):
                 part = f"{cn_int(m.group(1))}" + (f"-{cn_int(m.group(2))}" if m.group(2) else "")
-                if _key(d, part) not in got:        # 行首像条号却没切出来：前面有漏切、条号跳号
+                # 行首像条号却没切出来（漏切、跳号），或同一条号行首出现两次（#2519 D2：引用句被误切）
+                if _key(d, part) not in got or part in seen:
                     failed.append("continuous")
                     break
+                seen.add(part)
+            prev = None if _CHAPTER.match(ln) and len(ln) <= 40 else ln
     elif d.mode == "item":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
         for ln in _lines(parse.parse(d.file, data)):
@@ -1012,6 +1076,17 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
                 failed.append("continuous")
                 break
     return failed
+
+
+def cut_tail(text: str) -> bool:
+    """#2527 D4：条文末不是句末标点（。；：等，外文 .;:）——截断的迹象。"""
+    text = text.rstrip()
+    return bool(text) and not text.endswith(_SENT_END + (".", ";", ":", "!", "?"))
+
+
+def truncated(entries: list[Entry]) -> int:
+    """条文末不是句末标点的条数（只记数，不拦发布）。"""
+    return sum(cut_tail(e.content.body.split("\n\n", 1)[-1].removesuffix(LICENSED_NOTE)) for e in entries)
 
 
 def split_all(manifest: Path, src_dir: Path, out_dir: Path) -> SplitReport:
@@ -1034,6 +1109,8 @@ def split_all(manifest: Path, src_dir: Path, out_dir: Path) -> SplitReport:
             r.failed = ["complete"]
             continue
         r.failed = verify(d, data, entries, rejected)
+        if d.mode in ("law", "item", "notice"):
+            r.truncated = truncated(entries)
         for e in entries:
             (out_dir / f"{e.key}.md").write_text(format_entry(e), encoding="utf-8")
         if rejected:

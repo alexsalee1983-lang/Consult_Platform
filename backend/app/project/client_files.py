@@ -42,6 +42,17 @@ KINDS: dict[str, tuple[str, str]] = {
     "deletion": ("删除确认书", "docx"),        # #1170：资料删除页终确认后导出，ref = 删除申请编号
     "docs_table": ("交付件总表", "xlsx"),      # issue 2048：交付管理 › 交付件总表导出
     "client_meetings": ("客户会议表", "xlsx"),  # issue 2048：交付设置 › 客户会议导出（登记即已外发）
+    # issue 2526（总成附录 C）：其余交给客户 / 带去现场的文件同样导出即登记
+    "questionnaire": ("问卷", "xlsx"),           # survey/packs/{pack}/client.xlsx，ref = 调研包编号
+    "materials": ("资料清单", "xlsx"),           # survey/materials/client.xlsx
+    "d3_confirm": ("事实清单客户确认版", "xlsx"),  # d3/client-confirm/export.xlsx，ref = 确认轮次
+    "facts": ("项目全景", "xlsx"),               # facts/export.xlsx
+    "session_offline": ("场次离线记录表", "xlsx"),  # research/sessions/{mid}/offline.xlsx，ref = 场次编号
+    "session_pack": ("场次离线包", "zip"),        # research/sessions/{mid}/pack，ref = 场次编号
+    "written_asks": ("书面追问表", "xlsx"),       # research/asks/written.xlsx
+    "midterm": ("中期汇报", "pptx"),             # d4/midterm.pptx，ref = 版本 mgmt / dept；导出编号沿用页脚的
+    "plan_review": ("方案评审汇报", "pptx"),      # plan/review.pptx；导出编号沿用页脚的
+    "kickoff_pack": ("启动包会前版", "zip"),      # kickoff-pack/export
 }
 
 
@@ -65,11 +76,13 @@ def _rows(db: Session, p: Project) -> list[tuple[AuditLog, dict]]:
     return out
 
 
-def register(db: Session, user: User, p: Project, kind: str, data: bytes, ref: str | int = "") -> dict[str, str]:
-    """导出即登记：返回要加到下载响应上的头（X-Export-Id、X-Export-Version）。"""
+def register(db: Session, user: User, p: Project, kind: str, data: bytes, ref: str | int = "",
+             export_id: str = "") -> dict[str, str]:
+    """导出即登记：返回要加到下载响应上的头（X-Export-Id、X-Export-Version）。
+    文件里已印导出编号的（汇报 PPT 页脚）传 export_id，登记沿用同一个编号。"""
     ref = str(ref)
     version = 1 + sum(1 for _, d in _rows(db, p) if _same(d, kind, ref))
-    export_id = secrets.token_hex(4).upper()
+    export_id = export_id or secrets.token_hex(4).upper()
     audit.record(db, actor=user.username, action=EXPORT_ACTION, result="allowed", project_code=p.code, kind=kind,
                  ref=ref, version=version, size=len(data), sha256=hashlib.sha256(data).hexdigest()[:16],
                  export_id=export_id)

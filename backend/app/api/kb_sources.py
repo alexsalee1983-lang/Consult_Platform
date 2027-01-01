@@ -137,6 +137,13 @@ def weekly_returns(db: Session = Depends(get_db), user: User = Depends(current_u
     return gap_pool.weekly_returns(db)
 
 
+@router.get("/summary")
+def source_summary(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict[str, Any]]:
+    """#2454：来源与采集表（按权威类别：白名单网址数、最近采集、状态）。"""
+    _staff(db, user)
+    return gap_pool.source_summary(db)
+
+
 def _admin(db: Session, user: User) -> None:
     if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
         raise HTTPException(403, "只有知识管理员能下发采集和导入回传批次")

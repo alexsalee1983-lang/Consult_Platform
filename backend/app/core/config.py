@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # 只处理虚拟客户数据时使用。开启后：严格保护项目一律拒绝调用；自动假名化强制开启；审计标记 external；
     # 界面提示“勿输入真实客户信息”；生产环境（APP_ENV=prod）开启则拒绝启动。
     llm_external: bool = False
+    # 六期 #2497 私有模型联网搜索两步法（决策记录 2026-12-30）：默认关；模型方接口确认前只挂空实现。
+    # 开搜索只经 gateway.web_search()（知识侧 / 交付侧第一步，只带公开问题）；带项目上下文的调用恒关。
+    llm_web_search: bool = False
+    llm_web_search_domains: str = ""   # 知识侧官方域名白名单，逗号分隔（随模型方能力；空 = 不限定）
     # 登录免动态码（决策记录 2026-12-03，负责人：“只是在试用期上面关掉”）：只在试用机打开，测试机与生产保持双因素。
     # 开启后登录只验口令（锁定、口令策略、CSRF、会话照常），每次登录审计带 totp_skipped；APP_ENV=prod 时开启则拒绝启动。
     login_totp_disabled: bool = False
@@ -182,6 +186,9 @@ class Settings(BaseSettings):
     # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，
     # 须负责人同意后才打开）。#1275：负责人 2026-12-11 同意方法层改为 Agent 先审，默认打开；practice / golden 仍须专家认可。
     kb_prereview_auto_publish: bool = True
+    # 六期 #2506（拆自 #2504，负责人 12-31“加速修复”）：公开、来源在官方白名单内的依据原文 SRC 交知识审核 Agent，
+    # 程序规则（prereview.src_failures）全过才调模型，通过进候选（依据层影子期）；关掉回到只出平台初审意见、等专家认可。
+    kb_src_agent_review: bool = True
     # 候选影子期（三期 B24①）：B10、B11 自动发布通过的版本先落 candidate，只供评测和影子检索，交付侧检索仍用旧的已发布版本；
     # 满 KB_CANDIDATE_DAYS 天且抽检没有判不通过的，每日计划任务自动晋级为 published。关掉回到自动发布直接 published。
     # 四期 B43 收录标准与判定（app/kb/intake_criteria.py）：知识审核 Agent 按 6 条收录标准给四种判定之一。
@@ -197,6 +204,9 @@ class Settings(BaseSettings):
     kb_sample_rate_compliance: float = 0.1
     kb_candidate_shadow: bool = True
     kb_candidate_days: int = 7
+    # #2496（负责人 2026-12-30“同意”）：依据层（SRC、REF、ENF，已由独立家族 Agent 抽检，#2308）候选影子期单独配置，默认 1 天；
+    # 方法层、实践层等仍按 KB_CANDIDATE_DAYS；依据层取两者较小值（只缩短不延长，KB_CANDIDATE_DAYS=0 时仍为 0）。出问题按批次撤回（#2347），不放宽抽检闸门。
+    kb_candidate_days_basis: int = 1
     # 知识入库流水线（#1222，app/kb/ingest_run.py）：worker 每日扫 KB_INGEST_DIR 下的回传批次目录，以 KB_INGEST_USER 跑
     # kb-ingest-run；两项都配了才跑。题集默认同回归评测门；比上一批下降超过 DROP_MAX 或低于 KB_EVAL_MIN_ACCURACY 整批撤回
     kb_ingest_dir: str = ""

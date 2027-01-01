@@ -100,9 +100,14 @@ def _public(v: KbVersion) -> bool:
             and not v.item.frozen_by)                             # 四期 B42 第③层：有防护标记的不交 Agent 自动发布
 
 
+def src_eligible(v: KbVersion) -> bool:
+    """#2506：公开依据原文 SRC 交知识审核 Agent（KB_SRC_AGENT_REVIEW）；来源白名单等程序规则在 run 里先核，没过的不调模型。"""
+    return v.item.doc_type == "SRC" and get_settings().kb_src_agent_review and _public(v)
+
+
 def eligible(v: KbVersion) -> bool:
     types = TYPES + (PREREVIEW_TYPES if get_settings().kb_prereview_auto_publish else ())
-    return v.item.doc_type in types and _public(v)
+    return (v.item.doc_type in types and _public(v)) or src_eligible(v)
 
 
 def prereview(v: KbVersion) -> bool:
@@ -114,6 +119,42 @@ def prereview(v: KbVersion) -> bool:
 def advisory(v: KbVersion) -> bool:
     """第三级（二期 B12）：项目沉淀、专家经验、内部制度改造，Agent 只出意见，由一位知识专家拍板；五期 A94 初审同样只出意见。"""
     return rv.level3(v) or prereview(v)
+
+
+PREREVIEW_REVIEWER = "platform:prereview"    # 依据原文平台初审（prereview.src_run）同记 review_role=agent，不算 Agent 审过
+# #2506 在审准入分布（kb-agent-backfill --dry-run）：只有 agent 由 Agent 定去向，其余留人工卡并计数
+ADMISSION = {"agent": "交知识审核 Agent（全过自动发布或进候选、抽检）",
+             "level3": "须人担责：第三级（项目沉淀、专家经验、黄金样例），Agent 只出意见、一位知识专家拍板",
+             "prereview": "Agent 初审只出意见（模板、制度母版；KB_PREREVIEW_AUTO_PUBLISH 关着，打开须负责人同意）",
+             "protected": "须人担责：有防护标记或条目冻结", "private": "须人担责：非公开来源或去标识未确认",
+             "off": "知识审核 Agent 不覆盖的类型或开关关着"}
+# SRC 程序规则里须人担责的（决策记录 2026-11-27 合规例外必须知识管理员）：Agent 不判，留人工卡
+SRC_HUMAN = ("source", "confidential", "poison", "boundary", "copyright")
+
+
+def reviewed(v: KbVersion) -> bool:
+    """有知识审核 Agent 的审核记录（平台初审 platform:prereview 不算）。
+    #2506 A2：只出初审意见且未见问题（findings.level=prereview、approve）的，现已适用 Agent 定去向（如 KB_PREREVIEW_AUTO_PUBLISH
+    后来打开）也不算，积压回扫重审一次，通过即进候选；否则会一直停在在审、等不来专家。"""
+    elig = eligible(v)
+    return any(r.review_role == ROLE and r.reviewer != PREREVIEW_REVIEWER
+               and not (elig and r.decision == "approve" and (r.findings or {}).get("level") == "prereview")
+               for r in v.reviews)
+
+
+def admission(v: KbVersion) -> str:
+    """在审版本的 Agent 准入类别（ADMISSION 的键）。"""
+    if eligible(v):
+        return "agent"
+    if rv.level3(v):
+        return "level3"
+    if prereview(v):
+        return "prereview"
+    if v.poison_flags or v.item.frozen_by:
+        return "protected"
+    if v.source_type != "public" or v.deid_status != "not_needed":
+        return "private"
+    return "off"
 
 
 def enqueue(db: Session, v: KbVersion, created_by: str) -> int | None:
@@ -390,7 +431,7 @@ def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Re
     retry：#2242 在审去向重排（上一次 Agent 没判成或只因暂停转人工，见 retry_due），覆盖原记录重审。"""
     if v.status != "in_review" or not (eligible(v) or advisory(v)):
         return Outcome("skipped", note="不在待审状态或不适用")
-    if (refill is None and any(r.review_role == ROLE for r in v.reviews) and not (rerun and conflict_rules.rerun_due(v))
+    if (refill is None and reviewed(v) and not (rerun and conflict_rules.rerun_due(v))
             and not (retry and retry_due(conflict_rules.latest_agent_findings(v)))):
         return Outcome("skipped", note="已审过")
     tidied = False
@@ -398,6 +439,8 @@ def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Re
         tidied = tidy_version(v)
         if tidied:
             db.commit()
+    if v.item.doc_type == "SRC":
+        return _src(db, v, rerun)
     failed, cites = rule_failures(db, v)
     pre = conflict_rules.prejudge(db, v)
     if pre.verdict == "duplicate" and not rv.level3(v):     # 初审（A94）同第二级：真重复直接退回
@@ -479,6 +522,68 @@ def run(db: Session, v: KbVersion, rerun: bool = False, refill: evidence_fill.Re
                  sampled=out.sampled, suspended=bool(suspended), rerun=rerun, prejudge=_counts(pre),
                  verdict=decision.verdict, **_hetero(findings), **_dual_audit(findings),
                  **({"evidence_fill": True} if refill is not None else {}))
+    return out
+
+
+def _src(db: Session, v: KbVersion, rerun: bool) -> Outcome:
+    """#2506 依据原文 SRC：先跑依据原文程序规则（文号、合规关程序规则、重复或较旧），没过的不调模型、记存疑
+    （须人担责的标 human_required）；全过交 Agent 七项检查，通过即按第二级落候选（依据层影子期）或发布、照常抽检。"""
+    from . import prereview as pr
+
+    failed = pr.src_failures(db, v)
+    pre = conflict_rules.prejudge(db, v)
+    if pre.verdict == "duplicate":
+        return _duplicate(db, v, failed, pre, rerun)
+    if failed:
+        human = [k for k in failed if k in SRC_HUMAN]
+        findings = {"rules_failed": failed, "agent": "skipped", "note": "依据原文程序规则未过，未交 Agent",
+                    "human_required": human, "level": "src", "at": utcnow().isoformat(timespec="seconds")}
+        _save(db, v, decision="flag", findings=findings,
+              comment=("知识审核 Agent（依据原文程序规则）：存疑，" + ("须人担责，" if human else "")
+                       + "转人工审核；程序规则未过：" + "、".join(pr.RULES[k] for k in failed))[:1000])
+        compliance_auto.run(db, v, findings)
+        db.commit()
+        audit.record(db, actor=AGENT, action="kb.agent_review", result="allowed", doc_id=v.item.doc_id,
+                     version=v.version, outcome="manual", rules_failed=failed, human_required=human, agent=AGENT,
+                     agent_status="skipped", rerun=rerun, level="src")
+        return Outcome("manual", rules_failed=failed, agent="skipped", note="程序规则未过")
+    cites = citations.for_version(db, v)
+    status, note, findings, prompt_version, model = _agent(db, v, cites, pre)
+    if status == "ok" and get_settings().kb_dual_review:
+        findings = _dual(db, v, cites, pre, findings, model)
+        note = findings.pop("dual_note", "")
+    findings = conflict_rules.apply({**findings, "rules_failed": [], "agent": status, "note": note, "level": "src",
+                                     "at": utcnow().isoformat(timespec="seconds")}, pre)
+    suspended = autopublish.suspended(db, KIND)
+    passed = status == "ok" and agent_passed(findings)
+    if family_issue(findings):
+        findings["degraded"] = True
+    ok = passed and not suspended
+    if passed and suspended:
+        findings["note"] = f"Agent 审核通过，但自动发布已暂停（{suspended}），转人工审核"
+    summary = ("知识审核 Agent（依据原文）：程序规则与七项检查通过" if ok else
+               "知识审核 Agent（依据原文）：存疑，转人工审核" + (f"；{findings['note']}" if findings["note"] else ""))
+    _save(db, v, decision="approve" if ok else "flag", comment=summary[:1000], findings=findings)
+    compliance_auto.run(db, v, findings)
+    out = Outcome("published" if ok else "manual", agent=status, note=note)
+    if ok:
+        v.auto_review = KIND
+        out.sampled = bool(findings.get("degraded")) or secrets.SystemRandom().random() < sample_rate(db)
+        if out.sampled:
+            v.sample_state = "pending"
+        db.commit()
+        if candidate.enabled():
+            candidate.stage(db, v, AGENT)
+        else:
+            rv.publish(db, v)
+    else:
+        db.commit()
+    db.refresh(v)
+    audit.record(db, actor=AGENT, action="kb.agent_review", result="allowed", doc_id=v.item.doc_id,
+                 version=v.version, outcome=out.status, rules_failed=[], agent=AGENT, agent_status=status,
+                 prompt_version=prompt_version, model=model, issues=len(findings.get("issues", [])),
+                 sampled=out.sampled, suspended=bool(suspended), rerun=rerun, prejudge=_counts(pre), level="src",
+                 **_hetero(findings), **_dual_audit(findings))
     return out
 
 

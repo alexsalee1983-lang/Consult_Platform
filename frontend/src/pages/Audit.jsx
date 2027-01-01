@@ -144,6 +144,17 @@ export const AUDIT_SEGMENTS = [
 ];
 export const AUDIT_KEYS = ["from", "to", "actor", "action", "result", "project_code"];
 
+// 详情里只有元数据：长度、摘要哈希、命中类别；没有就回“—”，摘要哈希没有时用本条链哈希
+export function detailMeta(detail, rowHash) {
+  let d;
+  try { d = JSON.parse(detail || "{}") || {}; } catch { d = {}; }
+  const len = d.length ?? d.len;
+  const h = d.sha256 || d.hash || rowHash || "";
+  const raw = d.categories ?? d.kinds ?? [];
+  const cats = (Array.isArray(raw) ? raw : [raw]).filter((x) => x !== "" && x != null).map(String);
+  return { length: len ?? "—", digest: h.length > 8 ? `${h.slice(0, 4)}…${h.slice(-4)}` : (h || "—"), cats };
+}
+
 export default function Audit() {
   const [sp, setSp] = useSearchParams();
   const qs = AUDIT_KEYS.map((k) => sp.get(k) || "").join("");
@@ -164,6 +175,7 @@ export default function Audit() {
   const [status, setStatus] = useState(null);
   const [rows, setRows] = useState(null);
   const [more, setMore] = useState(false);
+  const [total, setTotal] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -194,6 +206,7 @@ export default function Audit() {
   }, [params]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { api.auditCount(params()).then((d) => setTotal(d.total), () => setTotal(null)); }, [params]);
 
   async function exportCsv() {
     setExporting(true);
@@ -226,6 +239,7 @@ export default function Audit() {
       <TrendPanel />
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
+        <div className="sb"><h2 className="h2">事件{total != null && <span className="sub">　共 {total} 条</span>}</h2></div>
         <ListBar page="audit" keys={AUDIT_KEYS} />
         <div className="row wrap" role="group" aria-label="快速筛选">
           {AUDIT_SEGMENTS.map((g) => (
@@ -262,22 +276,23 @@ export default function Audit() {
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>
-                <tr><th>#</th><th>时间</th><th>操作人</th><th>操作</th><th>结果</th><th>项目</th><th>详情（不含原文）</th><th>哈希</th></tr>
+                <tr><th>时间</th><th>操作人</th><th>事件</th><th>对象</th><th>长度</th><th>摘要哈希</th><th>命中类别</th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const res = results[r.result];
+                  const m = detailMeta(r.detail, r.hash);
                   return (
-                    <tr key={r.id}>
-                      <td className="mono">{r.id}</td>
+                    <tr key={r.id} title={`#${r.id} 详情（不含原文）：${detailText(r.detail, keys)}`}>
                       <td className="nw">{fmt(r.at)}</td>
                       <td>{r.actor}</td>
-                      <td title={r.action}>{names[r.action] || r.action}</td>
-                      <td><StatusChip tone={res?.tone} title={r.result}>
-                        {r.result === "denied" ? <b>{res.label}</b> : (res?.label || r.result)}</StatusChip></td>
-                      <td className="mono">{r.project_code}</td>
-                      <td className="detail" title={r.detail}>{detailText(r.detail, keys)}</td>
-                      <td className="mono" title={r.hash || "哈希链启用前的旧记录"}>{r.hash ? r.hash.slice(0, 10) : "链前"}</td>
+                      <td><span title={r.action}>{names[r.action] || r.action}</span>
+                        {r.result !== "allowed" && <>{" "}<StatusChip tone={res?.tone} title={r.result}>
+                          {r.result === "denied" ? <b>{res?.label}</b> : (res?.label || r.result)}</StatusChip></>}</td>
+                      <td className="mono">{r.project_code || "—"}</td>
+                      <td className="mono">{m.length}</td>
+                      <td className="mono" title={r.hash ? "" : "哈希链启用前的旧记录"}>{m.digest}</td>
+                      <td>{m.cats.length ? m.cats.map((x) => <StatusChip key={x} tone="danger">{x}</StatusChip>) : "—"}</td>
                     </tr>
                   );
                 })}

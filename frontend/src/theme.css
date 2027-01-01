@@ -754,6 +754,11 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .tierbox .wk-arc { transition: stroke-dasharray .8s cubic-bezier(.2,.7,.2,1); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tx3); flex: none; }
 .dot.r { background: var(--crim); } .dot.a { background: var(--amber); } .dot.g { background: var(--ok); } .dot.n { background: var(--tx3); }
+/* issue 2450 · v10 1459：工作台“颜色一色一义”图例条 */
+.dot.v { background: var(--vio); }   /* 紫只表示严格保护 */
+.colors { margin-top: 18px; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--ln2); border-radius: var(--r-2); display: flex; gap: 22px; flex-wrap: wrap; font-size: var(--fs-6); color: var(--tx3); }
+.colors span { display: inline-flex; align-items: center; gap: 6px; }
+.colors b { color: var(--tx2); }
 .later { display: flex; align-items: center; gap: var(--sp-2); padding: 10px var(--sp-3); border: 1px dashed var(--ln2); border-radius: var(--r-2); font-size: var(--fs-6); color: var(--tx3); }
 .later .u-btn { margin-left: auto; }
 /* 首页“待办”单面板（57-v3 C 页）：表头 + 分段筛选，急缓分层用细标题，不再一层一个面板 */
@@ -840,7 +845,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .tl6 > a[data-light="ok"] { border-top-color: var(--ok); } .tl6 > a[data-light="b"] { border-top-color: var(--cyan); }
 .tl6 > a[data-light="y"] { border-top-color: var(--amber); } .tl6 > a[data-light="r"] { border-top-color: var(--crim); }
 svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
-.tx-a { color: var(--amber); } .tx-r { color: var(--crim); } .tx-vio { color: var(--vio); }   /* 严格档：图例“紫 严格保护” */
+.tx-a { color: var(--amber); } .tx-r { color: var(--crim); }
 .lt-ok { color: var(--ok); } .lt-y { color: var(--amber); } .lt-r { color: var(--crim); } .lt-g { color: var(--tx3); }
 .mr-2 { margin-right: var(--sp-2); } .mb-3 { margin-bottom: var(--sp-3); } .je { justify-content: flex-end; } .ai-s { align-items: flex-start; }
 /* 知识中心（A181 第 4 页）：静态内联样式换类；数据驱动的几何只经自定义属性 --w/--x/--p 传入，颜色仍取令牌 */
@@ -916,6 +921,9 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .d-f { display: flex; } .d-g { display: grid; } .d-b { display: block; } .tc { text-align: center; } .as-c { align-self: center; } .g16 { gap: var(--sp-4); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .refs.refs-c { display: block; } .chat-scroll { max-height: var(--mh, none); overflow-y: auto; }
+/* 六期 issue 2499：网络参考与知识库依据区分（未入库、不可作依据） */
+.refs-web { border-left: 2px solid var(--amber-d); padding-left: var(--sp-2); }
+.refs .ref.web { background: transparent; border-style: dashed; color: var(--tx3); }
 .bar > i.wc, .as-stack > * { background: var(--c); }
 .btn-plain { border: 0; background: transparent; color: var(--tx); padding: 0; text-align: left; font: inherit; cursor: pointer; }
 .as-score { position: relative; height: 8px; background: var(--s3); border-radius: var(--r-1); }

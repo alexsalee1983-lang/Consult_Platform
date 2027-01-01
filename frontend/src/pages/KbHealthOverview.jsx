@@ -81,6 +81,34 @@ const LAYER_STATE = { writable: "可写", weak: "勉强", blocked: "不能写" }
 export const layerText = (m) => (m && Object.keys(m).length
   ? `按层：${Object.entries(m).map(([k, v]) => `${k}${LAYER_STATE[v] || v}`).join("、")}` : "");
 
+// #2455（v10 health）：趋势、热力图下“结论：……”一句，只由同一份接口数据推出，不另取数
+const pp = (n) => (n > 0 ? `+${n} 个百分点` : n < 0 ? `${n} 个百分点` : "持平");
+export function trendConclusion(pts) {
+  const r = (pts || []).filter((p) => p.rate != null);
+  if (r.length < 2) return "";
+  const dr = Math.round((r[r.length - 1].rate - r[0].rate) * 10) / 10;
+  const def = r.filter((p) => p.defined_rate != null);
+  const dd = def.length >= 2 ? Math.round((def[def.length - 1].defined_rate - def[0].defined_rate) * 10) / 10 : null;
+  return `30 天可写率${dr ? " " : ""}${pp(dr)}${dd == null ? "" : `，需求已定义率${dd ? " " : ""}${pp(dd)}`}。`;
+}
+
+const HEAT_RANK = { blocked: 0, weak: 1 };
+export function heatConclusion(d) {
+  const n = { writable: 0, weak: 0, blocked: 0, undefined: 0 };
+  let worst = null;
+  for (const r of d?.cells || []) {
+    for (const x of d.domains || []) {
+      const counts = r.domains?.[x.key];
+      const st = cellState(counts);
+      n[st] += 1;
+      if (st in HEAT_RANK && (!worst || HEAT_RANK[st] < HEAT_RANK[worst.st])) worst = { st, name: `${r.product} × ${x.name}`, why: cellReason(counts) };
+    }
+  }
+  if (!n.writable && !n.weak && !n.blocked && !n.undefined) return "";
+  const head = `可写 ${n.writable} 格 · 勉强 ${n.weak} 格 · 不能写 ${n.blocked} 格 · 未定义 ${n.undefined} 格`;
+  return worst ? `${head}；先补“${worst.name}”（${CELL_STATES[worst.st].label}${worst.why ? ` · ${worst.why}` : ""}）。` : `${head}；已定义的格都可写。`;
+}
+
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
   if (pts.length < 2) {
@@ -101,6 +129,7 @@ function Trend30({ trend }) {
         <div className="sub mt6">本月补齐进度{trend.fill_month != null ? ` · 本月已补齐 ${trend.fill_month} 个缺口` : ""}</div>
         <Spark values={pts.map((p) => p.fill ?? 0)} h={32} tier="card" label={`30 天本月补齐 ${pts.map((p) => p.fill ?? 0).join("、")}`} />
       </>}
+      <div className="chartnote"><b>结论：</b>{trendConclusion(pts)}</div>
     </div>
   );
 }
@@ -256,9 +285,13 @@ function GapFlow({ g, undefinedCells }) {
 export function TrialLine({ t }) {
   if (!t) return null;
   const last = t.last;
+  const th = t.threshold ?? 5;
+  const rate = last ? last.rate ?? (last.judged ? Math.round((last.deviated * 1000) / last.judged) / 10 : null) : null;
   return (
     <div className="sub" aria-label="试写校准">
-      上次校准：{last ? `${last.date} · 偏差 ${last.deviated}/${last.judged} 格` : "尚未校准"}
+      {/* #2455 v10：“每月试写校准偏差 x%（阈值 5%）”，阈值取后端 reconcile.trial.warn_rate */}
+      上次校准：{last ? `${last.date} · ${rate == null ? "" : `偏差 ${rate}%（阈值 ${th}%）${rate > th ? "· 超过阈值" : ""} · `}`
+        + `${rate == null ? "偏差 " : ""}${last.deviated}/${last.judged} 格` : "尚未校准"}
       {t.pending > 0 ? <> · <RelLink to="/my-tasks">待审建议 {t.pending} 项</RelLink></> : " · 无待审建议"}
     </div>
   );
@@ -449,6 +482,7 @@ export default function KbHealthOverview({ fill = false }) {
           <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
           <span>· 当前筛选：{a.industry || "默认"} · {a.region || "默认"} · {a.product || "全部"}</span>
         </div>
+        {d.cells.length > 0 && <div className="chartnote"><b>结论：</b>{heatConclusion(d)}</div>}
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
           可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />

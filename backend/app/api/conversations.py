@@ -151,6 +151,22 @@ def get(cid: int, db: Session = Depends(get_db), user: User = Depends(current_us
 
 
 HANDOFF_TOOL = "agent.handoff"
+WEB_NOTE = "\n\n【网络参考（联网搜索结果，未入库，不可作依据；引用须标“网络参考”）】\n"
+
+
+def _web_step1(db: Session, actor: str, tier: str, question: str) -> tuple[list[dict] | None, str]:
+    """#2512 两步法第一步：只带顾问的提问（不带项目代号、项目卡、知识条目和历史）开搜索，结果作“网络参考”
+    随回答返回并拼进第二步（关搜索）的输入。开关关着返回 (None, "")；被拒绝、拦截或搜索失败返回 ([], "")，
+    不影响回答（机密级提问随后由第二步照常拦截）。审计由 gateway.web_search 写（只记长度、哈希、域名）。"""
+    if not get_settings().llm_web_search:
+        return None, ""
+    try:
+        r = gateway.web_search(db, question, caller="delivery_step1", actor=actor, tier=tier)
+    except (gateway.WebSearchRefused, BlockedError, GatewayError):
+        return [], ""
+    if not r.enabled:
+        return None, ""
+    return r.refs, (WEB_NOTE + r.text[:2000]) if r.text.strip() else ""
 
 
 def _handoffs(db: Session, c: Conversation, m: Message) -> list[dict]:
@@ -206,6 +222,10 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
         system, tool_args = runtime.system_prompt(doc, card, kb_block), {}
     extra = {"conversation_id": conv_id, "prompt_version": version, "kb_refs": len(refs)}
     model_input = f"（顾问在驾驶舱提问，当前页：{body.page}）\n{body.message}" if body.page else body.message
+    web_refs, web_block = _web_step1(db, username, project.tier, body.message)
+    if web_refs is not None:
+        extra["web_refs"] = len(web_refs)
+    model_input += web_block
     gen = gateway.stream(model_input, tier=project.tier, project_code=project.code, level=doc.level,
                          system=system, history=runtime.history(list(c.messages)), **tool_args)
     try:
@@ -225,6 +245,8 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
     db.commit()
     code = project.code
     question, page, project_id = body.message, body.page, project.id
+
+    web_out = {} if web_refs is None else {"web_refs": web_refs}   # 开关关着不返回 web_refs
 
     def events() -> Iterator[str]:
         parts: list[str] = []
@@ -253,7 +275,7 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
                                         "prompt_tokens": item.prompt_tokens,
                                         "completion_tokens": item.completion_tokens, "references": refs,
                                         "tool_calls": item.tool_calls, "message_id": reply_id,
-                                        "landings": landings})
+                                        "landings": landings, **web_out})
                     return
                 parts.append(item)
                 yield _sse("delta", {"text": item})

@@ -67,26 +67,45 @@ function GapIntro() {
   );
 }
 
+// #2455（v10 gap）：KPI 附注——未补缺口“本周 -N”（近 7 天净变化，后端 week_delta），卡在人身上旁写待认可（后补清单，不阻塞）
+export function kpiNotes(k) {
+  const n = k?.week_delta;
+  return { open: n == null ? "" : n ? `本周 ${n > 0 ? "+" : ""}${n}` : "本周持平",
+    human: `待认可（后补清单，不阻塞）${k?.pending ?? 0}` };
+}
+
+// #2455：流向图下结论一句——哪类来源带来的缺口最多（来源 = 对账触发信号名）、平台在补 / 卡在人身上 / 待认可
+export function flowConclusion(d) {
+  const f = d.flow || {};
+  const by = {};
+  for (const r of [...(d.rows || []), ...(d.pending_rows || [])]) if (r.origin_label) by[r.origin_label] = (by[r.origin_label] || 0) + 1;
+  const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
+  return `${top ? `${top}带来的缺口最多；` : ""}平台在补 ${(f.agent || 0) + (f.review || 0)} 条，卡在人身上 ${f.human || 0} 条，`
+    + `待认可 ${f.pending || 0} 条已按勉强发布、不阻塞。`;
+}
+
 function Kpis({ k }) {
+  const note = kpiNotes(k);
   const cells = [
-    ["未补缺口", k.open, undefined],
-    ["卡在人身上", k.human, "var(--amber)"],
-    ["本周补齐", k.done_week, "var(--ok)"],
-    ["平均补齐时长", k.avg_days == null ? "—" : `${k.avg_days} 天`, undefined],
+    ["未补缺口", k.open, undefined, note.open],
+    ["卡在人身上", k.human, "var(--amber)", note.human],
+    ["本周补齐", k.done_week, "var(--ok)", ""],
+    ["平均补齐时长", k.avg_days == null ? "—" : `${k.avg_days} 天`, undefined, ""],
   ];
   return (
     <div className="kpis" aria-label="缺口四数">
-      {cells.map(([label, v, color]) => (
+      {cells.map(([label, v, color, d]) => (
         <div key={label} className="pnl pad">
           <div className={color ? "kpi-v tx-c" : "kpi-v"} style={{ "--c": color }}>{v}</div>
           <div className="sub">{label}</div>
+          {d && <div className="sub">{d}</div>}
         </div>
       ))}
     </div>
   );
 }
 
-function Flow({ f }) {
+function Flow({ f, note }) {
   return (
     <section className="pnl pad" aria-label="缺口流向">
       <h3 className="h3">流向</h3> <span className="sub">缺口从哪来 → 卡在哪；多数自动补，琥珀色才要人</span>
@@ -115,6 +134,7 @@ function Flow({ f }) {
         <text x="672" y="64" fill="var(--tx2)" fontSize="13">本周补齐</text>
         <text x="672" y="92" fill="var(--ok)" fontSize="22" fontWeight="700">{f.done_week}</text>
       </svg>
+      {note && <div className="chartnote"><b>结论：</b>{note}</div>}
     </section>
   );
 }
@@ -529,7 +549,7 @@ export default function KbGaps() {
           </div>
           <Kpis k={d.kpis} />
           <div className="ch-pair c-3-2">
-            <Flow f={d.flow} />
+            <Flow f={d.flow} note={flowConclusion(d)} />
             <Trend trend={d.trend} />
           </div>
           <GapIntro />

@@ -384,6 +384,13 @@ def kb_sample_agent(args: argparse.Namespace) -> int:
     from ..kb import agent_sample
 
     with SessionLocal() as db:
+        if getattr(args, "why", False):            # #2468：待抽检按去向计数（只读，只输出条数）
+            import json
+
+            by = agent_sample.breakdown(db)
+            print(json.dumps({"total": sum(by.values()), "by_reason": by,
+                              "labels": {k: agent_sample.REASONS[k] for k in by}}, ensure_ascii=False))
+            return 0
         if getattr(args, "calib_stats", False):    # #2331：校准比例只读统计
             st = agent_sample.calib_stats(db)
             share = st["calibrated"] / st["decided"] if st["decided"] else 0.0
@@ -448,8 +455,24 @@ def kb_agent_backfill(args: argparse.Namespace) -> int:
     """issue 1986 积压回扫：在审、适用知识审核 Agent（eligible / advisory）却没有 Agent 审核记录的版本各补排一次 kb.agent_review。"""
     from ..kb import agent_review, source_fill
 
+    from collections import Counter
+
+    from ..models import KbVersion
+
     with SessionLocal() as db:
+        adm: Counter = Counter()          # #2506：在审准入分布，Agent 之外的都是人工卡（须人担责的单列）
+        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review")):
+            adm[(v.item.doc_type, agent_review.admission(v))] += 1
+        print(f"在审准入（共 {sum(adm.values())} 条）：")
+        for (dt, k), n in sorted(adm.items(), key=lambda x: -x[1]):
+            print(f"  {dt}	{agent_review.ADMISSION[k]}	{n}")
         due = source_fill.backlog(db)
+        ids = {x.id for x in due}
+        stuck: Counter = Counter()        # #2506 A2：已审核通过（含平台初审未见问题）仍在审的，按去向计数
+        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review")):
+            if any(r.review_role == agent_review.ROLE and r.decision == "approve" for r in v.reviews):
+                stuck[(v.item.doc_type, "补排 Agent" if v.id in ids else agent_review.ADMISSION[agent_review.admission(v)][:12])] += 1
+        print(f"已审核通过未流出 {sum(stuck.values())} 条：" + ("、".join(f"{d}（{k}）{n}" for (d, k), n in sorted(stuck.items())) or "无"))
         kinds: dict[str, int] = {}
         for v in due:
             kinds[v.item.doc_type] = kinds.get(v.item.doc_type, 0) + 1
@@ -628,6 +651,15 @@ def kb_disposition(args: argparse.Namespace) -> int:
         assert isinstance(mr, dict)
         print(f"人工卡按原因（须人担责 {got.get('human_required', 0)}）："
               + "、".join(f"{disposition.MANUAL_REASONS[k]} {n}" for k, n in mr.items() if n))
+        ab = got.get("aged_by_kind") or {}
+        assert isinstance(ab, dict)
+        print(f"在审超 {disposition.AGED_DAYS} 天未流出 {got.get('aged', 0)}（#2504）："
+              + ("、".join(f"{disposition.LABELS[k]} {n}" for k, n in ab.items() if n) or "无"))
+        fb = got.get("flag_return_by") or {}
+        assert isinstance(fb, dict)
+        print("Agent 已审存疑按类别退回起草端（#2504）："
+              + ("、".join(f"{disposition.FLAG_LABELS.get(k, k)} {n}" for k, n in sorted(fb.items())) or "无")
+              + (f"；本轮批次 {got['return_batch']} 退回 {got.get('flag_returned', 0)}" if got.get("return_batch") else ""))
         cb = got.get("fill_code_by") or {}
         assert isinstance(cb, dict)
         cd = got.get("fill_code_docs") or {}
@@ -636,6 +668,30 @@ def kb_disposition(args: argparse.Namespace) -> int:
               + ("、".join(f"{disposition.source_fill.CODE_CHECKS.get(k, k)} {n} 条 / {cd.get(k, 0)} 份"
                           for k, n in sorted(cb.items())) or "无"))
     return 1 if got["none"] else 0
+
+
+def kb_disposition_undo(args: argparse.Namespace) -> int:
+    """#2504：按批次撤回程序退回（Agent 已审存疑退回起草端）；不带 --apply 只计数。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.undo_returns(db, args.batch, "cli", apply=args.apply)
+    print(f"批次 {got['batch']}：可撤回 {got['total']} 条，跳过 {got['skipped']} 条（已有新版本或已下线）"
+          + ("，已撤回" if got["applied"] else "，未写入（加 --apply 撤回）"))
+    return 0
+
+
+def kb_disposition_republish(args: argparse.Namespace) -> int:
+    """#2511：整批撤回且补全已通过的在审版本逐条回发布；不带 --apply 只计数。只出条数与批次号。"""
+    from ..kb import disposition
+
+    with SessionLocal() as db:
+        got = disposition.republish(db, "cli", apply=args.apply)
+    print(f"整批撤回可回发布 {got['total']} 条（抽检已通过 {got['passed']}、须重抽检 {got['resample']}），"
+          f"等自动发布恢复 {got['wait']} 条，抽检不通过驳回 {got['rejected']} 条"
+          + (f"；已执行，回发布批次 {got['batch'] or '无'}（kb-disposition-undo --batch 可撤回）" if got["applied"]
+             else "；未写入（加 --apply 执行）"))
+    return 0
 
 
 def kb_disposition_check(args: argparse.Namespace) -> int:
@@ -1098,6 +1154,68 @@ def kb_source_seed(args: argparse.Namespace) -> int:
     return 3 if bad else 0
 
 
+def _retire_logged(db, doc_id: str) -> bool:
+    from ..models import AuditLog
+    return db.scalar(select(AuditLog.id).where(AuditLog.action == "kb.retire",
+                                               AuditLog.detail.like(f'%"doc_id": "{doc_id}"%')).limit(1)) is not None
+
+
+def kb_retire(args: argparse.Namespace) -> int:
+    """#2532：以知识管理员账号下线条目（会话同时连主库与知识区库，审计写主库，审计失败整体回滚）；
+    --audit-only 给已下线但缺 kb.retire 审计的条目补记（只记条目号、操作人、原因，detail 标 backfill），可重复执行。"""
+    from ..core.permissions import KNOWLEDGE_ADMIN
+    from ..kb import review
+    from ..models import KbItem
+
+    reason, by = args.reason.strip(), (args.by or "").strip()
+    if not reason:
+        print("--reason 不能为空", file=sys.stderr)
+        return 1
+    if not by or ":" in by or by.lower() in SYSTEM_ACTORS:
+        print("--by 须是真实知识管理员的个人账号，不能用系统账号", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == by))
+        if user is None or not user.is_active:
+            print(f"用户 {by} 不存在或已停用", file=sys.stderr)
+            return 1
+        if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+            print(f"用户 {by} 不是知识管理员", file=sys.stderr)
+            return 1
+        q = select(KbItem).order_by(KbItem.id)
+        q = (q.where(KbItem.doc_id.in_(args.doc_id)) if args.doc_id
+             else q.where(KbItem.import_key.like(f"{args.import_key_prefix}-%")))
+        items = list(db.scalars(q))
+        missing = sorted(set(args.doc_id) - {i.doc_id for i in items})
+        done = skip_retired = skip_logged = skip_live = 0
+        for item in items:
+            if args.audit_only:
+                if not item.retired:
+                    skip_live += 1
+                elif _retire_logged(db, item.doc_id):
+                    skip_logged += 1
+                else:
+                    done += 1
+                    if not args.dry_run:
+                        audit.record(db, actor=user.username, action="kb.retire", result="allowed",
+                                     doc_id=item.doc_id, reason=reason[:200], backfill=True)
+            elif item.retired:
+                skip_retired += 1
+            else:
+                done += 1
+                if not args.dry_run:
+                    review.retire(db, user, item, reason)
+    will = "将" if args.dry_run else ""
+    if args.audit_only:
+        print(f"{will}补记审计 {done} 条，已有审计跳过 {skip_logged} 条，未下线跳过 {skip_live} 条")
+    else:
+        print(f"{will}下线 {done} 条，已下线跳过 {skip_retired} 条")
+    if missing:
+        print(f"未找到条目：{'、'.join(missing)}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def kb_source_transition(args: argparse.Namespace) -> int:
     """来源状态流转（四期 A48）：以指定的真实知识管理员账号执行，逐条只调 source_registry.transition()。
 
@@ -1243,7 +1361,19 @@ def kb_acquire_dispatch(args: argparse.Namespace) -> int:
 
 
 def kb_acquire_import(args: argparse.Namespace) -> int:
-    """采集回传批次导入（三期 B25③）：先核对清单、哈希、白名单，通过才关缺口；带 --manifest 时接着走 kb-source-publish。"""
+    """采集回传批次导入（三期 B25③）：先核对清单、哈希、白名单，通过才关缺口；带 --manifest 时接着走 kb-source-publish。
+    #2541：整批导入成功（返回 0）就把这一批从“回传批次连续失败”报警卡上去掉——重传或删 .fail 行后重导时脚本不再记 ok。"""
+    rc = _acquire_import(args)
+    if rc == 0:
+        from pathlib import Path
+
+        from ..kb import gap_loop
+        with SessionLocal() as db:
+            gap_loop.return_stuck(db, Path(args.batch).name, ok=True, actor="cli")
+    return rc
+
+
+def _acquire_import(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from ..kb import gap_pool

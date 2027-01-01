@@ -367,6 +367,8 @@ export const api = {
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
   // 六期 issue 1606 A249：审阅级（签 / 审 / 看 / 免）与按级定稿（签进定稿链、审通过即定稿、看直接定稿、免无定稿）
   reviewTier: (code, dcode) => request(`${dpath(code, dcode)}/review-tier`),
+  // issue 2480：项目经理改审阅级（只能升），带所读版本号 rev，别人改过 409
+  raiseReviewTier: (code, dcode, level, rev) => request(`${dpath(code, dcode)}/review-tier`, { method: "POST", body: JSON.stringify({ level, rev }) }),
   // #1724：审级逐段通过、批量通过与基线一致的段（返回同 reviewTier 的审阅级视图）
   reviewPass: (code, dcode, seq) => request(`${dpath(code, dcode)}/review/pass`, { method: "POST", body: JSON.stringify({ seq }) }),
   reviewBulkPass: (code, dcode) => request(`${dpath(code, dcode)}/review/bulk-pass`, { method: "POST" }),
@@ -438,6 +440,9 @@ export const api = {
   clientMaterialsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/materials/client.xlsx`),
   // 六期 issue 1687：导出项目全景（xlsx 带隐藏编号，经统一导入回来）；观察要点抽屉（按场次列完整要点与知识条目）
   factsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/facts/export.xlsx`),
+  // issue 2478：交付管理页头导出交付件总表 / 客户会议表（xlsx，导出即自动登记，审计哈希与件型）
+  docsTableExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/docs/export`, { method: "POST" }),
+  meetingsTableExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/client-meetings/export`, { method: "POST" }),
   observeGuide: (code, role = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/observe-guide${role ? `?role=${encodeURIComponent(role)}` : ""}`),
   clientQuestionnaireXlsx: (code, pack) => download(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/client.xlsx`),
@@ -467,6 +472,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ checkpoint, rev }) }),
     mark: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/marks`, { method: "POST", body: JSON.stringify(body) }),
     offlineXlsx: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/offline.xlsx`),   // issue 1789
+    sessionPack: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/pack`),   // issue 2526 场次离线包
     writtenXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/research/asks/written.xlsx`),   // #1846 书面追问表
     wrapView: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`),
     wrap: (code, mid, body) => request(`/api/projects/${encodeURIComponent(code)}/research/sessions/${mid}/wrap`, { method: "POST", body: JSON.stringify(body) }),
@@ -593,6 +599,8 @@ export const api = {
   // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
   auditMeta: () => request("/api/audit/meta"),
   auditTrend: () => request("/api/audit/trend"),
+  auditCount: (params) => request(`/api/audit/count?${new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),   // 六期 #2448 事件表“共 N 条”
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),
@@ -1095,6 +1103,7 @@ export const api = {
   kbAlarms: () => request("/api/kb/sources/alarms"),
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
   kbReturnsWeekly: () => request("/api/kb/sources/returns/weekly"),   // #2189 采集量近 8 周
+  kbSourceSummary: () => request("/api/kb/sources/summary"),   // #2454 来源与采集汇总（按权威类别）
   // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
   kbDispatch: () => download("/api/kb/sources/dispatch"),
   kbPacks: () => request("/api/kb/sources/packs"),        // #1815 下发包表（按包号逐行）

@@ -110,6 +110,7 @@ kb_repo_publish() {
 #   调用方须定义 cli（转给 python -m app.cli）和 kb_sync_record。成功记进已完成记录；失败记进 <已完成记录>.fail
 #   （一行：批次 清单哈希 连续失败次数），连续失败满 KB_SYNC_FAIL_MAX（默认 3）次记 kb.sync.fail（阶段 import）告警一次，
 #   并推“回传批次连续失败”报警卡（#2099），之后暂停重试这一批，不再每轮整批重跑；采集机重传（manifest.json 变了）或删掉 .fail 里这一行就重新导入。
+#   #2541：导入成功时平台（kb-acquire-import）自己把这一批从报警卡上去掉，重传或删 .fail 行后重导成功也会关卡。
 kb_returns_import() {
   local repo="$1" state="$2" croot="$3" as="$4" max="${KB_SYNC_FAIL_MAX:-3}" fails="$2.fail" m id sum n
   touch "$state" "$fails"

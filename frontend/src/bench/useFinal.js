@@ -18,6 +18,7 @@ export function useFinal(code, dcode) {
   const keep = (t) => { if (t) setTier(t); return t; };
   return {
     level, pending, sections, bulkPassable: level === "review" ? tier.bulk_passable || 0 : 0,
+    selfCheck: tier?.self_check || null,   // issue 2477：定稿前置“草稿通过自检”
     onPass: (seq) => api.reviewPass(code, dcode, seq).then(keep),
     onBatchPass: () => api.reviewBulkPass(code, dcode).then(keep),
     finalize: () => api.finalize(code, dcode),

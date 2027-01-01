@@ -12,7 +12,9 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
+import zipfile
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -63,15 +65,83 @@ def export(db: Session, user: User, project: Project, m: Meeting) -> tuple[str, 
         raise OfflineRecordError(409, f"场次{research.STATUS.get(m.status, m.status)}，不用再导出离线记录表")
     if m.kind == "tech":
         raise OfflineRecordError(422, "技术验证场次按验证记录表记，不出离线记录表")
+    its, data = _xlsx(db, project, m)
+    audit.record(db, actor=user.username, action="research.offline_export", result="ok", project_code=project.code,
+                 session=m.id, items=len(its), items_hash=client_excel.items_hash(its))
+    db.commit()
+    return f"{project.code}-场次{m.seq:02d}-离线记录表.xlsx", data
+
+
+def _xlsx(db: Session, project: Project, m: Meeting) -> tuple[list[Item], bytes]:
     its = items(db, m)
     head = f"{project.code} 离线记录表 · 场次 {m.seq:02d} {research.SESSION_KINDS[m.kind]} {m.dept}".strip()
     data = client_excel.build(KIND, pack(m), project.code, its, heading=head,
                               footer=("本表只记现场所见所闻的文字，回公司后在 回收 页签导入；场次页不设导入。",
                                       "本表用于差距分析与符合性初判，不构成测评或认证结论。"))
-    audit.record(db, actor=user.username, action="research.offline_export", result="ok", project_code=project.code,
-                 session=m.id, items=len(its), items_hash=client_excel.items_hash(its))
+    return its, data
+
+
+def _print_docx(db: Session, project: Project, m: Meeting) -> bytes:
+    """打印形态：本场提纲（本场先确认 + 题卡）与观察表，逐条留结果、备注两栏手写。"""
+    from sqlalchemy import select
+
+    from ..models import ResearchAsk
+    from . import export
+
+    doc, kind = export._load_template(project)
+    title = f"场次 {m.seq:02d} 提纲与观察表"
+    info = " · ".join(x for x in (research.SESSION_KINDS[m.kind], m.dept, m.role_layer,
+                                  m.day.isoformat() if m.day else "") if x)
+    if kind == "builtin":
+        export._cover(doc, title, [project.code, info])
+    safe = export._xml_safe
+    asks = db.scalars(select(ResearchAsk).where(ResearchAsk.target_meeting_id == m.id, ResearchAsk.status == "open")
+                      .order_by(ResearchAsk.id)).all()
+    doc.add_paragraph("一、本场先确认", style="Heading 1")
+    for a in asks:
+        doc.add_paragraph(safe(f"{a.code} {research.ASK_KINDS.get(a.kind, '')} · {a.checkpoint}"
+                               + (f" · {a.text}" if a.text else "")), style="List Number")
+    if not asks:
+        doc.add_paragraph("本场没有遗留追问。")
+    for n, (ik, head) in enumerate((("card", "二、本场提纲（题卡）"), ("obs", "三、观察表")), 1):
+        rows = research._items(db, m, ik)
+        doc.add_paragraph(head, style="Heading 1")
+        if not rows:
+            doc.add_paragraph("本场没有" + ("题卡。" if ik == "card" else "观察项。"))
+            continue
+        t = doc.add_table(rows=1, cols=4)
+        for c, h in zip(t.rows[0].cells, ("编号", "题卡" if ik == "card" else "观察项", "结果", "备注"), strict=True):
+            c.text = h
+        for i in rows:
+            cells = t.add_row().cells
+            for c, v in zip(cells, (f"{ik[0].upper()}-{i.id}", f"{i.label}（{i.checkpoint}）", "", ""), strict=True):
+                c.text = safe(v)
+    doc.add_paragraph("现场只记所见所闻的文字；看到 IP、口令写“已查看，未记录”，不拍屏、不记拓扑。"
+                      "本表用于差距分析与符合性初判，不构成测评或认证结论。")
+    export._mark_pages(doc, False, f"{project.code} · {title}")
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def session_pack(db: Session, user: User, project: Project, m: Meeting) -> tuple[str, bytes]:
+    """issue 2526（总成 5.13.3 会前 ④、5.12.12）：按场次导出离线包 zip——打印形态（提纲与观察表 Word）+
+    离线记录表 Excel（技术验证场次只出 Word）。严格保护不导出；审计只记场次编号、大小、哈希。"""
+    if research._strict(project):
+        raise OfflineRecordError(422, "严格保护项目资料不出现场，不导出离线包，用现场工具带回摘要卡")
+    if m.status not in OPEN:
+        raise OfflineRecordError(409, f"场次{research.STATUS.get(m.status, m.status)}，不用再导出离线包")
+    stem = f"{project.code}-场次{m.seq:02d}"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"{stem}-提纲与观察表.docx", _print_docx(db, project, m))
+        if m.kind != "tech":
+            z.writestr(f"{stem}-离线记录表.xlsx", _xlsx(db, project, m)[1])
+    data = buf.getvalue()
+    audit.record(db, actor=user.username, action="research.session_pack", result="ok", project_code=project.code,
+                 session=m.id, size=len(data), sha256=hashlib.sha256(data).hexdigest()[:16])
     db.commit()
-    return f"{project.code}-场次{m.seq:02d}-离线记录表.xlsx", data
+    return f"{stem}-离线包.zip", data
 
 
 def locate(db: Session, project: Project, pack_code: str) -> Meeting:

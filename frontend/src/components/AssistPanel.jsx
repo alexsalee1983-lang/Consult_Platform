@@ -8,6 +8,7 @@
 // 四期 A35②（第七节 2）：选中一段用一句话提要求，“几种改法”给 2～3 种改法，每种显示删增字数，一键选用 = 替换原区间（可回退）。
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assistSection } from "../api.js";
+import { WebRefs, splitRefs } from "./RefGroups.jsx";   // 六期 issue 2499：网络参考单列，不算进来源统计
 import { WORKFLOWS, findingsLine, sourcesLine, workflowTarget } from "../editor/assist.js";
 import { diffStats, lostRefs, wordDiff } from "../editor/selectEdit.js";
 
@@ -177,6 +178,7 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
           {lost.length > 0 && <div className="assist-bad">改写去掉了来源标注：{lost.join("、")}，接受前请确认。</div>}
           {stopped && <div className="sub">已停止，以上为停止前的部分。</div>}
           {done && <div className={done.sources?.unresolved?.length ? "assist-bad" : "sub"}>{sourcesLine(done.sources)}</div>}
+          {done && <WebRefs refs={splitRefs([], done.web_refs).web} />}
           {done?.findings && <div className={done.findings.qualification?.length ? "assist-bad" : "sub"}>{findingsLine(done.findings)}</div>}
           {done?.demo && <div className="sub">演示模式：未接入模型，以上为示例文字。</div>}
           {segs ? (

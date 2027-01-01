@@ -325,6 +325,8 @@ MATRIX = [
     # 场次离线记录表导出（#1789/#1810）：成员查不存在的场次 404；GRID-B 用户访问 BANK-A 404
     (("GET", "/api/projects/BANK-A/research/sessions/9999/offline.xlsx", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/research/sessions/1/offline.xlsx", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/research/sessions/9999/pack", None), (404, 404, 403, 403, 403)),   # issue 2526
+    (("GET", "/api/projects/GRID-B/research/sessions/1/pack", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),   # 五期 A60
     (("POST", "/api/projects/BANK-A/survey/facts/999999/revise", {"value": "A", "confirmed_role": "负责人"}),

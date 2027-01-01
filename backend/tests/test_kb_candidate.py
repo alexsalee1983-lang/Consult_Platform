@@ -298,3 +298,35 @@ def test_k0015_roundtrip(tmp_path):
         assert {"candidate_since", "candidate_result"} <= cols
     main.dispose()
     kb.dispose()
+
+
+def test_basis_layer_shadow_one_day(tmp_path, monkeypatch):
+    """#2496（负责人 12-30“同意”）：依据层候选影子期按 KB_CANDIDATE_DAYS_BASIS（默认 1 天）单独配置，
+    经验层、方法层仍按 KB_CANDIDATE_DAYS；抽检未判的依据层候选照旧等。"""
+    monkeypatch.setattr(get_settings(), "kb_candidate_days_basis", 1)
+    op, checker, _ = _people()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    manifest, src = _write(tmp_path, title, LAW)
+    day = timedelta(days=1, minutes=1)
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+        vs = _versions(db, title)
+        label = {v.id: f"{v.item.doc_id} v{v.version}" for v in vs}
+        pending = next(v for v in vs if v.sample_state == "pending")
+        method = next(v for v in vs if v.sample_state != "pending")
+        method.item.doc_type = "MTD"                     # 方法层：1 天不晋级
+        db.commit()
+        basis = [v for v in vs if v.id not in (pending.id, method.id)]
+        assert candidate.days_for(method) == 7 and all(candidate.days_for(v) == 1 for v in basis)
+        monkeypatch.setattr(get_settings(), "kb_candidate_days", 0)     # 只缩短不延长：试用、生产 0 天时依据层仍是 0
+        assert candidate.days_for(basis[0]) == 0
+        monkeypatch.setattr(get_settings(), "kb_candidate_days", 7)
+        r = candidate.promote_due(db, dry_run=True, now=utcnow() + timedelta(hours=20))
+        assert not set(label.values()) & set(r.promoted)          # 依据层不满 1 天也不晋级
+        assert candidate.route_all(db, utcnow() + day)[method.id] == "wait_days"
+        r = candidate.promote_due(db, now=utcnow() + day)
+        assert {label[v.id] for v in basis} <= set(r.promoted)
+        assert {label[pending.id], label[method.id]} <= set(r.waiting)
+        _pass_samples(db, checker, [pending])
+        assert label[pending.id] in candidate.promote_due(db, now=utcnow() + day).promoted
+        assert label[method.id] in candidate.promote_due(db, now=utcnow() + LATER).promoted

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import uuid
 
+import pytest
 from sqlalchemy import select
 
 from app import cli
@@ -17,6 +18,12 @@ from . import test_kb_agent_review as ar
 
 lib, model = ar.lib, ar.model
 URL = "https://law.example.gov.cn/p1295/"
+
+
+@pytest.fixture(autouse=True)
+def _prereview_only(monkeypatch):
+    """本文件测依据原文平台初审（程序规则）；#2506 SRC 交 Agent 的路径见 test_kb_src_agent。"""
+    monkeypatch.setattr(get_settings(), "kb_src_agent_review", False)
 
 
 def _src(db, author, title: str, code: str = "", version: str = "2030") -> KbVersion:

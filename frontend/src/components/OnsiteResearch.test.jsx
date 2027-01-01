@@ -55,6 +55,7 @@ vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
     cofill: async () => ({ questions: [], unanswered: 19, open: true }),
+    interviewExport: async (c) => { calls.push(["interviewExport", c]); },
     research: {
       sessions: async () => ({ sessions: sessList || [{ ...sess, points_pending: 3, receivables: 2 }], legacy }),
       legacyPoints: async (c, ev) => { calls.push(["legacy", ev]); return { session: { id: 9 } }; },
@@ -64,6 +65,7 @@ vi.mock("../api.js", async (orig) => ({
       anchor: async (c, mid, iid, cp) => { calls.push(["anchor", iid, cp]); return {}; },
       mark: async (c, mid, body) => { calls.push(["mark", body]); if (markGate) await markGate(); return {}; },
       offlineXlsx: async (c, mid) => { calls.push(["offlineXlsx", mid]); },
+      sessionPack: async (c, mid) => { calls.push(["sessionPack", c, mid]); },
       wrapView: async () => ({ session: 3, receivables: [
         { source: "note:20", name: "漏洞扫描报告 2026Q3.xlsx", checkpoint: "ORG.01", due_on: "2027-03-12" },
         { source: "card:21", name: "补证：备份记录", checkpoint: "ORG.03", due_on: "2027-03-12" }],
@@ -559,4 +561,19 @@ test("取证矩阵 300 个检查点只渲染可见窗口，上下占位行撑高
   expect(real.length).toBeLessThan(60);
   expect(tb.querySelector("tr.vpad[aria-hidden]")).toBeTruthy();
   expect(el.querySelector('[aria-label="取证矩阵"] .tbl-wrap[data-vbox]')).toBeTruthy();
+});
+
+test("issue 2526（总成 5.13.3 会前 ④）：场次会前“导出离线包”按本场次导出（提纲与观察表 + 离线记录表）；严格保护置灰写原因", async () => {
+  await render(<SessionsTab code="BANK-A" />);
+  await act(async () => { btn("会前").click(); });
+  await act(async () => { btn("导出离线包").click(); });
+  expect(calls.at(-1)?.[0]).toBe("sessionPack");
+  expect(calls.at(-1)?.[1]).toBe("BANK-A");
+  expect(calls.at(-1)?.[2]).toBeTruthy();
+  expect(el.textContent).toContain("已导出本场离线包");
+  act(() => root.unmount()); el.remove();
+  await render(<SessionsTab code="BANK-A" tier="strict" />);
+  await act(async () => { btn("会前").click(); });
+  expect(btn("导出离线包").disabled).toBe(true);
+  expect(el.textContent).toContain("严格保护资料不出现场");
 });

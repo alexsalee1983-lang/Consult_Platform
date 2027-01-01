@@ -11,16 +11,19 @@
 9. 模型目录（三期 G2，services/model_catalog.py）：配置了 LLM_MODEL_CATALOG 时按角色（role：generate / review /
    arbitrate）取首选和有序备选，首选调用失败（重试后仍失败）自动换下一个；评审、仲裁排除生成方家族
    （exclude_families），目录里没有别的家族时同家族降级运行并在结果里标 degraded。未配置时与原来完全一致。
+10. 联网搜索两步法（六期 #2497）：web_search() 第一步只带公开问题开搜索；带项目内容的调用恒关，见 docs/模块约定.md 网关约定。
 
 用量（tokens、耗时、重试次数）随结果返回，由调用方写入 llm_usage 表；网关本身不记提问和回复内容。
 """
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import json
 import re
 import threading
 import time
+import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from collections.abc import Callable, Iterable, Iterator
@@ -103,6 +106,7 @@ class _Prepared:
     payload: dict
     pseudo: Pseudonymizer | None = None
     started: float = field(default_factory=time.monotonic)
+    call_id: str = ""            # #2497 补充 6：LLM_WEB_SEARCH 打开后每次调用带编号，供对照出口记录
 
 
 # ---- 测试钩子：注入模拟的传输层和睡眠函数 ----
@@ -233,10 +237,15 @@ def _prepare(message: str, tier: str, project_code: str, level: str, terms: dict
     model = model_for(level)
     payload = {"model": model, "messages": build_messages(text, tier, project_code, system, history),
                "temperature": 0.3}
+    call_id = ""
+    if s.llm_web_search:   # #2497 两步法：带项目内容的调用恒关搜索，显式告诉模型方；带调用编号供出口核实
+        call_id = uuid.uuid4().hex
+        payload["web_search"] = {"enabled": False}
+        payload["metadata"] = {"call_id": call_id}
     if stream:
         payload["stream"] = True
         payload["stream_options"] = {"include_usage": True}
-    return _Prepared(model=model, payload=payload, pseudo=pseudo)
+    return _Prepared(model=model, payload=payload, pseudo=pseudo, call_id=call_id)
 
 
 def _backoff(attempt: int, resp: httpx.Response | None = None) -> None:
@@ -565,6 +574,9 @@ def complete(message: str, *, tier: str, project_code: str, level: str = "standa
                 part = choice["message"]["content"] or ""
             except (ValueError, KeyError, IndexError, TypeError) as e:
                 raise GatewayError("模型返回的结果无法解析", attempts) from e
+            if p.call_id and _search_domains(data, any_hit=True):
+                _search_leak(p.call_id, "response")
+                raise GatewayError("关搜索的调用返回了搜索结果，已告警并丢弃（#2497 出口核实）", attempts)
             text += part
             pt, ct = _usage(data)
             prompt_tokens += pt
@@ -821,6 +833,161 @@ _rerank_last: dict[str, str | None] = {}
 # ---- 向量化 ----
 
 EMBED_DIM = 512   # 与数据库向量列一致（迁移 0014_kb_embedding）；换模型时连同迁移一起改
+
+
+# ---------------------------------------------------------------- 联网搜索（#2497 两步法）
+
+WEB_SEARCH_CALLERS = frozenset({"knowledge", "delivery_step1"})   # 只有网关认的调用方能开，Agent 不能自行打开
+WEB_SEARCH_SYSTEM = ("你在为安全咨询团队检索公开资料（法规、标准、监管通知等）。只回答公开问题，"
+                     "列出要点并注明来源网址；检索结果只作“网络参考”，不作依据。")
+_PROJECT_CODE_RE = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,}-[A-Z0-9]{1,4}(?![A-Za-z0-9])")   # 项目代号形如 BANK-A
+
+
+class WebSearchRefused(Exception):
+    def __init__(self, reason: str, message: str):
+        super().__init__(message)
+        self.reason = reason       # project_context / caller / identifiable
+
+
+@dataclass
+class SearchResult:
+    enabled: bool                  # False：开关关着（空实现）或未配模型地址，没有发出搜索
+    text: str = ""
+    domains: list[str] = field(default_factory=list)
+    model: str = ""
+    refs: list[dict] = field(default_factory=list)   # #2512 网络参考：标题、网址、摘要（只随回答返回，不进审计和日志）
+
+
+def _message(data: dict) -> dict:
+    try:
+        msg = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError):
+        return {}
+    return msg if isinstance(msg, dict) else {}
+
+
+def _search_domains(data: dict, any_hit: bool = False) -> list[str]:
+    msg = _message(data)
+    hits = msg.get("search_results") or data.get("search_results") or []
+    if any_hit:   # 只问有没有搜索痕迹（结果或搜索词），出口核实用
+        return ["*"] if hits or msg.get("search_queries") else []
+    hosts = {httpx.URL(h["url"]).host for h in hits if isinstance(h, dict) and h.get("url")}
+    return sorted(h for h in hosts if h)
+
+
+def _search_refs(data: dict) -> list[dict]:
+    """搜索结果整理成“网络参考”：只收 http(s) 网址，按网址去重；摘要截 300 字。"""
+    out: dict[str, dict] = {}
+    for h in _message(data).get("search_results") or data.get("search_results") or []:
+        url = h.get("url") if isinstance(h, dict) else None
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or url in out:
+            continue
+        summary = next((h[k] for k in ("summary", "snippet", "content") if isinstance(h.get(k), str)), "")
+        out[url] = {"kind": "web", "title": str(h.get("title") or "")[:200], "url": url[:500],
+                    "summary": summary[:300]}
+    return list(out.values())
+
+
+def _search_leak(call_id: str, source: str, db=None, actor: str = "gateway") -> None:
+    """关搜索的调用却有搜索（模型返回了搜索结果 / 出口记录对不上）：计告警指标并写审计，只记调用编号。"""
+    from ..core import audit
+    from ..core.db import SessionLocal
+
+    metrics.WEB_SEARCH_ALERTS.labels("leak").inc()
+    if db is not None:
+        audit.record(db, actor=actor, action="gateway.web_search_leak", result="blocked", call_id=call_id, source=source)
+        return
+    with SessionLocal() as own:
+        audit.record(own, actor=actor, action="gateway.web_search_leak", result="blocked", call_id=call_id,
+                     source=source)
+
+
+def egress_reconcile(db, searched_call_ids: Iterable[str], *, actor: str) -> list[str]:
+    """#2497 补充 6：拿公司代理出口记录里“发出了搜索”的调用编号对照审计，不是 web_search() 放行（ok）的
+    一律判“关搜索仍搜索”，逐条告警并审计。返回对不上的编号。出口记录格式待 #2500 运维答复后接入。"""
+    from sqlalchemy import select
+
+    from ..models import AuditLog
+
+    approved: set[str] = set()
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == "gateway.web_search",
+                                                           AuditLog.result == "ok")):
+        try:
+            approved.add(json.loads(detail or "{}").get("call_id", ""))
+        except ValueError:
+            continue
+    bad = [c for c in dict.fromkeys(searched_call_ids) if c and c not in approved]
+    for c in bad:
+        _search_leak(c, "egress", db=db, actor=actor)
+    return bad
+
+
+def _identifiable(text: str) -> bool:
+    """严格档口径的可识别信息：去标识规则（客户名、地名、系统名、IP 等）或项目代号。"""
+    from ..kb.deid import deidentify
+
+    return bool(deidentify([("", text)], "q").total or _PROJECT_CODE_RE.search(text))
+
+
+def web_search(db, question: str, *, caller: str, actor: str, tier: str = "standard", project_code: str = "",
+               context: str = "", level: str = "standard") -> SearchResult:
+    """两步法第一步（决策记录 2026-12-30）：只带公开问题、开搜索，返回“网络参考”供第二步（关搜索）作输入。
+    带项目上下文（project_code 或项目区内容）一律拒绝；问题先过 guard，严格档再查可识别信息。
+    每次都写审计 gateway.web_search：次数、问题长度、问题哈希、访问域名，不记问题和结果原文。"""
+    from ..core import audit
+
+    s = get_settings()
+    call_id = uuid.uuid4().hex
+    q_hash = hashlib.sha256(question.encode("utf-8")).hexdigest()[:16]
+
+    def note(result: str, **extra) -> None:
+        audit.record(db, actor=actor, action="gateway.web_search", result=result, caller=caller, tier=tier,
+                     count=1, q_len=len(question), q_hash=q_hash, call_id=call_id, **extra)
+
+    if project_code or context:
+        note("refused", reason="project_context")
+        raise WebSearchRefused("project_context", "带项目上下文的调用不能开联网搜索（两步法：第一步只带公开问题）")
+    if caller not in WEB_SEARCH_CALLERS:
+        note("refused", reason="caller")
+        raise WebSearchRefused("caller", "联网搜索只由网关按调用方（知识侧 / 交付侧第一步）打开")
+    result = check(question)
+    if result.blocked:
+        note("blocked", categories=sorted({f.kind for f in result.findings}))
+        raise BlockedError(result)
+    if tier == "strict" and _identifiable(question):
+        note("refused", reason="identifiable")
+        raise WebSearchRefused("identifiable", "严格保护：搜索问题含可识别信息，请改写成公开问题")
+    if not s.llm_web_search or not s.llm_base_url:
+        note("disabled")
+        return SearchResult(enabled=False)
+    ws: dict = {"enabled": True}
+    if caller == "knowledge" and s.llm_web_search_domains.strip():
+        ws["domains"] = [d.strip() for d in s.llm_web_search_domains.split(",") if d.strip()]
+    model = model_for(level)
+    payload = {"model": model, "temperature": 0.3, "web_search": ws,
+               "metadata": {"call_id": call_id},
+               "messages": [{"role": "system", "content": WEB_SEARCH_SYSTEM}, {"role": "user", "content": question}]}
+    with _slot(current_lane()), _client() as client:
+        resp, attempts = _send(client, payload, stream=False)
+    try:
+        data = resp.json()
+        text = data["choices"][0]["message"]["content"] or ""
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise GatewayError("模型返回的结果无法解析", attempts) from e
+    # 补充 7：模型最终拼出的搜索词再过 guard + 可识别信息检测（各档都查），命中即拦截、丢弃结果
+    terms = [t for t in _message(data).get("search_queries") or [] if isinstance(t, str)]
+    hit = sum(1 for t in terms if check(t).blocked or _identifiable(t))
+    if hit:
+        metrics.WEB_SEARCH_ALERTS.labels("search_term").inc()
+        note("blocked", reason="search_term", terms=len(terms), hit_terms=hit,
+             term_hashes=[hashlib.sha256(t.encode("utf-8")).hexdigest()[:16] for t in terms])
+        raise WebSearchRefused("search_term", "模型拼出的搜索词含机密级或可识别信息，已拦截")
+    domains = _search_domains(data)
+    allowed = ws.get("domains") or []
+    off = [d for d in domains if allowed and not any(d == a or d.endswith("." + a) for a in allowed)]
+    note("ok", domains=domains, off_whitelist=len(off), terms=len(terms))
+    return SearchResult(enabled=True, text=text, domains=domains, model=data.get("model", model),
+                        refs=_search_refs(data))
 
 
 class EmbeddingDisabled(GatewayError):

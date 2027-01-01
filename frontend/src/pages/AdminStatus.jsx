@@ -3,8 +3,8 @@ import { api } from "../api.js";
 import { fmtTime } from "../localDate.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
-import { MiniBars } from "../components/V10Charts.jsx";
-import { Spark } from "../components/charts.jsx";
+import { MultiLine } from "../components/V10Charts.jsx";
+import { Legend, Spark } from "../components/charts.jsx";
 import StorageBackup from "./AdminStorage.jsx";   // #1236：模板文件与备份并入本页
 
 // 六期 A142 平台管理 › 运行状况：各组件健康检查一览（取 /api/health）。告警任务视图另见 A153。
@@ -198,6 +198,10 @@ export function StatusTiles({ alerts }) {
   // #2037（60-v10 padmin 运行状况）：接口 p95 近 24 小时逐时，超阈值标红；后端 api_p95 / p95_alert_ms 未到时只画底线（后端字段 #2043）
   const p95 = (d.api_p95 || []).map((x) => ({ label: x.hour, value: x.ms }));
   const hot = p95.filter((x) => d.p95_alert_ms && x.value > d.p95_alert_ms);
+  // #2449（v10 padmin）：两条折线——全部接口 p95 + 我的任务 p95（后端 api_p95_tasks，只算 /api/my-tasks）
+  const tasks = (d.api_p95_tasks || []).map((x) => x.ms);
+  const p95Series = [{ label: "全部接口 p95", values: p95.map((x) => x.value), color: "var(--cyan)" },
+    ...(d.api_p95_tasks ? [{ label: "我的任务 p95", values: tasks, color: "var(--ok)" }] : [])];
   return (
     <>
     <div className="kpis" aria-label="运行计数">
@@ -214,7 +218,9 @@ export function StatusTiles({ alerts }) {
     </div>
     <section className="pnl pad" aria-label="接口 p95">
       <div className="row g6 wrap mb8"><h3 className="h2">接口 p95 · 近 24 小时</h3><span className="sub">超阈值告警</span></div>
-      <MiniBars label="接口 p95 近 24 小时" values={p95} line={d.p95_alert_ms} unit=" 毫秒" />
+      <MultiLine label="接口 p95 近 24 小时" x={p95.map((x) => x.label)} series={p95Series} line={d.p95_alert_ms} unit=" 毫秒" />
+      <Legend parts={[...p95Series.map((s) => ({ label: s.label, color: s.color, value: `${last(s.values) ?? 0} 毫秒` })),
+        ...(d.p95_alert_ms ? [{ label: "阈值", color: "var(--amber)", value: `${d.p95_alert_ms} 毫秒` }] : [])]} />
       <div className="sub mt6"><b>结论：</b>{!d.api_p95 ? "待后端补接口 p95 字段" : hot.length ? `${hot.map((x) => x.label).join("、")} 超阈值，告警已进你的任务` : "近 24 小时都在阈值以下"}。</div>
     </section>
     </>

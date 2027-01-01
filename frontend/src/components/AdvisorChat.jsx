@@ -4,31 +4,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, sendMessage } from "../api.js";
-import { FeedbackKeys, useKbFeedback } from "./KbFeedback.jsx";
+import { RefGroups } from "./RefGroups.jsx";   // 六期 issue 2499：知识库依据 / 网络参考分开
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const fromServer = (m) => (m.role === "user" ? { role: "user", content: m.content }
-  : { role: "ai", id: m.id, content: m.content, interrupted: m.status && m.status !== "ok", references: m.references || [] });
-
-// 依据原文卡：条目编号、版本、出处；项目对话里可标“有用 / 过时 / 不对”（三期 B29）
-export function SourceCards({ refs, code, messageId }) {
-  const fb = useKbFeedback(code, code && messageId && refs?.length ? { message_id: messageId } : null);
-  if (!refs || refs.length === 0) return null;
-  return (
-    <details className="refs refs-c" aria-label="依据原文卡">
-      <summary className="sub">依据 {refs.length} 条（点开看原文出处）</summary>
-      {refs.map((r) => (
-        <div key={r.doc_id} className="row g6 wrap mt4">
-          <span className="ref" title={r.heading || r.title}>
-            <span className="mono">{r.doc_id}</span>{r.version ? ` v${r.version}` : ""} {r.title}{r.heading ? ` · ${r.heading}` : ""}
-          </span>
-          {r.citation && <span className="sub">出处：{r.citation}</span>}
-          {code && messageId && <FeedbackKeys docId={r.doc_id} fb={fb} />}
-        </div>
-      ))}
-    </details>
-  );
-}
+  : { role: "ai", id: m.id, content: m.content, interrupted: m.status && m.status !== "ok", references: m.references || [], webRefs: m.web_refs || [] });
 
 // 严格保护（needs_summary）：对话原文不保存，顾问填去标识摘要（占位符）后才能落地
 export function LandingCard({ x, onDecide, busy }) {
@@ -97,7 +77,7 @@ function Bubble({ m, code, children }) {
     <div className="msg-ai">
       <div className="body pre">{m.content}{m.streaming ? "……" : ""}</div>
       {m.interrupted && <div className="sub">输出中断，内容不完整</div>}
-      <SourceCards refs={m.references} code={code} messageId={m.id} />
+      <RefGroups refs={m.references} webRefs={m.webRefs} code={code} messageId={m.id} />
       {children}
     </div>
   );
@@ -156,7 +136,7 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
         else patchLast((last) => ({ ...last, content: last.content + delta }));
       }, undefined, page);
       const ls = (done.landings || []).map((x, i) => ({ ...x, key: x.id ?? `go-${done.message_id}-${i}` }));
-      if (started) patchLast((last) => ({ ...last, id: done.message_id, streaming: false, references: done.references || [], landings: ls }));
+      if (started) patchLast((last) => ({ ...last, id: done.message_id, streaming: false, references: done.references || [], webRefs: done.web_refs || [], landings: ls }));
       setLandings((old) => [...old, ...ls.filter((x) => x.id)]);
     } catch (e) {
       if (started) patchLast((last) => ({ ...last, streaming: false, interrupted: true }));

@@ -80,6 +80,19 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   expect(c.textContent).not.toMatch(/D1～D8/);
 });
 
+test("issue 2475 变更页签页头“登记变更”只给项目经理：无 manage 不渲染，有则渲染", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: [] });
+  let c = await MANAGE("/project/BANK-A/change");
+  const head = () => [...c.querySelectorAll("button")].filter((b) => b.textContent === "登记变更" && b.classList.contains("sm"));
+  expect(c.textContent).toContain("加一次培训（虚拟）");
+  expect(head()).toHaveLength(0);
+  act(() => root.unmount()); el.remove();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: ["manage"] });
+  c = await MANAGE("/project/BANK-A/change");
+  expect(head()).toHaveLength(1);
+});
+
 test("工作项 1087：变更页内标题为变更登记册；异常处理页文案对齐 54-v4，不再指路收尾", async () => {
   base();
   let c = await MANAGE("/project/BANK-A/change");

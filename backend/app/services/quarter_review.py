@@ -20,8 +20,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core import audit
-from ..core.db import utcnow
+from ..core import audit, clock
 from ..models import AuditLog, Project, SignOff, User
 
 ACTION = "indicators.quarter_review"
@@ -115,7 +114,7 @@ def archived(db: Session, q: date) -> bool:
 
 
 def summary(db: Session, today: date | None = None) -> dict[str, Any]:
-    q = reviewed(today or utcnow().date())
+    q = reviewed(today or clock.today())
     qs = [_prev(_prev(q)), _prev(q), q]
     return {"quarter": str(q), "label": label(q), "archived": archived(db, q), "note": NOTE,
             "metrics": [{"key": k, "name": n, "unit": u, "basis": b} for k, n, u, b in METRICS],
@@ -140,7 +139,7 @@ def due(today: date) -> date:
 
 def tasks(db: Session, today: date | None = None) -> list[dict[str, Any]]:
     """给业务负责人：上季度还没存档就出一张季度评审卡。"""
-    today = today or utcnow().date()
+    today = today or clock.today()
     q = reviewed(today)
     if archived(db, q):
         return []

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { delivStep, delivTo } from "../cockpit/navTree.js";
-import { can } from "../allowed.js";
 import { api } from "../api.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { delivName } from "../delivNames.js";
+import { signConfirm } from "../delivModes.js";
 import { docKind, docRow, liveDelivs, outFiles } from "../delivery.js";
 import { LoadFail, Loading, useFails } from "./common.jsx";
 import RelLink from "./RelLink.jsx";
@@ -33,9 +33,10 @@ export function docPeople(d, members, persons) {
 }
 
 // issue 1880（总成附录 C、AC-docs-07）：已签且需更新的行，签署人（后端 allowed_actions 带 resign）见“补签”，点开签署弹框
+// issue 2479：补签不沿用 can() 的“缺字段按可做”，对象没带 allowed_actions 时不出按钮（后端漏发字段时非签署人也看不到）
+const canResign = (d) => Array.isArray(d.allowed_actions) && d.allowed_actions.includes("resign");
 async function resign(p, d, done, fail) {
-  const r = await askConfirm({ title: `补签 ${delivName(d.code, d.title)}？`, okText: "补签", reason: "补签说明（上游变更为何不影响本件结论）",
-    risk: "原签署版本不动；补签记入签署记录并清除“需更新”。签署不可代理。" });
+  const r = await askConfirm(signConfirm("resign", delivName(d.code, d.title)));
   if (r) api.signoffAction(p.code, d.code, "resign", r).then(done, (e) => fail(e.message || "补签失败"));
 }
 
@@ -87,7 +88,7 @@ export function DocsTable({ p, out, msg, onExportStage, onChanged }) {
                   <td className="mono">{r.internal}</td>
                   <td className="sub">{r.client}</td>
                   <td className="sub">{r.next}
-                    {d.status === "signed" && d.stale && can(d, "resign") && (
+                    {d.status === "signed" && d.stale && canResign(d) && (
                       <button type="button" className="u-btn sm ml8" onClick={() => { setErr(""); resign(p, d, () => onChanged?.(), setErr); }}>补签</button>)}
                   </td>
                 </tr>

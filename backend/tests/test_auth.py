@@ -131,6 +131,7 @@ PROTECTED = [
     ("GET", "/api/audit/status"),
     ("GET", "/api/audit/trend"),                                    # 六期 #2009 近 7 天事件按类别
     ("GET", "/api/audit/heads"),
+    ("GET", "/api/audit/count"),                                    # 六期 #2448 事件表“共 N 条”
     ("GET", "/api/audit/chain-status"),
     ("GET", "/api/audit/deletions"),
     ("GET", "/api/auth/me"),
@@ -400,6 +401,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/research/sessions/1/marks"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/offline.xlsx"),   # issue 1789
+    ("GET", "/api/projects/BANK-A/research/sessions/1/pack"),          # issue 2526 场次离线包
     ("GET", "/api/projects/BANK-A/research/asks/written.xlsx"),        # #1846
     ("POST", "/api/projects/BANK-A/research/sessions/1/wrap"),
     ("GET", "/api/projects/BANK-A/research/sessions/1/cofill"),
@@ -631,6 +633,7 @@ PROTECTED = [
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
     ("GET", "/api/kb/sources/returns"),
+    ("GET", "/api/kb/sources/summary"),
     ("GET", "/api/kb/sources/returns/weekly"),
     ("POST", "/api/kb/sources/returns"),
     ("GET", "/api/kb/sources/dispatch"),

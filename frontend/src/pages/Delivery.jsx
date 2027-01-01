@@ -135,12 +135,26 @@ function DocsHero({ p }) {
   );
 }
 
-// issue 2033：页头操作。导出接口待线 1（总表、会议表 xlsx，自动登记），上线前按钮置灰说明
-const PENDING_EXPORT = "导出接口待上线（线 1 后端）";
-function HeadActs({ tab, onAdd }) {
-  if (tab === "docs") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm" disabled title={PENDING_EXPORT}>导出总表</button></div>;
-  if (tab === "plan") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm" disabled title={PENDING_EXPORT}>导出会议表</button></div>;
-  if (tab === "change") return <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
+// issue 2033：页头操作。issue 2478：导出总表 / 会议表接线 1 导出接口（xlsx，导出即自动登记：哈希、件型、操作人）
+function ExportBtn({ label, run }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const go = async () => {
+    setBusy(true); setMsg("");
+    try { const r = await run(); setMsg(`已导出 ${r?.name || label}，已自动登记`); }
+    catch (e) { setMsg(`导出失败：${e?.message || "请稍后重试"}`); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="row g6"><span className="f1" />{msg && <span className="sub" role="status">{msg}</span>}
+      <button type="button" className="u-btn sm" disabled={busy} onClick={go}>{busy ? "导出中…" : label}</button></div>
+  );
+}
+// issue 2475（总成附录 C、2.11）：“登记变更”只给项目经理（项目 allowed_actions 含 manage），无权限不渲染
+function HeadActs({ code, tab, onAdd, pm }) {
+  if (tab === "docs") return <ExportBtn label="导出总表" run={() => api.docsTableExport(code)} />;
+  if (tab === "plan") return <ExportBtn label="导出会议表" run={() => api.meetingsTableExport(code)} />;
+  if (tab === "change") return pm && <div className="row g6"><span className="f1" /><button type="button" className="u-btn sm pri" onClick={onAdd}>登记变更</button></div>;
   return null;
 }
 
@@ -187,7 +201,7 @@ export function DeliveryManagePage({ code }) {
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, "交付管理")}{/* issue 2033：v10 四页签同一标题“交付管理”，页签说明在哪一页 */}
-          <HeadActs tab={tab} onAdd={() => setAdd((n) => n + 1)} />
+          <HeadActs code={code} tab={tab} pm={can(p, "manage")} onAdd={() => setAdd((n) => n + 1)} />
           {tab === "docs" && (
             <>
               <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
@@ -332,6 +346,52 @@ function TierBar({ p }) {
   );
 }
 
+// issue 2480（总成附录 C 交付设置“改审阅级”）：各交付件当前审阅级；项目经理行内往上改（降级在规则与阈值），写版本 v+1，
+// 带所读版本号保存，别人先改过（409）提示并重新取数，不覆盖
+const TIER_ORDER = ["exempt", "glance", "review", "sign"];
+const TIER_LV = { sign: "签", review: "审", glance: "看", exempt: "免" };
+function TierRow({ code, d, edit, setMsg }) {
+  const [v, setV] = useState(null);
+  const [want, setWant] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => Promise.resolve(api.reviewTier(code, d.code)).then((r) => { setV(r); setWant(r?.level || ""); }, () => setV(false)), [code, d.code]);
+  useEffect(() => { load(); }, [load]);
+  const save = () => {
+    setBusy(true);
+    api.raiseReviewTier(code, d.code, want, v.rev ?? 0).then((r) => { setV(r); setWant(r.level); setMsg(`已改 ${d.code} ${d.title} 为${TIER_LV[r.level]}级（v${r.rev}，留痕）`); },
+      (e) => { setMsg(e?.status === 409 ? `${e.message}，已重新取数` : e?.message || "没改成"); if (e?.status === 409) load(); }).finally(() => setBusy(false));
+  };
+  const from = v ? TIER_ORDER.indexOf(v.level) : -1;
+  return (
+    <tr>
+      <td>{d.code} · {d.title}</td>
+      <td className="sub">{v ? `${TIER_LV[v.base] || "—"}（${v.source === "rule" ? "交付规则" : "产品配置"}）` : "—"}</td>
+      <td>{v === null ? "…" : v === false ? "没取到" : edit ? (
+        <select className="sm" aria-label={`${d.code} 审阅级`} value={want} disabled={busy} onChange={(e) => setWant(e.target.value)}>
+          {TIER_ORDER.slice(Math.max(from, 0)).map((k) => <option key={k} value={k}>{TIER_LV[k]}</option>)}
+        </select>) : <b>{v.level_name || TIER_LV[v.level]}</b>}</td>
+      <td className="sub">{v ? `v${v.rev ?? 0}${v.by ? ` · ${v.by}` : ""}` : ""}</td>
+      {edit && <td>{v ? <button type="button" className="u-btn sm" disabled={busy || want === v.level} onClick={save}>保存</button> : null}</td>}
+    </tr>
+  );
+}
+function TierEdit({ p }) {
+  const [msg, setMsg] = useState("");
+  const edit = can(p, "manage"), ds = liveDelivs(p);
+  if (!ds.length) return null;
+  return (
+    <section className="pnl pad" aria-label="审阅分级">
+      <div className="sb"><b>审阅分级</b><span className="sub">签 / 审 / 看 / 免；项目只能往上调，往下调在 规则与阈值 › 交付规则</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+        <thead><tr><th>交付件</th><th>默认</th><th>本项目</th><th>版本</th>{edit && <th>操作</th>}</tr></thead>
+        <tbody>{ds.map((d) => <TierRow key={d.code} code={p.code} d={d} edit={edit} setMsg={setMsg} />)}</tbody>
+      </table></div>
+      {msg && <div className="sub" role="status">{msg}</div>}
+    </section>
+  );
+}
+
 // 对外格式：本项目导出时用的版式（现有平台能力，只读）；六期 #1149 D17 并入密级标注与术语口径（后端 client-template 一并给）
 // issue 1373（54-v4 P.settings fmt）：交付语言下拉、联合署名、术语映射新增、封面预览；字段由后端 client-template 的 format 给（issue 1372）
 const LANGS = [["zh", "中文"], ["zh-en", "中英对照"], ["en", "英文"]];
@@ -449,7 +509,7 @@ export function DeliverySettingsPage({ code }) {
               <FieldMatrix code={p.code} />
             </>
           )}
-          {tab === "custom" && <><TierBar p={p} /><div className="sub"><RelLink to={`${base(p.code)}/plan`}>客户会议表已移至计划页</RelLink></div><CustomDiff p={p} /></>}
+          {tab === "custom" && <><TierBar p={p} /><TierEdit p={p} /><div className="sub"><RelLink to={`${base(p.code)}/plan`}>客户会议表已移至计划页</RelLink></div><CustomDiff p={p} /></>}
           {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}

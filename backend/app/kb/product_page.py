@@ -4,12 +4,17 @@
 - 题库覆盖率 = 产品视图所选检查点里，至少有一道启用题（本产品题库、题的 checkpoints 含该检查点）的个数 ÷ 所选检查点总数；
   题的检查点来自 E1 题库文件 checkpoints，导入时存进 variants._meta（app/project/survey._validate），未重导的老题不计。
 - 基线版本 = 产品配置 version（问卷、资料清单、观察清单的版本随产品配置，A234）；模板包当前生效版另列。
-- 在用项目数 = 立项快照产品为本产品、未删除、未终止、未验收的项目数（练习项目不算）；只给数，不列项目代号（红线 6）。
+- 在用项目数 = 立项快照产品为本产品、未删除、未终止、未验收的项目数（练习项目不算）；代号只列当前用户是成员的（见下 in_use_codes，红线 6）。
 - 待审基线候选数 = 待审批的“模板与产品基线升版候选”卡（owner_gate TPL）里 target 以本产品代号开头的张数；只给知识管理员。
 问卷槽状态（#2442 v10 kprod）：题库 / 空槽；知识管理员另见第三态“待审候选”——待审批 TPL 卡里 target 为本产品、basis 含该检查点
   全码或其控制项的张数（candidates），其他角色不给。
 交付件结构“章节来源”（#2442）逐行写：文稿类 = 格式骨架 + 产品基线章节 N 节，工具类 = 程序生成 + 产品基线章节；
   分析阶段交付件（差距分析）另加行业包监管段（产品有行业依据时）。
+分工（#2453 v10 kprod）：按控制项一行，默认主责 / 默认印证取产品访谈角色（inputs.personas）里关注含该控制项原域的，
+  题库受访角色命中多的在前、并列按配置顺序；第一个为主责、其余印证。适合方式按本产品题库渠道推：自评→问、访谈 / 讨论→谈、
+  预填→料、带观察提示的现场题→看。立项后成为信息源地图的 Agent 默认版本（roles_note）。
+观察、资料页签列见 #2441（_observe / _docs）。
+在用项目代号（in_use_codes）：只列当前用户是成员的在用项目（红线 6），其他只见数。
 页签“层”：公司格式骨架（模板包报告框架）/ 产品基线（产品配置）/ 行业包（industry_basis）。
 """
 from __future__ import annotations
@@ -21,7 +26,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import Project, ProjectConfig, RuntimeConfigItem, RuntimeConfigVersion, SurveyQuestion
+from ..models import Project, ProjectConfig, ProjectMember, RuntimeConfigItem, RuntimeConfigVersion, SurveyQuestion
 from . import ontology
 
 SKELETON, BASELINE, INDUSTRY = "公司格式骨架", "产品基线", "行业包"
@@ -71,10 +76,51 @@ def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict
     return out
 
 
+def _in_use_where(code: str) -> tuple[Any, ...]:
+    return (ProjectConfig.product == code, Project.deleted_at.is_(None), Project.terminated_on.is_(None),
+            Project.accepted_on.is_(None), ~Project.code.startswith("PRACTICE-"))
+
+
 def in_use(db: Session, code: str) -> int:
     return int(db.scalar(select(func.count(func.distinct(Project.id))).join(ProjectConfig, ProjectConfig.project_id == Project.id)
-                         .where(ProjectConfig.product == code, Project.deleted_at.is_(None), Project.terminated_on.is_(None),
-                                Project.accepted_on.is_(None), ~Project.code.startswith("PRACTICE-"))) or 0)
+                         .where(*_in_use_where(code))) or 0)
+
+
+def in_use_codes(db: Session, code: str, user_id: int | None) -> list[str]:
+    """当前用户是成员的在用项目代号（红线 6：非成员看不到项目）。"""
+    if user_id is None:
+        return []
+    return sorted(set(db.scalars(select(Project.code).join(ProjectConfig, ProjectConfig.project_id == Project.id)
+                                 .join(ProjectMember, ProjectMember.project_id == Project.id)
+                                 .where(ProjectMember.user_id == user_id, *_in_use_where(code)))))
+
+
+WAYS = ("问", "谈", "看", "料")
+CHANNEL_WAY = {"self": "问", "onsite": "谈", "discussion": "谈", "prefill": "料"}
+ROLES_NOTE = "项目立项后成为信息源地图的 Agent 默认版本；项目里人改的格子结项时回写候选。"
+
+
+def _bank(db: Session, code: str) -> list[tuple[SurveyQuestion, dict[str, Any]]]:
+    from ..project.survey import question_meta
+
+    return [(q, question_meta(q)) for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True))
+                                                      .order_by(SurveyQuestion.qid)) if not q.products or code in q.products]
+
+
+def _roles(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], personas: list[dict[str, Any]],
+           bank: list[tuple[SurveyQuestion, dict[str, Any]]]) -> list[dict[str, Any]]:
+    out = []
+    for sel in view.controls:
+        dom = str((raw.get(sel.id) or {}).get("domain", ""))
+        qs = [m for q, m in bank if q.control == sel.id]
+        hits = {r: sum(r in (m.get("roles") or []) for m in qs) for r in (str(p.get("role", "")) for p in personas)}
+        fit = [str(p.get("role", "")) for p in personas if dom and dom in (p.get("focus") or [])]
+        fit.sort(key=lambda r: -hits.get(r, 0))          # 稳定排序：并列保持配置顺序
+        ways = {CHANNEL_WAY.get(str(m.get("channel") or ""), "") for m in qs} | ({"看"} if any(m.get("tips") for m in qs) else set())
+        out.append({"control": sel.id, "name": str((raw.get(sel.id) or {}).get("name", "")), "domain": dom,
+                    "lead": fit[0] if fit else "", "witness": fit[1:], "ways": [w for w in WAYS if w in ways], "layer": BASELINE})
+    return out
+
 
 
 def _pending_cards(db: Session, code: str) -> list[dict[str, Any]]:
@@ -105,7 +151,7 @@ def _source(d: Any, industry: bool) -> str:
     return " + ".join(parts)
 
 
-def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
+def build(db: Session, code: str, *, admin: bool, user_id: int | None = None) -> dict[str, Any]:
     from ..products import config, packs
     from . import panorama as pn
 
@@ -136,13 +182,10 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
                "required": True, "layer": f"{INDUSTRY} · {ind}"} for ind, basis in prod.industry_basis.items()]
     scope += [{"domain": "", "control": "", "name": f["title"], "checkpoints": None, "required": True, "layer": SKELETON}
               for f in files if f["kind"] == "report"]
-    roles = [{"role": str(p.get("role", "")), "focus": [str(x) for x in p.get("focus") or []],
-              "minutes": p.get("minutes"), "layer": BASELINE} for p in inputs.get("personas") or [] if isinstance(p, dict)]
-    observe = [{"qid": q.qid, "control": q.control, "layer": BASELINE}
-               for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
-               if (not q.products or code in q.products) and _channel(q) == "onsite"]
-    docs = [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
-             "required": bool(m.get("required")), "layer": BASELINE} for m in inputs.get("materials") or [] if isinstance(m, dict)]
+    bank = _bank(db, code)
+    roles = _roles(view, raw, [p for p in inputs.get("personas") or [] if isinstance(p, dict)], bank)
+    observe = [_observe(q, m) for q, m in bank if m.get("channel") == "onsite"]
+    docs = _docs(inputs)
     ind = bool(prod.industry_basis)
     outputs = [{"code": d.code, "title": d.title, "stage": d.stage, "source": _source(d, ind),
                 "review": REVIEW_NAMES.get(d.review_profile, ""),
@@ -154,10 +197,11 @@ def build(db: Session, code: str, *, admin: bool) -> dict[str, Any]:
         "coverage": {"rate": round(100 * covered / len(slots)) if slots else 0, "covered": covered, "total": len(slots)},
         "baseline": {"version": prod.version, "expert_review": prod.expert_review,
                      "pack": (pack or {}).get("current")},
-        "in_use": in_use(db, code)}
+        "in_use": in_use(db, code), "in_use_codes": in_use_codes(db, code, user_id)}
     if admin:
         head["candidates"] = len(cards or [])
     return {"code": code, "name": prod.name, "view_kind": prod.view_kind, **head,
+            "roles_note": ROLES_NOTE,
             "tabs": {"scope": scope, "roles": roles, "questions": slots, "observe": observe, "docs": docs, "outputs": outputs},
             "samples": [_sample(f, pack) for f in files if f["kind"] == "sample"]}
 
@@ -172,7 +216,17 @@ def _sample(f: dict[str, Any], pack: dict[str, Any] | None) -> dict[str, Any]:
     return {"key": f["key"], "title": f["title"], "source": src, "purpose": f.get("purpose") or SAMPLE_PURPOSE}
 
 
-def _channel(q: SurveyQuestion) -> str:
-    from ..project.survey import question_meta
+def _observe(q: SurveyQuestion, meta: Mapping[str, Any]) -> dict[str, Any]:
+    """#2441 观察行（60-v10 kprod：编号 / 观察项 / 两行提示）：观察项取题面，提示取题库 observe_tips（导入存 _meta.tips）；
+    题库没写提示时 tips 为空、tips_missing 为真，先列缺，内容由线2 补题库。"""
+    tips = [str(t) for t in meta.get("tips") or []][:2]
+    return {"qid": q.qid, "control": q.control, "item": q.text, "tips": tips, "tips_missing": not tips, "layer": BASELINE}
 
-    return str(question_meta(q).get("channel") or "")
+
+def _docs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """#2441 资料行（60-v10 kprod：资料 / 对应检查点 / 层）：检查点取产品配置 inputs.materials[].checkpoints；没配置时为空（界面写“待配置”）。"""
+    return [{"id": str(m.get("id", "")), "name": str(m.get("name", "")), "provider": str(m.get("provider", "")),
+             "required": bool(m.get("required")),
+             "checkpoints": [str(c).strip() for c in m.get("checkpoints") or [] if str(c).strip()], "layer": BASELINE}
+            for m in inputs.get("materials") or [] if isinstance(m, dict)]
+

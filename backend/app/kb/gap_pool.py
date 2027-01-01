@@ -517,6 +517,23 @@ def recent_returns(db: Session, limit: int = 10) -> list[dict[str, Any]]:
     return out
 
 
+def source_summary(db: Session, packs_limit: int = 200) -> list[dict[str, Any]]:
+    """#2454（60-v10 kopsk“来源与采集”表）：按权威类别汇总——白名单网址数（正式来源，同 whitelist）、最近采集
+    （最近一个回传过且含该类网址的下发包的回传时间）、核验失败数（那一包整包拒收时的问题数，否则 0）。只读计数。"""
+    groups: dict[str, list[str]] = {}
+    for s in db.scalars(select(KbSource).where(KbSource.status == "active")
+                        .order_by(KbSource.authority_level, KbSource.authority_kind, KbSource.url)):
+        groups.setdefault(s.authority_kind, []).append(s.url)
+    packs = list(db.scalars(select(KbDispatchPack).where(KbDispatchPack.returned_at.is_not(None))
+                            .order_by(KbDispatchPack.returned_at.desc(), KbDispatchPack.id.desc()).limit(packs_limit)))
+    out: list[dict[str, Any]] = []
+    for kind, wl in groups.items():
+        last = next((p for p in packs if any(acq.in_whitelist(u, wl) for u in (p.urls or []))), None)
+        out.append({"kind": kind, "urls": len(wl), "last_at": last.returned_at if last else None,
+                    "failed": int(last.problems or 0) if last and last.status == "rejected" else 0})
+    return out
+
+
 def weekly_returns(db: Session, weeks: int = 8, today: date | None = None) -> list[dict[str, Any]]:
     """#2189（60-v10 kopsk“采集量 · 近 8 周”）：按 ISO 周汇总回传核对审计 kb.gap.return——通过文件数、整批拒收文件数与批次数。
     只读计数；拒收审计自 #2189 起带 files，旧记录没有按 0 计、批次照数。"""
@@ -695,6 +712,10 @@ def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
         gap_loop.feed(db, today)                # 四期 B41（六期改接 B70 对账）：对账缺口、引用缺失、法规换版、依据到期 → 缺口；已补齐的关闭
         gap_loop.retry_unavailable(db, today)   # 暂无可用来源满一个月再试
         patrol(db, today)
+        from . import web_find
+
+        web_find.watch(db, today)               # 六期 #2498：联网时效监测（LLM_WEB_SEARCH 关着跳过；6 天内跑过跳过）
+        web_find.fill_gaps(db)                  # 六期 #2498：缺口先联网搜官方原文网址，再排计划、再来源推荐
         run_week(db, today, cap=int(payload.get("cap", DEFAULT_CAP)))
         gap_loop.recommend_week(db)             # 来源推荐 Agent（经网关；没接模型或命中率低于门槛时不调）
         from . import gap_plan

@@ -102,6 +102,9 @@ def test_run_records_numbers_only_and_card_does_not_change_rules(monkeypatch):
     expert = logged_in_client(app, create_user(roles=("knowledge_expert",)))
     body = expert.get("/api/kb/health/trial").json()
     assert body["last"]["deviated"] >= 0 and any(c["ref_id"] == ref for c in body["cards"])
+    # #2455 v10 校准行“偏差 x%（阈值 5%）”：偏差占比按 偏差格 / 判过格 算，阈值取 reconcile.trial.warn_rate（默认 5）
+    last = body["last"]
+    assert last["rate"] == round(last["deviated"] * 100 / last["judged"], 1) and body["threshold"] == 5
     ok = {"decision": "accept", "reason": "偏差可信，按建议收紧"}
     assert expert.post(f"/api/kb/health/trial/{ref}", json=ok).status_code == 403
     c = logged_in_client(app, lead)

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useFinal } from "../bench/useFinal.js";
-import { signChain } from "../bench/workbench.js";
+import { selfCheckWhy, signChain } from "../bench/workbench.js";
 import { fmtTime, serverNow } from "../localDate.js";
 import { Legend, Ring } from "./charts.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -58,6 +58,7 @@ export function PackReview({ p, dcode, title, onExport }) {
   };
   const signed = (so?.status || d?.status) === "signed";
   const pendingReview = fin.level === "review" && fin.pending > 0;
+  const scWhy = selfCheckWhy(fin.selfCheck);   // issue 2477：定稿前置“草稿通过自检”
   const exp = async () => {
     setMsg("");
     try { await onExport(); setMsg("已导出（带隐藏编号，页脚锁定资质边界声明）；改完回“导入刷新”"); } catch (e) { setMsg(e?.message || "导出失败"); }
@@ -74,8 +75,8 @@ export function PackReview({ p, dcode, title, onExport }) {
         <span className="row g8 wrap">
           <button type="button" className="u-btn sm" onClick={exp}>导出编辑</button>
           {signed ? <StatusChip tone="ok">已定稿</StatusChip> : (
-            <button type="button" className="u-btn sm pri" disabled={busy || pendingReview || !d}
-              title={!d ? "还没读到起草稿" : pendingReview ? `还有 ${fin.pending} 段待审核` : undefined} onClick={finalize}>定稿</button>
+            <button type="button" className="u-btn sm pri" disabled={busy || pendingReview || !d || !!scWhy}
+              title={!d ? "还没读到起草稿" : pendingReview ? `还有 ${fin.pending} 段待审核` : scWhy || undefined} onClick={finalize}>定稿</button>
           )}
         </span>
       </div>
