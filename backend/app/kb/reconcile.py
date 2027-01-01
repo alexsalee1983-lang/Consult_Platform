@@ -412,8 +412,13 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
                 why[x] = why.get(x, 0) + 1
         # #2040 v10“四态 · 域 × 层”：该格按知识层分开的章节规则状态（writable / weak / blocked），没有该层槽位不列
         layers = {lay: chapter_status([r for r in rows if r["layer"] == lay]) for lay in dict.fromkeys(r["layer"] for r in rows)}
+        layer_why: dict[str, dict[str, int]] = {}          # #2565 健康总览 域 × 层：按层的原因四类计数
+        for r in rows:
+            for x in r["reasons"] if r["state"] != "ok" else ():
+                lw = layer_why.setdefault(r["layer"], {})
+                lw[x] = lw.get(x, 0) + 1
         cells[dom] = {"status": chapter_status(rows), **n, "chapters": ch_by_domain.get(dom, {}), "reasons": why,
-                      "layers": layers}
+                      "layers": layers, "layer_reasons": layer_why}
     return {"product": demand.product, "industry": industry, "jurisdiction": jurisdiction,
             "chapters": len(chapters), "defined": len(defined), "writable": ok,
             "rate": round(100 * ok / len(defined)) if defined else None,
@@ -594,6 +599,9 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
         b["kind"] = b["key"]
     if head not in runs and head in eng.demands:
         runs[head] = eng.run(head, ind, jur)
+    from . import gap_board
+
+    head_cells = runs[head]["cells"] if head in runs else {}
     return {"rules_version": eng.rules.version,
             "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
             "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
@@ -609,6 +617,12 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             "combo": {"product": head, "industry": ind, "region": region_name(jur),
                       "is_default": (head, ind, jur) == combo},
             "filters": _filters(eng, combo),
+            # #2565（总成 6.2 ③主热图）：所选组合（产品 × 行业 × 地域）下 12 域 × 4 层四态（writable / weak / blocked /
+            # grey=未定义）与原因四类计数；“先补这几格”与缺口列表同一数据源、同一排序（gap_board.priority）
+            "grid_layers": list(GRID_LAYERS),
+            "grid": [{"domain": d.key, "layers": {lay: _grid_cell(head_cells.get(d.key), lay) for lay in GRID_LAYERS}}
+                     for d in eng.onto.domains],
+            "focus": gap_board.focus(db, gap_board._recon(db, eng), product=head, industry=ind, region=jur),
             "applied": {"industry": ind, "region": region_name(jur),
                         "product": product.upper() if product else "全部"},
             # A191（#1433）：domain_rates 给健康总览雷达，按格 可写章节 / 影响章节，前端不另算
@@ -620,6 +634,17 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                        "nodes": [{"key": c["key"], "name": c["name"], "ref": c["ref"], "counts": _chapter_counts(c)}
                                  for c in capability_cells(runs[p], eng.onto)]}
                       for p in prods if kinds[p] == "能力"]}
+
+
+GRID_LAYERS = ("依据", "方法", "实践", "样例")
+
+
+def _grid_cell(c: Mapping[str, Any] | None, layer: str) -> dict[str, Any]:
+    st = ((c or {}).get("layers") or {}).get(layer)
+    if st is None:
+        return {"status": "grey"}
+    why = ((c or {}).get("layer_reasons") or {}).get(layer) or {}
+    return {"status": st, **({"reasons": {k: why[k] for k in REASONS if why.get(k)}} if why else {})}
 
 
 def region_code(region: str | None) -> str | None:

@@ -62,7 +62,8 @@ BUDGETS: list[tuple[str, str, int, int, int]] = [
     (f"/api/projects/{CODE}/members", "lead", *DEFAULT),
     # #1821（总成 6.0 第 7 条）：#1652 后 CI 实测 18ms / 7 条，2500ms → 200ms（P95 另由 test_page_main_p95 按 100ms 卡）
     ("/api/kb/panorama", "lead", 200, 10, 10),
-    ("/api/kb/health/overview", "lead", 300, 15, 15),
+    # #2565 加 v10.2 主热图 12 域 × 4 层（grid 约 1.9KB）与“先补这几格”（≤5 行约 1.8KB）后本机实测 16.9KB（焦点行为空），15 → 20KB
+    ("/api/kb/health/overview", "lead", 300, 20, 15),
     ("/api/kb/gaps/board", "lead", 300, 15, 15),           # #1821：CI 实测 20ms，500 → 300ms
     # #1844 加 v3.5 成功指标与速度块后实测 10.5KB，10 → 12KB；#2396 读快照后命中时本机实测 8ms / 5 条（原现算 52 条），500ms / 60 条 → 200ms / 10 条
     ("/api/indicators?days=30", "lead", 200, 12, 10),

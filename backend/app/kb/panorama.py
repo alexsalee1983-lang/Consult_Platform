@@ -139,6 +139,7 @@ def _pct(a: int, b: int) -> int:
 def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], *, today: date,
               as_of: date | None = None, in_view: set[str] | None = None) -> dict[str, Any]:
     ref = as_of or today
+    everything = rows
     rows = [r for r in rows if r.created <= ref]
     ctl = {k: c for k, c in onto.controls.items() if in_view is None or k in in_view}
     since = ref - timedelta(days=NEW_DAYS)
@@ -163,6 +164,10 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
                 "checkpoints": sum(len(c.checkpoints) for c in ctl.values() if c.domain_key == d.key),
                 "in_view": sum(1 for c in ctl.values() if c.domain_key == d.key) if in_view is not None else None,
                 "new_30d": new[d.key]} for d in onto.domains]
+    if as_of is not None:   # #2565（总成 6.1 ③）：对照某日每格给 delta = 现状 − 对照日（按入库时间回看，之后下线的不回补）
+        now = _layer_counts([r for r in everything if r.created <= today], onto, ctl, in_view)
+        for d in domains:
+            d["delta"] = {ly: now[d["key"]][ly] - d["cells"][ly] for ly in LAYERS}
     levels = Counter(r.level for r in counted)
     types = Counter(INDUSTRY_TYPE if r.kind == "industry" else meta.DOC_TYPES.get(r.doc_type, r.doc_type) for r in counted)
     coverage = []
@@ -184,6 +189,17 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
         "types": [{"label": k, "n": n} for k, n in types.most_common()],
         "growth": growth,
     }
+
+
+def _layer_counts(rows: Iterable[Row], onto: ontology.Ontology, ctl: Mapping[str, Any],
+                  in_view: set[str] | None) -> dict[str, Counter[str]]:
+    """域 → 知识层 → 条数，与 aggregate 的 cells 同一口径（只算挂到视图内控制项的条目）。"""
+    cells: dict[str, Counter[str]] = {d.key: Counter() for d in onto.domains}
+    for r in rows:
+        mine = [c for c in mounted(r, onto) if c in ctl]
+        for dom in {onto.controls[c].domain_key for c in mine}:
+            cells[dom][layer_of(r.doc_type, r.kind)] += 1
+    return cells
 
 
 def _shares(c: Counter[str], total: int) -> dict[str, int]:

@@ -57,12 +57,13 @@ def test_kpis_flow_and_rows():
     f = b["flow"]
     assert (f["pool"], f["agent"], f["collecting"], f["human"], f["review"]) == (5, 1, 1, 3, 1)
     rows = b["rows"]
-    assert [r["fix"] for r in rows] == ["萃取题", "来源确认", "手动下载"]      # 按排序值（紧迫度 ÷ 工时）
-    ext = rows[0]
+    # #2565：人做（卡在人身上）→ 等投料，同组按影响、到期、排序值（紧迫度 ÷ 工时）
+    assert [r["fix"] for r in rows] == ["来源确认", "萃取题", "手动下载"]
+    ext = rows[1]
     assert ext["who"] == "vx_a138" and ext["waited_days"] == 9 and ext["cell"] == "SOC:IRM"
     assert ext["remaining"] == 1 and ext["chapters"] == 1        # SOC:Z-1 还有来源确认那项没补
     assert rows[2]["remaining"] == 0 and rows[2]["chapters"] == 1   # 补完即解锁 1 章
-    assert rows[1]["who"] == "知识管理员"
+    assert rows[0]["who"] == "知识管理员"
 
 
 def test_filters_cell_product_and_mine():
@@ -99,7 +100,7 @@ def test_row_fields_and_chip_counts_2040():
     assert c["how"] == "对账：没有 · 使用信号 3 次 · 业务需求 1 次"
     assert c["wait"] == "卡在人身上" and rows["萃取题"]["wait"] == "等投料" and rows["手动下载"]["wait_key"] == "feed"
     assert rows["萃取题"]["state"] == "勉强" and rows["萃取题"]["how"] == ""
-    assert b["counts"] == {"mine": 1, "all": 3, "person": 3, "approve": 0, "onto": 0, "feed": 2}
+    assert b["counts"] == {"mine": 1, "all": 3, "person": 3, "approve": 0, "onto": 0, "feed": 2, "agent": 1}
     assert m["counts"] == b["counts"] and len(m["rows"]) == 1
 
 

@@ -4,6 +4,7 @@ GET  /api/kb/gaps/board          六期 A138 缺口与补齐页（app/kb/gap_boa
                                   #2224 产品、行业、地域、格子都不带时按业务负责人定的默认组合筛（没设的项 = 全部），
                                   带了以地址为准，空值 = 明确选全部；返回 default 供页面标“默认”
                                   知识专家默认 mine=1“与我相关”（派给本人或本专业），可切全部
+                                  #2565：wait=agent 看 Agent 在补的只读行；offset / limit 分页，返回 total
 POST /api/kb/gaps/{gap_id}/pass   我不熟，转给下一位做过同类项目的人（不是派给本人的 404）
 GET  /api/kb/gaps/purchase       #1234 K2：待决定采购的付费标准缺口（app/kb/gap_purchase.py），只给业务负责人
 POST /api/kb/gaps/{gap_id}/purchase  同意采购（转需人工下载）/ 暂不采购（关缺口），只给业务负责人
@@ -32,13 +33,15 @@ router = APIRouter(prefix="/api/kb/gaps", tags=["kb"], dependencies=[Depends(req
 def get_board(product: str | None = Query(None, max_length=16), industry: str | None = Query(None, max_length=32),
               region: str | None = Query(None, max_length=16),
               cell: str | None = Query(None, max_length=48, pattern=r"^[A-Za-z0-9_-]+:[A-Za-z0-9_.-]+$"),
-              mine: bool = False, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+              mine: bool = False, wait: str = Query("", pattern="^(|agent)$"),
+              offset: int = Query(0, ge=0), limit: int = Query(gap_board.ROW_LIMIT, ge=1, le=gap_board.ROW_LIMIT),
+              db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     me = (user.username, link_pool.scope(db, user))
     default = rule_set.writable_default()   # 不在请求里 sync（性能预算 15 条）；多进程由 runtime_config.follow 追版本
     if product is None and industry is None and region is None and cell is None:   # #2224：无参数用业务负责人定的默认组合
         product, industry, region = default["product"] or None, default["industry"] or None, default["region"] or None
     out = gap_board.board(db, product=product, industry=industry, region=region, cell=cell,
-                          mine=me if mine else None, me=me)
+                          mine=me if mine else None, me=me, wait=wait, offset=offset, limit=limit)
     return {**out, "default": default}
 
 
