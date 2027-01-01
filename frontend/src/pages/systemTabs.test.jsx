@@ -156,6 +156,6 @@ test("运行状况：逐个组件列状态", async () => {
   health = { status: "down", checks: { database: "ok", llm: "demo", redis: "down: refused" } };
   const c = await render(<AdminStatus />);
   const rows = [...c.querySelectorAll("tbody tr")].map((r) => r.textContent);
-  expect(rows).toEqual(["数据库正常", "大模型演示模式", "缓存异常"]);
+  expect(rows).toEqual(["数据库正常", "大模型演示模式", "缓存异常·连不上"]);   // issue 2563（v10.2 2.13 第 3 条）：异常带原因类别
   expect(BANNED.test(c.textContent)).toBe(false);
 });

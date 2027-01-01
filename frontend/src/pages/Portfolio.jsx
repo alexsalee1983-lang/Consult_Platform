@@ -22,7 +22,7 @@ export default function Portfolio() {
   const live = (rows || []).filter((p) => !p.deleted);   // 已删除的项目看“资料删除”页签
   const shown = live.filter(SEGS.find(([k]) => k === seg)[2]);
   return (
-    <div className="col g12">
+    <div className="col g12 pf-page">
       <PageHeader cap="我的项目 · 业务负责人" title="项目总览">
         <span className="u-seg" role="group" aria-label="项目分段">
           {SEGS.map(([k, n, f]) => (
