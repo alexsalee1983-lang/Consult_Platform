@@ -188,7 +188,7 @@ def test_human_gap_in_plan_gets_assignee_and_one_card(monkeypatch):
     day = date(2031, 6, 1)
     vet = create_user(("consultant",))
     other = create_user(("consultant",))
-    monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: [vet[0]])
+    monkeypatch.setattr(gap_plan, "_veterans", lambda db, products, prod=None: [vet[0]])
     with SessionLocal() as db:
         g = _gaps(db, tag, [("ext", 0, None), ("agt", 0, None)])
         g["ext"].route = "extract"
@@ -202,7 +202,7 @@ def test_human_gap_in_plan_gets_assignee_and_one_card(monkeypatch):
         cards = [t for t in my_tasks.collect(db, u) if t.kind == "kb_gap" and t.ref_id == ids["ext"]]
         assert len(cards) == 1
         # 重复 build、调优先级：不改已派的人、不出第二张卡
-        monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: [other[0]])
+        monkeypatch.setattr(gap_plan, "_veterans", lambda db, products, prod=None: [other[0]])
         mp.build(db, day, reason="refresh", rec=rec, v33=_v33(), **CAP)
         monkeypatch.setattr(mp, "today", lambda: day)
         admin = db.scalar(select(User).where(User.username == create_user(("knowledge_admin",))[0]))
@@ -273,7 +273,7 @@ def test_priority_staffs_with_same_products_as_build(monkeypatch):
     tag = secrets.token_hex(3)
     day = date(2031, 7, 1)
     seen: list[set] = []
-    monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: seen.append(set(products)) or [])
+    monkeypatch.setattr(gap_plan, "_veterans", lambda db, products, prod=None: seen.append(set(products)) or [])
     with SessionLocal() as db:
         g = _gaps(db, tag, [("ext", 0, None)])
         g["ext"].route = "extract"

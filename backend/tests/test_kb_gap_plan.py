@@ -152,3 +152,28 @@ def test_route_orders_by_unified_urgency(tmp_path, monkeypatch):
         mine = [r["title"] for r in gap_plan.tasks(db, u, set())]
         assert [t.split("：", 1)[1] for t in mine] == [keys[3], keys[1], keys[2]]
     assert gap_plan._key_products(keys[0]) == {prod}
+
+
+def test_assign_sql_count_flat_in_gap_count():
+    """#2558：_assign 的 SQL 条数不随缺口数增长（_products 只查一次、_veterans 按产品集合缓存）。"""
+    from sqlalchemy import event
+
+    def run(n: int) -> int:
+        tag = secrets.token_hex(3)
+        gaps = [KbGap(id=10_000_000 + i, gap_key=f"sql-{tag}-{i}", need="条目", status="open", route="extract",
+                      assignee="", demand=0) for i in range(n)]
+        products = {g.gap_key: {f"NOPROD{i % 2}"} for i, g in enumerate(gaps)}
+        with SessionLocal() as db:
+            bind = db.get_bind()
+            seen: list[str] = []
+
+            def hook(conn, cursor, statement, *a):
+                seen.append(statement)
+            event.listen(bind, "before_cursor_execute", hook)
+            try:
+                gap_plan._assign(db, gaps, products, datetime(2026, 12, 1, tzinfo=timezone.utc))
+            finally:
+                event.remove(bind, "before_cursor_execute", hook)
+        return len(seen)
+
+    assert run(12) == run(2)

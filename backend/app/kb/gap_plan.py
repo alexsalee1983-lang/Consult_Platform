@@ -72,11 +72,12 @@ def _evalsets(paths: list[Path] | None) -> list[dict]:
     return out
 
 
-def demand(db: Session, today: date, paths: list[Path] | None = None) -> dict[str, dict]:
+def demand(db: Session, today: date, paths: list[Path] | None = None,
+           prod: dict[int, str] | None = None) -> dict[str, dict]:
     """缺口键 → 需要日期、涉及项目、产品。只算在做 / 即将开工（未验收、未终止、未删除）的项目。"""
     live = list(db.execute(select(Project.id, Project.week).where(
         Project.deleted_at.is_(None), Project.terminated_on.is_(None), Project.accepted_on.is_(None))).all())
-    prod = _products(db)
+    prod = _products(db) if prod is None else prod
     out: dict[str, dict] = {}
     for data in _evalsets(paths):
         mine = [(pid, week or 1) for pid, week in live if prod.get(pid) == data["product"]]
@@ -92,9 +93,9 @@ def demand(db: Session, today: date, paths: list[Path] | None = None) -> dict[st
     return out
 
 
-def _veterans(db: Session, products: set[str]) -> list[str]:
-    """做过同类项目的人：同产品项目（已验收或在做、未删除、未终止）的成员，在职。"""
-    pids = [pid for pid, p in _products(db).items() if p in products]
+def _veterans(db: Session, products: set[str], prod: dict[int, str] | None = None) -> list[str]:
+    """做过同类项目的人：同产品项目（已验收或在做、未删除、未终止）的成员，在职。prod：已查好的 _products。"""
+    pids = [pid for pid, p in (_products(db) if prod is None else prod).items() if p in products]
     if not pids:
         return []
     return sorted(set(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
@@ -105,7 +106,8 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
           actor: str = "platform") -> dict[str, int]:
     """给所有未关闭缺口定去向、排需要日期，派萃取题与征集卡，再走一遍提醒。"""
     now = now or utcnow()
-    dem = demand(db, today, paths)
+    prod = _products(db)                               # #2558：demand 与 _assign 共用一份
+    dem = demand(db, today, paths, prod)
     rec = {g["key"]: g for g in reconcile.gap_list(db)[0]}
     gaps = list(db.scalars(select(KbGap).where(KbGap.status == "open")))
     items = {i.import_key: i for i in db.scalars(select(KbItem).where(
@@ -130,7 +132,7 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
     products = {k: set(d["products"]) for k, d in dem.items()}
     for k, g in rec.items():
         products.setdefault(k, set()).update(g["products"])
-    assigned = _assign(db, gaps, products, now)
+    assigned = _assign(db, gaps, products, now, prod)
     db.commit()
     reminded = remind(db, now)
     counts = Counter(g.route for g in gaps)
@@ -144,11 +146,20 @@ def _order(g: KbGap) -> tuple:
     return (-(g.score or 0), g.need_by is None, g.need_by or date.max, -g.demand, g.id)
 
 
-def _assign(db: Session, gaps: list[KbGap], products: dict[str, set[str]], now: datetime) -> int:
+def _assign(db: Session, gaps: list[KbGap], products: dict[str, set[str]], now: datetime,
+            prod: dict[int, str] | None = None) -> int:
+    todo = sorted((g for g in gaps if g.route in ASSIGNED and not g.assignee), key=_order)
+    if not todo:
+        return 0
     load = Counter(db.scalars(select(KbGap.assignee).where(KbGap.status == "open", KbGap.assignee != "")))
+    prod = _products(db) if prod is None else prod     # #2558：只查一次，_veterans 按产品集合缓存
+    vets: dict[frozenset[str], list[str]] = {}
     n = 0
-    for g in sorted((g for g in gaps if g.route in ASSIGNED and not g.assignee), key=_order):
-        pool = [u for u in _veterans(db, products.get(g.gap_key) or {DEFAULT_PRODUCT})
+    for g in todo:
+        want = frozenset(products.get(g.gap_key) or {DEFAULT_PRODUCT})
+        if want not in vets:
+            vets[want] = _veterans(db, set(want), prod)
+        pool = [u for u in vets[want]
                 if u not in (g.passed or []) and load[u] < MAX_OPEN]
         if not pool:
             continue                                   # 没人可派：留空，等下次计划
