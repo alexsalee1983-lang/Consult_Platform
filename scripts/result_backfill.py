@@ -178,6 +178,18 @@ def collect_ci(run: Gh = gh, limit: int = 30) -> dict[str, Any]:
             "scws_fail": scws, "research_fail": research}
 
 
+def _load_pages(text: str) -> list[dict[str, Any]]:
+    """gh --paginate 多页会拼成多段 JSON 数组，逐段解析后合并。"""
+    dec, i, out = json.JSONDecoder(), 0, []
+    text = text.strip()
+    while i < len(text):
+        part, i = dec.raw_decode(text, i)
+        out.extend(part)
+        while i < len(text) and text[i].isspace():
+            i += 1
+    return out
+
+
 def collect_rounds(run: Gh = gh, since: str = ROUNDS_SINCE) -> dict[str, Any]:
     """since 起合并的 PR：打“待测试”的次数即测试机轮数；没打过的（免测）不算。"""
     try:
@@ -185,7 +197,7 @@ def collect_rounds(run: Gh = gh, since: str = ROUNDS_SINCE) -> dict[str, Any]:
                              "--json", "number"))
         counts = []
         for p in prs:
-            ev = json.loads(run("api", f"repos/{{owner}}/{{repo}}/issues/{p['number']}/events", "--paginate"))
+            ev = _load_pages(run("api", f"repos/{{owner}}/{{repo}}/issues/{p['number']}/events", "--paginate"))
             n = sum(1 for e in ev if e.get("event") == "labeled" and (e.get("label") or {}).get("name") == "待测试")
             if n:
                 counts.append(n)

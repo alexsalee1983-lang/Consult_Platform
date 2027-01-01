@@ -129,6 +129,16 @@ def test_collect_rounds_counts_label_events():
     assert got == {"prs": 2, "rounds_max": 3, "over2": 1}             # #12 没测过不算
 
 
+def test_collect_rounds_handles_multi_page_output():
+    lab = {"event": "labeled", "label": {"name": "待测试"}}
+
+    def g(*a: str) -> str:
+        if a[0] == "pr":
+            return json.dumps([{"number": 1}])
+        return json.dumps([lab, {"event": "commented"}]) + "\n" + json.dumps([lab])
+    assert rb.collect_rounds(g, since="2026-12-28") == {"prs": 1, "rounds_max": 2, "over2": 0}
+
+
 def test_collect_errors_become_error_dict():
     def boom(*a: str) -> str:
         raise subprocess.CalledProcessError(1, "gh")
