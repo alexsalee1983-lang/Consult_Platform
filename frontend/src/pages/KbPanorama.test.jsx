@@ -103,7 +103,7 @@ test("AC-kpano-06：下钻：点域行就地展开控制项（issue 2073 手风�
   expect(el.textContent).not.toContain("虚拟正文");
 });
 
-test("AC-kpano-06：工作项 1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
+test("AC-v102-03 AC-kpano-06：工作项 1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
   await render();
   const dom = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody a")].find((a) => a.textContent === "安全监测与运营");
   expect(dom.getAttribute("href")).toBe("/kb/panorama?domain=MON");

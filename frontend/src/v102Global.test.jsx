@@ -1,4 +1,4 @@
-// issue 2563（v10.2 总成 2.13、附录 H.1 第四五行）：AC-v102-01～07——悬停、同级手风琴、左栏组件异常原因与恢复、共用组件名表、项目总览断点。接口打桩，只用虚拟客户
+// issue 2563（v10.2 总成 2.13、附录 H.1 第四五行）：AC-v102-17～26（编号按总成 F.10，#2588 改名）——悬停、同级手风琴、左栏组件异常原因与恢复、共用组件名表、项目总览断点。接口打桩，只用虚拟客户
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +34,7 @@ async function render(node, path = "/my-tasks") {
 }
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = null; el = null; for (const k in stub) delete stub[k]; });
 
-test("AC-v102-01 左栏组件异常：一行写“组件名异常·原因类别”，悬停列各组件与最近失败时间，不含原文", async () => {
+test("AC-v102-17 左栏组件异常：一行写“组件名异常·原因类别”，悬停列各组件与最近失败时间，不含原文", async () => {
   const h = { status: "degraded", checks: { database: "ok", rerank: "down: 重排服务返回 HTTP 401 key=sk-xxx", review_family: "ok" },
     reasons: { rerank: "auth" }, last_failed: { rerank: "2027-01-08T05:40:00+08:00" } };
   expect(healthLine(h)).toBe("重排服务异常·密钥被拒");
@@ -51,7 +51,7 @@ test("AC-v102-01 左栏组件异常：一行写“组件名异常·原因类别�
   expect(c.querySelector('[aria-label="系统状态"]').textContent).not.toMatch(/sk-|key=/);
 });
 
-test("AC-v102-02 后端未给原因字段时兼容：从 down 文本推断类别；探测通过即恢复“系统正常”", () => {
+test("AC-v102-18 AC-v102-19 后端未给原因字段时兼容：从 down 文本推断类别；探测通过即恢复“系统正常”", () => {
   expect(healthLine({ status: "degraded", checks: { embedding: "down: ConnectError" } })).toBe("向量服务异常·连不上");
   expect(healthLine({ status: "degraded", checks: { llm: "down: ReadTimeout" } })).toBe("大模型异常·超时");
   expect(statusText("down: HTTP 402")).toBe("异常·欠费");
@@ -60,7 +60,7 @@ test("AC-v102-02 后端未给原因字段时兼容：从 down 文本推断类别
   expect(healthLine(null)).toBe("检查中");
 });
 
-test("AC-v102-03 review_family 纳入组件名表，缺失只告警不影响总状态；左栏与平台管理同一份 CHECKS", () => {
+test("AC-v102-20 review_family 纳入组件名表，缺失只告警不影响总状态；左栏与平台管理同一份 CHECKS", () => {
   expect(CHECKS.review_family).toBe("审核模型家族");
   expect(healthLine({ status: "ok", checks: { database: "ok", review_family: "warn: 缺第二家族" } })).toBe("系统正常·审核模型家族告警");
   for (const f of ["components/Sidebar.jsx", "pages/AdminStatus.jsx"]) {
@@ -70,7 +70,7 @@ test("AC-v102-03 review_family 纳入组件名表，缺失只告警不影响总�
   }
 });
 
-test("AC-v102-04 同级 <details> 手风琴：点开一个其余收起，不同组互不影响，初次带 open 的不互相收起", async () => {
+test("AC-v102-25 同级 <details> 手风琴：点开一个其余收起，不同组互不影响，初次带 open 的不互相收起", async () => {
   const off = installAccordion(document);
   const box = document.body.appendChild(document.createElement("div"));
   box.innerHTML = '<div id="g1"><details id="a" open><summary>甲</summary>1</details><details id="b"><summary>乙</summary>2</details></div>'
@@ -92,7 +92,7 @@ test("AC-v102-04 同级 <details> 手风琴：点开一个其余收起，不同�
   expect(read("main.jsx")).toMatch(/installAccordion\(\);/);
 });
 
-test("AC-v102-05 悬停反馈规范：普通按钮、主按钮提亮加阴影、芯片、列表行琥珀细条、可点面板手形与 --dur 过渡，减少动效关闭；只用令牌", () => {
+test("AC-v102-26 悬停反馈规范：普通按钮、主按钮提亮加阴影、芯片、列表行琥珀细条、可点面板手形与 --dur 过渡，减少动效关闭；只用令牌", () => {
   for (const re of [
     /\.u-btn:not\(:disabled\):not\(\.on\):hover \{ border-color: var\(--tx3\); background: var\(--s2\); color: var\(--tx\); \}/,
     /\.u-btn\.pri:not\(:disabled\):hover \{ background: var\(--amber\);[^}]*filter: brightness\(1\.12\); box-shadow: 0 2px 10px var\(--shadow\); \}/,
@@ -105,7 +105,7 @@ test("AC-v102-05 悬停反馈规范：普通按钮、主按钮提亮加阴影、
   expect(BLOCK).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
 });
 
-test("AC-v102-06 项目总览断点三档：≤1300px 双栏堆叠、图最大宽 520px；≤1100px 关键数两列；标题区可换行", () => {
+test("AC-v102-21 AC-v102-22 AC-v102-23 项目总览断点三档：≤1300px 双栏堆叠、图最大宽 520px；≤1100px 关键数两列；标题区可换行", () => {
   expect(BLOCK).toMatch(/@media \(max-width: 1300px\) \{ \.ch-pair\.c-3-2\.pf-pair \{ grid-template-columns: minmax\(0, 1fr\); \} \.ch-pair\.pf-pair svg \{ display: block; max-width: 520px; \} \}/);
   expect(BLOCK).toMatch(/@media \(max-width: 1100px\) \{ \.pf-page \.kpis \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/);
   expect(THEME).not.toMatch(/max-width: 1440px\) \{ \.ch-pair\.c-3-2\.pf-pair/);
