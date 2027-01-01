@@ -5,26 +5,34 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { buildIndex, pageOf, readList, searchIndex, writeList } from "../kbList.js";
+import { KB_PAGE, buildIndex, pageOf, readList, searchIndex, writeList } from "../kbList.js";
 import { BatchBar, confirmBig, PickAll, PickOne, useSelection } from "./ListTools.jsx";
 
+const serverPage = ({ rows, total }, p) => {
+  const pages = Math.max(1, Math.ceil(total / KB_PAGE));
+  const page = Math.min(Math.max(1, Math.floor(Number(p)) || 1), pages), start = (page - 1) * KB_PAGE;
+  return { page, pages, total, from: total ? start + 1 : 0, to: Math.min(start + KB_PAGE, total), rows };
+};
+
 // rows：已取到的全部行；text：可搜文本；filters：[[编号, 名称, 判定]]（可无）；prefix：同页多表时区分地址参数
-export function useKbList({ rows, text, filters = null, defaultFilter = "", prefix = "" }) {
+// server：{ rows: 当前页, total }——搜索、筛选、分页都由服务端做（filters 只给 [编号, 名称]，不显示条数）；hook 只管地址参数
+export function useKbList({ rows, text, filters = null, defaultFilter = "", prefix = "", server = null }) {
   const [params, setParams] = useSearchParams();
   const st = readList(params, prefix, defaultFilter || filters?.[0]?.[0] || "");
   const flt = filters ? filters.find((x) => x[0] === st.f) || filters[0] : null;
   const all = rows || [];
-  const base = flt ? all.filter(flt[2]) : all;
-  const matched = text ? searchIndex(buildIndex(base, text), st.q) : base;
-  const pg = pageOf(matched, st.p);
+  const base = flt && !server ? all.filter(flt[2]) : all;
+  const matched = text && !server ? searchIndex(buildIndex(base, text), st.q) : base;
+  const pg = server ? serverPage(server, st.p) : pageOf(matched, st.p);
   const dflt = defaultFilter || filters?.[0]?.[0] || "";
   const set = (next, replace) => setParams((cur) => writeList(cur, prefix, next, dflt), { replace });
   return {
     ...pg,
+    offset: (pg.page - 1) * KB_PAGE,
     q: st.q,
     f: flt?.[0] || "",
-    filters: filters ? filters.map(([id, label, fn]) => ({ id, label, n: all.filter(fn).length })) : null,
-    matched,
+    filters: filters ? filters.map(([id, label, fn]) => ({ id, label, n: server ? null : all.filter(fn).length })) : null,
+    matched: server ? server.rows : matched,
     setQ: (v) => set({ q: v }, true),          // 敲字 replace，不堆历史
     setF: (v) => set({ f: v }, false),         // 切筛选、翻页 push（A187）
     setPage: (n) => set({ p: n }, false),
@@ -103,7 +111,7 @@ export default function KbTable({
         <div className="row g6 wrap mb8" aria-label="列表筛选">
           {list.filters?.map((x) => (
             <button key={x.id} type="button" className={`u-btn sm${list.f === x.id ? " on" : ""}`} aria-pressed={list.f === x.id}
-              onClick={() => list.setF(x.id)}>{x.label} {x.n}</button>
+              onClick={() => list.setF(x.id)}>{x.label}{x.n == null ? "" : ` ${x.n}`}</button>
           ))}
           {search && <input className="inp sm" type="search" aria-label={search.label} placeholder={search.placeholder}
             value={list.q} onChange={(e) => list.setQ(e.target.value)} />}
