@@ -21,7 +21,7 @@ test("平台不外发：材料、日程、催收只说导出或登记", () => {
 test("启动会材料与离线确认表文案按 54-v4", () => {
   const k = src("components/KickoffPack.jsx");
   assert.match(k, /请您确认清单/);
-  assert.match(k, /<th>确认事项<\/th>/);
+  assert.match(k, /<th>事项<\/th>/);   // issue 2583：列名按 v10.2（取代 54-v4 的“确认事项”）
   assert.match(src("components/OfflineConfirm.jsx"), /只含会前打标“会后确认”和会上标“待定”的项/);
 });
 

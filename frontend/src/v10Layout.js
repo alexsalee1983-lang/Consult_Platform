@@ -116,10 +116,10 @@ export const PAGES = [
   { id: "kpano", route: "/kb/panorama", role: "ld", acct: "LEAD", enforce: false, keep: [] },
   { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: false, keep: [] },
   { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: false, keep: [] },
-  { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "p59-kickoff-pack", route: "/project/BANK-A/n1-mat", role: "gw", acct: "CONSULTANT", rail: true, enforce: false, keep: [] },
+  { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
+  { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  { id: "p59-kickoff-pack", route: "/project/BANK-A/n1-mat", role: "gw", acct: "CONSULTANT", rail: true, enforce: true, keep: [] },
 ];
 
 // 演示里不属于页面本身的说明块：本页改动（v10.2）、平台保留项（v10.1）、演示说明、来源回链

@@ -88,7 +88,7 @@ function WeekMeetings({ projects, health }) {
   const rows = weekMeetings(projects, health);
   return (
     <section className="pnl pad" aria-label="本周客户会">
-      <div className="row wrap"><b>本周客户会</b><span className="f1" /><span className="sub">只列你参加的</span></div>
+      <div className="row wrap"><h3 className="h2 fs3">本周客户会</h3><span className="f1" /><span className="sub">只列你参加的</span></div>
       {rows.length ? (
         <div className="row g12 wrap mt6">
           {rows.map(({ p, m }) => (

@@ -141,6 +141,7 @@ test("项目列表：页头有保存视图；本周客户会按日期列出本�
   expect(head).not.toBeNull();
   expect(el.querySelectorAll('[aria-label="保存视图"]').length).toBe(1);
   const wk = el.querySelector('[aria-label="本周客户会"]');
+  expect(wk.querySelector("h3").textContent).toBe("本周客户会");   // issue 2583：v10.2 版面签名按 h3 取面板标题
   const links = [...wk.querySelectorAll("a")];
   expect(links.map((a) => a.getAttribute("href"))).toEqual(["/project/BANK-A/n4-mid-mtg", "/project/GRID-B/n2-onsite"]);
   expect(links[1].textContent).toContain("严格保护");

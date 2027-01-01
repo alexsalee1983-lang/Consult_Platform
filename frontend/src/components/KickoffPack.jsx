@@ -133,8 +133,8 @@ export default function KickoffPack({ code }) {
   };
   const render = (k) => {
     if (k === "confirm") return (
-      <div className="grid-main">
-          <section className="pnl pad" aria-label="请您确认清单">
+      <>{/* issue 2583：同演示 v10.2，待你处理排在清单下方，不另起并排栅格 */}
+          <section className="pad" aria-label="请您确认清单">{/* issue 2583：演示 v10.2 清单表直接在工作台里，不套面板卡片 */}
             <div className="sb">
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
               <button type="button" className="u-btn sm" onClick={() => { setAll(!all); setPg(0); }}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
@@ -142,13 +142,14 @@ export default function KickoffPack({ code }) {
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。与基线不同含会后确认项、改过在哪确认的项与待补项。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}A～G 共 {d.confirm.length} 项 · 会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>类</th><th>确认事项</th><th>建议答案</th><th>定于</th><th>会上结果</th><th>来源</th></tr></thead>
+              <thead><tr><th>类</th><th>事项</th><th>建议答案</th><th>定于</th><th>会上结果</th></tr></thead>{/* issue 2583：列同演示 v10.2，来源并进建议答案格 */}
               <tbody>
                 {shown.slice(page * PS, page * PS + PS).map((r) => (
                   <tr key={r.key}>
                     <td>{r.category} {r.category_name}</td>
                     <td>{r.label}</td>
-                    <td>{r.suggested || "—"}</td>
+                    <td>{r.suggested || "—"}
+                      {r.source === MISSING ? <> <StatusChip tone="warn">待补</StatusChip></> : r.source && <div className="sub">来源：{r.source}</div>}</td>
                     <td>
                       <StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>
                       {!d.where_locked && <button type="button" className="u-btn sm" disabled={busy} aria-label={`${r.label}改到${r.where === "after" ? "会上" : "会后"}`} onClick={() => flip(r)}>改</button>}
@@ -156,7 +157,6 @@ export default function KickoffPack({ code }) {
                       {r.default_where && r.where !== r.default_where && <div className="sub">已改（基线默认{WHERE[r.default_where][0]}）</div>}
                     </td>
                     <td>{result(r)}</td>
-                    <td>{r.source === MISSING ? <StatusChip tone="warn">待补</StatusChip> : <span className="sub">{r.source}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -191,7 +191,7 @@ export default function KickoffPack({ code }) {
           </div>
           {!doubts.length && !golden.length && !failed.length && <div className="sub">没有待你处理的事项</div>}
         </aside>
-      </div>
+      </>
     );
     if (k === "qa") return <SlidesQa code={code} stage="kickoff" title="启动会材料" />;
     if (k === "ppt") return <>
