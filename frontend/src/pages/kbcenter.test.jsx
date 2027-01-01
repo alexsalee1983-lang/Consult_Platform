@@ -150,7 +150,7 @@ test("AC-health-01 / AC-health-08 / 六期 A64 健康总览首屏：一个数 + 
   expect(texts(hm, "th.hm-p")).toEqual(["SOC可写率 75%", "IRE可写率 50%"]);
   expect(hm.querySelector("tbody td").textContent).not.toContain("%");
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
-  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("未定义 2 格");
+  expect(c.querySelector('[aria-label="按产品 × 域看"]').textContent).toContain("未定义 2 格");   // #2566 v10.2：产品 × 域表折叠为第二张表
   expect(c.querySelector('[aria-label="图例"]').textContent).toContain("角标 = 原因（没有 / 过时 / 不可信 / 找不到）");
   expect(c.textContent).not.toMatch(/⛔|够不够/);   // 54-v4 禁用词
   expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅
@@ -178,14 +178,9 @@ test("K3（54-v4 health）：页名健康总览、无月度计划 / 回流汇总
   expect(c.textContent).not.toMatch(/知识健康|月度知识建设|回流学习|规则卡/);
   expect(plan).not.toHaveBeenCalled();
   expect(c.querySelector('[aria-label="依据层可用率"]').textContent).toBe("依据层可用率 91% · 门槛 95%");
-  const g = c.querySelector('[aria-label="缺口去向"]');
-  expect(g.textContent).toContain("未关闭 6 项");
-  expect(g.textContent).toContain("等人做 3（知识管理员 1 · 陈岩 2）");
-  expect(g.textContent).toContain("平台在补 3");
-  expect(g.textContent).toContain("需求未定义 2 格");
-  expect(g.querySelector('[aria-label="卡点"]')).toBeNull();   // issue 2073：v10 与总成都无“卡点”，删
-  expect(g.textContent).not.toContain("卡点");
-  expect(g.querySelector("a").getAttribute("href")).toBe("/kb/gaps");
+  // #2566 v10.2：“缺口去向”块由“先补这几格”（overview.focus，与缺口列表同一数据源）取代，不再另取缺口看板
+  expect(c.querySelector('[aria-label="缺口去向"]')).toBeNull();
+  expect(board).not.toHaveBeenCalled();
 });
 
 test("K3：顾问看健康总览也有依据层可用率，但不出缺口去向、不取缺口数据", async () => {
@@ -309,14 +304,14 @@ test("AC-health-01：A191 健康总览四类图表——三环、30 天走势、
   expect(c.textContent).not.toContain("演示数据");
 });
 
-test("A191 perf：试写校准、缺口去向与对账并发取，不等对账返回", async () => {
+test("A191 perf：试写校准与对账并发取，不等对账返回（#2566：缺口看板不再另取）", async () => {
   roles = ["knowledge_admin"];
   const trial = vi.fn(() => new Promise(() => {}));
   const board = vi.fn(() => new Promise(() => {}));
   Object.assign(stub, { kbHealthOverview: () => new Promise(() => {}), kbTrialCalibration: trial, kbGapBoard: board });
   await render(<KbHealth />, "/kb/health");
   expect(trial).toHaveBeenCalledTimes(1);
-  expect(board).toHaveBeenCalledTimes(1);
+  expect(board).not.toHaveBeenCalled();
 });
 
 test("A191 第五节 #9 / issue 2073（按 v10）：月度计划页签所有人可见只读；顾问也出页签", async () => {

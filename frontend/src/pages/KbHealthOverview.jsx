@@ -7,8 +7,9 @@ import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { SampleEntry } from "../components/SampleView.jsx";
-import { CHART_H, Radar, Ring, Spark } from "../components/charts.jsx";
-import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
+import { CHART_H, Radar, Ring } from "../components/charts.jsx";
+import { MultiLine } from "../components/V10Charts.jsx";
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, GAP_PATH, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
   parseCellKey, rateTone, reasonText, trendText, trendWindow, versionMarks } from "../kbHealth.js";
 
 const SLOT_LT = { ok: "lt-ok", weak: "lt-y", missing: "lt-r" };
@@ -109,45 +110,150 @@ export function heatConclusion(d) {
   return worst ? `${head}；先补“${worst.name}”（${CELL_STATES[worst.st].label}${worst.why ? ` · ${worst.why}` : ""}）。` : `${head}；已定义的格都可写。`;
 }
 
+// #2566 v10.2：30 天趋势改带日期轴的双线图（可写率 + 需求已定义率），下配一句结论
 function Trend30({ trend }) {
   const pts = trendWindow(trend?.points);
   if (pts.length < 2) {
-    // v10 总览有“30 天趋势”区块：点不够也留区块，写空态（字段由后端补：trend.points[{date, rate}] 至少 2 个）
-    return <div aria-label="30 天走势" className="kb-trend30"><h3 className="h2">30 天趋势</h3><div className="sub">待后端补字段：趋势点不足 2 个</div></div>;
+    // 点不够也留区块，写空态（字段由后端补：trend.points[{date, rate}] 至少 2 个）
+    return <section aria-label="30 天走势" className="pnl pad"><h3 className="h2">30 天趋势</h3><div className="sub">待后端补字段：趋势点不足 2 个</div></section>;
   }
+  const x = pts.map((p) => mmdd(p.date));
+  const series = [{ label: "可写率", values: pts.map((p) => p.rate), color: "var(--ok)", cls: "lt-ok" }];
+  if (pts.some((p) => p.defined_rate != null)) series.push({ label: "需求已定义率", values: pts.map((p) => p.defined_rate), color: "var(--cyan)", cls: "tx-c" });
   return (
-    <div aria-label="30 天走势" className="kb-trend30">
+    <section aria-label="30 天走势" className="pnl pad">
       <h3 className="h2">30 天趋势</h3>
-      <div className="sub">走势（30 天）{trend.eta ? ` · 预计达标 ${trend.eta}` : ""}</div>
-      <Spark values={pts.map((p) => p.rate)} h={48} tier="card" label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
-      {/* #2040 v10 另两条：需求已定义率、本月补齐进度（当月至该日补齐的缺口数） */}
-      {pts.some((p) => p.defined_rate != null) && <>
-        <div className="sub mt6">需求已定义率</div>
-        <Spark values={pts.map((p) => p.defined_rate ?? 0)} h={32} tier="card" label={`30 天需求已定义率 ${pts.map((p) => p.defined_rate ?? "—").join("、")}`} />
-      </>}
-      {pts.some((p) => p.fill != null) && <>
-        <div className="sub mt6">本月补齐进度{trend.fill_month != null ? ` · 本月已补齐 ${trend.fill_month} 个缺口` : ""}</div>
-        <Spark values={pts.map((p) => p.fill ?? 0)} h={32} tier="card" label={`30 天本月补齐 ${pts.map((p) => p.fill ?? 0).join("、")}`} />
-      </>}
+      <MultiLine x={x} series={series} unit="%" h={180} label={`30 天可写率 ${pts.map((p) => p.rate).join("、")}`} />
+      <div className="row sub g10 wrap">
+        <span>{x[0]}</span><span className="f1" /><span>{x[x.length - 1]}</span>
+      </div>
+      <div className="row sub g10 wrap">
+        {series.map((v) => <span key={v.label}><span className={v.cls}>■</span> {v.label}</span>)}
+        {trend.eta && <span>预计达标 {trend.eta}</span>}
+      </div>
       <div className="chartnote"><b>结论：</b>{trendConclusion(pts)}</div>
-    </div>
+    </section>
   );
 }
 
+// #2566 v10.2：雷达加 30 天前虚线（domain_rates_base，后端有才画）与原因四类计数（按主热图格数）
+const GRID_REASON = { none: "没有", missing: "没有", stale: "过时", untrusted: "不可信", notfound: "找不到", unfound: "找不到" };
+export function gridReasonCounts(grid) {
+  const n = { 没有: 0, 过时: 0, 不可信: 0, 找不到: 0 };
+  for (const r of grid || []) for (const c of Object.values(r.layers || {})) for (const [k, v] of Object.entries(c.reasons || {})) if (GRID_REASON[k]) n[GRID_REASON[k]] += v;
+  return n;
+}
 function DomainRadar({ d }) {
   const head = d.combo?.product;
   const row = d.cells.find((r) => r.product === head) || d.cells[0];
-  if (!row?.domain_rates) return null;
+  if (!row?.domain_rates) return <section className="pnl pad" aria-label="各域可写率"><h3 className="h2">各域可写率</h3><div className="sub">还没有可算的域</div></section>;
+  const base = row.domain_rates_base;
   const items = d.domains.map((x) => {
     const v = row.domain_rates[x.key];
-    return { axis: x.name, score: v ?? 0, light: v == null ? "g" : TONE_LIGHT[rateTone(v)], why: v == null ? "需求未定义" : `${v}%` };
+    return { axis: x.name, score: v ?? 0, base: base?.[x.key], light: v == null ? "g" : TONE_LIGHT[rateTone(v)], why: v == null ? "需求未定义" : `${v}%` };
   });
+  const why = gridReasonCounts(d.grid);
   return (
     <section className="pnl pad" aria-label="各域可写率">
       <h3 className="h2">各域可写率</h3> <span className="sub">{row.product} · 红虚线 = {d.trend?.target ?? 70}% 验收线 · 灰点 = 需求未定义</span>
       <div className="row jcc">
         <Radar items={items} size={CHART_H.main} pad={50} warn={d.trend?.target ?? 70} label={`${row.product} 各域可写率`} />
       </div>
+      <div className="chartnote">{base ? "虚线为 30 天前。" : ""}原因四类：{Object.entries(why).map(([k, v]) => `${k} ${v}`).join(" · ")}。</div>
+    </section>
+  );
+}
+
+// #2566 v10.2 主热图：所选组合下 12 域 × 4 层四态（grid，H.2），点格进缺口与补齐该格；顾问、项目经理只看状态
+const GRID_STATE = { writable: "writable", weak: "weak", blocked: "blocked", grey: "undefined" };
+export function gridConclusion(d) {
+  const n = { writable: 0, weak: 0, blocked: 0, undefined: 0 };
+  const name = Object.fromEntries((d?.domains || []).map((x) => [x.key, x.name]));
+  let worst = null;
+  for (const r of d?.grid || []) for (const l of d.grid_layers || []) {
+    const c = r.layers?.[l] || {};
+    const st = GRID_STATE[c.status] || "undefined";
+    n[st] += 1;
+    if (st in HEAT_RANK && (!worst || HEAT_RANK[st] < HEAT_RANK[worst.st])) {
+      const k = Object.keys(c.reasons || {}).find((x) => GRID_REASON[x]);
+      worst = { st, name: `${name[r.domain] || r.domain} · ${l}`, why: k ? GRID_REASON[k] : "" };
+    }
+  }
+  if (!(n.writable + n.weak + n.blocked + n.undefined)) return "";
+  const head = `可写 ${n.writable} 格 · 勉强 ${n.weak} 格 · 不能写 ${n.blocked} 格 · 未定义 ${n.undefined} 格`;
+  return worst ? `${head}；先补“${worst.name}”（${CELL_STATES[worst.st].label}${worst.why ? ` · ${worst.why}` : ""}）。` : `${head}；已定义的格都可写。`;
+}
+function GridHeat({ d, fullView, onCell }) {
+  const name = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
+  const lays = d.grid_layers || [];
+  if (!d.grid?.length) return <div className="sub">待后端补字段：所选组合的域 × 层格子（grid）</div>;
+  return (
+    <div className="tbl-wrap">
+      <table className="hm" aria-label="域 × 层热力图">
+        <thead><tr><th />{lays.map((l) => <th key={l}>{l}</th>)}</tr></thead>
+        <tbody>
+          {d.grid.map((r) => (
+            <tr key={r.domain}>
+              <th className="hm-p">{name[r.domain] || r.domain}</th>
+              {lays.map((l) => {
+                const c = r.layers?.[l] || {};
+                const s = GRID_STATE[c.status] || "undefined";
+                const title = `${name[r.domain] || r.domain} · ${l}`;
+                if (s === "undefined") return <td key={l}><div className="hc hc-n" title={`${title}：需求未定义`} /></td>;
+                const cs = CELL_STATES[s];
+                const k = Object.keys(c.reasons || {}).find((x) => GRID_REASON[x]);
+                const why = s === "writable" || !k ? "" : GRID_REASON[k];
+                return (
+                  <td key={l}>
+                    <button type="button" className={`hc ${cs.cls}${why ? " hc-w" : ""}`} aria-label={`${title} ${cs.label}`}
+                      title={`${title}：${cs.label}${why ? ` · 主要原因：${why}` : ""}${fullView ? "" : " · 只看状态"}`} onClick={() => onCell(r.domain)}>
+                      <span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// #2566 v10.2“先补这几格”：与缺口列表同一数据源、同一排序（后端 focus）；只列要人做或等投料，Agent 在补只计数
+export function focusImpact(r) {
+  return `${r.blocking ? "阻塞交付 · " : ""}解锁 ${r.chapters ?? 0} 章 · ${r.projects ?? 0} 个项目要用`;
+}
+function FocusTable({ f, d, fullView }) {
+  const name = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
+  const c = f?.counts || {};
+  const rows = f?.rows || [];
+  return (
+    <section className="pnl pad" aria-label="先补这几格">
+      <div className="sb wrap g8"><h3 className="h2">先补这几格</h3>
+        <span className="sub">按影响排序 · 等人做 {c.person ?? 0} · 平台在补 {c.agent ?? 0} · 等投料 {c.feed ?? 0}</span>
+        {fullView && <RelLink to={GAP_PATH}>看补齐方案</RelLink>}</div>
+      {!f ? <div className="sub">待后端补字段：先补这几格（focus）</div> : rows.length ? (
+        <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>格</th><th>状态</th><th>影响</th><th>卡在</th><th /></tr></thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const dom = (r.cell || "").split(":").pop();
+              return (
+                <tr key={r.gap_id}>
+                  <td>{name[dom] || dom} · {r.layer}</td>
+                  <td><span className={`legend ${r.state === "不能写" ? "hc-r" : r.state === "勉强" ? "hc-o" : "hc-n"}`}>{r.state}</span></td>
+                  <td>{focusImpact(r)}{r.overdue && <b className="lt-r"> · 逾期</b>}</td>
+                  <td>{r.wait_key === "feed" ? "等投料（任何人）" : `${r.who}${r.fix || ""}`}{r.need_by ? ` · ${mmdd(r.need_by)}` : ""}</td>
+                  <td>{fullView && <Link className={`u-btn sm${i ? "" : " pri"}`} to={`${GAP_PATH}?hl=${r.gap_id}`}>去处理</Link>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table></div>
+      ) : <EmptyState title="没有要人做或等投料的格">Agent 正在补的只计数，不逐条列。</EmptyState>}
+      <div className="chartnote">只列要人做或等投料的格；Agent 正在补的只计数，不逐条列。</div>
     </section>
   );
 }
@@ -241,46 +347,6 @@ function CellDrawer({ title, c, onClose, fill }) {
   );
 }
 
-// v10 health 待办卡的动作：认可（缺口待认可）、定义（需求定义）、拍板（待负责人的取舍卡，在我的任务）
-function PageActs({ undefinedCells }) {
-  return (
-    <section className="pnl pad row g8 wrap" aria-label="本页待办动作">
-      <Link className="u-btn sm" to="/kb/gaps?kind=rev">认可</Link><span className="sub">缺口待认可</span>
-      <Link className="u-btn sm" to="/kb/gaps">定义</Link><span className="sub">需求定义 · 未定义 {undefinedCells} 格</span>
-      <Link className="u-btn sm" to="/my-tasks">拍板</Link><span className="sub">待负责人的取舍卡</span>
-    </section>
-  );
-}
-
-function GapFlow({ g, undefinedCells }) {
-  const f = g.flow || {};
-  const human = f.human || 0;
-  const platform = (f.agent || 0) + (f.review || 0);
-  const all = human + platform || 1;
-  const byWho = Object.entries((g.rows || []).reduce((m, r) => ({ ...m, [r.who]: (m[r.who] || 0) + 1 }), {}))
-    .map(([k, n]) => `${k} ${n}`).join(" · ");
-  return (
-    <section className="pnl pad" aria-label="缺口去向">
-      <div className="sb wrap g8">
-        <b>缺口去向</b>
-        <span className="sub">未关闭 {f.pool ?? human + platform} 项 · 与“缺口与补齐”同一份数据</span>
-        <RelLink to="/kb/gaps">看补齐方案</RelLink>
-      </div>
-      <div>
-        <div className="kb-split" aria-label="去向占比">
-          <span className="bg-a" style={{ "--w": (human * 100) / all }} />
-          <span className="bg-c" style={{ "--w": (platform * 100) / all }} />
-        </div>
-        <div className="row sub g10 wrap mt8">
-          <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
-          <span className="legend tx-c">平台在补 {platform}</span>
-          <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 // 六期 B57：月度试写校准只给一行入口（上次校准日期 · 偏差格数 · 待审建议），待审卡在“我的任务”给业务负责人
 export function TrialLine({ t }) {
   if (!t) return null;
@@ -362,19 +428,17 @@ export default function KbHealthOverview({ fill = false }) {
   const [reload, setReload] = useState(0);   // issue 1835 AC-health-03：对账接口出错可重试
   const [cell, setCell] = useState(null);
   const [trial, setTrial] = useState(null);
-  const [gaps, setGaps] = useState(null);
   const [sideFail, setSideFail] = useState({});
-  const [retry, setRetry] = useState(0);   // issue 1426（BS06）：试写校准、缺口去向取数失败显示“没取到”，不当成“没有”
+  const [retry, setRetry] = useState(0);   // issue 1426（BS06）：试写校准取数失败显示“没取到”，不当成“没有”
   const sel = parseCellKey(params.get("cell"));
   const selKey = sel ? cellKey(...sel) : "";
 
-  // A191 perf：试写校准、缺口去向与对账同一时刻发出，不串在对账之后
+  // A191 perf：试写校准与对账同一时刻发出，不串在对账之后
   useEffect(() => {
     // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
-    // K3：缺口去向只给能去处理的人（知识专家、知识管理员、业务负责人）；取不到就不出这一块
+    // #2566 v10.2：“缺口去向”块由“先补这几格”（overview.focus，同一数据源）取代，不再另取缺口看板
     if (!fill) return;
     api.kbTrialCalibration().then((v) => { setTrial(v); setSideFail((o) => ({ ...o, trial: false })); }, () => { setTrial(null); setSideFail((o) => ({ ...o, trial: true })); });
-    api.kbGapBoard().then((v) => { setGaps(v); setSideFail((o) => ({ ...o, gaps: false })); }, () => { setGaps(null); setSideFail((o) => ({ ...o, gaps: true })); });
   }, [fill, retry]);
   useEffect(() => {
     api.kbHealthOverview(JSON.parse(qKey)).then(setD).catch(setError);
@@ -399,6 +463,14 @@ export default function KbHealthOverview({ fill = false }) {
   const tone = rateTone(d.writable_rate);
   const combo = d.combo || {};
 
+  const basisT = d.basis_target ?? 95;
+  const basisOk = d.basis_rate != null && d.basis_rate >= basisT;
+  // 主热图点格：按所选组合的产品 × 该域（知识角色跳缺口与补齐该格，顾问、项目经理开简要抽屉）
+  const onGrid = (dom) => {
+    const key = cellKey(combo.product || d.cells[0]?.product || "", dom);
+    if (fullView) navigate(gapCellPath(params, key)); else update("cell", key);
+  };
+
   return (
     <>
       {(d.banners || []).map((b) => (
@@ -419,29 +491,53 @@ export default function KbHealthOverview({ fill = false }) {
           <span className="tx2">{trendText(d.trend)}</span>
           <span className="sub sep-l">需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
           <span className="sub sep-l" aria-label="依据层可用率">依据层可用率{" "}
-            <b className={d.basis_rate == null ? undefined : d.basis_rate >= (d.basis_target ?? 95) ? "lt-ok" : "lt-r"}>
-              {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {d.basis_target ?? 95}%</span>
-        </div>
-        <div className="row g14 wrap" aria-label="三环">
-          <div className="row g8"><RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={CHART_H.card} /><span className="cap">可写率</span></div>
-          <div className="row g8"><RateRing name="需求已定义率" rate={d.defined_rate} color="var(--tx2)" size={CHART_H.card} /><span className="cap">需求已定义率<br /><span className="sub">并列看，防少定义刷高</span></span></div>
-          <div className="row g8"><RateRing name="依据层可用率" rate={d.basis_rate}
-            color={d.basis_rate != null && d.basis_rate >= (d.basis_target ?? 95) ? "var(--ok)" : "var(--crim)"} size={CHART_H.card} />
-            <span className="cap">依据层可用率<br /><span className="sub">门槛 {d.basis_target ?? 95}%</span></span></div>
-          <Trend30 trend={d.trend} />
+            <b className={d.basis_rate == null ? undefined : basisOk ? "lt-ok" : "lt-r"}>
+              {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {basisT}%</span>
         </div>
         <Trend trend={d.trend} />
       </section>
-      {fill && <PageActs undefinedCells={undefinedCells} />}
-      {fill && gaps && <GapFlow g={gaps} undefinedCells={undefinedCells} />}
-      {fill && sideFail.gaps && <LoadFail what="缺口去向" onRetry={() => setRetry((n) => n + 1)} />}
+      {/* #2566 v10.2 第一行“环 | 趋势”（c-1-2） */}
+      <div className="ch-pair c-1-2">
+        <section className="pnl pad" aria-label="三环">
+          <div className="row g14 wrap jcc">
+            <RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={CHART_H.card} />
+            <RateRing name="需求已定义率" rate={d.defined_rate} color="var(--cyan)" size={CHART_H.card} />
+            <RateRing name="依据层可用率" rate={d.basis_rate} color={basisOk ? "var(--ok)" : "var(--crim)"} size={CHART_H.card} />
+          </div>
+          <div className="row sub g10 wrap">
+            <span>可写率 {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
+            <span>需求已定义率 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}（并列看，防少定义刷高）</span>
+            <span title={`依据层是发布门槛，低于 ${basisT}% 顶部出红线横幅`}>依据层可用率 {d.basis_rate == null ? "—" : `${d.basis_rate}%`}（门槛 {basisT}%）</span>
+            {d.trend?.fill_month != null && <span>本月已补齐 {d.trend.fill_month} 个缺口</span>}
+          </div>
+        </section>
+        <Trend30 trend={d.trend} />
+      </div>
       {!d.cells.length && (
         <EmptyState title="还没有产品可算可写率" action={<SampleEntry what="健康总览"><SampleHeat /></SampleEntry>}>
-          这页看知识能不能支撑写稿：产品的章节槽位定义好、条目入库后，按产品 × 控制域出热力图。
+          这页看知识能不能支撑写稿：产品的章节槽位定义好、条目入库后，按控制域 × 层出热力图。
         </EmptyState>
       )}
-      <section className="pnl pad" aria-label="热力图">
-        <h3 className="h2">四态 · 域 × 层</h3>
+      {/* 第二行“热力 | 雷达”：主热图 = 所选组合下 12 域 × 4 层 */}
+      <div className="ch-pair">
+        <section className="pnl pad" aria-label="热力图">
+          <h3 className="h2">四态 · 域 × 层</h3>
+          <GridHeat d={d} fullView={fullView} onCell={onGrid} />
+          <div className="row sub g10 wrap" aria-label="图例">
+            <span className="legend hc-g">可写</span>
+            <span className="legend hc-o">勉强</span>
+            <span className="legend hc-r hc-x">不能写</span>
+            <span className="legend hc-n">未定义</span>
+            <span>· 角标 = 原因（没有 / 过时 / 不可信 / 找不到）</span>
+          </div>
+          {d.grid?.length > 0 && <div className="chartnote"><b>结论：</b>{gridConclusion(d)}{fullView ? "" : " 点格只看状态和受影响章节。"}</div>}
+        </section>
+        <DomainRadar d={d} />
+      </div>
+      <FocusTable f={d.focus} d={d} fullView={fullView} />
+      {/* “按产品 × 域看”：保留平台的产品 × 域表，作第二张表默认折叠，标题写对 */}
+      <details className="pnl pad" aria-label="按产品 × 域看">
+        <summary className="sb wrap g8"><h3 className="h2">按产品 × 域看</h3><span className="sub">平台保留 · 默认收起</span></summary>
         <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
@@ -474,25 +570,18 @@ export default function KbHealthOverview({ fill = false }) {
             </tbody>
           </table>
         </div>
-        <div className="row sub g10 wrap" aria-label="图例">
-          <span className="legend hc-g">可写</span>
-          <span className="legend hc-o">勉强</span>
-          <span className="legend hc-r hc-x">不能写</span>
-          <span className="legend hc-n">未定义 {undefinedCells} 格</span>
-          <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
+        <div className="row sub g10 wrap">
+          <span>未定义 {undefinedCells} 格 · 大字 = 可写章节 / 影响章节；格内不打分，百分比只在行头与顶部汇总</span>
           <span>· 当前筛选：{a.industry || "默认"} · {a.region || "默认"} · {a.product || "全部"}</span>
         </div>
         {d.cells.length > 0 && <div className="chartnote"><b>结论：</b>{heatConclusion(d)}</div>}
-        <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
-          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
-        <TrialLine t={trial} />
-        {sideFail.trial && <LoadFail what="试写校准" onRetry={() => setRetry((n) => n + 1)} />}
-      </section>
+      </details>
       {d.views?.map((v) => <CapView key={v.product} v={v} />)}
-      <div className="grid2">
-        <DomainRadar d={d} />
-        <ProductBars cells={d.cells} />
-      </div>
+      <ProductBars cells={d.cells} />
+      <div className="sub" aria-label="图下注">规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · 快照 ${d.updated_at}` : ""} ·
+        可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
+      <TrialLine t={trial} />
+      {sideFail.trial && <LoadFail what="试写校准" onRetry={() => setRetry((n) => n + 1)} />}
       {sel && (fullView ? <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />
         : <CellBrief title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />)}
     </>

@@ -40,7 +40,7 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
   cells: [{ product: "SOC", rate: 75, domains: { GOV: { writable: 1, blocked: 1, reasons: { missing: 2 } }, MON: { writable: 3 } },
     domain_rates: { GOV: 50, MON: 100 } }] };
 
-test("health：页签“总览”“月度计划”，h3 四块，认可 / 定义 / 拍板三个动作按钮", async () => {
+test("health：页签“总览”“月度计划”，h3 四块；#2566 v10.2 删写死的认可 / 定义 / 拍板三个按钮", async () => {
   Object.assign(stub, { myTasks: () => Promise.resolve({ tasks: [] }), kbHealthOverview: () => Promise.resolve(OVERVIEW),
     kbTrialCalibration: () => Promise.resolve(null), kbGapBoard: () => Promise.resolve({ flow: {}, rows: [] }) });
   const c = await render(<KbHealth />, "/kb/health");
@@ -48,11 +48,7 @@ test("health：页签“总览”“月度计划”，h3 四块，认可 / 定�
   const h3 = texts(c, "h3");
   for (const t of ["30 天趋势", "四态 · 域 × 层", "各域可写率", "逐产品可写率"]) expect(h3).toContain(t);
   const btn = texts(c, "button, a[href]");
-  for (const t of ["认可", "定义", "拍板"]) expect(btn).toContain(t);
-  const href = (t) => [...c.querySelectorAll("a[href]")].find((a) => a.textContent.trim() === t).getAttribute("href");
-  expect(href("认可")).toContain("/kb/gaps");
-  expect(href("定义")).toContain("/kb/gaps");
-  expect(href("拍板")).toBe("/my-tasks");
+  for (const t of ["认可", "定义", "拍板"]) expect(btn).not.toContain(t);
 });
 
 test("health：趋势点不足时 30 天趋势区块仍在，写空态", async () => {
