@@ -125,11 +125,13 @@ def test_reconcile_rates_and_cells(rules):
     assert (r["chapters"], r["defined"], r["writable"], r["rate"], r["defined_rate"]) == (3, 1, 1, 100, 67)
     assert r["basis_rate"] == 100 and r["cells"] == {"GOV": {"status": "writable", "ok": 2, "weak": 0, "missing": 0,
                                                        "chapters": {"writable": 1, "weak": 0, "blocked": 0},
-                                                       "reasons": {}, "layers": {"依据": "writable", "方法": "writable"}}}
+                                                       "reasons": {}, "layers": {"依据": "writable", "方法": "writable"},
+                                                       "layer_reasons": {}}}
     r = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
     assert (r["defined"], r["writable"], r["rate"]) == (2, 1, 50)
     assert r["cells"]["MON"] == {"status": "blocked", "ok": 0, "weak": 0, "missing": 1,
-                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}, "reasons": {"none": 1}, "layers": {"实践": "blocked"}}
+                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}, "reasons": {"none": 1}, "layers": {"实践": "blocked"},
+                                "layer_reasons": {"实践": {"none": 1}}}
     # A137：格子角标原因换页面键（没有 / 过时 / 不可信），灰格不带
     assert rc._chapter_counts({**r["cells"]["MON"], "chapters": {"blocked": 1}}) == {
         "writable": 0, "weak": 0, "blocked": 1, "reasons": {"missing": 1}}

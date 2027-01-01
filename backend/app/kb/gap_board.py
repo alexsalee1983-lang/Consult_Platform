@@ -29,13 +29,22 @@ FIX = {"collect": "采集", "draft": "Agent 起草", "extract": "萃取题", "so
 WHO = {"confirm": "知识管理员", gap_pool.MANUAL: "知识管理员", gap_pool.LEGAL: "法务"}
 DONE = ("published", "collected")
 FEED_FIX = {"萃取题", "征集", "手动下载"}     # #2040 v10“等投料”：要人投料或回答的缺口（与前端 KbGaps FEED_FIX 同口径）
-WAIT = {"approve": "待认可 · 不阻塞", "feed": "等投料", "person": "卡在人身上"}
+WAIT = {"approve": "待认可 · 不阻塞", "feed": "等投料", "person": "卡在人身上", "agent": "Agent 在补"}
 ROW_LIMIT = 200
+# #2565（总成 6.3 ④排序、6.2“先补这几格”同一排序键）：人做 → 待认可 → 等投料 → Agent 在补
+GROUP = {"person": 0, "approve": 1, "feed": 2, "agent": 3}
+FOCUS_N = 5
 
 
-def _recon(db: Session) -> dict[str, dict[str, Any]]:
+def priority(r: Mapping[str, Any]) -> tuple[Any, ...]:
+    """缺口列表与健康总览“先补这几格”共用的唯一排序键：组（人做 → 待认可 → 等投料 → Agent）→ 阻塞在办交付在前 →
+    影响（解锁章数 × 项目数）从大到小 → 到期日近的在前（没有到期日排后）→ 排序值（紧迫度 ÷ 工时）→ 编号。"""
+    return (GROUP[r["wait_key"]], not r["blocking"], -r["impact"], r["need_by"] or "9999-12-31", -r["sort"], r["id"])
+
+
+def _recon(db: Session, eng: reconcile.Engine | None = None) -> dict[str, dict[str, Any]]:
     """缺口键 → 对账信息（产品、范围、格子、章节、排序值），与 reconcile.gap_list 同一份对账。"""
-    eng = reconcile.Engine(db)
+    eng = eng or reconcile.Engine(db)
     runs = reconcile._gap_runs(eng)
     gaps, _ = reconcile.collect_gaps(runs, eng.frameworks, eng.rules)
     cells: dict[str, set[str]] = {}
@@ -82,18 +91,24 @@ def _source_of(g: KbGap, sources: list[tuple[str, str]]) -> str:
 
 
 def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime,
-         sources: list[tuple[str, str]] | None = None, packs: Mapping[int, str] | None = None) -> dict[str, Any]:
+         sources: list[tuple[str, str]] | None = None, packs: Mapping[int, str] | None = None,
+         agent: bool = False) -> dict[str, Any]:
     since = aware(g.routed_at) or aware(g.opened_at) or now
     chapters = len(info["chapters"]) if info else 0
     fix = HUMAN_PLANS.get(g.plan) or HUMAN_ROUTES.get(g.route) or FIX.get(g.route, "采集")
     status = reconcile.gap_status(info)
     origin, how = _origin(g, status["reason_label"])
-    wait = "approve" if status["endorse_pending"] else "feed" if fix in FEED_FIX else "person"
+    wait = "agent" if agent else "approve" if status["endorse_pending"] else "feed" if fix in FEED_FIX else "person"
+    projects = int(g.demand or 0)
     return {"id": g.id, "key": g.gap_key[:200], "need": g.need, "layer": info["layer"] if info else "",
             "what": list(info["what"][:3]) if info else [], "cell": info["cells"][0] if info and info["cells"] else "",
             "fix": fix, "who": g.assignee or WHO.get(g.plan, "知识管理员"), "waited_days": max(0, (now - since).days),
             "demand": g.demand, "need_by": g.need_by.isoformat() if g.need_by else None,
             "chapters": chapters, "remaining": others, "sort": info["sort"] if info else round(g.score, 2),
+            # #2565：影响 = 解锁章数 × 要用的项目数；逾期 = 过了需要日期；阻塞 = 不能写且有在办 / 即将开工项目要用
+            "projects": projects, "impact": chapters * projects,
+            "overdue": bool(g.need_by and g.need_by < now.date()),
+            "blocking": status["status"] == "blocked" and projects > 0, "readonly": agent,
             **status,
             # #2040 v10 缺口表：状态（可写 / 勉强 / 不能写）、怎么来的、来源、卡在哪（等谁）；wait_key 供筛选芯片
             "state": status["status_label"], "how": how, "origin_label": origin, "wait_key": wait, "wait": WAIT[wait],
@@ -117,9 +132,11 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
           cell: str | None = None, now: datetime | None = None,
           mine: tuple[str, set[str] | None] | None = None,
           recon: Mapping[str, Mapping[str, Any]] | None = None,
-          me: tuple[str, set[str] | None] | None = None) -> dict[str, Any]:
+          me: tuple[str, set[str] | None] | None = None, wait: str = "", offset: int = 0,
+          limit: int = ROW_LIMIT) -> dict[str, Any]:
     """mine=(用户名, 本专业产品或 None)：知识专家“与我相关”——清单只留派给本人或本专业格子的，四数与流向不变。
-    me=(用户名, 本专业产品或 None)：只用来算筛选芯片的“与我相关”数（#2040 counts），不筛清单。"""
+    me=(用户名, 本专业产品或 None)：只用来算筛选芯片的“与我相关”数（#2040 counts），不筛清单。
+    #2565：wait="agent" 时清单换成 Agent 在补的只读行（readonly）；清单按 priority 排、offset / limit 分页，total 为分页前行数。"""
     now = now or utcnow()
     product = product.upper() if product else None
     region = reconcile.region_code(region)
@@ -147,7 +164,7 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
                                              .order_by(KbSource.code))]
     pk = gap_pool.pack_codes_by_gap(db)
     out = [_row(g, info.get(g.gap_key), others(g), now, sources, pk) for g in human]
-    out.sort(key=lambda r: (-r["sort"], -r["waited_days"], r["id"]))
+    out.sort(key=priority)
     # AC-gap-04（总成 6.0 第 3 条 D2）：待认可的公司做法单列“待认可（后补清单，不阻塞）”，不计卡在人身上
     pending = [r for r in out if r["endorse_pending"]]
     out = [r for r in out if not r["endorse_pending"]]
@@ -160,9 +177,12 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     me = me or mine
     counts = {"mine": sum(1 for r in out if related(r, me)) if me else 0, "all": len(out) + len(pending),
               "person": len(out), "approve": len(pending), "onto": 0,
-              "feed": sum(1 for r in out if r["wait_key"] == "feed")}
+              "feed": sum(1 for r in out if r["wait_key"] == "feed"), "agent": len(agent)}
+    if wait == "agent":
+        out = sorted((_row(g, info.get(g.gap_key), others(g), now, sources, pk, agent=True) for g in agent), key=priority)
     if mine is not None:
         out = [r for r in out if related(r, mine)]
+    total = len(out)
 
     closed = [g for g in db.scalars(select(KbGap).where(KbGap.status == "closed", KbGap.close_reason.in_(DONE),
                                                         KbGap.closed_at.is_not(None)))
@@ -183,7 +203,28 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
                      "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
             "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
                      "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
-            "counts": counts, "rows": out[:ROW_LIMIT], "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
+            "counts": counts, "rows": out[offset:offset + limit], "total": total, "offset": offset, "limit": limit,
+            "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
+
+
+def focus(db: Session, info: Mapping[str, Mapping[str, Any]], *, product: str | None, industry: str | None,
+          region: str | None, now: datetime | None = None) -> dict[str, Any]:
+    """#2565（总成 6.2“先补这几格”）：所选组合下要人做或等投料的缺口前 FOCUS_N 行（与缺口列表同一数据源、同一 priority），
+    平台在补只计数。只一条 SQL（未关闭缺口），不取来源与下发包。"""
+    now = now or utcnow()
+    product = product.upper() if product else None
+    region = reconcile.region_code(region)
+    rows = [g for g in db.scalars(select(KbGap).where(KbGap.status == "open").order_by(KbGap.id))
+            if _match(info.get(g.gap_key), product, industry, region, None)]
+    kind = {g.id: owner(g) for g in rows}
+    out = sorted((r for r in (_row(g, info.get(g.gap_key), 0, now) for g in rows if kind[g.id] == "human")
+                  if not r["endorse_pending"]), key=priority)
+    keep = ("cell", "layer", "state", "status", "chapters", "projects", "impact", "overdue", "blocking", "who",
+            "need_by", "wait_key", "wait", "fix")
+    return {"rows": [{"gap_id": r["id"], **{k: r[k] for k in keep}} for r in out[:FOCUS_N]],
+            "counts": {"person": sum(r["wait_key"] == "person" for r in out),
+                       "agent": sum(1 for g in rows if kind[g.id] == "agent"),
+                       "feed": sum(r["wait_key"] == "feed" for r in out)}}
 
 
 def _options(info: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:
