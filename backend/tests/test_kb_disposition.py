@@ -468,6 +468,20 @@ def test_check_reports_stall_overdue_and_missed_rounds():
         assert dp.check(db) == []
 
 
+def test_check_reports_owner_push_missing_2598():
+    """#2598 N12：须人担责有条目但近 OWNER_HOURS 小时没有推负责人（kb.disposition_owner 审计为 0）即告警，推过就不报。"""
+    from app.core import audit
+
+    later = utcnow() + timedelta(hours=dp.OWNER_HOURS + 1)          # 窗口内没有任何测试写的推送审计
+    with SessionLocal() as db:
+        audit.record(db, actor="platform", action=dp.ACTION, result="allowed", total=5, stalled=[], human_required=7)
+        assert any("没推负责人" in x and "7" in x for x in dp.check(db, now=later))
+        audit.record(db, actor="platform", action=dp.OWNER_ACTION, result="allowed", total=7, pushed=7)
+        assert not any("没推负责人" in x for x in dp.check(db))
+        audit.record(db, actor="platform", action=dp.ACTION, result="allowed", total=5, stalled=[], human_required=0)
+        assert not any("没推负责人" in x for x in dp.check(db, now=later))
+
+
 def test_cli_check_returns_1_on_alert(monkeypatch, capsys):
     import argparse
 

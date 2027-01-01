@@ -68,7 +68,7 @@ import logging
 import re
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -105,6 +105,7 @@ EXPIRED = "manual_expired"                # #2300：人工卡超 30 天按类别
 MANUAL_MAX_DAYS = 30                      # #2300：人工卡在审超过这么多天无人处理即批量驳回
 OWNER_DAILY = 10                          # #2300：须人担责的每天推负责人条数
 OWNER_ACTION = "kb.disposition_owner"
+OWNER_HOURS = 26                          # #2598：须人担责有条目、这么多小时没推负责人即告警（每天一推，留 2 小时余量）
 CODE = "code_stuck"                       # #2270：文号永久卡点去重采 / 驳回的原因键（不算人工卡）
 AGENT_RETRY = source_fill.FILL_RETRY      # Agent 审核没判成 / 暂停转人工的最多重排次数
 RETRY_HOURS = 6                           # 两次重排至少间隔（worker 每小时跑一轮）
@@ -808,6 +809,11 @@ def check(db: Session, now: datetime | None = None, max_hours: float = 3) -> lis
         out.append(f"知识人工卡在审超 {MANUAL_MAX_DAYS} 天无人处理，本轮按类别批量驳回 {sum(ex.values())} 条（"
                    + "、".join(f"{MANUAL_REASONS.get(k, k)} {n}" for k, n in sorted(ex.items()))
                    + "），驳回不删除，可重采或补原件后重新提交；#2300")
+    human = int(d.get("human_required") or 0)
+    if human and not db.scalar(select(AuditLog.id).where(AuditLog.action == OWNER_ACTION,
+                                                         AuditLog.at >= now - timedelta(hours=OWNER_HOURS)).limit(1)):
+        out.append(f"知识人工卡须人担责 {human} 条，近 {OWNER_HOURS} 小时没推负责人（每天 10 条），"
+                   "查部署机 cron scripts/kb_disposition_check.sh 与 KB_DISPOSITION_OWNER_CMD；#2598")
     aged = int(d.get("aged") or 0)
     if aged and aged >= _prev_aged(db, aged):
         out.append(f"知识在审超 {AGED_DAYS} 天未流出 {aged} 条，较上一轮未下降（"
