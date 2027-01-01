@@ -832,6 +832,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .u-tbl td { padding: 10px var(--sp-3); border-bottom: 1px solid var(--ln); color: var(--tx2); vertical-align: middle; }
 .u-tbl tr:hover td { background: var(--s2); }
 .u-tbl td.k { color: var(--tx); font-family: var(--lat); font-weight: var(--fw-b); letter-spacing: .02em; }
+.kpis .u-kpi { padding: 10px 14px; border: 1px solid var(--ln); border-radius: var(--r-2); background: var(--s1); }   /* issue 2584 同演示 v10.2 关键数格 */
 .u-kpi .cap { display: block; }
 .u-kpi .n { font-family: var(--lat); font-size: var(--fs-1); font-weight: var(--fw-m); line-height: 1.15; font-variant-numeric: tabular-nums; }
 .u-kpi .d { font-size: var(--fs-6); color: var(--tx3); }
@@ -1067,7 +1068,8 @@ button.dist-st[aria-pressed="true"] { background: var(--s3); border-color: var(-
 .ch-pair > * { min-width: 0; }
 .ch-pair.c-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .ch-pair.c-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-@media (max-width: 900px) { .ch-pair, .ch-pair.c-3-2, .ch-pair.c-1-2 { grid-template-columns: minmax(0, 1fr); } }
+.ch-pair.c-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }   /* issue 2584 知识全景：主栏热力图 | 右栏三卡 */
+@media (max-width: 900px) { .ch-pair, .ch-pair.c-3-2, .ch-pair.c-1-2, .ch-pair.c-2-1 { grid-template-columns: minmax(0, 1fr); } }
 
 /* issue 1731（总成 v3.5 附录 F.4）：底部 10 秒撤销条、保存冲突条 */
 .undo-bar { position: fixed; left: 50%; bottom: var(--sp-5); transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border: 1px solid var(--ln2); border-radius: var(--r-pill); background: var(--s2); color: var(--tx); box-shadow: var(--sh-2); }

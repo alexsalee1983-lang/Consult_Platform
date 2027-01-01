@@ -111,7 +111,7 @@ function Kpis({ k }) {
   return (
     <div className="kpis" aria-label="缺口四数">
       {cells.map(([label, v, color, d]) => (
-        <div key={label} className="pnl pad">
+        <div key={label} className="u-kpi">
           <div className={color ? "kpi-v tx-c" : "kpi-v"} style={{ "--c": color }}>{v}</div>
           <div className="sub">{label}</div>
           {d && <div className="sub">{d}</div>}
@@ -125,7 +125,7 @@ function Flow({ f, note }) {
   return (
     <section className="pnl pad" aria-label="缺口流向">
       <h3 className="h3">流向</h3> <span className="sub">缺口从哪来 → 卡在哪；多数自动补，琥珀色才要人</span>
-      <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
+      <svg data-ch="flow" viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
         className="ch-main">
         <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
         <path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" strokeOpacity=".35" strokeWidth="20" fill="none" />
@@ -175,7 +175,7 @@ function Trend({ trend }) {
       <h3 className="h3">可写率累积线</h3> <span className="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 {g.target}%{trend?.eta ? `，预计 ${trend.eta} 达标` : ""}</span>
       {g.dashed && <div className="chartnote">虚线“预计”按当前补齐速度外推到验收线。</div>}
       {g.last ? (
-        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="ch-main">
+        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="ch-main" data-ch="line">
           <line x1="20" y1={g.targetY} x2="430" y2={g.targetY} stroke="var(--tx3)" strokeDasharray="3 4" />
           <text x="330" y={g.targetY - 6} fill="var(--tx3)" fontSize="12">验收线 {g.target}%</text>
           <polyline points={g.solid} fill="none" stroke="var(--cyan)" strokeWidth="2.5" />
@@ -186,7 +186,7 @@ function Trend({ trend }) {
           <text x="20" y="166" fill="var(--tx3)" fontSize="12">{(trend.points[0]?.date || "").slice(5)}</text>
           <text x={g.last[0] - 14} y="166" fill="var(--tx3)" fontSize="12">今天</text>
         </svg>
-      ) : <div className="sub mt8">每日快照还不够，暂无趋势。</div>}
+      ) : <div className="sub mt8" data-ch="line">每日快照还不够，暂无趋势。</div>}
     </section>
   );
 }
@@ -595,6 +595,7 @@ export default function KbGaps() {
           </div>
           <GapIntro />
           <section className="pnl pad" aria-label="缺口清单">
+            <div className="sb wrap"><h3 className="h3">缺口</h3><span className="sub">按紧迫度排序（卡人 → 待认可 → 等投料 → Agent）· 每条写明怎么来的 · 筛选与页码写入地址</span></div>
             <div className="row g6 wrap" role="tablist" aria-label="类别">
               <span className="sub">类别</span>
               {GAP_KINDS.filter((k) => k.id && (!k.knowledge || knowledge)).map((k) => (

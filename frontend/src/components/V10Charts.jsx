@@ -52,7 +52,7 @@ export function MultiLine({ x = [], series = [], line, label, unit = "", w = 560
   const px = (i) => (x.length > 1 ? i * step : w / 2);
   const y = (v) => h - 18 - (v / max) * (h - 30);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label} className="ch">
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label} className="ch" data-ch="line">
       <line x1="0" x2={w} y1={h - 18} y2={h - 18} stroke="var(--s3)" />
       {line ? <line x1="0" x2={w} y1={y(line)} y2={y(line)} stroke="var(--amber)" strokeDasharray="4 3" /> : null}
       {x.length > 0 && series.map((s) => (

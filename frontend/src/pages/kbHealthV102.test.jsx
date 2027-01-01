@@ -124,3 +124,26 @@ test("AC-v102-health-05 趋势为带日期轴双线图；雷达加 30 天前虚�
   expect(rd.textContent).toContain("虚线为 30 天前");
   expect(rd.textContent).toContain("没有 1 · 过时 0 · 不可信 0 · 找不到 2");
 });
+
+// issue 2584：版面门禁比的是版面不是数据——库里没趋势点、没格子、没 focus 时图表槽位与表头照样在（同演示签名）
+test("数据不足时版面不变：趋势与热图留 data-ch 槽位，先补这几格留表头；能力视角表记作热图", async () => {
+  baseStub();
+  stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, trend: { points: [], target: 70 }, grid: [], focus: undefined,
+    views: [{ product: "SOC", view_kind: "能力", nodes: [{ key: "n1", name: "运营定位", counts: {} }] }] });
+  const c = await render();
+  expect(c.querySelector("[aria-label='30 天走势'] [data-ch='line']")).not.toBeNull();
+  expect(c.querySelector("[aria-label='热力图'] [data-ch='heat']")).not.toBeNull();
+  const heads = [...c.querySelectorAll("[aria-label='先补这几格'] th")].map((x) => x.textContent.trim());
+  expect(heads).toEqual(["格", "状态", "影响", "卡在", ""]);
+  expect(c.querySelector("[aria-label='SOC 能力视角'] table").closest("[data-ch='heat']")).not.toBeNull();
+});
+
+// issue 2584：有 focus 但没有行（后端已出字段、CI 库里没有要人做的格）时表头照样在，空态写在表里
+test("先补这几格没有行时照样留表头，空态在表里", async () => {
+  baseStub();
+  stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, focus: { counts: { person: 0, agent: 3, feed: 0 }, rows: [] } });
+  const c = await render();
+  const heads = [...c.querySelectorAll("[aria-label='先补这几格'] th")].map((x) => x.textContent.trim());
+  expect(heads).toEqual(["格", "状态", "影响", "卡在", ""]);
+  expect(c.querySelector("[aria-label='先补这几格'] tbody").textContent).toContain("没有要人做或等投料的格");
+});
