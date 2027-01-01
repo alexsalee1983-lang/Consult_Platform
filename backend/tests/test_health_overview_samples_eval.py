@@ -133,7 +133,7 @@ def test_plan_human_gap_one_card(monkeypatch) -> None:
     for c in _cases("plan_cards"):
         spec, tag, day = _spec(c), secrets.token_hex(3), date(2031, 6, 1)
         vet = create_user(("consultant",))
-        monkeypatch.setattr(gap_plan, "_veterans", lambda db, products: [vet[0]])
+        monkeypatch.setattr(gap_plan, "_veterans", lambda db, products, prod=None: [vet[0]])
         with SessionLocal() as db:
             g = _gaps(db, tag, [("ext", 0, None)])["ext"]
             g.route = spec["route"]
