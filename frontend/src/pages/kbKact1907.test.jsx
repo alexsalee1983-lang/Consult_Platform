@@ -100,7 +100,7 @@ const gap = (i) => ({ id: i, key: `slot:SOC:${i}`, need: "条目", layer: "实�
 const BOARD = { filter: {}, kpis: { open: 55, human: 55, done_week: 0, avg_days: 1 },
   flow: { pool: 0, agent: 0, collecting: 0, other: 0, human: 55, review: 0, done_week: 0 },
   rows: Array.from({ length: 55 }, (_, i) => gap(i + 1)), options: { products: ["SOC"], industries: [], regions: [] } };
-const listed = () => [...el.querySelectorAll('table[aria-label="卡在人身上"] tbody tr')].map((r) => r.cells[2].textContent);   // 第 0 列为批量勾选
+const listed = () => [...el.querySelectorAll('table[aria-label="缺口列表"] tbody tr')].map((r) => r.cells[2].textContent.trim());   // 第 0 列为批量勾选；首行带“先补这条”前缀，trim 掉空格
 
 test("AC-kact-11 纯函数：搜索按格子、缺什么、补法、谁；分页越界夹到首末页", () => {
   expect(gapSearch(BOARD.rows, "irm").map((r) => r.id)).toEqual([23]);
@@ -111,23 +111,23 @@ test("AC-kact-11 纯函数：搜索按格子、缺什么、补法、谁；分页
 
 test("AC-kact-11 缺口与补齐搜索、分页写进地址，带地址打开即还原（不写库）", async () => {
   stub.kbGapBoard = vi.fn(() => Promise.resolve(BOARD));
-  const c = await render("/kb/gaps");
+  const c = await render("/kb/gaps?wait=human");
   expect(listed().length).toBe(GAP_PAGE);
   expect(c.querySelector('[aria-label="分页"]').textContent).toContain("第 1 / 2 页 · 共 55 个");
   await act(async () => { [...c.querySelectorAll('[aria-label="分页"] button')].find((b) => b.textContent === "下一页").click(); });
-  expect(where()).toBe("/kb/gaps?p=2");
+  expect(where()).toBe("/kb/gaps?wait=human&p=2");
   expect(listed().length).toBe(5);
   const box = c.querySelector('[aria-label="搜索缺口"]');
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "IR.99");
     box.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  expect(where()).toBe("/kb/gaps?q=IR.99");                          // 搜索回到第 1 页
+  expect(where()).toBe("/kb/gaps?wait=human&q=IR.99");                          // 搜索回到第 1 页
   expect(listed()).toEqual(["SOC.IR.99"]);
   expect(c.querySelector('[aria-label="分页"]').textContent).toContain("第 1 / 1 页");
   expect(stub.kbGapBoard).toHaveBeenCalledTimes(1);                 // 搜索、翻页在已取的清单上做，不重取
   act(() => root.unmount()); el.remove(); root = null;
-  await render("/kb/gaps?q=GV&p=2");                                 // 带地址打开即还原
+  await render("/kb/gaps?wait=human&q=GV&p=2");                                 // 带地址打开即还原
   expect(el.querySelector('[aria-label="搜索缺口"]').value).toBe("GV");
   expect(el.querySelector('[aria-label="分页"]').textContent).toContain("第 2 / 2 页 · 共 54 个");
   expect(listed().length).toBe(4);
