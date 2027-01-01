@@ -56,7 +56,7 @@ const baseStub = () => Object.assign(stub, { myTasks: () => Promise.resolve({ ta
   kbTrialCalibration: () => Promise.resolve({ last: null, pending: 0 }), kbGapBoard: () => Promise.resolve({ rows: [], flow: {} }) });
 const h3 = (c) => [...c.querySelectorAll("h3")].map((x) => x.textContent.trim());
 
-test("AC-v102-health-01 版面：环 | 趋势（c-1-2）→ 热力 | 雷达 → 先补这几格 → 按产品 × 域看（折叠）→ 逐产品一行；三个写死待办按钮删去", async () => {
+test("AC-v102-11 AC-v102-health-01 版面：环 | 趋势（c-1-2）→ 热力 | 雷达 → 先补这几格 → 按产品 × 域看（折叠）→ 逐产品一行；三个写死待办按钮删去", async () => {
   baseStub();
   const c = await render();
   const order = h3(c).filter((t) => ["30 天趋势", "四态 · 域 × 层", "各域可写率", "先补这几格", "按产品 × 域看", "逐产品可写率"].includes(t));
@@ -86,7 +86,7 @@ test("AC-v102-health-02 主热图按所选组合 12 域 × 4 层四态；图例�
   expect(c.querySelector("[aria-label='三环']").textContent).toContain("依据层可用率 96%（门槛 95%）");
 });
 
-test("AC-v102-health-03 先补这几格：列 格 · 状态 · 影响 · 卡在 · 动作，计数一行，点去处理跳缺口列表高亮那一条", async () => {
+test("AC-v102-08 AC-v102-10 AC-v102-health-03 先补这几格：列 格 · 状态 · 影响 · 卡在 · 动作，计数一行，点去处理跳缺口列表高亮那一条", async () => {
   baseStub();
   const c = await render();
   const sec = c.querySelector("[aria-label='先补这几格']");
@@ -102,7 +102,7 @@ test("AC-v102-health-03 先补这几格：列 格 · 状态 · 影响 · 卡在 
   expect(rows[0].querySelector("a").getAttribute("href")).toBe("/kb/gaps?hl=9");
 });
 
-test("AC-v102-health-04 顾问点格只看状态：先补这几格没有去处理按钮", async () => {
+test("AC-v102-07 AC-v102-health-04 顾问点格只看状态：先补这几格没有去处理按钮", async () => {
   who.roles = ["consultant"];
   baseStub();
   const c = await render();

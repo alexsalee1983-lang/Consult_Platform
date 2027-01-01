@@ -47,7 +47,7 @@ const BOARD = {
   trend: { points: [{ date: "2026-12-01", rate: 60 }, { date: "2026-12-08", rate: 66 }], target: 70, eta: "2027-01-20" },
 };
 
-test("排序键：人做 → 待认可 → 等投料 → Agent，同组按 章数 × 项目数、再按到期", () => {
+test("AC-v102-09 AC-v102-16 排序键：人做 → 待认可 → 等投料 → Agent，同组按 章数 × 项目数、再按到期", () => {
   const rows = [...BOARD.rows, ...BOARD.pending_rows, ...BOARD.agent_rows];
   expect(rows.map(gapWait)).toEqual(["feed", "person", "person", "agent", "approve", "agent"]);
   expect([...rows].sort(gapOrder).map((r) => r.id)).toEqual([13, 12, 15, 11, 14, 16]);
@@ -55,7 +55,7 @@ test("排序键：人做 → 待认可 → 等投料 → Agent，同组按 章�
   expect([{ id: 1, chapters: 2, demand: 1 }, { id: 2, chapters: 1, demand: 3 }].sort(gapOrder).map((r) => r.id)).toEqual([2, 1]);
 });
 
-test("业务负责人默认“要人做”：不列 Agent 在补的，排第一的标“先补这条”，影响列与逾期", async () => {
+test("AC-v102-14 业务负责人默认“要人做”：不列 Agent 在补的，排第一的标“先补这条”，影响列与逾期", async () => {
   stub.kbGapBoard = () => Promise.resolve(BOARD);
   const c = await render("/kb/gaps");
   const on = c.querySelector(CHIP_ON);
@@ -75,7 +75,7 @@ test("业务负责人默认“要人做”：不列 Agent 在补的，排第一�
   expect(texts(c, "button")).not.toContain("去处理");
 });
 
-test("芯片一排：与我相关 / 要人做 / 全部 / Agent 在补（只看）/ 卡在人身上 / 待认可 / 本体变更 / 等投料，切换写进地址", async () => {
+test("AC-v102-15 芯片一排：与我相关 / 要人做 / 全部 / Agent 在补（只看）/ 卡在人身上 / 待认可 / 本体变更 / 等投料，切换写进地址", async () => {
   stub.kbGapBoard = () => Promise.resolve(BOARD);
   const c = await render("/kb/gaps");
   const chips = texts(c, CHIP).map((t) => t.replace(/ \d+$/, ""));
@@ -95,7 +95,7 @@ test("芯片一排：与我相关 / 要人做 / 全部 / Agent 在补（只看�
   expect(ids(c)).toEqual(["11"]);
 });
 
-test("知识专家、知识管理员默认“与我相关”", async () => {
+test("AC-v102-13 知识专家、知识管理员默认“与我相关”", async () => {
   stub.kbGapBoard = () => Promise.resolve(BOARD);
   who.roles = ["knowledge_admin"];
   const c = await render("/kb/gaps");
