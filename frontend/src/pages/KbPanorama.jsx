@@ -39,11 +39,13 @@ function useHref() {
 }
 const stop = (e) => e.stopPropagation();
 
-function Cell({ n, max, industry, to }) {
-  const p = shade(n, max) || 0;
+// #2562（总成 6.1、H.1）：对照某日时格子写 ±增减（现状 − 对照日），深浅按幅度，单色不分红绿
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+function Cell({ n, max, industry, to, delta }) {
+  const p = shade(delta ? Math.abs(n) : n, max) || 0;
   return (
     <td className={industry ? "hm-c ind" : "hm-c"} style={{ "--p": p }}>
-      <b>{n}</b>
+      <b>{delta ? (n == null ? "—" : signed(n)) : n}</b>
       <div className="sub"><RelLink to={to} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></div>
     </td>
   );
@@ -64,6 +66,9 @@ function Ring({ label, rate, sub }) {
 
 function Side({ data }) {
   const [, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const archive = hasRole(user, "knowledge_admin");
+  const gaps = canSee(user, "gaps");
   const onlyRef = () => {
     setParams((cur) => { const n = new URLSearchParams(cur); n.set("f", "ref"); n.delete("p"); return n; }, { replace: true });
     document.querySelector("[aria-label='条目列表区']")?.scrollIntoView?.({ block: "start" });
@@ -87,6 +92,11 @@ function Side({ data }) {
               <div className="sb"><span>集中度</span><span className="mono">{data.reuse.top10_share == null ? "—" : `前 10% 条目占 ${data.reuse.top10_share}% 引用`}</span></div>
             </div>
           )}
+          {/* #2562（总成 6.1 右栏）：被引前 3（编号 + 次数） */}
+          {data.reuse.top.length > 0 && (
+            <div className="sb" aria-label="被引前 3"><span>被引前 3</span>
+              <span className="mono">{data.reuse.top.slice(0, 3).map((x) => `${x.doc_id} ${x.citations}`).join(" · ")}</span></div>
+          )}
           {data.reuse.top.length ? (
             <div className="tbl-wrap">
             <table className="tbl">
@@ -100,7 +110,11 @@ function Side({ data }) {
             </table>
             </div>
           ) : <EmptyState title="还没有条目被引用">条目被交付件或顾问对话引用后在这里计数。</EmptyState>}
-          <div className="sub">零引用 {data.reuse.zero} 条{data.reuse.zero ? "（180 天零引用进归档候选）" : ""}</div>
+          {/* #2562：零引用 N 条 → 归档候选；知识管理员点进我的任务的归档候选卡，其他角色只读 */}
+          <div className="sub">零引用 {data.reuse.zero ? (archive
+            ? <Link to="/my-tasks">{data.reuse.zero} 条 → 归档候选</Link>
+            : <span>{data.reuse.zero} 条 → 归档候选</span>) : "0 条"}{data.reuse.zero ? "（180 天零引用）" : ""}</div>
+          {gaps && <div className="row"><RelLink to="/kb/gaps">看缺口</RelLink></div>}
         </>) : <div className="sub">引用统计暂时取不到</div>}
       </section>
       {data.layers.includes(REF) && (
@@ -207,18 +221,31 @@ function DomainPeek({ dkey, name, qs, cols }) {
   );
 }
 
-function Matrix({ data, qs }) {
+// 后端给了每格 delta（H.2）就用；未上线前用现状数据作差（同一视图与筛选，只去掉对照日）
+function cellDelta(d, l, base) {
+  if (d.delta && d.delta[l] !== undefined) return d.delta[l] || 0;
+  if (!base) return null;   // 现状还没到（或取不到）：写“—”，不拿 0 作差
+  const now = base.domains.find((x) => x.key === d.key);
+  return (now?.cells[l] || 0) - (d.cells[l] || 0);
+}
+
+function Matrix({ data, qs, base }) {
   const href = useHref();
   const [open, setOpen] = useState(null);   // #2073 手风琴：一次只展开一个领域
   const toggle = (k) => setOpen((o) => (o === k ? null : k));
   const { user } = useAuth();
   const gaps = canSee(user, "gaps");
-  const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
-  const maxRef = Math.max(1, ...data.domains.map((d) => d.cells[REF]));
-  const conclusion = panoConclusion(data.domains, data.layers);
+  const delta = Boolean(data.as_of);
+  const val = (d, l) => (delta ? cellDelta(d, l, base) : d.cells[l]);
+  const mag = (d, l) => Math.abs(val(d, l) || 0);
+  const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => mag(d, l))));
+  const maxRef = Math.max(1, ...data.domains.map((d) => mag(d, REF)));
+  const conclusion = delta ? "" : panoConclusion(data.domains, data.layers);
   return (
     <section className="pnl pad">
-      <div className="sb wrap"><h3 className="cap">12 域 × 4 层</h3><span className="sub">单色深浅 = 条数，只表数量不表好坏；能不能写：每格“→ 看缺口”</span></div>
+      <div className="sb wrap"><h3 className="cap">12 域 × 4 层</h3><span className="sub">{delta
+        ? `格子为与 ${data.as_of} 相比的增减（按条目入库时间回看，之后下线的不回补）；单色深浅 = 增减幅度`
+        : "单色深浅 = 条数，只表数量不表好坏；能不能写：每格“→ 看缺口”"}</span></div>
       <div className="tbl-wrap">
       <table className="tbl" aria-label="知识全景矩阵">
         <thead>
@@ -234,7 +261,7 @@ function Matrix({ data, qs }) {
               className={d.in_view === 0 ? "rowsel dim" : "rowsel"}>
               <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> <Link to={href({ domain: d.key })} onClick={stop}>{d.name}</Link></td>
               <td className="mono">{d.controls} · {d.checkpoints}</td>
-              {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF}
+              {data.layers.map((l) => <Cell key={l} n={val(d, l)} delta={delta} max={l === REF ? maxRef : max} industry={l === REF}
                 to={(gaps ? gapsLink : healthLink)(data.view, data.product, d.key)} />)}
               <td className="mono">+{d.new_30d}</td>
             </tr>
@@ -362,7 +389,7 @@ function useItemList(off) {
   useEffect(() => {
     let live = true;
     if (off) return undefined;
-    Promise.resolve().then(() => api.kbItemList()).then((r) => live && setItems(Array.isArray(r) ? r : [])).catch(() => live && setItems(null));
+    Promise.resolve().then(() => api.kbItemList()).then((r) => live && setItems(Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : [])).catch(() => live && setItems(null));
     return () => { live = false; };
   }, [off]);
   return items;
@@ -379,18 +406,12 @@ function EntryList({ items, domNames }) {
   const { user } = useAuth();
   const href = useHref();
   const admin = hasRole(user, "knowledge_admin");
-  const gaps = canSee(user, "gaps");
   const all = (items || []).map((it) => ({ it, st: entryState(it) }));
   const list = useKbList({ rows: all, filters: ENTRY_FILTERS, text: (e) => `${e.it.doc_id} ${itemTitle(e.it)} ${domNames[e.it.domain] || e.it.domain || ""}` });
   return (
     <section className="pnl pad" aria-label="条目列表区">
       <div className="sb wrap"><h3 className="cap">条目</h3><span className="sub">点行进详情 · 筛选与页码写入地址</span></div>
-      <div className="row g6 wrap mb8" aria-label="知识动作">
-        {gaps && <Link className="u-btn sm" to="/kb/gaps">认可</Link>}
-        {gaps && <Link className="u-btn sm" to={canSee(user, "kbBatches") ? "/kb/batches" : "/my-tasks"}>抽检</Link>}
-        {gaps && <Link className="u-btn sm" to="/my-tasks">裁决</Link>}
-        {canSee(user, "intake") && <Link className="u-btn sm" to="/kb/intake">补这个</Link>}
-      </div>
+      {/* #2562（总成 6.1 ②）：原条目表上方四个通用按钮（认可、抽检、裁决、补这个）删去，这些事只在“待你处理”和我的任务里出现 */}
       <KbTable list={list} label="条目列表" rowKey={(e) => e.it.doc_id} pickable={admin ? () => true : null} actions={Object.values(BATCH_OPS)}
         pickAllLabel="全选条目" pickLabel={(e) => `选择条目 ${e.it.doc_id}`}
         search={{ label: "搜索条目", placeholder: "搜索编号、标题、域" }} tools={<span className="sub">{list.total} 条</span>}
@@ -596,6 +617,7 @@ export default function KbPanorama() {
   const setIndustry = (v) => setP({ industry: v }, true);
   const setRegion = (v) => setP({ region: v }, true);
   const [data, setData] = useState(null);
+  const [base, setBase] = useState(null);   // #2562 对照某日：同视图同筛选的现状，用来算 ±增减（后端 delta 上线后不再需要）
   const [error, setError] = useState(null);
   const [reload, setReload] = useState(0);   // issue 1835 AC-kpano-03：主接口出错可重试
   const [domain, setDomain] = useState(null);
@@ -609,7 +631,13 @@ export default function KbPanorama() {
 
   const productPage = view === "product" && product && params.get("page") === "product";   // #1751 产品页（总成 6.6）
   const items = useItemList(productPage);
-  useEffect(() => { if (!productPage) api.kbPanorama(qs).then(setData).catch(setError); }, [qs, productPage, reload]);
+  const qsNow = panoramaQuery({ ...query, asOf: "" });
+  useEffect(() => {
+    if (productPage) return;
+    setBase(null);
+    if (qs !== qsNow) api.kbPanorama(qsNow).then(setBase).catch(() => setBase(null));   // 取不到就按对照日自身（后端 delta）或 0 处理
+    api.kbPanorama(qs).then(setData).catch(setError);
+  }, [qs, qsNow, productPage, reload]);
   useEffect(() => {
     setDomain(null);
     if (dkey) api.kbPanoramaDomain(dkey, qs).then(setDomain).catch(setError);
@@ -622,7 +650,7 @@ export default function KbPanorama() {
   if (productPage) return <KbProduct code={product} />;
   // #1821（总成 6.0 第 7 条）：两阶段——标题与“待你处理”（KbPending 自己取数）先出，全景数据到了再出筛选、关键数和图表
   // 2036 A-29-2：现状 / 对照某日是切换项（u-seg），对照后显示日期；A-31-1：域详情标题是“序号 域名”
-  const mkHead = (title, extra) => (
+  const mkHead = (title, extra, status) => (
     <>
       <PageHeader cap="知识中心 · 有什么" title={title} desc="库里有什么、按什么组织、覆盖到哪些标准；能不能写看健康总览。">
         {extra}
@@ -633,6 +661,7 @@ export default function KbPanorama() {
         </div>
         {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
       </PageHeader>
+      {status}
       <KbPending page="panorama" domainGaps={dkey && !cid && !doc ? dgaps : undefined} />
     </>
   );
@@ -642,12 +671,24 @@ export default function KbPanorama() {
   const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
+  const refN = data.domains.reduce((n, d) => n + (d.cells[REF] || 0), 0);
+  // 待认可数：后端给 totals.pending 就用（H.2 接口位），否则按条目列表同一口径数
+  const pendingN = t.pending ?? (Array.isArray(items) ? items.filter((it) => entryState(it) === "待认可").length : null);
   const domNames = Object.fromEntries(data.domains.map((d) => [d.key, d.name]));
   const firstProduct = data.options.products[0]?.code;
   const dIdx = data.domains.findIndex((d) => d.key === dkey);
   const domTitle = level === 1 && domain ? `${dIdx >= 0 ? `${String(dIdx + 1).padStart(2, "0")} ` : ""}${domain.name}` : "";
+  // #2562（总成 6.1 ①）：原五格关键数全部收进状态行（页头之下、待你处理之上）：时点 · 条目 · 行业参考 · 待认可（已发布，计勉强）· 控制项 · 挂载 · 近 30 天 · 来源级别
+  const status = (
+    <div className="row wrap sub" role="status" aria-label="状态行">
+      {[data.as_of ? `截至 ${data.as_of}` : "现状", `条目 ${t.items}`, `行业参考 ${refN}`,
+        `待认可 ${pendingN ?? "—"}（已发布，计勉强）`, `控制项 · 检查点 ${t.controls} · ${t.checkpoints}`].join(" · ")}
+      <span> · 已挂到本体 {t.mounted_rate}%{t.unmounted != null && <> · <RelLink to="/kb/gaps?kind=pool">未挂 {t.unmounted}</RelLink></>}</span>
+      <span> · 近 30 天新增 +{t.new_30d} · 来源级别 {Object.entries(t.levels).map(([k, v]) => `${k} ${v}%`).join(" · ")}</span>
+    </div>
+  );
   const head2 = mkHead(domTitle || "知识全景", level === 0 && firstProduct
-    ? <RelLink to={`?view=product&product=${encodeURIComponent(firstProduct)}&page=product`}>产品</RelLink> : null);
+    ? <RelLink to={`?view=product&product=${encodeURIComponent(firstProduct)}&page=product`}>产品</RelLink> : null, status);
   const find = (e) => {
     e.preventDefault();
     if (q.trim()) api.kbPanoramaFind(q.trim()).then((r) => setHits(r.hits)).catch(setError);
@@ -658,13 +699,17 @@ export default function KbPanorama() {
       {head2}
 
       <div className="row wrap">
-        <div className="u-tabs" role="tablist" aria-label="视图">
-          <button type="button" role="tab" aria-selected={view === "ontology"} className={view === "ontology" ? "on" : undefined} onClick={() => setView("ontology")}>统一本体</button>
-          {data.options.products.map((p) => (
-            <button key={p.code} type="button" role="tab" title={p.name} aria-selected={view === "product" && product === p.code}
-              className={view === "product" && product === p.code ? "on" : undefined} onClick={() => setView("product", p.code)}>{p.code}</button>
-          ))}
+        {/* #2562（总成 6.1 页头）：“统一本体 | 按产品”分段，选按产品时出产品选择 */}
+        <div className="u-seg" role="group" aria-label="视图">
+          <button type="button" aria-pressed={view === "ontology"} className={view === "ontology" ? "on" : undefined} onClick={() => setView("ontology")}>统一本体</button>
+          <button type="button" aria-pressed={view === "product"} className={view === "product" ? "on" : undefined} disabled={!firstProduct}
+            onClick={() => setView("product", product || firstProduct)}>按产品</button>
         </div>
+        {view === "product" && (
+          <select className="inp" aria-label="产品" value={product} onChange={(e) => setView("product", e.target.value)}>
+            {data.options.products.map((p) => <option key={p.code} value={p.code}>{p.code} {p.name}</option>)}
+          </select>
+        )}
         {view === "product" && product && <RelLink to={`?view=product&product=${encodeURIComponent(product)}&page=product`}>{product} 产品页</RelLink>}
         <form onSubmit={find} className="row g4">
           <input className="inp" type="search" aria-label="反查" placeholder="找控制项、条目编号或标准条款（如 8.1.4.1）" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -690,13 +735,6 @@ export default function KbPanorama() {
         </section>
       )}
 
-      <div className="kpis">
-        <div className="pnl pad"><div className="kpi-v">{t.items}</div><div className="sub">条目{data.as_of ? `（截至 ${data.as_of}）` : ""}</div></div>
-        <div className="pnl pad"><div className="kpi-v">{t.controls} · {t.checkpoints}</div><div className="sub">控制项 · 检查点</div></div>
-        <div className="pnl pad"><div className="kpi-v">{t.mounted_rate}%</div><div className="sub">已挂到本体{t.unmounted != null && <> · <RelLink to="/kb/gaps?kind=pool">未挂 {t.unmounted}</RelLink></>}</div></div>
-        <div className="pnl pad"><div className="kpi-v">+{t.new_30d}</div><div className="sub">近 30 天新增</div></div>
-        <div className="pnl pad"><div className="sub">{Object.entries(t.levels).map(([k, v]) => `${k} ${v}%`).join(" · ")}</div><div className="sub">来源级别</div></div>
-      </div>
 
       {!t.items && level === 0 && (
         <EmptyState title="知识库里还没有条目" action={<SampleEntry what="知识全景"><SamplePano /></SampleEntry>}>
@@ -716,8 +754,8 @@ export default function KbPanorama() {
 
       <div className="grid-side g12">
         <div className="col g12">
-          {level === 0 && <Matrix data={data} qs={qs} />}
-          {level === 0 && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
+          {level === 0 && <Matrix data={data} qs={qs} base={base} />}
+          {level === 0 && view === "product" && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
           {level === 0 && <EntryList items={items} domNames={domNames} />}
           {level === 1 && domain && <DomainKpis d={domain} gaps={dgaps} />}
           {level === 1 && domain && <DomainActions dkey={dkey} />}

@@ -163,7 +163,7 @@ test("AC-kpano-07：A187：视图、产品、行业、对照日期从地址还�
   expect(calls.at(-1)).toBe("view=product&product=SOC&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
   expect(el.querySelector("input[aria-label='对照日期']").value).toBe("2026-12-01");
   expect(el.querySelector("select[aria-label='行业']").value).toBe("银行");
-  await clickText("button[role=tab]", "统一本体");
+  await clickText(".u-seg[aria-label='视图'] button", "统一本体");   // #2562：视图改“统一本体 | 按产品”分段
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
   await clickText(".u-seg button", "现状");
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
