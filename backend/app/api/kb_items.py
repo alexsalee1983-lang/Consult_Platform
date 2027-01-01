@@ -296,14 +296,25 @@ def _version_out(db: Session, v: KbVersion, user: User) -> VersionOut:
 
 
 ITEM_PAGE_MAX = 500
+# #2565（6.1 ④筛选芯片）：按对账口径算的状态筛选，在服务端做，total 按筛选后算
+ITEM_STATUS = "^(|retired|published|unpublished|pending_approval|archive_candidate|superseded|industry)$"
 
 
-@router.get("/items", response_model=list[ItemOut])
-def list_items(response: Response, layer: str = "", product: str = "", stage: str = "", doc_type: str = "", status: str = "",
+class ItemPage(BaseModel):
+    items: list[ItemOut]
+    offset: int
+    limit: int
+    total: int
+
+
+@router.get("/items", response_model=ItemPage)
+def list_items(response: Response, layer: str = "", product: str = "", stage: str = "", doc_type: str = "",
+               status: str = Query("", pattern=ITEM_STATUS),
                q: str = Query("", max_length=100), limit: int = Query(ITEM_PAGE_MAX, ge=1, le=ITEM_PAGE_MAX),
                offset: int = Query(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """#2040：分页（limit ≤ 500、offset），可见条目总数放响应头 X-Total-Count；每条带来源、被引用次数（与知识全景同口径，
-    cite_archive 累计）、归档候选、状态与已换版。"""
+    """#2040：分页（limit ≤ 500、offset），每条带来源、被引用次数（与知识全景同口径，cite_archive 累计）、归档候选、状态与已换版。
+    #2565：响应体 {items, offset, limit, total}（X-Total-Count 保留兼容）；status 另收 pending_approval（待认可）、
+    archive_candidate（归档候选）、superseded（已换版）、industry（行业参考）。"""
     stmt = select(KbItem).order_by(KbItem.doc_id)
     for col, val in ((KbItem.layer, layer), (KbItem.stage, stage), (KbItem.doc_type, doc_type)):
         if val:
@@ -317,22 +328,29 @@ def list_items(response: Response, layer: str = "", product: str = "", stage: st
         stmt = stmt.where(KbItem.current_version_id.is_not(None), KbItem.retired.is_(False))
     elif status == "unpublished":
         stmt = stmt.where(KbItem.current_version_id.is_(None))
+    elif status == "industry":
+        stmt = stmt.where(KbItem.knowledge_kind == "industry", KbItem.retired.is_(False))
+    elif status in ("pending_approval", "superseded", "archive_candidate"):
+        stmt = stmt.where(KbItem.current_version_id.is_not(None), KbItem.retired.is_(False))
     if q:
         # 用子查询不用 JOIN + DISTINCT：kb_items 有 json 列，PostgreSQL 的 DISTINCT 比较不了 json
         stmt = stmt.where(or_(KbItem.doc_id.contains(q),
                               KbItem.id.in_(select(KbVersion.item_id).where(KbVersion.title.contains(q))),
                               KbItem.id.in_(select(KbItemAlias.item_id).where(KbItemAlias.alias.contains(q)))))
     seen = [i for i in db.scalars(stmt) if rv.can_view(db, user, i)]
-    response.headers["X-Total-Count"] = str(len(seen))
-    page = seen[offset:offset + limit]
-    if not page:
-        return []
     from ..kb import grade as kb_grade
     from ..kb import reconcile
 
-    cites = cite_archive.citations(db)
-    cand = {c["doc_id"] for c in cite_archive.candidates(db, cites=cites)}
+    cites = cite_archive.citations(db) if seen else {}
+    cand = {c["doc_id"] for c in cite_archive.candidates(db, cites=cites)} if seen else set()
     rules, today = reconcile.load_rules(), utcnow().date()
+    if status == "archive_candidate":
+        seen = [i for i in seen if i.doc_id in cand]
+    elif status in ("pending_approval", "superseded"):
+        want = "待认可" if status == "pending_approval" else "已换版"
+        seen = [i for i in seen if _state(db, i, rules, today)[0] == want]
+    response.headers["X-Total-Count"] = str(len(seen))
+    page = seen[offset:offset + limit]
     out = []
     for i in page:
         o = _item_out(db, i)
@@ -346,7 +364,7 @@ def list_items(response: Response, layer: str = "", product: str = "", stage: st
             st = kb_meta.SOURCE_TYPES.get(cur.source_type or "", "")
             o.source = " · ".join(x for x in (st, kb_grade.GRADES.get(i.grade or "", "")) if x)
         out.append(o)
-    return out
+    return ItemPage(items=out, offset=offset, limit=limit, total=len(seen))
 
 
 @router.post("/items", response_model=VersionOut, status_code=201)

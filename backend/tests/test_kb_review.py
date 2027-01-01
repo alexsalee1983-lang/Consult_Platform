@@ -226,7 +226,7 @@ def test_retire_reconfirm_and_review_due(people):
     assert people["expert2"].post(f"/api/kb/items/{doc_id}/retire", json={}).status_code == 403
     assert people["admin"].post(f"/api/kb/items/{doc_id}/retire", json={"reason": "已被新模板替代"}).status_code == 200
     assert people["consultant"].get(f"/api/kb/items/{doc_id}").status_code == 404
-    assert doc_id not in [i["doc_id"] for i in people["consultant"].get("/api/kb/items").json()]
+    assert doc_id not in [i["doc_id"] for i in people["consultant"].get("/api/kb/items").json()["items"]]
     assert people["expert2"].get(f"/api/kb/items/{doc_id}").json()["retired"] is True
 
 

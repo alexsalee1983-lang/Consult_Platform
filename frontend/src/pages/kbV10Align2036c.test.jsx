@@ -41,12 +41,12 @@ const BOARD = {
 
 test("A-33 缺口与补齐：h3、表头、按钮与 v10 一致", async () => {
   Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD) });
-  const c = await render(<KbGaps />, "/kb/gaps");
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");
   const h3 = texts(c, "main h3, h3");
   expect(h3).toContain("流向");
   expect(h3).toContain("可写率累积线");
-  const ths = texts(c, '[aria-label="卡在人身上"] th');
-  for (const t of ["编号", "缺口 · 怎么来的", "域 · 层", "状态", "来源", "卡在"]) expect(ths).toContain(t);
+  const ths = texts(c, '[aria-label="缺口列表"] th');
+  for (const t of ["编号", "缺口 · 怎么来的", "影响", "域 · 层", "状态", "来源", "卡在"]) expect(ths).toContain(t);
   const b = btns(c);
   expect(b).toContain("→ 健康总览");
   for (const t of ["补经验", "看进度", "确认", "退回", "归档", "转派", "上一页", "下一页", "认可", "需求定义"]) expect(b).toContain(t);

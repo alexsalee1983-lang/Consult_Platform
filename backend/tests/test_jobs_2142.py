@@ -220,3 +220,31 @@ def test_sample_agent_takes_bulk_lane_not_short_lane(monkeypatch):
         db.commit()
     monkeypatch.setattr(get_settings(), "job_bulk_workers", 0)
     assert agent_sample.JOB not in jobs.bulk_kinds()
+
+
+def test_ingest_run_and_gap_week_take_bulk_lane_feed_keeps_short_lane(monkeypatch):
+    """#2560：kb.ingest_run、kb.gap_week 常跑过 900 秒，留在日常道会占死唯一槽位，投料（kb.parse → kb.deid → deid_pending）排不上；
+    两者固定走批量道、时限 3600 秒，日常道先领投料任务。"""
+    monkeypatch.setattr(get_settings(), "job_bulk_kinds", "kb.evidence_fill")
+    monkeypatch.setattr(get_settings(), "job_bulk_workers", 3)
+    monkeypatch.setattr(get_settings(), "job_timeout_overrides", "")
+    slow = ["kb.ingest_run", "kb.gap_week"]
+    feed = ["kb.parse", "kb.deid"]
+    for k in slow:
+        assert k in jobs.bulk_kinds()
+        assert jobs.job_timeout(k) == 3600
+    kinds = slow + feed
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind.in_(kinds))):
+            db.delete(j)
+        db.commit()
+        slow_ids = {jobs.enqueue(db, k, {}, created_by="tester") for k in slow}   # 先排的慢任务
+        feed_ids = {jobs.enqueue(db, k, {}, created_by="tester") for k in feed}
+        got = {jobs.claim(db, "w", lane=jobs.LANE_SHORT, kinds=kinds).id for _ in feed}
+        assert got == feed_ids
+        assert jobs.claim(db, "w", lane=jobs.LANE_SHORT, kinds=kinds) is None       # 日常道不领入库与周汇总
+        got = {jobs.claim(db, "w", lane=jobs.LANE_BULK, kinds=kinds).id for _ in slow}
+        assert got == slow_ids
+        for j in db.scalars(select(Job).where(Job.kind.in_(kinds))):
+            db.delete(j)
+        db.commit()

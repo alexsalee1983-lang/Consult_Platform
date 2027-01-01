@@ -12,6 +12,7 @@ from app.core.db import SessionLocal
 from app.core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT
 from app.kb import agent_sample, autopublish, ingest_run
 from app.models import AuditLog, Job, KbReview, KbVersion, User
+from app.services import jobs
 
 from .conftest import create_user, logged_in_client
 
@@ -712,3 +713,32 @@ def test_daily_no_longer_enqueues_ingest():
     from app import worker
 
     assert "ingest_run" not in inspect.getsource(worker._daily)
+
+
+def test_run_pending_caps_batches_and_budget(tmp_path, monkeypatch):
+    """#2560：单轮限批数、限用时，到了就不再开新批次，剩下的留待下一轮，不整轮撞超时失败。"""
+    s = get_settings()
+    op, _ = _users()
+    root = tmp_path / "returns"
+    for n in ("b1", "b2", "b3"):
+        _ret(root, n)
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    monkeypatch.setattr(s, "kb_ingest_user", op.username)
+    ran: list = []
+    monkeypatch.setattr(ingest_run, "run", lambda db, user, d, questions: ran.append(d.name) or
+                        ingest_run.IngestResult(batch="G-" + d.name))
+    with SessionLocal() as db:
+        assert len(ingest_run.run_pending(db, max_batches=2)) == 2
+        assert ran == ["b1", "b2"]
+        ran.clear()
+        assert ingest_run.run_pending(db, budget_seconds=0) == []          # 用时已到：一批都不开
+        assert ran == []
+    seen: dict = {}
+
+    def fake(db, retry="", **kw):
+        seen.update(kw)
+        return []
+    monkeypatch.setattr(ingest_run, "run_pending", fake)
+    ingest_run._job({}, None)
+    assert seen["max_batches"] == ingest_run.MAX_BATCHES_PER_RUN
+    assert 0 < seen["budget_seconds"] < jobs.job_timeout(ingest_run.JOB)

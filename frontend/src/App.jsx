@@ -8,7 +8,6 @@ import GlobalSearch from "./components/GlobalSearch.jsx";
 import GlobalKeys from "./components/GlobalKeys.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
-import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import SysTabs from "./components/SysTabs.jsx";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";   // 六期 A184 路由级错误边界
@@ -35,6 +34,9 @@ const KbPending = (props) => <Suspense fallback={null}><KbPendingLazy {...props}
 // #2443：知识运营页头“进展汇总”四数（v10 kopsk），同样按需加载
 const KbOpsSummaryLazy = lazy(() => import("./components/KbOpsSummary.jsx"));
 const KbOpsSummary = () => <Suspense fallback={null}><KbOpsSummaryLazy /></Suspense>;
+// issue 2563：顾问对话抽屉（含对话组件）按需加载，入口包守住 125KB 预算；加载中不占位
+const AdvisorDrawerLazy = lazy(() => import("./components/AdvisorDrawer.jsx"));
+const AdvisorDrawer = (props) => <Suspense fallback={null}><AdvisorDrawerLazy {...props} /></Suspense>;
 const Audit = lazyPage(() => import("./pages/Audit.jsx"));
 const AuditDeletions = lazyPage(() => import("./pages/AuditDeletions.jsx"));
 const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));

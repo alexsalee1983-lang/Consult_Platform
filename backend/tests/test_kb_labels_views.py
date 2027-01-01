@@ -41,10 +41,10 @@ def test_list_filter_and_stats_read_labels(people):  # noqa: F811
     hit = _multi(people, f"多产品列表-{tag}", ["SOC", "ISO"])
     c = logged_in_client(app, create_user(("knowledge_expert",)))
     try:
-        ids = [i["doc_id"] for i in c.get("/api/kb/items", params={"product": "ISO", "q": tag}).json()]
+        ids = [i["doc_id"] for i in c.get("/api/kb/items", params={"product": "ISO", "q": tag}).json()["items"]]
         assert hit.doc_id in ids
         assert hit.doc_id not in [i["doc_id"] for i in c.get("/api/kb/items",
-                                                              params={"product": "DSM", "q": tag}).json()]
+                                                              params={"product": "DSM", "q": tag}).json()["items"]]
         s = c.get("/api/kb/stats").json()
         assert s["coverage"]["ISO"]["设计"] >= 1
         iso = next(r for r in s["matrix"] if r["code"] == "ISO")

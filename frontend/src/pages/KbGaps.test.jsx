@@ -58,11 +58,14 @@ test("顶部四数、流向、虚线预计与卡在人身上清单", async () =>
   expect(c.querySelector('[aria-label="缺口流向"]').textContent).toContain("Agent 自动补");
   expect(c.querySelector('[data-testid="eta-line"]')).not.toBeNull();
   expect(c.textContent).toContain("预计 2 月中旬～2 月下旬 达标");
-  const t = c.querySelector('[aria-label="卡在人身上"]').textContent;
+  const t = c.querySelector('[aria-label="缺口列表"]').textContent;
   expect(t).toContain("离解锁还差 1 项");
-  expect(t).toContain("补完解锁 2 章");
-  expect(t).toContain("9 天 逾期");
-  expect([...c.querySelectorAll('[aria-label="卡在人身上"] a')].map((x) => x.getAttribute("href")).filter((h) => h.startsWith("/tasks")))
+  expect(t).toContain("解锁 1 章 · 2 个项目要用");
+  expect(t).toContain("逾期");
+  expect(t).toContain("截止 12-20 · 等了 9 天");
+  expect(c.textContent).toContain("要人做 2 个");
+  expect(c.querySelector(".first-tag").textContent).toBe("先补这条");
+  expect([...c.querySelectorAll('[aria-label="缺口列表"] a')].map((x) => x.getAttribute("href")).filter((h) => h.startsWith("/tasks")))
     .toEqual([]);    // 工作项1150 D25：不再跳我的任务，清单内处理（依据层“去补”到来源与采集，#1790 AC-gap-03）
   expect(board).toHaveBeenCalledWith({});                       // 默认全部产品
   expect(c.querySelector('select[aria-label="产品"]').value).toBe("");
@@ -74,7 +77,7 @@ test("健康总览点格进来只显示该格，筛选整页联动", async () =>
   Object.assign(stub, { kbGapBoard: board });
   const c = await render(<KbGaps />, "/kb/gaps?industry=银行&cell=SOC:GOV");
   expect(board).toHaveBeenCalledWith({ industry: "银行", cell: "SOC:GOV" });
-  expect(c.textContent).toContain("SOC × GOV 未关闭、卡在人身上的 1 个");
+  expect(c.textContent).toContain("SOC × GOV 要人做 1 个");
   expect(c.textContent).toContain("只看 SOC × GOV");
 });
 
@@ -86,7 +89,7 @@ test("总成 6.8 A1：准备度卡“去补齐”带 ?gap= 进来只显示那一
   expect(c.textContent).not.toContain("SOC.IR.03.01");
   act(() => { root.unmount(); }); el.remove();
   const d = await render(<KbGaps />, "/kb/gaps?gap=99&scope=all");
-  expect(d.textContent).toContain("缺口 #99 不在卡在人身上的清单里");
+  expect(d.textContent).toContain("缺口 #99 不在清单里：已补齐或不在当前筛选范围。");
 });
 
 test("类别：知识审批只留来源确认、手动下载；待挂载池与本体变更取池接口", async () => {
@@ -97,7 +100,7 @@ test("类别：知识审批只留来源确认、手动下载；待挂载池与�
   Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD), kbLinkPool: pool });
   let c = await render(<KbGaps />, "/kb/gaps?kind=rev");
   expect(c.textContent).toContain("知识审批 1 个");
-  expect(c.querySelector('[aria-label="卡在人身上"]').textContent).not.toContain("萃取题");
+  expect(c.querySelector('[aria-label="缺口列表"]').textContent).not.toContain("萃取题");
   act(() => root.unmount()); el.remove();
   c = await render(<KbGaps />, "/kb/gaps?kind=pool");
   expect(c.querySelector('[aria-label="待挂载池"]').textContent).toContain("值班交接要求");
@@ -131,7 +134,7 @@ test("知识专家默认“与我相关”，可切全部", async () => {
   Object.assign(stub, { kbGapBoard: board });
   const c = await render(<KbGaps />);
   expect(board).toHaveBeenLastCalledWith({ mine: 1 });
-  expect(c.textContent).toContain("与我相关、卡在人身上的 2 个");
+  expect(c.textContent).toContain("与我相关 2 个");
   await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("全部 ")).click());
   expect(board).toHaveBeenLastCalledWith({});
 });
@@ -160,7 +163,9 @@ test("解锁说明与趋势几何", () => {
   expect(trendGeometry({ points: [{ rate: 50 }, { rate: 60 }], target: 70, eta: "2 月中旬" }).dashed).not.toBe("");
 });
 
-const goBtn = (c, i) => [...c.querySelectorAll('[aria-label="卡在人身上"] button')].filter((b) => b.textContent === "去处理")[i];
+// 每行一个动作按钮（补经验 / 认可 / 需求定义 / 去投料 / 看进度 / 看）；按所在行的编号取
+const goBtn = (c, id) => [...c.querySelectorAll('[aria-label="缺口列表"] tbody tr')]
+  .find((r) => r.querySelector("td.mono")?.textContent === String(id))?.querySelector("button.pri");
 
 test("工作项1150 D25：来源确认在清单内由知识管理员直接确认，处理完重取清单", async () => {
   roles = ["knowledge_admin"];
@@ -168,7 +173,7 @@ test("工作项1150 D25：来源确认在清单内由知识管理员直接确认
   const decide = vi.fn(() => Promise.resolve({ decided: 1 }));
   Object.assign(stub, { kbGapBoard: board, kbConfirmDecide: decide });
   const c = await render(<KbGaps />);
-  await act(async () => goBtn(c, 1).click());
+  await act(async () => goBtn(c, 2).click());
   const row = c.querySelector('[aria-label="处理 2"]');
   expect(row.textContent).toContain("GB/T 0000");
   const ok = [...row.querySelectorAll("button")].find((b) => b.textContent === "确认来源");
@@ -184,7 +189,7 @@ test("工作项1150 D25：萃取题派给本人可在清单内转给下一位、
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows: [{ ...ROWS[0], who: "u1" }, ROWS[1]] })),
     kbGapPass: pass });
   const c = await render(<KbGaps />);
-  await act(async () => goBtn(c, 0).click());
+  await act(async () => goBtn(c, 1).click());
   const row = c.querySelector('[aria-label="处理 1"]');
   expect(row.querySelector("a").getAttribute("href")).toBe("/kb/intake?gap=1");
   await act(async () => [...row.querySelectorAll("button")].find((b) => b.textContent.includes("转给下一位")).click());
@@ -193,7 +198,7 @@ test("工作项1150 D25：萃取题派给本人可在清单内转给下一位、
   roles = ["project_lead"];
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
   const c2 = await render(<KbGaps />);
-  await act(async () => goBtn(c2, 1).click());
+  await act(async () => goBtn(c2, 2).click());
   const r2 = c2.querySelector('[aria-label="处理 2"]');
   expect(r2.textContent).toContain("等知识管理员确认来源");
   expect(r2.querySelector("button")).toBeNull();
@@ -226,7 +231,7 @@ test("A200（issue 1444）：知识管理员勾选“来源确认”批量确认
   const decide = vi.fn(() => Promise.resolve({}));
   const rows = [...ROWS, { ...ROWS[1], id: 3, key: "GB/T 0001" }, { ...ROWS[1], id: 4, fix: "手动下载" }];
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows })), kbConfirmDecide: decide });
-  const c = await render(<KbGaps />);
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");
   expect(c.querySelector('[aria-label="保存视图"]')).not.toBeNull();
   expect(c.querySelector('[aria-label="列表密度"]')).not.toBeNull();
   expect(c.querySelector('[aria-label="选择缺口 4"]')).toBeNull();   // 手动下载不可勾
@@ -255,7 +260,7 @@ test("issue 1689 批量转派：萃取题勾选后选人转派，一次调用带
   const batch = vi.fn(() => Promise.resolve({ done: [1], skipped: [] }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapBatch: batch,
     kbGapAssignees: vi.fn(() => Promise.resolve({ people: [{ username: "zj1", name: "陈岩", roles: ["知识专家"] }] })) });
-  const c = await render(<KbGaps />);
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");
   await act(async () => { c.querySelector('[aria-label="选择缺口 1"]').click(); });
   expect(c.querySelector('[aria-label="批量操作"]').textContent).not.toContain("批量确认来源");   // 没选来源确认
   await click(c, "批量转派（1）");
@@ -268,7 +273,7 @@ test("issue 1689 批量退回：要写一句理由才能退回", async () => {
   roles = ["knowledge_admin"];
   const batch = vi.fn(() => Promise.resolve({ done: [1], skipped: [] }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapBatch: batch });
-  const c = await render(<KbGaps />);
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");
   await act(async () => { c.querySelector('[aria-label="选择缺口 1"]').click(); });
   await click(c, "批量退回（1）");
   const ok = [...c.querySelectorAll("button")].find((x) => x.textContent === "退回");
@@ -282,11 +287,10 @@ test("issue 1689 需求定义：知识管理员在萃取题行写写法要求、
   roles = ["knowledge_admin"];
   const define = vi.fn(() => Promise.resolve({ id: 1, route: "draft", fix: "Agent 起草" }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbGapDefine: define });
-  const c = await render(<KbGaps />);
-  const go = [...c.querySelectorAll('[aria-label="卡在人身上"] button')].filter((b) => b.textContent === "去处理");
-  await act(async () => { go[1].click(); });                    // 第二行是来源确认
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");
+  await act(async () => { goBtn(c, 2).click(); });              // 来源确认行
   expect(c.querySelector('[aria-label="需求定义 2"]')).toBeNull();
-  await act(async () => { go[0].click(); });
+  await act(async () => { goBtn(c, 1).click(); });
   const box = c.querySelector('[aria-label="需求定义 1"]');
   expect(box.textContent).toContain("SOC × IRM");
   await type(box.querySelector("textarea"), "给出改造前准备的 5 个步骤");
@@ -303,7 +307,7 @@ test("A200：业务负责人看不到批量勾选列", async () => {
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
   const c = await render(<KbGaps />);
   expect(c.querySelector('[aria-label="全选可批量处理的"]')).toBeNull();
-  expect(c.querySelector('[aria-label="卡在人身上"] thead th').textContent).toContain("编号");
+  expect(c.querySelector('[aria-label="缺口列表"] thead th').textContent).toContain("编号");
 });
 
 // ---- issue 1788：总成附录 F.10 示范三（AC-gap-*）；AC-gap-01 的卡片渲染在 kbPending.test.jsx ----
@@ -313,7 +317,7 @@ test("AC-gap-05：选 30 条缺口批量转派——不出二次确认（≤50�
   const batch = vi.fn((ids) => Promise.resolve({ done: ids.slice(0, 28), skipped: ids.slice(28) }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows: many })), kbGapBatch: batch,
     kbGapAssignees: vi.fn(() => Promise.resolve({ people: [{ username: "zj1", name: "陈岩", roles: ["知识专家"] }] })) });
-  const c = await render(<KbGaps />);
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");
   await act(async () => { c.querySelector('[aria-label="全选可批量处理的"]').click(); });
   await click(c, "批量转派（30）");
   await click(c, "转派");
