@@ -234,12 +234,12 @@ function FocusTable({ f, d, fullView }) {
         <span className="sub">按影响排序 · 等人做 {c.person ?? 0} · 平台在补 {c.agent ?? 0} · 等投料 {c.feed ?? 0}</span>
         {fullView && <RelLink to={GAP_PATH}>看补齐方案</RelLink>}</div>
       {/* issue 2584：没 focus 或没行时表头照样在（同演示版面），空态写在表里 */}
-      {!f || rows.length ? (
-        <div className="tbl-wrap">
+      <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>格</th><th>状态</th><th>影响</th><th>卡在</th><th /></tr></thead>
           <tbody>
             {!f && <tr><td colSpan={5} className="sub">待后端补字段：先补这几格（focus）</td></tr>}
+            {f && !rows.length && <tr><td colSpan={5} className="sub">没有要人做或等投料的格。Agent 正在补的只计数，不逐条列。</td></tr>}
             {rows.map((r, i) => {
               const dom = (r.cell || "").split(":").pop();
               return (
@@ -254,7 +254,6 @@ function FocusTable({ f, d, fullView }) {
             })}
           </tbody>
         </table></div>
-      ) : <EmptyState title="没有要人做或等投料的格">Agent 正在补的只计数，不逐条列。</EmptyState>}
       <div className="chartnote">只列要人做或等投料的格；Agent 正在补的只计数，不逐条列。</div>
     </section>
   );

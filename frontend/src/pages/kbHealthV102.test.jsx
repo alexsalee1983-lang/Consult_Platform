@@ -137,3 +137,13 @@ test("数据不足时版面不变：趋势与热图留 data-ch 槽位，先补�
   expect(heads).toEqual(["格", "状态", "影响", "卡在", ""]);
   expect(c.querySelector("[aria-label='SOC 能力视角'] table").closest("[data-ch='heat']")).not.toBeNull();
 });
+
+// issue 2584：有 focus 但没有行（后端已出字段、CI 库里没有要人做的格）时表头照样在，空态写在表里
+test("先补这几格没有行时照样留表头，空态在表里", async () => {
+  baseStub();
+  stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, focus: { counts: { person: 0, agent: 3, feed: 0 }, rows: [] } });
+  const c = await render();
+  const heads = [...c.querySelectorAll("[aria-label='先补这几格'] th")].map((x) => x.textContent.trim());
+  expect(heads).toEqual(["格", "状态", "影响", "卡在", ""]);
+  expect(c.querySelector("[aria-label='先补这几格'] tbody").textContent).toContain("没有要人做或等投料的格");
+});
