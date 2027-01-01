@@ -35,7 +35,7 @@ export function PageHeader({ cap, title, desc, children }) {
         <h1 className="h1">{title}</h1>
         {desc && <div className="sub">{desc}</div>}
       </div>
-      {children && <div className="row">{children}</div>}
+      {children && <div className="row wrap">{children}</div>}
     </div>
   );
 }

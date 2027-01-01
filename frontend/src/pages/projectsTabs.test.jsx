@@ -37,12 +37,11 @@ const render = async (url, Page = Projects) => {
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><Page /></MemoryRouter>); });
 };
 const tabs = () => [...el.querySelectorAll('[role="tab"]')];
-const names = (scope) => scope.map((b) => b.textContent);
 
-test("非负责人只有项目列表，没有项目总览页签", async () => {
+test("非负责人项目列表：没有页签（入口只在左栏，issue 2556）", async () => {
   auth = { user: { username: "c1", roles: ["consultant"] } };
   await render("/projects");
-  expect(names(tabs())).toEqual(["项目列表"]);
+  expect(tabs()).toEqual([]);
   expect(el.textContent).toContain("点击进入项目驾驶舱");
   expect(el.textContent).not.toContain("GRID-B");
 });
@@ -53,15 +52,14 @@ test("issue 910 走查：我的项目页头副标题按 54-v4", async () => {
   expect(el.querySelector(".sub").textContent).toBe("只列你参与的项目；点进去落到驾驶舱（会议时间线）");
 });
 
-test("负责人三页签（60-v10）：项目列表（默认）/ 项目总览 / 资料删除；页头没有重复的“项目总览”按钮", async () => {
+test("负责人项目列表（issue 2556）：不再渲染与左栏重复的三页签；页头没有重复的“项目总览”按钮", async () => {
   auth = { user: { username: "l1", roles: ["project_lead"] } };
   await render("/projects");
-  expect(names(tabs())).toEqual(["项目列表", "项目总览", "资料删除"]);
-  expect(tabs().map((a) => a.getAttribute("href"))).toEqual(["/projects", "/portfolio", "/deletions"]);   // issue 2071：各是一页
+  expect(tabs()).toEqual([]);
+  expect(el.querySelector(".u-tabs")).toBeNull();
   expect(el.textContent).not.toContain("练习项目");   // issue 2071：练习项目移到帮助页
   expect([...el.querySelectorAll("a.u-btn")].some((a) => a.textContent === "项目总览")).toBe(false);
   expect(el.querySelector("h1").textContent).toBe("项目列表");
-  expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
 });
 
 test("项目总览：非成员项目置灰且不可点击，成员项目可进入", async () => {
@@ -75,16 +73,17 @@ test("项目总览：非成员项目置灰且不可点击，成员项目可进�
   expect(bank.querySelector("a")?.getAttribute("href")).toBe("/project/BANK-A");
 });
 
-test("项目总览页高亮“项目总览”页签、没有先行启动与知识取舍（issue 2071 迁到我的任务）；资料删除页高亮“资料删除”", async () => {
+test("项目总览页、资料删除页都不渲染页签（issue 2556，以左栏为准）；没有先行启动与知识取舍（issue 2071 迁到我的任务）", async () => {
   auth = { user: { username: "l1", roles: ["project_lead"] } };
   await render("/portfolio", PortfolioPage);
-  expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
+  expect(tabs()).toEqual([]);
+  expect(el.querySelector("h1").textContent).toBe("项目总览");
   expect(el.textContent).toContain("GRID-B");
   expect(el.querySelector('[aria-label="先行启动"]')).toBeNull();
   expect(el.querySelector('[aria-label="知识取舍"]')).toBeNull();
   act(() => root.unmount()); el.remove();
   await render("/deletions", DeletionsPage);
-  expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
+  expect(tabs()).toEqual([]);
   expect(el.textContent).toContain("没有删除申请");
   expect(el.querySelector("h1").textContent).toBe("资料删除");
 });

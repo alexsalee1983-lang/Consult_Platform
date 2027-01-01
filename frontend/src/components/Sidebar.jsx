@@ -19,12 +19,26 @@ import ProjectRail from "./ProjectRail.jsx";
 
 const FOLD_KEY = "cp.sideMini";
 
-function statusText(v) {
+// issue 2556（负责人 01-01 试用）：“down: 原因”不再只显示“异常”，副文案给原因类别，悬停看后端原文（后端只给 HTTP 码、异常类名、模型名，不含密钥）
+const DOWN_KINDS = [
+  [/\b40[13]\b/, "鉴权被拒"], [/\b402\b/, "欠费或额度用尽"], [/timeout|超时/i, "超时"], [/connect|连不上|连接/i, "连不上服务"],
+  [/没有|写错|配置有误|不存在/, "配置不符"], [/被拒绝/, "请求被拒绝"], [/\bHTTP \d+/, "服务返回错误"],
+];
+export function downReason(v) {
+  const s = String(v).replace(/^down:\s*/, "");
+  const kind = (DOWN_KINDS.find(([re]) => re.test(s)) || [null, "其他"])[1];
+  const code = s.match(/\bHTTP (\d{3})\b/)?.[1];
+  return `${/最近一次/.test(s) ? "最近一次调用失败，" : ""}${kind}${code ? `（HTTP ${code}）` : ""}`;
+}
+
+export function statusText(v) {
   const s = String(v);
   if (s === "ok") return "正常";
   if (s === "configured") return "已接入";
   if (s.startsWith("demo")) return "演示模式";
   if (s.startsWith("not enabled")) return "未启用";
+  if (s.startsWith("warn")) return "告警";
+  if (s.startsWith("down")) return `异常 · ${downReason(s)}`;
   return "异常";
 }
 
@@ -32,10 +46,11 @@ function statusCls(v) {
   const s = String(v);
   if (s === "ok" || s === "configured") return "tx-ok";
   if (s.startsWith("down")) return "tx-r";
+  if (s.startsWith("warn")) return "tx-a";
   return "tx-3";
 }
 
-const CHECKS = { database: "数据库", kb_database: "知识区数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务", rerank: "重排服务" };
+const CHECKS = { database: "数据库", kb_database: "知识区数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务", rerank: "重排服务", review_family: "审核模型家族" };
 
 // 项目内页面：驾驶舱各页与顾问对话（调研助手全屏页不在这一栏里）
 export function projectCode(pathname) {
@@ -205,7 +220,7 @@ export default function Sidebar() {
         {sysOpen && health && Object.entries(health.checks || {}).map(([k, v]) => (
           <div key={k} className="sb sub">
             <span>{CHECKS[k] || k}</span>
-            <span className={statusCls(v)}>{statusText(v)}</span>
+            <span className={statusCls(v)} title={/^(down|warn)/.test(String(v)) ? String(v).replace(/^(down|warn):\s*/, "") : undefined}>{statusText(v)}</span>
           </div>
         ))}
       </section>

@@ -132,11 +132,12 @@ describe("P08 顶部全局图标条", () => {
 // 六期 A140 → issue 2071（负责人 12-23，60-v10 左栏三项入口）：项目总览 /portfolio、资料删除 /deletions 各一页，只给业务负责人；
 // 旧书签 /projects?tab=overview|deletions 跳新页
 describe("项目总览与资料删除（60-v10 左栏三项入口）", () => {
-  test.each([["/portfolio", "项目总览"], ["/deletions", "资料删除"]])("负责人 %s 打开即 %s，页签高亮", async (path, name) => {
+  test.each([["/portfolio", "项目总览"], ["/deletions", "资料删除"]])("负责人 %s 打开即 %s（issue 2556：没有页签，以左栏为准）", async (path, name) => {
     const c = await open("ld", path);
     expect(where).toBe(path);
-    for (let i = 0; i < 200 && !c.querySelector('[role="tab"][aria-selected="true"]'); i++) await act(() => new Promise((r) => setTimeout(r, 10)));
-    expect(c.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe(name);
+    for (let i = 0; i < 200 && c.querySelector("main h1")?.textContent !== name; i++) await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(c.querySelector("main h1").textContent).toBe(name);
+    expect(c.querySelector('main [role="tab"]')).toBeNull();
   });
   test.each([["/projects?tab=overview", "/portfolio"], ["/projects?tab=deletions&id=3", "/deletions?id=3"], ["/projects?tab=overview&focus=early:BANK-A", "/my-tasks"]])("旧书签 %s 跳 %s", async (path, to) => {
     await open("ld", path);

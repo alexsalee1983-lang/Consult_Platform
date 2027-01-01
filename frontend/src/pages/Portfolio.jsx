@@ -14,7 +14,7 @@ const DEPTH = { standard: "标准", deep: "深度" };
 // 只有本人是成员的项目可以进入驾驶舱。
 // 六期 issue 2007（60-v10 portfolio）：页头分段（全部 / 进行中 / 收尾）→ 四个 KPI → 项目与关口甘特 → 项目五灯表 + 团队负载。
 // issue 2071（负责人 12-23）：先行启动、知识取舍迁到 我的任务›审批与认可（components/ApproveCards.jsx），本页不再放。
-export default function Portfolio({ tabs = null }) {
+export default function Portfolio() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
@@ -30,7 +30,6 @@ export default function Portfolio({ tabs = null }) {
               {n} {live.filter(f).length}</button>))}
         </span>
       </PageHeader>
-      {tabs}
       <div className="sub">全部项目的进度与关口（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {!rows && !error && <Loading />}
@@ -38,7 +37,7 @@ export default function Portfolio({ tabs = null }) {
       {live.length > 0 && <Kpis rows={live} />}
       {live.length > 0 && <Gates rows={shown} />}
       {live.length > 0 && (
-        <div className="ch-pair c-3-2">
+        <div className="ch-pair c-3-2 pf-pair">
           <ProjectTable rows={shown} />
           <TeamLoad />
         </div>

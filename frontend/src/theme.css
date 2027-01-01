@@ -1099,3 +1099,17 @@ button.dist-st[aria-pressed="true"] { background: var(--s3); border-color: var(-
 .wk-ev.conf, .wk-sq.conf { border-color: var(--crim); border-left-color: var(--crim); }
 .wk-sq { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--ln2); border-left: 3px solid var(--cyan); border-radius: var(--r-1); background: var(--s2); }
 .wk-sq.busy { border: 1px solid var(--ln); }
+/* issue 2556（负责人 01-01 试用反馈）：
+   ① 工序树只展开一个节点——.rail .kids 的 display:flex 盖掉了 hidden 属性，没点开的节点也展开着；
+   ② 项目总览五灯表 + 团队负载在 1440 及以下上下排，不再把团队负载压窄、明细表挤坏；
+   ③ 统一 hover：只给可点击元素，暗色提一档底色（--s2），纸面容器用 --paper-th；选中项、禁用项不变 */
+.rail .kids[hidden] { display: none; }
+@media (max-width: 1440px) { .ch-pair.c-3-2.pf-pair { grid-template-columns: minmax(0, 1fr); } }
+.pjc:hover, a.pf-card:not([aria-disabled="true"]):hover, a.pnl:hover, a.card:hover { border-color: var(--ln2); background: var(--s2); }
+.u-seg > button:not(.on):not(:disabled):hover { background: var(--s2); color: var(--tx); }
+button.u-btn.pri:not(:disabled):hover, a.u-btn.pri:hover { background: var(--amber-2); border-color: var(--amber-2); }
+.nav a:not(.on):hover, .rail a:not(.on):hover { background: var(--s2); }
+.tbl tbody tr:hover td { background: var(--s2); }
+.u-tabs > button:not(.on):hover, .u-tabs > a:not(.on):hover { color: var(--tx); border-bottom-color: var(--ln2); }
+.paper .u-seg > button:not(.on):hover, .paper .tbl tbody tr:hover td, .paper .u-tbl tr:hover td { background: var(--paper-th); color: var(--paper-tx); }
+.paper .u-tabs > button:not(.on):hover, .paper .u-tabs > a:not(.on):hover { color: var(--paper-tx); border-bottom-color: var(--paper-ln); }
