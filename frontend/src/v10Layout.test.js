@@ -68,3 +68,12 @@ test("页表：演示页都在 v10 落点表里，路由与落点一致；先覆
   assert.ok(PAGES.some((p) => p.rail));
   assert.ok(DEMO_SKIP.includes(".v102"));
 });
+
+// issue 2584：知识中心三页（知识全景、健康总览、缺口与补齐）差异已清零或逐条登记保留平台，门禁强制
+test("知识中心三页版面门禁强制，保留平台条目不重复", () => {
+  for (const id of ["kpano", "health", "gap"]) {
+    const p = PAGES.find((x) => x.id === id);
+    assert.equal(p.enforce, true, id);
+    assert.equal(new Set(p.keep).size, p.keep.length, id);
+  }
+});

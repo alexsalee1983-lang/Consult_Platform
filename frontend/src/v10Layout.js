@@ -5,7 +5,7 @@
 //   panels  顶层 .pnl 的标题（第一个 h2/h3/h4），按出现顺序
 //   grids   含 ≥2 个面板的栅格容器的列比例（如 "3-2"），按出现顺序；取计算后的列宽，不看类名
 //   charts  可见 [data-ch] 的图表类型（heat / donut / line / radar / sankey / hbar ……），按出现顺序
-//   tables  可见表格的列头（首行 th，“|”连接），按出现顺序
+//   tables  可见表格的列头（首行 th，“|”连接），按出现顺序；本身是图表（在 [data-ch] 里，如表格画的热力图）的只计图表
 //   hover   各类可点元素悬停后样式是否变化（2.13 第 1 条），spec 里用鼠标实测后填入
 //   accordion 同级 details 组：组数、点开一个后是否只开一个（2.13 第 2 条），spec 里实测后填入
 //   rail    工序栏连点两个节点后是否只展开一个（2.13 第 2 条；只测平台，演示工序栏不是 details）
@@ -55,7 +55,7 @@ export function extractSig({ root, skip }) {
     panels: pnls.map(title).filter(Boolean),
     grids,
     charts: all("[data-ch]").map((e) => e.getAttribute("data-ch")),
-    tables: all("table").map((t) => {
+    tables: all("table").filter((t) => !t.closest("[data-ch]")).map((t) => {
       const r = t.querySelector("tr");
       return r ? [...r.querySelectorAll("th")].map(tx).join("|") : "";
     }).filter(Boolean),
@@ -113,9 +113,9 @@ export function judge(diffs, page) {
 // enforce：该页已按 v10.2 对齐、差异清零或逐条列入 keep（保留平台）后改 true，CI 即按它拦；未对齐前只出差异清单进 job 摘要。
 // rail：另测工序栏同一时刻只展开一个节点（2.13 第 2 条）。
 export const PAGES = [
-  { id: "kpano", route: "/kb/panorama", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: false, keep: [] },
-  { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: false, keep: [] },
+  { id: "kpano", route: "/kb/panorama", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: false, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: false, keep: [] },
   { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: false, keep: [] },

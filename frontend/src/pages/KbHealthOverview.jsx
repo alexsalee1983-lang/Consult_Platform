@@ -189,7 +189,7 @@ function GridHeat({ d, fullView, onCell }) {
   if (!d.grid?.length) return <div className="sub">待后端补字段：所选组合的域 × 层格子（grid）</div>;
   return (
     <div className="tbl-wrap">
-      <table className="hm" aria-label="域 × 层热力图">
+      <table className="hm" aria-label="域 × 层热力图" data-ch="heat">
         <thead><tr><th />{lays.map((l) => <th key={l}>{l}</th>)}</tr></thead>
         <tbody>
           {d.grid.map((r) => (
@@ -262,12 +262,12 @@ function ProductBars({ cells }) {
   return (
     <section className="pnl pad" aria-label="逐产品可写率">
       <h3 className="h2">逐产品可写率</h3>
-      {cells.map((r) => (
+      <div data-ch="hbar">{cells.map((r) => (
         <div key={r.product} className="mt8">
           <div className="sb"><span>{r.product}</span><span className="mono">{r.rate == null ? "—" : `${r.rate}%`}</span></div>
           <div className="hbar">{r.rate != null && <i className={TONE_BG[rateTone(r.rate)]} style={{ "--w": r.rate }} />}</div>
         </div>
-      ))}
+      ))}</div>
     </section>
   );
 }
@@ -499,7 +499,7 @@ export default function KbHealthOverview({ fill = false }) {
       {/* #2566 v10.2 第一行“环 | 趋势”（c-1-2） */}
       <div className="ch-pair c-1-2">
         <section className="pnl pad" aria-label="三环">
-          <div className="row g14 wrap jcc">
+          <div className="row g14 wrap jcc" data-ch="rings">
             <RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={CHART_H.card} />
             <RateRing name="需求已定义率" rate={d.defined_rate} color="var(--cyan)" size={CHART_H.card} />
             <RateRing name="依据层可用率" rate={d.basis_rate} color={basisOk ? "var(--ok)" : "var(--crim)"} size={CHART_H.card} />
@@ -539,7 +539,7 @@ export default function KbHealthOverview({ fill = false }) {
       <details className="pnl pad" aria-label="按产品 × 域看">
         <summary className="sb wrap g8"><h3 className="h2">按产品 × 域看</h3><span className="sub">平台保留 · 默认收起</span></summary>
         <div className="tbl-wrap">
-          <table className="hm" aria-label="知识健康热力图">
+          <table className="hm" aria-label="知识健康热力图" data-ch="heat">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
             <tbody>
               {d.cells.map((r) => (

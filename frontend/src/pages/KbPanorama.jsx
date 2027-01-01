@@ -79,7 +79,7 @@ function Side({ data }) {
       <section className="pnl pad" aria-label="标准映射覆盖">
         <h3 className="cap">标准映射</h3>
         <div className="sub">覆盖 — 视图内控制项已对应到条款的比例</div>
-        {data.coverage.map((c) => <Ring key={c.key} label={c.label} rate={c.rate} sub={`${c.controls} 个控制项 · ${c.clauses} 条条款`} />)}
+        {data.coverage.length > 0 && <div data-ch="donut">{data.coverage.map((c) => <Ring key={c.key} label={c.label} rate={c.rate} sub={`${c.controls} 个控制项 · ${c.clauses} 条条款`} />)}</div>}
         <div className="sub">映射只用于差距分析定位依据。</div>
       </section>
       <section className="pnl pad" aria-label="引用 · 复用">
@@ -248,7 +248,7 @@ function Matrix({ data, qs, base }) {
         ? `格子为与 ${data.as_of} 相比的增减（按条目入库时间回看，之后下线的不回补）；单色深浅 = 增减幅度`
         : "单色深浅 = 条数，只表数量不表好坏；能不能写：每格“→ 看缺口”"}</span></div>
       <div className="tbl-wrap">
-      <table className="tbl" aria-label="知识全景矩阵">
+      <table className="tbl" aria-label="知识全景矩阵" data-ch="heat">
         <thead>
           <tr>
             <th>控制域</th><th>控制项 · 检查点</th>
@@ -768,11 +768,19 @@ export default function KbPanorama() {
         </nav>
       )}
 
-      <div className="grid-side g12">
+      {/* #2584 v10.2 c-2-1：首页主栏热力图 | 右栏三卡，条目表（工作区）在栅格下方独占一行；下钻各级仍是主栏 + 300px 右栏 */}
+      {level === 0 && <>
+        <div className="ch-pair c-2-1">
+          <div className="col g12">
+            <Matrix data={data} qs={qs} base={base} />
+            {view === "product" && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
+          </div>
+          <Side data={data} />
+        </div>
+        <EntryList domNames={domNames} />
+      </>}
+      {level > 0 && <div className="grid-side g12">
         <div className="col g12">
-          {level === 0 && <Matrix data={data} qs={qs} base={base} />}
-          {level === 0 && view === "product" && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
-          {level === 0 && <EntryList domNames={domNames} />}
           {level === 1 && domain && <DomainKpis d={domain} gaps={dgaps} />}
           {level === 1 && domain && <DomainActions dkey={dkey} />}
           {level === 1 && domain && <DomainCharts d={domain} dkey={dkey} layers={data.layers}
@@ -784,7 +792,7 @@ export default function KbPanorama() {
           {level === 3 && <ItemView doc={doc} />}
         </div>
         <Side data={data} />
-      </div>
+      </div>}
     </>
   );
 }
