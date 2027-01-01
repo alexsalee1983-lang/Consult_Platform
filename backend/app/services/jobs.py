@@ -198,8 +198,9 @@ def short_timeout() -> int:
 
 # #2142 试用机实测（12-24 近 7 天 done 最长耗时：kb.source_fill_backfill 2315 秒、kb.sample_agent 远超 900 秒）：
 # 正常就要跑过默认 900 秒的种类在代码里单独设时限，.env 的 JOB_TIMEOUT_OVERRIDES 为空也生效，设了的优先。
+# #2560：kb.ingest_run 逐批串行跑回传目录（一轮可达几十批）、kb.gap_week 周汇总含联网找源与推荐 Agent，都常跑过 900 秒。
 BUILTIN_TIMEOUTS: dict[str, int] = {"kb.source_fill_backfill": 3600, "kb.sample_agent": 3600,
-                                  "kb.defect_estimate": 3600}
+                                  "kb.defect_estimate": 3600, "kb.ingest_run": 3600, "kb.gap_week": 3600}
 
 
 def job_timeout(kind: str) -> int:
@@ -221,7 +222,9 @@ def job_timeout(kind: str) -> int:
 # #2142：单条要跑很久的模型类任务固定走批量道（并发上限 = JOB_BULK_WORKERS），不占日常道唯一槽位饿死回扫；
 # .env 的 JOB_BULK_KINDS 只写了 kb.evidence_fill 也生效。
 # #2468：kb.source_fill_backfill 每个回传批次一条、单条可跑满 3600 秒，留在日常道会把晋级、刷新等日常任务堵上几十小时。
-BUILTIN_BULK_KINDS: frozenset[str] = frozenset({"kb.sample_agent", "kb.source_fill_backfill"})
+# #2560：kb.ingest_run、kb.gap_week 误入日常道撞 900 秒超时、占死唯一槽位，投料（kb.parse、kb.deid）排不上，一并归批量道。
+BUILTIN_BULK_KINDS: frozenset[str] = frozenset({"kb.sample_agent", "kb.source_fill_backfill",
+                                                "kb.ingest_run", "kb.gap_week"})
 
 
 def bulk_kinds() -> set[str]:

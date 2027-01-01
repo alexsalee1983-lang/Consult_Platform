@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import logging
 import tempfile
+import time
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -534,19 +535,35 @@ def _retry_dir(batch: str) -> Path | None:
                  and batch_id(gap_loop.batch_ref(p)) == batch), None)
 
 
-def run_pending(db: Session, retry: str = "") -> list[IngestResult]:
-    """没处理过的批次逐个跑（单批出错不影响后面的）；retry 给批次号时先把这个出错批次再跑一次。"""
+# #2560：单轮最多跑多少批、用时占本种类时限的比例；到了就停，剩下的批次留待下一轮扫描（KB_INGEST_SCAN_SECONDS）再排，不整轮超时失败。
+MAX_BATCHES_PER_RUN = 20
+BUDGET_RATIO = 0.8
+
+
+def run_pending(db: Session, retry: str = "", *, max_batches: int | None = None,
+                budget_seconds: float | None = None) -> list[IngestResult]:
+    """没处理过的批次逐个跑（单批出错不影响后面的）；retry 给批次号时先把这个出错批次再跑一次。
+    max_batches / budget_seconds 给了时，跑满批数或用时到了就不再开新批次，剩下的留待下一轮。"""
     s = get_settings()
     user = db.scalar(select(User).where(User.username == s.kb_ingest_user))
     if user is None:
         raise IngestError("KB_INGEST_USER 指定的账号不存在")
+    start = time.monotonic()
     out = []
     if retry and (d := _retry_dir(batch_id(retry))) is not None:
         out.append(run(db, user, d, questions=questions_path(), retry=True))
-    return out + [run(db, user, d, questions=questions_path()) for d in pending_dirs(db)]
+    for d in pending_dirs(db):
+        if max_batches is not None and len(out) >= max_batches:
+            break
+        if budget_seconds is not None and time.monotonic() - start >= budget_seconds:
+            break
+        out.append(run(db, user, d, questions=questions_path()))
+    return out
 
 
 @jobs.handler(JOB, with_db=True)
 def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
-    for r in run_pending(db, str(payload.get("retry", ""))):
+    limit = jobs.job_timeout(JOB)
+    budget = limit * BUDGET_RATIO if limit else None
+    for r in run_pending(db, str(payload.get("retry", "")), max_batches=MAX_BATCHES_PER_RUN, budget_seconds=budget):
         log.info("入库批次 %s：%s，发布 %d、转人工 %d", r.batch, r.status, r.published, r.manual)
