@@ -13,14 +13,14 @@
 
 单号 · 键 · 判过：
   N1  #2268  agent_no_record                     == 0（Agent 补全中没有补全记录的 SRC 版本）
-  N2  #2269  aged / stalled_24h / rounds_24h     aged == 0（在审最老 ≤7 天）且近 24 小时停滞轮数 == 0
+  N2  #2269  aged / stalled_24h / rounds_24h（另带 aged_by 按去向）aged == 0（在审最老 ≤7 天）且近 24 小时停滞轮数 == 0
   N3  #2270  code_manual                         ≤ 100（fill_stuck 的 code 类，人工卡里的文号卡点）
   N7  #2273  ci_last / ci_runs / ci_fail         main 最近一次 CI 通过（全链契约测试在 CI 内，断即红）
   N8  #2274  prs / rounds_max / over2            测过的 PR 测试机轮数都 ≤ 2（over2 == 0）
   N9  #2275  ci_runs / scws_fail / research_fail 最近 30 次 main CI 里 scws 下载与 test_research_offline_1789 失败都为 0
   N10 #2298  code_manual / code_items / code_docs code_manual ≤ 100（按原件一次处置后人工卡文号类不再积压）
   N11 #2299  idle / refetch / refetch_expired    派包为 0 时本轮重采到期驳回 == 0（计时暂停）；派包在跑时照常
-  N12 #2300  expired_pending / expired_24h / human / owner_24h  超 30 天未驳回 == 0，且有须人担责时近 24 小时推过负责人
+  N12 #2300  expired_pending / expired_24h / human / owner_24h（另带 owner_last_h）  超 30 天未驳回 == 0，且有须人担责时近 24 小时推过负责人
   N13 #2301  d3_signed / d3_signed_major         #2309 合并后签署的 D3 中签署修订评审有“重要”项的 == 0
 只用标准库；--save 把取到的计数存成 JSON，--from 用存下的计数重出（不再取数）。退出码：0 全部过或取不到，1 有不过的。
 """
@@ -72,6 +72,7 @@ with SessionLocal() as db:
         AuditLog.action == dp.ACTION, AuditLog.at >= day))]
     owner = db.scalar(select(func.count()).select_from(AuditLog).where(
         AuditLog.action == dp.OWNER_ACTION, AuditLog.at >= day)) or 0
+    last_owner = db.scalar(select(func.max(AuditLog.at)).where(AuditLog.action == dp.OWNER_ACTION))
     signed = major = 0
     for d in db.scalars(select(Deliverable).where(Deliverable.code == "D3", Deliverable.status == "signed")):
         if d.updated_at is None or aware(d.updated_at) < SINCE:
@@ -83,6 +84,8 @@ with SessionLocal() as db:
             major += 1
     print(json.dumps({
         "agent_no_record": s.get("agent_no_record", 0), "aged": s.get("aged", 0),
+        "aged_by_kind": s.get("aged_by_kind") or {},
+        "owner_last_h": None if last_owner is None else int((utcnow() - aware(last_owner)).total_seconds() // 3600),
         "rounds_24h": len(rounds), "stalled_rounds_24h": sum(1 for r in rounds if r.get("stalled")),
         "fill_stuck_by": s.get("fill_stuck_by") or {}, "fill_code_by": s.get("fill_code_by") or {},
         "fill_code_docs": s.get("fill_code_docs") or {},
@@ -103,6 +106,22 @@ def _code_manual(site: dict[str, Any]) -> int:
     return sum(int(n) for k, n in (site.get("fill_stuck_by") or {}).items() if str(k).startswith("code"))
 
 
+def _aged_by(site: dict[str, Any]) -> dict[str, str]:
+    """#2598：在审超 7 天按去向分布（非零的，多到少），看 aged 卡在哪个去向；旧存档没有这项不出。"""
+    by = site.get("aged_by_kind")
+    if not isinstance(by, dict):
+        return {}
+    got = sorted(((k, int(n)) for k, n in by.items() if int(n)), key=lambda x: (-x[1], x[0]))
+    return {"aged_by": ",".join(f"{k}:{n}" for k, n in got) or "none"}
+
+
+def _owner_last(site: dict[str, Any]) -> dict[str, Any]:
+    """#2598：距最近一次推负责人（kb.disposition_owner 审计）的小时数，从没推过为 none；旧存档没有这项不出。"""
+    if "owner_last_h" not in site:
+        return {}
+    return {"owner_last_h": "none" if site["owner_last_h"] is None else site["owner_last_h"]}
+
+
 def judge(site: dict[str, Any], ci: dict[str, Any], rounds: dict[str, Any]) -> list[Row]:
     """按单号顺序返回 (单号, 键值, ok)。某块取不到：该块的单 ok=na、err=<块>。"""
     def na(part: dict[str, Any]) -> dict[str, Any] | None:
@@ -114,7 +133,8 @@ def judge(site: dict[str, Any], ci: dict[str, Any], rounds: dict[str, Any]) -> l
     else:
         cm = _code_manual(site)
         rows += [(2268, {"agent_no_record": site["agent_no_record"]}, _yn(site["agent_no_record"] == 0)),
-                 (2269, {"aged": site["aged"], "stalled_24h": site["stalled_rounds_24h"], "rounds_24h": site["rounds_24h"]},
+                 (2269, {"aged": site["aged"], "stalled_24h": site["stalled_rounds_24h"], "rounds_24h": site["rounds_24h"],
+                         **_aged_by(site)},
                   _yn(site["aged"] == 0 and site["stalled_rounds_24h"] == 0 and site["rounds_24h"] > 0)),
                  (2270, {"code_manual": cm}, _yn(cm <= CODE_MAX))]
     if (e := na(ci)) is not None:
@@ -144,7 +164,7 @@ def judge(site: dict[str, Any], ci: dict[str, Any], rounds: dict[str, Any]) -> l
                          "refetch_expired": site["refetch_expired"]},
                   _yn(not site["dispatch_idle"] or site["refetch_expired"] == 0)),
                  (2300, {"expired_pending": pend, "expired_24h": site["expired_24h"], "human": human,
-                         "owner_24h": site["owner_24h"]}, _yn(pend == 0 and (human == 0 or site["owner_24h"] > 0))),
+                         "owner_24h": site["owner_24h"], **_owner_last(site)}, _yn(pend == 0 and (human == 0 or site["owner_24h"] > 0))),
                  (2301, {"d3_signed": site["d3_signed"], "d3_signed_major": site["d3_signed_major"]},
                   _yn(site["d3_signed_major"] == 0))]
     order = [2268, 2269, 2270, 2273, 2274, 2275, 2298, 2299, 2300, 2301]

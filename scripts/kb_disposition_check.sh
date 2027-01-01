@@ -19,7 +19,9 @@ OWNER="${KB_DISPOSITION_OWNER_CMD:-$ALERT}"
 if [ "$(date +%-H)" -ge "${KB_DISPOSITION_OWNER_HOUR:-9}" ] && ! grep -qxF "$day owner" "$STAMP"; then
   orc=0
   msg="$("${DC[@]}" exec -T backend python -m app.cli kb-disposition-owner 2>/dev/null)" || orc=$?
-  if [ "$orc" -eq 1 ]; then
+  if [ "$orc" -eq 1 ] && [[ "$msg" != 知识人工卡须人担责* ]]; then
+    echo "$(date -Is) 推负责人取数出错（后端报错或连不上），不记已推，下小时再试；#2598" >&2
+  elif [ "$orc" -eq 1 ]; then
     echo "$day owner" >> "$STAMP"
     echo "$(date -Is) 推负责人：$(printf '%s' "$msg" | head -1)"
     if [ -n "$OWNER" ]; then

@@ -90,6 +90,19 @@ def test_edge_rules():
     assert _ok(ci=_ci(runs=0))[2275] == "na"
 
 
+def test_diagnostic_keys_2598():
+    """#2598：N2 带在审超 7 天按去向分布（看 aged 卡在哪个去向），N12 带距最近一次推负责人的小时数；旧存档没有也不崩。"""
+    kv = {n: k for n, k, _ in rb.judge(_site(aged=30, aged_by_kind={"refetch": 25, "manual": 5, "auto": 0},
+                                             owner_last_h=None), _ci(), _rounds())}
+    assert kv[2269]["aged_by"] == "refetch:25,manual:5"
+    assert kv[2300]["owner_last_h"] == "none"
+    assert {n: k for n, k, _ in rb.judge(_site(owner_last_h=3), _ci(), _rounds())}[2300]["owner_last_h"] == 3
+    old = {n: k for n, k, _ in rb.judge(_site(), _ci(), _rounds())}
+    assert "aged_by" not in old[2269] and "owner_last_h" not in old[2300]
+    for ln in rb.lines(_site(aged_by_kind={"refetch": 1}, owner_last_h=None), _ci(), _rounds(), HEAD, AT):
+        _parse(ln)
+
+
 def test_unavailable_part_gives_na_not_crash():
     lines = rb.lines({"error": "site"}, {"error": "gh"}, {"error": "gh"}, HEAD, AT)
     assert len(lines) == 10
