@@ -9,7 +9,7 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 // 护栏抽检不通过率移到这里；专家抽检任务卡上线前没有数，写明何时有数。取数复用 /api/kb/stats，不加接口。
 // #1188 D27：补齐总成 v2 7.2 所列——护栏抽检不通过率、依据层可用率、需求已定义率、专家一致率四格带走势，加到期环（总成 6.7 走查 T4 改名“到期：自动续期 N · 待复核 N”）。
 // 依据层可用率、需求已定义率与健康总览同一份对账（/api/kb/health/overview 默认组合）；走势取每日快照各产品均值。
-// 专家一致率口径未定（与指标看板一致标“口径待定”，不编数字）；到期续期取 /api/kb/stats 的 renew（读续期审计，只出计数）。
+// #2456 B：专家一致率取 /api/kb/stats 的 expert_agreement（依据层家族 Agent 抽检与原审一致率，非依据层人工抽检另列）；到期续期取 /api/kb/stats 的 renew（读续期审计，只出计数）。
 const SOURCE_LABEL = { public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" };
 
 function Tile({ cap, value, sub }) {
@@ -41,6 +41,22 @@ function Metric({ cap, value, sub, values }) {
       {values?.length ? <Spark values={values} h={36} tier="card" label={`${cap}走势`} /> : null}
       <div className="sub">{sub}</div>
     </div>
+  );
+}
+
+// #2456 B：依据层家族 Agent 抽检判通过即与原审（自动发布时判通过）一致；拿不准不计；经验 / 方法层人工抽检另列一行
+function Agreement({ e }) {
+  const b = e?.basis;
+  const m = e?.manual;
+  return (
+    <section className="pnl pad g4" aria-label="专家一致率">
+      <div className="cap">专家一致率（近 {e?.days ?? 30} 天）</div>
+      <div className="kpi-v">{per(b?.rate)}</div>
+      <div className="sub">{b?.checked
+        ? <>依据层家族 Agent 抽检 {b.checked} 条，与原审一致 {b.agree} 条{b.unsure ? `（拿不准 ${b.unsure} 条不计）` : ""}</>
+        : "暂无数据：依据层家族 Agent 抽检下了结论后在这里显示。"}</div>
+      <div className="sub">经验 / 方法层人工抽检：{m?.checked ? `${per(m.rate)}（${m.agree} / ${m.checked} 条通过）` : "暂无"}</div>
+    </section>
   );
 }
 
@@ -108,7 +124,7 @@ export default function KbOpsMetrics() {
           sub="与健康总览同一口径（默认组合）" />
         <Metric cap="需求已定义率" value={per(ov?.defined_rate)} values={trendOf(ov, "defined_rate")}
           sub="已定义格 ÷ 全部格，与健康总览一致" />
-        <Metric cap="专家一致率" value="—" sub="口径待定，定了再补数（不编数字）" />
+        <Agreement e={s.expert_agreement} />
       </div>
       <Renew r={s.renew} />
       <section className="pnl pad" aria-label="来源构成">
