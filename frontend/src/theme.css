@@ -1104,12 +1104,26 @@ button.dist-st[aria-pressed="true"] { background: var(--s3); border-color: var(-
    ② 项目总览五灯表 + 团队负载在 1440 及以下上下排，不再把团队负载压窄、明细表挤坏；
    ③ 统一 hover：只给可点击元素，暗色提一档底色（--s2），纸面容器用 --paper-th；选中项、禁用项不变 */
 .rail .kids[hidden] { display: none; }
-@media (max-width: 1440px) { .ch-pair.c-3-2.pf-pair { grid-template-columns: minmax(0, 1fr); } }
 .pjc:hover, a.pf-card:not([aria-disabled="true"]):hover, a.pnl:hover, a.card:hover { border-color: var(--ln2); background: var(--s2); }
 .u-seg > button:not(.on):not(:disabled):hover { background: var(--s2); color: var(--tx); }
-button.u-btn.pri:not(:disabled):hover, a.u-btn.pri:hover { background: var(--amber-2); border-color: var(--amber-2); }
 .nav a:not(.on):hover, .rail a:not(.on):hover { background: var(--s2); }
 .tbl tbody tr:hover td { background: var(--s2); }
 .u-tabs > button:not(.on):hover, .u-tabs > a:not(.on):hover { color: var(--tx); border-bottom-color: var(--ln2); }
 .paper .u-seg > button:not(.on):hover, .paper .tbl tbody tr:hover td, .paper .u-tbl tr:hover td { background: var(--paper-th); color: var(--paper-tx); }
 .paper .u-tabs > button:not(.on):hover, .paper .u-tabs > a:not(.on):hover { color: var(--paper-tx); border-bottom-color: var(--paper-ln); }
+/* issue 2563（v10.2 总成 2.13 第 1、3、5 条；对照演示 v10.2 样式段“悬停统一……”）：
+   ① 悬停只加在可点元素上：普通按钮 --s2 / 边框 --tx3 / 字 --tx；主按钮在 --amber 上提亮约 12% 加浅阴影；列表行左侧 2px 琥珀条（内阴影，不挤版面）；
+      可点面板、可点表格行手形，过渡 --dur（约 0.15s），减少动效时关闭；
+   ② 项目总览断点：≤1300px“项目 | 团队负载”上下排、图最大宽 520px；≤1100px 关键数每行 2 张；标题区放不下换行；
+   ③ 左栏状态一行写“组件名异常·原因类别”，过长省略（悬停看全部） */
+.u-btn:not(:disabled):not(.on):hover { border-color: var(--tx3); background: var(--s2); color: var(--tx); }
+.u-btn.pri:not(:disabled):hover { background: var(--amber); border-color: var(--amber); color: var(--obs); filter: brightness(1.12); box-shadow: 0 2px 10px var(--shadow); }
+.chips > button:not(.on):not(:disabled):hover, .u-chip[role="button"]:hover, button.u-chip:not(:disabled):hover { background: var(--s2); color: var(--tx); }
+.ri:hover, .lst > li[data-task]:hover, .nav a:not(.on):hover, .rail a:not(.on):hover { box-shadow: inset 2px 0 0 var(--amber); }
+.pnl[data-go], .pnl.clk, a.pnl, a.card, .pjc, .tbl tbody tr[data-go], .tbl tbody tr.clk { cursor: pointer; transition: background var(--dur), border-color var(--dur); }
+.pnl[data-go]:hover, .pnl.clk:hover { background: var(--s2); border-color: var(--ln2); }
+@media (prefers-reduced-motion: reduce) { .pnl[data-go], .pnl.clk, a.pnl, a.card, .pjc, .tbl tbody tr { transition: none; } }
+@media (max-width: 1300px) { .ch-pair.c-3-2.pf-pair { grid-template-columns: minmax(0, 1fr); } .ch-pair.pf-pair svg { display: block; max-width: 520px; } }
+@media (max-width: 1100px) { .pf-page .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pf-page > .sb.wrap { row-gap: var(--sp-2); }
+.sys-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

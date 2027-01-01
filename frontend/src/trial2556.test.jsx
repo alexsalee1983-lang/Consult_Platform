@@ -50,13 +50,13 @@ test("工序树手风琴：当前工序展开、其余收起；点别的节点�
   expect(THEME).toMatch(/\.rail \.kids\[hidden\] \{ display: none; \}/);
 });
 
-test("系统状态：down 显示原因类别，悬停看原文；审核模型家族有中文名，warn 显示告警", async () => {
-  expect(statusText("down: 最近一次重排失败（重排服务返回 HTTP 401）")).toBe("异常 · 最近一次调用失败，鉴权被拒（HTTP 401）");
-  expect(statusText("down: 重排请求被拒绝 HTTP 402")).toBe("异常 · 欠费或额度用尽（HTTP 402）");
-  expect(statusText("down: ReadTimeout")).toBe("异常 · 超时");
-  expect(statusText("down: ConnectError")).toBe("异常 · 连不上服务");
-  expect(statusText("down: HTTP 500")).toBe("异常 · 服务返回错误（HTTP 500）");
-  expect(statusText("down: 重排服务上没有 rr-1")).toBe("异常 · 配置不符");
+test("系统状态：down 显示原因类别（issue 2563 起不显示原文）；审核模型家族有中文名，warn 显示告警", async () => {
+  expect(statusText("down: 最近一次重排失败（重排服务返回 HTTP 401）")).toBe("异常·密钥被拒");
+  expect(statusText("down: 重排请求被拒绝 HTTP 402")).toBe("异常·欠费");
+  expect(statusText("down: ReadTimeout")).toBe("异常·超时");
+  expect(statusText("down: ConnectError")).toBe("异常·连不上");
+  expect(statusText("down: HTTP 500")).toBe("异常·服务返回错误");
+  expect(statusText("down: 重排服务上没有 rr-1")).toBe("异常·配置不符");
   expect(downReason("down: 奇怪")).toBe("其他");
   expect(statusText("ok")).toBe("正常");
   stub.myTasks = async () => ({ tasks: [] });
@@ -65,14 +65,14 @@ test("系统状态：down 显示原因类别，悬停看原文；审核模型家
   await act(async () => c.querySelector('[aria-label="系统状态"] .sys-hd').click());
   const rows = [...c.querySelectorAll('[aria-label="系统状态"] .sb')];
   const rr = rows.find((r) => r.textContent.startsWith("重排服务"));
-  expect(rr.textContent).toContain("异常 · 鉴权被拒（HTTP 401）");
-  expect(rr.querySelector(".tx-r").getAttribute("title")).toBe("重排请求被拒绝 HTTP 401");
+  expect(rr.textContent).toContain("异常·密钥被拒");
+  expect(rr.querySelector(".tx-r").getAttribute("title")).toBeNull();   // issue 2563（2.13 第 3 条）：不显示报错原文
   const rf = rows.find((r) => r.textContent.startsWith("审核模型家族"));
   expect(rf.textContent).toContain("告警");
 });
 
 test("统一 hover：可点击元素在暗色与纸面容器都有底色 / 字色响应，只用令牌", () => {
-  for (const sel of [/\.pjc:hover/, /\.u-seg > button:not\(\.on\):not\(:disabled\):hover \{ background: var\(--s2\)/, /button\.u-btn\.pri:not\(:disabled\):hover[^{]*\{ background: var\(--amber-2\)/,
+  for (const sel of [/\.pjc:hover/, /\.u-seg > button:not\(\.on\):not\(:disabled\):hover \{ background: var\(--s2\)/, /\.u-btn\.pri:not\(:disabled\):hover \{ background: var\(--amber\);[^}]*filter: brightness\(1\.12\)/,
     /\.nav a:not\(\.on\):hover, \.rail a:not\(\.on\):hover \{ background: var\(--s2\)/, /\.tbl tbody tr:hover td \{ background: var\(--s2\)/,
     /\.u-tabs > button:not\(\.on\):hover[^{]*\{ color: var\(--tx\)/, /\.paper \.u-seg > button:not\(\.on\):hover[^{]*\{ background: var\(--paper-th\)/]) expect(THEME).toMatch(sel);
   const block = THEME.slice(THEME.indexOf("issue 2556"));

@@ -5,13 +5,12 @@ import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 import { MultiLine } from "../components/V10Charts.jsx";
 import { Legend, Spark } from "../components/charts.jsx";
+import { CHECKS, reasonOf, statusText } from "../healthNames.js";
 import StorageBackup from "./AdminStorage.jsx";   // #1236：模板文件与备份并入本页
 
 // 六期 A142 平台管理 › 运行状况：各组件健康检查一览（取 /api/health）。告警任务视图另见 A153。
 // #968（54-v4 P20）：再加网关排队（/api/admin/models 的 queue）与后台任务计数（/api/admin/jobs）。
 // 超阈值的只出例外卡到系统管理员“我的任务”，这里供排查时看全貌；不记业务原文。
-const CHECKS = { database: "数据库", kb_database: "知识区数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务",
-  llm: "大模型", embedding: "向量服务", rerank: "重排服务" };
 const JOB_STATUS = { queued: "排队", running: "运行中", done: "完成", failed: "失败" };
 const secs = (s) => (s >= 60 ? `${Math.floor(s / 60)} 分钟` : `${Math.floor(s)} 秒`);
 
@@ -244,7 +243,7 @@ export default function AdminStatus() {
         <tbody>
           {Object.entries(h.checks || {}).map(([k, v]) => {
             const [label, tone] = checkState(v);
-            return <tr key={k}><td>{CHECKS[k] || k}</td><td><StatusChip tone={tone}>{label}</StatusChip></td></tr>;
+            return <tr key={k}><td>{CHECKS[k] || k}</td><td><StatusChip tone={tone}>{tone === "danger" ? statusText(v, reasonOf(h, k)) : label}</StatusChip></td></tr>;
           })}
         </tbody>
       </table>
