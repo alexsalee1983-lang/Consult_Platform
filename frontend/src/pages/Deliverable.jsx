@@ -20,7 +20,8 @@ import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
 import OutputMarks from "../components/OutputMarks.jsx";   // 六期 A197：Agent 产出统一标识
-import Timeline from "../components/Timeline.jsx";         // 六期 A197：对象动态时间线
+import Timeline from "../components/Timeline.jsx";
+import DraftJobButton from "../components/DraftJob.jsx";   // issue 2476：让 Agent 起草（后台任务进草稿）         // 六期 A197：对象动态时间线
 import { sectionMark, tocDot } from "../kbWritable.js";
 import { CATEGORIES as INCIDENT_CATEGORIES } from "../qualityIncidents.js";   // 六期 #1308 抽检发现问题的类别
 import UpdateBadge from "../components/UpdateBadge.jsx";
@@ -312,6 +313,7 @@ export function Section({ code, dcode, seq, editable, onSaved, signed, docClass 
             )}
             {!isCurrent && <button className="u-btn sm" onClick={diff ? () => setDiff(null) : compare}>{diff ? "收起对比" : "与当前版本对比"}</button>}
             {editable && isCurrent && !edit && <button className="u-btn sm" onClick={() => setEdit({ body: s.body, note: "", base: s.body })}>{s.version ? "修改本章" : "写正文"}</button>}
+            {editable && !signed && isCurrent && !edit && <DraftJobButton code={code} dcode={dcode} seq={s.seq} onDone={() => { load(); onSaved?.(); }} />}
           </div>
         </div>
         <h2 className="h1">{s.title}</h2>

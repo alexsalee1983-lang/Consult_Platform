@@ -52,6 +52,7 @@ from ..project import expert_sample
 from ..project import quality as svc
 from ..project import review_tier
 from ..project import revise as revise_svc
+from ..project import draft_job as draft_svc
 
 router = APIRouter(prefix="/api/projects", tags=["quality"], dependencies=[Depends(require_business)])
 
@@ -445,6 +446,42 @@ def revise_start(code: str, dcode: str, db: Session = Depends(get_db), user: Use
         _raise(e)
     db.refresh(d)
     return ReviseState(**revise_svc.state(db, p, d))
+
+
+class DraftJobIn(BaseModel):
+    seq: int | None = Field(default=None, ge=1)     # 空 = 本交付件全部章节
+
+
+class DraftJobState(BaseModel):
+    job_id: int | None
+    status: str                  # "" 没起草过 / queued / running / done / failed
+    seqs: list[int]
+    created_at: datetime | None
+    finished_at: datetime | None
+    error: str
+    waiting_model: bool          # 总成附录 F.3：排队等模型恢复
+    basis_ok: bool               # 依据齐前置（issue 1898 同一口径）
+    basis_missing: list[str]
+
+
+@router.get("/{code}/deliverables/{dcode}/draft-jobs", response_model=DraftJobState)
+def draft_job_state(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """issue 2476：“让 Agent 起草”最近一次后台任务状态与依据齐前置（项目成员，非成员 404）。"""
+    p, d = _load(db, code, dcode, user)
+    return DraftJobState(**draft_svc.state(db, p, d))
+
+
+@router.post("/{code}/deliverables/{dcode}/draft-jobs", response_model=DraftJobState, status_code=202)
+def draft_job_start(code: str, dcode: str, body: DraftJobIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """issue 2476（总成 2.10 动词通则）：让 Agent 起草一章或全部章节 → jobs.enqueue，完成后写成草稿新版本；依据不齐 409。"""
+    p, d = _load(db, code, dcode, user)
+    try:
+        draft_svc.start(db, user, p, d, body.seq)
+    except (draft_svc.DraftJobError, dsvc.DeliverableError) as e:
+        _raise(e)
+    db.refresh(d)
+    return DraftJobState(**draft_svc.state(db, p, d))
 
 
 class ReopenIn(BaseModel):

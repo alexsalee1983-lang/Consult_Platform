@@ -543,6 +543,9 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/deliverables/D3/signoff/merged", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/revise", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/revise", None), (404, 404, 403, 403, 403)),
+    # issue 2476 让 Agent 起草：成员可看，非成员 404；规则在 test_draft_job_2476 里测
+    (("GET", "/api/projects/BANK-A/deliverables/D7/draft-jobs", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/draft-jobs", {}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/reopen", {"reason": "客户要求补一章"}), (404, 404, 403, 403, 403)),   # issue 1233
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-feedback", {"items": [{"text": "意见"}]}),
      (404, 404, 403, 403, 403)),
