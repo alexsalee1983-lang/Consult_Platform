@@ -26,6 +26,7 @@ const ITEMS = [
   { doc_id: "KB-000003", title: "虚拟行业参考写法", layer: "行业参考", domain: "GOV", control_ids: [], current: { id: 3, version: 1 }, retired: false },
   { doc_id: "KB-000004", title: "虚拟已归档", layer: "依据", domain: "GOV", control_ids: [], current: { id: 4, version: 1 }, retired: true },
 ];
+const callsItems = [];
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
@@ -33,7 +34,11 @@ vi.mock("../api.js", async (orig) => ({
     kbPanoramaDomain: async () => ({ key: "MON", name: "安全监测与运营", items: 25, checkpoints: 9, products: ["SOC"],
       controls: [{ id: "SOC.MET.05", name: "告警分级与研判", products: ["SOC"], checkpoints: 3, citations: 12, state: "可写",
         clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 依据: 3, 方法: 2, 实践: 1, 样例: 0, 行业参考: 0 } }] }),
-    kbItemList: async () => ITEMS,
+    kbItemList: async (q = {}) => {   // 服务端筛选与分页（H.2）：mock 按 status / q 过滤，回 {items, offset, limit, total}
+      callsItems.push(q);
+      const rows = ITEMS.filter((i) => (q.status === "industry" ? i.layer === "行业参考" : true) && (!q.q || `${i.doc_id}${i.title}`.includes(q.q)));
+      return { items: rows, offset: q.offset || 0, limit: q.limit, total: rows.length };
+    },
     kbHealthOverview: async () => ({ cells: [{ product: "SOC", domains: { MON: { writable: 4, weak: 2, blocked: 1, undefined: 0 } } }] }),
     kbItemsBatch: async (ids) => ({ done: ids, skipped: [] }),
     kbGapAssignees: async () => ({ people: [] }),
@@ -71,8 +76,9 @@ test("A-29 kpano：h3 区块、切换项、条目表头、按钮与筛选芯片�
   expect(ths().some((t) => t.endsWith("条目|标题|域|层|来源|被引用|状态"))).toBe(true);
   const b = btns();
   for (const x of ["→ 产品", "只看行业参考", "上一页", "下一页", "确认", "退回", "归档", "转派"]) expect(b).toContain(x);
-  // 芯片：全部 = 未归档 3；待认可 1；已发布 2（含行业参考一条）；行业参考 1；归档候选 0；已换版 0
-  for (const x of ["全部 3", "待认可 1", "已发布 2", "行业参考 1", "归档候选 0", "已换版 0"]) expect(b).toContain(x);
+  // 筛选交服务端：芯片不带条数；首次取 limit 50、offset 0
+  for (const x of ["全部", "待认可", "已发布", "行业参考", "归档候选", "已换版"]) expect(b).toContain(x);
+  expect(JSON.stringify(callsItems)).toContain("\"limit\":50");
   expect(el.querySelector("a[href*='page=product']").getAttribute("href")).toContain("product=SOC");
   // #2562（v10.2 总成 6.1 ②）：条目表上方四个通用按钮删去，这些事只在“待你处理”和我的任务里出现
   for (const x of ["认可", "抽检", "裁决", "补这个"]) expect(b).not.toContain(x);
@@ -86,6 +92,7 @@ test("A-29-2 对照日期写进切换项文字；A-29 筛选与页码写进地�
   const rows = el.querySelectorAll("table.tbl[aria-label='条目列表'] tbody tr");
   expect(rows.length).toBe(1);
   expect(rows[0].textContent).toContain("KB-000003");
+  expect(callsItems.some((c) => c.status === "industry")).toBe(true);
 });
 
 test("A-31 kdom：h1 带序号域名、h3 区块、三张表头、按钮与缺口编号链接", async () => {

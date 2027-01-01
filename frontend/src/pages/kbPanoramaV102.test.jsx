@@ -20,7 +20,7 @@ const PANO = (q) => {
     domains: asof
       ? [dom("GOV", "治理与战略", 1, withDelta ? { delta: { 依据: 9, 方法: 0, 实践: 0, 样例: 0, 行业参考: 0 } } : {}), dom("MON", "安全监测与运营", 5)]
       : [dom("GOV", "治理与战略", 2), dom("MON", "安全监测与运营", 5)],
-    totals: { items: 30, controls: 6, checkpoints: 18, mounted_rate: 87, new_30d: 7, levels: { S1: 60, S2: 40 }, unmounted: 4 },
+    totals: { items: 30, pending: 1, controls: 6, checkpoints: 18, mounted_rate: 87, new_30d: 7, levels: { S1: 60, S2: 40 }, unmounted: 4 },
     coverage: [{ key: "MLPS", label: "等保 2.0", rate: 92, controls: 5, clauses: 40 }],
     reuse: { top: [
       { doc_id: "KB-000009", title: "虚拟告警分级模板", citations: 37, last_cited: "2026-12-07" },
