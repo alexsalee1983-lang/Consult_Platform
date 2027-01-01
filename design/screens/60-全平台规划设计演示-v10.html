@@ -1448,9 +1448,21 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
     <div class="qa rise" style="--d:.05s">
       <span class="u-seg" id="v5TF"><button class="on" data-f="all">全部</button><button data-f="sign">签署与确认</button><button data-f="appr">审批与认可</button><button data-f="exc">例外与处置</button><button data-f="fill">补资料</button></span>
       <span class="u-seg" id="v5TP"></span>
-      <span class="note">排序：紧迫度 ÷ 预估工时 · 3 个工作日提醒，7 天升级</span>
+      <span class="u-seg" id="v5TScope" role="tablist" aria-label="我的 / 全组"><button class="on" onclick="v5Scope(this,0)">我的</button><button onclick="v5Scope(this,1)">全组</button></span>
+      <span class="note">排序：紧迫度 ÷ 预估工时 · 3 个工作日提醒，7 天升级 · 其余进每日汇总（08:30）</span>
     </div>
-    <div class="pnl rise" style="--d:.1s"><div class="bd" id="v5TaskList"></div></div>
+    <div class="pnl rise" style="--d:.1s" id="v5MineBox"><div class="bd"><div id="v5TaskList"></div>
+      <!-- #2451 回写：前端实现的“已处理 · 等重算”层——点过处理的卡立即移到这里，后台重算完消失；失败退回原层并提示 -->
+      <div class="tier-sec" data-layer="recheck"><h3 class="tier"><i class="dot n"></i>已处理 · 等重算 <span class="cnt mono">1</span></h3>
+        <div class="note" style="padding:6px 0"><svg width="14" height="14"><use href="#i-approve"/></svg> BANK-A · D4 差距分析 第 3 章确认 · 已处理，等平台重算后消失</div></div>
+    </div></div>
+    <!-- #2451 回写：“全组”页签（知识专家 / 管理员）：同一批知识待办的全组表，看派给谁、卡在哪；只读 -->
+    <div class="pnl rise" id="v5GroupBox" style="display:none"><div class="hd"><h3>知识工作队列 · 全组 <span class="mono">3</span></h3><span class="more">按影响排；超时 3 个工作日提醒，7 天升级</span></div><div class="bd"><table class="u-tbl"><tr><th>类型</th><th>事项</th><th>派给</th><th>已等</th><th>超时</th><th></th></tr>
+      <tr><td>知识审核</td><td>JR/T 0197 条款映射复核</td><td>沈越</td><td class="mono">4 天</td><td style="color:var(--amber)">已提醒</td><td><button class="u-btn sm" data-toast="进对应知识审核页">去看</button></td></tr>
+      <tr><td>经验认可</td><td>银行数据分类分级实施经验</td><td>待派</td><td class="mono">8 天</td><td style="color:var(--crim)">已升级</td><td><button class="u-btn sm" data-toast="进经验认可页">去看</button></td></tr>
+      <tr><td>知识缺口</td><td>个人信息出境评估模板</td><td>周岚</td><td class="mono">1 天</td><td>—</td><td><button class="u-btn sm" data-toast="进知识缺口页">去看</button></td></tr>
+    </table></div></div>
+    <script>function v5Scope(b,g){b.parentNode.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)});document.getElementById("v5MineBox").style.display=g?"none":"";document.getElementById("v5GroupBox").style.display=g?"":"none";}</script>
     <div class="rail5 rise" style="--d:.15s">
       <div class="pnl"><div class="hd"><h3 id="v5RailT">本周进度</h3></div><div class="bd" style="display:flex;gap:14px;align-items:center"><svg class="ch" id="v5WeekCh" viewBox="0 0 160 160" style="width:120px"></svg><div class="note" id="v5WeekNote"></div></div></div>
       <div class="pnl" id="v5MtgBox"><div class="hd"><h3>下次会议</h3><span class="more">本周客户会</span></div><div class="bd" id="v5Mtgs"></div></div>
@@ -1920,8 +1932,17 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
 <section class="page" data-page="padmin">
   <div class="nh"><div class="r1"><span class="crumbs">系统</span><h1>平台管理</h1><span class="kind">系统管理员</span></div></div>
   <div class="v5tabs" data-v5tabs="padmin"><button data-v5tab="users">用户与权限</button><button data-v5tab="model">模型与网关</button><button data-v5tab="cfg">运行配置</button><button class="on" data-v5tab="run">运行状况 <em>1</em></button></div>
+  <!-- #2451 ③ 负责人 01-01：用户与权限 / 模型与网关 / 运行配置 三个页签以现有前端实现为准，规划需要时再补画 -->
+  <div class="v5tp" data-v5tp="users"><div class="pnl rise"><div class="bd note">以现有实现为准（负责人 01-01，#2451）：平台管理 · 用户与权限页。</div></div></div><div class="v5tp" data-v5tp="model"><div class="pnl rise"><div class="bd note">以现有实现为准（负责人 01-01，#2451）：平台管理 · 模型与网关页。</div></div></div><div class="v5tp" data-v5tp="cfg"><div class="pnl rise"><div class="bd note">以现有实现为准（负责人 01-01，#2451）：平台管理 · 运行配置页。</div></div></div>
   <div class="v5tp on" data-v5tp="run"><div class="g4 rise"><div class="u-kpi pnl" style="padding:12px"><span class="cap">今日请求</span><span class="n">18,420</span></div><div class="u-kpi pnl" style="padding:12px"><span class="cap">后台任务</span><span class="n">312</span><span class="d">失败 0</span></div><div class="u-kpi pnl" style="padding:12px"><span class="cap">网关调用</span><span class="n">2,904</span><span class="d">拒绝 6（机密级）</span></div><div class="u-kpi pnl" style="padding:12px"><span class="cap">正在触发的告警</span><span class="n" style="color:var(--crim)">1</span></div></div>
-    <div class="pnl mt rise"><div class="hd"><h3>接口 p95 · 近 24 小时</h3><span class="more">超阈值告警</span></div><div class="bd"><svg class="ch" viewBox="0 0 980 200" data-ch="line" data-d='{"x":["10:00","14:00","18:00","22:00","02:00","06:00","10:00"],"min":0,"max":3000,"unit":"ms","th":[2000,"阈值 2000ms"],"series":[{"v":[620,780,710,540,480,2300,860],"c":"var(--cyan)","label":"模型接口 p95"},{"v":[180,210,190,150,140,170,200],"c":"var(--ok)","label":"我的任务 p95"}]}'></svg><div class="chartnote"><b>结论：</b>06:00 模型接口 p95 超阈值（批量起草排队），已回落；例外卡已进你的任务。</div></div></div></div>
+    <div class="pnl mt rise"><div class="hd"><h3>接口 p95 · 近 24 小时</h3><span class="more">超阈值告警</span></div><div class="bd"><svg class="ch" viewBox="0 0 980 200" data-ch="line" data-d='{"x":["10:00","14:00","18:00","22:00","02:00","06:00","10:00"],"min":0,"max":3000,"unit":"ms","th":[2000,"阈值 2000ms"],"series":[{"v":[620,780,710,540,480,2300,860],"c":"var(--cyan)","label":"模型接口 p95"},{"v":[180,210,190,150,140,170,200],"c":"var(--ok)","label":"我的任务 p95"}]}'></svg><div class="chartnote"><b>结论：</b>06:00 模型接口 p95 超阈值（批量起草排队），已回落；例外卡已进你的任务。</div></div></div>
+    <!-- #2451 回写：以下五块为前端已实现的运行状况内容（AdminStatus.jsx / AdminStorage.jsx） -->
+    <div class="pnl mt rise"><div class="hd"><h3>组件状况</h3><span class="more">有异常按运维手册排查</span></div><div class="bd"><table class="u-tbl"><tr><th>组件</th><th>状态</th></tr><tr><td>数据库</td><td><span class="u-chip g">正常</span></td></tr><tr><td>知识区分库</td><td><span class="u-chip g">正常</span></td></tr><tr><td>对象存储</td><td><span class="u-chip g">正常</span></td></tr><tr><td>模型网关</td><td><span class="u-chip g">正常</span></td></tr><tr><td>后台任务</td><td><span class="u-chip g">正常</span></td></tr></table></div></div>
+    <div class="g2 mt rise"><div class="pnl"><div class="hd"><h3>网关排队</h3><button class="u-btn sm" data-toast="已刷新">刷新</button></div><div class="bd"><b class="mono">2 / 20</b> <span class="u-chip g">正常</span> <span class="note">最久已等 14 秒（阈值 120 秒）</span></div></div>
+      <div class="pnl"><div class="hd"><h3>后台任务</h3><button class="u-btn sm" data-toast="自检已入队：几秒后刷新看结果">自检</button></div><div class="bd"><table class="u-tbl"><tr><th>任务类型</th><th>排队</th><th>运行中</th><th>完成</th><th>失败</th></tr><tr><td class="mono">parse</td><td class="mono">0</td><td class="mono">1</td><td class="mono">148</td><td class="mono">0</td></tr><tr><td class="mono">embed</td><td class="mono">2</td><td class="mono">1</td><td class="mono">157</td><td class="mono" style="color:var(--crim)">1</td></tr><tr><td class="mono">deletion</td><td class="mono">0</td><td class="mono">0</td><td class="mono">3</td><td class="mono">0</td></tr></table></div></div></div>
+    <div class="pnl mt rise"><div class="hd"><h3>失败任务（最近 50 个任务里）</h3><span class="more">有失败才出现</span></div><div class="bd"><table class="u-tbl"><tr><th>任务</th><th>类型</th><th>尝试</th><th>最近错误</th><th></th></tr><tr><td class="mono">#4102</td><td class="mono">embed</td><td class="mono">3 / 3</td><td>向量服务超时</td><td><button class="u-btn sm" data-toast="已重新入队">重试</button></td></tr></table></div></div>
+    <div class="g2 mt rise"><div class="pnl"><div class="hd"><h3>备份</h3><span class="more">每日 02:00</span></div><div class="bd"><div class="kv"><span>最近备份</span><span>01-08 02:00 · 成功</span><span>保留</span><span>30 天</span></div></div></div>
+      <div class="pnl"><div class="hd"><h3>公司模板文件</h3><button class="u-btn sm" data-toast="上传新版模板（Word）">上传</button></div><div class="bd"><table class="u-tbl"><tr><th>模板</th><th>版本</th><th>更新</th></tr><tr><td>差距分析报告模板</td><td class="mono">v3</td><td>12-20</td></tr><tr><td>整改建议路线图模板</td><td class="mono">v2</td><td>12-11</td></tr></table></div></div></div></div>
 </section>
 
 <!-- ==================== 系统 · 审计日志 ==================== -->

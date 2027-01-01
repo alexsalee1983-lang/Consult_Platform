@@ -727,7 +727,7 @@ export default function MyTasks() {
           {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
           <Link className="u-btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
         </>}
-        <span className="more">排序：紧迫度 ÷ 预估工时 · 其余进每日汇总（08:30）</span>
+        <span className="more">排序：紧迫度 ÷ 预估工时 · 3 个工作日提醒，7 天升级 · 其余进每日汇总（08:30）</span>
       </div>
       <div className="col g12 mw0" ref={box}>
       <OverdueBubble tasks={all} onFocus={(k) => { const q = new URLSearchParams(params); q.set("focus", k); setParams(q, { replace: true }); }} />
