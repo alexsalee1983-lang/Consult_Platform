@@ -47,7 +47,7 @@ test("AC-kact-01 项目全景“去补齐”：项目成员 → 投料箱预填�
 
 test("AC-kact-12 缺口与补齐批量条：未选时不出批量条，选中 ≥1 才出（确认 / 退回 / 转派）", async () => {
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
-  const c = await render(<KbGaps />);
+  const c = await render(<KbGaps />, "/kb/gaps?wait=human");   // 知识管理员默认“与我相关”，这行派给别人：看“要人做”
   expect(c.querySelector('[aria-label="批量操作"]')).toBeNull();
   await act(async () => { c.querySelector('[aria-label="全选可批量处理的"]').click(); });
   const bar = c.querySelector('[aria-label="批量操作"]');
@@ -67,7 +67,7 @@ test("AC-kact-11 缺口与补齐“与我相关 / 全部”写进地址，带地
   expect(btn("与我相关").getAttribute("aria-pressed")).toBe("true");
   expect(board).toHaveBeenLastCalledWith({ product: "SOC", mine: 1 });
   await act(async () => { btn("全部").click(); });
-  expect(c.querySelector('[aria-label="地址"]').textContent).toBe("/kb/gaps?product=SOC&scope=all");
+  expect(c.querySelector('[aria-label="地址"]').textContent).toBe("/kb/gaps?product=SOC&wait=all");
   expect(board).toHaveBeenLastCalledWith({ product: "SOC" });
   expect(btn("全部").getAttribute("aria-pressed")).toBe("true");
 });

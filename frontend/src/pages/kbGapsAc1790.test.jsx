@@ -48,8 +48,9 @@ const BOARD = {
 
 test("AC-gap-02 缺口与补齐与项目全景准备度卡的状态与原因一致", async () => {
   Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD) });
-  const c = await render("/kb/gaps");
-  const onBoard = c.querySelector('[aria-label="卡在人身上"] [data-testid="gap-status"]').textContent.replace(/^ · /, "");
+  const c = await render("/kb/gaps?wait=human");
+  const row = [...c.querySelectorAll('[aria-label="缺口列表"] tbody tr')].find((r) => r.textContent.includes("GB/T 0000"));
+  const onBoard = row.querySelector('[data-testid="gap-status"]').textContent.replace(/^ · /, "");
   expect(onBoard).toBe("不能写 · 过时");
   const pre = { defined: true, product: "SOC", chapters: [{ chapter: "SOC:Z-1", status: "blocked" }],
     gaps: [{ key: "GB/T 0000", id: 2, chapters: ["SOC:Z-1"], state: "open", pushed: true, route: "extract", ...STALE }] };
@@ -58,8 +59,8 @@ test("AC-gap-02 缺口与补齐与项目全景准备度卡的状态与原因一�
 
 test("AC-kact-10 AC-gap-03 依据层缺口“去补”跳来源与采集该来源那一行", async () => {
   Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD) });
-  const c = await render("/kb/gaps");
-  const a = [...c.querySelectorAll('[aria-label="卡在人身上"] a')].find((x) => x.textContent.includes("去补"));
+  const c = await render("/kb/gaps?wait=human");
+  const a = [...c.querySelectorAll('[aria-label="缺口列表"] a')].find((x) => x.textContent.includes("去补"));
   expect(a.getAttribute("href")).toBe("/kb/sources?src=SR-0001&gap=2");
   act(() => root.unmount()); el.remove();
   Object.assign(stub, { kbSources: () => Promise.resolve([
@@ -71,14 +72,18 @@ test("AC-kact-10 AC-gap-03 依据层缺口“去补”跳来源与采集该来�
   expect(sel.textContent).toContain("SR-0001");
 });
 
-test("AC-gap-04 待认可单列“待认可（后补清单，不阻塞）”，不计卡在人身上", async () => {
+test("AC-gap-04 待认可并入缺口列表、排在等投料之前，不计卡在人身上", async () => {
   Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD) });
-  const c = await render("/kb/gaps");
-  const human = c.querySelector('[aria-label="卡在人身上"]');
-  expect(human.textContent).not.toContain("SOC.IR.03.01");
-  const pend = c.querySelector('[aria-label="待认可（后补清单，不阻塞）"]');
-  expect(pend.textContent).toContain("SOC.IR.03.01");
-  expect(pend.textContent).toContain("勉强 · 不可信 · 待认可");
-  expect(c.textContent).toContain("卡在人身上的 1 个");
+  const c = await render("/kb/gaps?wait=human");
+  const rows = [...c.querySelectorAll('[aria-label="缺口列表"] tbody tr')];
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toContain("SOC.IR.03.01");                   // 分组顺序：卡在人身上 → 待认可 → 等投料（手动下载）
+  expect(rows[0].textContent).toContain("勉强 · 不可信 · 待认可");
+  expect([...rows[0].querySelectorAll("button")].map((b) => b.textContent)).toEqual(["认可"]);
+  expect(rows[1].textContent).toContain("GB/T 0000");
   expect(c.querySelector('[aria-label="缺口四数"]').textContent).toContain("1卡在人身上");
+  const chip = (t) => [...c.querySelectorAll('[aria-label="类别"] button')].find((b) => b.textContent.replace(/\s*\d+$/, "") === t);
+  expect(chip("卡在人身上").textContent).toBe("卡在人身上 0");   // 待认可、等投料都不计卡在人身上
+  expect(chip("待认可").textContent).toBe("待认可 1");
+  expect(chip("等投料").textContent).toBe("等投料 1");
 });
