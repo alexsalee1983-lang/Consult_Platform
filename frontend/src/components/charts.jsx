@@ -122,6 +122,8 @@ export function Radar({ items = [], size = CHART_H.main, pad = 26, warn = 60, la
           </g>
         );
       })}
+      {/* #2566 v10.2 health：items[].base = 30 天前，画灰虚线（有才画） */}
+      {items.some((x) => x.base != null) && <polygon data-base="1" points={poly((x) => x.base ?? 0)} fill="none" stroke="var(--tx3)" strokeWidth="1.5" strokeDasharray="4 3" />}
       <polygon points={poly((x) => x.score)} fill="var(--cyan-d)" stroke="var(--cyan)" strokeWidth="2" />
       {items.map((x, i) => {
         const [px, py] = radarPt(i, n, x.score, c, R);
