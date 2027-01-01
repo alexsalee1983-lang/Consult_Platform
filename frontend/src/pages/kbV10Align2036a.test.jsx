@@ -70,10 +70,12 @@ test("A-29 kpano：h3 区块、切换项、条目表头、按钮与筛选芯片�
   expect(segs()).toContain("现状|对照某日");
   expect(ths().some((t) => t.endsWith("条目|标题|域|层|来源|被引用|状态"))).toBe(true);
   const b = btns();
-  for (const x of ["→ 产品", "只看行业参考", "上一页", "下一页", "认可", "抽检", "裁决", "补这个", "确认", "退回", "归档", "转派"]) expect(b).toContain(x);
+  for (const x of ["→ 产品", "只看行业参考", "上一页", "下一页", "确认", "退回", "归档", "转派"]) expect(b).toContain(x);
   // 芯片：全部 = 未归档 3；待认可 1；已发布 2（含行业参考一条）；行业参考 1；归档候选 0；已换版 0
   for (const x of ["全部 3", "待认可 1", "已发布 2", "行业参考 1", "归档候选 0", "已换版 0"]) expect(b).toContain(x);
   expect(el.querySelector("a[href*='page=product']").getAttribute("href")).toContain("product=SOC");
+  // #2562（v10.2 总成 6.1 ②）：条目表上方四个通用按钮删去，这些事只在“待你处理”和我的任务里出现
+  for (const x of ["认可", "抽检", "裁决", "补这个"]) expect(b).not.toContain(x);
   for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
 });
 

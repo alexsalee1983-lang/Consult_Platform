@@ -195,9 +195,12 @@ def test_roles_tab_default_lead_witness_and_ways():
     rows = body["tabs"]["roles"]
     assert [r["control"] for r in rows] == [s.id for s in view.controls]
     row = rows[0]
-    dom = row["domain"]
-    fit = [p["role"] for p in personas if dom in (p.get("focus") or [])]
-    assert row["lead"] in fit and set(row["witness"]) == set(fit) - {row["lead"]}
+    roles = {p["role"] for p in personas}
+    # #2549：本体已补 default_owner / corroborate，有值优先（来源“本体”）；推算分支见下一个测试
+    raw = {c["id"]: c for c in ontology._read(config.catalog_dir() / ontology.CONTROLS_FILE)["controls"]}
+    attrs = ontology.effective_attrs(raw[ctrl].get("attrs") or {})
+    assert row["source"] == "本体" and row["lead"] == attrs["default_owner"] and row["witness"] == attrs["corroborate"]
+    assert {row["lead"], *row["witness"]} <= roles
     assert "料" in row["ways"] and row["layer"] == "产品基线"
     assert body["roles_note"].startswith("项目立项后成为信息源地图")
 
