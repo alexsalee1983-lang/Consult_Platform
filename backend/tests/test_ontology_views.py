@@ -187,3 +187,22 @@ def test_repo_registers_role_dimensions() -> None:
     ext = ontology._read_opt(Path(__file__).resolve().parents[2] / ontology.EXTENSIONS_FILE)
     dims = ext.get("dimensions") or {}
     assert dims["default_owner"]["kind"] == "role" and dims["corroborate"]["kind"] == "roles"
+
+
+def test_repo_controls_have_default_owner_and_corroborate() -> None:
+    """#2549（#2445 方案 A 内容）：本体每个控制项都写默认主责 / 默认印证（人写，直接生效），
+    取值只用所属产品访谈角色（inputs.personas.role），印证不含主责、不重复；本体校验零问题。"""
+    from app.products import config
+
+    assert ontology.validate() == []
+    products = {c.upper(): p for c, p in config.catalog().products.items()}
+    controls = ontology._read(config.catalog_dir() / ontology.CONTROLS_FILE)["controls"]
+    assert controls
+    for c in controls:
+        cid = c["id"]
+        prod = products[c["product"]]
+        roles = {str(p.get("role")) for p in ((prod.raw or {}).get("inputs") or {}).get("personas") or []}
+        attrs = ontology.effective_attrs(c.get("attrs") or {})
+        owner, corr = attrs.get("default_owner"), attrs.get("corroborate")
+        assert owner in roles, (cid, owner)
+        assert corr and set(corr) <= roles and owner not in corr and len(set(corr)) == len(corr), (cid, corr)
