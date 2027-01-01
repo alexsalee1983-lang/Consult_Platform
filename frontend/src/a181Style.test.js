@@ -37,7 +37,7 @@ test("我的项目页：用公共组件，不再用旧按钮/页签类，且无�
   assert.doesNotMatch(s, /className="(btn|btnp)"|className="tabs"/, "按钮改 .u-btn，页签改 .u-tabs");
   assert.doesNotMatch(s, /className=\{?`?chip /, "标签改 .u-chip");
   assert.match(s, /u-btn pri/);
-  assert.match(s, /className="u-tabs/);
+  assert.doesNotMatch(s, /className="u-tabs/, "issue 2556：我的项目三页签与左栏重复，已删");
   assert.equal((s.match(/style=\{\{/g) || []).length, 0, "我的项目页内联样式清零（issue 1394 去 unsafe-inline）");
 });
 

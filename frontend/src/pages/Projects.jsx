@@ -102,7 +102,7 @@ function WeekMeetings({ projects, health }) {
   );
 }
 
-function ProjectList({ tabs }) {
+function ProjectList() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();   // 项目栏“＋ 新建项目”带 ?new=1 进来直接打开立项（A37）
   const [creating, setCreating] = useState(params.get("new") === "1" && hasRole(user, "project_lead"));
@@ -136,7 +136,6 @@ function ProjectList({ tabs }) {
           ? <button className="u-btn pri" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
           : <button className="u-btn pri" disabled title="立项需要“业务负责人”角色">＋ 新建项目</button>}
       </PageHeader>
-      {tabs}
       <div className="col g12 mw0">
         {projects.length > 0 && <WeekMeetings projects={projects} health={health} />}
         {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
@@ -172,26 +171,14 @@ function ProjectList({ tabs }) {
 }
 
 // 六期 A140 → issue 2007 → issue 2071（负责人 12-23，60-v10 左栏三项入口）：项目列表 /projects、项目总览 /portfolio、资料删除 /deletions
-// 各是一页（左栏各一项），页头下的三页签只是互相跳转的链接；项目总览、资料删除只给业务负责人（团队负载在项目总览里）。
+// 各是一页（左栏各一项）；项目总览、资料删除只给业务负责人（团队负载在项目总览里）。issue 2556（负责人 01-01 试用）：页头下的三页签与左栏重复，删掉，以左栏为准。
 // 旧书签 /projects?tab=overview|deletions 经 onsiteLegacy.js 跳到新页并记一次埋点。
-const TABS = [["list", "/projects", "项目列表"], ["overview", "/portfolio", "项目总览"], ["deletions", "/deletions", "资料删除"]];
-function ProjectTabs({ on }) {
-  const { user } = useAuth();
-  const lead = hasRole(user, "project_lead");
-  return (
-    <div className="u-tabs" role="tablist">
-      {TABS.filter(([k]) => lead || k === "list").map(([k, to, v]) => (
-        <Link key={k} to={to} role="tab" aria-selected={on === k} className={on === k ? "on" : ""}>{v}</Link>))}
-    </div>
-  );
-}
-
 export function PortfolioPage() {
-  return <Portfolio tabs={<ProjectTabs on="overview" />} />;
+  return <Portfolio />;
 }
 
 export function DeletionsPage() {
-  return <><PageHeader cap="我的项目 · 业务负责人" title="资料删除" /><ProjectTabs on="deletions" /><Deletions embedded /></>;
+  return <><PageHeader cap="我的项目 · 业务负责人" title="资料删除" /><Deletions embedded /></>;
 }
 
 export default function Projects() {
@@ -199,5 +186,5 @@ export default function Projects() {
   const old = legacyProjectsTab(search);
   useEffect(() => { if (old) track("/projects", old.action, 0); }, [old?.action]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (old) return <Navigate to={old.to} replace />;
-  return <ProjectList tabs={<ProjectTabs on="list" />} />;
+  return <ProjectList />;
 }
