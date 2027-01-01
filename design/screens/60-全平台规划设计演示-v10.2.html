@@ -35,7 +35,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>60 · 全平台规划设计演示 v10.2 草案 · 安全咨询 Agent 平台</title>
+<title>60 · 全平台规划设计演示 v10.2 · 安全咨询 Agent 平台</title>
 <style>
 /* ===== 令牌：逐字照抄 57 稿 :root（= theme.css 暗色版 + 57 统一方案非颜色令牌）；:root 之外不写颜色字面量 ===== */
 :root {
@@ -813,7 +813,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
 .p9-mxc.s4 { background: var(--crim); }
 .p9-mxc.gen { box-shadow: inset 0 0 0 2px var(--amber); }
 
-/* v10.2 草案：悬停统一（只加在可点元素上）、项目总览断点、改动面板 */
+/* v10.2：悬停统一（只加在可点元素上）、项目总览断点、改动面板 */
 .u-btn:hover { border-color: var(--tx3); background: var(--s2); color: var(--tx); }
 .u-btn.pri:hover { background: var(--amber); border-color: var(--amber); color: var(--obs); filter: brightness(1.12); box-shadow: 0 2px 10px var(--shadow); }
 .u-seg > button:hover:not(.on) { background: var(--s2); color: var(--tx); }
@@ -879,7 +879,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
 </svg>
 
 <header class="v5-demo">
-  <div class="t"><svg><use href="#m1"/></svg>60 · 全平台规划设计演示 v10.2 草案<small>v10.1 + 01-01 试用反馈 · 待负责人批 · 虚拟数据 · 时点 01-08</small></div>
+  <div class="t"><svg><use href="#m1"/></svg>60 · 全平台规划设计演示 v10.2<small>v10.1 + 01-01 试用反馈 · 负责人 2027-01-01 确认 · 虚拟数据 · 时点 01-08</small></div>
   <span class="gap"></span>
   <span class="note">演示身份</span>
   <span class="u-seg" id="v5Role"><button data-role="gw">周岚 顾问</button><button class="on" data-role="pm">林舟 项目经理</button><button data-role="ex">陈岩 知识专家</button><button data-role="km">沈越 知识管理员</button><button data-role="ld">王衡 业务负责人</button><button data-role="sa">赵屹 系统管理员</button><button data-role="au">韩露 安全审计员</button></span>
@@ -1544,7 +1544,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
       <svg class="ch" viewBox="0 0 420 200" data-ch="hbar" data-d='{"max":12,"rows":[["林舟",9,"var(--amber)","9 张卡 · 3 场会"],["周岚",7,"var(--cyan)","5 张卡 · 2 场会"],["孟雪",4,"var(--cyan)","3 张卡 · 1 场会"],["许然",2,"var(--cyan)","2 张卡"],["陈岩（知识专家）",5,"var(--cyan)","本周 15 / 16 小时"]]}'></svg>
       <div class="chartnote"><b>结论：</b>林舟本周最满，MFG-C 启动会与 BANK-A 中期会同周。</div>
     </div></div>
-  </div><div class="pnl mt v102"><div class="hd"><h3>本页改动（草案，待负责人批）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg q">待拍板</span></td><td>项目列表、项目总览、资料删除三页顶部的页签删掉，只留左栏“我的项目”三项；可见性统一按左栏（总览、删除只对业务负责人）。v10.1 两处都有，删不删请拍板。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>窗口窄于 1300px 时“项目 | 团队负载”改上下排，明细表不再被挤；窄于 1100px 指标卡每行 2 张；标题与分段切换放不下自动换行。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>全平台悬停：卡片、可点表格行、分段按钮、页签、筛选芯片底色加深一级；主按钮提亮；左栏项加琥珀细条。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>左栏组件状况：异常时显示“异常·原因类别”（如重排服务·密钥被拒），悬停看各组件与最近失败时间；不显示密钥和地址。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>工序与折叠卡片：同一组只展开一个，点开一个其余自动收起，默认只展开当前那张。</td></tr></table></div></div>
+  </div><div class="pnl mt v102"><div class="hd"><h3>本页改动（v10.2，负责人 2027-01-01 确认）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg q">待拍板</span></td><td>项目列表、项目总览、资料删除三页顶部的页签删掉，只留左栏“我的项目”三项；可见性统一按左栏（总览、删除只对业务负责人）。v10.1 两处都有，删不删请拍板。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>窗口窄于 1300px 时“项目 | 团队负载”改上下排，明细表不再被挤；窄于 1100px 指标卡每行 2 张；标题与分段切换放不下自动换行。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>全平台悬停：卡片、可点表格行、分段按钮、页签、筛选芯片底色加深一级；主按钮提亮；左栏项加琥珀细条。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>左栏组件状况：异常时显示“异常·原因类别”（如重排服务·密钥被拒），悬停看各组件与最近失败时间；不显示密钥和地址。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>工序与折叠卡片：同一组只展开一个，点开一个其余自动收起，默认只展开当前那张。</td></tr></table></div></div>
 </section>
 
 <!-- ==================== 资料删除 ==================== -->
@@ -1752,7 +1752,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
     </div>
   </div>
   <div class="kc-cap">工作区</div>
-  <div class="pnl rise"><div class="hd"><h3>条目</h3><span class="more">点行进详情 · 筛选与页码写入地址 · 服务端分页</span></div><div class="bd" data-kc-list></div></div><div class="pnl mt v102"><div class="hd"><h3>本页改动（草案，待负责人批）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg d">照设计</span></td><td>版面改回设计：主栏一张 12 域 × 4 层热力图，右栏标准映射 / 引用与复用 / 行业参考三卡；分“进展汇总 · 只读”和“工作区”两层。</td></tr><tr><td><span class="tg d">照设计</span></td><td>顶部五格关键数收成一行状态条（时点 · 条目 · 行业参考 · 待认可）。</td></tr><tr><td><span class="tg d">照设计</span></td><td>删掉条目表上方四个泛链接按钮（认可、抽检、裁决、补这个），这些事在“待你处理”。</td></tr><tr><td><span class="tg d">照设计</span></td><td>对照某日：格子显示 ±增减（单色），不再只显示那天的绝对数。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>页头保留“按编号或条款反查”和“统一本体 | 按产品”视图切换；12 个域都能下钻；引用卡加引用前 3 与零引用条数。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>条目表改服务端分页（现平台只取 500 条，超出后总数与搜索都不对，按缺陷单独修）。</td></tr></table></div></div>
+  <div class="pnl rise"><div class="hd"><h3>条目</h3><span class="more">点行进详情 · 筛选与页码写入地址 · 服务端分页</span></div><div class="bd" data-kc-list></div></div><div class="pnl mt v102"><div class="hd"><h3>本页改动（v10.2，负责人 2027-01-01 确认）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg d">照设计</span></td><td>版面改回设计：主栏一张 12 域 × 4 层热力图，右栏标准映射 / 引用与复用 / 行业参考三卡；分“进展汇总 · 只读”和“工作区”两层。</td></tr><tr><td><span class="tg d">照设计</span></td><td>顶部五格关键数收成一行状态条（时点 · 条目 · 行业参考 · 待认可）。</td></tr><tr><td><span class="tg d">照设计</span></td><td>删掉条目表上方四个泛链接按钮（认可、抽检、裁决、补这个），这些事在“待你处理”。</td></tr><tr><td><span class="tg d">照设计</span></td><td>对照某日：格子显示 ±增减（单色），不再只显示那天的绝对数。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>页头保留“按编号或条款反查”和“统一本体 | 按产品”视图切换；12 个域都能下钻；引用卡加引用前 3 与零引用条数。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>条目表改服务端分页（现平台只取 500 条，超出后总数与搜索都不对，按缺陷单独修）。</td></tr></table></div></div>
 </section>
 
 <!-- ==================== 知识中心 · 知识全景 › 域详情（下钻） ==================== -->
@@ -1813,7 +1813,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
     </table><div class="chartnote">只列要人做或等投料的格；Agent 正在补的只计数，不逐条列。</div></div></div>
     <details class="pnl mt"><summary class="hd" style="cursor:pointer"><h3>按产品 × 域看</h3><span class="more">平台保留 · 默认收起</span></summary><div class="bd"><svg class="ch kc-l" viewBox="0 0 980 200" data-ch="heat" data-d='{"mode":"state","go":"gap","lw":170,"cols":["治理","组织","制度","分级","处理","出境","个保","供应链","监测","防护","密码","AI"],"rows":["数据安全管理体系咨询","个人信息保护合规咨询","网络安全等级保护差距分析","数据出境合规咨询","密码应用差距分析"],"v":[["g","g","a","g","a","g","g","a","g","g","a","n"],["g","g","a","g","g","a","g","a","a","g","r","n"],["g","g","g","g","g","g","g","a","g","g","a","n"],["g","a","a","g","g","g","g","a","a","g","r","n"],["a","g","a","g","a","a","g","r","a","g","r","n"]]}'></svg></div></details>
     <div class="pnl mt rise"><div class="hd"><h3>逐产品可写率</h3></div><div class="bd"><svg class="ch kc-l" viewBox="0 0 980 300" data-ch="hbar" data-d='{"max":100,"unit":"%","rows":[["数据安全管理体系咨询",71,"var(--ok)"],["个人信息保护合规咨询",66,"var(--ok)"],["网络安全等级保护差距分析",78,"var(--ok)"],["数据出境合规咨询",69,"var(--ok)"],["密码应用差距分析",52,"var(--amber)"]]}'></svg></div></div>
-    <div class="note mt">规则版本 r7 · 快照 2027-01-08 06:00 · 每月试写校准偏差 3.2%（阈值 5%） · 依据层低于门槛或红线异常时，页顶出现红色横幅并带“去处理”</div><div class="pnl mt v102"><div class="hd"><h3>本页改动（草案，待负责人批）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg d">照设计</span></td><td>热力图按所选组合画 12 域 × 4 层（现平台标题写“域 × 层”实际画“产品 × 域”，对不上）；需后端补按层数据。</td></tr><tr><td><span class="tg d">照设计</span></td><td>30 天趋势用带日期轴的双线图；雷达加 30 天前虚线和原因四类计数；版面“环 | 趋势”“热力 | 雷达”两行，逐产品条形图独占一行。</td></tr><tr><td><span class="tg d">照设计</span></td><td>删掉页内写死的三个待办按钮，和“待你处理”重复。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>保留：真数据、红线异常横幅、依据层门槛 95%、按角色收窄（顾问和项目经理点格只看状态）、试写校准偏差；“产品 × 域”改作第二张表默认收起，标题写对。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>新增“先补这几格”：按紧迫度（卡在人身上 → 等投料 → 待认可）和影响（挡哪章、几个项目要用）排前 5 个要人做的格，与缺口列表同一排序，点行跳缺口列表高亮那一条。</td></tr></table></div></div>
+    <div class="note mt">规则版本 r7 · 快照 2027-01-08 06:00 · 每月试写校准偏差 3.2%（阈值 5%） · 依据层低于门槛或红线异常时，页顶出现红色横幅并带“去处理”</div><div class="pnl mt v102"><div class="hd"><h3>本页改动（v10.2，负责人 2027-01-01 确认）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg d">照设计</span></td><td>热力图按所选组合画 12 域 × 4 层（现平台标题写“域 × 层”实际画“产品 × 域”，对不上）；需后端补按层数据。</td></tr><tr><td><span class="tg d">照设计</span></td><td>30 天趋势用带日期轴的双线图；雷达加 30 天前虚线和原因四类计数；版面“环 | 趋势”“热力 | 雷达”两行，逐产品条形图独占一行。</td></tr><tr><td><span class="tg d">照设计</span></td><td>删掉页内写死的三个待办按钮，和“待你处理”重复。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>保留：真数据、红线异常横幅、依据层门槛 95%、按角色收窄（顾问和项目经理点格只看状态）、试写校准偏差；“产品 × 域”改作第二张表默认收起，标题写对。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>新增“先补这几格”：按紧迫度（卡在人身上 → 等投料 → 待认可）和影响（挡哪章、几个项目要用）排前 5 个要人做的格，与缺口列表同一排序，点行跳缺口列表高亮那一条。</td></tr></table></div></div>
   </div>
   <div class="v5tp" data-v5tp="month">
     <div class="pnl rise"><div class="hd"><h3>1 月补齐计划</h3><span class="more">计划 vs 实际累积</span></div><div class="bd"><svg class="ch kc-l" viewBox="0 0 980 300" data-ch="line" data-d='{"x":["01-01","01-08","01-15","01-22","01-31"],"min":0,"max":60,"series":[{"v":[0,12,24,38,52],"c":"var(--tx3)","dash":1,"label":"计划"},{"v":[0,14],"c":"var(--cyan)","label":"实际","area":1}]}'></svg><div class="chartnote"><b>结论：</b>本月计划补齐 52 格，第一周已补 14 格，略快于计划。</div></div></div>
@@ -1832,7 +1832,7 @@ i.p9-mxc { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
     <div class="pnl rise"><div class="hd"><h3>可写率累积线</h3></div><div class="bd"><svg class="ch kc-m" viewBox="0 0 420 220" data-ch="line" data-d='{"x":["W48","W49","W50","W51","W52","W01","W02","W03","W04"],"min":50,"max":80,"unit":"%","series":[{"v":[61,63,64,66,68,70,71,73,75],"c":"var(--tx3)","dash":1,"label":"预计"},{"v":[61,63,64,66,68,70,71],"c":"var(--ok)","area":1,"label":"可写率"}]}'></svg><div class="chartnote">虚线按近 4 周速度预计：W04 到 75%。</div></div></div>
   </div>
   <div class="kc-cap">工作区</div>
-  <div class="pnl rise"><div class="hd"><h3>缺口</h3><span class="more">按紧迫度排序（卡人 → 待认可 → 等投料 → Agent）· 每条写明怎么来的 · 筛选与页码写入地址</span></div><div class="bd" data-kc-list></div></div><div class="pnl mt v102"><div class="hd"><h3>本页改动（草案，待负责人批）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg d">照设计</span></td><td>加状态条和“进展汇总 · 只读 / 工作区”两层；流向用桑基图（从哪来 → 卡在哪）；类别与筛选并成一排芯片；跳转时在完整列表里高亮并滚到那一行；每行只留一个动作按钮。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>保留：真数据、按紧迫度排序、“解锁几章 · 几个项目要用 · 逾期”、行内办完（确认来源、上传原件、需求定义）、批量回报成功/失败数、超时 7 天自动转下一位、趋势预计线。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>默认筛选“要人做”：Agent 正在补的不逐条列，只在“Agent 在补（只看）”里看进度，符合界面只放人要做的事。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>排第一的要人做的缺口加“先补这条”标记。</td></tr></table></div></div>
+  <div class="pnl rise"><div class="hd"><h3>缺口</h3><span class="more">按紧迫度排序（卡人 → 待认可 → 等投料 → Agent）· 每条写明怎么来的 · 筛选与页码写入地址</span></div><div class="bd" data-kc-list></div></div><div class="pnl mt v102"><div class="hd"><h3>本页改动（v10.2，负责人 2027-01-01 确认）</h3><span class="more">绿 = 保留平台已有 · 青 = 改回设计 · 琥珀 = 新增待批 · 红 = 待拍板</span></div><div class="bd"><table class="u-tbl"><tr><th style="width:90px">类别</th><th>内容</th></tr><tr><td><span class="tg d">照设计</span></td><td>加状态条和“进展汇总 · 只读 / 工作区”两层；流向用桑基图（从哪来 → 卡在哪）；类别与筛选并成一排芯片；跳转时在完整列表里高亮并滚到那一行；每行只留一个动作按钮。</td></tr><tr><td><span class="tg p">保留平台</span></td><td>保留：真数据、按紧迫度排序、“解锁几章 · 几个项目要用 · 逾期”、行内办完（确认来源、上传原件、需求定义）、批量回报成功/失败数、超时 7 天自动转下一位、趋势预计线。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>默认筛选“要人做”：Agent 正在补的不逐条列，只在“Agent 在补（只看）”里看进度，符合界面只放人要做的事。</td></tr><tr><td><span class="tg n">新增·待批</span></td><td>排第一的要人做的缺口加“先补这条”标记。</td></tr></table></div></div>
 </section>
 
 <!-- ==================== 知识中心 · 投料箱 ==================== -->
