@@ -70,6 +70,9 @@ test("三栏与页签：页签按给定依赖顺序，角标待处理数与需�
   expect(el.querySelector("[aria-label=编辑区] table")).not.toBeNull();
   expect(el.querySelector("[aria-label='审阅 · 依据 · 版本']")).not.toBeNull();
   expect(el.querySelector("details.wb-guide").open).toBe(true);
+  // issue 2583：同演示 v10.2 工作台不另起标题（节点名在页头），标题只作区域名
+  expect(el.querySelector("h2")).toBeNull();
+  expect(el.querySelector("[aria-label='工作台 · 启动材料']")).not.toBeNull();
 });
 
 test("页头四按钮：只看待我处理写地址、导出编辑、导入刷新（未接时置灰）、定稿弹定稿链", async () => {

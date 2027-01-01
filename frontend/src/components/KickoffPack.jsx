@@ -133,7 +133,7 @@ export default function KickoffPack({ code }) {
   };
   const render = (k) => {
     if (k === "confirm") return (
-      <div className="grid-main">
+      <>{/* issue 2583：同演示 v10.2，待你处理排在清单下方，不另起并排栅格 */}
           <section className="pnl pad" aria-label="请您确认清单">
             <div className="sb">
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
@@ -191,7 +191,7 @@ export default function KickoffPack({ code }) {
           </div>
           {!doubts.length && !golden.length && !failed.length && <div className="sub">没有待你处理的事项</div>}
         </aside>
-      </div>
+      </>
     );
     if (k === "qa") return <SlidesQa code={code} stage="kickoff" title="启动会材料" />;
     if (k === "ppt") return <>

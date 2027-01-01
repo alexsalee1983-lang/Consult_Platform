@@ -203,7 +203,7 @@ export default function Workbench({
   return (
     <section className="pnl pad" aria-label={`工作台 · ${title || tab.name}`}>
       <div className="sb wrap">
-        <h2 className="h2">{title || tab.name}</h2>
+        {/* issue 2583：同演示 v10.2 工作台不另起标题（节点名在页头），title 只作区域名与弹框标题 */}
         <span className="row wrap">
           <button type="button" className="u-btn sm" aria-pressed={mine} onClick={toggleMine}>只看待我处理</button>
           <button type="button" className="u-btn sm" disabled={!onExport} onClick={() => onExport?.(tab)}>导出编辑</button>
