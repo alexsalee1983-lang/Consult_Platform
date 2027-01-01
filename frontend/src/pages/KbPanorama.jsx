@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { KB_PAGE } from "../kbList.js";
 import { api } from "../api.js";
 import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
@@ -397,17 +398,32 @@ function useItemList(off) {
 const entryState = (it) => (it.retired ? "已归档" : it.superseded || it.state === "已换版" ? "已换版" : it.archive_candidate ? "归档候选"
   : !it.current || it.state === "待认可" ? "待认可" : "已发布");
 const ENTRY_CHIP = { 已发布: "c-g", 待认可: "c-a", 归档候选: "c-n", 已换版: "c-n", 已归档: "c-n" };
-const ENTRY_FILTERS = [["all", "全部", (e) => e.st !== "已归档"], ["wait", "待认可", (e) => e.st === "待认可"], ["pub", "已发布", (e) => e.st === "已发布"],
-  ["ref", "行业参考", (e) => e.it.layer === REF], ["arch", "归档候选", (e) => e.st === "归档候选"], ["old", "已换版", (e) => e.st === "已换版"]];
+// 筛选交服务端：编号 → GET /api/kb/items 的 status（全部 = 不限；H.2）
+const ENTRY_STATUS = { all: "", wait: "pending_approval", pub: "published", ref: "industry", arch: "archive_candidate", old: "superseded" };
+const ENTRY_FILTERS = [["all", "全部"], ["wait", "待认可"], ["pub", "已发布"], ["ref", "行业参考"], ["arch", "归档候选"], ["old", "已换版"]];
 const itemTitle = (it) => it.title || it.current?.title || "—";
 
 // #2163（总成 6.0 第 6 条）：条目列表改用知识中心公用列表组件——筛选（?f=）、搜索（?q=）、页码（?p=）写进地址，本地索引搜索，每页 50 条
-function EntryList({ items, domNames }) {
+function EntryList({ domNames }) {
   const { user } = useAuth();
   const href = useHref();
   const admin = hasRole(user, "knowledge_admin");
-  const all = (items || []).map((it) => ({ it, st: entryState(it) }));
-  const list = useKbList({ rows: all, filters: ENTRY_FILTERS, text: (e) => `${e.it.doc_id} ${itemTitle(e.it)} ${domNames[e.it.domain] || e.it.domain || ""}` });
+  const [params] = useSearchParams();
+  const q = params.get("q") || "", f = ENTRY_STATUS[params.get("f")] !== undefined ? params.get("f") : "all", p = params.get("p") || "";
+  const [res, setRes] = useState(undefined);   // undefined 加载中 · null 取不到 · {items,total}
+  const offset = (Math.max(1, Math.floor(Number(p)) || 1) - 1) * KB_PAGE;
+  useEffect(() => {
+    let live = true;
+    const run = () => {
+      Promise.resolve().then(() => api.kbItemList({ limit: KB_PAGE, offset, status: ENTRY_STATUS[f], q }))
+        .then((r) => live && setRes({ items: Array.isArray(r) ? r : r?.items || [], total: Array.isArray(r) ? r.length : r?.total ?? (r?.items || []).length }))
+        .catch(() => live && setRes(null));
+    };
+    const t = q ? setTimeout(run, 250) : (run(), 0);   // 敲字防抖，翻页与筛选立即取
+    return () => { live = false; clearTimeout(t); };
+  }, [q, f, offset]);
+  const all = (res?.items || []).map((it) => ({ it, st: entryState(it) }));
+  const list = useKbList({ filters: ENTRY_FILTERS, server: { rows: all, total: res?.total || 0 } });
   return (
     <section className="pnl pad" aria-label="条目列表区">
       <div className="sb wrap"><h3 className="cap">条目</h3><span className="sub">点行进详情 · 筛选与页码写入地址</span></div>
@@ -417,8 +433,8 @@ function EntryList({ items, domNames }) {
         search={{ label: "搜索条目", placeholder: "搜索编号、标题、域" }} tools={<span className="sub">{list.total} 条</span>}
         batch={(b) => <ItemBatch {...b} />}
         head={<><th>条目</th><th>标题</th><th>域</th><th>层</th><th>来源</th><th>被引用</th><th>状态</th></>}
-        empty={items === undefined ? <div className="sub" role="status">条目列表加载中 …</div>
-          : items === null ? <div className="sub" role="status">条目列表暂时取不到，稍后刷新。</div>
+        empty={res === undefined ? <div className="sub" role="status">条目列表加载中 …</div>
+          : res === null ? <div className="sub" role="status">条目列表暂时取不到，稍后刷新。</div>
             : <div className="sub" role="status">没有符合条件的条目。</div>}
         row={({ it, st }, pick) => (
           <tr key={it.doc_id}>{pick}
@@ -672,8 +688,8 @@ export default function KbPanorama() {
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
   const refN = data.domains.reduce((n, d) => n + (d.cells[REF] || 0), 0);
-  // 待认可数：后端给 totals.pending 就用（H.2 接口位），否则按条目列表同一口径数
-  const pendingN = t.pending ?? (Array.isArray(items) ? items.filter((it) => entryState(it) === "待认可").length : null);
+  // 待认可数：只用后端 totals.pending（条目表已服务端分页，前端整表数不出全量）
+  const pendingN = t.pending;
   const domNames = Object.fromEntries(data.domains.map((d) => [d.key, d.name]));
   const firstProduct = data.options.products[0]?.code;
   const dIdx = data.domains.findIndex((d) => d.key === dkey);
@@ -756,7 +772,7 @@ export default function KbPanorama() {
         <div className="col g12">
           {level === 0 && <Matrix data={data} qs={qs} base={base} />}
           {level === 0 && view === "product" && data.capabilities && <CapMatrix caps={data.capabilities} layers={data.layers} product={product} />}
-          {level === 0 && <EntryList items={items} domNames={domNames} />}
+          {level === 0 && <EntryList domNames={domNames} />}
           {level === 1 && domain && <DomainKpis d={domain} gaps={dgaps} />}
           {level === 1 && domain && <DomainActions dkey={dkey} />}
           {level === 1 && domain && <DomainCharts d={domain} dkey={dkey} layers={data.layers}
