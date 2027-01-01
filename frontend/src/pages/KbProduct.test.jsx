@@ -17,7 +17,8 @@ const DATA = () => ({
     scope: [{ domain: "GOV", control: "SOC.ORG.01", name: "运营组织", checkpoints: 6, required: true, layer: "产品基线" },
       { domain: "", control: "", name: "银行 行业依据 2 项", checkpoints: null, required: true, layer: "行业包 · 银行" },
       { domain: "", control: "", name: "报告框架与汇报大纲", checkpoints: null, required: true, layer: "公司格式骨架" }],
-    roles: [{ control: "SOC.ORG.01", name: "职责与编制", lead: "安全负责人", witness: ["管理层"], ways: ["问", "料"], layer: "产品基线" }],
+    roles: [{ control: "SOC.ORG.01", name: "职责与编制", lead: "安全负责人", witness: ["管理层"], ways: ["问", "料"], layer: "产品基线", source: "推算" },
+      { control: "SOC.PRC.01", name: "告警研判", lead: "值班分析员", witness: ["安全运营"], ways: ["谈", "看", "验"], layer: "产品基线", source: "本体" }],
     questions: [{ checkpoint: "SOC.ORG.01.a", control: "SOC.ORG.01", objective: "职责逐岗写明", questions: 2, status: "题库", options: ["未建立", "临时做法", "有制度并执行"], layer: "产品基线" },
       { checkpoint: "SOC.PRC.07.b", control: "SOC.PRC.07", objective: "误报回顾", questions: 0, status: "空槽", options: [], layer: "产品基线" },
       { checkpoint: "SOC.PRC.02.a", control: "SOC.PRC.02", objective: "处置升级时限", questions: 1, status: "待审候选", candidates: 2, options: [], layer: "产品基线" }],
@@ -61,6 +62,9 @@ test("AC-kprod-01：顾问：页头三指标、无基线候选；六个页签每
   expect(ths.slice(0, 4)).toEqual(["控制项", "默认主责", "默认印证", "适合方式"]);
   expect(el.textContent).toContain("管理层");
   expect(el.textContent).toContain("问 · 料");
+  expect(el.textContent).toContain("安全负责人 · 推算");   // #2445 本体没写主责的标“推算”，本体写了的不标
+  expect(el.textContent).toContain("值班分析员");
+  expect(el.textContent).not.toContain("值班分析员 · 推算");
   expect(el.textContent).toContain("项目立项后成为信息源地图");
   await tab("范围");
   expect(el.textContent).not.toContain("待审基线候选");

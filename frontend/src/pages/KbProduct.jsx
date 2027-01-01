@@ -15,8 +15,8 @@ const COLS = {
   scope: [["域", (r) => r.domain || "—"],
     ["控制项", (r) => <>{r.control ? <><span className="mono">{r.control}</span> {r.name}</> : r.name}{r.required ? "" : <span className="sub"> · 非必选</span>}</>],
     ["检查点", (r) => r.checkpoints ?? "—"]],
-  // #2453 v10 kprod：分工按控制项，默认主责 / 默认印证 / 适合方式（后端按访谈角色关注与题库渠道推）
-  roles: [["控制项", (r) => <><span className="mono">{r.control}</span> {r.name}</>], ["默认主责", (r) => r.lead || "—"],
+  // #2453 v10 kprod：分工按控制项，默认主责 / 默认印证 / 适合方式；#2445 本体扩展属性优先，没写的标“推算”（按访谈角色关注推）
+  roles: [["控制项", (r) => <><span className="mono">{r.control}</span> {r.name}</>], ["默认主责", (r) => (r.lead ? <>{r.lead}{r.source === "推算" && <span className="sub"> · 推算</span>}</> : "—")],
     ["默认印证", (r) => (r.witness?.length ? r.witness.join("、") : "—")], ["适合方式", (r) => (r.ways?.length ? r.ways.join(" · ") : "—")]],
   // #2430（v10 kprod）：槽位 · 检查点 · 闭合选项（题库封闭题选项，键序即级序，按 1、2、3…编号）· 状态
   questions: [["槽位", (r) => <span className="mono">{r.checkpoint}</span>], ["检查点", (r) => r.objective || "—"],

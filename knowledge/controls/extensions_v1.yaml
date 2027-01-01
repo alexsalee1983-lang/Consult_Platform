@@ -4,5 +4,9 @@
 # - tags：控制项标签（tags: [...]），可设有效期 expires（YYYY-MM-DD）；未登记标签导入拒收，不进可写率分子。
 # 七期本体扩展（管技营维度、热点与信创复测标签等）六期冻结，不在此预登记。
 version: v1
-dimensions: {}
+dimensions:
+  # #2445（负责人 01-01 选 A）：知识中心 › 产品“分工”页签与信息源地图的默认版本。角色型维度（kind: role 单值 / roles 列表），
+  # 取值为产品访谈角色名（inputs.personas.role），不限枚举；内容由线2 补（#2549）。没写的控制项按访谈角色关注推算。
+  default_owner: {name: 默认主责, kind: role}
+  corroborate: {name: 默认印证, kind: roles}
 tags: {}

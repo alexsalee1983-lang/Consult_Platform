@@ -211,3 +211,23 @@ def test_in_use_codes_only_for_members():
     assert code in mine["in_use_codes"]
     other = _get_user(create_user(("consultant",)))
     assert code not in other["in_use_codes"] and code not in str(other)
+
+
+def test_roles_tab_prefers_ontology_attrs_and_methods_ways():
+    """#2445（负责人 01-01 选 A）：控制项本体扩展属性 default_owner / corroborate 有值时优先（来源标“本体”），
+    没有时仍按访谈角色推（来源“推算”）；适合方式另并入检查点 methods：examine→料、interview→谈、test→验，按 问·料·谈·看·验 排。"""
+    from app.kb import product_page
+
+    prod = config.catalog().products["SOC"]
+    view = ontology.view_of(prod, ontology.load())
+    a, b = view.controls[0].id, view.controls[1].id
+    raw = {a: {"name": "甲", "domain": "流程", "attrs": {"default_owner": "安全运营", "corroborate": ["人力资源"]},
+               "checkpoints": [{"id": "a", "methods": ["test", "examine"]}]},
+           b: {"name": "乙", "domain": "流程", "attrs": {"default_owner": {"value": "低置信", "confidence": 0.5}},
+               "checkpoints": [{"id": "a", "methods": ["interview"]}]}}
+    personas = [{"role": "运营值班", "focus": ["流程"]}, {"role": "安全分析", "focus": ["流程"]}]
+    rows = {r["control"]: r for r in product_page._roles(view, raw, personas, [])}
+    assert rows[a]["lead"] == "安全运营" and rows[a]["witness"] == ["人力资源"] and rows[a]["source"] == "本体"
+    assert rows[a]["ways"] == ["料", "验"]
+    assert rows[b]["lead"] == "运营值班" and rows[b]["witness"] == ["安全分析"] and rows[b]["source"] == "推算"
+    assert rows[b]["ways"] == ["谈"]
