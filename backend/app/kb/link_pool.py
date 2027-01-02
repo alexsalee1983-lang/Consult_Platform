@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
@@ -308,12 +308,21 @@ def _accepted(db: Session) -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
+def checked_codes(db: Session, codes: set[str]) -> set[str]:
+    """已核对的检查点：SQL 侧只取 detail 含这些编号的核对审计（不读全表）。"""
+    if not codes:
+        return set()
+    hit = or_(*[AuditLog.detail.contains(c) for c in codes])
+    return {c for c in (json.loads(d or "{}").get("checkpoint")
+                        for d in db.scalars(select(AuditLog.detail).where(AuditLog.action == CHECK_ACTION, hit))) if c in codes}
+
+
 def checks(db: Session) -> list[dict[str, Any]]:
     """待知识管理员核对的本体变更（专家已认可、还没核对）。"""
-    done = {json.loads(d or "{}").get("checkpoint")
-            for d in db.scalars(select(AuditLog.detail).where(AuditLog.action == CHECK_ACTION))}
+    acc = _accepted(db)
+    done = checked_codes(db, {x["checkpoint"] for _, x in acc})
     out = []
-    for actor, x in _accepted(db):
+    for actor, x in acc:
         if x["checkpoint"] in done:
             continue
         row = db.scalar(select(KbControlCheckpoint).where(KbControlCheckpoint.code == x["checkpoint"]))
