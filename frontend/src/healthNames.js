@@ -9,7 +9,8 @@ export const CHECKS = {
 };
 
 // 后端原因码 → 中文类别（H.2：密钥被拒、欠费、超时、连不上、未启用）；已是中文的原样用
-const REASON_CODES = { auth: "密钥被拒", key_rejected: "密钥被拒", billing: "欠费", quota: "欠费", timeout: "超时", connect: "连不上", unreachable: "连不上", disabled: "未启用", config: "配置不符", http: "服务返回错误" };
+// issue 2621：补后端 api/health.py 实际下发的 auth_rejected、not_enabled、other
+const REASON_CODES = { auth: "密钥被拒", key_rejected: "密钥被拒", auth_rejected: "密钥被拒", not_enabled: "未启用", other: "其他", billing: "欠费", quota: "欠费", timeout: "超时", connect: "连不上", unreachable: "连不上", disabled: "未启用", config: "配置不符", http: "服务返回错误" };
 
 const DOWN_KINDS = [
   [/\b40[13]\b/, "密钥被拒"], [/\b402\b/, "欠费"], [/timeout|超时/i, "超时"], [/connect|refused|连不上|连接/i, "连不上"],
@@ -24,7 +25,7 @@ export function downReason(v) {
 // 某组件的原因类别：后端给的优先，否则推断；正常 / 未启用的组件返回空串
 export function reasonOf(health, k) {
   const given = health?.reasons?.[k];
-  if (given) return REASON_CODES[given] || String(given);
+  if (given) return health?.reason_labels?.[given] || REASON_CODES[given] || String(given);   // 后端下发的中文名优先
   const v = String(health?.checks?.[k] ?? "");
   return v.startsWith("down") ? downReason(v) : "";
 }

@@ -260,7 +260,7 @@ export default function App() {
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
-        <Route path="/audit" element={<RequirePage page="audit"><AuditTabs><Audit /></AuditTabs></RequirePage>} />
+        <Route path="/audit" element={<RequirePage page="audit"><Audit /></RequirePage>} />{/* issue 2621：v10.2 审计日志无页签，删除记录走页头“删除记录 →” */}
         <Route path="/audit/deletion-records" element={<RequirePage page="audit"><AuditTabs><AuditDeletions /></AuditTabs></RequirePage>} />
         <Route path="/audit/deletions" element={<RequirePage page="audit"><Deletions readOnly /></RequirePage>} />
         <Route path="/admin/users" element={<RequirePage page="platform"><Admin><Users /></Admin></RequirePage>} />

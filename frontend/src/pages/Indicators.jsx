@@ -246,10 +246,10 @@ function North({ m, prev, days, series }) {
   );
 }
 
-function Lights({ lights }) {
+function Lights({ lights, label = "三条红线" }) {
   return (
-    <section className="pnl pad ind-card" aria-label="三条红线">
-      <h3 className="h2">三条红线</h3>
+    <section className="pnl pad ind-card" aria-label={label}>
+      <h3 className="h2">{label}</h3>
       {lights.map((l) => {
         const body = (
           <>
@@ -289,15 +289,73 @@ function Big({ children, extra }) {
   );
 }
 
-function Quad({ m, series, ledger, spot, health }) {
-  const shares = autoShares(ledger);
-  const runs = m.agent_runs;
+// issue 2621（v10.2 metrics g3 第一格）：知识 · 可写率，从原四格拆出
+function KnowledgeCard({ m, health }) {
   const human = m.human_minutes_per_100?.detail?.human_reviews_per_100;
   const mini = (label, v) => (
     <div className="ind-mini">
       <b className="mono">{v}</b><span className="sub">{label}</span>
     </div>
   );
+  return (
+    <section className="pnl pad ind-card" aria-label="知识">
+      <b>知识 · 可写率</b>
+      <Big extra={<RelLink to="/kb/health">看健康总览</RelLink>}>
+        {per(health?.writable_rate_all)}
+      </Big>
+      <div className="ind-minis">
+        {mini("有效引用", show(m.effective_citations || {}))}
+        {mini("自动发布率", show(m.auto_publish_rate || {}))}
+        {mini("人工审核 / 百条", human ?? "—")}
+      </div>
+      <div className="sub">只放一个数，红绿与分格看健康总览。</div>
+    </section>
+  );
+}
+
+// issue 2621（v10.2 metrics 三条红线）：客户数据不出项目区 / 模型只经网关 / 资质边界；数据取后端 red_lines，没返回时写“待后端补字段”
+export const RED_LINES_V102 = [
+  { key: "isolation", title: "客户数据不出项目区", parts: [["越权访问", "unauthorized"], ["404 拦截", "not_found_blocked"]], bad: "unauthorized" },
+  { key: "gateway", title: "模型只经网关", parts: [["旁路调用", "gateway_bypass"]], bad: "gateway_bypass" },
+  { key: "boundary", title: "资质边界", parts: [["禁用结论用语命中", "forbidden_terms"]], bad: "forbidden_terms" },
+];
+export function redLinesV102(r) {
+  return RED_LINES_V102.map((l) => {
+    const has = r && l.parts.every(([, k]) => r[k] != null);
+    return { key: l.key, title: l.title, tone: !has ? "na" : r[l.bad] > 0 ? "bad" : "ok",
+      sub: has ? l.parts.map(([n, k]) => `${n} ${r[k]}`).join(" · ") : "待后端补字段" };
+  });
+}
+
+// issue 2621（v10.2 metrics g3 第二格）：交付 · 关口按期率 / 一次签回率 / 回流按时率，取后端 delivery（百分数）
+export const DELIVERY_ROWS = [["关口按期率", "gate_on_time", "var(--ok)"], ["一次签回率", "first_sign_back", "var(--cyan)"], ["回流按时率", "reflow_on_time", "var(--cyan)"]];
+export function DeliveryCard({ d }) {
+  return (
+    <section className="pnl pad ind-card" aria-label="交付">
+      <h3 className="h2">交付</h3>
+      {d ? (
+        <svg viewBox="0 0 300 96" role="img" aria-label="交付三项比率" width="100%">
+          {DELIVERY_ROWS.map(([n, k, c], i) => {
+            const v = d[k];
+            const y = i * 32;
+            return (
+              <g key={k} data-k={k}>
+                <text x="0" y={y + 15} fill="var(--tx2)" fontSize="12">{n}</text>
+                <rect x="84" y={y + 4} width="180" height="14" rx="3" fill="var(--s2)" />
+                {v != null && <rect x="84" y={y + 4} width={Math.max(0, Math.min(100, v)) * 1.8} height="14" rx="3" fill={c} />}
+                <text x="300" y={y + 15} fill="var(--tx)" fontSize="12" textAnchor="end">{v == null ? "—" : `${v}%`}</text>
+              </g>
+            );
+          })}
+        </svg>
+      ) : <div className="sub">待后端补字段</div>}
+    </section>
+  );
+}
+
+function Quad({ m, series, ledger, spot }) {
+  const shares = autoShares(ledger);
+  const runs = m.agent_runs;
   return (
     <div className="ind-quad">
       <section className="pnl pad ind-card" aria-label="质量">
@@ -313,18 +371,6 @@ function Quad({ m, series, ledger, spot, health }) {
         <Big>{show(m.draft_hours || {})}</Big>
         <Spark values={series?.draft_hours || []} h={70} tier="card" label="初稿时长分段" />
         <div className="sub">证据齐到初稿齐的日历小时，含 Agent 自动起草</div>
-      </section>
-      <section className="pnl pad ind-card" aria-label="知识">
-        <b>知识 · 可写率</b>
-        <Big extra={<RelLink to="/kb/health">看健康总览</RelLink>}>
-          {per(health?.writable_rate_all)}
-        </Big>
-        <div className="ind-minis">
-          {mini("有效引用", show(m.effective_citations || {}))}
-          {mini("自动发布率", show(m.auto_publish_rate || {}))}
-          {mini("人工审核 / 百条", human ?? "—")}
-        </div>
-        <div className="sub">只放一个数，红绿与分格看健康总览。</div>
       </section>
       <section className="pnl pad ind-card" aria-label="自动化">
         <b>自动化 · 谁在做</b>
@@ -524,7 +570,7 @@ export default function Indicators() {
   const na = data ? naList(data.metrics) : [];
   return (
     <div className="col g12">
-      <PageHeader cap="业务负责人 · 仅负责人" title="指标看板">
+      <PageHeader cap="系统 · 业务负责人" title="指标看板" desc="一屏经营盘">
         <span className="u-seg" role="group" aria-label="时间窗">
           {WINDOWS.map(([d, label]) => (
             <button key={d} type="button" aria-pressed={d === days} className={d === days ? "on" : undefined}
@@ -539,20 +585,14 @@ export default function Indicators() {
         <>
           <div className="ind-top">
             <North m={m.qualified_deliverables} prev={data.prev_qualified ?? 0} days={days} series={data.series} />
-            <Lights lights={redLights(data.metrics, incidents)} />
+            <Lights lights={redLinesV102(data.red_lines)} />
           </div>
-          <QualityEvents items={incidents} />
-          <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
-          <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
-          <Peer rows={data.peer_benchmark} metrics={data.metrics} />
-          {data.success && <Success s={data.success} />}
+          <div className="ind-quad" aria-label="知识 交付 质量事件">
+            <KnowledgeCard m={m} health={health} />
+            <DeliveryCard d={data.delivery} />
+            <QualityEvents items={incidents} />
+          </div>
           {data.agent_results && <AgentResults r={data.agent_results} />}
-          {data.speed && <Speed sp={data.speed} />}
-          {na.length > 0 && (
-            <div className="sub ind-na">
-              暂无数据 {na.length} 项：{na.join(" · ")}
-            </div>
-          )}
           <details className="pnl pad">
             <summary className="ind-sum">
               验收与口径：v4.0 验收口径 · 自动化验收与自适应抽检 · 卡片统计 · 每项指标口径说明
@@ -562,6 +602,23 @@ export default function Indicators() {
               {data.automation && <Automation a={data.automation} />}
               {data.cards && <CardStats rows={data.cards} />}
               <Basis metrics={data.metrics} />
+            </div>
+          </details>
+          {/* issue 2621：v10.2 一屏经营盘不含以下块；都是实际指标，折叠保留，由统筹写回设计 */}
+          <details className="pnl pad" aria-label="更多指标">
+            <summary className="ind-sum">更多指标：原红线口径 · 质量 · 效率 · 自动化 · 知识八项 · 同业对标 · 成功指标 · 速度</summary>
+            <div className="col g12 mt12">
+              <Lights lights={redLights(data.metrics, incidents)} label="原红线口径" />
+              <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} />
+              <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
+              <Peer rows={data.peer_benchmark} metrics={data.metrics} />
+              {data.success && <Success s={data.success} />}
+              {data.speed && <Speed sp={data.speed} />}
+              {na.length > 0 && (
+                <div className="sub ind-na">
+                  暂无数据 {na.length} 项：{na.join(" · ")}
+                </div>
+              )}
             </div>
           </details>
         </>

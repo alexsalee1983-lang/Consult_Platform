@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useNavigate } from "react-router";
 import { api } from "../api.js";
 import { serverNow } from "../localDate.js";
 import { Legend, StackBars } from "../components/charts.jsx";
-import { PASSWORD_PATH, useAuth } from "../auth.jsx";
+import { PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { FRONTEND_SHA } from "../version.js";
 import { LoadFail } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { DensityToggle } from "../components/ListTools.jsx";
@@ -17,59 +18,72 @@ export const PERSONAL_SETTINGS = [
 
 // #2009（60-v10 个人设置 me）：原“平台设置”区块删去——保留期在底部账户区（跳 规则与阈值 › 交付规则，总成 2.3），资料删除在“我的项目”，设置页不再重复
 
-function Item({ p }) {
-  return (
-    <li className="sb">
-      <Link to={p.to} className="tx">{p.label}</Link>
-      <span className="sub">{p.desc}</span>
-    </li>
-  );
-}
-
 export const NOTIFY_MODES = [
   { key: "urgent", label: "只推“今天必须”和超时升级" },
   { key: "all", label: "每张卡都推送" },
 ];
 
+// issue 2621（v10.2 me）：键值两列——姓名、角色、口令、默认首页、通知、界面密度、版本；通知方式与每日汇总是实际功能，保留可改
+const short = (sha) => (sha ? String(sha).slice(0, 7) : "");
+export function versionText(ver) {
+  const be = short(ver?.sha);
+  return `前端 ${short(FRONTEND_SHA) || "dev"} · 后端 ${be || "待后端补字段"}`;
+}
+
 function Prefs() {
   const { user, savePrefs, refresh } = useAuth();
+  const nav = useNavigate();
   const [msg, setMsg] = useState("");
+  const [ver, setVer] = useState(null);
+  useEffect(() => { api.version().then(setVer, () => setVer(null)); }, []);
   const p = user?.prefs;
-  if (!p) return <LoadFail what="个人偏好" onRetry={() => refresh?.().catch(() => {})} />;   // 可忽略：重试失败时仍停在本提示，可再点重试
+  const retry = () => refresh?.().catch(() => {});   // 可忽略：重试失败时仍停在本提示，可再点重试
   const save = async (change) => {
     setMsg("保存中…");
     try { await savePrefs(change); setMsg("已保存"); } catch (e) { setMsg(e.message || "保存失败"); }
   };
+  const name = user?.displayName || user?.username || "";
+  const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || "—";
   return (
     <>
-      <fieldset aria-label="通知" className="fs0 col g6">
-        <legend className="tx">通知</legend>
-        {NOTIFY_MODES.map((m) => (
-          <label key={m.key} className="row g6">
-            <input type="radio" name="notify_mode" value={m.key} checked={p.notify_mode === m.key}
-              onChange={() => save({ notify_mode: m.key })} />{m.label}
-          </label>
-        ))}
-        <label className="row g6">
-          <input type="checkbox" name="notify_digest" checked={p.notify_digest}
-            onChange={(e) => save({ notify_digest: e.target.checked })} />其余每天一封汇总（08:30）
-        </label>
-        <span className="sub">推送在左栏“我的任务”角标上；其余待办在“我的任务”里照常可见</span>
-      </fieldset>
-      {p.home_options.length > 0 && (
-        <label className="row" aria-label="默认首页">
-          <span className="tx">默认首页</span>
-          <select className="sm" value={p.home_page}
-            onChange={(e) => save({ home_page: e.target.value })}>
-            {p.home_options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-          </select>
-          <span className="sub">登录后先打开这一页</span>
-        </label>
-      )}
-      <div className="row g6">
-        <span className="tx">界面密度</span><DensityToggle label="界面密度" />
-        <span className="sub">只改表格与清单的行距，记在本机，全平台一个开关</span>
-      </div>
+      <dl className="dl-kv g12" aria-label="个人信息">
+        <div><dt className="t3">姓名</dt><dd>{name || "—"}</dd></div>
+        <div><dt className="t3">角色</dt><dd>{roles}</dd></div>
+        <div><dt className="t3">口令</dt><dd>
+          <button type="button" className="u-btn sm" onClick={() => nav(PASSWORD_PATH)}>修改口令</button>
+          <span className="sub"> {PERSONAL_SETTINGS[0].desc}</span>
+        </dd></div>
+        {p && p.home_options.length > 0 && (
+          <div><dt className="t3">默认首页</dt><dd>
+            <span className="u-seg" role="group" aria-label="默认首页">
+              {p.home_options.map((o) => (
+                <button key={o.key} type="button" className={p.home_page === o.key ? "on" : undefined} aria-pressed={p.home_page === o.key}
+                  onClick={() => p.home_page !== o.key && save({ home_page: o.key })}>{o.label}</button>
+              ))}
+            </span>
+            <span className="sub"> 登录后先打开这一页</span>
+          </dd></div>
+        )}
+        <div><dt className="t3">通知</dt><dd>
+          <div className="sub">站内通知中心（单一推送通道）；超时 3 个工作日提醒</div>
+          {p ? (
+            <fieldset aria-label="通知" className="fs0 col g6">
+              {NOTIFY_MODES.map((m) => (
+                <label key={m.key} className="row g6">
+                  <input type="radio" name="notify_mode" value={m.key} checked={p.notify_mode === m.key}
+                    onChange={() => save({ notify_mode: m.key })} />{m.label}
+                </label>
+              ))}
+              <label className="row g6">
+                <input type="checkbox" name="notify_digest" checked={p.notify_digest}
+                  onChange={(e) => save({ notify_digest: e.target.checked })} />其余每天一封汇总（08:30）
+              </label>
+            </fieldset>
+          ) : <LoadFail what="个人偏好" onRetry={retry} />}
+        </dd></div>
+        <div><dt className="t3">界面密度</dt><dd><DensityToggle label="界面密度" /></dd></div>
+        <div><dt className="t3">版本</dt><dd>{versionText(ver)}</dd></div>
+      </dl>
       {msg && <span className="sub" role="status">{msg}</span>}
     </>
   );
@@ -104,13 +118,14 @@ export function NotifyTrend() {
 export default function Settings() {
   return (
     <>
-      <PageHeader cap="设置 · 所有人" title="设置" desc="个人设置人人可改，只影响自己" />
-      <section className="pnl pad" aria-label="个人设置">
-        <h2 className="h2">个人设置 <span className="xs t3">本人可改</span></h2>
-        <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
-        <div className="col g12 mt12"><Prefs /><ProxyPeriod /></div>
-      </section>
-      <NotifyTrend />
+      <PageHeader cap="账户区 · 本人可改" title="个人设置" />
+      <div className="ch-pair c-2-1">
+        <section className="pnl pad" aria-label="个人设置">
+          <Prefs />
+          <div className="mt12"><ProxyPeriod /></div>
+        </section>
+        <NotifyTrend />
+      </div>
     </>
   );
 }
