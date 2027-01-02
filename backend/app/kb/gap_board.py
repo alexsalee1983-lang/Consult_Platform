@@ -200,6 +200,9 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     return {"filter": {"product": product or "", "industry": industry or "", "region": region or "", "cell": cell or "",
                        "mine": mine is not None},
             "kpis": {"open": len(rows), "human": blocking, "pending": len(pending), "done_week": len(week), "week_delta": born - len(gone),
+                     # #2620 四数小注：本周补齐里 Agent 自动 / 人工拆分（按关闭时的补法归属，owner=human 记人工）
+                     "done_week_split": {"agent": sum(1 for g in week if owner(g) != "human"),
+                                         "human": sum(1 for g in week if owner(g) == "human")},
                      "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
             "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
                      "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
@@ -228,14 +231,15 @@ def focus(db: Session, info: Mapping[str, Mapping[str, Any]], *, product: str | 
     rows = [g for g in db.scalars(select(KbGap).where(KbGap.status == "open").order_by(KbGap.id))
             if _match(info.get(g.gap_key), product, industry, region, None)]
     kind = {g.id: owner(g) for g in rows}
-    out = sorted((r for r in (_row(g, info.get(g.gap_key), 0, now) for g in rows if kind[g.id] == "human")
-                  if not r["endorse_pending"]), key=priority)
+    # #2620（H.2）：待认可行也进“先补这几格”（同一 priority：人做 → 待认可 → 等投料），带状态原因 reason_label
+    out = sorted((_row(g, info.get(g.gap_key), 0, now) for g in rows if kind[g.id] == "human"), key=priority)
     keep = ("cell", "layer", "state", "status", "chapters", "projects", "impact", "overdue", "blocking", "who",
-            "need_by", "wait_key", "wait", "fix")
-    return {"rows": [{"gap_id": r["id"], **{k: r[k] for k in keep}} for r in out[:FOCUS_N]],
+            "need_by", "wait_key", "wait", "fix", "reasons", "reason_label", "endorse_pending")
+    return {"rows": [{"gap_id": r["id"], **{k: r.get(k) for k in keep}} for r in out[:FOCUS_N]],
             "counts": {"person": sum(r["wait_key"] == "person" for r in out),
                        "agent": sum(1 for g in rows if kind[g.id] == "agent"),
-                       "feed": sum(r["wait_key"] == "feed" for r in out)}}
+                       "feed": sum(r["wait_key"] == "feed" for r in out),
+                       "approve": sum(r["wait_key"] == "approve" for r in out)}}
 
 
 def _options(info: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:

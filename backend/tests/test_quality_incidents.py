@@ -187,3 +187,18 @@ def test_incident_no_is_qe_month_day_seq():
     assert nos[0].startswith("QE-0107-") and nos[1].startswith("QE-0108-") and nos[2].startswith("QE-0108-")
     assert int(nos[2][-2:]) == int(nos[1][-2:]) + 1
     assert [listed[i.id] for i in incs] == nos
+
+
+def test_summary_root_cause_and_all_levels_2620(lead, manager):
+    """#2620：P1/P2/P3（全部事件）与根因分布由后端聚合，页签角标用 summary.open。"""
+    before = lead.get("/api/quality-incidents").json()["summary"]
+    iid = _register(manager).json()["id"]
+    for step in ({"step": "grade", "level": "P2"}, {"step": "contain", "action": "freeze_export"},
+                 {"step": "assess"}, {"step": "correct"}, {"step": "root_cause", "root_cause": "retrieval"}):
+        assert lead.post(f"/api/quality-incidents/{iid}/events", json=step).status_code == 201
+    s = lead.get("/api/quality-incidents").json()["summary"]
+    assert s["total"] == before["total"] + 1 and s["open"] == before["open"] + 1
+    assert s["by_level_all"]["P2"] == before["by_level_all"]["P2"] + 1
+    assert s["by_root_cause"]["retrieval"] == before["by_root_cause"]["retrieval"] + 1
+    assert s["root_cause_labels"]["retrieval"] == "检索" and "pending" in s["by_root_cause"]
+    assert sum(s["by_root_cause"].values()) == s["total"]

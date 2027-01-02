@@ -94,8 +94,12 @@ def test_focus_cells_same_source_as_board():
     with SessionLocal() as db:
         f = gap_board.focus(db, s["recon"], product="SOC", industry="银行", region="CN", now=NOW)
         b = gap_board.board(db, now=NOW, recon=s["recon"], product="SOC", industry="银行", region="CN")
-    assert [r["gap_id"] for r in f["rows"]] == [r["id"] for r in b["rows"]][:5]
-    assert f["counts"] == {"person": 1, "agent": 1, "feed": 2}
+    # #2620（H.2）：待认可行也列，按同一 priority 与列表合并同序
+    want = sorted([*b["rows"], *b["pending_rows"]], key=gap_board.priority)
+    assert [r["gap_id"] for r in f["rows"]] == [r["id"] for r in want][:5]
+    assert f["counts"] == {"person": 1, "agent": 1, "feed": 2, "approve": 1}
+    appr = next(r for r in f["rows"] if r["wait_key"] == "approve")
+    assert appr["endorse_pending"] is True and appr["reason_label"]
     one = f["rows"][0]
     assert set(one) >= {"gap_id", "cell", "layer", "state", "chapters", "projects", "overdue", "blocking", "who",
                         "need_by", "wait_key"}
@@ -113,4 +117,4 @@ def test_overview_grid_domain_by_layer():
             assert c["status"] in {"writable", "weak", "blocked", "grey"}
             assert set(c.get("reasons", {})) <= set(rc.REASONS)
     assert set(ov["focus"]) == {"rows", "counts"} and len(ov["focus"]["rows"]) <= 5
-    assert set(ov["focus"]["counts"]) == {"person", "agent", "feed"}
+    assert set(ov["focus"]["counts"]) == {"person", "agent", "feed", "approve"}

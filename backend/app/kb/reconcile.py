@@ -724,7 +724,23 @@ def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:
                         "ontology_version": p.get("ontology_version", ""), "note": note})
     ol = health_snapshot.outlook([{"date": p["date"], "products": {"ALL": {"rate": p["rate"]}}} for p in pts]).get("ALL", {})
     return {"points": pts, "eta": ol.get("eta"), "target": health_snapshot.TARGET_RATE,
-            "slowing": ol.get("trend") == "放缓"}
+            "slowing": ol.get("trend") == "放缓", "forecast": _forecast(pts)}
+
+
+FORECAST_N = 2   # #2620 预计线：在最后一点之后再画几个点
+
+
+def _forecast(pts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """#2620（演示缺口页“预计”虚线）：取最近 7 点的日均变化线性外推 FORECAST_N 点，间隔同最后两点，封顶 100、不低于 0。
+    前端只渲染，不自己算。点不足 2 个返回空表。"""
+    tail = pts[-7:]
+    if len(tail) < 2:
+        return []
+    d0, d1 = date.fromisoformat(tail[0]["date"]), date.fromisoformat(tail[-1]["date"])
+    step = max((d1 - date.fromisoformat(tail[-2]["date"])).days, 1)
+    slope = (tail[-1]["rate"] - tail[0]["rate"]) / max((d1 - d0).days, 1)
+    return [{"date": (d1 + timedelta(days=step * i)).isoformat(),
+             "rate": max(0, min(100, round(tail[-1]["rate"] + slope * step * i)))} for i in range(1, FORECAST_N + 1)]
 
 
 def _month_fill(db: Session, trend: dict[str, Any]) -> dict[str, Any]:

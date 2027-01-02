@@ -320,7 +320,7 @@ def test_repo_config_runs_and_overview_shape():
     assert ov["basis_target"] == 95                     # K3：依据层可用率常驻指标的门槛
     assert ov["cells"][0]["product"] == "SOC" and set(ov["cells"][0]["domains"]) == set(ov["heat"]["SOC"])
     assert "中国大陆" in ov["filters"]["regions"] and ov["applied"]["region"] == "中国大陆"
-    assert set(ov["trend"]) == {"points", "eta", "target", "slowing", "fill_month"} and "outlook" in ov["trend_v33"]
+    assert set(ov["trend"]) == {"points", "eta", "target", "slowing", "fill_month", "forecast"} and "outlook" in ov["trend_v33"]
     # #2040 四态 · 域 × 层：按层状态放格子详情（/api/kb/health/cell），不进总览首屏（G12 字节预算）
     assert "layers" not in ov["cells"][0]
     dom = next(k for k, c in ov["heat"]["SOC"].items() if c["status"] != "grey")

@@ -135,3 +135,33 @@ def test_overview_updated_at_reason_counts_and_base_rates():
         health_snapshot.take(db, day=old, v33={"rules_version": "t", "products": {}, "heat": ov["heat"]}, ontology="t")
         again = reconcile.overview(db)
         assert again["cells"] and all(c["domain_rates_base"] == c["domain_rates"] for c in again["cells"])
+
+
+def test_gap_board_done_week_split_agent_human():
+    """#2620 四数小注：本周补齐拆成 Agent 自动 / 人工，两数之和 = done_week。"""
+    from app.core.db import utcnow
+    from app.kb import gap_board
+    from app.models import KbGap
+
+    now = utcnow()
+    with SessionLocal() as db:
+        before = gap_board.board(db, recon={})["kpis"]["done_week_split"]
+        db.add_all([KbGap(gap_key="t2620:split-a", status="closed", close_reason="published", closed_at=now, opened_at=now,
+                          route="collect"),
+                    KbGap(gap_key="t2620:split-h", status="closed", close_reason="published", closed_at=now, opened_at=now,
+                          route="extract", assignee="vx_e")])
+        db.commit()
+        k = gap_board.board(db, recon={})["kpis"]
+    assert k["done_week_split"] == {"agent": before["agent"] + 1, "human": before["human"] + 1}
+    assert sum(k["done_week_split"].values()) == k["done_week"]
+
+
+def test_page_trend_forecast_line():
+    """#2620 预计线由后端外推：接着最后一点、同间隔、封顶 100；点不足 2 个不画。"""
+    from app.kb import reconcile
+
+    pts = [{"date": f"2026-12-{d:02d}", "rate": r} for d, r in ((1, 60), (4, 63), (7, 66))]
+    assert reconcile._forecast(pts) == [{"date": "2026-12-10", "rate": 69}, {"date": "2026-12-13", "rate": 72}]
+    assert reconcile._forecast(pts[:1]) == []
+    assert all(p["rate"] == 100 for p in reconcile._forecast([{"date": "2026-12-01", "rate": 90},
+                                                              {"date": "2026-12-02", "rate": 99}]))
