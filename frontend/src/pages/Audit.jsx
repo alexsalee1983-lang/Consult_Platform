@@ -50,15 +50,16 @@ function ChainAlert({ alert }) {
   );
 }
 
-// issue 2621（v10.2 auditlog r2）：页头下一行“哈希链校验通过 | 最近校验 … · 共 N 条”；总条数等后端 /api/audit/status 补 total
+// issue 2621（v10.2 auditlog r2）：页头下一行“哈希链校验通过 | 最近校验 … · 共 N 条”；issue 2628：取后端 /api/audit/status 的 total 与 last（最近一次校验，自动或人工）
 export function ChainLine({ status }) {
   const auto = status?.auto;
   const ok = auto ? auto.ok && !status?.alert : null;
   const total = status?.total;
+  const last = status?.last || auto;
   return (
     <div className="row wrap sub" aria-label="校验状态">
       <StatusChip tone={ok == null ? undefined : ok ? "ok" : "danger"}>{ok == null ? "近 7 天没有自动校验" : ok ? "哈希链校验通过" : "哈希链校验发现问题"}</StatusChip>
-      <span>最近校验 {auto ? fmt(auto.at) : "—"} · 共 {total != null ? `${Number(total).toLocaleString("zh-CN")} 条` : "待后端补字段"}</span>
+      <span>最近校验 {last ? fmt(last.at) : "—"} · 共 {total != null ? `${Number(total).toLocaleString("zh-CN")} 条` : "—"}</span>
       <span className="t3">校验失败时本页顶部出红条，并给业务负责人推任务卡</span>
     </div>
   );

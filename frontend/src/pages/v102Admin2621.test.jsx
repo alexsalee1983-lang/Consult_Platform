@@ -60,13 +60,14 @@ test("个人设置按 v10.2 me：账户区 › 个人设置、本人可改；姓
   expect(c.textContent).toContain("后端 abcdef1");
 }, 30000);
 
-test("个人设置：后端没返回版本时写“待后端补字段”", () => {
-  expect(versionText(null)).toMatch(/^前端 .+ · 后端 待后端补字段$/);
+test("个人设置：版本取 /api/version（issue 2628 去掉“待后端补字段”，取不到写“—”）", () => {
+  expect(versionText(null)).toMatch(/^前端 .+ · 后端 —$/);
+  expect(versionText({ sha: "dev" })).toMatch(/ · 后端 dev$/);
 });
 
-test("审计日志按 v10.2 auditlog：页头导出与“删除记录”，下一行校验状态；总条数没返回写“待后端补字段”", async () => {
+test("审计日志按 v10.2 auditlog：页头导出与“删除记录”，下一行校验状态；“共 N 条”取后端 total（issue 2628）", async () => {
   fns.auditMeta = async () => ({ prefixes: [], results: [], names: {}, detail_keys: {} });
-  fns.auditStatus = async () => ({ auto: { at: "2027-01-08T03:00:00Z", ok: true, checked: 12 }, alert: null });
+  fns.auditStatus = async () => ({ auto: { at: "2027-01-08T03:00:00Z", ok: true, checked: 12 }, alert: null, total: 42, last: { at: "2027-01-08T03:00:00Z", ok: true } });
   fns.audit = async () => [];
   fns.auditCount = async () => ({ total: 0 });
   fns.auditHeads = async () => [];
@@ -76,7 +77,8 @@ test("审计日志按 v10.2 auditlog：页头导出与“删除记录”，下�
   expect(head.querySelector('a[href="/audit/deletion-records"]').textContent).toContain("删除记录");
   const line = c.querySelector('[aria-label="校验状态"]');
   expect(line.textContent).toContain("哈希链校验通过");
-  expect(line.textContent).toContain("待后端补字段");
+  expect(line.textContent).toContain("共 42 条");
+  expect(line.textContent).not.toContain("待后端");
   expect(c.querySelector('details[aria-label="哈希链校验"]').open).toBe(false);
   expect(c.querySelector('details[aria-label="更多筛选"]')).not.toBeNull();
 }, 30000);
@@ -84,6 +86,13 @@ test("审计日志按 v10.2 auditlog：页头导出与“删除记录”，下�
 test("审计校验状态行：后端给 total 时写“共 N 条”", async () => {
   const c = await render(<ChainLine status={{ auto: { at: "2027-01-08T03:00:00Z", ok: true }, alert: null, total: 1208334 }} />);
   expect(c.textContent).toContain("共 1,208,334 条");
+}, 30000);
+
+test("审计校验状态行：最近校验取后端 last（自动或人工，不限 7 天），没有自动校验时也显示时间（issue 2628）", async () => {
+  const c = await render(<ChainLine status={{ auto: null, alert: null, total: 3, last: { at: "2026-12-20T03:00:00Z", ok: true } }} />);
+  expect(c.textContent).toContain("共 3 条");
+  expect(c.textContent).not.toMatch(/最近校验 —/);
+  expect(c.textContent).not.toContain("待后端");
 }, 30000);
 
 test("平台管理：组件状况、告警、排队与任务、存储与备份折进“运行明细”，全部正常时默认收起、有异常时展开", async () => {

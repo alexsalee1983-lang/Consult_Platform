@@ -139,3 +139,16 @@ test("六期 2009 个人设置补“近 7 天通知”：按要你动手/推进�
   expect(sec.textContent).toContain("推进");
   expect(sec.querySelectorAll("svg rect").length).toBe(3);   // 7 天窗口外的 old 不计
 });
+
+test("issue 2628 近 7 天通知改用后端 week（分日计数不受列表截断）", async () => {
+  const { NotifyTrend } = await import("./Settings.jsx");
+  notesFn = async () => ({ unread: 0, items: [], week: { days: ["12-27", "12-28", "12-29", "12-30", "12-31", "01-01", "01-02"],
+    action: [0, 0, 3, 2, 4, 3, 3], progress: [1, 0, 4, 5, 3, 6, 2] } });
+  const c = await render(<NotifyTrend />, "/settings");
+  notesFn = null;
+  const sec = c.querySelector('[aria-label="近 7 天通知"]');
+  expect(sec.querySelector("svg").getAttribute("aria-label")).toBe("近 7 天通知（12-27～01-02）");
+  expect(sec.querySelectorAll("svg rect").length).toBe(11);
+  expect(sec.textContent).toContain("15");   // 要你动手合计
+  expect(sec.textContent).toContain("21");   // 推进合计
+});
