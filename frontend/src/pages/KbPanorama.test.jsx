@@ -169,7 +169,7 @@ test("AC-kpano-07：A187：视图、产品、行业、对照日期从地址还�
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
 });
 
-test("AC-kpano-12：#2617 域详情控制项状态环按本域控制项计数（负责人 01-02 按演示 v10.2），各层条数取本域控制项合计", async () => {
+test("AC-kpano-12：issue 2617 域详情控制项状态环按本域控制项计数（负责人 01-02 按演示 v10.2），各层条数取本域控制项合计", async () => {
   const before = healthQ.length;
   await render("/kb/panorama?domain=MON&industry=银行");
   const ring = el.querySelector("[aria-label='本域控制项状态']");

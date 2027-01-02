@@ -23,7 +23,7 @@ async function render(node) {
 }
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; for (const k in stub) delete stub[k]; });
 
-test("四数：本周入库、护栏抽检不通过率、依据层可用率（与健康总览同源）、专家一致率（#2456 B 取 expert_agreement）", async () => {
+test("四数：本周入库、护栏抽检不通过率、依据层可用率（与健康总览同源）、专家一致率（issue 2456 B 取 expert_agreement）", async () => {
   stub.kbOpsMetrics = vi.fn(async () => ({ published_7d: 74, published_30d: 210, guard_spot: { checked: 40, failed: 2 },
     expert_agreement: { days: 30, basis: { rate: 91, checked: 44, agree: 40, unsure: 0 } } }));
   stub.kbHealthOverview = vi.fn(async () => ({ basis_rate: 94 }));

@@ -157,7 +157,7 @@ test("AC-kpano-11：退回理由只填空格不能提交；顾问在控制项页
   expect(calls).toEqual([]);
 });
 
-test("AC-kpano-12：#2617 领域页状态环按本域控制项计数，不再取健康总览对账（负责人 01-02 按演示 v10.2）", async () => {
+test("AC-kpano-12：issue 2617 领域页状态环按本域控制项计数，不再取健康总览对账（负责人 01-02 按演示 v10.2）", async () => {
   const ov = { cells: [
     { product: "SOC", domains: { MON: { writable: 3, weak: 1, blocked: 2 }, GOV: { writable: 9 } } },
     { product: "IRE", domains: { MON: { writable: 2, weak: 0, blocked: 1 } } },
