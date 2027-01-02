@@ -545,7 +545,7 @@ const KB_FIXED = [
   ["待挂载池", "60 天内匹配缺口自动挂"],
 ];
 
-// 自动发布护栏：最近 20 个抽检样本的不通过率（%），超 10% 暂停该类自动发布。后端字段 guard_samples 未到时只画底线（后端字段 #2043）
+// 自动发布护栏：最近 20 个抽检样本的不通过率（%），超 10% 暂停该类自动发布。没有样本时只画底线（后端 guard_samples，issue 2043）
 function KbGuard({ samples }) {
   const xs = (samples || []).slice(-20).map((x) => ({ label: x.batch || x.label || "", value: x.fail_pct ?? x.value ?? 0 }));
   const over = xs.filter((x) => x.value > 10).length;
@@ -553,7 +553,7 @@ function KbGuard({ samples }) {
     <section className="pnl pad mb8" aria-label="自动发布护栏">
       <div className="row g6 wrap mb8"><h3 className="h2">自动发布护栏 · 最近 20 个样本</h3><span className="sub">不通过率超 10% 暂停该类自动发布</span></div>
       <MiniBars label="自动发布护栏不通过率" values={xs} line={10} unit="%" />
-      <div className="sub mt6"><b>结论：</b>{!samples ? "待后端补护栏样本字段" : !xs.length ? "还没有抽检样本" : over ? `${over} 个样本超过暂停线，该类已暂停自动发布` : `近 ${xs.length} 个样本都在暂停线以下`}。</div>
+      <div className="sub mt6"><b>结论：</b>{!xs.length ? "还没有抽检样本" : over ? `${over} 个样本超过暂停线，该类已暂停自动发布` : `近 ${xs.length} 个样本都在暂停线以下`}。</div>
     </section>
   );
 }

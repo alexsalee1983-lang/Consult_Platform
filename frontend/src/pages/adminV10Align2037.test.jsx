@@ -84,7 +84,8 @@ test("A-39：知识规则——自动发布护栏图（缺字段时写明待后�
   expect(heads(c)).toContain("项|值");
   expect(c.textContent).toContain("统计抽样");
   expect(charts(c)).toBeGreaterThanOrEqual(1);
-  expect(c.textContent).toContain("待后端补护栏样本字段");
+  expect(c.textContent).toContain("还没有抽检样本");
+  expect(c.textContent).not.toContain("待后端");
   act(() => root.unmount()); el.remove();
   stub.settingsRules = vi.fn(async () => ({ ...VIEW, guard_samples: [{ batch: "B-0107", fail_pct: 4 }, { batch: "B-0108", fail_pct: 12 }] }));
   c = await render(<SettingsRules />, "/settings/rules?tab=kb");

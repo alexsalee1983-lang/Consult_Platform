@@ -27,7 +27,7 @@ export const NOTIFY_MODES = [
 const short = (sha) => (sha ? String(sha).slice(0, 7) : "");
 export function versionText(ver) {
   const be = short(ver?.sha);
-  return `前端 ${short(FRONTEND_SHA) || "dev"} · 后端 ${be || "待后端补字段"}`;
+  return `前端 ${short(FRONTEND_SHA) || "dev"} · 后端 ${be || "—"}`;
 }
 
 function Prefs() {
@@ -89,12 +89,10 @@ function Prefs() {
   );
 }
 
-// 六期 2009（60-v10 me）：近 7 天通知——要你动手（today 层）与推进（其余）分日堆叠；数据取通知中心已有列表，只数条数
+// 六期 2009（60-v10 me）：近 7 天通知——要你动手（today 层）与推进（其余）分日堆叠；只数条数
+// issue 2628：优先用后端 week（分日计数，不受列表截断）；老后端没给时按通知列表自己数
 const NT_COLOR = { act: "var(--amber)", go: "var(--cyan)" };
-export function NotifyTrend() {
-  const [items, setItems] = useState(null);
-  useEffect(() => { api.notifications().then((r) => setItems(r.items || []), () => setItems(null)); }, []);
-  if (!items) return null;
+function countWeek(items) {
   const day0 = new Date(serverNow()); day0.setHours(0, 0, 0, 0);   // issue 2311：按服务器北京时间
   const days = [], act = Array(7).fill(0), go = Array(7).fill(0);
   for (let i = 6; i >= 0; i--) { const d = new Date(day0); d.setDate(d.getDate() - i); days.push(`${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); }
@@ -102,6 +100,14 @@ export function NotifyTrend() {
     const i = 6 - Math.floor((day0.getTime() / 1000 + 86400 - (n.ts || 0)) / 86400);
     if (i >= 0 && i < 7) (n.layer === "today" ? act : go)[i] += 1;
   }
+  return { days, act, go };
+}
+
+export function NotifyTrend() {
+  const [res, setRes] = useState(null);
+  useEffect(() => { api.notifications().then((r) => setRes(r || {}), () => setRes(null)); }, []);
+  if (!res) return null;
+  const { days, act, go } = res.week?.days?.length === 7 ? { days: res.week.days, act: res.week.action, go: res.week.progress } : countWeek(res.items || []);
   const series = [{ key: "act", label: "要你动手", values: act, color: NT_COLOR.act }, { key: "go", label: "推进", values: go, color: NT_COLOR.go }];
   return (
     <section className="pnl pad" aria-label="近 7 天通知">

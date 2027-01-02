@@ -220,7 +220,7 @@ export function StatusTiles({ alerts }) {
       <MultiLine label="接口 p95 近 24 小时" x={p95.map((x) => x.label)} series={p95Series} line={d.p95_alert_ms} unit=" 毫秒" />
       <Legend parts={[...p95Series.map((s) => ({ label: s.label, color: s.color, value: `${last(s.values) ?? 0} 毫秒` })),
         ...(d.p95_alert_ms ? [{ label: "阈值", color: "var(--amber)", value: `${d.p95_alert_ms} 毫秒` }] : [])]} />
-      <div className="sub mt6"><b>结论：</b>{!d.api_p95 ? "待后端补接口 p95 字段" : hot.length ? `${hot.map((x) => x.label).join("、")} 超阈值，告警已进你的任务` : "近 24 小时都在阈值以下"}。</div>
+      <div className="sub mt6"><b>结论：</b>{!d.api_p95 ? "暂无接口 p95 数据" : hot.length ? `${hot.map((x) => x.label).join("、")} 超阈值，告警已进你的任务` : "近 24 小时都在阈值以下"}。</div>
     </section>
     </>
   );
