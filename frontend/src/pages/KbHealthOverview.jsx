@@ -8,15 +8,13 @@ import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { SampleEntry } from "../components/SampleView.jsx";
-import { CHART_H, Radar, Ring } from "../components/charts.jsx";
+import { CHART_H, Radar } from "../components/charts.jsx";
 import { MultiLine } from "../components/V10Charts.jsx";
-import { BANNER_LINKS, CELL_STATES, FILL_LINKS, GAP_PATH, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
-  parseCellKey, rateTone, reasonText, trendText, trendWindow, versionMarks } from "../kbHealth.js";
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, GAP_PATH, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath,
+  parseCellKey, rateTone, reasonText, trendWindow } from "../kbHealth.js";
 
 const SLOT_LT = { ok: "lt-ok", weak: "lt-y", missing: "lt-r" };
-const TONE_LT = { ok: "lt-ok", amber: "lt-y", crim: "lt-r" };
 // A191 一色一义：绿 = 达标，琥珀 = 勉强，红 = 不达标，灰 = 没有数据；需求已定义率是并列参考，用中性色
-const TONE_COLOR = { ok: "var(--ok)", amber: "var(--amber)", crim: "var(--crim)" };
 const TONE_BG = { ok: "bg-ok", amber: "bg-a", crim: "bg-r" };
 const TONE_LIGHT = { ok: "ok", amber: "y", crim: "r" };
 
@@ -34,10 +32,15 @@ const FILTER_KEYS = ["industry", "region", "product"];
 
 
 const mmdd = (d) => (d || "").slice(5);
+const pct = (v) => (v == null ? "—" : `${v}%`);
 
-function Filters({ d, q, set }) {
+// issue 2617（v10.2 页头）：筛选并进页头组合芯片“产品 × 行业 × 地域”；点芯片展开三个下拉，改完写进地址
+export function ComboChip({ d, q, set, lead }) {
+  const [open, setOpen] = useState(false);
   const f = d.filters || {};
   const def = f.default || {};
+  const combo = d.combo || {};
+  const text = [combo.product, combo.industry, combo.region].filter(Boolean).join(" × ") || "全部";
   const sel = (key, label, first, opts) => (
     <label className="sub">{label}{" "}
       <select className="sm" aria-label={label} value={q[key] || ""} onChange={(e) => set(key, e.target.value)}>
@@ -47,35 +50,41 @@ function Filters({ d, q, set }) {
     </label>
   );
   return (
-    <div className="row g10 wrap" aria-label="筛选">
-      {sel("industry", "行业", def.industry ? `默认 · ${def.industry}` : "默认", f.industries)}
-      {sel("region", "地域", def.region ? `默认 · ${def.region}` : "默认", f.regions)}
-      {sel("product", "产品", "全部", f.products)}
+    <div className="row g8 wrap" aria-label="组合">
+      <button type="button" className="u-chip o" aria-expanded={open} title="换产品 × 行业 × 地域" onClick={() => setOpen((x) => !x)}>{text}</button>
+      {open && <div className="row g10 wrap" aria-label="筛选">
+        {sel("industry", "行业", def.industry ? `默认 · ${def.industry}` : "默认", f.industries)}
+        {sel("region", "地域", def.region ? `默认 · ${def.region}` : "默认", f.regions)}
+        {sel("product", "产品", "全部", f.products)}
+      </div>}
+      {/* #2224 总成 6.2：默认组合由业务负责人在 规则与阈值 › 知识规则 设定，其他角色只读 */}
+      {lead ? <RelLink to="/settings/rules?tab=kb">设定默认组合</RelLink> : <span className="sub">默认组合由业务负责人定</span>}
     </div>
   );
 }
 
-function Trend({ trend }) {
-  const marks = versionMarks(trend?.points);
-  if (!trend?.points?.length) return null;
+// issue 2617（v10.2）：一个同心三环（外 可写率 · 中 需求已定义率 · 内 本月补齐进度），中心大字为可写率
+function ConcentricRings({ rings, big, small }) {
+  const w = 12;
   return (
-    <div aria-label="趋势" className="kb-trend">
-      {marks.map((m) => (
-        <span key={m.date} title={m.note || undefined} style={{ "--x": m.at }}>
-          <span className="mk" />
-          <span className="sub mt">
-            {mmdd(m.date)} 口径 {m.from}→{m.to}</span>
-        </span>
-      ))}
-    </div>
+    <svg viewBox="0 0 200 200" width={CHART_H.card * 1.5} height={CHART_H.card * 1.5} role="img" className="f-none"
+      aria-label={rings.map((r) => `${r.name} ${pct(r.rate)}`).join("，")}>
+      {rings.map((r, i) => {
+        const rad = 86 - i * (w + 6);
+        const c = 2 * Math.PI * rad;
+        const len = ((r.rate ?? 0) / 100) * c;
+        return (
+          <g key={r.name}>
+            <circle cx="100" cy="100" r={rad} fill="none" stroke="var(--s3)" strokeWidth={w} />
+            {r.rate != null && <circle cx="100" cy="100" r={rad} fill="none" stroke={r.color} strokeWidth={w} strokeLinecap="round"
+              strokeDasharray={`${len} ${c - len}`} transform="rotate(-90 100 100)" />}
+          </g>
+        );
+      })}
+      <text x="100" y="104" textAnchor="middle" fontSize="28" fontWeight="700" fill="var(--tx)">{big}</text>
+      <text x="100" y="124" textAnchor="middle" fontSize="12" fill="var(--tx3)">{small}</text>
+    </svg>
   );
-}
-
-function RateRing({ name, rate, color, size }) {
-  const v = rate ?? 0;
-  const text = rate == null ? "—" : `${rate}%`;
-  return <Ring size={size} label={`${name} ${text}`} center={text}
-    parts={rate == null ? [] : [{ label: name, value: v, color }, { label: "余", value: 100 - v, color: "var(--s3)" }]} />;
 }
 
 // #2040 四态 · 域 × 层：格子详情 /api/kb/health/cell 的 layers = {层: writable / weak / blocked}（不进总览首屏，G12 字节预算）
@@ -294,11 +303,6 @@ function CellDrawer({ title, c, onClose, fill }) {
   const basis = c.basis;
   const lack = basis ? basis.items.filter((x) => x.state !== "ok") : [];
   const upcoming = lack.filter((x) => x.effective);
-  const layerCount = (layer) => {
-    const s = (c.slots || []).filter((x) => x.layer === layer);
-    return s.length ? `${LAYERS[layer]} ${s.filter((x) => x.state === "ok").length}/${s.length}` : null;
-  };
-  const slotSum = ["method", "practice", "sample", "industry"].map(layerCount).filter(Boolean).join(" · ");
   return (
     <Drawer title={title} onClose={onClose}>
       <div>
@@ -326,19 +330,6 @@ function CellDrawer({ title, c, onClose, fill }) {
           </ul>
         </details>
       )}
-      {(c.slots || []).length > 0 && (
-        <details>
-          <summary className="sub">槽位明细（{slotSum}）</summary>
-          <ul className="lst" aria-label="槽位明细">
-            {c.slots.map((x) => {
-              const [label] = SLOT_STATES[x.state] || SLOT_STATES.missing;
-              const lt = SLOT_LT[x.state] || "lt-r";
-              return <li key={`${x.layer}-${x.title}`} className="sb"><span><span className="sub">{LAYERS[x.layer] || x.layer}</span> {x.title}</span>
-                <span className={`sub ${lt}`}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}</span></li>;
-            })}
-          </ul>
-        </details>
-      )}
       {fill && (c.fill || []).length > 0 && (
         <div className="row g6" aria-label="去补">
           <span className="sub">去补：</span>
@@ -349,59 +340,13 @@ function CellDrawer({ title, c, onClose, fill }) {
   );
 }
 
-// 六期 B57：月度试写校准只给一行入口（上次校准日期 · 偏差格数 · 待审建议），待审卡在“我的任务”给业务负责人
-export function TrialLine({ t }) {
-  if (!t) return null;
-  const last = t.last;
+// 六期 B57 / #2455：月度试写校准并进页脚一句“每月试写校准偏差 x%（阈值 5%）”（v10.2 页脚），待审建议卡在“我的任务”给业务负责人
+export function trialText(t) {
+  const last = t?.last;
+  if (!last) return t ? "尚未试写校准" : "";
   const th = t.threshold ?? 5;
-  const rate = last ? last.rate ?? (last.judged ? Math.round((last.deviated * 1000) / last.judged) / 10 : null) : null;
-  return (
-    <div className="sub" aria-label="试写校准">
-      {/* #2455 v10：“每月试写校准偏差 x%（阈值 5%）”，阈值取后端 reconcile.trial.warn_rate */}
-      上次校准：{last ? `${last.date} · ${rate == null ? "" : `偏差 ${rate}%（阈值 ${th}%）${rate > th ? "· 超过阈值" : ""} · `}`
-        + `${rate == null ? "偏差 " : ""}${last.deviated}/${last.judged} 格` : "尚未校准"}
-      {t.pending > 0 ? <> · <RelLink to="/my-tasks">待审建议 {t.pending} 项</RelLink></> : " · 无待审建议"}
-    </div>
-  );
-}
-
-// 六期 A91（54-v4 F11/F12）：去补、去处理链接（采集、投料箱、找专家）只给知识专家、知识管理员与业务负责人；
-// 顾问、项目经理从项目行点开只看格子状态抽屉，不出缺口处理入口。
-// 六期 O8（总成 v3.5 6.9 第 3 条）：产品视图选能力视角时，同一份槽位再按能力项展开一行（底数只算一次，视角是投影）；
-// 格子口径、颜色、原因角标同上面热力图；能力项只用于差距分析的组织方式，不代表测评或认证判定。
-function CapView({ v }) {
-  const n = v.nodes.filter((x) => cellState(x.counts) !== "undefined").length;
-  return (
-    <section className="pnl pad" aria-label={`${v.product} 能力视角`}>
-      <div className="cap">{v.product} 按{v.view_kind}视角展开 · {v.nodes.length} 个能力项（已定义 {n} 个）— 同一份槽位换分组</div>
-      {v.nodes.length ? (
-        <div className="tbl-wrap">
-          <table className="hm" aria-label={`${v.product} 能力视角热力图`} data-ch="heat">
-            <thead><tr>{v.nodes.map((x) => <th key={x.key} title={x.ref ? `SOC-CMM ${x.ref}` : "公司自设"}>{x.name}</th>)}</tr></thead>
-            <tbody>
-              <tr>
-                {v.nodes.map((x) => {
-                  const s = cellState(x.counts);
-                  if (s === "undefined") return <td key={x.key}><div className="hc hc-n" title={`${v.product} × ${x.name}：需求未定义`} /></td>;
-                  const cs = CELL_STATES[s];
-                  const f = cellFraction(x.counts);
-                  const why = s === "writable" ? "" : cellReason(x.counts);
-                  return (
-                    <td key={x.key}>
-                      <div className={`hc ${cs.cls}${why ? " hc-w" : ""}`} aria-label={`${v.product} × ${x.name} ${cs.label}`}
-                        title={`${cellTitle(v.product, x.name, x.counts)}${why ? ` · 主要原因：${why}` : ""}`}>
-                        <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}
-                      </div>
-                    </td>
-                  );
-                })}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      ) : <EmptyState title="能力视角还没有能力项">能力视角目录维护后这里按能力项展开；先看上面的统一控制域热力图。</EmptyState>}
-    </section>
-  );
+  const rate = last.rate ?? (last.judged ? Math.round((last.deviated * 1000) / last.judged) / 10 : null);
+  return rate == null ? `试写校准偏差 ${last.deviated}/${last.judged} 格` : `每月试写校准偏差 ${rate}%（阈值 ${th}%）${rate > th ? " · 超过阈值" : ""}`;
 }
 
 // issue 1837（附录 F.2，AC-kpano-04 同款）：还没有产品可算时的“看示例（BANK-A）”——纯前端静态虚拟数据，只读、不调后端、不进计数
@@ -417,7 +362,7 @@ function SampleHeat() {
   );
 }
 
-export default function KbHealthOverview({ fill = false }) {
+export default function KbHealthOverview({ fill = false, onData }) {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -443,8 +388,8 @@ export default function KbHealthOverview({ fill = false }) {
     api.kbTrialCalibration().then((v) => { setTrial(v); setSideFail((o) => ({ ...o, trial: false })); }, () => { setTrial(null); setSideFail((o) => ({ ...o, trial: true })); });
   }, [fill, retry]);
   useEffect(() => {
-    api.kbHealthOverview(JSON.parse(qKey)).then(setD).catch(setError);
-  }, [qKey, reload]);
+    api.kbHealthOverview(JSON.parse(qKey)).then((v) => { setD(v); onData?.(v); }).catch(setError);
+  }, [qKey, reload]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
@@ -462,7 +407,6 @@ export default function KbHealthOverview({ fill = false }) {
   const domName = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
   const undefinedCells = d.cells.reduce((n, r) => n + d.domains.filter((x) => cellState(r.domains[x.key]) === "undefined").length, 0);
   const a = d.applied || {};
-  const tone = rateTone(d.writable_rate);
   const combo = d.combo || {};
 
   const basisT = d.basis_target ?? 95;
@@ -481,37 +425,21 @@ export default function KbHealthOverview({ fill = false }) {
           <span>⚠ {b.text}</span>{fill && (b.kind !== "basis_rate" || canSee(user, "kbOps")) && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
         </div>
       ))}
-      <section className="pnl pad" aria-label="健康总览">
-        <div className="sb wrap g8">
-          <Filters d={d} q={q} set={update} />
-          {/* #2224 总成 6.2：默认组合由业务负责人在 规则与阈值 › 知识规则 设定，其他角色只读 */}
-          {hasRole(user, "project_lead") && <RelLink to="/settings/rules?tab=kb">设定默认组合</RelLink>}
-        </div>
-        <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
-        <div className="row g12 ai-b wrap" aria-label="可写率">
-          <span className={`kpi-v ${TONE_LT[tone] || ""}`}>
-            {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
-          <span className="tx2">{trendText(d.trend)}</span>
-          <span className="sub sep-l">需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
-          <span className="sub sep-l" aria-label="依据层可用率">依据层可用率{" "}
-            <b className={d.basis_rate == null ? undefined : basisOk ? "lt-ok" : "lt-r"}>
-              {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {basisT}%</span>
-        </div>
-        <Trend trend={d.trend} />
-      </section>
       {/* #2566 v10.2 第一行“环 | 趋势”（c-1-2） */}
       <div className="ch-pair c-1-2">
         <section className="pnl pad" aria-label="三环">
-          <div className="row g14 wrap jcc" data-ch="rings">
-            <RateRing name="可写率" rate={d.writable_rate} color={TONE_COLOR[tone] || "var(--tx3)"} size={CHART_H.card} />
-            <RateRing name="需求已定义率" rate={d.defined_rate} color="var(--cyan)" size={CHART_H.card} />
-            <RateRing name="依据层可用率" rate={d.basis_rate} color={basisOk ? "var(--ok)" : "var(--crim)"} size={CHART_H.card} />
+          <div className="row jcc" data-ch="rings">
+            <ConcentricRings big={pct(d.writable_rate)} small="可写率" rings={[
+              { name: "可写率", rate: d.writable_rate, color: "var(--ok)" },
+              { name: "需求已定义率", rate: d.defined_rate, color: "var(--cyan)" },
+              { name: "本月补齐进度", rate: d.month_progress ?? null, color: "var(--amber)" }]} />
           </div>
-          <div className="row sub g10 wrap">
-            <span>可写率 {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
-            <span>需求已定义率 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}（并列看，防少定义刷高）</span>
-            <span title={`依据层是发布门槛，低于 ${basisT}% 顶部出红线横幅`}>依据层可用率 {d.basis_rate == null ? "—" : `${d.basis_rate}%`}（门槛 {basisT}%）</span>
-            {d.trend?.fill_month != null && <span>本月已补齐 {d.trend.fill_month} 个缺口</span>}
+          <div className="legend row g10 wrap jcc">
+            <span><i className="sq" style={{ "--c": "var(--ok)" }} />可写率 {pct(d.writable_rate)}</span>
+            <span><i className="sq" style={{ "--c": "var(--cyan)" }} />需求已定义率 {pct(d.defined_rate)}</span>
+            <span><i className="sq" style={{ "--c": "var(--amber)" }} />本月补齐 {d.month_progress == null ? "（本月还没有计划）" : `${d.month_progress}%`}</span>
+            <span title={`依据层是发布门槛，低于 ${basisT}% 顶部出红线横幅`} className={d.basis_rate != null && !basisOk ? "lt-r" : undefined}>
+              <i className="sq" style={{ "--c": "var(--tx3)" }} />依据层可用 {pct(d.basis_rate)}（门槛 {basisT}%）</span>
           </div>
         </section>
         <Trend30 trend={d.trend} />
@@ -524,15 +452,16 @@ export default function KbHealthOverview({ fill = false }) {
       {/* 第二行“热力 | 雷达”：主热图 = 所选组合下 12 域 × 4 层 */}
       <div className="ch-pair">
         <section className="pnl pad" aria-label="热力图">
-          <h3 className="h2">四态 · 域 × 层</h3>
-          <GridHeat d={d} fullView={fullView} onCell={onGrid} />
-          <div className="row sub g10 wrap" aria-label="图例">
-            <span className="legend hc-g">可写</span>
-            <span className="legend hc-o">勉强</span>
-            <span className="legend hc-r hc-x">不能写</span>
-            <span className="legend hc-n">未定义</span>
-            <span>· 角标 = 原因（没有 / 过时 / 不可信 / 找不到）</span>
+          <div className="sb wrap g8">
+            <h3 className="h2">四态 · 域 × 层</h3>
+            <span className="legend row g10" aria-label="图例">
+              <span><i className="sq" style={{ "--c": "var(--ok)" }} />可写</span>
+              <span><i className="sq" style={{ "--c": "var(--amber)" }} />勉强</span>
+              <span><i className="sq" style={{ "--c": "var(--crim)" }} />不能写</span>
+              <span><i className="sq" style={{ "--c": "var(--tx3)" }} />未定义</span>
+            </span>
           </div>
+          <GridHeat d={d} fullView={fullView} onCell={onGrid} />
           {d.grid?.length > 0 && <div className="chartnote"><b>结论：</b>{gridConclusion(d)}{fullView ? "" : " 点格只看状态和受影响章节。"}</div>}
         </section>
         <DomainRadar d={d} />
@@ -579,11 +508,9 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
         {d.cells.length > 0 && <div className="chartnote"><b>结论：</b>{heatConclusion(d)}</div>}
       </details>
-      {d.views?.map((v) => <CapView key={v.product} v={v} />)}
       <ProductBars cells={d.cells} />
-      <div className="sub" aria-label="图下注">规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · 快照 ${d.updated_at}` : ""} ·
-        可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
-      <TrialLine t={trial} />
+      <div className="sub" aria-label="图下注">规则版本 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · 快照 ${d.updated_at}` : ""}
+        {trialText(trial) ? ` · ${trialText(trial)}` : ""} · 依据层低于门槛或红线异常时，页顶出现红色横幅并带“去处理”</div>
       {sideFail.trial && <LoadFail what="试写校准" onRetry={() => setRetry((n) => n + 1)} />}
       {sel && (fullView ? <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />
         : <CellBrief title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />)}

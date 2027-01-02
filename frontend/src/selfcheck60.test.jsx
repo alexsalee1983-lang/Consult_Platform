@@ -245,6 +245,9 @@ describe("2.5 主图与信息卡等高", () => {
     expect(at("<KbPending")).toBeGreaterThan(-1);
     expect(at("<KbPending")).toBeLessThan(at("<Kpis"));
     expect(at("<Kpis")).toBeLessThan(at("ch-pair"));
-    expect(at("<Kpis")).toBeLessThan(at("<GapIntro"));
+    // issue 2617（v10.2）：“缺口怎么来的”说明段删去（每条缺口的“怎么来的”在列表行里）；两层小标题 进展汇总 → 工作区
+    expect(s).not.toContain("<GapIntro");
+    expect(at("进展汇总 · 只读")).toBeLessThan(at("<Kpis"));
+    expect(at("ch-pair")).toBeLessThan(at(">工作区<"));
   });
 });

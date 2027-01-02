@@ -68,7 +68,12 @@ test("顶部四数、流向、虚线预计与卡在人身上清单", async () =>
   expect([...c.querySelectorAll('[aria-label="缺口列表"] a')].map((x) => x.getAttribute("href")).filter((h) => h.startsWith("/tasks")))
     .toEqual([]);    // 工作项1150 D25：不再跳我的任务，清单内处理（依据层“去补”到来源与采集，#1790 AC-gap-03）
   expect(board).toHaveBeenCalledWith({});                       // 默认全部产品
-  expect(c.querySelector('select[aria-label="产品"]').value).toBe("");
+  // issue 2617（v10.2）：无筛选下拉、无保存视图条，组合没设时不出组合芯片
+  expect(c.querySelector('select[aria-label="产品"]')).toBeNull();
+  expect(c.querySelector('[aria-label="保存视图"]')).toBeNull();
+  expect(c.querySelector(".u-chip.o")).toBeNull();
+  expect(c.querySelector('[aria-label="状态条"]').textContent).toContain("未补 7 · 卡在人身上 2");
+  expect([...c.querySelectorAll(".cap")].map((x) => x.textContent)).toEqual(expect.arrayContaining(["进展汇总 · 只读", "工作区"]));
   expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]/);
 });
 
@@ -232,8 +237,6 @@ test("A200（issue 1444）：知识管理员勾选“来源确认”批量确认
   const rows = [...ROWS, { ...ROWS[1], id: 3, key: "GB/T 0001" }, { ...ROWS[1], id: 4, fix: "手动下载" }];
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows })), kbConfirmDecide: decide });
   const c = await render(<KbGaps />, "/kb/gaps?wait=human");
-  expect(c.querySelector('[aria-label="保存视图"]')).not.toBeNull();
-  expect(c.querySelector('[aria-label="列表密度"]')).not.toBeNull();
   expect(c.querySelector('[aria-label="选择缺口 4"]')).toBeNull();   // 手动下载不可勾
   await act(async () => { c.querySelector('[aria-label="全选可批量处理的"]').click(); });
   expect(c.querySelector('[aria-label="批量操作"]').textContent).toContain("已选 3 项");   // 萃取题 1 + 来源确认 2
@@ -343,12 +346,12 @@ test("2224 号：无参数按业务负责人定的默认组合筛，下拉标“
   Object.assign(stub, { kbGapBoard: board });
   const c = await render(<><KbGaps /><Where /></>);
   expect(board).toHaveBeenCalledWith({});
-  const sel = c.querySelector('select[aria-label="产品"]');
-  expect(sel.options[0].textContent).toBe("默认 · SOC");
-  expect([...sel.options].map((o) => o.textContent)).toContain("全部");
-  expect(c.querySelector('select[aria-label="地区"]').options[0].textContent).toBe("全部");   // 地域没设：仍是全部
-  await act(async () => { sel.value = "*"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
-  expect(c.querySelector('[aria-label="当前地址"]').textContent).toBe("/kb/gaps?product=");
-  expect(board).toHaveBeenLastCalledWith({ product: "" });
-  expect(c.querySelector('select[aria-label="产品"]').value).toBe("*");
+  // issue 2617：筛选下拉并进芯片那一排——默认组合作芯片显示（地域没设不写），“清除”= 明确选全部（地址写空值）
+  expect(c.querySelector('select[aria-label="产品"]')).toBeNull();
+  expect(c.querySelector(".u-chip.o").textContent).toBe("组合 SOC × 银行");
+  const clear = c.querySelector(".u-chip.o").nextElementSibling;
+  await act(async () => { clear.click(); });
+  expect(c.querySelector('[aria-label="当前地址"]').textContent).toBe("/kb/gaps?product=&industry=");
+  expect(board).toHaveBeenLastCalledWith({ product: "", industry: "" });
+  expect(c.querySelector(".u-chip.o")).toBeNull();
 });

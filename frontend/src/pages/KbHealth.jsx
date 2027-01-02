@@ -1,8 +1,10 @@
+import { useCallback, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { PageHeader } from "../components/kit.jsx";
-import KbHealthOverview from "./KbHealthOverview.jsx";
+import KbHealthOverview, { ComboChip } from "./KbHealthOverview.jsx";
 import { MonthPlan, RevisionMonthly } from "./KbHealthPlan.jsx";
+import TimePoint from "../components/TimePoint.jsx";
 import KbPending from "../components/KbPending.jsx";
 
 // 五期 A52 知识健康（知识中心改版方案 v3.1 第三节）：原“知识地图与健康”“就绪度看板”“知识使用统计”合成一页，
@@ -29,21 +31,35 @@ export default function KbHealth() {
   const [params, setParams] = useSearchParams();
   const fill = knowledge || hasRole(user, "project_lead");
   const tabs = HEALTH_TABS;
+  const [head, setHead] = useState(null);   // issue 2617：页头组合芯片用总览取到的组合与可选项（切月度计划页签时保留上一次）
+  const q = Object.fromEntries(["industry", "region", "product"].filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
+  const setCombo = useCallback((k, v) => {
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v); else next.delete(k);
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const tab = tabs.find((t) => t.id === params.get("tab"))?.id || "ready";
   if (MOVED.includes(params.get("tab"))) return <Navigate to="/kb/panorama" replace />;
   // 六期 A138（54-v4 F01/F02）：旧待挂载池入口 ?pool=1 改道到缺口与补齐的“待挂载池”类别
   if (params.get("pool")) return <Navigate to="/kb/gaps?kind=pool" replace />;
   return (
     <>
-      <PageHeader cap="知识中心 · 所有人只读" title="健康总览" />
+      {/* issue 2617（v10.2 页头）：知识中心 · 能不能写；右上组合芯片 产品 × 行业 × 地域 */}
+      <PageHeader cap="知识中心 · 能不能写" title="健康总览">
+        {head && <ComboChip d={head} q={q} set={setCombo} lead={hasRole(user, "project_lead")} />}
+      </PageHeader>
+      {head && <div className="row g8 wrap sub mb8" aria-label="状态条"><TimePoint className="u-chip c" />
+        <span>规则集 {head.rules_version}{head.updated_at ? ` · 快照 ${head.updated_at}` : ""}
+          {head.focus?.counts ? ` · 未补缺口 ${(head.focus.counts.person || 0) + (head.focus.counts.agent || 0) + (head.focus.counts.feed || 0)}` : ""}</span></div>}
       <KbPending page="health" />
+      <div className="cap">进展汇总 · 只读</div>
       {tabs.length > 1 && <div className="u-tabs" role="tablist" aria-label="健康总览分页">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined}
             onClick={() => setParams(tabParams(params, t.id))}>{t.label}</button>
         ))}
       </div>}
-      {tab === "ready" && <KbHealthOverview fill={fill} />}
+      {tab === "ready" && <KbHealthOverview fill={fill} onData={setHead} />}
       {tab === "plan" && <><MonthPlan /><RevisionMonthly /></>}
     </>
   );

@@ -26,7 +26,8 @@ _V33 = [Depends(require_any(KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD))]
 @router.get("/health/overview")
 def get_health_overview(product: str | None = Query(None, max_length=16), industry: str | None = Query(None, max_length=32),
                         region: str | None = Query(None, max_length=16), db: Session = Depends(get_db)) -> dict:
-    return reconcile.overview(db, product=product, industry=industry, region=region)
+    # issue 2617：同心三环第三环“本月补齐进度”取本月计划（与月度计划页签同一口径）
+    return {**reconcile.overview(db, product=product, industry=industry, region=region), "month_progress": month_plan.progress(db)}
 
 
 @router.get("/health/cell")

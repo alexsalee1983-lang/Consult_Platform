@@ -84,7 +84,7 @@ test("AC-v102-health-02 主热图按所选组合 12 域 × 4 层四态；图例�
   expect(t.querySelector("[aria-label='安全监测与运营 · 实践 勉强']").textContent).toContain("没有");
   expect(t.querySelector("[aria-label='密码应用 · 样例 不能写']").textContent).toContain("找不到");
   expect(t.querySelectorAll(".hc-n").length).toBe(3);
-  expect(c.querySelector("[aria-label='三环']").textContent).toContain("依据层可用率 96%（门槛 95%）");
+  expect(c.querySelector("[aria-label='三环']").textContent).toContain("依据层可用 96%（门槛 95%）");   // v10.2 图例原文
 });
 
 test("AC-v102-08 AC-v102-10 AC-v102-health-03 先补这几格：列 格 · 状态 · 影响 · 卡在 · 动作，计数一行，点去处理跳缺口列表高亮那一条", async () => {
@@ -127,7 +127,7 @@ test("AC-v102-health-05 趋势为带日期轴双线图；雷达加 30 天前虚�
 });
 
 // issue 2584：版面门禁比的是版面不是数据——库里没趋势点、没格子、没 focus 时图表槽位与表头照样在（同演示签名）
-test("数据不足时版面不变：趋势与热图留 data-ch 槽位，先补这几格留表头；能力视角表记作热图", async () => {
+test("数据不足时版面不变：趋势与热图留 data-ch 槽位，先补这几格留表头；能力视角不出（v10.2 无此块）", async () => {
   baseStub();
   stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, trend: { points: [], target: 70 }, grid: [], focus: undefined,
     views: [{ product: "SOC", view_kind: "能力", nodes: [{ key: "n1", name: "运营定位", counts: {} }] }] });
@@ -136,7 +136,7 @@ test("数据不足时版面不变：趋势与热图留 data-ch 槽位，先补�
   expect(c.querySelector("[aria-label='热力图'] [data-ch='heat']")).not.toBeNull();
   const heads = [...c.querySelectorAll("[aria-label='先补这几格'] th")].map((x) => x.textContent.trim());
   expect(heads).toEqual(["格", "状态", "影响", "卡在", ""]);
-  expect(c.querySelector("[aria-label='SOC 能力视角'] table").closest("[data-ch='heat']")).not.toBeNull();
+  expect(c.querySelector("[aria-label='SOC 能力视角']")).toBeNull();
 });
 
 // issue 2584：有 focus 但没有行（后端已出字段、CI 库里没有要人做的格）时表头照样在，空态写在表里
@@ -165,6 +165,9 @@ test("AC-v102-06 改产品 × 行业 × 地域写进地址并重取、热图随�
       combo: { product: q.product || "DSG", industry: q.industry || "银行", region: q.region || "中国大陆", is_default: !q.product },
       grid: OVERVIEW.grid.map((g) => ({ ...g, layers: Object.fromEntries(LAY.map((l) => [l, { status: soc ? "blocked" : "writable", reasons: soc ? { notfound: 1 } : {} }])) })) }); };
   const c = await render();
+  // issue 2617（v10.2 页头）：筛选并进页头组合芯片，点芯片展开三个下拉
+  expect(c.querySelector("[aria-label='组合'] .u-chip").textContent).toBe("DSG × 银行 × 中国大陆");
+  await act(async () => { c.querySelector("[aria-label='组合'] .u-chip").click(); });
   const heat = () => c.querySelector("table[aria-label='域 × 层热力图']");
   expect(heat().querySelectorAll("tbody tr").length).toBe(12);
   expect(heat().querySelector("[aria-label='治理与战略 · 依据 可写']")).toBeTruthy();
@@ -186,6 +189,7 @@ test("AC-v102-06 改产品 × 行业 × 地域写进地址并重取、热图随�
   act(() => root.unmount()); el.remove(); qs.length = 0;
   const c2 = await render("/kb/health?product=SOC&industry=电力&region=香港");
   expect(qs[0]).toEqual({ product: "SOC", industry: "电力", region: "香港" });
+  await act(async () => { c2.querySelector("[aria-label='组合'] .u-chip").click(); });
   expect(c2.querySelector("select[aria-label='产品']").value).toBe("SOC");
   expect(c2.querySelector("select[aria-label='行业']").value).toBe("电力");
   act(() => root.unmount()); el.remove();
@@ -202,11 +206,11 @@ test("AC-v102-12 依据层可用率 93% 低于门槛：页顶红色横幅，知�
   const b = c.querySelector("[role='alert']");
   expect(b).toBeTruthy();
   expect(b.classList.contains("alert-r")).toBe(true);
-  expect(b.compareDocumentPosition(c.querySelector("[aria-label='健康总览']")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(b.compareDocumentPosition(c.querySelector("[aria-label='三环']")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(b.textContent).toContain("依据层可用率 93% 低于 95%");
   const a = [...b.querySelectorAll("a")].find((x) => x.textContent.includes("去处理"));
   expect(a.getAttribute("href")).toBe("/kb/sources");
-  expect(c.querySelector("[aria-label='依据层可用率'] b").classList.contains("lt-r")).toBe(true);
+  expect(c.querySelector("[aria-label='三环'] .lt-r").textContent).toBe("依据层可用 93%（门槛 95%）");
 });
 
 test("AC-v102-12 知识专家同看：有横幅但不出“去处理”（知识运营只给知识管理员）", async () => {
@@ -223,4 +227,23 @@ test("AC-v102-12 可用率 ≥95% 且无红线异常：不出横幅", async () =
   baseStub();
   const c = await render();
   expect(c.querySelector("[role='alert']")).toBeNull();
+});
+
+// issue 2617（负责人 01-02“还是老页面”）：页头 能不能写 + 组合芯片；状态条；旧大卡、能力视角、试写校准行、三个小环都不出
+test("v10.2 页头与旧块：能不能写、组合芯片、状态条；无旧大卡 / 能力视角 / 试写校准行 / 三个小环", async () => {
+  baseStub();
+  stub.kbHealthOverview = () => Promise.resolve({ ...OVERVIEW, month_progress: 64,
+    views: [{ product: "SOC", view_kind: "能力", nodes: [{ key: "n1", name: "运营定位", counts: {} }] }] });
+  const c = await render();
+  expect(c.querySelector(".cap").textContent).toBe("知识中心 · 能不能写");
+  expect(c.querySelector("[aria-label='组合'] .u-chip").textContent).toBe("DSG × 银行 × 中国大陆");
+  expect(c.querySelector("[aria-label='状态条']").textContent).toContain("规则集 r7 · 快照 2027-01-01 06:00 · 未补缺口 44");
+  expect(c.querySelector("section[aria-label='健康总览']")).toBeNull();
+  expect(c.querySelector("[aria-label$='能力视角']")).toBeNull();
+  expect(c.querySelector("[aria-label='试写校准']")).toBeNull();
+  const rings = c.querySelectorAll("[aria-label='三环'] svg");
+  expect(rings.length).toBe(1);
+  expect(rings[0].getAttribute("aria-label")).toBe("可写率 71%，需求已定义率 88%，本月补齐进度 64%");
+  expect(c.querySelector("[aria-label='三环']").textContent).toContain("本月补齐 64%");
+  expect(c.querySelector("[aria-label='图例']").textContent).toBe("可写勉强不能写未定义");
 });

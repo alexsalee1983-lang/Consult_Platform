@@ -5,13 +5,13 @@ import { canSee } from "../visibility.js";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { ListBar } from "../components/ListTools.jsx";
 import KbTable, { BatchForm, useKbList } from "../components/KbTable.jsx";
 import { buildIndex, KB_PAGE, pageOf, searchIndex } from "../kbList.js";
 import { PoolTable } from "../components/PoolEntry.jsx";
 import { bjDay, localDay } from "../localDate.js";
-import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS, gapStatusText } from "../kbGapCopy.js";
+import { GAP_KIND_TEXT, gapStatusText } from "../kbGapCopy.js";
 import RelLink from "../components/RelLink.jsx";
+import TimePoint from "../components/TimePoint.jsx";
 import KbPending from "../components/KbPending.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
@@ -67,21 +67,6 @@ export function unlockText(r) {
   return r.chapters > 0 ? `补完解锁 ${r.chapters} 章` : "补完即重算格子";
 }
 
-// 六期 A192（#1435）：顶部“缺口怎么来的”三句说明 + 来源 / 原因分类标签（文案取 C26 kbGapCopy.js，悬停看说明）
-function GapIntro() {
-  return (
-    <section className="pnl pad mb8" aria-label="缺口怎么来的">
-      <b>缺口怎么来的</b>
-      <ol className="gap-intro sub">
-        {GAP_INTRO.map((s) => <li key={s.label}><b>{s.label}</b>：{s.text}</li>)}
-      </ol>
-      <div className="row g6 wrap"><span className="sub">来源</span>
-        {GAP_ORIGINS.map((o) => <span key={o.id} className="u-chip c-n" title={o.text}>{o.label}</span>)}</div>
-      <div className="row g6 wrap mt6"><span className="sub">原因</span>
-        {GAP_REASONS.map((o) => <span key={o.id} className="u-chip c-a" title={o.text}>{o.label}</span>)}</div>
-    </section>
-  );
-}
 
 // #2455（v10 gap）：KPI 附注——未补缺口“本周 -N”（近 7 天净变化，后端 week_delta），卡在人身上旁写待认可（后补清单，不阻塞）
 export function kpiNotes(k) {
@@ -121,34 +106,62 @@ function Kpis({ k }) {
   );
 }
 
+// issue 2617（v10.2 缺口与补齐“流向”）：桑基图 来源（怎么来的）→ 卡在哪；后端 flow.links 按未补缺口各计一次。
+// 老后端没有 links 时退回“缺口池 → 去向”三条，版面不变。
+export const FLOW_WAITS = [["agent", "Agent 自动补", "var(--cyan)"], ["feed", "等投料", "var(--tx3)"],
+  ["person", "卡在人身上", "var(--amber)"], ["approve", "待认可 · 不阻塞", "var(--s3)"]];
+export function flowLinks(f) {
+  if (f?.links) return f.links.filter((x) => x.n > 0);
+  return [["agent", (f?.agent || 0) + (f?.review || 0)], ["person", f?.human || 0], ["approve", f?.pending || 0]]
+    .filter(([, n]) => n > 0).map(([to, n]) => ({ from: "缺口池", to, n }));
+}
+export function sankey(links, w = 560, h = 220, nw = 14, gap = 10) {
+  const total = links.reduce((a, x) => a + x.n, 0);
+  const left = [...new Set(links.map((x) => x.from))];
+  const right = FLOW_WAITS.filter(([k]) => links.some((x) => x.to === k));
+  const sum = (ks, key) => ks.map((k) => links.filter((x) => x[key] === k).reduce((a, x) => a + x.n, 0));
+  const place = (vals) => {
+    const k = total ? (h - 20 - gap * Math.max(0, vals.length - 1)) / total : 0;
+    let y = 10;
+    return vals.map((v) => { const n = { y, h: Math.max(2, v * k), v }; y += n.h + gap; return n; });
+  };
+  const L = place(sum(left, "from")), R = place(sum(right.map(([k]) => k), "to"));
+  const lo = L.map((n) => n.y), ro = R.map((n) => n.y);
+  const x0 = 150, x1 = w - 150;
+  const bands = links.map((x) => {
+    const li = left.indexOf(x.from), ri = right.findIndex(([k]) => k === x.to);
+    const th = total ? (x.n / L[li].v) * L[li].h : 0, th2 = total ? (x.n / R[ri].v) * R[ri].h : 0;
+    const a = lo[li], b = ro[ri];
+    lo[li] += th; ro[ri] += th2;
+    const m = (x0 + nw + x1) / 2;
+    return { ...x, color: right[ri][2],
+      d: `M${x0 + nw},${a.toFixed(1)} C${m},${a.toFixed(1)} ${m},${b.toFixed(1)} ${x1},${b.toFixed(1)} L${x1},${(b + th2).toFixed(1)} C${m},${(b + th2).toFixed(1)} ${m},${(a + th).toFixed(1)} ${x0 + nw},${(a + th).toFixed(1)} Z` };
+  });
+  return { x0, x1, nw, left: left.map((name, i) => ({ name, ...L[i] })), right: right.map(([key, name, color], i) => ({ key, name, color, ...R[i] })), bands };
+}
+
 function Flow({ f, note }) {
+  const links = flowLinks(f);
+  const g = sankey(links);
   return (
     <section className="pnl pad" aria-label="缺口流向">
-      <h3 className="h3">流向</h3> <span className="sub">缺口从哪来 → 卡在哪；多数自动补，琥珀色才要人</span>
-      <svg data-ch="flow" viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核中 ${f.review}，本周补齐 ${f.done_week}`}
-        className="ch-main">
-        <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
-        <path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" strokeOpacity=".35" strokeWidth="20" fill="none" />
-        <path d="M420,60 L480,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="16" fill="none" />
-        <path d="M420,150 C450,150 450,80 480,80" stroke="var(--amber)" strokeOpacity=".25" strokeWidth="8" fill="none" />
-        <path d="M630,70 L660,70" stroke="var(--ok)" strokeOpacity=".4" strokeWidth="18" fill="none" />
-        <rect x="10" y="40" width="140" height="90" rx="8" fill="var(--s3)" stroke="var(--ln2)" />
-        <text x="22" y="66" fill="var(--tx2)" fontSize="13">缺口池</text>
-        <text x="22" y="104" fill="var(--tx)" fontSize="24" fontWeight="700">{f.pool}</text>
-        <rect x="250" y="30" width="170" height="64" rx="8" fill="var(--cyan-d)" stroke="var(--cyan)" />
-        <text x="262" y="54" fill="var(--tx2)" fontSize="13">Agent 自动补</text>
-        <text x="262" y="82" fill="var(--cyan)" fontSize="22" fontWeight="700">{f.agent}</text>
-        <text x="306" y="82" fill="var(--tx3)" fontSize="12">采集 {f.collecting} · 其他 {f.other}</text>
-        <rect x="250" y="118" width="170" height="64" rx="8" fill="var(--amber-d)" stroke="var(--amber)" />
-        <text x="262" y="142" fill="var(--tx2)" fontSize="13">卡在人身上</text>
-        <text x="262" y="170" fill="var(--amber)" fontSize="22" fontWeight="700">{f.human}</text>
-        <text x="306" y="170" fill="var(--tx3)" fontSize="12">↓ 见下方清单</text>
-        <rect x="480" y="40" width="150" height="64" rx="8" fill="var(--s3)" stroke="var(--ln2)" />
-        <text x="492" y="64" fill="var(--tx2)" fontSize="13">审核中</text>
-        <text x="492" y="92" fill="var(--tx)" fontSize="22" fontWeight="700">{f.review}</text>
-        <rect x="660" y="40" width="92" height="64" rx="8" fill="var(--ok-d)" stroke="var(--ok)" />
-        <text x="672" y="64" fill="var(--tx2)" fontSize="13">本周补齐</text>
-        <text x="672" y="92" fill="var(--ok)" fontSize="22" fontWeight="700">{f.done_week}</text>
+      <div className="sb wrap g8"><h3 className="h3">流向</h3><span className="sub">缺口从哪来 → 卡在哪</span></div>
+      <svg data-ch="flow" viewBox="0 0 560 220" role="img" className="ch-main"
+        aria-label={links.length ? links.map((x) => `${x.from} → ${(FLOW_WAITS.find(([k]) => k === x.to) || [])[1]} ${x.n}`).join("，") : "没有未补缺口"}>
+        {g.bands.map((b) => <path key={`${b.from}-${b.to}`} d={b.d} fill={b.color} fillOpacity=".35" />)}
+        {g.left.map((n) => (
+          <g key={n.name}>
+            <rect x={g.x0} y={n.y} width={g.nw} height={n.h} rx="2" fill="var(--tx2)" />
+            <text x={g.x0 - 6} y={n.y + n.h / 2 + 4} textAnchor="end" fill="var(--tx2)" fontSize="12">{n.name} {n.v}</text>
+          </g>
+        ))}
+        {g.right.map((n) => (
+          <g key={n.key}>
+            <rect x={g.x1} y={n.y} width={g.nw} height={n.h} rx="2" fill={n.color} />
+            <text x={g.x1 + g.nw + 6} y={n.y + n.h / 2 + 4} fill="var(--tx2)" fontSize="12">{n.name} {n.v}</text>
+          </g>
+        ))}
+        {!links.length && <text x="280" y="114" textAnchor="middle" fill="var(--tx3)" fontSize="13">没有未补缺口</text>}
       </svg>
       {note && <div className="chartnote"><b>结论：</b>{note}</div>}
     </section>
@@ -562,6 +575,14 @@ export default function KbGaps() {
     else next.set("wait", id);
     setParams(next, { replace: false });
   };
+  // issue 2617：筛选下拉删去；组合（地址里的或业务负责人定的默认组合）作芯片放进芯片那一排，“清除”= 明确选全部（地址写空值，#2224）
+  const combo = FILTERS.map(([k]) => (params.has(k) ? params.get(k) : d?.default?.[k] || "")).filter(Boolean).join(" × ");
+  const clearCombo = () => {
+    const next = new URLSearchParams(params);
+    for (const [k] of FILTERS) if (d?.default?.[k]) next.set(k, ""); else next.delete(k);
+    next.delete("p");
+    setParams(next, { replace: true });
+  };
   const base = pick[active] || human;
   const rows = focus ? [...human, ...agentRows].filter((r) => r.id === focus) : base;
   const title = (n) => focus ? `缺口 #${focus}` : cell ? `${cell.replace(":", " × ")} ${CHIP_LABEL[active]} ${n} 个`
@@ -569,31 +590,22 @@ export default function KbGaps() {
 
   return (
     <>
-      <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐">
+      {/* issue 2617（v10.2 页头）：知识中心 · 怎么补；右上“→ 健康总览”（RelLink 自带箭头） */}
+      <PageHeader cap="知识中心 · 怎么补" title="缺口与补齐">
         <RelLink to="/kb/health">健康总览</RelLink>
       </PageHeader>
+      {d && <div className="row g8 wrap sub mb8" aria-label="状态条"><TimePoint className="u-chip c" />
+        <span>未补 {d.kpis?.open ?? 0} · 卡在人身上 {d.kpis?.human ?? 0} · 待认可 {d.kpis?.pending ?? 0}（不阻塞）</span></div>}
       <KbPending page="gaps" />
       {!d ? <Loading error={error} /> : (
         <>
-          <ListBar page="kb-gaps" keys={GAP_VIEW_KEYS} />
-          <div className="row g10 wrap mb8" aria-label="筛选">
-            {FILTERS.map(([key, label]) => (
-              <label key={key} className="sub">{label}{" "}
-                <select className="sm" aria-label={label} value={d.default?.[key] && params.has(key) && !params.get(key) ? ALL : params.get(key) || ""}
-                  onChange={(e) => update(key, e.target.value)}>
-                  <option value="">{d.default?.[key] ? `默认 · ${d.default[key]}` : "全部"}</option>
-                  {d.default?.[key] && <option value={ALL}>全部</option>}
-                  {(d.options?.[`${key === "industry" ? "industries" : key + "s"}`] || []).map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
+          <div className="cap">进展汇总 · 只读</div>
           <Kpis k={d.kpis} />
           <div className="ch-pair c-3-2">
             <Flow f={d.flow} note={flowConclusion(d)} />
             <Trend trend={d.trend} />
           </div>
-          <GapIntro />
+          <div className="cap mt8">工作区</div>
           <section className="pnl pad" aria-label="缺口清单">
             <div className="sb wrap"><h3 className="h3">缺口</h3><span className="sub">按紧迫度排序（卡人 → 待认可 → 等投料 → Agent）· 每条写明怎么来的 · 筛选与页码写入地址</span></div>
             <div className="row g6 wrap" role="tablist" aria-label="类别">
@@ -607,6 +619,7 @@ export default function KbGaps() {
                 <button key={id} type="button" className={`u-btn sm${active === id && (id === "onto" || !kind) ? " on" : ""}`} aria-pressed={active === id && (id === "onto" || !kind)}
                   onClick={() => pickChip(id)}>{label} {n}</button>
               ))}
+              {combo && <><span className="u-chip o">组合 {combo}</span><button type="button" className="u-btn sm" onClick={clearCombo}>清除</button></>}
               {cell && <><span className="u-chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="u-btn sm" onClick={() => update("cell", "")}>清除</button></>}
               {focus > 0 && <><span className="u-chip c-a">只看缺口 #{focus}</span><button type="button" className="u-btn sm" onClick={() => update("gap", "")}>清除</button></>}
             </div>

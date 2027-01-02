@@ -50,7 +50,9 @@ test("下发包表按包号逐行，?pack= 直达该下发包那一行", async (
   const t = c.querySelector('[aria-label="下发包"]');
   const rows = [...t.querySelectorAll("tbody tr")];
   expect(rows.map((r) => r.cells[0].textContent)).toEqual(["PK-0003", "PK-0002", "PK-0001"]);
-  expect(rows[1].textContent).toContain("整包拒收 · 1 处问题");
+  expect([...t.querySelectorAll("thead th")].map((x) => x.textContent)).toEqual(["下发包", "日期", "网址", "状态", "说明"]);   // issue 2617 按演示
+  expect(rows[1].textContent).toContain("整包拒收");
+  expect(rows[1].textContent).toContain("1 处问题");
   expect(rows[1].textContent).toContain("ab12cd34");
   expect(rows[2].textContent).toContain("核对通过");
   const cur = t.querySelector('tr[aria-current="true"]');
@@ -60,6 +62,20 @@ test("下发包表按包号逐行，?pack= 直达该下发包那一行", async (
 test("还没有下发包时给空状态", async () => {
   Object.assign(stub, { kbSources: () => Promise.resolve([]), kbReturns: () => Promise.resolve([]),
     kbAlarms: () => Promise.resolve([]), kbPacks: () => Promise.resolve([]) });
-  const c = await render("/kb/sources");
+  const c = await render("/kb/sources#packs");
   expect(c.querySelector('[aria-label="下发包"]').textContent).toContain("还没有下发包");
+});
+
+test("issue 2617：下发包是单独页签——/kb/sources 不出下发包表，#packs 只出下发包表", async () => {
+  Object.assign(stub, { kbSources: () => Promise.resolve([]), kbReturns: () => Promise.resolve([]), kbAlarms: () => Promise.resolve([]),
+    kbPacks: () => Promise.resolve(PACKS), kbReturnsWeekly: () => Promise.resolve([]), kbSourceSummary: () => Promise.resolve([]),
+    kbBatchScreen: () => Promise.resolve({ items: [] }) });
+  let c = await render("/kb/sources");
+  expect(c.querySelector('[aria-label="下发包"]')).toBeNull();
+  expect(c.querySelector('[aria-label="初筛"]')).toBeTruthy();
+  act(() => root.unmount()); el.remove(); root = null;
+  c = await render("/kb/sources#packs");
+  expect(c.querySelector('[aria-label="下发包"]')).toBeTruthy();
+  expect(c.querySelector('[aria-label="初筛"]')).toBeNull();
+  expect(c.querySelector('[aria-label="采集量近 8 周"]')).toBeNull();
 });

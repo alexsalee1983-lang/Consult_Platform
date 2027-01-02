@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { Legend, StackBars } from "../components/charts.jsx";
-import { PageHeader, onEnter } from "../components/kit.jsx";
+import { onEnter } from "../components/kit.jsx";
 import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
 } from "../sourceRegistry.js";
@@ -234,14 +234,18 @@ function CollectActions({ onImported }) {
 
 // 六期 #1815（总成 6.5、F.10 AC-gap-03）：下发包表按包号逐行列出；?pack= 直达该下发包那一行（缺口与补齐“去补”带来）
 // #1977 五态（总成 6.5）：已下发 / 采集中 / 已回传 / 核对通过 / 整包拒收，由回传与核对自动推进，界面只读
+// issue 2617（v10.2 下发包表 下发包 / 日期 / 网址 / 状态 / 说明）：说明列并入原 批次、缺口、回传批次、核对问题数
+export const packNote = (r) => [r.batch && `批次 ${r.batch}`, `缺口 ${r.gaps ?? 0}`,
+  r.return_batch && `回传 ${r.return_batch}`, r.status === "rejected" && r.problems ? `${r.problems} 处问题，整包拒收已审计` : ""]
+  .filter(Boolean).join(" · ");
 const PACK_CHIP = { dispatched: "c-a", collecting: "c-c", returned: "c-n", passed: "c-g", rejected: "c-r" };
-function PacksPanel({ ver }) {
+function PacksPanel() {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
   const [params] = useSearchParams();
   const want = params.get("pack") || "";
   const [open, setOpen] = useState("");
-  useEffect(() => { api.kbPacks().then(setRows).catch(setErr); }, [ver]);
+  useEffect(() => { api.kbPacks().then(setRows).catch(setErr); }, []);
   return (
     <section className="pnl pad g8" aria-label="下发包">
       {open && <PackDetail code={open} onClose={() => setOpen("")} />}
@@ -249,17 +253,16 @@ function PacksPanel({ ver }) {
       {!rows ? <Loading error={err} /> : rows.length === 0 ? <EmptyState title="还没有下发包">导出下发包后按包号在这里逐行列出。</EmptyState> : (
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>包号</th><th>批次</th><th>缺口</th><th>网址</th><th>状态</th><th>回传批次</th></tr></thead>
+            <thead><tr><th>下发包</th><th>日期</th><th>网址</th><th>状态</th><th>说明</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.code} className="rowsel" aria-selected={r.code === want} aria-current={r.code === want ? "true" : undefined}
                   tabIndex={0} title="点开看下发包详情" onClick={() => setOpen(r.code)} onKeyDown={onEnter(() => setOpen(r.code))}>
-                  <td className="mono">{r.code}</td>
-                  <td className="mono sub">{r.batch} · {fmt(r.created_at)}</td>
-                  <td className="mono">{r.gaps}</td>
+                  <td className="k mono">{r.code}</td>
+                  <td className="mono">{r.created_at ? bjDay(r.created_at).slice(5) : "—"}</td>
                   <td className="mono">{r.urls}</td>
-                  <td><span className={`u-chip ${PACK_CHIP[r.status] || ""}`}>{r.status_label}{r.status === "rejected" && r.problems ? ` · ${r.problems} 处问题` : ""}</span></td>
-                  <td className="mono">{r.return_batch || "—"}</td>
+                  <td><span className={`u-chip ${PACK_CHIP[r.status] || ""}`}>{r.status_label}</span></td>
+                  <td className="sub">{packNote(r)}</td>
                 </tr>
               ))}
             </tbody>
@@ -365,11 +368,44 @@ export function SummaryPanel() {
   );
 }
 
+// issue 2617（负责人 01-02 五处冲突结论：初筛按来源列，位置按演示 v10.2 在来源与采集页签）：
+// 列 来源 / 新增 · 修订 / 初筛 / 结果；有待来源确认的行带“来源确认”（去来源确认卡）。
+// 后端字段约定（/api/kb/batches/screen 的 by_source 逐行，#2620 线1 出）：kind 来源类别、created 新增、revised 修订、
+// screen 初筛方式、result 结果、confirm 是否待来源确认；缺则显示“待后端补字段”。
+export function ScreenPanel() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { api.kbBatchScreen().then(setD).catch(setErr); }, []);
+  const rows = d?.by_source;
+  return (
+    <section className="pnl pad" aria-label="初筛">
+      <div className="sb"><h2 className="h2">初筛</h2><span className="sub">平台内经网关初筛；采集机不调用模型</span></div>
+      {!d ? <Loading error={err} /> : (
+        <div className="tbl-wrap">
+          <table className="u-tbl">
+            <thead><tr><th>来源</th><th>新增 / 修订</th><th>初筛</th><th>结果</th></tr></thead>
+            <tbody>
+              {!Array.isArray(rows) ? <tr><td colSpan={4} className="sub">待后端补字段</td></tr> : rows.map((r) => (
+                <tr key={r.kind}>
+                  <td className="k">{r.kind}</td>
+                  <td>{[`新增 ${r.created ?? 0}`, r.revised ? `修订 ${r.revised}` : ""].filter(Boolean).join(" · ")}</td>
+                  <td>{r.screen || "Agent 初筛（经网关）"}</td>
+                  <td>{r.result || "—"}{r.confirm && <> <Link className="u-btn sm" to="/kb/card/source">来源确认</Link></>}</td>
+                </tr>
+              ))}
+              {Array.isArray(rows) && rows.length === 0 && <tr><td colSpan={4} className="sub">近 30 天没有初筛</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ReturnsPanel({ admin }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
-  const [ver, setVer] = useState(0);
-  const load = useCallback(() => { api.kbReturns().then(setRows).catch(setErr); setVer((v) => v + 1); }, []);
+  const load = useCallback(() => { api.kbReturns().then(setRows).catch(setErr); }, []);
   useEffect(load, [load]);
   return (
     <>
@@ -396,13 +432,13 @@ function ReturnsPanel({ admin }) {
         </div>
       )}
     </section>
-    <PacksPanel ver={ver} />
     </>
   );
 }
 
 export default function KbSources() {
   const { user } = useAuth();
+  const { hash } = useLocation();
   const [status, setStatus] = useState("");
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
@@ -424,12 +460,18 @@ export default function KbSources() {
   }
 
   const current = (list || []).find((x) => x.code === sel);
+  // issue 2617（v10.2 kopsk）：下发包是单独页签（/kb/sources#packs）；来源与采集页签按演示 采集量 → 来源表 → 初筛。
+  // 入库报警（任务卡 ?alarm= 落点）有才出；回传批次、导入导出、来源明细与登记承载实际功能，按负责人 01-02 结论折叠保留。
+  // ?pack= 任务卡直达该包那一行；缺口“去补”同时带 ?src= 时留在来源页签（来源明细展开），下发包表跟在后面
+  if (hash === "#packs" || (params.get("pack") && !params.get("src"))) return <PacksPanel />;
   return (
     <>
-      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
       <AlarmPanel want={Number(params.get("alarm")) || 0} />
       <WeeklyPanel />
       <SummaryPanel />
+      <ScreenPanel />
+      <details className="pnl pad" open={!!params.get("src") || undefined} aria-label="来源明细与回传">
+        <summary className="sub">来源明细、回传批次与手动操作</summary>
       <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">
@@ -472,6 +514,8 @@ export default function KbSources() {
           </details>
         </div>
       </div>
+      </details>
+      {params.get("pack") && <PacksPanel />}
     </>
   );
 }

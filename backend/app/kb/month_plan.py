@@ -307,6 +307,13 @@ def _numbers(db: Session, plan: dict[str, Any], day: date) -> tuple[dict[str, An
             "weeks": _weeks(plan["items"], gaps, day, plan["month"])}, gaps
 
 
+def progress(db: Session, day: date | None = None) -> int | None:
+    """issue 2617：健康总览同心三环第三环“本月补齐进度”（%）；本月没有计划为 None。口径同 view()["progress"]。"""
+    day = day or today()
+    cur = current(db, day.strftime("%Y-%m"))
+    return None if cur is None else _numbers(db, cur[1], day)[0]["progress"]
+
+
 def _domain_names() -> dict[str, str]:
     """#2444：域键 → 本体里的域名称（月度计划按 域 · 层 汇总）；本体读不出时给空，页面退回原键。"""
     from . import ontology

@@ -11,6 +11,7 @@ import {
 } from "../components/kb.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import { CHART_H, Legend, Ring } from "../components/charts.jsx";
+import TimePoint from "../components/TimePoint.jsx";
 import KbPending from "../components/KbPending.jsx";
 import RelLink from "../components/RelLink.jsx";
 
@@ -396,14 +397,22 @@ export default function KbIntake() {
 
   return (
     <>
-      <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
+      {/* issue 2617（v10 投料箱 c-2-1）：页头 知识中心 · 我来补；左栏 拖放区 + 现在最缺，右栏 我投的（含例外处理） */}
+      <PageHeader cap="知识中心 · 我来补" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
+      <div className="row g8 wrap sub mb8" aria-label="状态条"><TimePoint className="u-chip c" />
+        <span>我投的 {mine.length} 份 · 现在最缺 {wanted.length} 条</span></div>
       <KbPending page="intake" />
       <IntakeSummary ups={mine} />
-      <div className="kbin">
+      <div className="cap">工作区</div>
+      <div className="kbin ch-pair c-2-1">
         <div className="col g14 mw0">
           <Uploader gap={gap} current={detail || mine[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); if (up.id) setSelected(up.id); }} />
+          {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
+          <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
+        </div>
+        <div className="col g14 mw0">
           <section className="pnl" aria-label="投料列表">
-            <h2 className="h2 pnl-h">我投的</h2>
+            <div className="sb pnl-h"><h2 className="h2">我投的</h2><span className="sub">投进去的去向</span></div>
             {error && <div className="err">{error}</div>}
             <div className="tbl-wrap">
             <table className="tbl">
@@ -425,15 +434,11 @@ export default function KbIntake() {
                     <td className="mono">—</td>
                   </tr>
                 ))}
-                {mine.length === 0 && routed.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进上方投料箱。</EmptyState></td></tr>}
+                {mine.length === 0 && routed.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进左边的拖放区。</EmptyState></td></tr>}
               </tbody>
             </table>
             </div>
           </section>
-        </div>
-        <div className="col g14 mw0">
-          {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
-          <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
           {ex && (
             <section className="pnl pad" aria-label="投料详情">
               <div className="sb"><h2 className="h2">{ex.filename}</h2><Chip map={UPLOAD_STATUS} value={ex.status} /></div>

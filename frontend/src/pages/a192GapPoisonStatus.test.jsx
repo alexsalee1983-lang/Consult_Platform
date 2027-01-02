@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { GAP_INTRO, GAP_ORIGINS, GAP_REASONS, POISON_STEPS } from "../kbGapCopy.js";
+import { POISON_STEPS } from "../kbGapCopy.js";
 
 const stub = {};
 let roles = ["knowledge_admin"];
@@ -36,21 +36,12 @@ const BOARD = {
   rows: [], options: {}, trend: { points: [] },
 };
 
-test("缺口与补齐：“缺口怎么来的”三句说明、来源与原因分类标签、当前类别说明", async () => {
+// issue 2617（v10.2 缺口与补齐无此块）：“缺口怎么来的”三句说明删去，每条缺口的“怎么来的”写在列表行里；当前类别说明保留
+test("缺口与补齐：不出“缺口怎么来的”三句说明块，四数在前、当前类别说明照旧", async () => {
   stub.kbGapBoard = vi.fn(async () => BOARD);
   const c = await render(<KbGaps />, "/kb/gaps");
-  const box = c.querySelector('[aria-label="缺口怎么来的"]');
-  expect(box).not.toBeNull();
-  for (const s of GAP_INTRO) expect(box.textContent).toContain(s.label);
-  const tags = [...box.querySelectorAll(".u-chip")];
-  for (const o of [...GAP_ORIGINS, ...GAP_REASONS]) {
-    const t = tags.find((x) => x.textContent === o.label);
-    expect(t, o.label).toBeTruthy();
-    expect(t.getAttribute("title")).toBe(o.text);
-  }
-  // 六期 A253（总成 2.5 首屏规则，演示 v10 取代 54-v4 顺序）：说明放到工作区，四数先进首屏
-  const kpis = c.querySelector('[aria-label="缺口四数"]');
-  expect(box.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(c.querySelector('[aria-label="缺口怎么来的"]')).toBeNull();
+  expect(c.querySelector('[aria-label="缺口四数"]')).not.toBeNull();
   expect(c.textContent).toContain("要人补的缺口，按紧迫度");
 });
 

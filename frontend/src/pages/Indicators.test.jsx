@@ -87,7 +87,7 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
   expect(stub.indicators).toHaveBeenLastCalledWith(90);
 });
 
-test("质量事件：分级计数带遏制倒计时、根因环形、八步进度条；投毒处置为页签", async () => {
+test("质量事件：分级计数带遏制倒计时（并进当前事件卡）、根因环形、八步进度条；角标在质量事件页签；投毒处置为页签", async () => {
   const closed = { ...LEAK, id: 21, no: "QE-1230-01", level: "P3", status: "closed", category: "fact_mismatch", root_cause: "knowledge" };
   stub.qualityIncidents = vi.fn(async () => ({ items: [LEAK, closed], summary: { open: 1, by_level: { P1: 1 }, overdue: 0 } }));
   stub.kbPoisonList = vi.fn(async () => [{ id: 7, status: "frozen", status_label: "待核实", trigger_label: "人工报告",
@@ -95,7 +95,10 @@ test("质量事件：分级计数带遏制倒计时、根因环形、八步进�
   const c = await render(<QualityIncidents />, "/quality-incidents");
   expect(stub.qualityIncidents).toHaveBeenCalledWith("", "");
   const p1 = c.querySelector('[data-level="P1"]');
-  expect(p1.textContent).toMatch(/1P1 未关闭遏制剩 1 小时 (19|20) 分/);
+  expect(p1.textContent).toMatch(/^P1 1 · 遏制剩 1 小时 (19|20) 分/);
+  expect(p1.closest('[aria-label="当前事件"]')).toBeTruthy();
+  expect(c.querySelector('select[aria-label="按分级过滤"]')).toBeNull();     // issue 2617：分级下拉、说明句删去
+  expect(c.textContent).not.toContain("按八步处置：");
   expect(c.textContent).toContain("根因近 90 天");
   expect(c.textContent).toContain("2 件");
   const row = [...c.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("QE-0108-01"));
@@ -104,7 +107,8 @@ test("质量事件：分级计数带遏制倒计时、根因环形、八步进�
     .toBe("d,d,c,todo,todo,todo,todo,todo");
   expect(c.textContent).not.toContain("QE-1230-01");                 // 默认只看未关闭
   const poison = [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent.startsWith("投毒处置"));
-  expect(poison.textContent).toBe("投毒处置1");
+  expect(poison.textContent).toBe("投毒处置");                       // v10.2：角标给质量事件页签
+  expect(c.querySelector('[role="tab"]').textContent).toBe("质量事件1");
   await act(async () => poison.click());
   expect(c.textContent).toContain("B-TEST-01");
   expect(c.textContent).not.toContain("知识 · 投毒防护");     // 嵌入时不重复页头

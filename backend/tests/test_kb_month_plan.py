@@ -290,3 +290,27 @@ def test_priority_staffs_with_same_products_as_build(monkeypatch):
         _close(db, gid, "dropped")
         db.execute(delete(KbGap).where(KbGap.gap_key.like(f"b50-{tag}-%")))
         db.commit()
+
+
+def test_progress_for_health_ring(monkeypatch):
+    """issue 2617（v10.2 健康总览同心三环的第三环“本月补齐进度”）：没有本月计划为 None；有计划 = 已补 ÷ 目标（不含不做），
+    健康总览接口带 month_progress。"""
+    tag = secrets.token_hex(3)
+    day = date(2031, 6, 1)
+    monkeypatch.setattr(mp, "today", lambda: day)
+    with SessionLocal() as db:
+        assert mp.progress(db) is None
+        g = _gaps(db, tag, [("a", 0, None), ("b", 0, None)])
+        plan = mp.build(db, day, reason="monthly", rec=_rec(tag, [("a", True, 5.0, "方法"), ("b", True, 1.0, "方法")]),
+                        v33=_v33(), experts=1, week_minutes=100000)
+        _close(db, g["a"].id, on=date(2031, 6, 2))
+        want = mp.view(db, can_adjust=False, day=day)["progress"]
+        assert mp.progress(db) == want and want == round(100 / len(plan["items"]))
+    lead = logged_in_client(app, create_user(("project_lead",)))
+    r = lead.get("/api/kb/health/overview")
+    assert r.status_code == 200 and r.json()["month_progress"] == want
+    with SessionLocal() as db:
+        for gid in (g["a"].id, g["b"].id):
+            _close(db, gid, "dropped")
+        db.execute(delete(KbGap).where(KbGap.gap_key.like(f"b50-{tag}-%")))
+        db.commit()
