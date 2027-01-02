@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from sqlalchemy import Engine, text
 
 from ..core.config import get_settings
-from ..core.db import KB_SPLIT, engine, kb_engine
+from ..core.db import KB_SPLIT, engine, kb_engine, utcnow
 from ..services import model_catalog, storage
 from ..services.gateway import availability, embed_availability, rerank_availability, uses_external_model
 
@@ -48,6 +48,8 @@ def _worker() -> str:
 HEALTH_TTL = 10.0   # 秒；探测结果进程内缓存（#1422 走查 R8），各探测并行
 _lock = threading.Lock()
 _memo: tuple[float, dict[str, str]] | None = None
+# #2620（总成 2.13 第 3 条悬停“各组件最近失败时间”）：组件 → 最近一次探测为 down 的时间（UTC ISO，本进程内记，重启清空）
+_last_failed: dict[str, str] = {}
 
 
 def _probes() -> dict[str, Callable[[], str]]:
@@ -76,8 +78,10 @@ def _checks() -> dict[str, str]:
     with ThreadPoolExecutor(max_workers=len(probes)) as pool:
         futures = {k: pool.submit(f) for k, f in probes.items()}
         checks = {k: fut.result() for k, fut in futures.items()}
+    stamp = utcnow().isoformat(timespec="seconds")
     with _lock:
         _memo = (now, checks)
+        _last_failed.update({k: stamp for k, v in checks.items() if v.startswith("down")})
     return dict(checks)
 
 
@@ -111,6 +115,7 @@ def health() -> dict:
     db_ok = checks["database"] == "ok" and checks.get("kb_database", "ok") == "ok"
     # llm_external：界面据此提示“当前为外部测试模型，勿输入真实客户信息”
     return {"status": "ok" if db_ok else "degraded", "checks": checks, "reasons": reasons, "reason_labels": REASON_LABELS,
+            "last_failed": {k: t for k, t in dict(_last_failed).items() if k in checks},
             "llm_external": uses_external_model(),
             # 试用机免动态码（决策记录 2026-12-03）：登录页据此隐藏动态码输入框
             "login_totp_disabled": get_settings().login_totp_disabled and not get_settings().is_prod}

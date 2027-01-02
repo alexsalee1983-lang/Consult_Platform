@@ -274,14 +274,27 @@ def all_views(db: Session) -> list[View]:
     return [View(i, evs.get(i.id, []), nos[i.id]) for i in incs]
 
 
-def summary(db: Session, now: datetime | None = None) -> dict:
-    """运营看板（F2）用：只有计数。"""
+def summary(db: Session, now: datetime | None = None, *, detail: bool = True) -> dict:
+    """只有计数。detail=False 给运营看板（F2）：不带全部分级与根因分布（#2290 体积预算）。"""
     now = now or datetime.now(timezone.utc)
-    open_ = [v for v in all_views(db) if v.status != "closed"]
+    views = all_views(db)
+    open_ = [v for v in views if v.status != "closed"]
     by_level = {lv: 0 for lv in (*LEVELS, "ungraded")}
     for v in open_:
         by_level[v.level or "ungraded"] += 1
-    return {"open": len(open_), "by_level": by_level, "overdue": sum(v.overdue(now) for v in open_)}
+    overdue = sum(v.overdue(now) for v in open_)
+    if not detail:
+        return {"open": len(open_), "by_level": by_level, "overdue": overdue}
+    # #2620：页面 P1/P2/P3 计数与根因分布由后端聚合（全部事件，含已关闭；根因取最近一次定因，未定因计 pending）
+    by_level_all = {lv: 0 for lv in (*LEVELS, "ungraded")}
+    by_root_cause = {rc: 0 for rc in (*ROOT_CAUSES, "pending")}
+    for v in views:
+        by_level_all[v.level or "ungraded"] += 1
+        rc = next((e.root_cause for e in reversed(v.events) if e.step == "root_cause"), None)
+        by_root_cause[rc if rc in ROOT_CAUSES else "pending"] += 1
+    return {"open": len(open_), "total": len(views), "by_level": by_level, "by_level_all": by_level_all,
+            "by_root_cause": by_root_cause, "root_cause_labels": {**ROOT_CAUSES, "pending": "未定因"},
+            "overdue": overdue}
 
 
 def contain_overdue(db: Session, now: datetime | None = None) -> list[View]:

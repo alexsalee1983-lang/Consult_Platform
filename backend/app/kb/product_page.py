@@ -61,7 +61,8 @@ def _question_checkpoints(db: Session, code: str) -> tuple[dict[str, int], dict[
 
 
 def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict[str, int],
-           options: Mapping[str, list[str]] | None = None, cand: dict[str, int] | None = None) -> list[dict[str, Any]]:
+           options: Mapping[str, list[str]] | None = None,
+           cand: dict[str, list[dict[str, Any]]] | None = None) -> list[dict[str, Any]]:
     out = []
     for sel in view.controls:
         objectives = {str(c.get("id")): str(c.get("objective", "")) for c in (raw.get(sel.id) or {}).get("checkpoints") or []}
@@ -71,8 +72,10 @@ def _slots(view: ontology.View, raw: Mapping[str, Mapping[str, Any]], have: dict
                         "questions": have.get(full, 0), "status": "题库" if have.get(full) else "空槽",
                         "options": list((options or {}).get(full, []))})
             if cand is not None:
-                n = cand.get(full, 0) + cand.get(sel.id, 0)
+                mine = cand.get(full, []) + cand.get(sel.id, [])
+                n = len(mine)
                 out[-1]["candidates"] = n
+                out[-1]["candidate_list"] = mine[:5]
                 if n:
                     out[-1]["status"] = "待审候选"
     return out
@@ -136,20 +139,24 @@ def _pending_cards(db: Session, code: str) -> list[dict[str, Any]]:
     from ..services import owner_gate
 
     pat = re.compile(rf"{re.escape(code)}(?![A-Za-z0-9])")
-    rows = db.execute(select(RuntimeConfigItem.value).join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
-                      .where(RuntimeConfigVersion.status == owner_gate.PENDING, RuntimeConfigItem.key.like(owner_gate.TPL + "%")))
-    return [v or {} for (v,) in rows if pat.match(str((v or {}).get("target") or ""))]
+    rows = db.execute(select(RuntimeConfigVersion.id, RuntimeConfigItem.value)
+                      .join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
+                      .where(RuntimeConfigVersion.status == owner_gate.PENDING, RuntimeConfigItem.key.like(owner_gate.TPL + "%"))
+                      .order_by(RuntimeConfigVersion.id))
+    return [{**(v or {}), "_approval": vid} for vid, v in rows if pat.match(str((v or {}).get("target") or ""))]
 
 
 def pending_candidates(db: Session, code: str) -> int:
     return len(_pending_cards(db, code))
 
 
-def _basis_counts(cards: list[dict[str, Any]]) -> dict[str, int]:
-    out: dict[str, int] = {}
+def _basis_cards(cards: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """basis 键（检查点全码或控制项）→ 指向它的待审卡明细（#2620：问卷“候选：触发 · 类别”，不带草稿正文与来源项目代号）。"""
+    out: dict[str, list[dict[str, Any]]] = {}
     for c in cards:
         for b in {str(x) for x in c.get("basis") or []}:
-            out[b] = out.get(b, 0) + 1
+            out.setdefault(b, []).append({"approval": c.get("_approval"), "trigger": str(c.get("trigger") or ""),
+                                          "kind": str(c.get("kind") or "")})
     return out
 
 
@@ -175,7 +182,7 @@ def build(db: Session, code: str, *, admin: bool, user_id: int | None = None) ->
         view = ontology.View(product=code, controls=())
     raw = pn.catalog()
     cards = _pending_cards(db, code) if admin else None
-    slots = _slots(view, raw, *_question_checkpoints(db, code), _basis_counts(cards) if cards is not None else None)
+    slots = _slots(view, raw, *_question_checkpoints(db, code), _basis_cards(cards) if cards is not None else None)
     covered = sum(1 for s in slots if s["questions"])
     try:
         pack: dict[str, Any] | None = packs.get(code)

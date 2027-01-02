@@ -25,6 +25,7 @@ GET  /api/kb/basis?q=                    依据查询（只查 L4 依据库）�
 普通顾问只能看到已发布、未下线的现行版本；看不到的条目和版本一律 404。
 """
 from datetime import date, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -310,11 +311,13 @@ class ItemPage(BaseModel):
 @router.get("/items", response_model=ItemPage)
 def list_items(response: Response, layer: str = "", product: str = "", stage: str = "", doc_type: str = "",
                status: str = Query("", pattern=ITEM_STATUS),
+               control: str = Query("", max_length=32), domain: str = Query("", max_length=16),
                q: str = Query("", max_length=100), limit: int = Query(ITEM_PAGE_MAX, ge=1, le=ITEM_PAGE_MAX),
                offset: int = Query(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
     """#2040：分页（limit ≤ 500、offset），每条带来源、被引用次数（与知识全景同口径，cite_archive 累计）、归档候选、状态与已换版。
     #2565：响应体 {items, offset, limit, total}（X-Total-Count 保留兼容）；status 另收 pending_approval（待认可）、
-    archive_candidate（归档候选）、superseded（已换版）、industry（行业参考）。"""
+    archive_candidate（归档候选）、superseded（已换版）、industry（行业参考）。
+    #2620：control / domain 按挂载的控制项、控制域筛（与知识全景域下钻同一挂载口径），total 按筛选后算。"""
     stmt = select(KbItem).order_by(KbItem.doc_id)
     for col, val in ((KbItem.layer, layer), (KbItem.stage, stage), (KbItem.doc_type, doc_type)):
         if val:
@@ -338,6 +341,11 @@ def list_items(response: Response, layer: str = "", product: str = "", stage: st
                               KbItem.id.in_(select(KbVersion.item_id).where(KbVersion.title.contains(q))),
                               KbItem.id.in_(select(KbItemAlias.item_id).where(KbItemAlias.alias.contains(q)))))
     seen = [i for i in db.scalars(stmt) if rv.can_view(db, user, i)]
+    if control or domain:
+        from ..kb import ontology
+
+        onto = ontology.load()
+        seen = [i for i in seen if _mounted_to(i, onto, control.upper(), domain.upper())]
     from ..kb import grade as kb_grade
     from ..kb import reconcile
 
@@ -399,6 +407,24 @@ def _detail_marks(db: Session, item: KbItem) -> tuple[int, str, bool]:
     cites = feedback.item_citations(db, item.doc_id, pn.CITE_DAYS)
     state, reference = _state(db, item, reconcile.load_rules(), utcnow().date())
     return cites, state, reference
+
+
+def _mounted_to(item: KbItem, onto: Any, control: str, domain: str) -> bool:
+    """条目是否挂到指定控制项 / 控制域（知识全景 mounted 口径：别名归一、本体里没有的控制项不算）。"""
+    from ..kb import panorama as pn
+
+    mine = [c for c in map(pn._cid, map(str, item.control_ids or ())) if c in onto.controls]
+    return any((not control or c == control) and (not domain or onto.controls[c].domain_key == domain) for c in mine)
+
+
+def pending_ids(db: Session) -> set[str]:
+    """待认可条目编号（#2620：知识全景状态行“待认可 N”与条目表“待认可”筛选同一口径 _state）。"""
+    from ..kb import reconcile
+
+    rules, today = reconcile.load_rules(), utcnow().date()
+    q = select(KbItem).where(KbItem.current_version_id.is_not(None), KbItem.retired.is_(False))
+    return {i.doc_id for i in db.scalars(q)
+            if kb_meta.layer_of(i.doc_type, i.knowledge_kind or "") == "实践" and _state(db, i, rules, today)[0] == "待认可"}
 
 
 def _state(db: Session, item: KbItem, rules: object, today: date) -> tuple[str, bool]:

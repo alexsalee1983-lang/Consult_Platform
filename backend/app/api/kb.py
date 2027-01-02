@@ -111,6 +111,9 @@ class WantedOut(BaseModel):
     key: str = ""           # 内部键 产品.槽位编号，只放悬停提示
     need: str               # 方法 / 实践 / 样例
     demand: int             # 需要它的在做 / 即将开工项目数
+    domain: str = ""        # #2620：控制域名（槽位检查点所属域；旧格式槽位为空）
+    layer: str = ""         # #2620：知识层（槽位新格式 layer，旧格式取 need）
+    impact: str = ""        # #2620：影响（第 N 章 · M 个项目；不出项目编号）
 
 
 @router.get("/intake/wanted", response_model=list[WantedOut])

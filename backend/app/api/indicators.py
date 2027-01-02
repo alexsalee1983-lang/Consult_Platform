@@ -42,7 +42,7 @@ def _board(db: Session, days: int) -> dict:
     base = indicators.compute(db, start, end)
     base["metrics"] = [_slim_metric(m) for m in base["metrics"]]
     return {"days": days, **base, "v4": _slim_v4(indicators_v4.summary(db, start, end)),  # 四期 F2③
-            "quality_incidents": quality_incidents.summary(db, end),   # 四期 F3：质量事件只出计数
+            "quality_incidents": quality_incidents.summary(db, end, detail=False),   # 四期 F3：质量事件只出计数
             "automation": {**automation_ledger.acceptance(db, start, end),     # 四期 F5：三条验收与自适应抽检
                            "spot": automation_ledger.adaptive_spot_rate(db, _base_rate())},
             "cards": card_model.stats(db, practice.real_ids(db)),   # #1251 练习项目不计入   # 五期 A65：与全景同一口径

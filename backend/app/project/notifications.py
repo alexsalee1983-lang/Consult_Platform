@@ -128,6 +128,22 @@ def state(db: Session, user: User) -> tuple[list[mt.Task], set[str], int]:
     return tasks, read, sum(key(t) not in read for t in tasks)
 
 
+def week7(tasks: list[mt.Task], today: date | None = None) -> dict[str, list]:
+    """#2620（me“近 7 天通知”）：推送卡按产生日（北京时间）分日计数，要你动手 = today 层，其余为推进；
+    数全部推送卡（不受列表 LIST_LIMIT 截断），没有产生时间的卡不计。"""
+    end = today or clock.today()
+    days = [end - timedelta(days=6 - i) for i in range(7)]
+    idx = {d: i for i, d in enumerate(days)}
+    act, go = [0] * 7, [0] * 7
+    for t in tasks:
+        if not t.created_ts:
+            continue
+        i = idx.get(clock.today(datetime.fromtimestamp(t.created_ts, UTC)))
+        if i is not None:
+            (act if t.layer == "today" else go)[i] += 1
+    return {"days": [f"{d:%m-%d}" for d in days], "action": act, "progress": go}
+
+
 def unread(db: Session, user: User) -> int:
     return state(db, user)[2]
 

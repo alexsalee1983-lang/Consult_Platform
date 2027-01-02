@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit, audit_names
@@ -181,6 +181,9 @@ class VerifyBrief(BaseModel):
 class StatusOut(BaseModel):
     auto: VerifyBrief | None          # 最近一次自动校验（worker）
     alert: VerifyBrief | None         # 最近一次校验（自动或人工）失败且之后没有通过的校验：页面红条
+    # #2620（状态行“最近校验…共 N 条”）：审计日志总条数、最近一次校验（自动或人工，不限天数）
+    total: int = 0
+    last: VerifyBrief | None = None
 
 
 def _brief(row: AuditLog | None) -> VerifyBrief | None:
@@ -196,7 +199,9 @@ def status(db: Session = Depends(get_db)) -> StatusOut:
     auto = db.scalar(select(AuditLog).where(AuditLog.action == audit.VERIFY_ACTION, AuditLog.actor == audit.AUTO_ACTOR,
                                             AuditLog.at >= utcnow() - timedelta(days=audit.ALERT_DAYS))
                      .order_by(AuditLog.id.desc()).limit(1))
-    return StatusOut(auto=_brief(auto), alert=_brief(audit.chain_alert(db)))
+    last = db.scalar(select(AuditLog).where(AuditLog.action == audit.VERIFY_ACTION).order_by(AuditLog.id.desc()).limit(1))
+    return StatusOut(auto=_brief(auto), alert=_brief(audit.chain_alert(db)),
+                     total=db.scalar(select(func.count()).select_from(AuditLog)) or 0, last=_brief(last))
 
 
 @chain_router.get("/audit/chain-status", response_model=StatusOut)

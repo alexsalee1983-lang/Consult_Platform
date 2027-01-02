@@ -55,7 +55,7 @@ def test_aggregate_domains_layers_unmounted_new_and_as_of():
     assert t["items"] == 7 and t["unmounted"] == 2 and t["mounted_rate"] == round(5 * 100 / 7)
     assert t["new_30d"] == 2 and t["controls"] == len(onto.controls)
     assert sum(t["levels"].values()) == 100
-    assert {c["key"] for c in out["coverage"]} == {"MLPS", "REG", "ISO", "CSF"}
+    assert {c["key"] for c in out["coverage"]} == {"MLPS", "REG", "ISO", "CSF", "UNMAPPED"}   # #2620 加“未映射”
     assert all(0 <= c["rate"] <= 100 for c in out["coverage"])
     assert out["growth"][-1] == {"date": TODAY.isoformat(), "n": 7} and len(out["growth"]) >= 13
     assert out["growth"][0]["n"] == 5                               # 90 天前已有 5 条

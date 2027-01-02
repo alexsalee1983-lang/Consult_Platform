@@ -318,14 +318,26 @@ def states_by_control(slots: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     return {cid: LABEL[chapter_status(rs)] for cid, rs in by.items() if rs}
 
 
-def control_states(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
-                   region: str | None = None, base: Path | None = None) -> dict[str, str]:
-    """控制项 → 可写 / 勉强 / 不能写：所选产品（没选取全部 ready 产品）在所选 行业 × 地域（没选取默认组合）下的对账槽位，
-    与健康总览同一份 Engine 结果；没有新格式槽位落到的控制项不返回（页面显示“—”）。"""
+def layer_states(slots: Iterable[Mapping[str, Any]], controls: Iterable[str]) -> dict[str, str]:
+    """#2620（kdom“4 层覆盖”颜色）：落在这些控制项上的槽位按知识层分开，每层用同一章节规则判，返回页面词；没有该层槽位不列。"""
+    keep = set(controls)
+    rows = [s for s in slots if ".".join(str(s["checkpoint"]).split(".")[:3]) in keep]
+    return {lay: LABEL[chapter_status([r for r in rows if r["layer"] == lay])] for lay in dict.fromkeys(r["layer"] for r in rows)}
+
+
+def control_slots(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
+                  region: str | None = None, base: Path | None = None) -> list[dict[str, Any]]:
+    """所选产品（没选取全部 ready 产品）在所选 行业 × 地域（没选取默认组合）下的对账槽位，与健康总览同一份 Engine 结果。"""
     eng = Engine(db, base)
     ind, jur = eng.combo(industry, region)
     prods = [p for p in (products if products is not None else sorted(eng.demands)) if p in eng.demands]
-    return states_by_control(s for p in prods for ch in eng.run(p, ind, jur)["chapter_list"] for s in ch["slots"])
+    return [s for p in prods for ch in eng.run(p, ind, jur)["chapter_list"] for s in ch["slots"]]
+
+
+def control_states(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
+                   region: str | None = None, base: Path | None = None) -> dict[str, str]:
+    """控制项 → 可写 / 勉强 / 不能写（槽位见 control_slots）；没有新格式槽位落到的控制项不返回（页面显示“—”）。"""
+    return states_by_control(control_slots(db, products, industry, region, base))
 
 
 @dataclass
@@ -602,8 +614,15 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     from . import gap_board
 
     head_cells = runs[head]["cells"] if head in runs else {}
+    grid = [{"domain": d.key, "layers": {lay: _grid_cell(head_cells.get(d.key), lay) for lay in GRID_LAYERS}}
+            for d in eng.onto.domains]
     base_heat = _base_heat(db)
     return {"rules_version": eng.rules.version,
+            # #2620（总成 6.2 ①状态行、页脚“快照时间”）：本次对账算出的时间（UTC ISO）
+            "updated_at": utcnow().isoformat(timespec="seconds"),
+            # #2620（6.2 ③雷达注脚原因四类计数）：主热图各格原因条数按类合计，前端不再累加
+            "reason_counts": {k: sum(int((c.get("reasons") or {}).get(k, 0)) for r in grid for c in r["layers"].values())
+                              for k in REASONS},
             "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
             "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
             "products": rows, "heat": heat, "basis_rate": basis_rate, "fabricated": fab, "banners": banners,
@@ -621,8 +640,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             # #2565（总成 6.2 ③主热图）：所选组合（产品 × 行业 × 地域）下 12 域 × 4 层四态（writable / weak / blocked /
             # grey=未定义）与原因四类计数；“先补这几格”与缺口列表同一数据源、同一排序（gap_board.priority）
             "grid_layers": list(GRID_LAYERS),
-            "grid": [{"domain": d.key, "layers": {lay: _grid_cell(head_cells.get(d.key), lay) for lay in GRID_LAYERS}}
-                     for d in eng.onto.domains],
+            "grid": grid,
             "focus": gap_board.focus(db, gap_board._recon(db, eng), product=head, industry=ind, region=jur),
             "applied": {"industry": ind, "region": region_name(jur),
                         "product": product.upper() if product else "全部"},
@@ -640,8 +658,6 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
 
 
 GRID_LAYERS = ("依据", "方法", "实践", "样例")
-
-
 def _grid_cell(c: Mapping[str, Any] | None, layer: str) -> dict[str, Any]:
     st = ((c or {}).get("layers") or {}).get(layer)
     if st is None:
@@ -714,7 +730,23 @@ def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:
                         "ontology_version": p.get("ontology_version", ""), "note": note})
     ol = health_snapshot.outlook([{"date": p["date"], "products": {"ALL": {"rate": p["rate"]}}} for p in pts]).get("ALL", {})
     return {"points": pts, "eta": ol.get("eta"), "target": health_snapshot.TARGET_RATE,
-            "slowing": ol.get("trend") == "放缓"}
+            "slowing": ol.get("trend") == "放缓", "forecast": _forecast(pts)}
+
+
+FORECAST_N = 2   # #2620 预计线：在最后一点之后再画几个点
+
+
+def _forecast(pts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """#2620（演示缺口页“预计”虚线）：取最近 7 点的日均变化线性外推 FORECAST_N 点，间隔同最后两点，封顶 100、不低于 0。
+    前端只渲染，不自己算。点不足 2 个返回空表。"""
+    tail = pts[-7:]
+    if len(tail) < 2:
+        return []
+    d0, d1 = date.fromisoformat(tail[0]["date"]), date.fromisoformat(tail[-1]["date"])
+    step = max((d1 - date.fromisoformat(tail[-2]["date"])).days, 1)
+    slope = (tail[-1]["rate"] - tail[0]["rate"]) / max((d1 - d0).days, 1)
+    return [{"date": (d1 + timedelta(days=step * i)).isoformat(),
+             "rate": max(0, min(100, round(tail[-1]["rate"] + slope * step * i)))} for i in range(1, FORECAST_N + 1)]
 
 
 def _month_fill(db: Session, trend: dict[str, Any]) -> dict[str, Any]:

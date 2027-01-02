@@ -123,7 +123,25 @@ def wanted(db: Session) -> list[dict]:
     rows = db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.need.in_(WANTED_NEEDS))
                       .order_by(KbGap.score.desc(), KbGap.demand.desc(), KbGap.id).limit(WANTED_MAX))
     return [{"id": g.id, "label": gap_label(g.gap_key), "key": gap_internal(g.gap_key), "need": g.need,
-             "demand": g.demand} for g in rows]
+             "demand": g.demand, **gap_place(g.gap_key, g.need, g.demand)} for g in rows]
+
+
+def gap_place(key: str, need: str, demand: int) -> dict[str, str]:
+    """#2620（演示“现在最缺”第二行 域 · 层 · 影响）：槽位的控制域名、知识层、影响（第 N 章 · M 个项目）。
+    影响只给章号与项目数，不出项目编号（投料箱对全体业务用户可见，红线 6）。"""
+    from ..products import config
+    from . import ontology
+
+    parts = key.split(":", 2)
+    slot: dict = {}
+    if key.startswith("slot:") and len(parts) == 3 and (prod := config.catalog().products.get(parts[1])):
+        slot = next((dict(x) for st in prod.chain for x in st.slots if str(x.get("id", "")) == parts[2]), {})
+    onto = ontology.load()
+    c = onto.controls.get(".".join(str(slot.get("checkpoint", "")).upper().split(".")[:3]))
+    dom = next((d.name for d in onto.domains if c is not None and d.key == c.domain_key), "")
+    ch = re.search(r"\.ch(\d+)$", str(slot.get("chapter", "")))
+    impact = " · ".join(x for x in ((f"第 {ch.group(1)} 章" if ch else ""), (f"{demand} 个项目" if demand else "")) if x)
+    return {"domain": dom, "layer": str(slot.get("layer") or need), "impact": impact}
 
 
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
