@@ -66,7 +66,7 @@ def model(monkeypatch):
 
 
 def _new_project(tier: str = "standard") -> str:
-    code = f"RUN-{secrets.token_hex(3).upper()}"
+    code = f"RUN-{secrets.token_hex(6).upper()}"
     with SessionLocal() as db:
         p = Project(code=code, service="SOC 运营体系设计", industry="银行", tier=tier)
         p.deliverables = [Deliverable(code=f"D{i + 1}", title=t) for i, t in enumerate(DELIVERABLES)]
