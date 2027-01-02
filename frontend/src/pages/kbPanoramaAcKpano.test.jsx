@@ -72,7 +72,7 @@ test("AC-kpano-03：重试仍失败时照旧写“这部分没取到 · 重试�
   expect(c.querySelector("section[aria-label='待你处理']")).not.toBeNull();
 });
 
-test("AC-kpano-04：下钻处空态——域无控制项或本域无条目都写“本域控制项下还没有条目”", async () => {
+test("AC-kpano-04：下钻处空态——域无控制项写“本域控制项下还没有条目”，所选控制项无条目写“所选控制项下还没有条目”", async () => {
   base({ kbPanoramaDomain: () => Promise.resolve(DOM([])) });
   let c = await render("/kb/panorama?domain=MON");
   expect(c.textContent).toContain("本域控制项下还没有条目");
@@ -80,8 +80,7 @@ test("AC-kpano-04：下钻处空态——域无控制项或本域无条目都写
   act(() => root.unmount()); el.remove();
   base({ kbPanoramaDomain: () => Promise.resolve(DOM([CTRL])) });
   c = await render("/kb/panorama?domain=MON");
-  expect(c.textContent).toContain("本域控制项下还没有条目");
-  expect(c.textContent).toContain("本域还没有定义章节需求");
+  expect(c.textContent).toContain("所选控制项下还没有条目");   // #2617 条目表只列所选控制项
   expect(c.textContent).not.toMatch(NO_BAD);
 });
 
@@ -158,7 +157,7 @@ test("AC-kpano-11：退回理由只填空格不能提交；顾问在控制项页
   expect(calls).toEqual([]);
 });
 
-test("AC-kpano-12：多产品时领域页状态环 = 健康总览本域各产品可写 / 勉强 / 不能写合计（取同一对账）", async () => {
+test("AC-kpano-12：#2617 领域页状态环按本域控制项计数，不再取健康总览对账（负责人 01-02 按演示 v10.2）", async () => {
   const ov = { cells: [
     { product: "SOC", domains: { MON: { writable: 3, weak: 1, blocked: 2 }, GOV: { writable: 9 } } },
     { product: "IRE", domains: { MON: { writable: 2, weak: 0, blocked: 1 } } },
@@ -166,11 +165,9 @@ test("AC-kpano-12：多产品时领域页状态环 = 健康总览本域各产品
   const hq = [];
   base({ kbPanoramaDomain: () => Promise.resolve(DOM([CTRL])), kbHealthOverview: (q) => { hq.push(q); return Promise.resolve(ov); } });
   const c = await render("/kb/panorama?domain=MON");
-  expect(hq.length).toBe(1);   // 只取一次对账
+  expect(hq.length).toBe(0);
   expect(domainChapters(ov, "MON")).toEqual({ writable: 5, weak: 1, blocked: 3 });
-  const ring = c.querySelector("[aria-label='本域章节状态']");
-  expect(ring.querySelector("svg text").textContent).toBe("5/9");
-  expect(ring.textContent).toContain("可写 5");
-  expect(ring.textContent).toContain("勉强 1");
-  expect(ring.textContent).toContain("不能写 3");
+  const ring = c.querySelector("[aria-label='本域控制项状态']");
+  expect(ring.querySelector("svg text").textContent).toBe("0/1");
+  expect(ring.textContent).toContain("不能写 1");
 });

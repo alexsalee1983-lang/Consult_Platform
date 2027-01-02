@@ -9,7 +9,7 @@ import RelLink from "../components/RelLink.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
 import KbTable, { BatchForm, useKbList } from "../components/KbTable.jsx";
 import { askAdvisor } from "../cockpitDrawer.js";
-import { domainChapters, domainGaps, domainLayers, gapsLink, healthLink, NO_BASIS, panoConclusion, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import { domainGaps, domainLayers, gapsLink, healthLink, NO_BASIS, panoConclusion, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 import KbPending from "../components/KbPending.jsx";
 import KbProduct from "./KbProduct.jsx";
 import { CHART_H, Legend, Ring as Donut } from "../components/charts.jsx";
@@ -277,40 +277,22 @@ function Matrix({ data, qs, base }) {
   );
 }
 
-// issue 1586（v10 域详情）：控制项状态环 + 各层条数，全部取真数。环取健康总览本域各产品章节合计（同一筛选），
-// 取不到只写一行，不挡控制项表（F.2）；条数取本域控制项各层合计（不分好坏，单色）
-function DomainCharts({ d, dkey, layers, hq }) {
-  const [ov, setOv] = useState(undefined);
-  const hqs = JSON.stringify(hq);
-  useEffect(() => {
-    let live = true;
-    setOv(undefined);
-    Promise.resolve().then(() => api.kbHealthOverview(JSON.parse(hqs))).then((x) => live && setOv(x)).catch(() => live && setOv(null));
-    return () => { live = false; };
-  }, [hqs]);
-  const ch = domainChapters(ov, dkey);
-  const parts = ch && [{ label: "可写", value: ch.writable, color: "var(--ok)" },
-    { label: "勉强", value: ch.weak, color: "var(--amber)" }, { label: "不能写", value: ch.blocked, color: "var(--crim)" }];
+// issue 1586（v10 域详情）：控制项状态环 + 各层条数，全部取真数。
+// #2617（负责人 01-02 五处冲突结论，按演示 v10.2）：环按本域控制项计数（可写 / 勉强 / 不能写），不再取健康总览章节合计；
+// 版面同演示 c-3-2：左“4 层覆盖”、右“控制项状态”
+function DomainCharts({ d, layers }) {
+  const cnt = (st) => d.controls.filter((c) => c.state === st).length;
+  const parts = [{ label: "可写", value: cnt("可写"), color: "var(--ok)" },
+    { label: "勉强", value: cnt("勉强"), color: "var(--amber)" }, { label: "不能写", value: cnt("不能写"), color: "var(--crim)" }];
   const rows = domainLayers(d.controls, layers);
   const max = Math.max(1, ...rows.map((r) => r.n));
   const four = rows.filter((r) => r.layer !== REF);
   const by = [...four].sort((a, b) => b.n - a.n);
   const layerNote = by.length > 1 && by[0].n ? `${by[0].layer}层最厚（${by[0].n} 条），${by.at(-1).layer}层最薄（${by.at(-1).n} 条）；能不能写看控制项状态。` : "";
   return (
-    <div className="row g12 wrap">
-      <section className="pnl pad row g14" aria-label="本域章节状态">
-        <h3 className="cap">控制项状态</h3>
-        {ov === undefined && <span className="sub">章节状态 …</span>}
-        {ov === null && <span className="sub">章节状态暂时取不到，看健康总览</span>}
-        {ov && !ch && <span className="sub">本域还没有定义章节需求</span>}
-        {ch && <>
-          <Donut parts={parts} size={CHART_H.card} center={`${ch.writable}/${ch.writable + ch.weak + ch.blocked}`} label="本域章节可写" />
-          <div><div className="sub">章节可写</div><Legend parts={parts} /></div>
-        </>}
-      </section>
-      <section className="pnl pad f1" aria-label="本域各层条数">
-        <h3 className="cap">4 层覆盖</h3>
-        <div className="sub">条数</div>
+    <div className="ch-pair c-3-2">
+      <section className="pnl pad" aria-label="本域各层条数">
+        <div className="sb wrap"><h3 className="cap">4 层覆盖</h3><span className="sub">条数</span></div>
         {rows.map((r) => (
           <div key={r.layer} className="mt8">
             <div className="sb"><span>{r.layer}</span><span className="mono">{r.n} 条</span></div>
@@ -319,19 +301,28 @@ function DomainCharts({ d, dkey, layers, hq }) {
         ))}
         {layerNote && <div className="sub mt8" data-testid="dom-conclusion"><b>结论：</b>{layerNote}</div>}
       </section>
+      <section className="pnl pad" aria-label="本域控制项状态">
+        <h3 className="cap">控制项状态</h3>
+        {d.controls.some((c) => c.state) ? <>
+          <Donut parts={parts} size={CHART_H.card} center={`${parts[0].value}/${d.controls.length}`} label="控制项可写" />
+          <Legend parts={parts} />
+        </> : <span className="sub">本域控制项尚无产品槽位落到，状态待定（口径同健康总览）。</span>}
+      </section>
     </div>
   );
 }
 
-// #2004（60-v10 kdom）：域详情关键数——条目、控制项 · 检查点、用到的产品、本域未补缺口（缺口只给能看缺口页的角色）
+// #2004 / #2617（演示 v10.2 kdom）：进展汇总四格——条目（近 30 天）、控制项可写（共 N · 勉强 · 不能写）、用到的产品、本域未补缺口（缺口只给能看缺口页的角色）
 function DomainKpis({ d, gaps }) {
+  const cnt = (st) => d.controls.filter((c) => c.state === st).length;
   return (
     <div className="kpis" aria-label="本域关键数">
-      <div className="pnl pad"><div className="kpi-v">{d.items}</div><div className="sub">条目</div></div>
-      <div className="pnl pad"><div className="kpi-v">{d.controls.length} · {d.checkpoints}</div><div className="sub">控制项 · 检查点</div></div>
-      <div className="pnl pad"><div className="kpi-v">{d.products.length}</div><div className="sub">用到的产品{d.products.length ? ` · ${d.products.join(" · ")}` : ""}</div></div>
-      {gaps !== undefined && <div className="pnl pad"><div className="kpi-v">{gaps ? gaps.length : "—"}</div>
-        <div className="sub">未补缺口{gaps?.length ? ` · 卡在人身上 ${gaps.filter((g) => g.who).length}` : ""}</div></div>}
+      <div className="u-kpi"><div className="cap">条目</div><div className="kpi-v">{d.items}</div>{d.new_30d != null && <div className="sub">近 30 天 +{d.new_30d}</div>}</div>
+      <div className="u-kpi"><div className="cap">控制项可写</div><div className="kpi-v">{cnt("可写")}</div>
+        <div className="sub">共 {d.controls.length} · 勉强 {cnt("勉强")} · 不能写 {cnt("不能写")}</div></div>
+      <div className="u-kpi"><div className="cap">用到的产品</div><div className="kpi-v">{d.products.length}</div><div className="sub">{d.products.join(" · ") || "—"}</div></div>
+      {gaps !== undefined && <div className="u-kpi"><div className="cap">未补缺口</div><div className="kpi-v">{gaps ? gaps.length : "—"}</div>
+        <div className="sub">{gaps?.length ? `卡在人身上 ${gaps.filter((g) => g.who).length}` : "—"}</div></div>}
     </div>
   );
 }
@@ -448,13 +439,13 @@ function EntryList({ domNames }) {
 }
 
 // 2036 A-31-3（60-v10 kdom 条目表）：本域条目 = 挂在本域控制项上的条目；列 条目｜标题｜层｜来源 / 认可｜有效期｜引用
-function DomainItems({ items, d, dkey }) {
+// #2617（负责人 01-02 五处冲突结论）：只列所选控制项（控制项表点行选中，默认第一项）的条目
+function DomainItems({ items, sel, dkey }) {
   const href = useHref();
-  const ids = new Set(d.controls.map((c) => c.id));
-  const rows = (items || []).filter((it) => !it.retired && (it.control_ids || []).some((c) => ids.has(c)));
+  const rows = (items || []).filter((it) => !it.retired && (it.control_ids || []).includes(sel));
   return (
     <section className="pnl pad" aria-label="本域条目">
-      <div className="sb wrap"><h3 className="cap">条目</h3><span className="sub">{d.name} · {rows.length} 条 · 点行进详情</span></div>
+      <div className="sb wrap"><h3 className="cap">条目</h3><span className="sub">{sel || "—"} · {rows.length} 条 · 点行进详情</span></div>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>条目</th><th>标题</th><th>层</th><th>来源 / 认可</th><th>有效期</th><th>引用</th></tr></thead>
@@ -468,7 +459,7 @@ function DomainItems({ items, d, dkey }) {
         </table>
       </div>
       {items === null && <div className="sub" role="status">条目列表暂时取不到，稍后刷新。</div>}
-      {items && !rows.length && <div className="sub" role="status">本域控制项下还没有条目。</div>}
+      {items && !rows.length && <div className="sub" role="status">{sel ? "所选控制项下还没有条目。" : "本域控制项下还没有条目。"}</div>}
     </section>
   );
 }
@@ -487,21 +478,20 @@ function useDomainGaps(dkey) {
 }
 
 const CTRL_STATE = { 可写: "c-g", 勉强: "c-a", 不能写: "c-r" };
-function DomainView({ d, dkey, onControl }) {
+// #2617：点行选中控制项（下方条目表跟着换），点控制项名看检查点
+function DomainView({ d, dkey, sel, onPick }) {
   const href = useHref();
   return (
     <section className="pnl pad" aria-label="控制项">
-      <div className="sb wrap"><h3 className="cap">控制项</h3>
-        <span className="sub">{d.controls.length} · {d.checkpoints} 控制项 · 检查点 · {d.items} 条目 · 用到的产品 {d.products.join(" · ") || "—"} · 每项：各层条数、对应标准条款、近 90 天引用</span></div>
+      <div className="sb wrap"><h3 className="cap">控制项</h3><span className="sub">每项：各层条数、对应标准条款、近 90 天引用 · 点行看条目，点控制项看检查点</span></div>
       <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>编号</th><th>控制项</th><th>依据</th><th>方法</th><th>实践</th><th>样例</th><th>对应条款</th><th>引用</th><th>状态</th></tr></thead>
         <tbody>
           {d.controls.map((c) => (
-            <tr key={c.id} onClick={() => onControl(c.id)} tabIndex={0} onKeyDown={onEnter(() => onControl(c.id))} className="rowsel">
+            <tr key={c.id} onClick={() => onPick(c.id)} tabIndex={0} onKeyDown={onEnter(() => onPick(c.id))} className="rowsel" aria-selected={sel === c.id}>
               <td className="mono">{c.id}</td>
-              <td><Link to={href({ domain: dkey, control: c.id })} onClick={stop}>{c.name}</Link>
-                <div className="sub">产品 {c.products.join(" ") || "—"} · 参考 {c.cells[REF] ?? 0}</div></td>
+              <td><Link to={href({ domain: dkey, control: c.id })} onClick={stop}>{c.name}</Link></td>
               {COLS.slice(0, 4).map((l) => <td key={l}>{c.cells[l] ?? 0}</td>)}
               <td className="mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0]).filter(Boolean).join(" · ") || "—"}</td>
               <td className="mono">{c.citations}</td>
@@ -511,7 +501,6 @@ function DomainView({ d, dkey, onControl }) {
         </tbody>
       </table>
       </div>
-      {d.controls.length > 0 && !d.controls.some((c) => c.state) && <div className="sub">本域控制项尚无产品槽位落到，状态显示“—”（口径同健康总览）。</div>}
     </section>
   );
 }
@@ -640,6 +629,7 @@ export default function KbPanorama() {
   const [control, setControl] = useState(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState(null);
+  const [pick, setPick] = useState(null);   // #2617 域详情所选控制项（条目表跟着换）
   const dkey = params.get("domain"), cid = params.get("control"), doc = params.get("item");
   const query = { view, product, industry, region, asOf: mode === "asof" ? asOf : "" };
   const qs = panoramaQuery(query);
@@ -666,16 +656,17 @@ export default function KbPanorama() {
   if (productPage) return <KbProduct code={product} />;
   // #1821（总成 6.0 第 7 条）：两阶段——标题与“待你处理”（KbPending 自己取数）先出，全景数据到了再出筛选、关键数和图表
   // 2036 A-29-2：现状 / 对照某日是切换项（u-seg），对照后显示日期；A-31-1：域详情标题是“序号 域名”
-  const mkHead = (title, extra, status) => (
+  const mkHead = (title, extra, status, dom) => (
     <>
-      <PageHeader cap="知识中心 · 有什么" title={title} desc="库里有什么、按什么组织、覆盖到哪些标准；能不能写看健康总览。">
+      <PageHeader cap={dom ? "知识中心 › 知识全景 · 域详情" : "知识中心 · 有什么"} title={title}
+        desc={dom ? undefined : "库里有什么、按什么组织、覆盖到哪些标准；能不能写看健康总览。"}>
         {extra}
-        <div className="u-seg" role="group" aria-label="现状或对照某日">
+        {!dom && <div className="u-seg" role="group" aria-label="现状或对照某日">
           {[["now", "现状"], ["asof", asOf ? `对照 ${asOf}` : "对照某日"]].map(([k, label]) => (
             <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? "on" : undefined} onClick={() => setMode(k)}>{label}</button>
           ))}
-        </div>
-        {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
+        </div>}
+        {!dom && mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
       </PageHeader>
       {status}
       <KbPending page="panorama" domainGaps={dkey && !cid && !doc ? dgaps : undefined} />
@@ -684,7 +675,6 @@ export default function KbPanorama() {
   const head = mkHead("知识全景");
   const retry = () => { setError(null); setReload((n) => n + 1); };
   if (!data) return <>{head}<Loading error={error} inline what={error ? "知识全景" : ""} onRetry={retry} /></>;
-  const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
   const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
   const refN = data.domains.reduce((n, d) => n + (d.cells[REF] || 0), 0);
@@ -703,18 +693,31 @@ export default function KbPanorama() {
       <span> · 近 30 天新增 +{t.new_30d} · 来源级别 {Object.entries(t.levels).map(([k, v]) => `${k} ${v}%`).join(" · ")}</span>
     </div>
   );
-  const head2 = mkHead(domTitle || "知识全景", level === 0 && firstProduct
-    ? <RelLink to={`?view=product&product=${encodeURIComponent(firstProduct)}&page=product`}>产品</RelLink> : null, status);
   const find = (e) => {
     e.preventDefault();
     if (q.trim()) api.kbPanoramaFind(q.trim()).then((r) => setHits(r.hits)).catch(setError);
   };
+  const findForm = (
+    <form onSubmit={find} className="row g4">
+      <input className="inp" type="search" aria-label="反查" placeholder="找控制项、条目编号或标准条款（如 8.1.4.1）" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button type="submit" className="u-btn">反查</button>
+    </form>
+  );
+  // #2617（演示 v10.2 kdom）：域详情页头右侧“N 控制项 · M 检查点”签 + 反查（B-31-1 保留）+ “← 回知识全景”，不出视图 / 对照 / 行业 / 地区一排
+  const domHead = level === 1 && domain ? <>
+    <span className="u-chip c-c">{domain.controls.length} 控制项 · {domain.checkpoints} 检查点</span>
+    {findForm}
+    <Link className="lnk" to={href({})}>← 回知识全景</Link>
+  </> : null;
+  const head2 = mkHead(domTitle || "知识全景", domHead || (level === 0 && firstProduct
+    ? <RelLink to={`?view=product&product=${encodeURIComponent(firstProduct)}&page=product`}>产品</RelLink> : null), status, !!domHead);
+  const selCtl = domain && (domain.controls.some((c) => c.id === pick) ? pick : domain.controls[0]?.id);
 
   return (
     <>
       {head2}
 
-      <div className="row wrap">
+      {!domHead && <div className="row wrap">
         {/* #2562（总成 6.1 页头）：“统一本体 | 按产品”分段，选按产品时出产品选择 */}
         <div className="u-seg" role="group" aria-label="视图">
           <button type="button" aria-pressed={view === "ontology"} className={view === "ontology" ? "on" : undefined} onClick={() => setView("ontology")}>统一本体</button>
@@ -727,17 +730,14 @@ export default function KbPanorama() {
           </select>
         )}
         {view === "product" && product && <RelLink to={`?view=product&product=${encodeURIComponent(product)}&page=product`}>{product} 产品页</RelLink>}
-        <form onSubmit={find} className="row g4">
-          <input className="inp" type="search" aria-label="反查" placeholder="找控制项、条目编号或标准条款（如 8.1.4.1）" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button type="submit" className="u-btn">反查</button>
-        </form>
+        {findForm}
         <select className="inp" aria-label="行业" value={industry} onChange={(e) => setIndustry(e.target.value)}>
           <option value="">行业 全部</option>{data.options.industries.map((x) => <option key={x}>{x}</option>)}
         </select>
         <select className="inp" aria-label="地区" value={region} onChange={(e) => setRegion(e.target.value)}>
           <option value="">地区 全部</option>{Object.entries(data.options.regions).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-      </div>
+      </div>}
 
       {hits && (
         <section className="pnl pad" aria-label="反查结果">
@@ -758,7 +758,7 @@ export default function KbPanorama() {
         </EmptyState>
       )}
 
-      {level > 0 && (
+      {level > 1 && (
         <nav className="row sub" aria-label="下钻路径">{/* issue 2401 AC-kpano-06：页顶回跳也是真链接（可新开、可复制地址） */}
           <Link className="u-btn" to={href({})}>知识全景</Link>
           {dkey && <> › <Link className="u-btn" to={href({ domain: dkey })}>{domain?.name || dkey}</Link></>}
@@ -779,15 +779,21 @@ export default function KbPanorama() {
         </div>
         <EntryList domNames={domNames} />
       </>}
-      {level > 0 && <div className="grid-side g12">
+      {/* #2617（演示 v10.2 kdom）：进展汇总 · 只读（四格、4 层覆盖 | 控制项状态、控制项表）→ 工作区（条目 | 缺口）；域详情不出右栏 */}
+      {level === 1 && domain && <>
+        <DomainActions dkey={dkey} />
+        <div className="cap mt8">进展汇总 · 只读</div>
+        <DomainKpis d={domain} gaps={dgaps} />
+        <DomainCharts d={domain} layers={data.layers} />
+        <DomainView d={domain} dkey={dkey} sel={selCtl} onPick={setPick} />
+        <div className="cap mt8">工作区</div>
+        <div className="ch-pair">
+          <DomainItems items={items} sel={selCtl} dkey={dkey} />
+          {dgaps !== undefined ? <DomainGaps gaps={dgaps} dkey={dkey} /> : <div />}
+        </div>
+      </>}
+      {level > 1 && <div className="grid-side g12">
         <div className="col g12">
-          {level === 1 && domain && <DomainKpis d={domain} gaps={dgaps} />}
-          {level === 1 && domain && <DomainActions dkey={dkey} />}
-          {level === 1 && domain && <DomainCharts d={domain} dkey={dkey} layers={data.layers}
-            hq={{ ...(view === "product" && product ? { product } : {}), ...(industry ? { industry } : {}), ...(region ? { region } : {}) }} />}
-          {level === 1 && domain && <DomainView d={domain} dkey={dkey} onControl={(c) => go({ domain: dkey, control: c })} />}
-          {level === 1 && domain && <DomainItems items={items} d={domain} dkey={dkey} />}
-          {level === 1 && domain && <DomainGaps gaps={dgaps} dkey={dkey} />}
           {level === 2 && control && <ControlView c={control} dkey={dkey} />}
           {level === 3 && <ItemView doc={doc} />}
         </div>

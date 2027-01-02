@@ -131,6 +131,9 @@ export const PAGES = [
   // kprod（负责人 01-02 五处冲突结论）：不设“视角”行
   { id: "kprod", route: "/kb/panorama?view=product&product=SOC&page=product", role: "ld", acct: "LEAD", enforce: false, keep: [],
     absent: ["[aria-label='产品视角']"] },
+  // kdom（负责人 01-02 五处冲突结论）：环按控制项计数（不取健康总览章节）；页头回知识全景，不出下钻路径、视图筛选一排与右栏
+  { id: "kdom", route: "/kb/panorama?domain=MON", role: "ld", acct: "LEAD", enforce: false, keep: [],
+    absent: ["[aria-label='本域章节状态']", "nav[aria-label='下钻路径']", ".u-seg[aria-label='视图']", "[aria-label='引用 · 复用']"] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },

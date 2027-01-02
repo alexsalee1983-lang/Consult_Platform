@@ -169,14 +169,13 @@ test("AC-kpano-07：A187：视图、产品、行业、对照日期从地址还�
   expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
 });
 
-test("AC-kpano-12：issue 1586：域详情控制项状态环与各层条数取真数（健康总览本域章节合计、本域控制项各层合计）", async () => {
+test("AC-kpano-12：#2617 域详情控制项状态环按本域控制项计数（负责人 01-02 按演示 v10.2），各层条数取本域控制项合计", async () => {
+  const before = healthQ.length;
   await render("/kb/panorama?domain=MON&industry=银行");
-  const ring = el.querySelector("[aria-label='本域章节状态']");
-  expect(ring.querySelector("svg text").textContent).toBe("4/7");
-  expect(ring.textContent).toContain("可写 4");
-  expect(ring.textContent).toContain("勉强 2");
-  expect(ring.textContent).toContain("不能写 1");
-  expect(healthQ.at(-1)).toMatchObject({ industry: "银行" });
+  const ring = el.querySelector("[aria-label='本域控制项状态']");
+  expect(ring.querySelector("svg text").textContent).toBe("0/1");
+  expect(ring.textContent).toContain("勉强 1");
+  expect(healthQ.length).toBe(before);   // 不再取健康总览章节合计
   const bars = el.querySelector("[aria-label='本域各层条数']");
   expect(bars.textContent).toContain("依据");
   expect(bars.textContent).toContain("3 条");
@@ -249,8 +248,16 @@ test("issue 2004（60-v10 kdom）：域详情出关键数、各层结论句与�
   await render("/kb/panorama?domain=MON");
   const k = el.querySelector("[aria-label='本域关键数']").textContent;
   expect(k).toContain("25");
-  expect(k).toContain("1 · 9");
+  expect(k).toContain("共 1 · 勉强 1 · 不能写 0");
   expect(k).toContain("未补缺口");
+  expect(el.querySelector(".u-chip.c-c").textContent).toBe("1 控制项 · 9 检查点");   // #2617 页头签
+  expect(el.querySelector("nav[aria-label='下钻路径']")).toBeNull();            // 域详情改页头“← 回知识全景”
+  expect([...el.querySelectorAll("a")].some((a) => a.textContent === "← 回知识全景")).toBe(true);
+  expect(el.querySelector("[aria-label='视图']")).toBeNull();                   // 不出视图 / 对照 / 行业 / 地区一排
+  expect(el.querySelector("select[aria-label='行业']")).toBeNull();
+  expect(el.querySelector("input[aria-label='反查']")).not.toBeNull();          // B-31-1 反查保留
+  expect(el.querySelector("[aria-label='引用 · 复用']")).toBeNull();            // 域详情不出右栏
+  expect([...el.querySelectorAll(".cap")].map((x) => x.textContent)).toEqual(expect.arrayContaining(["进展汇总 · 只读", "工作区"]));
   expect(el.querySelector("[data-testid='dom-conclusion']").textContent).toContain("依据层最厚（3 条）");
   const g = el.querySelector("section[aria-label='本域缺口']");
   expect(g.textContent).toContain("SOC.MET.05.a");
