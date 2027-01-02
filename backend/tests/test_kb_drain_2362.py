@@ -76,7 +76,7 @@ def test_execute_rejects_no_source_and_records_gap_by_document_name():
 
 # ---- 2. retry_exhausted：可重试的放回一次，确定失败的驳回回流 ----
 
-def test_fill_exhausted_retryable_put_back_once_then_rejected():
+def test_fill_exhausted_retryable_put_back_once_then_waits_for_model():
     rows = [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9, at=NOW)]
     d = dp.classify(_v(), rows, [source_fill.REVIEWER])
     assert d.kind == dp.AGENT and d.reason == dp.EXHAUSTED_RETRY
@@ -84,18 +84,18 @@ def test_fill_exhausted_retryable_put_back_once_then_rejected():
     assert dp.classify(_v(), rows, [source_fill.REVIEWER], st).reason == dp.EXHAUSTED_WAIT
     st = {**st, "retry_at": _ago(1)}
     d = dp.classify(_v(), rows, [source_fill.REVIEWER], st)
-    assert d.kind == dp.REJECT and d.reason == dp.RETRY_FAILED
+    assert d.kind == dp.AGENT and d.reason == dp.MODEL_WAIT              # #2630：模型不可用类不驳回，等恢复重排
     requeued = [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9, requeue=True)]
     fresh = {**st, "retry_at": _ago(0.1)}
     assert dp.classify(_v(), requeued, [source_fill.REVIEWER], fresh).reason == dp.EXHAUSTED_WAIT
 
 
-def test_src_requeued_not_rescanned_rejected_after_retry_hours():
-    """#2374：SRC 放回后积压回扫一直不重扫，过 RETRY_HOURS 驳回回流，不只靠到期兜底。"""
+def test_src_requeued_not_rescanned_after_retry_hours():
+    """#2374：SRC 放回后积压回扫一直不重扫，过 RETRY_HOURS 出结论；#2630：模型不可用类改等模型恢复重排，不驳回。"""
     requeued = [_sf(stuck=["agent"], done=["模型调用失败"], attempt=9, requeue=True, at=NOW)]
     st = {"kind": dp.AGENT, "since": _ago(1), dp.EXHAUSTED_RETRY: 1, "retry_at": _ago(1)}
     d = dp.classify(_v(), requeued, [source_fill.REVIEWER], st)
-    assert d.kind == dp.REJECT and d.reason == dp.RETRY_FAILED
+    assert d.kind == dp.AGENT and d.reason == dp.MODEL_WAIT
     no_mark = {"kind": dp.AGENT, "since": _ago(1)}             # #2152 机密级重检放回（无放回标记）照旧等回扫
     assert dp.classify(_v(), requeued, [source_fill.REVIEWER], no_mark).reason == dp.EXHAUSTED_WAIT
     paused = [_sf(stuck=["paused"], done=["自动发布已暂停（虚拟）"], attempt=9, requeue=True)]
@@ -130,6 +130,8 @@ def test_agent_review_exhausted_retry_then_reject(monkeypatch):
     assert dp.classify(v, [], who, st, agent_rows=bad).reason == dp.RETRY_FAILED
     st2 = {**st, "kind": dp.AGENT, dp.EXHAUSTED_RETRY: 1, "retry_at": _ago(1)}
     d = dp.classify(v, [], who, st2, agent_rows=failed)
+    assert d.kind == dp.AGENT and d.reason == dp.MODEL_WAIT                # #2630
+    d = dp.classify(v, [], who, st2, agent_rows=bad)
     assert d.kind == dp.REJECT and d.reason == dp.RETRY_FAILED
 
 

@@ -416,7 +416,11 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
     has_code: bool | None = None
     guard_hits: dict[str, int] = {}
     masked: dict[str, int] = {}
-    if d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
+    pre = precheck(text)                               # #2630 B：补全前整份来源一次机密级预检，命中整批标记
+    if pre:
+        stuck, guard_hits = ["confidential"], pre
+        done.append(f"补全前整份来源机密级预检命中，同一原件 {len(targets)} 条整批标记，未发送给模型")
+    elif d.sha256 and hashlib.sha256(data).hexdigest() != d.sha256:
         stuck = ["changed"]
     elif not failed:
         # #2156：回扫核到核验已全过（prior 回填或清单已补齐）却仍在审的：不交 Agent，程序再核一遍即走同一发布口径；
@@ -480,6 +484,8 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         findings["source_fill"]["masked"] = masked
     if guard_hits:                                     # #2143：机密级卡点只记命中类别与次数，不记原文
         findings["source_fill"]["guard"] = guard_hits
+    if pre:                                            # #2630 B：按来源整批标记（原件名称哈希），去向按来源合并提示
+        findings["source_fill"].update(precheck=1, batch=len(targets), src=_src_hash(d.title))
     if stuck and temporary(findings):                  # #2117：临时卡点记第几次，重排满 FILL_RETRY 次后不再排
         findings["source_fill"]["attempt"] = 1 + max((_attempt(_record(db, v.id)) for _, v in targets), default=0)
     if stuck:
@@ -523,10 +529,26 @@ def run(db: Session, payload: dict, ids: list[int] | None = None, sample_ids: li
         if not counts["published"] and counts["skipped"]:
             stuck = ["no_target"]                      # #2156：在审条目正文全对不上原件重切的按空转记，STALL_DAYS 天内不再排
     audit.record(db, actor=REVIEWER, action="kb.source_fill", result="allowed",
-                 title_hash=hashlib.sha256(d.title.encode()).hexdigest()[:16], rules=failed, filled=sorted(filled),
+                 title_hash=_src_hash(d.title), rules=failed, filled=sorted(filled),
                  stuck=stuck, model=model, published=counts["published"], manual=counts["manual"],
-                 sampled=counts["sampled"], skipped=counts["skipped"])
+                 sampled=counts["sampled"], skipped=counts["skipped"], guard=guard_hits, precheck=bool(pre),
+                 batch=len(targets))
     return counts
+
+
+def _src_hash(title: str) -> str:
+    return hashlib.sha256(title.encode()).hexdigest()[:16]
+
+
+def precheck(text: str) -> dict[str, int]:
+    """#2630 B：整份来源（原件全文）一次机密级检测；只含电子邮箱、手机号的不算（#2317 补全时脱敏），
+    返回命中类别 → 次数（不含原文），没命中为空。"""
+    from ..services import guard
+
+    r = guard.check(text)
+    if not r.blocked or not {f.kind for f in r.findings} - CONTACT_KINDS:
+        return {}
+    return r.counts()
 
 
 def backlog(db: Session) -> list[KbVersion]:
