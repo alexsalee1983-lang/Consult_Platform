@@ -125,6 +125,11 @@ test.describe("v10.2 版面对比", () => {
           await page.goto(p.route, { waitUntil: "load" });
           await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
           got = await sigOf(page, APP_ROOT, "");
+          // issue 2617：页表 absent 列的旧块，页面根下找到一个记一个
+          got.absent = await page.evaluate(({ root, sels }) => {
+            const top = document.querySelector(root) || document.body;
+            return sels.filter((x) => top.querySelector(x));
+          }, { root: APP_ROOT, sels: p.absent || [] });
           if (p.rail) got.rail = await railSig(page);
         } catch (e) {
           // 抽取本身出错：记进差异清单（强制页照样拦），不让一页出错把其余页的对比带掉

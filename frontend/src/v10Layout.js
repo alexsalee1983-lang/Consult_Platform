@@ -98,6 +98,8 @@ export function diffSig(demo, app) {
   const acc = app.accordion;
   if (acc && acc.groups > 0 && !acc.single) out.push("手风琴：同级 details 可同时展开多个");
   if (app.rail && !app.rail.single) out.push("工序栏：可同时展开多个节点");
+  // issue 2617：页表 absent 列的旧块（演示里没有、已删掉的）在平台页上又出现即报，不可登记保留
+  for (const sel of app.absent || []) out.push(`旧块仍在：${sel}`);
   return out;
 }
 
@@ -106,7 +108,8 @@ export function judge(diffs, page) {
   const keep = page.keep || [];
   const fresh = diffs.filter((d) => !keep.includes(d));
   const stale = keep.filter((k) => !diffs.includes(k));
-  return { fresh, stale, pass: !page.enforce || (fresh.length === 0 && stale.length === 0) };
+  const old = diffs.some((d) => d.startsWith("旧块仍在："));   // issue 2617：旧块出现即失败，未强制的页也拦
+  return { fresh, stale, pass: !old && (!page.enforce || (fresh.length === 0 && stale.length === 0)) };
 }
 
 // 先覆盖的页（issue 2564）：演示页 id、平台路由、演示身份 → 测试账号（accounts.js 的 TEST_ACCOUNT_<键>_*）。
@@ -114,9 +117,17 @@ export function judge(diffs, page) {
 // rail：另测工序栏同一时刻只展开一个节点（2.13 第 2 条）。
 export const PAGES = [
   { id: "kpano", route: "/kb/panorama", role: "ld", acct: "LEAD", enforce: true, keep: [] },
-  // health keep：能力视角热力图（六期 O8，总成 v3.5 6.9 第 3 条：产品选能力视角时同一份槽位按能力项展开），演示无此块，保留平台
-  { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: true, keep: ["图表多出「heat」"] },
-  { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: true, keep: [] },
+  // issue 2617：absent = 演示里没有、已删掉的旧块（页面根下按选择器找，找到即“旧块仍在”，不可登记保留）。
+  // health：旧“健康总览”大卡（筛选 + 大数字 + 趋势条）、能力视角（改在知识全景看）、试写校准单独一行（并进页脚）、三个小环
+  { id: "health", route: "/kb/health", role: "ld", acct: "LEAD", enforce: true, keep: [],
+    absent: ["section[aria-label='健康总览']", "[aria-label$='能力视角']", "[aria-label='试写校准']", "[aria-label='趋势']",
+      "[aria-label='三环'] svg ~ svg"] },
+  // gap：流向上方“缺口怎么来的”三句说明、保存视图条、单独的筛选下拉
+  { id: "gap", route: "/kb/gaps", role: "ld", acct: "LEAD", enforce: true, keep: [],
+    absent: ["[aria-label='缺口怎么来的']", "[aria-label='保存视图']", "select[aria-label='产品']", "select[aria-label='行业']"] },
+  // intake（附录 H 漏列，按 v10 c-2-1）：“我投的”不得在左栏（旧版 左 我投的 / 右 现在最缺）
+  { id: "intake", route: "/kb/intake", role: "gw", acct: "CONSULTANT", enforce: false, keep: [],
+    absent: [".kbin > :first-child [aria-label='投料列表']", ".kbin > :last-child [aria-label='现在最缺']"] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },

@@ -58,7 +58,7 @@ test("判定：未强制的页只出清单；强制的页未登记差异或登�
 
 test("页表：演示页都在 v10 落点表里，路由与落点一致；先覆盖 issue 2564 列的七页", () => {
   const ids = PAGES.map((p) => p.id);
-  assert.deepEqual(ids, ["kpano", "health", "gap", "projects", "portfolio", "deletions", "p59-kickoff-pack"]);
+  assert.deepEqual(ids, ["kpano", "health", "gap", "intake", "projects", "portfolio", "deletions", "p59-kickoff-pack"]);
   for (const p of PAGES) {
     assert.ok(WALK[p.id], p.id);
     assert.equal(p.route, WALK[p.id].replace(P, "/project/BANK-A"), p.id);
@@ -76,4 +76,14 @@ test("知识中心三页版面门禁强制，保留平台条目不重复", () =>
     assert.equal(p.enforce, true, id);
     assert.equal(new Set(p.keep).size, p.keep.length, id);
   }
+});
+
+// issue 2617：健康总览、缺口与补齐、投料箱的旧块列在 absent；平台页上出现即“旧块仍在”，未强制的页也不过、不可登记保留
+test("旧块仍在即失败：absent 命中进差异，强制与否都不过，登记进 keep 也不放行", () => {
+  for (const id of ["health", "gap", "intake"]) assert.ok(PAGES.find((x) => x.id === id).absent.length > 0, id);
+  const d = diffSig(sig({}), sig({ absent: ["[aria-label='缺口怎么来的']"] }));
+  assert.deepEqual(d, ["旧块仍在：[aria-label='缺口怎么来的']"]);
+  assert.equal(judge(d, { enforce: false }).pass, false);
+  assert.equal(judge(d, { enforce: true, keep: d }).pass, false);
+  assert.equal(judge([], { enforce: false }).pass, true);
 });

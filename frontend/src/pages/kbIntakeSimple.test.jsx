@@ -136,3 +136,20 @@ test("54-v4：我投的只列名称/状态/被引用，已发布时进度下写�
   expect(tbl.textContent).not.toContain("#1 ·");
   expect(el.querySelector('[aria-label="处理小结"]').textContent).toContain("已发布");
 });
+
+// issue 2617（v10 投料箱 c-2-1）：页头“知识中心 · 我来补”；左栏 拖放区 + 现在最缺，右栏 我投的；状态条与两层小标题
+test("版面按 v10：左栏拖放区与现在最缺、右栏我投的；页头我来补、状态条写份数与最缺条数", async () => {
+  Object.assign(stub, { kbUploads: () => Promise.resolve([{ id: 1, filename: "方法笔记.docx", status: "published", uploaded_by: "u1", cited: 2 }]),
+    kbWanted: () => Promise.resolve(WANTED), myTasks: () => Promise.resolve({ tasks: [] }) });
+  await render();
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(el.querySelector(".cap").textContent).toBe("知识中心 · 我来补");
+  const grid = el.querySelector(".kbin.ch-pair.c-2-1");
+  const [left, right] = grid.children;
+  expect(left.querySelector('[aria-label="上传资料"]')).not.toBeNull();
+  expect(left.querySelector('[aria-label="现在最缺"]')).not.toBeNull();
+  expect(left.querySelector('[aria-label="投料列表"]')).toBeNull();
+  expect(right.querySelector('[aria-label="投料列表"]').textContent).toContain("投进去的去向");
+  expect(el.querySelector('[aria-label="状态条"]').textContent).toContain("我投的 1 份 · 现在最缺 2 条");
+  expect([...el.querySelectorAll(".cap")].map((x) => x.textContent)).toEqual(expect.arrayContaining(["进展汇总 · 只读", "工作区"]));
+});

@@ -514,3 +514,25 @@ def test_domain_rate_same_source_as_cell_fraction():
         n = sum(counts.get(s, 0) for s in ("writable", "weak", "blocked"))
         want = round(100 * counts["writable"] / n) if "undefined" not in counts and n else None
         assert row["domain_rates"][k] == want
+
+
+def test_domain_rates_base_from_snapshot_30_days_ago(monkeypatch):
+    """issue 2617（v10.2 健康总览雷达“虚线为 30 天前”）：domain_rates_base 取 30 天前（含）最近一份每日快照的格，口径同 domain_rates；
+    更近的快照不算；没有那么早的快照为 None（前端不画虚线，见 _base_heat）。"""
+    from datetime import datetime, timezone
+
+    now = datetime(2031, 3, 31, 3, tzinfo=timezone.utc)
+    monkeypatch.setattr(rc, "utcnow", lambda: now)
+    with SessionLocal() as db:
+        db.execute(delete(KbHealthSnapshot).where(KbHealthSnapshot.snap_date >= date(2031, 1, 1)))
+        db.commit()
+        heat = {"SOC": {"GOV": {"status": "weak", "chapters": {"writable": 1, "weak": 3}}}}
+        newer = {"SOC": {"GOV": {"status": "ok", "chapters": {"writable": 4}}}}
+        for day, h in ((date(2031, 2, 20), heat), (date(2031, 3, 20), newer)):
+            db.add(KbHealthSnapshot(snap_date=day, rules_version="r", ontology_version="", recent_days=90, domains=[], writable=[],
+                                    cells={hs.V33: {"heat": h}}, created_by="t"))
+        db.commit()
+        row = next(r for r in rc.overview(db, product="SOC", industry="银行", region="CN")["cells"] if r["product"] == "SOC")
+        assert row["domain_rates_base"] == {"GOV": 25}
+        db.execute(delete(KbHealthSnapshot).where(KbHealthSnapshot.snap_date >= date(2031, 1, 1)))
+        db.commit()

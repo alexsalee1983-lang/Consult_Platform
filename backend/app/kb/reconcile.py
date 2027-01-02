@@ -602,6 +602,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     from . import gap_board
 
     head_cells = runs[head]["cells"] if head in runs else {}
+    base_heat = _base_heat(db)
     return {"rules_version": eng.rules.version,
             "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
             "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
@@ -627,7 +628,9 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                         "product": product.upper() if product else "全部"},
             # A191（#1433）：domain_rates 给健康总览雷达，按格 可写章节 / 影响章节，前端不另算
             "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()},
-                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}, "view_kind": kinds[p]}
+                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}, "view_kind": kinds[p],
+                       # issue 2617（v10.2 雷达虚线“30 天前”）：同口径取 30 天前（含）最近一份每日快照的格；没有快照为 None
+                       "domain_rates_base": ({k: _domain_rate(v) for k, v in base_heat[p].items()} if p in base_heat else None)}
                       for p, r in zip(prods, rows, strict=True)],
             # O8：所选视角为能力的产品，同一份槽位再按能力项展开一行（格子形状同 cells.domains）
             "views": [{"product": p, "view_kind": kinds[p],
@@ -673,6 +676,16 @@ def _chapter_counts(h: Mapping[str, Any]) -> dict[str, int]:
     why = h.get("reasons") or {}
     return {"writable": ch.get("writable", 0), "weak": ch.get("weak", 0), "blocked": ch.get("blocked", 0),
             "reasons": {PAGE_REASON[k]: why[k] for k in REASONS if why.get(k)}}
+
+
+def _base_heat(db: Session, days: int = 30) -> dict[str, Any]:
+    """issue 2617：雷达 30 天前虚线的底——snap_date ≤ 今天 − days 的最近一份每日快照里的热力格（只一条 SQL）。"""
+    from ..models.kb import KbHealthSnapshot
+    from .health_snapshot import V33
+
+    s = db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date <= utcnow().date() - timedelta(days=days))
+                  .order_by(KbHealthSnapshot.snap_date.desc()).limit(1))
+    return dict(((s.cells or {}).get(V33) or {}).get("heat") or {}) if s is not None else {}
 
 
 def _domain_rate(h: Mapping[str, Any]) -> int | None:
