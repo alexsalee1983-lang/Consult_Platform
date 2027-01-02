@@ -1,5 +1,5 @@
 // 六期 #1751：知识中心 › 产品页（总成 6.6；60-v10 kprod）。从知识全景产品视图进（地址 ?view=product&product=SOC&page=product），
-// 不加左栏项。四层：页头指标 → 三层说明与黄金样例 → 六个页签（每行标出自哪一层）。只读；唯一动作是知识管理员的
+// 不加左栏项。四层：页头指标 → 三层继承 | 黄金样例 → 工作区六个页签（每行标出自哪一层）。只读；唯一动作是知识管理员的
 // “待审基线候选 N → 版本与审批”（后端只给知识管理员这个字段，其他角色不显示）。
 import { useEffect, useState } from "react";
 import KbPending from "../components/KbPending.jsx";
@@ -83,18 +83,19 @@ export default function KbProduct({ code }) {
   const cols = COLS[tab];
   return (
     <>
-      <PageHeader cap="知识中心 · 业务角色" title="产品" desc={`${data.code} ${data.name} · 产品基线：范围、分工、选题；维护人知识管理员，升版走版本与审批。`}>
+      <PageHeader cap="知识中心 · 产品基线" title="产品" desc={`${data.code} ${data.name} · 产品基线：范围、分工、选题；维护人知识管理员，升版走版本与审批。`}>
         <div className="u-seg" role="group" aria-label="切换产品">
           {products.map((p) => (
             <button key={p.code} type="button" aria-pressed={p.code === data.code} className={p.code === data.code ? "on" : undefined}
               onClick={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set("product", p.code); return n; })}>{p.label}</button>
           ))}
         </div>
-        <Link className="u-btn" to={`/kb/panorama?view=product&product=${encodeURIComponent(data.code)}`}>← 知识全景</Link>
+        <Link className="lnk" to={`/kb/panorama?view=product&product=${encodeURIComponent(data.code)}`}>← 知识全景</Link>
       </PageHeader>
-      {/* #2310（总成 6.6 第 6 条）：产品级视角，热力与可写率按它展开；只读，取值走产品配置 view.view_kind */}
-      <div className="sub" aria-label="产品视角" title="热力与可写率按此视角展开">视角：{data.view_kind || "依据"}</div>
+      {/* issue 2617（v10.2 kprod）：状态条 → 待你处理 → 进展汇总（四指标、三层继承 | 黄金样例）→ 工作区（六个页签通栏）；负责人 01-02 不设“视角”行 */}
+      <div className="row g8 wrap sub mb8" aria-label="状态条"><span>{data.code} 基线 {b.version}{b.expert_review === "pending" ? " · 待专家复核（后补清单，不挡使用）" : ""}</span></div>
       <KbPending page="product" />
+      <div className="cap">进展汇总 · 只读</div>
       <div className="kpis" aria-label="产品指标">
         <div className="pnl pad"><div className="kpi-v">{cov.rate}%</div><div className="sub">题库覆盖率 · 有槽位题的检查点 {cov.covered} / {cov.total}</div></div>
         <div className="pnl pad"><div className="kpi-v">{b.version}</div>
@@ -106,28 +107,12 @@ export default function KbProduct({ code }) {
               {" "}<Link className="u-btn sm" to="/settings/rules?tab=ver">看差异</Link></div></div>
         )}
       </div>
-      <div className="grid-side g12">
+      <div className="ch-pair c-2-1">
         <section className="pnl pad" aria-label="三层继承">
           <h3 className="cap">三层继承</h3>
           <div className="sub">不用每个产品从头做：产品基线是“规则和选题”，文件 = 格式骨架 + 内容</div>
           <Inherit />
           <div className="sub">起步由 Agent 按本体与产品说明起草基线，产品专家只审差异（上线后补认可）；结项时程序比对终稿与基线，同类改动在 2～3 个项目出现或专家标记 → 基线新版候选，走版本与审批生效。</div>
-        </section>
-        <section className="pnl pad" aria-label="页签">
-          <div className="u-tabs" role="tablist" aria-label="产品页签">
-            {TABS.map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{label}</button>
-            ))}
-          </div>
-          {rows.length ? (
-            <div className="tbl-wrap">
-              <table className="tbl" aria-label={TABS.find(([k]) => k === tab)[1]}>
-              <thead><tr>{cols.map(([h]) => <th key={h}>{h}</th>)}<th>层</th></tr></thead>
-              <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(([h, f]) => <td key={h}>{f(r)}</td>)}<td><Layer v={r.layer} /></td></tr>)}</tbody>
-            </table></div>
-          ) : <EmptyState title="暂无">{EMPTY[tab] || "产品配置里还没有这一项。"}</EmptyState>}
-          {tab === "roles" && data.roles_note && <div className="sub">{data.roles_note}</div>}
-          {tab === "outputs" && <div className="sub">产出口径统一为差距分析、符合性初判、整改建议。</div>}
         </section>
         <section className="pnl pad" aria-label="黄金样例">
           <div className="sb wrap"><h3 className="cap">黄金样例</h3><span className="sub">只作参照，与模板分开</span></div>
@@ -142,6 +127,23 @@ export default function KbProduct({ code }) {
           <div className="sub">样例不参与生成；模板改版不影响样例。</div>
         </section>
       </div>
+      <div className="cap">工作区</div>
+      <section className="pnl pad" aria-label="页签">
+        <div className="u-tabs" role="tablist" aria-label="产品页签">
+          {TABS.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </div>
+        {rows.length ? (
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label={TABS.find(([k]) => k === tab)[1]}>
+            <thead><tr>{cols.map(([h]) => <th key={h}>{h}</th>)}<th>层</th></tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(([h, f]) => <td key={h}>{f(r)}</td>)}<td><Layer v={r.layer} /></td></tr>)}</tbody>
+          </table></div>
+        ) : <EmptyState title="暂无">{EMPTY[tab] || "产品配置里还没有这一项。"}</EmptyState>}
+        {tab === "roles" && data.roles_note && <div className="sub">{data.roles_note}</div>}
+        {tab === "outputs" && <div className="sub">产出口径统一为差距分析、符合性初判、整改建议。</div>}
+      </section>
     </>
   );
 }

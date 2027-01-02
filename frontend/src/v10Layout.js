@@ -128,6 +128,9 @@ export const PAGES = [
   // intake（附录 H 漏列，按 v10 c-2-1）：“我投的”不得在左栏（旧版 左 我投的 / 右 现在最缺）
   { id: "intake", route: "/kb/intake", role: "gw", acct: "CONSULTANT", enforce: false, keep: [],
     absent: [".kbin > :first-child [aria-label='投料列表']", ".kbin > :last-child [aria-label='现在最缺']"] },
+  // kprod（负责人 01-02 五处冲突结论）：不设“视角”行
+  { id: "kprod", route: "/kb/panorama?view=product&product=SOC&page=product", role: "ld", acct: "LEAD", enforce: false, keep: [],
+    absent: ["[aria-label='产品视角']"] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },
