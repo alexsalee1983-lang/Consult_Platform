@@ -309,7 +309,8 @@ test("A234：全景字段清单矩阵（产品 × 9 维度）与后端字段清�
   const base = c.querySelector('section[aria-label="产品基线"]');
   const brows = [...base.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((t) => t.textContent));
   expect(brows.map((r) => r[0])).toEqual(["问卷", "资料清单", "观察清单"]);
-  expect(brows[1]).toContain("7 项（必需 4）");
+  expect(brows[1]).not.toContain("7 项（必需 4）");   // issue 2621：v10.2 基线表去掉“条目”列，条目数放版本格 title
+  expect([...base.querySelectorAll("tbody tr")][1].cells[2].getAttribute("title")).toBe("7 项（必需 4）");
   expect(brows[0]).toContain("v9");
   expect(base.textContent).toContain("版本与审批");
 });

@@ -322,28 +322,6 @@ function TaskRow({ t, kindName, onOpen, hl }) {
   );
 }
 
-// 六期 issue 1910（总成第四节“会议行动项……逾期冒泡”“没回流的冒泡进我的任务”）：本人名下逾期项聚合置顶，
-// 与下方分层同一份 myTasks 数据（总成 2.12 唯一数据源），办完重算后自然消失；无逾期不显示
-function OverdueBubble({ tasks, onFocus }) {
-  const over = tasks.filter((t) => t.overdue);
-  if (!over.length) return null;
-  const row = (t) => <span>{t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title} <span className="u-chip c-r">逾期</span></span>;
-  return (
-    <section className="pnl todo" aria-label="逾期冒泡">
-      <div className="bd">
-        <h3 className="tier"><i className="dot r" />逾期 <span className="cnt mono">{over.length}</span></h3>
-        <ul className="lst">{over.map((t) => (
-          <li key={taskKey(t)}>{/* issue 2071（60-v10 整卡点击）：整行点进处理页；没有处理页的定位到下方那张卡 */}
-            {t.link && !signBlocked(t)
-              ? <Link className="sb" to={fromTasks(t.link)} onClick={() => { startTask(t); setActing(t); }}>{row(t)}</Link>
-              : <button type="button" className="sb btn-plain" onClick={() => onFocus(taskKey(t))}>{row(t)}</button>}
-          </li>
-        ))}</ul>
-      </div>
-    </section>
-  );
-}
-
 // 六期 #922（建议 4 / B62）：去标识周汇总，只给负责人看计数（低风险例外由管理员一步处置，负责人按周看）
 const DEID_PARTS = [["auto", "自动通过", "ok"], ["one_step", "管理员一步", "c"],
   ["two_step", "转负责人批准", "a"], ["rejected", "退回", "r"]];
@@ -723,15 +701,9 @@ export default function MyTasks() {
             );
           })}
         </div>
-        {hasRole(user, "knowledge_expert") && <>
-          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
-          <Link className="u-btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
-        </>}
         <span className="more">排序：紧迫度 ÷ 预估工时 · 3 个工作日提醒，7 天升级 · 其余进每日汇总（08:30）</span>
       </div>
       <div className="col g12 mw0" ref={box}>
-      <OverdueBubble tasks={all} onFocus={(k) => { const q = new URLSearchParams(params); q.set("focus", k); setParams(q, { replace: true }); }} />
-      {hasRole(user, "project_lead") && <DeidWeekly />}
       {(project || focus || done || (tradeId > 0 && !trade)) && (
         <div className="row g8 wrap" role="status" aria-label="定位">
           {project && <><span className="u-chip">只看 {project}</span><button type="button" className="u-btn ghost sm" onClick={() => drop("project")}>清除</button></>}
@@ -751,7 +723,6 @@ export default function MyTasks() {
             : "你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。"}</span>
         </section>
       )}
-      {hasBusinessRole(user) && <TodaySessions project={project || ""} />}{/* #1724 走查：sysadmin 无业务角色时不拉取今日场次（该接口要求业务角色；本页对 sysadmin 只显示系统例外卡） */}
       <section className="pnl todo" aria-label="待办">
         <div className="bd">
           {d.tasks.length === 0 ? <EmptyState title="现在没有待办">新的任务出现时会在这里列出。</EmptyState> : layerSections(rows).map((L) => {
@@ -798,6 +769,15 @@ export default function MyTasks() {
         <WeekProgress done={counts.done} open={open} />
         {side && <NextMeetings today={isoDay(now)} />}
         <ConfirmRail tasks={inDomain} />
+        {/* issue 2621（v10.2 普查）：演示右栏只有本周进度 / 下次会议 / 待我确认；以下三块承载实际功能，挪到右栏末尾保留 */}
+        {hasBusinessRole(user) && <TodaySessions project={project || ""} />}
+        {hasRole(user, "project_lead") && <DeidWeekly />}
+        {hasRole(user, "knowledge_expert") && (
+          <aside className="pnl pad col g6" aria-label="专家入口">
+            {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
+            <Link className="u-btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
+          </aside>
+        )}
       </div>
       </div>}
       <ColorLegend />

@@ -121,8 +121,9 @@ export default function Sidebar() {
     api.qualityIncidents("open", "").then((d) => setQOpen((d?.items || []).length)).catch(() => setQOpen(0));
   }, [lead, pathname, tick]);
   useEffect(() => {
+    // issue 2621（总成 2.13 第 3 条）：换页时重取，定时检查清掉的粘性失败在页面上随之恢复，不轮询
     api.health().then(setHealth).catch(() => setHealth({ status: "down", checks: {} }));
-  }, []);
+  }, [pathname]);
 
   // 选中块：一块底色在条目之间滑动（项目栏与全局导航共用）；条目异步加载或展开收起时跟着重新定位
   const aside = useRef(null);

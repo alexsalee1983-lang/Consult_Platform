@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { ListBar } from "../components/ListTools.jsx";
+import RelLink from "../components/RelLink.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 import { Loading } from "../components/common.jsx";
 import { Legend, StackBars } from "../components/charts.jsx";
@@ -49,6 +50,20 @@ function ChainAlert({ alert }) {
   );
 }
 
+// issue 2621（v10.2 auditlog r2）：页头下一行“哈希链校验通过 | 最近校验 … · 共 N 条”；总条数等后端 /api/audit/status 补 total
+export function ChainLine({ status }) {
+  const auto = status?.auto;
+  const ok = auto ? auto.ok && !status?.alert : null;
+  const total = status?.total;
+  return (
+    <div className="row wrap sub" aria-label="校验状态">
+      <StatusChip tone={ok == null ? undefined : ok ? "ok" : "danger"}>{ok == null ? "近 7 天没有自动校验" : ok ? "哈希链校验通过" : "哈希链校验发现问题"}</StatusChip>
+      <span>最近校验 {auto ? fmt(auto.at) : "—"} · 共 {total != null ? `${Number(total).toLocaleString("zh-CN")} 条` : "待后端补字段"}</span>
+      <span className="t3">校验失败时本页顶部出红条，并给业务负责人推任务卡</span>
+    </div>
+  );
+}
+
 function VerifyPanel({ status, onDone }) {
   const [heads, setHeads] = useState([]);
   const [expect, setExpect] = useState("");
@@ -74,9 +89,9 @@ function VerifyPanel({ status, onDone }) {
   const auto = status?.auto;
   const fromBackup = heads.some((h) => h.head_hash === expect);
   return (
-    <section className="pnl pad" aria-label="哈希链校验">
-      <div className="sb"><h2 className="h2">哈希链校验</h2>
-        {result && <StatusChip tone={result.ok ? "ok" : "danger"}>{result.ok ? "完整" : "发现问题"}</StatusChip>}</div>
+    <details className="pnl pad" aria-label="哈希链校验">{/* issue 2621：v10.2 只有页头一行状态；手动校验与备份链头比对是实际功能，折叠保留 */}
+      <summary className="sb"><h2 className="h2">手动校验 · 与备份链头比对</h2>
+        {result && <StatusChip tone={result.ok ? "ok" : "danger"}>{result.ok ? "完整" : "发现问题"}</StatusChip>}</summary>
       <div className="sub" aria-label="最近自动校验">
         最近自动校验（每小时）：{auto
           ? <>{fmt(auto.at)}　<StatusChip tone={auto.ok ? "ok" : "danger"}>{auto.ok ? "完整" : "发现问题"}</StatusChip>
@@ -111,7 +126,7 @@ function VerifyPanel({ status, onDone }) {
           )}
         </div>
       )}
-    </section>
+    </details>
   );
 }
 
@@ -234,10 +249,15 @@ export default function Audit() {
 
   return (
     <>
-      <PageHeader cap="系统 · 审计员只读" title="审计日志" desc="只记长度、摘要哈希、命中类别，不记客户原文" />
+      <PageHeader cap="系统 · 安全审计员" title="审计日志" desc="只记长度、摘要哈希、命中类别，不记客户原文">
+        <span className="xs t3">只读</span>
+        <button className="u-btn sm" type="button" disabled={exporting} onClick={exportCsv}
+          title="按当前筛选导出，只含长度、摘要哈希、命中类别；导出本身记审计">{exporting ? "导出中……" : "导出"}</button>
+        <RelLink to="/audit/deletion-records">删除记录</RelLink>
+      </PageHeader>
+      <ChainLine status={status} />
       <ChainAlert alert={status?.alert} />
       <TrendPanel />
-      <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
         <div className="sb"><h2 className="h2">事件{total != null && <span className="sub">　共 {total} 条</span>}</h2></div>
         <ListBar page="audit" keys={AUDIT_KEYS} />
@@ -248,6 +268,7 @@ export default function Audit() {
               onClick={() => { const next = { ...draft, action: g.action }; setDraft(next); setFilters(next); }}>{g.label}</button>
           ))}
         </div>
+        <details aria-label="更多筛选"><summary className="sub">更多筛选：日期、操作人、类别、结果、项目代号</summary>
         <form className="row wrap ai-e" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
           <label className="field"><span>起</span><input type="date" value={draft.from} max={draft.to || undefined} onChange={pick("from")} /></label>
           <label className="field"><span>止</span><input type="date" value={draft.to} min={draft.from || undefined} onChange={pick("to")} /></label>
@@ -266,9 +287,8 @@ export default function Audit() {
           </label>
           <label className="field"><span>项目代号</span><input value={draft.project_code} onChange={set("project_code")} /></label>
           <button className="u-btn" type="submit">查询</button>
-          <button className="u-btn" type="button" disabled={exporting} onClick={exportCsv}
-            title="按当前筛选导出，字段同列表，不含原文；导出本身记审计">{exporting ? "导出中……" : "导出 CSV"}</button>
         </form>
+        </details>
         {error && <div className="err" role="alert">{error}</div>}
         {rows === null ? <Loading /> : rows.length === 0 && !loading ? (
           <EmptyState title="没有符合条件的记录">换个时间范围或筛选条件再试</EmptyState>
@@ -305,6 +325,7 @@ export default function Audit() {
           {loading && rows !== null && <Loading inline />}
         </div>
       </section>
+      <VerifyPanel status={status} onDone={loadStatus} />
     </>
   );
 }
