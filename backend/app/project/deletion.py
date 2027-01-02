@@ -154,17 +154,23 @@ def closing_nodes_from(done: tuple[bool, bool, bool, bool], p: Project, today: d
 
 
 def closing_state(db: Session, p: Project, today: date | None = None) -> dict:
-    """收尾顺序：验收 → 复盘 → 归档 → 处置。前三步都完成才可发起删除。"""
+    """收尾顺序：验收 → 复盘 → 归档 → 处置。前三步都完成、交付件全部定稿才可发起删除。"""
     from . import disposal                     # disposal 引用本模块，函数内导入避免循环
     done = (p.accepted_on is not None, bool(p.retro_state), disposal.gate(db, p)["done"] >= len(disposal.GATE_KINDS))
     steps = [{"name": n, "done": x} for n, x in zip(CLOSING_STEPS, done)]
     todo = [n for n, x in zip(CLOSING_STEPS, done) if not x]
+    # #2610（#2428 选 B）：删除前置条件另加“交付件全部定稿”（status=signed）；缺项只给编号与名称，不含正文
+    missing = [{"code": d.code, "title": d.title}
+               for d in sorted(p.deliverables, key=lambda d: (len(d.code), d.code, d.id)) if d.status != "signed"]
+    if missing:
+        todo.append(f"交付件定稿 {len(missing)} 件")
     dels = list_for_project(db, p)
     last = dels[0] if dels else None
     disposed = p.deleted_at is not None or bool(last and last.confirmed_at and last.status != CANCELLED)
     return {"steps": steps, "nodes": closing_nodes_from((*done, disposed), p, today),
             "ready": not todo and p.deleted_at is None,
             "blocked_reason": (f"验收、复盘、归档完成后才能发起（还差：{'、'.join(todo)}）" if todo else ""),
+            "missing_deliverables": missing,
             "chain": [{"step": a, "by": b, "what": c} for a, b, c in CHAIN],
             "request": ({"id": last.id, "kind": last.kind, "status": last.status,
                          "certificate_no": certificate_no(last)} if last and last.status != CANCELLED else None)}
