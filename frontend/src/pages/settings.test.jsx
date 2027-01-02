@@ -36,7 +36,7 @@ test("六期 2009 设置页按 60-v10 个人设置：各角色都不再有“平
   for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
     roles = r;
     const c = await render(<Settings />, "/settings");
-    expect(c.querySelector('[aria-label="个人设置"] a[href="/account/password"]').textContent).toContain("修改口令");
+    expect([...c.querySelectorAll('[aria-label="个人设置"] button')].some((b) => b.textContent === "修改口令")).toBe(true);   // issue 2621：v10.2 是按钮
     expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
     expect(c.textContent).not.toContain("资料删除");
     act(() => root.unmount()); el.remove();
@@ -79,9 +79,9 @@ test("C3 个人设置：通知方式、每日汇总、默认首页，改动即�
   expect(savePrefs).toHaveBeenLastCalledWith({ notify_mode: "all" });
   await act(async () => personal.querySelector("input[name=notify_digest]").click());
   expect(savePrefs).toHaveBeenLastCalledWith({ notify_digest: false });
-  const sel = personal.querySelector("select");
-  expect([...sel.options].map((o) => o.textContent)).toEqual(["我的任务", "我的项目", "投料箱"]);
-  await act(async () => { sel.value = "projects"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  const seg = personal.querySelector('[aria-label="默认首页"]');   // issue 2621：v10.2 默认首页是分段
+  expect([...seg.querySelectorAll("button")].map((o) => o.textContent)).toEqual(["我的任务", "我的项目", "投料箱"]);
+  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent === "我的项目").click());
   expect(savePrefs).toHaveBeenLastCalledWith({ home_page: "projects" });
 });
 

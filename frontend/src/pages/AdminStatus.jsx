@@ -234,9 +234,14 @@ export default function AdminStatus() {
   if (!h) return <Loading error={error} />;
   return (
     <>
-      <PageHeader cap="平台管理 · 系统管理员" title="平台管理" desc={`运行状况 · ${h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"}`} />
+      <PageHeader cap="系统 · 系统管理员" title="平台管理" desc={`运行状况 · ${h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"}`} />
       <div className="col g12">
       <StatusTiles alerts={alerts.d} />
+      {/* issue 2621（v10.2 padmin run）：演示只有 4 个关键数 + p95；组件状况、告警、排队与任务、存储与备份是实际运维功能，折叠保留；
+          有组件异常或告警在触发时默认展开 */}
+      <details className="pnl pad" aria-label="运行明细" open={h.status !== "ok" || (alerts.d?.alerts || []).length > 0}>
+      <summary className="h2">运行明细：组件状况 · 告警 · 排队与任务 · 存储与备份</summary>
+      <div className="col g12 mt12">
       <div className="tbl-wrap">
       <table className="tbl" aria-label="组件状况">
         <thead><tr><th>组件</th><th>状态</th></tr></thead>
@@ -251,6 +256,8 @@ export default function AdminStatus() {
       <FiringAlerts {...alerts} />
       <QueueAndJobs />
       <StorageBackup />
+      </div>
+      </details>
       </div>
     </>
   );

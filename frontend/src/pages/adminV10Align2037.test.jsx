@@ -62,7 +62,7 @@ test("A-37：产品与模块配置——全景字段清单与产品基线两块�
   rulesStubs();
   const c = await render(<SettingsRules />, "/settings/rules?tab=prod");
   expect(h3(c)).toEqual(expect.arrayContaining(["全景字段清单 · 产品 × 9 维度", "产品基线"]));
-  expect(heads(c)).toContain("基线|产品|版本|候选|条目|流程");
+  expect(heads(c)).toContain("基线|产品|版本|候选|流程");   // issue 2621：v10.2 基线表五列，条目数挪到版本格提示
   expect(c.textContent).toContain("BANK-A 改动 2 处 · 审核中");
   expect(charts(c)).toBeGreaterThanOrEqual(1);
   expect(link(c, "版本与审批")).toBe("/settings/rules?tab=ver");
