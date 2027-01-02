@@ -136,6 +136,7 @@ def test_list_filters_and_overdue(lead, manager):
     summary = lead.get("/api/indicators").json()["quality_incidents"]
     assert summary["open"] >= 1 and set(summary["by_level"]) == {"P1", "P2", "P3", "ungraded"}
     assert "overdue" in summary
+    assert "by_root_cause" not in summary and "by_level_all" not in summary   # #2620：看板只出计数，聚合明细只给质量事件页（#2290 体积预算）
 
 
 def test_tables_are_append_only(manager):
