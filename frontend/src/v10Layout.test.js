@@ -58,7 +58,7 @@ test("判定：未强制的页只出清单；强制的页未登记差异或登�
 
 test("页表：演示页都在 v10 落点表里，路由与落点一致；先覆盖 issue 2564 列的七页", () => {
   const ids = PAGES.map((p) => p.id);
-  assert.deepEqual(ids, ["kpano", "health", "gap", "intake", "kprod", "kdom", "projects", "portfolio", "deletions", "p59-kickoff-pack"]);
+  assert.deepEqual(ids, ["kpano", "health", "gap", "intake", "kprod", "kdom", "kopsk", "projects", "portfolio", "deletions", "p59-kickoff-pack"]);
   for (const p of PAGES) {
     assert.ok(WALK[p.id], p.id);
     assert.equal(p.route, WALK[p.id].replace(P, "/project/BANK-A"), p.id);

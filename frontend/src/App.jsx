@@ -34,6 +34,9 @@ const KbPending = (props) => <Suspense fallback={null}><KbPendingLazy {...props}
 // #2443：知识运营页头“进展汇总”四数（v10 kopsk），同样按需加载
 const KbOpsSummaryLazy = lazy(() => import("./components/KbOpsSummary.jsx"));
 const KbOpsSummary = () => <Suspense fallback={null}><KbOpsSummaryLazy /></Suspense>;
+// issue 2617（v10.2 kopsk）：页头 系统 › 知识运营 + 状态条只出一次，各页签页不再各带标题
+const KbOpsHeadLazy = lazy(() => import("./components/KbOpsSummary.jsx").then((m) => ({ default: m.OpsHead })));
+const KbOpsHead = () => <Suspense fallback={null}><KbOpsHeadLazy /></Suspense>;
 // issue 2563：顾问对话抽屉（含对话组件）按需加载，入口包守住 125KB 预算；加载中不占位
 const AdvisorDrawerLazy = lazy(() => import("./components/AdvisorDrawer.jsx"));
 const AdvisorDrawer = (props) => <Suspense fallback={null}><AdvisorDrawerLazy {...props} /></Suspense>;
@@ -79,7 +82,7 @@ const Users = lazyPage(() => import("./pages/Users.jsx"));
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
 // #1586：知识运营页签之上放“待你处理：例外 N · 下发包异常 N · 投毒 N”（总成 v3.5 6.0 第 1 条）
 // #2443：其下“进展汇总”四数跨页签常驻（v10 kopsk）
-const Ops = ({ children }) => <><KbPending page="ops" /><KbOpsSummary /><SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs></>;
+const Ops = ({ children }) => <><KbOpsHead /><KbPending page="ops" /><KbOpsSummary /><SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs></>;
 const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 

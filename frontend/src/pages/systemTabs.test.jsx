@@ -94,15 +94,24 @@ test("页签条：当前页高亮，只有一个页签时不出页签条", async
   expect(c.textContent).toContain("投毒页");
 });
 
-test("运营指标：计数、护栏抽检不通过率暂无数据时写明何时有数", async () => {
+test("issue 2617：下发包页签（/kb/sources#packs）与来源与采集按锚点分开点亮", async () => {
+  roles = ["knowledge_admin"];
+  let c = await render(<SysTabs tabs={KB_OPS_TABS} label="知识运营"><p /></SysTabs>, "/kb/sources");
+  expect([...c.querySelectorAll("a.on")].map((a) => a.textContent)).toEqual(["来源与采集"]);
+  act(() => root.unmount()); el.remove();
+  c = await render(<SysTabs tabs={KB_OPS_TABS} label="知识运营"><p /></SysTabs>, "/kb/sources#packs");
+  expect([...c.querySelectorAll("a.on")].map((a) => a.textContent)).toEqual(["下发包"]);
+});
+
+test("运营指标（issue 2617 按 v10.2）：只留四张质量 KPI 与到期面板，旧运营计数四格与来源构成删掉；护栏抽检暂无数据时写明何时有数", async () => {
   stats = { published: 120, published_30d: 18, in_review: 4, drafts: 7, review_due: 2, review_due_30d: 5, retired: 3,
     searches_30d: 200, zero_hit_searches_30d: 10, by_source: { public: 90, expert: 30 } };
   let c = await render(<KbOpsMetrics />);
   const t = c.textContent;
-  expect(t).toContain("18");
-  expect(t).toContain("4 / 7");
-  expect(t).toContain("5%");
-  expect(t).toContain("公开资料");
+  expect(c.querySelector('[aria-label="运营指标"]')).toBeNull();
+  expect(c.querySelector('[aria-label="来源构成"]')).toBeNull();
+  expect(c.querySelector("h1")).toBeNull();
+  expect(t).not.toContain("零命中检索");
   expect(c.querySelector('[aria-label="护栏抽检"]').textContent).toContain("暂无数据");
   expect(BANNED.test(t)).toBe(false);
   act(() => root.unmount()); el.remove();
@@ -126,10 +135,12 @@ test("工作项1188 D27：运营指标补齐依据层可用率、需求已定义
   expect(q).toContain("暂无数据：依据层家族 Agent 抽检");
   expect(c.querySelectorAll('[aria-label="质量指标"] svg.spark').length).toBe(2);
   const r = c.querySelector('[aria-label="到期复核"]').textContent;
-  expect(r).toContain("21/23");
+  expect(c.querySelector('[aria-label="到期复核"] [data-ch="hbar"]')).toBeTruthy();   // issue 2617：横向条（演示 hbar），不再是环
+  expect(r).toContain("已到期待处理1");
+  expect(r).toContain("30 天内到期5");
+  expect(r).toContain("已续期（近 30 天）21");
   expect(r).toContain("到期 23 条");
   expect(r).toContain("出复核卡 2");
-  expect(r).toContain("待处理 1 条");
   expect(BANNED.test(c.textContent)).toBe(false);
 });
 

@@ -84,7 +84,7 @@ test("投料箱：知识角色也只列“我投的”，点名称只切进度�
   expect(el.querySelector('[aria-label="建知识条目"]')).toBeNull();
 });
 
-test("入库批次：用页头组件，只看结果，失败批次可重跑，技术词不外露", async () => {
+test("入库批次：页头在知识运营外壳（issue 2617），只看结果，失败批次可重跑，技术词不外露", async () => {
   const start = vi.fn(() => Promise.resolve({ job_id: 42 }));
   Object.assign(stub, {
     kbBatches: () => Promise.resolve([
@@ -95,7 +95,7 @@ test("入库批次：用页头组件，只看结果，失败批次可重跑，�
     kbBatchStart: start,
   });
   await show(<KbBatches />);
-  expect(el.querySelector("h1").textContent).toBe("知识运营");
+  expect(el.querySelector("h1")).toBeNull();
   expect(el.textContent).not.toMatch(/#41|worker|kb-import|kb-eval|--submit/);
   const rerun = [...el.querySelectorAll("button")].find((b) => b.textContent === "重跑");
   await act(async () => { rerun.click(); });
@@ -104,7 +104,7 @@ test("入库批次：用页头组件，只看结果，失败批次可重跑，�
   expect(el.textContent).not.toContain("#42");
 });
 
-test("来源与采集：标题统一，最近采集批次只读块显示哈希前缀、条数、核对结果；登记表单为兜底", async () => {
+test("来源与采集：页头在外壳（issue 2617），最近采集批次只读块折叠保留，显示哈希前缀、条数、核对结果；登记表单为兜底", async () => {
   Object.assign(stub, {
     kbSources: () => Promise.resolve([]), kbAlarms: () => Promise.resolve([]),
     kbReturns: () => Promise.resolve([
@@ -113,8 +113,9 @@ test("来源与采集：标题统一，最近采集批次只读块显示哈希�
     ]),
   });
   await show(<KbSources />);
-  expect(el.querySelector("h1").textContent).toBe("来源与采集");
+  expect(el.querySelector("h1")).toBeNull();
   const box = el.querySelector('[aria-label="最近采集批次"]');
+  expect(box.closest("details")).not.toBeNull();
   expect(box.textContent).toContain("abc123def456");
   expect(box.textContent).toContain("核对通过");
   expect(box.textContent).toContain("2 处问题");

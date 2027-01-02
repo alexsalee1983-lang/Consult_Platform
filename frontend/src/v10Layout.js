@@ -134,6 +134,9 @@ export const PAGES = [
   // kdom（负责人 01-02 五处冲突结论）：环按控制项计数（不取健康总览章节）；页头回知识全景，不出下钻路径、视图筛选一排与右栏
   { id: "kdom", route: "/kb/panorama?domain=MON", role: "ld", acct: "LEAD", enforce: false, keep: [],
     absent: ["[aria-label='本域章节状态']", "nav[aria-label='下钻路径']", ".u-seg[aria-label='视图']", "[aria-label='引用 · 复用']"] },
+  // kopsk（负责人 01-02 五处冲突结论：初筛按来源列、位置在来源与采集页签）：入库批次页签不再出初筛小表，批次表按演示六列
+  { id: "kopsk", route: "/kb/batches", role: "km", acct: "KB_EXPERT", enforce: false, keep: [],
+    absent: ["[aria-label='初筛']", "[aria-label='批次列表'] th:nth-child(7)"] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },

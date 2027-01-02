@@ -78,7 +78,7 @@ test("AC-kact-06 我的任务“入库报警”卡带 ?alarm= 到入库报警那
 
 test("AC-kact-15 知识运营下发包行点开 → 下发包详情（网址、核对结果），只读", async () => {
   sources();
-  const c = await render("/kb/sources");
+  const c = await render("/kb/sources#packs")   // issue 2617：下发包是单独页签;
   expect(c.querySelector('dialog[aria-label="下发包 · PK-0002"]')).toBeNull();
   const row = [...c.querySelectorAll('[aria-label="下发包"] tbody tr')].find((r) => r.cells[0].textContent === "PK-0002");
   await act(async () => { row.click(); });
@@ -140,7 +140,7 @@ test("issue 1977 下发包五态：采集中、已回传有各自的标色，采
     { ...PACKS[0], code: "PK-0004", status: "returned", status_label: "已回传", problems: 0, return_batch: "" }]);
   stub.kbPack = vi.fn(() => Promise.resolve({ ...DETAIL, code: "PK-0003", status: "collecting", status_label: "采集中",
     problems: 0, pending: 1, redispatched: "" }));
-  const c = await render("/kb/sources");
+  const c = await render("/kb/sources#packs");
   const chips = [...c.querySelectorAll('[aria-label="下发包"] tbody .u-chip')];
   expect(chips.map((s) => s.textContent)).toEqual(["采集中", "已回传"]);
   expect(chips[0].className).toContain("c-c");
