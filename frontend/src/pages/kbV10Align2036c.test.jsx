@@ -76,7 +76,7 @@ test("A-35 知识运营：标题、区块、例外清单表头与按钮", async 
     ] }),
   });
   const c = await render(<KbBatches />, "/kb/batches");
-  expect(texts(c, "h1")).toEqual(["知识运营"]);
+  expect(texts(c, "h1")).toEqual([]);   // issue 2617：页头“知识运营”在外壳 OpsHead 里只出一次
   const h = texts(c, "h2, h3, h4");
   expect(h).toContain("例外清单");
   expect(h).toContain("入库批次");

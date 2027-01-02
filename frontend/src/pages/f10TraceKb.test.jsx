@@ -79,6 +79,8 @@ test("AC-health-08：改产品 / 行业 / 地域筛选写进地址、取数随�
   Object.assign(stub, { kbHealthOverview: ov });
   const c = await render(<><KbHealth /><Where /></>, "/kb/health");
   await tick();
+  // issue 2617（v10.2 页头）：筛选并进页头组合芯片，点芯片展开三个下拉
+  await act(async () => { c.querySelector('[aria-label="组合"] .u-chip').click(); });
   const opt = (label) => [...c.querySelectorAll(`select[aria-label="${label}"] option`)].map((o) => o.textContent);
   expect(opt("行业")[0]).toBe("默认 · 银行");
   expect(opt("地域")[0]).toBe("默认 · 中国大陆");

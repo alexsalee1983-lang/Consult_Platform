@@ -133,14 +133,16 @@ test("AC-health-01 / AC-health-08 / 六期 A64 健康总览首屏：一个数 + 
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
   expect(texts(c, "[role=tab]")).toEqual(["总览", "月度计划"]);   // A141 后只剩健康总览；A191 月度计划页签接回
-  const big = c.querySelector('[aria-label="可写率"]').textContent;
-  expect(big).toContain("62%");
-  expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
-  expect(big).toContain("需求已定义 74%");
-  expect(c.textContent).toContain("可写率（SOC × 银行 × 中国大陆，默认组合）");   // B78：按所选组合，不按近期项目加权
+  // issue 2617（v10.2）：顶部“健康总览”大卡删去；可写率、需求已定义率在同心三环，组合并进页头芯片（B78：按所选组合）
+  expect(c.querySelector('section[aria-label="健康总览"]')).toBeNull();
+  expect(c.querySelector(".cap").textContent).toBe("知识中心 · 能不能写");
+  expect(c.querySelector('[aria-label="组合"] .u-chip').textContent).toBe("SOC × 银行 × 中国大陆");
+  expect(c.querySelector('[aria-label="三环"] svg').getAttribute("aria-label")).toContain("可写率 62%，需求已定义率 74%");
+  expect(c.querySelector('select[aria-label="行业"]')).toBeNull();   // 点芯片才展开下拉
+  await act(async () => { c.querySelector('[aria-label="组合"] .u-chip').click(); });
   expect(c.textContent).not.toMatch(/近期可写率|商机|近期涉及/);
   expect(texts(c, 'select[aria-label="行业"] option')[0]).toBe("默认 · 银行");
-  expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
+  expect(c.querySelector('[aria-label="趋势"]')).toBeNull();   // 旧趋势条删去，30 天趋势看双线图
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
   // A137（X18）：颜色 = 三态，大字 = 可写章节 / 影响章节，角标 = 原因；格内不打分，百分比只在行头与顶部汇总
@@ -151,7 +153,7 @@ test("AC-health-01 / AC-health-08 / 六期 A64 健康总览首屏：一个数 + 
   expect(hm.querySelector("tbody td").textContent).not.toContain("%");
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
   expect(c.querySelector('[aria-label="按产品 × 域看"]').textContent).toContain("未定义 2 格");   // #2566 v10.2：产品 × 域表折叠为第二张表
-  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("角标 = 原因（没有 / 过时 / 不可信 / 找不到）");
+  expect(c.querySelector('[aria-label="图例"]').textContent).toBe("可写勉强不能写未定义");   // v10.2 图例文案
   expect(c.textContent).not.toMatch(/⛔|够不够/);   // 54-v4 禁用词
   expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅
   expect(c.textContent).not.toContain("示意数据");
@@ -177,7 +179,7 @@ test("K3（54-v4 health）：页名健康总览、无月度计划 / 回流汇总
   expect(c.querySelector("h1").textContent).toBe("健康总览");
   expect(c.textContent).not.toMatch(/知识健康|月度知识建设|回流学习|规则卡/);
   expect(plan).not.toHaveBeenCalled();
-  expect(c.querySelector('[aria-label="依据层可用率"]').textContent).toBe("依据层可用率 91% · 门槛 95%");
+  expect(c.querySelector('[aria-label="三环"]').textContent).toContain("依据层可用 91%（门槛 95%）");
   // #2566 v10.2：“缺口去向”块由“先补这几格”（overview.focus，与缺口列表同一数据源）取代，不再另取缺口看板
   expect(c.querySelector('[aria-label="缺口去向"]')).toBeNull();
   expect(board).not.toHaveBeenCalled();
@@ -188,7 +190,7 @@ test("K3：顾问看健康总览也有依据层可用率，但不出缺口去向
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, basis_rate: 97, basis_target: 95 }), kbGapBoard: board });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  expect(c.querySelector('[aria-label="依据层可用率"]').textContent).toContain("97%");
+  expect(c.querySelector('[aria-label="三环"]').textContent).toContain("依据层可用 97%（门槛 95%）");
   expect(c.querySelector('[aria-label="缺口去向"]')).toBeNull();
   expect(board).not.toHaveBeenCalled();
 });
@@ -257,7 +259,7 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、平台在补
   expect(d.querySelector('[aria-label="要人做的"]')).toBeNull();   // issue 2073：v10 与总成都无“要人做的”，删
   expect(d.textContent).not.toMatch(/要人做的|约 \d+ 分钟/);
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
-  expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);
+  expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）"]);   // issue 2617：槽位明细删去（v10.2 无）
   expect(texts(d, '[aria-label="依据条款清单"] li')[1]).toBe("条款乙缺 · 没有");
   expect([...d.querySelectorAll('[aria-label="去补"] a')].map((a) => [a.textContent, a.getAttribute("href")]))
     .toEqual([["采集", "/kb/sources"], ["投料箱", "/kb/intake"], ["找专家", "/my-tasks"]]);
@@ -288,10 +290,11 @@ test("AC-health-01：A191 健康总览四类图表——三环、30 天走势、
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, basis_rate: 91, basis_target: 95 }) });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
+  // issue 2617（v10.2）：一个同心三环——可写率 · 需求已定义率 · 本月补齐进度；依据层可用率在图例，低于门槛标红
   const rings = c.querySelectorAll('[aria-label="三环"] svg[role=img]:not(.spark)');
-  expect([...rings].map((r) => r.getAttribute("aria-label"))).toEqual(["可写率 62%", "需求已定义率 74%", "依据层可用率 91%"]);
-  expect(rings[2].innerHTML).toContain("var(--crim)");        // 低于门槛红，一色一义
-  expect(rings[0].innerHTML).toContain("var(--amber)");       // 62%：50～80 琥珀
+  expect([...rings].map((r) => r.getAttribute("aria-label"))).toEqual(["可写率 62%，需求已定义率 74%，本月补齐进度 —"]);
+  expect(rings[0].querySelectorAll("circle").length).toBe(3 + 2);   // 三条底环 + 有数的两环
+  expect(c.querySelector('[aria-label="三环"] .lt-r').textContent).toBe("依据层可用 91%（门槛 95%）");
   const tr = c.querySelector('[aria-label="30 天走势"]');
   expect(tr.querySelector("svg polyline").getAttribute("points").split(" ")).toHaveLength(3);
   const rd = c.querySelector('[aria-label="各域可写率"]');
@@ -337,9 +340,9 @@ test("AC-health-10：六期 B57 健康总览只加一行试写校准入口：上
     kbTrialCalibration: () => Promise.resolve({ last: { date: "2026-12-01", deviated: 2, judged: 6, rules_version: "r1" }, pending: 1, cards: [] }) });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  const line = c.querySelector('[aria-label="试写校准"]');
-  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 33.3%（阈值 5%）· 超过阈值 · 2/6 格 · → 待审建议 1 项");
-  expect(line.querySelector("a").getAttribute("href")).toBe("/my-tasks");
+  // issue 2617（v10.2 页脚）：试写校准并进页脚一句，待审建议卡在“我的任务”
+  expect(c.querySelector('[aria-label="试写校准"]')).toBeNull();
+  expect(c.querySelector('[aria-label="图下注"]').textContent).toContain("每月试写校准偏差 33.3%（阈值 5%） · 超过阈值");
 });
 
 test("AC-health-10：六期 B57 尚未校准、无待审建议时只显示状态，不给入口", async () => {
@@ -348,8 +351,8 @@ test("AC-health-10：六期 B57 尚未校准、无待审建议时只显示状态
     kbTrialCalibration: () => Promise.resolve({ last: null, pending: 0, cards: [] }) });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  const line = c.querySelector('[aria-label="试写校准"]');
-  expect(line.textContent).toBe("上次校准：尚未校准 · 无待审建议");
+  const line = c.querySelector('[aria-label="图下注"]');
+  expect(line.textContent).toContain("尚未试写校准");
   expect(line.querySelector("a")).toBeNull();
 });
 

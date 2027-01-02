@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
-import { TrialLine, heatConclusion, trendConclusion } from "./KbHealthOverview.jsx";
+import { trialText, heatConclusion, trendConclusion } from "./KbHealthOverview.jsx";
 import { PlanLine, planConclusion } from "./KbHealthPlan.jsx";
-import { flowConclusion, kpiNotes } from "./KbGaps.jsx";
+import { flowConclusion, flowLinks, kpiNotes, sankey } from "./KbGaps.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,13 +37,11 @@ test("热力图结论：四态格数 + 先补最差的一格（不能写优先�
   expect(heatConclusion({ domains: [], cells: [] })).toBe("");
 });
 
-test("试写校准行写“偏差 x%（阈值 5%）”，超阈值标出", async () => {
-  let c = await render(<TrialLine t={{ last: { date: "2026-12-01", deviated: 1, judged: 30, rate: 3.3 }, threshold: 5, pending: 0 }} />);
-  expect(c.textContent).toContain("偏差 3.3%（阈值 5%）");
-  expect(c.textContent).toContain("1/30 格");
-  expect(c.textContent).not.toContain("超过阈值");
-  c = await render(<TrialLine t={{ last: { date: "2026-12-01", deviated: 3, judged: 6, rate: 50 }, threshold: 5, pending: 1 }} />);
-  expect(c.textContent).toContain("偏差 50%（阈值 5%）· 超过阈值");
+test("试写校准并进页脚一句“每月试写校准偏差 x%（阈值 5%）”，超阈值标出", () => {
+  expect(trialText({ last: { date: "2026-12-01", deviated: 1, judged: 30, rate: 3.3 }, threshold: 5, pending: 0 })).toBe("每月试写校准偏差 3.3%（阈值 5%）");
+  expect(trialText({ last: { date: "2026-12-01", deviated: 3, judged: 6, rate: 50 }, threshold: 5, pending: 1 })).toBe("每月试写校准偏差 50%（阈值 5%） · 超过阈值");
+  expect(trialText({ last: null, pending: 0 })).toBe("尚未试写校准");
+  expect(trialText(null)).toBe("");
 });
 
 test("月度计划：结论句比较实际与计划累积，曲线两条（计划虚线 + 实际）", async () => {
@@ -68,4 +66,16 @@ test("缺口与补齐：KPI 附注“本周 -N”“待认可 N（后补清单�
   const s = flowConclusion({ flow: { pool: 10, agent: 5, review: 1, human: 3, pending: 2 },
     rows: [{ origin_label: "项目试写" }, { origin_label: "项目试写" }, { origin_label: "检索落空" }], pending_rows: [{ origin_label: "检索落空" }, { origin_label: "项目试写" }] });
   expect(s).toBe("项目试写带来的缺口最多；平台在补 6 条，卡在人身上 3 条，待认可 2 条已按勉强发布、不阻塞。");
+});
+
+// issue 2617（v10.2 缺口与补齐“流向”）：桑基图 来源 → 卡在哪；条带按数量分、左右节点合计一致；老后端无 links 时退回缺口池三条
+test("流向桑基图：来源 → 卡在哪按 links 画，右栏按 Agent / 等投料 / 卡在人身上 / 待认可排序；无 links 退回缺口池", () => {
+  const links = [{ from: "写稿缺槽", to: "person", n: 3 }, { from: "写稿缺槽", to: "agent", n: 1 }, { from: "定时巡检", to: "agent", n: 4 }];
+  const g = sankey(links);
+  expect(g.left.map((n) => [n.name, n.v])).toEqual([["写稿缺槽", 4], ["定时巡检", 4]]);
+  expect(g.right.map((n) => [n.name, n.v])).toEqual([["Agent 自动补", 5], ["卡在人身上", 3]]);
+  expect(g.bands).toHaveLength(3);
+  expect(g.bands.every((b) => b.d.startsWith("M") && b.d.endsWith("Z"))).toBe(true);
+  expect(flowLinks({ agent: 2, review: 1, human: 3, pending: 0 })).toEqual([{ from: "缺口池", to: "agent", n: 3 }, { from: "缺口池", to: "person", n: 3 }]);
+  expect(flowLinks({ links: [{ from: "其他", to: "feed", n: 0 }] })).toEqual([]);
 });

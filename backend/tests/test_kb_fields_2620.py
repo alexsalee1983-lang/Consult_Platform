@@ -127,7 +127,7 @@ def test_overview_updated_at_reason_counts_and_base_rates():
                 for k, v in (c.get("reasons") or {}).items():
                     want[k] += v
         assert ov["reason_counts"] == want
-        old = utcnow().date() - timedelta(days=reconcile.BASE_DAYS + 1)
+        old = utcnow().date() - timedelta(days=31)
         for s in db.scalars(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date <= old)):
             db.delete(s)
         db.commit()

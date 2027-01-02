@@ -120,3 +120,22 @@ def test_board_endpoint_roles():
 def test_pool_task_cards_open_single_card_page():
     from app.kb import link_pool  # A156 单卡处理页优先；缺口与补齐页按 ?kind=pool / onto 筛选列出同一批
     assert link_pool.LINK == "/kb/card/pool?ref={ref}"
+
+
+def test_flow_links_source_to_wait():
+    """issue 2617（v10.2 缺口与补齐“流向”桑基图）：flow.links 按 来源 → 卡在哪 计数，所有未补缺口各计一次；
+    平台在补与审核中都记“agent”，没有触发信号的来源记“其他”。"""
+    s = _seed(secrets.token_hex(3))
+    with SessionLocal() as db:
+        db.query(KbGap).filter(KbGap.gap_key == s["keys"]["extract"]).update({"kinds": {"draft": 2}})
+        db.commit()
+        b = gap_board.board(db, now=NOW, recon=s["recon"])
+        agent_only = gap_board.board(db, now=NOW, wait="agent", recon=s["recon"])
+    links = b["flow"]["links"]
+    assert sum(x["n"] for x in links) == b["flow"]["pool"] == 5
+    assert {x["to"] for x in links} <= {"agent", "feed", "person", "approve"}
+    assert sum(x["n"] for x in links if x["to"] == "agent") == 2          # 采集 1 + 审核中 1
+    assert sum(x["n"] for x in links if x["from"] == "其他") == 4
+    ext = next(r for r in b["rows"] if r["fix"] == "萃取题")
+    assert [x for x in links if x["from"] != "其他"] == [{"from": "写稿缺槽", "to": ext["wait_key"], "n": 1}]
+    assert agent_only["flow"]["links"] == links                           # 切“Agent 在补”不改流向

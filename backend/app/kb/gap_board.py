@@ -170,6 +170,12 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     pending = [r for r in out if r["endorse_pending"]]
     out = [r for r in out if not r["endorse_pending"]]
     blocking = len(human) - len(pending)
+    # issue 2617（v10.2“流向”桑基图）：来源 → 卡在哪，所有未补缺口各计一次（平台在补、审核中都记 agent）；不随清单筛选变
+    link: dict[tuple[str, str], int] = {}
+    for f, t in [*((r["origin_label"] or "其他", r["wait_key"]) for r in [*out, *pending]),
+                 *((_origin(g, "")[0] or "其他", "agent") for g in rows if kind[g.id] != "human")]:
+        link[(f, t)] = link.get((f, t), 0) + 1
+    links = [{"from": f, "to": t, "n": n} for (f, t), n in sorted(link.items(), key=lambda x: (-x[1], x[0]))]
 
     def related(r: Mapping[str, Any], who: tuple[str, set[str] | None]) -> bool:
         return r["who"] == who[0] or (who[1] is not None and r["cell"].split(":")[0] in who[1])
@@ -206,7 +212,8 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
                                          "human": sum(1 for g in week if owner(g) == "human")},
                      "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
             "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
-                     "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
+                     "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week),
+                     "links": links},
             "counts": counts, "rows": out[offset:offset + limit], "total": total, "offset": offset, "limit": limit,
             "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
 
