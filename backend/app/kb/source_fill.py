@@ -284,6 +284,16 @@ def mask_contacts(text: str) -> tuple[str, dict[str, int]]:
     return masked, r.counts()
 
 
+def preflight(d: sources.Doc, data: bytes, failed: list[str]) -> dict[str, int]:
+    """#2629：入库前按补全同一口径（邮箱、手机号先脱敏，再对发往网关的消息跑平台 guard）预检原件，
+    返回命中类别 → 次数（没命中为空）。命中的整份标“不收”、不进补全，免得补全时逐条驳回；规则不放宽、不另起检测。"""
+    from ..services import guard
+
+    sent, _ = mask_contacts(_text(d, data))
+    r = guard.check(_message(d, failed, sent))
+    return r.counts() if r.blocked else {}
+
+
 def _ask(db: Session, d: sources.Doc, failed: list[str], text: str) -> tuple[str, dict, str]:
     """返回 (状态 ok / agent / confidential, Agent 返回, 模型)。"""
     try:

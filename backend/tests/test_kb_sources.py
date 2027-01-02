@@ -804,6 +804,7 @@ def test_split_all_reports_truncated_count(tmp_path):
                                  encoding="utf-8")
     (tmp_path / "m.csv").write_text("文件名,名称,切分方式\nlaw.txt,示范截断办法,law\n", encoding="utf-8")
     r = sources.split_all(tmp_path / "m.csv", src, out)
-    assert r.docs[0].entries == 3 and r.docs[0].truncated == 2
+    # #2629：第二条以逗号结尾（句中截断）并入下一段重切，不单独入库；合并后仍不以句末标点结尾的照旧只记数
+    assert r.docs[0].entries == 2 and r.docs[0].truncated == 1
     assert "complete" not in r.docs[0].failed
-    assert json.loads((out / "_report.json").read_text(encoding="utf-8"))["docs"][0]["truncated"] == 2
+    assert json.loads((out / "_report.json").read_text(encoding="utf-8"))["docs"][0]["truncated"] == 1

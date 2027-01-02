@@ -1501,7 +1501,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
     if dry:                                                    # issue 1986：回扫先出按原因的计数
         n = {k: sum(getattr(d, k) for d in r.docs) for k in ("published", "agent", "manual", "recollect", "unchanged")}
         print(f"dry-run（未改库）：自动发布 {n['published']}，交 Agent 补全 {n['agent']}，转人工 {n['manual']}，"
-              f"退回重采 {n['recollect']}，无变化 {n['unchanged']}，疑似改标题整份跳过 {r.routes().get('renamed', 0)} 份")
+              f"退回重采 {n['recollect']}，无变化 {n['unchanged']}，疑似改标题整份跳过 {r.routes().get('renamed', 0)} 份，"
+              f"正文重复跳过 {sum(d.duplicate for d in r.docs)}，原件预检不收 {sum(d.confidential for d in r.docs)}")  # #2629
         reasons: dict[str, int] = {}
         for d in r.docs:
             if d.manual:
@@ -1515,6 +1516,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
         print(f"{d.title}：自动发布 {d.published}，转人工 {d.manual}，无变化 {d.unchanged}"
               + (f"，交 Agent 补全 {d.agent}" if d.agent else "")
               + (f"，已下线跳过 {d.retired}" if d.retired else "")
+              + (f"，正文与已发布重复跳过 {d.duplicate}" if d.duplicate else "")
+              + (f"，原件预检命中整份不收 {d.confidential}" if d.confidential else "")
               + (f"，退回 {d.rejected}（不入库）" if d.rejected else "") + (f"；{d.message}" if d.message else ""))
         if d.failed:
             print("  核验未通过：" + "；".join(sources.VERIFY_RULES[k] for k in d.failed))
