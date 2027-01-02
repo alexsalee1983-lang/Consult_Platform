@@ -1,4 +1,5 @@
-// 六期 issue 1910（总成第四节“逾期冒泡”、60-v10 tasks）：我的任务顶部逾期冒泡层，与下方分层同一数据源
+// 六期 issue 1910（总成第四节“逾期冒泡”）→ issue 2621（v10.2 普查）：演示 tasks 没有顶部冒泡层，逾期项在任务列表里标红“逾期”并整行点进处理页，
+// 问候区分层计数含逾期；冒泡层是重复块，已删
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -36,36 +37,21 @@ const T = (over) => [
 const mine = (tasks) => ({ tasks, kinds: {}, quota: 10, folded: 0, pending: tasks.length, minutes: 30, auto_done: 0,
   member_projects: 1, layers: {}, groups: {}, domains: {} });
 
-test("有逾期时顶部冒泡层显示，计数正确，整行点击指向对应页", async () => {
+test("逾期项不再单独冒泡：在任务列表里标红“逾期”，整行指向处理页", async () => {
   stub.myTasks = () => Promise.resolve(mine(T(true)));
   const c = await render();
-  const b = c.querySelector('[aria-label="逾期冒泡"]');
-  expect(b).toBeTruthy();
-  expect(b.querySelector(".cnt").textContent).toBe("2");
-  const items = [...b.querySelectorAll("li")];
-  expect(items).toHaveLength(2);
-  expect(items[0].textContent).toContain("会议行动项：补数据资产清单");
-  const hrefs = items.map((li) => li.querySelector("a").getAttribute("href"));   // issue 2071：整行点击
-  expect(hrefs[0]).toContain("/projects/BANK-A/meetings");
-  expect(hrefs[1]).toContain("/projects/BANK-A/deliverables/2");
-  expect(items[0].querySelector("a").textContent).toContain("会议行动项：补数据资产清单");
-  // 冒泡层在待办面板之前（置顶）
+  expect(c.querySelector('[aria-label="逾期冒泡"]')).toBeNull();
   const todo = c.querySelector('section[aria-label="待办"]');
-  expect(b.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const rows = [...todo.querySelectorAll("a.tk")].filter((a) => a.querySelector(".due.r"));
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toContain("会议行动项：补数据资产清单");
+  expect(rows[0].querySelector(".due.r").textContent).toBe("逾期");
+  expect(rows[0].getAttribute("href")).toContain("/projects/BANK-A/meetings");
+  expect(rows[1].getAttribute("href")).toContain("/projects/BANK-A/deliverables/2");
 });
 
-test("无逾期时不显示冒泡层；逾期项完成（重算后不在清单）即消失", async () => {
+test("无逾期时列表里没有红色“逾期”标", async () => {
   stub.myTasks = () => Promise.resolve(mine(T(false)));
   const c = await render();
-  expect(c.querySelector('[aria-label="逾期冒泡"]')).toBeNull();
-  expect(c.querySelector('section[aria-label="待办"]')).toBeTruthy();
-});
-
-test("只剩一项逾期时计数为 1", async () => {
-  const ts = T(true);
-  stub.myTasks = () => Promise.resolve(mine([ts[0], { ...ts[1], overdue: false }, ts[2]]));
-  const c = await render();
-  const b = c.querySelector('[aria-label="逾期冒泡"]');
-  expect(b.querySelector(".cnt").textContent).toBe("1");
-  expect(b.querySelectorAll("li")).toHaveLength(1);
+  expect(c.querySelector('section[aria-label="待办"] .due.r')).toBeNull();
 });

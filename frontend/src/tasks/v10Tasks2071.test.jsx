@@ -46,17 +46,6 @@ test("超出额度折叠的卡照常列出，不再有“已折叠 / 展开”�
   for (const n of c.querySelectorAll("[title]")) expect(n.getAttribute("title")).not.toMatch(/分钟|小时/);   // 排序口径可留，工时数字不显示
 });
 
-test("逾期冒泡整行点击进处理页，行内不再有“去处理”按钮", async () => {
-  stub.myTasks = () => Promise.resolve(MINE([
-    { ...base, kind: "action_item", ref_id: 1, title: "会议行动项：补资产清单", overdue: true, link: "/project/BANK-A/n2-run" }]));
-  const c = await render();
-  const b = c.querySelector('[aria-label="逾期冒泡"]');
-  const a = b.querySelector("li a");
-  expect(a.textContent).toContain("会议行动项：补资产清单");
-  expect(a.getAttribute("href")).toContain("/project/BANK-A/n2-run");
-  expect(b.querySelector(".u-btn")).toBeNull();
-});
-
 test("先行启动卡：整卡点开抽屉，只列这个项目，可确认", async () => {
   stub.myTasks = () => Promise.resolve(MINE([
     { ...base, kind: "early_start", ref_id: 7, title: "BANK-A 合同未签先行启动，第 3 天待确认", link: "/my-tasks?focus=early_start:7" }]));

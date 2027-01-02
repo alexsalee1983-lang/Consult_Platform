@@ -7,6 +7,7 @@ import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { NoPermission, useAuth } from "../auth.jsx";
 import { Loading, LoadFail } from "../components/common.jsx";
+import Icon from "../components/Icon.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
 import { REASON_MAX, canDecide } from "../runtimeConfig.js";
@@ -178,13 +179,13 @@ function Baselines({ products }) {
       <div className="row g6 wrap mb8"><h3 className="h2">产品基线</h3><span className="sub">问卷、资料清单、观察清单 · 基线候选 {rows.filter((b) => b.candidate).length} → <Link className="lnk" to="/settings/rules?tab=ver">版本与审批</Link></span></div>
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>基线</th><th>产品</th><th>版本</th><th>候选</th><th>条目</th><th>流程</th></tr></thead>
+        <thead><tr><th>基线</th><th>产品</th><th>版本</th><th>候选</th><th>流程</th></tr></thead>
         <tbody>
           {rows.map((b) => (
             <tr key={`${b.product.code}-${b.kind}`}>
-              <td>{b.kind}</td><td>{b.product.name}</td><td className="mono">{show(b.version)}</td>
+              <td>{b.kind}</td><td>{b.product.name}</td><td className="mono" title={items(b)}>{show(b.version)}</td>
               <td>{b.candidate ? <StatusChip tone="warn">{b.candidate}</StatusChip> : "—"}</td>
-              <td>{items(b)}</td><td>{b.flow}</td>
+              <td>{b.flow}</td>
             </tr>
           ))}
         </tbody>
@@ -597,6 +598,8 @@ function Pending({ view, onNew }) {
 
 const TABS = [["prod", "产品与模块配置"], ["dlv", "交付规则"], ["kb", "知识规则"], ["tpl", "公司模板"], ["ver", "版本与审批"]];
 const MODE = { approve: ["审批", "info"], propose: ["提议", "info"], readonly: ["只读", "muted"] };
+// issue 2621：演示页签下是“只读”锁条；知识管理员 / 业务负责人另有提议 / 审批，锁条写明
+const MODE_NOTE = { approve: " · 知识管理员提议，你审批后生效", propose: " · 改值写理由提交审批，批准前旧值生效", readonly: " · 知识管理员提议、业务负责人审批" };
 
 export default function SettingsRules() {
   const { user } = useAuth();
@@ -660,8 +663,9 @@ export default function SettingsRules() {
         </table>
         </div>
       </section>
-      <section className="pnl pad" aria-label="规则项">
-        <div className="sub">改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
+      {/* issue 2621（v10.2 普查）：演示 rules-kb 只有护栏图 + 固定项表；规则项现值、文件值和改值提议是实际功能，折叠保留 */}
+      <details className="pnl pad" aria-label="规则项">
+        <summary className="sub">规则项现值与改值{propose ? "（提议）" : ""} · 改值须写理由、升版本、负责人审批，批准前旧值继续生效</summary>
         <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>名称</th><th>现值</th><th>文件值</th><th>版本</th>{propose && <th>改为</th>}</tr></thead>
@@ -691,7 +695,7 @@ export default function SettingsRules() {
             </div>
           </>
         )}
-      </section>
+      </details>
       <WritableDefault key={JSON.stringify(view.writable_default)} view={view} onDone={load} />
     </>
   );
@@ -707,8 +711,9 @@ export default function SettingsRules() {
       {view.can_approve && <ApprovalCards me={user?.username || ""} focus={focus} onDone={load}
         next={`r${(parseInt(String(view.version || "r0").replace(/\D/g, ""), 10) || 0) + 1}`} />}
       <TemplatePacks part="versions" />
-      <section className="pnl pad" aria-label="版本历史">
-        <h2 className="h2">版本历史</h2>
+      {/* issue 2621：演示 rules-ver 的“规则集版本”步骤图已在上方；逐版改动明细与回退提议是实际功能，折叠保留 */}
+      <details className="pnl pad" aria-label="版本历史">
+        <summary className="h2">版本历史与回退</summary>
         {view.history.length === 0 && <div className="sub">还没有页面改动，规则取文件值（{view.file_version}）</div>}
         <ul className="lst">
           {view.history.map((h) => (
@@ -737,7 +742,7 @@ export default function SettingsRules() {
           </div>
         )}
         <div className="sub mt6">改动写理由、升版本；一次提议只出一张负责人审批卡，批准前旧值继续生效；趋势线在生效当天打“口径变更”标记。</div>
-      </section>
+      </details>
     </>
   );
 
@@ -747,10 +752,8 @@ export default function SettingsRules() {
     : { prod: <Products propose={!!view?.can_propose} />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
-      <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title={tab === "tpl" ? "公司模板库" : "规则与阈值"}
-        desc="产品与模块配置、交付规则、知识规则、公司模板合在一页 · 知识管理员提议 → 业务负责人审批 · 项目经理只读">
-        {view && <StatusChip tone="info">规则集 {view.version}</StatusChip>}
-        {mode && <StatusChip tone={mode[1]}>{mode[0]}</StatusChip>}
+      <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title={tab === "tpl" ? "公司模板库" : "规则与阈值"}>
+        {view && <span className="u-chip" aria-label="规则集">规则集 {view.version}</span>}
       </PageHeader>
       {error && view && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
@@ -760,6 +763,7 @@ export default function SettingsRules() {
             onClick={() => { const q = new URLSearchParams(params); q.set("tab", k); setParams(q); }}>{label}{k === "ver" && view?.pending?.length ? ` ${view.pending.length}` : ""}</button>
         ))}
       </div>
+      {mode && <div className="sub mb8" role="note" aria-label="本页权限"><Icon name="lock" /> {mode[0]}{MODE_NOTE[view.mode] || ""}</div>}
       {body}
     </>
   );
