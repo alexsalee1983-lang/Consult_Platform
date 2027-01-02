@@ -168,6 +168,9 @@ test("A-45：质量事件——根因与当前事件两块、两张图、确认�
   expect(h3(c)).toEqual(expect.arrayContaining(["根因", "QE-0105 · P2 · 差距报告引用了已废止条款"]));
   expect(charts(c)).toBeGreaterThanOrEqual(2);
   expect(btns(c)).toContain("确认根因");
+  expect(c.querySelector(".ch-pair.c-1-2 [aria-label='近 90 天根因'] ~ [aria-label='当前事件']")).toBeTruthy();   // issue 2617：根因 | 当前事件
+  expect(c.querySelector("h1").textContent).toBe("质量事件");
+  expect([...c.querySelectorAll("[data-level]")].map((x) => x.textContent)).toEqual(["P1 0 · 无倒计时", "P2 1", "P3 1"]);
   act(() => root.unmount()); el.remove();
   c = await render(<QualityIncidents />, "/quality-incidents?tab=poison");
   expect(h3(c)).toContain("投毒处置 · 5 步");

@@ -137,6 +137,9 @@ export const PAGES = [
   // kopsk（负责人 01-02 五处冲突结论：初筛按来源列、位置在来源与采集页签）：入库批次页签不再出初筛小表，批次表按演示六列
   { id: "kopsk", route: "/kb/batches", role: "km", acct: "KB_EXPERT", enforce: false, keep: [],
     absent: ["[aria-label='初筛']", "[aria-label='批次列表'] th:nth-child(7)"] },
+  // qevents：根因 | 当前事件（c-1-2）；旧三格分级计数、八步说明句、分级下拉不再出
+  { id: "qevents", route: "/quality-incidents", role: "ld", acct: "LEAD", enforce: false, keep: [],
+    absent: [".qi-board", ".qi-box", "select[aria-label='按分级过滤']"] },
   { id: "projects", route: "/projects", role: "gw", acct: "CONSULTANT", enforce: true, keep: [] },
   { id: "portfolio", route: "/portfolio", role: "ld", acct: "LEAD", enforce: true, keep: [] },
   { id: "deletions", route: "/deletions", role: "ld", acct: "LEAD", enforce: true, keep: [] },

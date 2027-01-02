@@ -40,33 +40,37 @@ export function focusIncident(items = []) {
   return open.sort((a, b) => (RANK[a.level] ?? 3) - (RANK[b.level] ?? 3) || String(a.created_at).localeCompare(String(b.created_at)))[0] || null;
 }
 const STATE = { d: "d", c: "c", late: "r" };
-function Focus({ inc, onOpen }) {
-  const prog = stepProgress(inc);
+// issue 2617（v10.2 qevents）：P1～P3 未关闭数并进当前事件卡一行芯片（不再单独三格），有遏制倒计时的带上
+function LevelChips({ items }) {
+  return levelBoxes(items).map((b) => {
+    const tip = b.hot ? b.hint : b.level === "P1" && !b.n ? "无倒计时" : "";
+    return <span key={b.level} data-level={b.level} className={`u-chip ${b.hot ? "c-r" : b.n ? "c-a" : "c-n"}`}>{`${b.level} ${b.n}${tip ? ` · ${tip}` : ""}`}</span>;
+  });
+}
+function Focus({ inc, items, onOpen }) {
+  const prog = inc ? stepProgress(inc) : [];
   const label = STEPS[prog.findIndex((k) => k === "c" || k === "late")]?.label;
   return (
     <div className="pnl pad" aria-label="当前事件">
-      <div className="sb"><h3 className="h2">{[inc.no || `#${inc.id}`, inc.level || "未分级", inc.category_label || CATEGORIES[inc.category] || inc.category].join(" · ")}</h3>
-        <span className="u-chip c-a">{statusLabel(inc.status)}</span></div>
-      <StepChain label="八步处置进度" steps={prog.map((k, i) => ({ label: STEPS[i].label, state: STATE[k] || "" }))} />
-      <div className="row mt6"><span className="sub">{dueText(inc)}</span><span className="sp" />
-        <button type="button" className="u-btn pri sm" onClick={() => onOpen(inc.id)}>{label === "根因" ? "确认根因" : label ? `去${label}` : "查看"}</button></div>
+      {inc ? (
+        <>
+          <div className="sb"><h3 className="h2">{[inc.no || `#${inc.id}`, inc.level || "未分级", inc.category_label || CATEGORIES[inc.category] || inc.category].join(" · ")}</h3>
+            <span className="u-chip c-a">{statusLabel(inc.status)}</span></div>
+          <StepChain label="八步处置进度" steps={prog.map((k, i) => ({ label: STEPS[i].label, state: STATE[k] || "" }))} />
+        </>
+      ) : <div className="sb"><h3 className="h2">当前事件</h3><span className="sub">没有未关闭的事件</span></div>}
+      <div className="row wrap mt6"><LevelChips items={items} /><span className="sp" />
+        {inc && <button type="button" className="u-btn pri sm" onClick={() => onOpen(inc.id)}>{label === "根因" ? "确认根因" : label ? `去${label}` : "查看"}</button>}</div>
     </div>
   );
 }
 
+// v10.2 qevents：根因 | 当前事件（c-1-2）
 function Board({ items, onOpen }) {
-  const boxes = levelBoxes(items);
   const rc = rootCauses(items);
   const parts = rc.parts.map((p, i) => ({ ...p, color: p.label === "根因待定" ? RC_COLORS[4] : RC_COLORS[i] }));
   return (
-    <div className="qi-board">
-      {boxes.map((b) => (
-        <div key={b.level} className={`pnl pad qi-box${b.hot ? " hot" : ""}`} data-level={b.level}>
-          <b className="mono qi-n">{b.n}</b>
-          <span className="tx2">{b.level} 未关闭</span>
-          <div className="sub">{b.hint}</div>
-        </div>
-      ))}
+    <div className="ch-pair c-1-2">
       <div className="pnl pad" aria-label="近 90 天根因">
         <div className="row g6"><h3 className="h2">根因</h3><span className="sub">近 90 天 · {rc.total} 件</span></div>
         <div className="row g12 mt6">
@@ -74,25 +78,13 @@ function Board({ items, onOpen }) {
           {rc.total ? <Legend parts={parts} /> : <div className="sub">近 90 天没有登记事件</div>}
         </div>
       </div>
-      {focusIncident(items) && <Focus inc={focusIncident(items)} onOpen={onOpen} />}
+      <Focus inc={focusIncident(items)} items={items} onOpen={onOpen} />
     </div>
   );
 }
 
 function fmt(t) {
   return fmtTime(t, { sec: true, empty: "—" });
-}
-
-function Summary({ s }) {
-  if (!s) return null;
-  return (
-    <div className="row wrap">
-      <span className="u-chip c-c">未关闭 {s.open}</span>
-      {LEVELS.map((lv) => <span key={lv} className={`u-chip ${LEVEL_CLS[lv]}`}>{lv} {s.by_level?.[lv] ?? 0}</span>)}
-      <span className="u-chip c-n">未分级 {s.by_level?.ungraded ?? 0}</span>
-      <span className={`u-chip ${s.overdue ? "c-r" : "c-g"}`}>遏制超时 {s.overdue}</span>
-    </div>
-  );
 }
 
 // 遏制“回滚 Agent 版本”（四期 F3②g）：选 Agent 与版本库里的已合入版本；已回滚的可带理由撤销。
@@ -277,32 +269,18 @@ function Detail({ id, onChanged }) {
   );
 }
 
-function Incidents({ initialId }) {
+// issue 2617：演示没有的说明句、重复计数芯片、分级下拉删去；台账表与处置（承载功能）保留在两块之下，状态筛选按演示 B-45-1
+function Incidents({ initialId, data, error, load }) {
   const [status, setStatus] = useState("open");
-  const [level, setLevel] = useState("");
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
   const [sel, setSel] = useState(initialId);
-  const load = useCallback(() => {      // 一次取全部，计数与环形不受筛选影响；筛选在页面上做
-    setError(null);
-    api.qualityIncidents("", "").then(setData).catch((e) => setError(e.message));
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  const items = (data?.items || []).filter((i) => (!status || (i.status === "closed") === (status === "closed"))
-    && (!level || i.level === level));
+  const items = (data?.items || []).filter((i) => !status || (i.status === "closed") === (status === "closed"));
   return (
     <>
-      <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日；遏制超时标红并进“我的任务”。处置记录只追加。</div>
       {data && <Board items={data.items} onOpen={setSel} />}
-      <Summary s={data?.summary} />
       <div className="row wrap">
         {STATUS_FILTER.map(([v, label]) => (
           <button key={v || "all"} className={`u-btn sm${v === status ? " on" : ""}`} aria-pressed={v === status} onClick={() => setStatus(v)}>{label}</button>
         ))}
-        <select className="inp" aria-label="按分级过滤" value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="">全部分级</option>
-          {LEVELS.map((lv) => <option key={lv} value={lv}>{lv}</option>)}
-        </select>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
       {!data && !error && <Loading />}
@@ -340,20 +318,23 @@ function Incidents({ initialId }) {
 export default function QualityIncidents() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "poison" ? "poison" : "incidents";
-  const [poisonOpen, setPoisonOpen] = useState(0);
-  useEffect(() => {
-    api.kbPoisonList("").then((xs) => setPoisonOpen((xs || []).filter((x) => x.status !== "closed").length))
-      .catch(() => setPoisonOpen(0));
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => {      // 一次取全部，计数、环形与页签角标不受筛选影响；筛选在页面上做
+    setError(null);
+    api.qualityIncidents("", "").then(setData).catch((e) => setError(e.message));
   }, []);
+  useEffect(() => { load(); }, [load]);
+  const open = (data?.items || []).filter((i) => i.status !== "closed").length;
   const go = (t) => setParams(t === "poison" ? { tab: "poison" } : {});
   return (
     <div className="col g12">
-      <PageHeader cap="业务负责人 · 仅负责人" title="AI 质量事件" />
+      <PageHeader cap="系统 · 业务负责人" title="质量事件" />
       <div className="u-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "incidents"} className={tab === "incidents" ? "on" : undefined}
-          onClick={() => go("incidents")}>质量事件</button>
+          onClick={() => go("incidents")}>质量事件{open > 0 && <span className="u-chip c-a ml6">{open}</span>}</button>
         <button type="button" role="tab" aria-selected={tab === "poison"} className={tab === "poison" ? "on" : undefined}
-          onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="u-chip c-a ml6">{poisonOpen}</span>}</button>
+          onClick={() => go("poison")}>投毒处置</button>
       </div>
       {tab === "poison" ? (
         <>
@@ -363,7 +344,7 @@ export default function QualityIncidents() {
           </section>
           <KbPoison embedded />
         </>
-      ) : <Incidents initialId={Number(params.get("id")) || null} />}
+      ) : <Incidents initialId={Number(params.get("id")) || null} data={data} error={error} load={load} />}
     </div>
   );
 }
