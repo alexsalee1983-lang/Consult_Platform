@@ -423,15 +423,17 @@ def pending_ids(db: Session) -> set[str]:
 
     rules, today = reconcile.load_rules(), utcnow().date()
     q = select(KbItem).where(KbItem.current_version_id.is_not(None), KbItem.retired.is_(False))
-    return {i.doc_id for i in db.scalars(q)
-            if kb_meta.layer_of(i.doc_type, i.knowledge_kind or "") == "实践" and _state(db, i, rules, today)[0] == "待认可"}
+    items = [i for i in db.scalars(q) if kb_meta.layer_of(i.doc_type, i.knowledge_kind or "") == "实践"]
+    vers = {v.id: v for v in db.scalars(select(KbVersion).where(KbVersion.id.in_([i.current_version_id for i in items])))} if items else {}
+    return {i.doc_id for i in items if _state(db, i, rules, today, vers.get(i.current_version_id))[0] == "待认可"}
 
 
-def _state(db: Session, item: KbItem, rules: object, today: date) -> tuple[str, bool]:
+def _state(db: Session, item: KbItem, rules: object, today: date, cur: KbVersion | None = None) -> tuple[str, bool]:
     """条目状态与“参考”标签（详情、列表共用一份口径，#2040）。"""
     from ..kb import reconcile
 
-    cur = db.get(KbVersion, item.current_version_id) if item.current_version_id else None
+    if cur is None and item.current_version_id:
+        cur = db.get(KbVersion, item.current_version_id)
     if cur is None:
         return "已下线" if item.retired else "", False
     reference = "征求意见" in f"{cur.ref_document}{cur.ref_version}{cur.title}"
