@@ -122,3 +122,18 @@ test("A169 收尾四节点按后端顺序显示，处置节点带保留期倒计
   expect(c.querySelector('[aria-label="保留期倒计时"]').textContent).toBe("保留期还剩 180 天（2027-07-15 到期）");
   expect(c.textContent).not.toMatch(BANNED);
 });
+
+test("issue 2610 交付件未全部定稿：发起置灰，逐项列缺项并带链接到该交付件（不显示内部编号）", async () => {
+  stub.closingDeletion = vi.fn(async () => ({
+    ...state(true), ready: false, blocked_reason: "验收、复盘、归档完成后才能发起（还差：交付件定稿 2 件）",
+    missing_deliverables: [{ code: "D4", title: "差距分析报告" }, { code: "D6", title: "" }],
+  }));
+  const c = await render(<MemoryRouter><ClosingDeletion code="BANK-A" isManager /></MemoryRouter>);
+  expect(btn(c, "发起资料删除").disabled).toBe(true);
+  expect(btn(c, "发起资料删除").title).toContain("交付件全部定稿");
+  const links = [...c.querySelectorAll('[aria-label="未定稿交付件"] a')];
+  expect(links.map((a) => a.getAttribute("href"))).toEqual(["/project/BANK-A/docs?d=D4", "/project/BANK-A/docs?d=D6"]);
+  expect(links.map((a) => a.textContent)).toEqual(["→ 差距分析报告", "→ 制度包"]);
+  expect(c.textContent).toContain("还差：交付件定稿 2 件");
+  expect(c.textContent).not.toMatch(BANNED);
+});

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, DELETION_STATUS } from "../api.js";
 import { DeclareInputs } from "../pages/Deletions.jsx";
+import { delivName } from "../delivNames.js";
 import { LoadFail, Loading } from "./common.jsx";
+import RelLink from "./RelLink.jsx";
 
 // 六期 A166 收尾“处置”节点（54-v4）：验收 → 复盘 → 归档 完成后，项目经理发起资料删除（输代号 + 勾声明），
 // 业务负责人在“资料删除”页终确认后生成删除确认书（DC-编号）待客户签收。只有发起和终确认由人做。
@@ -61,10 +63,20 @@ export default function ClosingDeletion({ code, isManager }) {
         <span className="sub">{msg}</span>
         <span className="f1" />
         {isManager && !pending && !req?.certificate_no
-          ? <button className="u-btn pri" disabled={!st.ready} title={st.ready ? undefined : "验收、复盘、归档完成后才能发起"}
+          ? <button className="u-btn pri" disabled={!st.ready} title={st.ready ? undefined : "验收、复盘、归档完成后才能发起；交付件全部定稿"}
             onClick={() => setOpen(true)}>发起资料删除</button>
           : <span className="sub">项目经理发起，业务负责人终确认</span>}
       </div>
+      {!st.ready && !pending && !req?.certificate_no && st.missing_deliverables?.length > 0 && (
+        <div className="row g6 wrap mt8" aria-label="未定稿交付件">{/* issue 2610：置灰列缺项、带链接（总成 2.11） */}
+          <span className="sub">未定稿：</span>
+          {st.missing_deliverables.map((d) => (
+            <RelLink key={d.code} to={`/project/${encodeURIComponent(code)}/docs?d=${encodeURIComponent(d.code)}`}>
+              {delivName(d.code, d.title)}
+            </RelLink>
+          ))}
+        </div>
+      )}
       <ol className="lst sub mt8" aria-label="处置分工">
         {st.chain.map((c) => <li key={c.step}><b>{c.step}</b> · {c.by}：{c.what}</li>)}
       </ol>

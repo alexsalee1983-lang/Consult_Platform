@@ -11,7 +11,7 @@ from app.cli import main as cli_main
 from app.core.db import SessionLocal
 from app.core.permissions import CONSULTANT, PROJECT_LEAD, SECURITY_AUDITOR
 from app.main import app
-from app.models import AuditLog, Project
+from app.models import AuditLog, Deliverable, Project
 from app.project import deletion, disposal
 from app.services import storage
 
@@ -29,6 +29,15 @@ def _set(code: str, **kw) -> None:
         p = db.scalar(select(Project).where(Project.code == code))
         for k, v in kw.items():
             setattr(p, k, v)
+        db.commit()
+
+
+def sign_all(code: str) -> None:
+    """把项目全部交付件置为定稿（signed），满足 #2610 删除前置条件。"""
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        for d in p.deliverables:
+            d.status = "signed"
         db.commit()
 
 
@@ -55,6 +64,7 @@ def test_closing_two_step_flow(monkeypatch):
         _set(code, accepted_on=clock.today(), retro_state="skipped")
         assert [s["done"] for s in c.get(url).json()["steps"]] == [True, True, False]
         archived["v"] = True
+        sign_all(code)
         assert c.get(url).json()["ready"] is True
         assert m.post(url, json=body).status_code == 403                                  # 只有项目经理
         assert c.post(url, json={**body, "declared": False}).status_code == 422           # 未勾声明
@@ -98,6 +108,40 @@ def test_closing_two_step_flow(monkeypatch):
     conf = [json.loads(a.detail or "{}") for a in logs if a.action == "project.deletion.confirm" and a.result == "allowed"]
     assert conf and conf[0]["certificate_no"] == cert
     assert all(code not in (a.detail or "").replace(f'"{code}"', "") for a in logs)   # 不记原文：输入的代号与声明不进明细
+
+
+def test_closing_requires_all_deliverables_final(monkeypatch):
+    """#2610（#2428 选 B）：有一件交付件未定稿时 ready=false，缺项只含编号和名称；发起 409。"""
+    monkeypatch.setattr(storage, "enabled", lambda: False)
+    real_gate = disposal.gate
+    monkeypatch.setattr(disposal, "gate", lambda db, p: {**real_gate(db, p), "done": 2})
+    pm = create_user((CONSULTANT,))
+    code = _project(pm[0])
+    _set(code, accepted_on=clock.today(), retro_state="skipped")
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        if not p.deliverables:
+            p.deliverables.append(Deliverable(code="D4", title="差距分析报告"))
+        for d in p.deliverables:
+            d.status = "signed"
+        left = sorted(p.deliverables, key=lambda d: d.id)[0]
+        left.status = "review"
+        left_code, left_title = left.code, left.title
+        db.commit()
+    url = f"/api/projects/{code}/deletions/closing"
+    c = logged_in_client(app, pm)
+    try:
+        st = c.get(url).json()
+        assert [s["done"] for s in st["steps"]] == [True, True, True]
+        assert st["ready"] is False
+        assert st["missing_deliverables"] == [{"code": left_code, "title": left_title}]   # 不含正文
+        assert "交付件" in st["blocked_reason"] and "定稿" in st["blocked_reason"]
+        assert c.post(url, json={"project_code": code, "declared": True}).status_code == 409
+        sign_all(code)
+        st = c.get(url).json()
+        assert st["ready"] is True and st["missing_deliverables"] == [] and st["blocked_reason"] == ""
+    finally:
+        c.__exit__(None, None, None)
 
 
 def test_certificate_no_format():

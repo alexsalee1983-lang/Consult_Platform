@@ -13,6 +13,7 @@ from app.models import Project
 from app.project import deletion, disposal, retention
 
 from .conftest import create_user, logged_in_client
+from .test_deletion_closing import sign_all
 
 
 def _project(manager: str) -> str:
@@ -59,6 +60,7 @@ def test_closing_nodes_order_countdown_and_same_source(monkeypatch):
         _set(code, retro_state="skipped")
         assert [n["state"] for n in c.get(url).json()["nodes"]] == ["ok", "ok", "cur", "todo"]
         archived["v"] = True
+        sign_all(code)
         st = c.get(url).json()
         assert [n["state"] for n in st["nodes"]] == ["ok", "ok", "ok", "cur"] and st["ready"] is True
 

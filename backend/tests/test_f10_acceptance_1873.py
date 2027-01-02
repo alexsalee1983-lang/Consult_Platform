@@ -28,6 +28,8 @@ def _ready(code: str) -> None:
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         p.accepted_on, p.retro_state = clock.today(), "skipped"
+        for d in p.deliverables:               # #2610：删除前置条件含交付件全部定稿
+            d.status = "signed"
         db.commit()
 
 
