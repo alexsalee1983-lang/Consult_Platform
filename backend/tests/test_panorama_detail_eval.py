@@ -104,5 +104,5 @@ def test_heat_and_mapping_cases() -> None:
     for c in _cases("mapping"):
         x, out = c["expect"], pn.aggregate([], onto, pn.mappings_doc(), today=TODAY)
         assert len(out["domains"]) == x["domains"] and out["layers"] == x["layers"], c["id"]
-        assert [g["key"] for g in out["coverage"]] == x["groups"], c["id"]
+        assert [g["key"] for g in out["coverage"]] == [*x["groups"], "UNMAPPED"], c["id"]   # #2620 末尾“未映射”段
         assert all(0 <= g["rate"] <= 100 for g in out["coverage"]), c["id"]
