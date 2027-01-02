@@ -83,6 +83,8 @@ class DocOutcome:
     rejected: int = 0        # 机密级检测退回、不入库的条款数
     unchanged: int = 0
     retired: int = 0         # #2100：条目已下线、跳过不修订的条数
+    duplicate: int = 0       # #2629：正文与已发布的其他条目相同、提交前跳过的条数
+    confidential: int = 0    # #2629：原件 guard 预检命中、整份标不收的条数
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     message: str = ""
@@ -336,6 +338,22 @@ def _target(db: Session, user: User, e) -> tuple[KbVersion | None, str]:
     return None, f"{e.key}：{r.message}"
 
 
+DUP_MIN_CHARS = 120     # 短于此的条款正文（“本条例自公布之日起施行。”这类）各法规常见相同，不算重复，留给审核规则预判
+
+
+def published_dups(db: Session, entries: list) -> set[str]:
+    """#2629：提交前按正文查已发布（含候选）的其他条目现行版本，同正文的条目 key 跳过不提交（真重复，#2609 KB-019129 类）。
+    只比正文足够长的：短条款各法规常见相同，不在提交前跳过。同一条目的重提照旧按 unchanged / 修订处理。"""
+    by_body = {e.content.body: e for e in entries if len(e.content.body) >= DUP_MIN_CHARS}
+    if not by_body:
+        return set()
+    rows = db.execute(select(KbItem.import_key, KbVersion.body)
+                      .join(KbVersion, KbItem.current_version_id == KbVersion.id)
+                      .where(KbVersion.body.in_(list(by_body)), KbVersion.status.in_(("published", "candidate")),
+                             KbItem.retired.is_(False))).all()
+    return {by_body[body].key for key, body in rows if key != by_body[body].key}
+
+
 def renamed_from(db: Session, d: sources.Doc, entries: list) -> str:
     """清单改了标题时返回库里原来的标题：本份条目编号一个都不在库里，而另一份公开资料的现行条款与本份逐条相同。"""
     if not entries or db.scalar(select(KbItem.id).where(KbItem.import_key.in_([e.key for e in entries])).limit(1)):
@@ -465,6 +483,14 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
         out.route = _route(d, out.failed, agent_off)
         if out.route == "auto" and report.suspended:
             out.route = "manual"
+        if out.route in ("agent", "manual") and (hits := source_fill.preflight(d, data, out.failed)):
+            out.confidential, out.route = len(entries), "confidential"    # #2629：补全必然卡机密级，整份不收
+            out.message = f"原件机密级预检命中（{'、'.join(hits)}），整份标不收、不进补全（两档都不收）"
+            continue
+        dups = published_dups(db, entries)
+        if dups:                                  # #2629：与已发布的其他条目正文相同，提交前跳过
+            entries = [e for e in entries if e.key not in dups]
+            out.duplicate = len(dups)
         if dry_run:
             _dry_count(db, out, entries)
             continue
@@ -515,7 +541,8 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = 
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
                  suspended=bool(report.suspended), manual_reasons=report.manual_reasons(),
                  agent=sum(d.agent for d in report.docs), recollect=sum(d.recollect for d in report.docs),
-                 retired=sum(d.retired for d in report.docs))
+                 retired=sum(d.retired for d in report.docs), duplicate=sum(d.duplicate for d in report.docs),
+                 confidential=sum(d.confidential for d in report.docs))
     return report
 
 

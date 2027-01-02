@@ -958,9 +958,10 @@ def test_confidential_records_guard_counts_without_text(tmp_path, monkeypatch, c
     m = _model(GOOD)
     manifest, src, title = _batch(tmp_path)
     real = source_fill._text
-    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + SECRET)
     with SessionLocal() as db:
         autopublish.run(db, _op(db), manifest, src)
+        # #2629：入库已做原件 guard 预检（命中整份不收）；这里测的是预检前就已在审的积压，原件命中在入库之后注入
+        monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + SECRET)
         assert source_fill.run(db, _job_payload(db))["manual"] == 3
         vs = _versions(db, title)
         sf = _fill(db, vs[0]).findings["source_fill"]
@@ -984,8 +985,9 @@ def _stuck_three(tmp_path, monkeypatch, db):
     _model(GOOD)
     manifest, src, title = _batch(tmp_path)
     real = source_fill._text
-    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + SECRET)
     autopublish.run(db, _op(db), manifest, src)
+    # #2629：入库已做原件 guard 预检（命中整份不收）；这里测的是预检前就已在审的积压，原件命中在入库之后注入
+    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + SECRET)
     assert source_fill.run(db, _job_payload(db))["manual"] == 3
     return _versions(db, title)
 
@@ -1167,10 +1169,10 @@ def test_contact_only_masked_then_filled(tmp_path, monkeypatch):
     m = _model(GOOD)
     manifest, src, title = _batch(tmp_path)
     real = source_fill._text
-    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT)
     with SessionLocal() as db:
         n0 = db.scalar(select(AuditLog.id).order_by(AuditLog.id.desc()).limit(1)) or 0
         autopublish.run(db, _op(db), manifest, src)
+        monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT)
         source_fill.run(db, _job_payload(db))
         sent = json.dumps(m.requests, ensure_ascii=False)
         assert m.requests and "〔邮箱〕" in sent and "〔手机号〕" in sent
@@ -1186,9 +1188,10 @@ def test_contact_plus_secret_still_rejected(tmp_path, monkeypatch):
     m = _model(GOOD)
     manifest, src, title = _batch(tmp_path)
     real = source_fill._text
-    monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT + "登录 password=Xy#82kLm9qT\n")
     with SessionLocal() as db:
         autopublish.run(db, _op(db), manifest, src)
+        # #2629：入库已做原件 guard 预检（命中整份不收）；这里测的是预检前就已在审的积压，原件命中在入库之后注入
+        monkeypatch.setattr(source_fill, "_text", lambda d, data: real(d, data) + CONTACT + "登录 password=Xy#82kLm9qT\n")
         assert source_fill.run(db, _job_payload(db))["manual"] == 3
         sf = _fill(db, _versions(db, title)[0]).findings["source_fill"]
         assert sf["stuck"] == ["confidential"] and not m.requests and "masked" not in sf

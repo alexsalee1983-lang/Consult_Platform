@@ -112,6 +112,7 @@ _LOOSE_NO = re.compile(r"^\s*(\d{1,2}(?:\s*\.\s*\d{1,2}){1,3})(?=$|[\s　]*[\u4e
 _BARE_NO = re.compile(r"^\d{1,2}(?:\.\d{1,2}){1,3}$")    # 只有编号的行（编号与标题分行，至少两级，单个数字像页码不认）
 # 超长条款按句切成几条（续 2、续 3……），不截断（四期 A47）
 _SENTENCE_END = re.compile(r"(?<=[。；！？])|(?<=[.;!?])\s+|(?=•)")
+_COMMA = re.compile(r"[，,、]")
 
 
 def cn_int(s: str) -> int:
@@ -442,8 +443,11 @@ def _item_pieces(lines: list[str], prefix: str = "", key_prefix: str = "") -> li
         label, key = f"{prefix}{_cn_label(n)}", f"{key_prefix}{n}"
         if intro or not subs:
             out.append(Piece(clause=label, key_part=key, heading=heading, text=_join(intro)))
-        out += [Piece(clause=f"{label}{_cn_sub(k)}", key_part=f"{key}-{k}", heading=heading, text=_join(buf))
-                for k, buf in enumerate(subs, 1)]
+        for k, buf in enumerate(subs, 1):
+            # #2629：标题只取所属最近一级——小项有自己的短标题用它，没有的不借大项标题（大项标题进所在章节）
+            own = buf.pop(0) if len(buf) > 1 and len(buf[0]) <= 30 and not buf[0].endswith(_END) else ""
+            out.append(Piece(clause=f"{label}{_cn_sub(k)}", key_part=f"{key}-{k}", heading=own, text=_join(buf),
+                             context=" ".join(x for x in (label, heading) if x) if heading else ""))
     return out
 
 
@@ -840,8 +844,9 @@ def split_long(text: str, size: int = MAX_CLAUSE_CHARS) -> list[str]:
     """超过 size 的正文在句末处切成几段，每段不超过 size；没有句末可切时硬切。"""
     parts: list[str] = []
     while len(text) > size:
-        cut = max((m.start() for m in _SENTENCE_END.finditer(text, 0, size + 1) if m.start() >= size // 2),
-                  default=size)
+        # #2629：续段不在句中截断——取 size 内最后一个句末，没有句末取最后一个逗号，都没有才硬切
+        cut = max((m.start() for m in _SENTENCE_END.finditer(text, 0, size + 1) if m.start() > 0), default=0) \
+            or max((m.end() for m in _COMMA.finditer(text, 0, size)), default=0) or size
         parts.append(text[:cut].strip())
         text = text[cut:].strip()
     return [*parts, text] if text else parts
@@ -852,6 +857,48 @@ def _split_piece(p: Piece) -> list[Piece]:
     return [Piece(clause=p.clause, key_part=p.key_part if i == 1 else f"{p.key_part}-p{i}",
                   heading=p.heading if i == 1 else f"{p.heading}（续 {i}）", text=t, context=p.context)
             for i, t in enumerate((split_refs if p.clause in REF_HEADS else split_long)(p.text) or [p.text], 1)]
+
+
+# ---- #2629 起草侧硬边界校验（#2609 驳回取数：串条、截断、标题错配） ----
+
+HARD_MODES = ("law", "item", "notice")          # 按“条 / 项 / 款”硬边界切的方式；标准、NIST、境外法律不在此列
+MISMATCH = "标题号与正文首个条号不符（程序校验，#2629），不入库"
+_OPEN_END = re.compile(r"[，、,]$")   # 正文末尾是逗号、顿号：句子没完（汉字结尾的短项如“报送对象为安全小组”是正常写法，#2060）
+_LEAD_NO = (("条", re.compile(rf"^\s*第([{_NUM}\d]+)[条條]")), ("项", re.compile(rf"^\s*([{_NUM}]+)、")),
+            ("款", re.compile(rf"^\s*[（(]([{_NUM}]+)[）)]")))
+
+
+def _last_no(clause: str) -> tuple[str, int] | None:
+    """条款号最末一级：“第五条”→(条,5)，“六、”→(项,6)，“六、（五）”→(款,5)；认不出返回 None。"""
+    for kind, rx in (("款", re.compile(rf"[（(]([{_NUM}]+)[）)]$")), ("条", re.compile(rf"第([{_NUM}\d]+)[条條](?:之.*)?$")),
+                     ("项", re.compile(rf"(?:^|\s)([{_NUM}]+)、$"))):
+        if m := rx.search(clause.strip()):
+            return kind, cn_int(m.group(1))
+    return None
+
+
+def clause_matches(p: Piece) -> bool:
+    """标题号 = 正文首个条号：正文开头若带同一级的条号，必须与本条一致（不一致是串条，上一条或下一条的正文切进来了）。"""
+    own = _last_no(p.clause)
+    if own is None:
+        return True
+    for kind, rx in _LEAD_NO:
+        if kind == own[0] and (m := rx.match(p.text)):
+            return cn_int(m.group(1)) == own[1]
+    return True
+
+
+def mend(pieces: list[Piece]) -> list[Piece]:
+    """正文末尾是逗号、顿号（句中截断）的，把下一段并进来重切：下一段多半是断行被误认成新条（#2629，取代 #2527 D4 只记数）。
+    并入后下一段的条号不再单列，连续性核验会标出，照常交 Agent 补全或转人工，不在句中截断入库。"""
+    out: list[Piece] = []
+    for p in pieces:
+        last = out[-1] if out else None
+        if last is not None and last.text and p.text and _OPEN_END.search(last.text):
+            out[-1] = replace(last, text=f"{last.text}{p.clause}{p.heading}{p.text}")
+            continue
+        out.append(p)
+    return out
 
 
 def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], str]:
@@ -877,8 +924,13 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
     entries: list[Entry] = []
     rejected: list[tuple[str, str]] = []
     seen: set[str] = set()
+    if d.mode in HARD_MODES:
+        pieces = mend(pieces)
     for p in [q for p in pieces for q in _split_piece(p)]:
         if d.mode != "catalog" and not p.text:
+            continue
+        if d.mode in HARD_MODES and not clause_matches(p):
+            rejected.append((_key(d, p.key_part), MISMATCH))
             continue
         try:
             e = to_entry(d, p, ocr=is_ocr)
