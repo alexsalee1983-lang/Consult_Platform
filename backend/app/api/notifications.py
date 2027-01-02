@@ -47,6 +47,7 @@ class NotesOut(BaseModel):
     items: list[NoteOut]
     quiet: bool = False      # 附录 F.6（#1822）：勿扰中只累计计数、不弹提示条
     quiet_reason: str = ""   # duty 进行中场次的主问或记录人 / weekend 周末 / hours 个人时段
+    week: dict[str, list] = {}   # #2620 近 7 天通知：days（MM-DD）/ action（要你动手）/ progress（推进），后端全量计数
 
 
 class ReadIn(BaseModel):
@@ -64,7 +65,7 @@ _notify = [Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))]
 def notifications(db: Session = Depends(get_db), user: User = Depends(current_user)) -> NotesOut:
     tasks, read, unread = nt.state(db, user)
     quiet, reason = nt.quiet_state(db, user)
-    return NotesOut(unread=unread, quiet=quiet, quiet_reason=reason, items=[
+    return NotesOut(unread=unread, quiet=quiet, quiet_reason=reason, week=nt.week7(tasks), items=[
         NoteOut(key=nt.key(t), kind=t.kind, title=t.title, link=t.link, project_code=t.project_code, layer=t.layer,
                 read=nt.key(t) in read, ts=t.created_ts) for t in tasks[:nt.LIST_LIMIT]])
 

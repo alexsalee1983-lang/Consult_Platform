@@ -84,9 +84,15 @@ def get_domain(key: str, view: str = Query("ontology", pattern="^(ontology|produ
     if out is None:
         raise HTTPException(404, "没有这个控制域")
     # #2005：控制项“状态”列与健康总览同一口径（产品视图按所选产品，本体视图按全部产品）
-    states = reconcile.control_states(db, [product.upper()] if view == "product" and product else None, industry, region)
+    slots = reconcile.control_slots(db, [product.upper()] if view == "product" and product else None, industry, region)
+    states = reconcile.states_by_control(slots)
     for c in out["controls"]:
         c["state"] = states.get(c["id"])
+    # #2620（#2619 kdom，负责人 01-02“环按控制项计数”）：控制项状态环与 4 层覆盖颜色由后端给，前端不再累加
+    names = ("可写", "勉强", "不能写")
+    out["state_counts"] = {**{k: sum(c["state"] == k for c in out["controls"]) for k in names},
+                           "未定义": sum(c["state"] not in names for c in out["controls"])}
+    out["layer_states"] = reconcile.layer_states(slots, [c["id"] for c in out["controls"]])
     return out
 
 

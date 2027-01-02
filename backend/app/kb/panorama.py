@@ -268,8 +268,12 @@ def domain_detail(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, A
                     "checkpoints": len(c.checkpoints),
                     "citations": sum(citations.get(r.doc_id, 0) for r in mine)})
     out.sort(key=lambda x: (-x["citations"], x["id"]))
-    items = {r.doc_id for x in out for r in by_ctl.get(x["id"], [])}
+    seen = {r.doc_id: r for x in out for r in by_ctl.get(x["id"], [])}
+    items = set(seen)
+    # #2620：本域 4 层合计按条目去重（一条挂多个控制项只计一次），前端不再把各控制项 cells 相加
+    layers = Counter(layer_of(r.doc_type, r.kind) for r in seen.values())
     return {"key": dom.key, "name": dom.name, "controls": out, "items": len(items),
+            "layers": {ly: layers[ly] for ly in LAYERS},
             "checkpoints": sum(x["checkpoints"] for x in out),
             "products": sorted({p for x in out if sum(x["cells"].values()) for p in x["products"]})}
 

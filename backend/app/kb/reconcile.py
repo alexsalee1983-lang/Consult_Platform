@@ -318,14 +318,26 @@ def states_by_control(slots: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     return {cid: LABEL[chapter_status(rs)] for cid, rs in by.items() if rs}
 
 
-def control_states(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
-                   region: str | None = None, base: Path | None = None) -> dict[str, str]:
-    """控制项 → 可写 / 勉强 / 不能写：所选产品（没选取全部 ready 产品）在所选 行业 × 地域（没选取默认组合）下的对账槽位，
-    与健康总览同一份 Engine 结果；没有新格式槽位落到的控制项不返回（页面显示“—”）。"""
+def layer_states(slots: Iterable[Mapping[str, Any]], controls: Iterable[str]) -> dict[str, str]:
+    """#2620（kdom“4 层覆盖”颜色）：落在这些控制项上的槽位按知识层分开，每层用同一章节规则判，返回页面词；没有该层槽位不列。"""
+    keep = set(controls)
+    rows = [s for s in slots if ".".join(str(s["checkpoint"]).split(".")[:3]) in keep]
+    return {lay: LABEL[chapter_status([r for r in rows if r["layer"] == lay])] for lay in dict.fromkeys(r["layer"] for r in rows)}
+
+
+def control_slots(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
+                  region: str | None = None, base: Path | None = None) -> list[dict[str, Any]]:
+    """所选产品（没选取全部 ready 产品）在所选 行业 × 地域（没选取默认组合）下的对账槽位，与健康总览同一份 Engine 结果。"""
     eng = Engine(db, base)
     ind, jur = eng.combo(industry, region)
     prods = [p for p in (products if products is not None else sorted(eng.demands)) if p in eng.demands]
-    return states_by_control(s for p in prods for ch in eng.run(p, ind, jur)["chapter_list"] for s in ch["slots"])
+    return [s for p in prods for ch in eng.run(p, ind, jur)["chapter_list"] for s in ch["slots"]]
+
+
+def control_states(db: Session, products: Iterable[str] | None = None, industry: str | None = None,
+                   region: str | None = None, base: Path | None = None) -> dict[str, str]:
+    """控制项 → 可写 / 勉强 / 不能写（槽位见 control_slots）；没有新格式槽位落到的控制项不返回（页面显示“—”）。"""
+    return states_by_control(control_slots(db, products, industry, region, base))
 
 
 @dataclass

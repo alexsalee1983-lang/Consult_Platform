@@ -165,3 +165,90 @@ def test_page_trend_forecast_line():
     assert reconcile._forecast(pts[:1]) == []
     assert all(p["rate"] == 100 for p in reconcile._forecast([{"date": "2026-12-01", "rate": 90},
                                                               {"date": "2026-12-02", "rate": 99}]))
+
+
+def test_domain_detail_layers_dedup_items():
+    onto = ontology.load()
+    dom = onto.controls["SOC.ORG.01"].domain_key
+    two = [c for c, x in onto.controls.items() if x.domain_key == dom][:2]
+    rows = [_row(1, controls=tuple(two)), _row(2, doc_type="METHOD", controls=(two[0],))]
+    d = pn.domain_detail(rows, onto, {}, dom, citations={})
+    per_ctl = sum(x["cells"]["依据"] for x in d["controls"])
+    assert d["layers"]["依据"] == 1 <= per_ctl                   # 一条挂两个控制项只计一次
+    assert sum(d["layers"].values()) == d["items"] == 2
+
+
+def test_layer_states_same_chapter_rule():
+    from app.kb import reconcile
+
+    slots = [{"checkpoint": "SOC.ORG.01.1", "state": "ok", "required": True, "layer": "方法"},
+             {"checkpoint": "SOC.ORG.01.2", "state": "missing", "required": False, "layer": "依据"},
+             {"checkpoint": "SOC.ORG.02.1", "state": "weak", "required": False, "layer": "实践"},
+             {"checkpoint": "SOC.XXX.09.1", "state": "missing", "required": True, "layer": "方法"}]
+    assert reconcile.layer_states(slots, ["SOC.ORG.01", "SOC.ORG.02"]) == {"方法": "可写", "依据": "不能写", "实践": "勉强"}
+
+
+def test_api_domain_state_counts_by_control():
+    _publish("SOC.ORG.01")
+    dom = ontology.load().controls["SOC.ORG.01"].domain_key
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        d = c.get(f"/api/kb/panorama/domains/{dom}", params={"view": "product", "product": "SOC"}).json()
+        sc = d["state_counts"]
+        assert sum(sc.values()) == len(d["controls"])
+        assert sc["可写"] == sum(x["state"] == "可写" for x in d["controls"])
+        assert set(d["layers"]) == set(pn.LAYERS) and set(d["layer_states"].values()) <= {"可写", "勉强", "不能写"}
+        assert d["layer_states"]                                  # SOC 有落在本域的新格式槽位
+
+
+def test_product_catalog_endpoint_same_as_panorama_options():
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        got = c.get("/api/kb/products").json()["products"]
+        opts = c.get("/api/kb/panorama", params={"view": "ontology"}).json()["options"]["products"]
+        assert [(p["code"], p["name"]) for p in got] == [(p["code"], p["name"]) for p in opts]
+        assert all({"status", "view_kind"} <= set(p) for p in got)
+
+
+def test_question_slot_candidate_list_detail():
+    import uuid
+
+    from app.services import owner_gate
+
+    from .test_kb_product_page import _cps, _get
+
+    cp = _cps()[0]
+    with SessionLocal() as db:
+        v, _ = owner_gate.propose_template(db, "test", uuid.uuid4().hex[:16], {
+            "target": "SOC", "trigger": "项目里改过", "kind": "改选项", "draft": "虚拟草稿", "basis": [cp], "agent": ""})
+        db.commit()
+        vid = v.id
+    _, body = _get(("knowledge_admin",))
+    slot = next(s for s in body["tabs"]["questions"] if s["checkpoint"] == cp)
+    assert slot["candidates"] == len(slot["candidate_list"]) or len(slot["candidate_list"]) == 5
+    hit = next(x for x in slot["candidate_list"] if x["approval"] == vid)
+    assert hit == {"approval": vid, "trigger": "项目里改过", "kind": "改选项"}   # 不带草稿正文
+    _, other = _get(("consultant",))
+    assert all("candidate_list" not in s for s in other["tabs"]["questions"])
+
+
+def test_notifications_week7_by_beijing_day_and_layer():
+    from datetime import UTC, datetime
+
+    from app.project import my_tasks as mt
+    from app.project import notifications as nt
+
+    def card(layer: str, at: datetime) -> mt.Task:
+        return mt.Task(kind="x", ref_id=1, title="虚拟", link="", layer=layer, created_ts=at.timestamp())
+
+    tasks = [card("today", datetime(2027, 1, 2, 17, 0, tzinfo=UTC)),    # 北京 01-03 01:00 → 最后一天
+             card("week", datetime(2027, 1, 2, 1, 0, tzinfo=UTC)),      # 北京 01-02
+             card("today", datetime(2026, 12, 20, tzinfo=UTC)),         # 窗外
+             mt.Task(kind="x", ref_id=2, title="无时间", link="", layer="today")]
+    w = nt.week7(tasks, today=date(2027, 1, 3))
+    assert w["days"][0] == "12-28" and w["days"][-1] == "01-03"
+    assert w["action"] == [0, 0, 0, 0, 0, 0, 1] and w["progress"] == [0, 0, 0, 0, 0, 1, 0]
+
+
+def test_api_notifications_has_week():
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        w = c.get("/api/notifications").json()["week"]
+        assert len(w["days"]) == len(w["action"]) == len(w["progress"]) == 7
