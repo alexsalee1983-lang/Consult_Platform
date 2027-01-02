@@ -1,0 +1,137 @@
+"""#2620（#2619 普查）：后端补字段、前端不再自己算——知识全景与条目列表。"""
+from datetime import date
+
+from sqlalchemy import select
+
+from app.core.db import SessionLocal
+from app.kb import ontology
+from app.kb import panorama as pn
+from app.main import app
+from app.models import KbItem
+
+from .conftest import create_user, logged_in_client
+from .test_kb_panorama import _publish, _row
+
+
+def _practice(doc_id: str) -> None:
+    with SessionLocal() as db:
+        item = db.scalar(select(KbItem).where(KbItem.doc_id == doc_id))
+        item.knowledge_kind, item.grade = "practice", "candidate"
+        db.commit()
+
+
+def test_panorama_totals_pending_same_as_items_filter():
+    doc = _publish("SOC.ORG.01")
+    _practice(doc)
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        t = c.get("/api/kb/panorama").json()["totals"]
+        n = c.get("/api/kb/items", params={"status": "pending_approval", "limit": 500}).json()["total"]
+        assert isinstance(t["pending"], int) and t["pending"] >= 1
+        assert t["pending"] == n                                  # 状态行与条目表“待认可”同一口径
+
+
+def test_aggregate_pending_only_counted_rows_and_unmapped_ring():
+    onto = ontology.load()
+    rows = [_row(1), _row(2)]
+    out = pn.aggregate(rows, onto, {}, today=date(2026, 12, 7), pending={"KB-000001", "KB-999999"})
+    assert out["totals"]["pending"] == 1
+    assert "pending" not in pn.aggregate(rows, onto, {}, today=date(2026, 12, 7))["totals"]
+    bare = out["coverage"][-1]
+    assert bare["key"] == "UNMAPPED" and bare["label"] == "未映射"
+    assert bare["controls"] == out["totals"]["controls"] and bare["rate"] == 100   # 空映射 → 全部未映射
+
+
+def test_items_filter_by_control_and_domain():
+    doc = _publish("SOC.ORG.01")
+    other = _publish("SOC.ORG.02") if "SOC.ORG.02" in ontology.load().controls else None
+    dom = ontology.load().controls["SOC.ORG.01"].domain_key
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        got = c.get("/api/kb/items", params={"control": "soc.org.01", "limit": 500}).json()
+        ids = [i["doc_id"] for i in got["items"]]
+        assert doc in ids and got["total"] == len(ids) and other not in ids
+        d = c.get("/api/kb/items", params={"domain": dom, "limit": 500}).json()
+        assert doc in [i["doc_id"] for i in d["items"]]
+        assert c.get("/api/kb/items", params={"domain": "NOPE", "limit": 500}).json()["total"] == 0
+
+
+def test_health_last_failed_per_component(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.api import health as health_api
+
+    monkeypatch.setattr(health_api, "HEALTH_TTL", 0)
+    monkeypatch.setattr(health_api, "_last_failed", {})
+    state = {"rerank": "down: ReadTimeout"}
+    monkeypatch.setattr(health_api, "_probes", lambda: {"database": lambda: "ok", "rerank": lambda: state["rerank"],
+                                                        "embedding": lambda: "not enabled"})
+    with TestClient(app) as client:
+        first = client.get("/api/health").json()
+        state["rerank"] = "ok"                                   # 恢复后仍保留最近失败时间
+        again = client.get("/api/health").json()
+    assert set(first["last_failed"]) == {"rerank"} and first["last_failed"]["rerank"].startswith("20")
+    assert again["last_failed"] == first["last_failed"] and "rerank" not in again["reasons"]
+    # 原因码与 reason_labels 一份（前端 healthNames.js 按 reason_labels 显示，#2617 对接）
+    assert set(health_api.REASON_LABELS) >= {"auth_rejected", "not_enabled", "other"}
+
+
+def test_audit_status_total_and_last_verify(monkeypatch):
+    from app import worker
+    from app.core import audit
+    from app.models import AuditLog
+
+    monkeypatch.setattr(audit, "verify_chain", lambda db, expect_head=None: audit.VerifyResult(True, 10, 0, 9, "d" * 64))
+    worker._verify_audit()
+    with logged_in_client(app, create_user(("security_auditor",))) as c:
+        s = c.get("/api/audit/status").json()
+    with SessionLocal() as db:
+        n = db.query(AuditLog).count()
+    assert 0 < s["total"] <= n and s["last"]["ok"] is True and s["last"]["at"]
+
+
+def test_gap_board_onto_count_from_link_pool(monkeypatch):
+    from app.kb import gap_board, link_pool
+
+    monkeypatch.setattr(link_pool, "clusters", lambda db: [{"product": "SOC"}, {"product": "IRE"}])
+    monkeypatch.setattr(link_pool, "checks", lambda db: [{"product": "SOC"}])
+    with SessionLocal() as db:
+        assert gap_board.board(db, recon={})["counts"]["onto"] == 3              # 卡 + 待核对，不再写死 0
+        assert gap_board.board(db, recon={}, product="soc")["counts"]["onto"] == 2
+        assert gap_board.board(db, recon={}, me=("vx_e", {"IRE"}))["counts"]["onto"] == 1   # 专家只算本专业
+
+
+def test_intake_wanted_domain_layer_impact():
+    from app.kb import intake
+
+    dom = ontology.load()
+    want = next(d.name for d in dom.domains if d.key == dom.controls["SOC.ORG.01"].domain_key)
+    p = intake.gap_place("slot:SOC:d3-ch5-pit", "方法", 2)
+    assert p == {"domain": want, "layer": "实践", "impact": "第 5 章 · 2 个项目"}
+    assert "BANK" not in p["impact"]                                   # 不出项目编号
+    assert intake.gap_place("slot:SOC:NOPE", "样例", 0) == {"domain": "", "layer": "样例", "impact": ""}
+
+
+def test_overview_updated_at_reason_counts_and_base_rates():
+    from datetime import timedelta
+
+    from app.core.db import utcnow
+    from app.kb import health_snapshot, reconcile
+    from app.models.kb import KbHealthSnapshot
+
+    with SessionLocal() as db:
+        ov = reconcile.overview(db)
+        assert ov["updated_at"].startswith(str(utcnow().date())[:4])
+        assert set(ov["reason_counts"]) == set(reconcile.REASONS)
+        want = {k: 0 for k in reconcile.REASONS}
+        for r in ov["grid"]:
+            for c in r["layers"].values():
+                for k, v in (c.get("reasons") or {}).items():
+                    want[k] += v
+        assert ov["reason_counts"] == want
+        old = utcnow().date() - timedelta(days=reconcile.BASE_DAYS + 1)
+        for s in db.scalars(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date <= old)):
+            db.delete(s)
+        db.commit()
+        assert all(c["domain_rates_base"] is None for c in reconcile.overview(db)["cells"])
+        health_snapshot.take(db, day=old, v33={"rules_version": "t", "products": {}, "heat": ov["heat"]}, ontology="t")
+        again = reconcile.overview(db)
+        assert again["cells"] and all(c["domain_rates_base"] == c["domain_rates"] for c in again["cells"])

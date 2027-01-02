@@ -602,7 +602,15 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     from . import gap_board
 
     head_cells = runs[head]["cells"] if head in runs else {}
+    grid = [{"domain": d.key, "layers": {lay: _grid_cell(head_cells.get(d.key), lay) for lay in GRID_LAYERS}}
+            for d in eng.onto.domains]
+    base_heat = _base_heat(db)
     return {"rules_version": eng.rules.version,
+            # #2620（总成 6.2 ①状态行、页脚“快照时间”）：本次对账算出的时间（UTC ISO）
+            "updated_at": utcnow().isoformat(timespec="seconds"),
+            # #2620（6.2 ③雷达注脚原因四类计数）：主热图各格原因条数按类合计，前端不再累加
+            "reason_counts": {k: sum(int((c.get("reasons") or {}).get(k, 0)) for r in grid for c in r["layers"].values())
+                              for k in REASONS},
             "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
             "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
             "products": rows, "heat": heat, "basis_rate": basis_rate, "fabricated": fab, "banners": banners,
@@ -620,14 +628,17 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             # #2565（总成 6.2 ③主热图）：所选组合（产品 × 行业 × 地域）下 12 域 × 4 层四态（writable / weak / blocked /
             # grey=未定义）与原因四类计数；“先补这几格”与缺口列表同一数据源、同一排序（gap_board.priority）
             "grid_layers": list(GRID_LAYERS),
-            "grid": [{"domain": d.key, "layers": {lay: _grid_cell(head_cells.get(d.key), lay) for lay in GRID_LAYERS}}
-                     for d in eng.onto.domains],
+            "grid": grid,
             "focus": gap_board.focus(db, gap_board._recon(db, eng), product=head, industry=ind, region=jur),
             "applied": {"industry": ind, "region": region_name(jur),
                         "product": product.upper() if product else "全部"},
             # A191（#1433）：domain_rates 给健康总览雷达，按格 可写章节 / 影响章节，前端不另算
             "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()},
-                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}, "view_kind": kinds[p]}
+                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()},
+                       # #2620（6.2 ③雷达虚线“30 天前”）：BASE_DAYS 天前（含）最近一份快照的同口径各域可写率；没有快照为 None
+                       "domain_rates_base": ({k: _domain_rate(v) for k, v in base_heat[p].items()}
+                                             if base_heat is not None and p in base_heat else None),
+                       "view_kind": kinds[p]}
                       for p, r in zip(prods, rows, strict=True)],
             # O8：所选视角为能力的产品，同一份槽位再按能力项展开一行（格子形状同 cells.domains）
             "views": [{"product": p, "view_kind": kinds[p],
@@ -637,6 +648,18 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
 
 
 GRID_LAYERS = ("依据", "方法", "实践", "样例")
+BASE_DAYS = 30
+
+
+def _base_heat(db: Session) -> dict[str, Any] | None:
+    """BASE_DAYS 天前（含）最近一份快照里的热力图格（snapshot_data 的 heat，产品 → 域 → 格）。"""
+    from ..models.kb import KbHealthSnapshot
+    from .health_snapshot import V33
+
+    s = db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date <= utcnow().date() - timedelta(days=BASE_DAYS))
+                  .order_by(KbHealthSnapshot.snap_date.desc()).limit(1))
+    heat = ((s.cells or {}).get(V33) or {}).get("heat") if s is not None else None
+    return heat if isinstance(heat, dict) else None
 
 
 def _grid_cell(c: Mapping[str, Any] | None, layer: str) -> dict[str, Any]:

@@ -137,7 +137,9 @@ def _pct(a: int, b: int) -> int:
 
 
 def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], *, today: date,
-              as_of: date | None = None, in_view: set[str] | None = None) -> dict[str, Any]:
+              as_of: date | None = None, in_view: set[str] | None = None,
+              pending: set[str] | None = None) -> dict[str, Any]:
+    """pending：待认可条目编号（#2620，总成 6.1 ①状态行“待认可 N”，与条目表“待认可”筛选同一口径）；不给则不出该数。"""
     ref = as_of or today
     everything = rows
     rows = [r for r in rows if r.created <= ref]
@@ -177,6 +179,9 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
         clauses = {c for cid in hit for c in fw[cid][key]}
         coverage.append({"key": key, "label": label, "rate": _pct(len(hit), len(ctl)), "controls": len(hit),
                          "clauses": len(clauses)})
+    # #2620（总成 6.1 右栏“标准映射”环：…… / 未映射）：一个框架组都没映射到的控制项
+    bare = sum(1 for cid in ctl if not any(fw[cid].get(k) for k, _, _ in FW_GROUPS))
+    coverage.append({"key": "UNMAPPED", "label": "未映射", "rate": _pct(bare, len(ctl)), "controls": bare, "clauses": 0})
     days = sorted({ref - timedelta(days=n) for n in range(GROWTH_DAYS, -1, -STEP_DAYS)} | {ref})
     growth = [{"date": d.isoformat(), "n": sum(1 for r in counted if r.created <= d)} for d in days]
     return {
@@ -184,7 +189,8 @@ def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any],
         "totals": {"items": len(counted), "controls": len(ctl), "checkpoints": sum(len(c.checkpoints) for c in ctl.values()),
                    "mounted_rate": _pct(len(rows) - unmounted, len(rows)), "unmounted": unmounted,
                    "new_30d": sum(1 for r in counted if r.created > since),
-                   "levels": _shares(levels, len(counted))},
+                   "levels": _shares(levels, len(counted)),
+                   **({"pending": sum(1 for r in counted if r.doc_id in pending)} if pending is not None else {})},
         "coverage": coverage,
         "types": [{"label": k, "n": n} for k, n in types.most_common()],
         "growth": growth,

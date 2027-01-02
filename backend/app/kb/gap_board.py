@@ -173,10 +173,10 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     def related(r: Mapping[str, Any], who: tuple[str, set[str] | None]) -> bool:
         return r["who"] == who[0] or (who[1] is not None and r["cell"].split(":")[0] in who[1])
 
-    # #2040 v10 六个筛选芯片计数（清单筛选前）；本体变更：缺口信号里还没有本体变更来源，先给 0
+    # #2040 v10 六个筛选芯片计数（清单筛选前）
     me = me or mine
     counts = {"mine": sum(1 for r in out if related(r, me)) if me else 0, "all": len(out) + len(pending),
-              "person": len(out), "approve": len(pending), "onto": 0,
+              "person": len(out), "approve": len(pending), "onto": onto_count(db, product, me[1] if me else None),
               "feed": sum(1 for r in out if r["wait_key"] == "feed"), "agent": len(agent)}
     if wait == "agent":
         out = sorted((_row(g, info.get(g.gap_key), others(g), now, sources, pk, agent=True) for g in agent), key=priority)
@@ -205,6 +205,17 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
                      "human": blocking, "pending": len(pending), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
             "counts": counts, "rows": out[offset:offset + limit], "total": total, "offset": offset, "limit": limit,
             "pending_rows": pending[:ROW_LIMIT], "trend": trend, "options": _options(info)}
+
+
+def onto_count(db: Session, product: str | None, scope: set[str] | None) -> int:
+    """#2620：“本体变更”芯片计数 = 本体变更卡 + 待核对的本体变更（与 kind=onto 视图同源 link_pool），按所选产品、专家本专业筛。"""
+    from . import link_pool
+
+    def keep(p: object) -> bool:
+        return (product is None or p == product) and (scope is None or p in scope)
+
+    return sum(1 for c in link_pool.clusters(db) if keep(c["product"])) + sum(1 for x in link_pool.checks(db)
+                                                                           if keep(x.get("product")))
 
 
 def focus(db: Session, info: Mapping[str, Mapping[str, Any]], *, product: str | None, industry: str | None,

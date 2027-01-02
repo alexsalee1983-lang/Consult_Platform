@@ -54,7 +54,10 @@ def get_panorama(view: str = Query("ontology", pattern="^(ontology|product)$"), 
     from ..products import config
 
     onto, rows, in_view = _scope(db, view, product, industry, region, None)
-    out = pn.aggregate(rows, onto, pn.mappings_doc(), today=utcnow().date(), as_of=as_of, in_view=in_view)
+    from .kb_items import pending_ids
+
+    out = pn.aggregate(rows, onto, pn.mappings_doc(), today=utcnow().date(), as_of=as_of, in_view=in_view,
+                       pending=pending_ids(db))
     if not roles_of(db, user.id) & UNMOUNTED_ROLES:
         out["totals"].pop("unmounted")
     ref = as_of or utcnow().date()
