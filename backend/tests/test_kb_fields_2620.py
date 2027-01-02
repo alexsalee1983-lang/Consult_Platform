@@ -92,7 +92,7 @@ def test_gap_board_onto_count_from_link_pool(monkeypatch):
     from app.kb import gap_board, link_pool
 
     monkeypatch.setattr(link_pool, "clusters", lambda db: [{"product": "SOC"}, {"product": "IRE"}])
-    monkeypatch.setattr(link_pool, "checks", lambda db: [{"product": "SOC"}])
+    monkeypatch.setattr(link_pool, "_accepted", lambda db: [("vx_e", {"checkpoint": "SOC.ORG.01.X", "product": "SOC"})])
     with SessionLocal() as db:
         assert gap_board.board(db, recon={})["counts"]["onto"] == 3              # 卡 + 待核对，不再写死 0
         assert gap_board.board(db, recon={}, product="soc")["counts"]["onto"] == 2

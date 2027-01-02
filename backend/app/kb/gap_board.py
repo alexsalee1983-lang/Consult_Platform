@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
@@ -19,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.db import aware, utcnow
-from ..models import KbGap, KbSource
+from ..models import AuditLog, KbGap, KbSource
 from . import acquisition as acq
 from . import gap_pool, health_snapshot, reconcile
 
@@ -217,8 +218,11 @@ def onto_count(db: Session, product: str | None, scope: set[str] | None) -> int:
     def keep(p: object) -> bool:
         return (product is None or p == product) and (scope is None or p in scope)
 
-    return sum(1 for c in link_pool.clusters(db) if keep(c["product"])) + sum(1 for x in link_pool.checks(db)
-                                                                           if keep(x.get("product")))
+    # 只计数不取检查点详情：不走 link_pool.checks()（逐条查 KbControlCheckpoint），免 N+1
+    done = {json.loads(d or "{}").get("checkpoint")
+            for d in db.scalars(select(AuditLog.detail).where(AuditLog.action == link_pool.CHECK_ACTION))}
+    return (sum(1 for c in link_pool.clusters(db) if keep(c["product"]))
+            + sum(1 for _, x in link_pool._accepted(db) if x["checkpoint"] not in done and keep(x.get("product"))))
 
 
 def focus(db: Session, info: Mapping[str, Mapping[str, Any]], *, product: str | None, industry: str | None,
